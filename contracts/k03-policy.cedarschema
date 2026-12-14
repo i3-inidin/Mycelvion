@@ -1,0 +1,134 @@
+// K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.1.0.
+// Licence: AGPL-3.0-only
+//
+// Principal is the person or service from the access token's sub (never the agent).
+// The acting agent and the delegation travel in the context; agents never hold rights
+// of their own (I-16). Resources carry area and data class.
+
+namespace Mycelvion {
+  entity Area;
+  entity Group in [Group] = {
+    area: Area,
+  };
+  entity Person in [Group] = {
+    areas: Set<Area>,
+    state: String,              // active, suspended, deprovisioned, erased
+  };
+  entity Service = {
+    component: String,          // k09, k12, ...
+    areas: Set<Area>,
+  };
+  entity Agent = {
+    area: Area,
+    state: String,              // active, suspended, ...
+    autonomy_ceiling: String,   // assist, supervised, unattended
+    risk_class: String,         // from the K04 registry
+  };
+  entity Purpose = {
+    data_classes: Set<String>,  // data classes this purpose may touch
+    paths: Set<String>,         // f, w, h, l
+    agents_allowed: Bool,
+  };
+
+  // Resources
+  entity Document = {
+    area: Area,
+    data_class: String,
+    source: String,
+    readers: Set<Group>,        // indexed source rights (groups)
+    reader_persons: Set<Person>,// indexed source rights (individual people)
+    owner?: Person,
+  };
+  entity KnowledgeSpace = {
+    area: Area,
+    data_class: String,
+    writers: Set<Group>,
+  };
+  entity PersonalStore = {
+    owner: Person,
+  };
+  entity Model = {
+    data_classes: Set<String>,  // data classes the model may receive (I-19)
+    location: String,           // eu, eea, adequate, other, local
+  };
+  entity Target = {             // target of an action (mailbox, system, account)
+    area: Area,
+    data_class: String,
+    kind: String,
+  };
+  entity PolicySet = {
+    area: Area,
+  };
+  entity AuditScope = {
+    area: Area,
+  };
+
+  type Delegation = {
+    id: String,
+    mode: String,               // interactive, standing
+    autonomy: String,
+  };
+
+  type RequestContext = {
+    area: Area,
+    purpose: Purpose,
+    path: String,               // f, w, h, l
+    channel: String,            // web, teams, mcp, rest, slack, background
+    data_class: String,         // of the request (for model use: the highest of the input)
+    autonomy: String,           // effective: min(delegation, ceiling); "person" without agent
+    agent?: Agent,
+    delegation?: Delegation,
+    intermediary?: String,      // pseudonym of an intermediary, if any
+    amount_cents?: Long,        // for typed actions with an amount
+    second_person?: Bool,       // set when the request is the approval by a second person
+  };
+
+  // Read and write knowledge (crossing 1)
+  action "read" appliesTo {
+    principal: [Person, Service],
+    resource: [Document, KnowledgeSpace],
+    context: RequestContext,
+  };
+  action "write" appliesTo {
+    principal: [Person, Service],
+    resource: [KnowledgeSpace],
+    context: RequestContext,
+  };
+  // Personal store (K12)
+  action "personal.read", "personal.write" appliesTo {
+    principal: [Person],
+    resource: [PersonalStore],
+    context: RequestContext,
+  };
+  // Models (crossing 2)
+  action "model.use" appliesTo {
+    principal: [Person, Service],
+    resource: [Model],
+    context: RequestContext,
+  };
+  // Typed actions (crossing 3); each action type is a member of "execute" or "approve"
+  action "execute";
+  action "approve";
+  action "mail.send", "file.write", "calendar.write", "ticket.create", "payment.create" in [Action::"execute"] appliesTo {
+    principal: [Person],
+    resource: [Target],
+    context: RequestContext,
+  };
+  action "payment.approve" in [Action::"approve"] appliesTo {
+    principal: [Person],
+    resource: [Target],
+    context: RequestContext,
+  };
+  // Administration
+  action "policy.manage", "policy.approve" appliesTo {
+    principal: [Person],
+    resource: [PolicySet],
+    context: RequestContext,
+  };
+  action "audit.read" appliesTo {
+    principal: [Person],
+    resource: [AuditScope],
+    context: RequestContext,
+  };
+}

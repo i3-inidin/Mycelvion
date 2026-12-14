@@ -1,0 +1,75 @@
+// K03 access decision: decisions as gRPC (contract k03.decision.v1).
+// Same semantics as POST /v1/decisions and /v1/decisions/batch in k03-decision.openapi.yaml.
+// gRPC because K09 checks every hit immediately before release (I-04) at high volume.
+// Mandatory context as metadata: authorization (K02 access token, audience k03),
+// mycelvion-purpose, mycelvion-run; mTLS. Licence: AGPL-3.0-only
+
+syntax = "proto3";
+
+package mycelvion.k03.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "mycelvion/contracts/proto/mycelvion/k03/v1;k03v1";
+
+service DecisionService {
+  // One action on one resource. A denial is a normal response, not an error.
+  rpc Decide(DecideRequest) returns (DecideResponse);
+  // Up to 1,000 resources for the same action, same policy version and facts.
+  rpc DecideBatch(DecideBatchRequest) returns (DecideBatchResponse);
+}
+
+message Resource {
+  string type = 1;
+  string id = 2;
+  google.protobuf.Struct attributes = 3;
+}
+
+message EvidenceRef {
+  uint64 sequence = 1;
+  string hash = 2;
+}
+
+enum Result {
+  RESULT_UNSPECIFIED = 0;
+  RESULT_ALLOW = 1;
+  RESULT_DENY = 2;
+}
+
+message DecideRequest {
+  string action = 1;
+  Resource resource = 2;
+  string data_class = 3;
+  optional int64 amount_cents = 4;
+  optional bool second_person = 5;
+  string task_grant = 6;
+}
+
+message DecideResponse {
+  string id = 1;
+  Result result = 2;
+  uint32 step = 3;
+  repeated string rules = 4;
+  string policy_version = 5;
+  google.protobuf.Timestamp valid_until = 6;
+  EvidenceRef evidence = 7;
+}
+
+message DecideBatchRequest {
+  string action = 1;
+  repeated Resource items = 2;
+}
+
+message RuleList {
+  repeated string rules = 1;
+}
+
+message DecideBatchResponse {
+  string id = 1;
+  // One entry per item in request order; true = allow.
+  repeated bool results = 2;
+  repeated RuleList rules = 3;
+  string policy_version = 4;
+  EvidenceRef evidence = 5;
+}

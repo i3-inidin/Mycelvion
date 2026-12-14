@@ -1,0 +1,230 @@
+# K03 Access decision: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+```mermaid
+flowchart LR
+  X[Crossings K09, K10, K11<br/>K01, K05, K12, K19] -- REST / gRPC, token aud k03 --> D[Decision service<br/>Go, ≥ 3 instances]
+  D --> E[Evaluator<br/>cedar-go, in process]
+  D --> FC[Facts cache]
+  FC <-- facts, revocations --> K02[K02 identity]
+  FC <-- admission --> K04[K04 registry]
+  D <-- halt state --> K14[K14 kill switch]
+  D -->|f.access, k03.decision.batch| K13[K13 evidence chain]
+  A[Policy administration] --> PS[(Policy sets and catalogues<br/>PostgreSQL)]
+  A -->|sign| K18[K18 key service]
+  A -->|k03.policy-set| K13
+  PS --> D
+```
+
+| Building block | Task | Technology |
+|---|---|---|
+| Decision service | Fixed order of checks (3.1), REST and gRPC, batches | Go |
+| Evaluator | Evaluates the combined policy set against request, entities and context | `cedar-go` 1.x (Apache-2.0), in process |
+| Facts cache | Principals, groups, agents, delegations from K02; admissions from K04; invalidated by events | In memory per instance, ≤ 10 s |
+| Policy administration | Propose, validate, test, approve, shadow, activate, roll back | Go; same binary, own deployment |
+| Store | Policy set versions, catalogues, approvals | PostgreSQL (CloudNativePG), own database |
+
+**Language (ADR-0001):** Go. `cedar-go` evaluates in process, without a sidecar or network hop, which matters for per-hit checks. The Rust reference implementation of Cedar (`cedar-policy-cli`) is used in CI to validate policy sets and to run the same test cases against both implementations (differential test, see 10).
+
+**Why Cedar and not OPA/Rego here (K03-D1):** Cedar's semantics are exactly I-05 (any `forbid` wins, nothing permitted means deny), its schema rejects policies that refer to unknown attributes before they go live, and its policies are short enough for an area administrator to read. OPA/Rego stays the evaluator for the K11 rulebook (O-01), where content rules need a general language. The cost is two policy languages in the platform; see L03-4.
+
+---
+
+## 2. Request and result
+
+The **subject** of a decision always comes from the verified access token (audience `k03`): `sub` is the principal, `act` the agent (and intermediary), `del` the delegation, `area` the area. The calling crossing exchanged the user's or agent's token for one with audience `k03` (K02 LLD 5.4), so scope and delegation are carried unchanged. The request body names only **action** and **resource**, plus a few context values (data class, amount, second person, task grant). Purpose and run come from the mandatory headers.
+
+| Element | Source |
+|---|---|
+| Principal | Token `sub` → Cedar `Person` or `Service` |
+| Agent, intermediary | Token `act` → context `agent`, `intermediary` |
+| Delegation | Token `del` → K02 facts → context `delegation` |
+| Area | Token `area` → context `area` |
+| Purpose | Header `Mycelvion-Purpose` → catalogue → context `purpose` (entity) |
+| Path | Derived from the purpose and the calling crossing (K09 → f or w, K10 → f, K11 → h, K12 → l) |
+| Action | Body; must exist in the schema |
+| Resource | Body: type, ID and, for documents, the attributes K09 indexed (area, data class, readers, source) |
+
+The result is `allow` or `deny` with the policy version and the determining rule IDs. **A denial is a normal answer (HTTP 200), not an error**, so the caller cannot distinguish "no right" from "no such resource". A failing dependency is a **halt** (HTTP 503, `k03.halted.<reason>`), never a denial and never an allow.
+
+---
+
+## 3. Fixed order of checks
+
+### 3.1 Steps
+
+Every decision runs these steps in this order. The first failing step ends the decision with deny (or halt), and its number is recorded in the evidence entry.
+
+| Step | Name | Check | On failure |
+|---|---|---|---|
+| 1 | Context | Token valid (signature, `aud=k03`, DPoP, revocation list), purpose in catalogue, area set, action known | deny (`invalid` for malformed requests) |
+| 2 | Halt | K14 state for installation, area, agent, action type, tool | halt (503) |
+| 3 | Principal | K02 facts: principal `active`, token `iat` ≥ `revoked_before` | deny |
+| 4 | Delegation | Only if `act` names an agent: agent `active`, responsible person active, reviews not overdue, delegation active and not past review, **delegation scope covers action and resource** (3.2), task grant if given, effective autonomy | deny |
+| 5 | Admission | Only for agents and models: K04 admits the agent deployment for this action type, tool or model | deny |
+| 6 | Policies | Cedar evaluation of baseline, default and area policy sets with principal = **person** and the agent in the context | deny if a `forbid` matches or no `permit` matches |
+| 7 | Evidence | K13 accepts `f.access` or `k03.decision.batch` | halt (503) |
+
+Steps 1–5 are code, not policy: they cannot be switched off by a policy set. Step 6 evaluates the person's rights, so the agent's effective right is the intersection of the person's right (step 6), the delegation (step 4) and the admission (step 5), as I-16 requires. Baseline forbids in step 6 repeat the most important code checks (inactive principal, agent without delegation), so a defect in one layer does not open access alone.
+
+### 3.2 Delegation scope
+
+A delegation scope (K02) has the form `action:resource`. It covers a request if:
+
+- the action matches exactly, or the scope names a parent action (`execute` covers `mail.send`, as in the Cedar action hierarchy), and
+- the resource pattern matches: `knowledge` covers every `Document` and `KnowledgeSpace` in the area, `space/<id>` one knowledge space, `model` every `Model`, `target/<kind>` targets of that kind, `mailbox/self` the principal's own mailbox, `personal/self` the principal's own personal store.
+
+Patterns are a closed list defined in this LLD; new patterns need a schema change. Free wildcards (`*:*`) are refused when a delegation is created (K02 validates against this list via `GET /v1/catalogues`).
+
+### 3.3 Autonomy
+
+The effective autonomy is min(delegation autonomy, agent ceiling). It enters the context as `assist`, `supervised` or `unattended` (or `person` without an agent). The baseline forbids `execute` actions at `assist`. Whether `supervised` requires an approval per action is a rulebook question (K11); K03 only decides whether the action may happen at all.
+
+---
+
+## 4. Entity model
+
+The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) is the contract between K03 and everyone who writes policies. It defines:
+
+| Kind | Entities |
+|---|---|
+| Principals | `Person` (member of `Group`s), `Service` |
+| Context entities | `Agent`, `Purpose`, `Area` |
+| Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `Target`, `PolicySet`, `AuditScope` |
+| Actions | `read`, `write`, `personal.read`, `personal.write`, `model.use`, the typed action types of K11 as members of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `policy.manage`, `policy.approve`, `audit.read` |
+
+**Agents are not principals.** Policies cannot grant anything to an agent; they can only forbid things when an agent is in the context (e.g. `context has agent && context.autonomy == "unattended"`).
+
+**Relationships (K03-D4):** group membership comes from K02 (SCIM); document readers come from K09's index (source rights taken over in W1) and are passed with each hit. No separate relationship store in stage 1. If customers need relationships that neither the IDM nor the sources hold (e.g. "manager of", "member of project X"), OpenFGA is the candidate (L03-1).
+
+New action types are added with K11's action catalogue (stage 2); each needs a schema version and is a minor contract change.
+
+---
+
+## 5. Policy sets
+
+### 5.1 Tiers
+
+| Tier | Content | Who changes it | Can be weakened? |
+|---|---|---|---|
+| **Baseline** | Only `forbid` rules: areas (I-15), inactive principals and agents, agent without delegation (I-16), purpose and data class (I-04, I-19), personal store (I-13), approval only by people (I-06), no `execute` at `assist`, four-eyes for policy approval, no administration by agents | INIDIN, signed with the product release | No; Cedar's `forbid` wins over every `permit` |
+| **Default** | `permit` rules for source rights, own personal store, model use, space writers | INIDIN, shipped | A customer can disable single rules per area |
+| **Area** | Customer rules per area: roles (e.g. `payment.approve`, O-02), additional forbids | Area administrators, with a second person | Only by a new version |
+
+Files: [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar), [`default.cedar`](../../../contracts/k03-policies/default.cedar), and an example area set [`example-area-finance.cedar`](../../../contracts/k03-policies/example-area-finance.cedar) that shows how the role `payment.approve` from the Actarius rulebook moves to K03 (O-02). Every policy carries `@id` and `@reason`; the ID is what appears in decisions and evidence.
+
+### 5.2 Lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> proposed: propose (schema valid, tests pass)
+  proposed --> approved: second person approves
+  proposed --> rejected
+  approved --> shadow: activation mode shadow
+  approved --> active: activation mode active
+  shadow --> active
+  active --> superseded: newer version active
+  superseded --> active: rollback
+```
+
+1. **Propose:** an area administrator submits Cedar text and test cases. K03 validates against the schema (strict mode), runs all test cases of the baseline, default and this set, and rejects the proposal if any fails. The proposer sees the details (this is the only place where K03 explains a denial to a non-reviewer).
+2. **Approve:** a second person with `policy.approve` on the area, not the proposer, approves with a justification. If the proposal is marked `co_determination` (monitoring of employees; customer side, e.g. works council), the installation can require an additional approval role.
+3. **Shadow (recommended):** the new version is evaluated next to the active one without effect; the shadow report counts newly allowed and newly denied decisions per action and rule, without resource names.
+4. **Activate:** K03 signs the set (K18, key `k03.policy`), writes `k03.policy-set` to K13, and only then switches. The combined **policy version** is `<baseline>.<default>.<area set versions hash>`; every decision names it.
+5. **Rollback:** reactivating the previous version is the same step with mode `rollback`.
+
+Policy sets are also kept in the installation's GitOps repository (ADR-0017); the API and Git are reconciled, with Git as the record and the API as the approval path.
+
+---
+
+## 6. Catalogues
+
+[`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml) holds:
+
+- **Data classes:** `public`, `internal`, `confidential`, `restricted`, `personal-special`, ordered by rank. A request's data class is the highest of its inputs; K10 asks `model.use` with it before routing (I-19). Sources' sensitivity labels are mapped (example: Microsoft Purview); content without a label is `confidential`.
+- **Purposes:** `answer-question`, `ingest`, `act-on-behalf`, `learn`, `personal-memory`, `audit`, `operations`, each with allowed paths, data classes, whether agents may use it, and a GDPR legal basis reference. The installation may add purposes and narrow existing ones, never widen the shipped defaults.
+
+Catalogue changes follow the same lifecycle as policy sets (second person, K13 entry `k03.catalogue`, event `k03.catalogue.changed`).
+
+---
+
+## 7. Per-hit decisions for retrieval (I-04)
+
+K09 calls `DecideBatch` (gRPC) with up to 1,000 hits for action `read`, each with its indexed attributes, immediately before releasing them to K05. K03 evaluates every item against the same policy version and facts snapshot and returns one boolean per item. K09 drops denied hits silently, without counts or placeholders (Mnemosarch pattern), and writes its own per-hit `f.retrieval.evidence` entries; K03 writes one `k03.decision.batch` entry with a hash over IDs and results, so the two can be matched.
+
+With **live retrieval** (On-Behalf-Of), the source has already checked the user's rights; K03 still checks area, purpose, data class and agent rules, because the source knows none of them.
+
+**Caching:** an `allow` for a read may be reused by the caller for the same principal, actor, purpose, resource and policy version for at most 10 seconds (`valid_until`). Typed actions (`execute`, `approve`) are never cached.
+
+---
+
+## 8. Operations
+
+| Item | Value |
+|---|---|
+| Instances | ≥ 3 (small profile 2), stateless, HPA on CPU and p99 latency |
+| Latency target | Single decision p99 ≤ 5 ms without K13 write, ≤ 15 ms with; batch of 200 items p99 ≤ 20 ms |
+| Facts | Loaded on demand from `k02.identity.v1` `/v1/facts`, cached ≤ 10 s, invalidated by `k02.events.v1` revocations at once |
+| Evidence | Written through K13's gRPC write path; batches of decisions from the same instance are grouped with `WriteBatch` within 5 ms |
+| Policies | Loaded into memory at activation; all instances confirm the new version before the event is published; an instance with an older version answers `503` until it has caught up |
+| Configuration | GitOps; profile values only |
+
+---
+
+## 9. Failure cases
+
+| Failure | Behaviour |
+|---|---|
+| K02 unreachable | Cached facts used up to 10 s; then halt for new principals and delegations |
+| K04 unreachable | Cached admissions up to 60 s; then halt for agent and model decisions; person-only reads continue |
+| K14 unreachable for 30 s | Halt (K14 contract) |
+| K13 unreachable | Halt (I-03) |
+| Policy store unreachable | Running instances keep the active version in memory; activation impossible |
+| Instances on different policy versions | Excluded by confirmation before switch (8) |
+| Invalid policy reaches activation | Impossible by schema validation and tests; if the evaluator still errors at runtime, the request is denied and K15 alerts |
+
+---
+
+## 10. Security
+
+- **No reason to the caller:** decisions carry rule IDs for the crossing's evidence, but crossings never pass them to users or agents. Explanations only via `audit.read` or to the person concerned through K17.
+- **Subject from the token only:** a crossing cannot decide on behalf of a principal it does not hold a token for.
+- **Baseline cannot be weakened**, and every policy change needs two people and is evidenced before it takes effect.
+- **Agents cannot administer:** baseline forbids `policy.manage` and `audit.read` with an agent in the context.
+- **Denials reveal nothing:** same response time class for deny and allow (no early exit visible in latency beyond the step that failed; measured in tests).
+
+---
+
+## 11. Tests
+
+| Level | Content |
+|---|---|
+| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 13 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
+| Differential | Same cases against `cedar-go` and the Rust reference; any difference fails the build |
+| Unit | Order of steps, scope patterns (3.2), autonomy minimum, version switch |
+| Contract | OpenAPI and gRPC against the implementation |
+| Integration | K02 facts and revocation events, K09 batches, K13 evidence, K14 halt |
+| Load | Latency targets in 8 with 1,000-item batches |
+| Negative | Each step 1–7 failing individually; halt vs deny; stale facts after revocation |
+
+---
+
+## 12. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L03-1 | Relationships beyond IDM groups and source rights | Stage 1 without a relationship store; evaluate OpenFGA (CNCF incubating) when a customer needs it |
+| L03-2 | Second-person approval for standing delegations (from K02, L02-3) | Open, waiting for a decision. Proposal: on for `unattended`, off for `supervised`, enforced as a baseline-style rule in K03 at delegation creation |
+| L03-3 | Approval role for co-determination (customer side) | Optional role per installation; content of the agreement is the customer's |
+| L03-4 | Two policy languages (Cedar in K03, Rego in K11) | Accept for stage 1; revisit after K11 LLD whether K11 content rules could also use Cedar or K03 could use Rego |
+| L03-5 | Label mapping for sources other than Microsoft Purview (Google Drive labels, others) | Add per connector in the K09 LLD |
+| L03-6 | Action catalogue for stage 2 | Grows with K11; each action type becomes a Cedar action under `execute` or `approve` |
