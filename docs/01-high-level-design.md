@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Stand** | 14.12.2026, Entwurf 0.3 |
-| **Grundlagen** | [R1] Architekturbild A4 (14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (14.12.2026)<br>[E] Entscheidungen [ADR-0001 bis ADR-0017](entscheidungen/)<br>[A] Analyse von Custos, Actarius und Mnemosarch (14.12.2026; Prüfungen P-01 bis P-03) |
+| **Grundlagen** | [R1] Architekturbild A4 (14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (14.12.2026)<br>[E] Entscheidungen [ADR-0001 bis ADR-0017](entscheidungen/)<br>[A] Analyse von Custos, Actarius und Mnemosarch (14.12.2026; Prüfungen P-01 bis P-03; Nachtrag Keyportis P-04) |
 | **Zweck** | Gesamtbild der Plattform: Komponenten, Grenzen, Datenflüsse, Abhängigkeiten und Regeln. Grundlage für ein eigenes High-Level- und Low-Level-Design je Komponente. |
 
 Kennzeichnung: Was direkt aus [R1], [R2] oder einer Entscheidung [E] stammt, ist mit der Quelle markiert. **[Annahme]** markiert Ergänzungen, die in den Grundlagen nicht stehen und im Low-Level-Design zu bestätigen sind.
@@ -89,7 +89,7 @@ Die Kennungen K01 bis K21 sind die Einheiten, für die je ein eigenes High-Level
 | ID | Komponente | Aufgabe | Stufe | Quelle |
 |---|---|---|---|---|
 | K01 | **Zugang (F1)** | Eine Tür für alle. Für Menschen: Web-App und Teams-Einbindung als Chatbot (Stufe 1), Slack ab Stufe 2. Für Agenten: MCP-Server, A2A und REST. Für beide gelten dieselben Regeln. | 1 | [R1], [E] ADR-0012 |
-| K02 | **Identität (F2)** | *Menschen:* Benutzer und Gruppen kommen aus einem externen IDM über OIDC, SAML und SCIM, unabhängig vom Produkt (z. B. Entra ID, Google Workspace, Keycloak); eine eigene Anmeldung mit Passkeys bleibt möglich. *Verzeichnis:* Menschen, Dienste und Agenten sind Identitäten; Bereiche sind hart getrennt. *Agentenidentität* (Muster Custos): dreistufig aus Definition, Bereitstellung und Laufzeit. Eigentümer, verantwortlicher Mensch, Autonomie-Obergrenze und Höchstdauer sind **Pflichtfelder**. Die Laufzeit hat einen eigenen, kurzlebigen Schlüssel, der an das Aktions-Token gebunden wird. Fällt der Mensch weg, stoppt der Agent. *Delegation* als eigener, dauerhaft gespeicherter Datensatz mit Umfang (Aktion und Ressource), Grund, Ablauf, Prüftermin und Widerruf. Nur Menschen delegieren, Agent an Agent ist verboten, und empfangene Rechte werden nicht weitergegeben. Ein Agent handelt **immer im Kontext eines Benutzers und nur mit delegierten Rechten, nie mit eigenen**. Seine wirksamen Rechte sind die Schnittmenge aus drei Grenzen (I-16). Die Aufsicht durch den verantwortlichen Menschen wird bei jeder Entscheidung geprüft. Der Widerruf gilt mit Stichzeitpunkt. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
+| K02 | **Identität (F2)** | *Menschen:* Benutzer und Gruppen kommen aus einem externen IDM über OIDC, SAML und SCIM, unabhängig vom Produkt (z. B. Entra ID, Google Workspace, Keycloak); eine eigene Anmeldung mit Passkeys bleibt möglich. *Verzeichnis:* Menschen, Dienste und Agenten sind Identitäten; Bereiche sind hart getrennt. *Agentenidentität* (Muster Custos): dreistufig aus Definition, Bereitstellung und Laufzeit. Eigentümer, verantwortlicher Mensch, Autonomie-Obergrenze und Höchstdauer sind **Pflichtfelder**. Die Laufzeit hat einen eigenen, kurzlebigen Schlüssel, der an das Zugangstoken und an das Aktions-Token gebunden wird. *Zugangstoken* (Muster Keyportis, Token-Tausch nach RFC 8693): K02 stellt es aus; es nennt den Benutzer als `sub`, den Agenten als `act`, genau eine registrierte Zielgruppe und einen Umfang, der beim Tausch nur kleiner wird. Unbekannte Zielgruppen werden abgelehnt, es gibt kein Refresh-Token für Agenten, die Sitzung wird bei jedem Tausch geprüft. Laufzeit für Agenten standardmäßig höchstens 2 Minuten, für Vermittler wie den MCP-Server höchstens 5 Minuten und nie länger als das Ausgangstoken. Ein Zugangstoken ersetzt nie ein Aktions-Token. Eine Delegationsantwort ohne Verweis, Zeitpunkt oder Ende gilt als Fehler, nie als Erlaubnis. Fällt der Mensch weg, stoppt der Agent. *Delegation* als eigener, dauerhaft gespeicherter Datensatz mit Umfang (Aktion und Ressource), Grund, Ablauf, Prüftermin und Widerruf. Nur Menschen delegieren, Agent an Agent ist verboten, und empfangene Rechte werden nicht weitergegeben. Ein Agent handelt **immer im Kontext eines Benutzers und nur mit delegierten Rechten, nie mit eigenen**. Seine wirksamen Rechte sind die Schnittmenge aus drei Grenzen (I-16). Die Aufsicht durch den verantwortlichen Menschen wird bei jeder Entscheidung geprüft. Der Widerruf gilt mit Stichzeitpunkt. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
 | K03 | **Zugriffsentscheidung (F2)** | Eine Stelle entscheidet, wer was sehen und welche Aktion anstoßen darf, nach Rolle, Attribut, Beziehung und Zweck. Verbot schlägt Erlaubnis. Entschieden wird hier, durchgesetzt an den Übergängen. Sie regelt die **Berechtigung**, nicht den Inhalt einer Handlung (der gehört zum Regelwerk in K11). Feste Reihenfolge der Prüfschritte; jede Entscheidung trägt Regelkennung und Richtlinienversion; Änderung und Nachweis in derselben Transaktion (Muster Custos). | 1 | [R1], [E] ADR-0005, [A] |
 | K19 | **Token-Dienst** | Stellt ein Aktions-Token erst aus, **nachdem** Berechtigung (K03), Regelwerk (K11) und gegebenenfalls die menschliche Freigabe zugestimmt haben (siehe 3.3). Absender, Agent und Auftraggeber übernimmt er aus der geprüften Identität, nie aus der Anfrage. *Felder* nach dem Vertrag `capability.v1` aus Custos: Auftraggeber, Agent, Laufzeitschlüssel, Zweck, Handlungstyp, Werkzeug, Ziel. Bei schreibenden Handlungen werden die **exakten Parameter** über einen Hash gebunden. Bei lesenden Handlungen gilt ein Rahmen mit Budget. *Lebenszyklus* nach dem Grant aus Actarius: signiert, vor der Ausgabe im Nachweis versiegelt, Gültigkeit Sekunden bis wenige Minuten (Standard 5 Minuten). Einmalige Verwendung ist Standard für Schreibzugriffe; die Zustände sind reserviert, verbraucht und ungültig. Nach einer Wiederherstellung werden alle offenen Tokens widerrufen. | 2 | [E] ADR-0004, ADR-0014, [A] |
 | K04 | **Register und Marktplatz** | Ein Katalog für Menschen und Agenten: Agenten, Werkzeuge, Skills, Wissensräume, Modelle und Apps, je mit Eigentümer, Zweck, Risikoklasse und Kosten. Nur Eingetragenes und Freigegebenes läuft. Zuerst ein interner Katalog, später ein Marktplatz über Kundengrenzen. Gelernte Verfahren werden hier als versionierte Skills geführt. In Stufe 1 gibt es ein minimales Register für Modelle und Agenten. | 1 (minimal), 2 | [R1], [R2] |
@@ -256,6 +256,7 @@ Auf der persönlichen Ebene gilt eine ausdrückliche Vorgabe des Benutzers sofor
 |---|---|---|
 | Identität | Mensch (aus IDM), Dienst oder Agent; Bereich; Agent dreistufig (Definition, Bereitstellung, Laufzeit) mit Pflichtfeldern Eigentümer, verantwortlicher Mensch, Autonomie-Obergrenze, Höchstdauer | K02 |
 | Delegation | Delegierender, Agent, Umfang (Aktion und Ressource), Grund, Ablauf, Aufgabe, Prüftermin, Widerruf mit Stichzeitpunkt; bei autonomen Agenten befristet und vorab erteilt | K02 |
+| Zugangstoken | Benutzer (`sub`), Handelnder (`act`), Zielgruppe (genau ein Dienst), Umfang, Verweis auf die Delegation, Bindung an den Laufzeitschlüssel, Gültigkeit (Agent ≤ 2 Min., Vermittler ≤ 5 Min.); mehrfach nutzbar bis zum Ablauf; berechtigt nie allein zu einer Handlung | K02 |
 | Aktions-Token | Auftraggeber, Agent, Laufzeitschlüssel, Zweck, Handlungstyp, Werkzeug, Ziel, Parameter-Hash (Schreiben) oder Rahmen mit Budget (Lesen), Gültigkeit, Zustand (reserviert, verbraucht, ungültig), Signatur | K19 |
 | Ausführungsbeleg | Token-Kennung, Ziel, Inhalts-Hash, Zeitpunkt, Signatur des Gateways | K11, K20 |
 | Zugriffsregel | Regeln nach Rolle, Attribut, Beziehung, Zweck | K03 |
@@ -292,7 +293,7 @@ Auf der persönlichen Ebene gilt eine ausdrückliche Vorgabe des Benutzers sofor
 | K01 Zugang | K02, K03, K13 |
 | K02 Identität | externes IDM, K18, K13 |
 | K03 Zugriffsentscheidung | K02, K13 |
-| K19 Token-Dienst | K02, K03, K11 (Entscheidung), K18, K13 |
+| K19 Token-Dienst | K02 (Zugangstoken), K03, K16, K11 (Entscheidung), K18 (Signaturprozess), K13 |
 | K04 Register | K02, K03, K13 |
 | K05 Assistent | K01, K03, K09, K10, K13 |
 | K06 Agenten-Laufzeit | K02, K03, K04, K09, K10, K11, K13, K14, K16, K19 |
@@ -385,13 +386,14 @@ Gemessen wird auf einem Demo-Datenbestand mit Testsatz.
 
 Die Entscheidungen sind als [ADRs](entscheidungen/) festgehalten (ADR-0001 bis ADR-0017).
 
-**Erledigte Prüfungen** (Analyse [A] vom 14.12.2026):
+**Erledigte Prüfungen** (Analyse [A] vom 14.12.2026, Keyportis als Nachtrag):
 
 | Nr. | Prüfung | Ergebnis |
 |---|---|---|
 | P-01 | Custos | Muster für K02 (dreistufiger Agent, Delegation, Aufsicht) und Felder für K19 (`capability.v1`, dort nur als Vertrag) |
 | P-02 | Actarius | Muster für K11, K13, K14 und den Lebenszyklus von K19 (Grant). K20 und K21 sind neu zu entwerfen. |
 | P-03 | Mnemosarch | Muster für K09 und K12; Kandidat für Originale und Volltext, nicht für Graph oder Vektoren; nur ein Knoten |
+| P-04 | Keyportis | Ersetzt K19 nicht, sondern deckt die Stufe davor ab (Zugangstoken). Muster für K02 (Token-Tausch, Zielgruppen, strenge Delegationsprüfung), für K01 und K09 (Vermittler-Muster am MCP-Server), für K18 und K19 (getrennter Signaturprozess) und für K13 (ohne Protokoll keine Ausgabe). Nicht eingebunden: keine Anbindung externer IDMs, Delegation ohne echte Quelle. Das LLD von K02 vergleicht Keyportis mit Keycloak. |
 
 **Geklärte Punkte** (14.12.2026, [ADR-0017](entscheidungen/ADR-0017.md)):
 
@@ -399,14 +401,13 @@ Die Entscheidungen sind als [ADRs](entscheidungen/) festgehalten (ADR-0001 bis A
 |---|---|---|
 | O-01 | Regelwerk mit vorhandener Regelsprache auswerten? | Ja. Regeldokumente bleiben das Format, OPA/Rego ist die Auswertung (K11, K20). |
 | O-02 | Wohin mit Berechtigungsnahem aus dem Actarius-Regelwerk? | Rollen wie `payment.approve` → K03; Tageslimits und Lesebudgets → K16; Inhaltsregeln bleiben in K11. Prüfreihenfolge K03 → K16 → K11 → Token (K19). |
-| O-05 | Lizenzdateien in Custos, Actarius und Mnemosarch | Laut Yves ergänzt; Code-Übernahme nach ADR-0016 ist frei. |
+| O-05 | Lizenzdateien in Custos, Actarius und Mnemosarch | Alle vier Repos (mit Keyportis) haben eine `LICENSE` mit AGPL-3.0 (geprüft in [A]). Noch zu berichtigen: `Cargo.toml` in Mnemosarch (nennt Apache-2.0) und `package.json` in Keyportis (nennt UNLICENSED). |
 
 **Offene Punkte vor den Low-Level-Designs:**
 
 | Nr. | Frage | Betrifft |
 |---|---|---|
-| P-04 | Repo `keyportis` lesen: Token-Tausch mit erhaltenem Benutzer und höchstens 5 Minuten Laufzeit | K02, K19 |
-| O-03 | Ausführung im Benutzerkontext (OAuth On-Behalf-Of über Entra ID) ist ohne Vorbild und im LLD von K11 neu zu entwerfen. | K11, K02 |
+| O-03 | Ausführung im Benutzerkontext (OAuth On-Behalf-Of über Entra ID) ist ohne Vorbild, auch Keyportis tauscht nur eigene Tokens; im LLD von K11 neu zu entwerfen. Dazu gehört, wie ein an einen Schlüssel gebundenes Benutzertoken getauscht wird, ohne die Bindung zu verlieren. | K11, K02 |
 | O-04 | Nachweisliches Löschen über Schlüsselvernichtung muss der Schlüsseldienst unterstützen (offen bei Mnemosarch) | K13, K18, I-09 |
 
 ---
@@ -440,4 +441,4 @@ Vorgeschlagene Reihenfolge, nach Baustufe 1 und den Abhängigkeiten:
 8. K01 Zugang (Web, Teams, MCP, REST)
 9. K12 Lernschleife (L1 und persönliches Gedächtnis)
 10. K14 Notausschalter, K15 Beobachtung, K17 Mitbestimmung und Datenschutz
-11. Stufe 2: K19 und K11 gemeinsam (nach P-04 und O-03), K20, K21, K04, K06, K07, K08
+11. Stufe 2: K19 und K11 gemeinsam (nach O-03), K20, K21, K04, K06, K07, K08
