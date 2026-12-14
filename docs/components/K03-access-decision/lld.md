@@ -35,7 +35,7 @@ flowchart LR
 
 **Language (ADR-0001):** Go. `cedar-go` evaluates in process, without a sidecar or network hop, which matters for per-hit checks. The Rust reference implementation of Cedar (`cedar-policy-cli`) is used in CI to validate policy sets and to run the same test cases against both implementations (differential test, see 10).
 
-**Why Cedar and not OPA/Rego here (K03-D1):** Cedar's semantics are exactly I-05 (any `forbid` wins, nothing permitted means deny), its schema rejects policies that refer to unknown attributes before they go live, and its policies are short enough for an area administrator to read. OPA/Rego stays the evaluator for the K11 rulebook (O-01), where content rules need a general language. The cost is two policy languages in the platform; see L03-4.
+**Why Cedar and not OPA/Rego here (K03-D1):** Cedar's semantics are exactly I-05 (any `forbid` wins, nothing permitted means deny), its schema rejects policies that refer to unknown attributes before they go live, and its policies are short enough for an area administrator to read. OPA/Rego stays the evaluator for the K11 rulebook (O-01), where content rules need a general language. The platform therefore has two policy languages, one per kind of question; this was confirmed on 14 Dec 2026 (L03-4).
 
 ---
 
@@ -225,6 +225,6 @@ With **live retrieval** (On-Behalf-Of), the source has already checked the user'
 | L03-1 | Relationships beyond IDM groups and source rights | Stage 1 without a relationship store; evaluate OpenFGA (CNCF incubating) when a customer needs it |
 | L03-2 | ~~Second-person approval for standing delegations~~ | Decided 14 Dec 2026: not needed; only the delegating person confirms (K02 LLD 5.5) |
 | L03-3 | Approval role for co-determination (customer side) | Optional role per installation; content of the agreement is the customer's |
-| L03-4 | Two policy languages (Cedar in K03, Rego in K11) | Accept for stage 1; revisit after K11 LLD whether K11 content rules could also use Cedar or K03 could use Rego |
+| L03-4 | ~~Two policy languages~~ | Decided 14 Dec 2026: keep both; Cedar for access decisions in K03, OPA/Rego for content rules in the K11 rulebook (ADR-0017, O-01) |
 | L03-5 | Label mapping for sources other than Microsoft Purview (Google Drive labels, others) | Add per connector in the K09 LLD |
 | L03-6 | Action catalogue for stage 2 | Grows with K11; each action type becomes a Cedar action under `execute` or `approve` |
