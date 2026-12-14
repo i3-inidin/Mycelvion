@@ -33,13 +33,15 @@ One contract is one file per component and interface: `contracts/<kNN>-<name>.<o
 
 | Element | Transport | Content |
 |---|---|---|
-| Calling component | mTLS with a workload certificate from K18 | SPIFFE-style ID `spiffe://<installation>/<component>` |
+| Calling component | mTLS (TLS 1.3, key exchange `X25519MLKEM768` only) with an ML-DSA-65 workload certificate from K18 | SPIFFE-style ID `spiffe://<installation>/<component>` |
 | Identity and principal | `Authorization: Bearer <access token>` (K02), bound to the caller's key (DPoP) | `sub` = person, `act` = agent or service, audience exactly this component |
 | Purpose | Header `Mycelvion-Purpose` | Value from the K03 purpose catalogue ([`k03-catalogues.yaml`](../contracts/k03-catalogues.yaml)) |
 | Run | Header `Mycelvion-Run` | UUIDv7 of the run (question, action or background job) |
 | Tracing | `traceparent` (W3C Trace Context) | For K15; contains no content |
 
 Background jobs without a person (e.g. indexing) carry the service's identity instead of `sub`, and a purpose from the `system.*` class. A component rejects calls without this context.
+
+Post-quantum rules (coding guideline 7, ADR-0018): there is no classical fallback between components; a handshake with another group fails. Tokens and DPoP proofs are signed with ML-DSA-65 and are several kilobytes each, so every component and proxy accepts request headers of at least **64 KB** in total and **16 KB** per header.
 
 ## 4. Common types
 
@@ -50,7 +52,8 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 | `Id` | UUIDv7 (RFC 9562), time-sortable |
 | `Timestamp` | RFC 3339 in UTC, milliseconds |
 | `Hash` | Prefixed with the algorithm: `sha256:<hex>`; default SHA-256 |
-| `Signature` | JWS (RFC 7515); tokens compact, receipts and checkpoints as detached JWS |
+| `Signature` | JWS (RFC 7515), compact or detached; tokens with ML-DSA-65 |
+| `SignatureSet` | Dual signature (classical **and** ML-DSA-65) as JWS JSON serialization, for everything verified longer than a year: receipts, rule documents, policies, journal sections, destruction certificates (K18 LLD 4.11); `SignatureSetHeader` is its base64url form for headers |
 | `KeyRef` | `<purpose>/<key>@<version>`, never the key itself |
 | `Area` | ID of an area within the installation (I-15) |
 | `EvidenceRef` | Sequence number and hash of the entry in K13 |

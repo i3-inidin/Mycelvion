@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K20 guardian
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Check API, detection profile and probe results of a guardian (K20 LLD). The protocol translators\
     \ (Microsoft Graph proxy, SMTP relay, REST proxy) and the Envoy ext_authz service follow their own\
     \ standards; every request through them carries the headers Mycelvion-Action-Token and Mycelvion-Receipt.\n"
@@ -41,7 +41,7 @@ paths:
         in: header
         required: true
         schema:
-          $ref: "common.yaml#/$defs/Signature"
+          $ref: "common.yaml#/$defs/SignatureSetHeader"
       requestBody:
         required: true
         content:

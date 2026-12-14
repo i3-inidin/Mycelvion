@@ -3,7 +3,7 @@ $id: "urn:mycelvion:contracts:common:0.1"
 title: "Mycelvion: common types"
 description: >
   Common data types of all contracts (interface catalogue, section 4).
-  Version 0.1.0.
+  Version 0.2.0.
 $defs:
   Id:
     description: UUIDv7 per RFC 9562.
@@ -21,6 +21,32 @@ $defs:
     description: JWS per RFC 7515, compact or detached (empty payload).
     type: string
     pattern: "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+$"
+  SignatureSet:
+    description: >
+      Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11):
+      JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature
+      (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload
+      may be omitted (detached). Verifiers require both signatures.
+    type: object
+    required: [signatures]
+    properties:
+      payload: { type: string, contentEncoding: base64url }
+      signatures:
+        type: array
+        minItems: 2
+        maxItems: 2
+        items:
+          type: object
+          required: [protected, signature]
+          properties:
+            protected: { type: string, contentEncoding: base64url, description: "Header with alg and kid" }
+            signature: { type: string, contentEncoding: base64url }
+          additionalProperties: false
+    additionalProperties: false
+  SignatureSetHeader:
+    description: A SignatureSet as compact JSON, base64url-encoded, for use in HTTP headers.
+    type: string
+    pattern: "^[A-Za-z0-9_-]+$"
   KeyRef:
     description: Reference to a key, never the key itself. Form <purpose>/<key>@<version>.
     type: string

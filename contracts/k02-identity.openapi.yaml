@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K02 identity"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -678,7 +678,7 @@ components:
       properties:
         deployment: { $ref: "common.yaml#/$defs/Id" }
         public_key:
-          description: Ephemeral public JWK (P-256 or Ed25519); the private key never leaves the runtime
+          description: Ephemeral public JWK, kty AKP with alg ML-DSA-65 (RFC 9964); the private key never leaves the runtime
           type: object
         run: { $ref: "common.yaml#/$defs/Id" }
     Runtime:

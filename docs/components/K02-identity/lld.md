@@ -115,7 +115,7 @@ Every person, group, agent and service has one or more **areas** (I-15). A token
 
 ### 4.1 Format
 
-JWT per RFC 9068 (`typ: at+jwt`), signed ES256 via K18 key `k02.access-token` (header `kid` = KeyRef). Schema: [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml).
+JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) via K18 key `k02.access-token` (header `kid` = KeyRef). An access token is about 5 KB; the interface catalogue (section 3) sets header limits accordingly. Verifiers accept only `ML-DSA-65` for this token type (guideline 7.6). Tokens that an external system must verify are signed with `k02.external-token` (ES256), a registered exception listed in the CBOM; they are never accepted by Mycelvion components. Schema: [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml).
 
 ```json
 {
@@ -199,7 +199,7 @@ sequenceDiagram
   participant K04 as K04 registry
   participant K13 as K13
   participant K18 as K18
-  R->>R: generate key pair (P-256) in memory
+  R->>R: generate key pair (ML-DSA-65) in memory
   R->>K02: POST /v1/runtimes (deployment, public JWK), mTLS as deployment workload
   K02->>K02: definition active, owner and responsible active, reviews not overdue
   K02->>K04: deployment admitted?

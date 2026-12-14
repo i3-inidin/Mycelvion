@@ -12,7 +12,7 @@
 
 ```json
 {
-  "typ": "mycelvion-action+jwt", "alg": "ES256", "kid": "k19.action-token/main@4"
+  "typ": "mycelvion-action+jwt", "alg": "ML-DSA-65", "kid": "k19.action-token/main@4"
 }
 {
   "iss": "https://k19.customer-a.mycelvion.example",

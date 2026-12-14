@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K11 action gateway
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5)\
     \ and rulebook administration (K11 LLD). Agents call with their access token (audience k11, DPoP with\
     \ the runtime key). Action types and parameter schemas: k11-action-types.yaml; receipts: k11-receipt.schema.yaml.\n"
@@ -494,7 +494,7 @@ components:
           - unresolved
           - failed
         receipt:
-          $ref: "common.yaml#/$defs/Signature"
+          $ref: "common.yaml#/$defs/SignatureSet"
         target_ref:
           type: string
           description: Id in the target (message id
@@ -556,4 +556,4 @@ components:
           - superseded
           - rejected
         signature:
-          $ref: "common.yaml#/$defs/Signature"
+          $ref: "common.yaml#/$defs/SignatureSet"

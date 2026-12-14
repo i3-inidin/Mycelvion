@@ -147,7 +147,7 @@ sequenceDiagram
 ### 4.1 Checkpoint
 
 - Format per C2SP `tlog-checkpoint` (signed note): origin `mycelvion/<installation>`, size, root hash, signatures.
-- Every minute (or after 10,000 entries), the checkpoint service signs via K18 with `k13.checkpoint` (Ed25519, additionally ML-DSA-65 as soon as the store supports it; K18 LLD L18-3).
+- Every minute (or after 10,000 entries), the checkpoint service signs via K18 with `k13.checkpoint`: Ed25519 **and** ML-DSA-65, both as lines of the signed note (K18 LLD 4.11). A checkpoint with only one signature is invalid.
 - Before signing, the service checks the consistency proof to the previous checkpoint. If it fails, nothing is signed; K13 halts and reports to K14 and K21.
 - K18's journal sections are taken in as entries of type `k18.journal.section`. Checkpoint signatures appear there and therefore in the next checkpoint (no loop, K18 LLD 4.6).
 
@@ -157,6 +157,7 @@ sequenceDiagram
 - The time stamp is verified (signature, provider certificate against the EU trusted list, hash) and written to the log as a `k13.timestamp` entry.
 - The default is a qualified provider from Estonia (e.g. SK ID Solutions), replaceable by any qualified provider on the EU trusted list. A second provider can be configured as a fallback.
 - **Offline or on failure:** checkpoints continue. As soon as the service is reachable, the latest checkpoint is stamped; a consistency proof links it to all unstamped ones. The time in between is evidenced only by our own signatures. K13 writes `system.timestamp.gap` for this, and every audit package states the gap.
+- **Post-quantum:** qualified time stamps are still signed classically by the providers. Their evidence therefore rests on the dual checkpoint signature underneath; as soon as qualified providers on the EU trusted list offer post-quantum time stamps, existing stamps are renewed with them (re-time-stamping, as in RFC 4998), and the provider setting prefers them (guideline 7.7, PQ-7).
 
 ### 4.3 Witness (optional)
 

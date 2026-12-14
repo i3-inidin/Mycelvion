@@ -67,7 +67,7 @@ External IDM, K18 and K13. K04 in stage 1 only as the minimal registry of agents
 | K02-D2 | **Keycloak only as an optional bundled IDM** for customers without their own, connected like any external IDM | Keeps K02 uniform; Keycloak stays replaceable |
 | K02-D3 | **Keyportis patterns, not Keyportis itself**; Custos patterns for agents and delegation | Analysis 8.6 and 2.6: Keyportis lacks external IDMs and a delegation source; Custos is Python with its own directory and crypto |
 | K02-D4 | **Pseudonyms** for every identity in tokens and evidence; real names only in K02, encrypted | I-12, K13 field rules; GDPR |
-| K02-D5 | Access tokens as **JWT** (RFC 9068 profile), **DPoP-bound** (RFC 9449), signed with ES256 via K18 | Verifiable by every component and by guardians without calling K02 |
+| K02-D5 | Access tokens as **JWT** (RFC 9068 profile), **DPoP-bound** (RFC 9449), signed with **ML-DSA-65** (RFC 9964) via K18; runtime DPoP keys are ML-DSA-65 too | Verifiable by every component and by guardians without calling K02; internal tokens are post-quantum by default (ADR-0018). Tokens for external verifiers only use the registered exception `k02.external-token` (ES256) |
 | K02-D6 | Agent tokens at most **2 minutes**, intermediaries at most **5 minutes**, people's internal tokens 5 minutes | ADR-0017; revocation takes effect quickly without online checks |
 
 ## 8. Risks

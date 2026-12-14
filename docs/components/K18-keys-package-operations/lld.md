@@ -62,23 +62,28 @@ Every key has a fixed purpose. A purpose belongs to exactly one component.
 
 | Purpose | Holder | Operation | Algorithm | Rotation | Keep verification key |
 |---|---|---|---|---|---|
-| `k02.access-token` | K02 | sign | ES256 (alternative EdDSA) | 30 days | Maximum token lifetime + 1 day |
+| `k02.access-token` | K02 | sign | ML-DSA-65 | 30 days | Maximum token lifetime + 1 day |
+| `k02.external-token` | K02 (only created if an external system must verify a Mycelvion token; registered exception, guideline 7.6) | sign | ES256 | 30 days | Maximum token lifetime + 1 day |
 | `k02.upstream` | ring per person (K02 LLD 5.6) | wrap, unwrap, **user-bound** | AES-256-GCM | 365 days | Until destruction |
-| `k03.policy` | K03 (policy administration) | sign | Ed25519 | 365 days | Permanently |
-| `k19.action-token` | K19 | sign | ES256 | 30 days | Permanently (receipts stay verifiable) |
-| `k11.receipt` | K11 | sign | ES256 | 30 days | Permanently |
-| `k11.rule-document` | K11 (rule administration) | sign | Ed25519 | 365 days | Permanently |
-| `k11.decision` | K11 (rulebook decisions for K19) | sign | ES256 | 30 days | 1 year |
-| `k14.release` | K14 (releases of halts) | sign | Ed25519 | 365 days | Permanently |
-| `k17.proof` | K17 (proof packages) | sign | Ed25519 | 365 days | Permanently |
-| `k04.package` | K04 (marketplace packages, stage 3) | sign | Ed25519 | 365 days | Permanently |
-| `k13.checkpoint` | K13 | sign | Ed25519 **and** ML-DSA-65 if the store supports it | 90 days | Permanently |
-| `k18.journal` | K18 | sign | Ed25519 | 90 days | Permanently |
-| `k18.workload-ca` | K18 | sign | ES256 | 365 days, certificates 24 hours | Until all certificates have expired |
+| `k03.policy` | K03 (policy administration) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
+| `k19.action-token` | K19 | sign | ML-DSA-65 | 30 days | Permanently (receipts stay verifiable) |
+| `k11.receipt` | K11 | sign | ES256 **and** ML-DSA-65 | 30 days | Permanently |
+| `k11.rule-document` | K11 (rule administration) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
+| `k11.decision` | K11 (rulebook decisions for K19) | sign | ML-DSA-65 | 30 days | 1 year |
+| `k14.release` | K14 (releases of halts) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
+| `k17.proof` | K17 (proof packages) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
+| `k04.package` | K04 (marketplace packages, stage 3) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
+| `k13.checkpoint` | K13 | sign | Ed25519 **and** ML-DSA-65 | 90 days | Permanently |
+| `k18.journal` | K18 | sign | Ed25519 **and** ML-DSA-65 | 90 days | Permanently |
+| `k18.workload-ca` | K18 | sign | ML-DSA-65 | 365 days, certificates 24 hours | Until all certificates have expired |
+| `k01.edge-tls` | K01 (TLS endpoints reached by browsers and external clients; registered exception) | sign | ES256 certificate from a public or the customer's CA; ML-DSA-65 as soon as clients accept it. Key exchange stays `X25519MLKEM768` first | per CA | Until the certificate has expired |
 | `<component>.data` | per data store | wrap, unwrap | AES-256-GCM (KEK), data key per object group | 365 days, old material only for unwrapping | Until all data is rewrapped |
 | `k12.user` | ring per user | wrap, unwrap, **user-bound** | AES-256-GCM | 365 days | Until destruction |
 | `k13.person` | ring per person and year in the evidence chain (K13 LLD) | wrap, unwrap | AES-256-GCM | never (destruction only) | Until destruction |
+| `k18.pq-wrap` | K18.S (ML-DSA keys of stores without ML-DSA, 4.11) | wrap, unwrap | AES-256-GCM | 365 days | Until all wrapped keys are destroyed |
 | `k18.backup` | K18.O | wrap, unwrap | AES-256-GCM | 365 days | Until the last backup encrypted with it has expired |
+
+Algorithms follow the coding guideline, chapter 7 (ADR-0018): "A **and** B" means two signatures by two keys of one purpose, delivered together (4.11); on a store without Ed25519 (Key Vault) the classical half is ES256. Classical-only purposes exist only where an external system is the verifier; they are registered exceptions and listed in the CBOM.
 
 Images and charts are **not** signed in an installation but at INIDIN OÜ in the build pipeline (5.2).
 
@@ -119,7 +124,7 @@ sequenceDiagram
   F-->>C: Signature, key ref with version
 ```
 
-- The facade signs **only hashes** (SHA-256 or SHA-384). Building the content and the hash stays with the caller.
+- The facade signs **only hashes** (SHA-256 or SHA-384). Building the content and the hash stays with the caller. For ML-DSA the caller sends the **external μ** of FIPS 204 (64 bytes, computed over the message with the key's public key from the JWKS) instead of a hash; the result is an ordinary ML-DSA signature over the message (4.11).
 - No durably written entry, no signature (I-03; Sigillarch pattern 9.3, item 4).
 - If the store fails, the answer is "halted", never a local fallback signature.
 
@@ -142,9 +147,9 @@ Every adapter reports its capabilities at start-up. The facade measures them wit
 
 | Capability | Sigillarch | OpenBao Transit | Azure Key Vault / Managed HSM | HSM (PKCS#11) |
 |---|---|---|---|---|
-| Sign ES256, Ed25519 | yes | yes | ES256 yes; Ed25519 to be checked | per device |
-| Sign ML-DSA-65 | yes | to be checked (L18-3) | to be checked (L18-3) | per device |
-| Wrap/unwrap (AES-256-GCM) | yes | yes | yes (Managed HSM; RSA wrap in the standard vault) | yes |
+| Sign ES256, Ed25519 | yes | yes | ES256 yes; Ed25519 no | per device |
+| Sign ML-DSA-65 | yes | yes, from OpenBao 2.7 (Transit `mldsa-65`) | no: facade signs with a store-wrapped key (4.11) | per device, otherwise as Key Vault |
+| Wrap/unwrap (AES-256) | yes | yes | yes, Managed HSM only (AES-KW, AES-GCM); the standard vault, which wraps with RSA, is not supported | yes |
 | Immediate destruction | yes, confirmed by all nodes | yes (`deletion_allowed`) | no: soft delete with 7 to 90 days retention, then final | yes (`C_DestroyObject`) |
 | Signed destruction certificate from the store | **yes** (certificate with "backup-free from") | no | no | no |
 | Destroy rings together | yes | no (facade destroys one by one) | no (facade destroys one by one) | per device |
@@ -209,7 +214,7 @@ sequenceDiagram
 ### 4.9 Workload certificates
 
 - cert-manager issues each component a certificate with the ID `spiffe://<installation>/<component>`. Lifetime 24 hours, renewal after 16 hours.
-- The issuer's key lives in K18.S (`k18.workload-ca`); cert-manager calls the facade through its own issuer adapter.
+- The issuer's key lives in K18.S (`k18.workload-ca`, ML-DSA-65); cert-manager calls the facade through its own issuer adapter. Certificates carry ML-DSA-65 keys and signatures (RFC 9881); TLS between components uses `X25519MLKEM768` only (interface catalogue, section 3).
 - If the facade fails, existing certificates keep working for up to 8 hours. This is the only function that briefly bridges a key service outage.
 
 ### 4.10 Failure cases
@@ -224,6 +229,12 @@ sequenceDiagram
 | Key locked or destroyed | `k18.forbidden.state` (403). |
 | Rate exceeded | `k18.halted.rate` (429, retryable). |
 | Adapter reports a capability, probe fails | Capability counts as absent; start only if no mandatory purpose needs it. |
+
+### 4.11 Post-quantum signatures
+
+- **Dual signatures:** for purposes marked "A **and** B" the facade signs the hash with the classical key and the external μ with the ML-DSA key, writes one journal entry for both and returns both. Callers deliver them as a JWS JSON serialization with two signatures (`SignatureSet` in `common.yaml`). Verifiers require **both**; a signature set with only one is invalid.
+- **Store without ML-DSA (K18-D7):** the facade generates the ML-DSA key with `aws-lc-rs`, stores it only wrapped by an AES-256 key of the store (`k18.pq-wrap`), unwraps it into locked memory for at most 5 minutes, and zeroises it afterwards. The classical part of a dual signature stays in the store, so a forger needs both. For ML-DSA-only purposes (tokens, workload CA) this key is the only one; customers who require hardware protection for them choose a store with ML-DSA (OpenBao 2.7 or later, Sigillarch, an HSM with ML-DSA). The capability report names the source of each signature.
+- **Probe:** at start-up the facade signs and verifies a test vector per purpose and algorithm; a purpose whose algorithms cannot be served is reported as degraded and refused, never downgraded to classical-only.
 
 ---
 
@@ -330,7 +341,7 @@ A signed archive with chart, all images, SBOMs, signatures, the cosign verificat
 | Restore brings back deleted data | Destruction list reapplied after every restore (6.2) |
 | Supply chain (dependencies) | SBOM, licence and vulnerability checks in CI, provenance |
 | Lateral movement in the cluster | Network denied by default, only mTLS, egress only via proxy |
-| Post-quantum risk for long-lived proofs | Dual signature of checkpoints as soon as the store supports ML-DSA; algorithm stated in every signature |
+| Quantum computer forges signatures or decrypts traffic | ML-DSA-65 for tokens and certificates, dual signatures for every long-lived proof, `X25519MLKEM768` for TLS, AES-256 only (4.11, guideline 7); algorithm stated in every signature |
 
 ---
 
@@ -355,6 +366,8 @@ A signed archive with chart, all images, SBOMs, signatures, the cosign verificat
 |---|---|---|
 | L18-1 | Sigillarch as a container for k3s? | OpenBao for `small` for now; clarify a Sigillarch container package with the Sigillarch project |
 | L18-2 | Is Key Vault's deletion proof (7 to 90 days retention) equivalent for customers? | Shortest retention (7 days) as default; clarify with the first customer at site A |
-| L18-3 | Can OpenBao and Key Vault sign with ML-DSA-65? | Check during build; until then checkpoints only with Ed25519 |
+| L18-3 | ~~Can OpenBao and Key Vault sign with ML-DSA-65?~~ | Resolved: OpenBao from 2.7 yes; Key Vault no, covered by K18-D7 (4.11) |
+| L18-6 | Do all TLS stacks in use verify ML-DSA certificates (rustls, Go `crypto/tls`, OpenSSL 3.5 for Python and Node.js)? | Test in the first build; a stack that cannot gets a mesh sidecar that terminates mTLS, never a classical certificate |
+| L18-7 | ML-DSA verification of JWS in every language | Rust `aws-lc-rs`, Go `crypto/mldsa` (Go 1.27); Python and TypeScript via one shared Rust library with bindings, decided by ADR before the first Python or TypeScript verifier |
 | L18-4 | INIDIN OÜ registry: self-hosted or an EU provider's service? | Decide in the project before the first package ships |
 | L18-5 | Health checks: own code or Flagger? | Start with Flux and readiness checks; add Flagger if load-based progressive delivery is needed |

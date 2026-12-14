@@ -28,8 +28,8 @@
 For every request that reaches a guardian:
 
 1. **Halt:** K14 state (stream, fail-closed after 30 s) → block `halted`.
-2. **Token:** header `Mycelvion-Action-Token`; signature with K19's published keys; `exp`; `epoch` ≥ current; not on the revocation list (K19 events); `action`, `tool`, `target` match what the translator derived from the request.
-3. **Receipt:** header `Mycelvion-Receipt`; signature with K11's receipt keys; `token` = token `jti`; `target` matches.
+2. **Token:** header `Mycelvion-Action-Token`; signature (ML-DSA-65) with K19's published keys; `exp`; `epoch` ≥ current; not on the revocation list (K19 events); `action`, `tool`, `target` match what the translator derived from the request.
+3. **Receipt:** header `Mycelvion-Receipt`; both signatures (ES256 and ML-DSA-65) with K11's receipt keys; `token` = token `jti`; `target` matches.
 4. **Content hash:** the translator recomputes the canonical parameters and content bodies from the actual request (e.g. MIME message, Graph JSON) and compares with `content_hash` and, for writes, with the token's `params`.
 5. **Prohibitions:** detectors on the content; active prohibition rules (baseline and default tier rule documents whose type is `prohibition`, verified by signature, evaluated in the guardian's own evaluator).
 6. **Limits:** e.g. at most 2 sends per agent and recipient domain in 24 h (Actarius default), configurable.
