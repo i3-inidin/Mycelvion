@@ -1,0 +1,213 @@
+openapi: 3.1.0
+info:
+  title: "K09 knowledge layer: ingest"
+  version: 0.1.0
+  description: >
+    Ingest API for connector workers (K09 LLD, section 3). A connector worker
+    authenticates with mTLS as its own service identity (s-k09-<source>) and a service
+    access token (audience k09). It may only write to its own source.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k09.ingest.v1
+  x-mycelvion-consumers: [k09-connectors]
+servers:
+  - url: https://k09-ingest.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - accessToken: []
+paths:
+  /v1/items:
+    post:
+      operationId: ingestItem
+      summary: Ingest a new item or a new revision with its rights
+      parameters:
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [metadata, content]
+              properties:
+                metadata: { $ref: "#/components/schemas/ItemMetadata" }
+                content:
+                  type: string
+                  contentMediaType: application/octet-stream
+            encoding:
+              metadata:
+                contentType: application/json
+      responses:
+        "201":
+          description: Revision stored and evidenced
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IngestResult" }
+        "200":
+          description: Unchanged content (same hash); rights updated if different
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IngestResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/items/{source}/{external_id}:
+    parameters:
+      - { name: source, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+      - { name: external_id, in: path, required: true, schema: { type: string, maxLength: 512 } }
+    delete:
+      operationId: deleteItem
+      summary: The item was deleted in the source
+      parameters:
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "202":
+          description: Excluded at once; derivatives follow
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/items/{source}/{external_id}/rights:
+    parameters:
+      - { name: source, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+      - { name: external_id, in: path, required: true, schema: { type: string, maxLength: 512 } }
+    put:
+      operationId: updateRights
+      summary: Rights changed in the source without a content change
+      parameters:
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Rights" }
+      responses:
+        "200":
+          description: New rights version
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rights_version: { type: integer }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/sync-state/{source}:
+    parameters:
+      - { name: source, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    get:
+      operationId: getSyncState
+      summary: Delta token and last full sync, kept by K09 for the connector
+      responses:
+        "200":
+          description: Sync state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyncState" }
+    put:
+      operationId: putSyncState
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SyncState" }
+      responses:
+        "204": { description: Stored }
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Service access token (client credentials with mTLS, RFC 8705), audience k09.
+  parameters:
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, maxLength: 128 }
+  responses:
+    Invalid:
+      description: Invalid metadata
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Forbidden:
+      description: Not this connector's source
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: K13 unavailable or halted (I-03)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+  schemas:
+    Rights:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [taken_over, mapped] }
+        groups:
+          description: External group ids as delivered by the source; K09 maps them to K02 group ids
+          type: array
+          items: { type: string }
+        persons:
+          description: External user ids; mapped to pseudonyms via K02
+          type: array
+          items: { type: string }
+        owner: { type: string }
+        organisation_wide: { type: boolean, default: false }
+        taken_at: { $ref: "common.yaml#/$defs/Timestamp" }
+    ItemMetadata:
+      type: object
+      required: [source, external_id, media_type, modified, rights]
+      properties:
+        source: { $ref: "common.yaml#/$defs/Id" }
+        external_id: { type: string, maxLength: 512 }
+        container: { type: string, description: Site, drive, bucket, repository or entity set }
+        media_type: { type: string }
+        title: { type: string, maxLength: 512 }
+        link: { type: string, format: uri }
+        modified: { $ref: "common.yaml#/$defs/Timestamp" }
+        source_version: { type: string, description: ETag or version id in the source }
+        content_hash: { $ref: "common.yaml#/$defs/Hash" }
+        sensitivity_label: { type: string }
+        language: { type: string }
+        rights: { $ref: "#/components/schemas/Rights" }
+    IngestResult:
+      type: object
+      required: [object, revision, rights_version, evidence]
+      properties:
+        object: { $ref: "common.yaml#/$defs/Id" }
+        revision: { type: integer }
+        rights_version: { type: integer }
+        data_class: { type: string }
+        indexed: { type: boolean, description: false for unknown formats }
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    SyncState:
+      type: object
+      properties:
+        delta_token: { type: string }
+        last_full_sync: { $ref: "common.yaml#/$defs/Timestamp" }
+        subscriptions:
+          description: Change notification subscriptions (e.g. Microsoft Graph) with expiry
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              expires: { $ref: "common.yaml#/$defs/Timestamp" }

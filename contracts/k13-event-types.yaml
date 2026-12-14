@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.3.0
+version: 0.4.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -57,10 +57,14 @@ types:
     version: 1
     writers: [k09]
     fields:
-      evidence: { type: ref }
+      evidence: { type: ref, note: "passage released (object, revision, anchor)" }
       decision: { type: code, values: [allowed, denied] }
       rule: { type: ref }
       route: { type: code, values: [live, index] }
+      query_hash: { type: hash }
+      batch: { type: id, note: "k03.decision.batch that decided this hit" }
+      rights_version: { type: number }
+      index_generation: { type: number }
   f.model:
     version: 1
     writers: [k10]
@@ -87,14 +91,20 @@ types:
     fields:
       source: { type: ref }
       original: { type: ref }
+      revision: { type: number }
       content_hash: { type: hash }
+      rights_mode: { type: code, values: [taken_over, mapped] }
+      rights_version: { type: number }
+      data_class: { type: code }
   w.derivative:
     version: 1
     writers: [k09]
     fields:
       original: { type: ref }
+      inputs: { type: ref_list }
       derivative: { type: ref }
-      kind: { type: code }
+      kind: { type: code, values: [fulltext, vector, statement, glossary] }
+      generator: { type: ref }
   w.deletion:
     version: 1
     writers: [k09]
@@ -102,6 +112,27 @@ types:
       original: { type: ref }
       derivatives: { type: ref_list }
       request: { type: id }
+      reason: { type: code, values: [source_deleted, erasure, retention, admin] }
+      deletion_sequence: { type: number }
+  k09.statement:
+    version: 1
+    writers: [k09]
+    fields:
+      statement: { type: id }
+      change: { type: code, values: [created, reviewed, invalidated, replaced, rejected] }
+      status: { type: code, values: [proposal, proven, reviewed, authoritative, invalid, rejected] }
+      origin: { type: code, values: [generated, human] }
+      text_hash: { type: hash }
+      sources: { type: ref_list }
+  k09.source:
+    version: 1
+    writers: [k09]
+    fields:
+      source: { type: id }
+      change: { type: code, values: [configured, mapping_changed, stopped] }
+      standard: { type: code }
+      rights_mode: { type: code, values: [taken_over, mapped, live_only] }
+      mapping_hash: { type: hash }
   l.recorded:
     version: 1
     writers: [k12]

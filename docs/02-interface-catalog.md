@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.4 (framework, K18, K13, K02 and K03 contracts) |
+| **Version** | 14 Dec 2026, draft 0.5 (framework, K18, K13, K02, K03 and K09 contracts) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -92,7 +92,10 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k03.policy-schema.v1` | K03 | policy authors, K11 (action types) | Cedar schema | draft, [file](../contracts/k03-policy.cedarschema), policy sets in [`k03-policies/`](../contracts/k03-policies/) |
 | `k03.catalogues.v1` (purposes, data classes) | K03 | all | YAML, served by the API | draft, [file](../contracts/k03-catalogues.yaml) |
 | `k03.events.v1` | K03 | K01, K05, K09, K10, K11, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k03-events.asyncapi.yaml) |
-| `k09.retrieval.v1`, `k09.connector.v1` | K09 | K05, K06, K12 | OpenAPI | planned |
+| `k09.retrieval.v1` | K09 | K05, K06, K12, K17 | OpenAPI | draft, [file](../contracts/k09-retrieval.openapi.yaml) |
+| `k09.ingest.v1` | K09 | K09 connector workers | OpenAPI | draft, [file](../contracts/k09-ingest.openapi.yaml) |
+| `k09.connector.v1` (implemented by each connector worker) | connector workers | K09 | OpenAPI | draft, [file](../contracts/k09-connector.openapi.yaml) |
+| `k09.events.v1` | K09 | K05, K12, K15, K17 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
 | `k10.model.v1` | K10 | K05, K06, K12 | OpenAPI | planned |
 | `k16.budget.v1` | K16 | K10, K19 | OpenAPI | planned |
 | `k14.halt.v1` | K14 | all crossings | OpenAPI and events | planned |
