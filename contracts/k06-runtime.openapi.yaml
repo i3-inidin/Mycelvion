@@ -1,0 +1,500 @@
+openapi: "3.1.0"
+info:
+  title: K06 agent runtime
+  version: "0.1.0"
+  description: "Agent sessions, messages, steps and triggers (K06 LLD). Every session runs isolated, on\
+    \ behalf of one person, with a delegation that person granted, and with at most two of untrusted input,\
+    \ sensitive data and external effect (I-07).\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k06.runtime.v1
+  x-mycelvion-consumers:
+  - k01
+  - k07
+  - k15
+servers:
+- url: "https://k06-runtime.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Sessions
+- name: Triggers
+paths:
+  /v1/sessions:
+    post:
+      tags:
+      - Sessions
+      operationId: startSession
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - agent
+              - mode
+              - input
+              properties:
+                agent:
+                  type: string
+                  description: Agent pseudonym (K02)
+                mode:
+                  type: string
+                  enum:
+                  - interactive
+                  - workflow
+                delegation:
+                  $ref: "common.yaml#/$defs/Id"
+                workflow_step:
+                  type: string
+                  description: K07 step reference
+                  for mode workflow: null
+                input:
+                  type: string
+                  maxLength: 20000
+                attachments:
+                  type: array
+                  items:
+                    type: string
+                    description: K09 object or passage reference
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
+    get:
+      tags:
+      - Sessions
+      operationId: listSessions
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: agent
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: "#/components/schemas/SessionState"
+      responses:
+        "200":
+          description: Sessions of the caller (or of the agents they own or are responsible for)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Session"
+  "/v1/sessions/{session}":
+    get:
+      tags:
+      - Sessions
+      operationId: getSession
+      parameters:
+      - name: session
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+  "/v1/sessions/{session}/messages":
+    post:
+      tags:
+      - Sessions
+      operationId: sendMessage
+      summary: The person answers a question of the agent or adds an instruction (interactive only)
+      parameters:
+      - name: session
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              properties:
+                text:
+                  type: string
+                  maxLength: 20000
+      responses:
+        "202":
+          description: Accepted
+        "409":
+          $ref: "#/components/responses/Conflict"
+  "/v1/sessions/{session}/steps":
+    get:
+      tags:
+      - Sessions
+      operationId: streamSteps
+      summary: Steps and messages as server-sent events
+      parameters:
+      - name: session
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: text/event-stream; each event data is a Step
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  "/v1/sessions/{session}/stop":
+    post:
+      tags:
+      - Sessions
+      operationId: stopSession
+      parameters:
+      - name: session
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "202":
+          description: Stopping
+  /v1/triggers:
+    get:
+      tags:
+      - Triggers
+      operationId: listTriggers
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Triggers of the caller
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Trigger"
+    post:
+      tags:
+      - Triggers
+      operationId: createTrigger
+      summary: "Only the person the agent acts for, authenticated directly (no agent token)"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Trigger"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trigger"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/v1/triggers/{trigger}":
+    patch:
+      tags:
+      - Triggers
+      operationId: updateTrigger
+      parameters:
+      - name: trigger
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                state:
+                  type: string
+                  enum:
+                  - active
+                  - paused
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trigger"
+    delete:
+      tags:
+      - Triggers
+      operationId: deleteTrigger
+      parameters:
+      - name: trigger
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "204":
+          description: Deleted
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    SessionState:
+      type: string
+      enum:
+      - starting
+      - running
+      - waiting
+      - blocked
+      - ended
+    Flags:
+      type: object
+      description: Rule of two flags (I-07); only ever switch on within a session
+      required:
+      - untrusted_input
+      - sensitive_data
+      - external_effect
+      properties:
+        untrusted_input:
+          type: boolean
+        sensitive_data:
+          type: boolean
+        external_effect:
+          type: boolean
+    Session:
+      type: object
+      required:
+      - id
+      - run
+      - agent
+      - mode
+      - state
+      - flags
+      - started
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        run:
+          $ref: "common.yaml#/$defs/Id"
+        agent:
+          type: string
+        version:
+          type: string
+        mode:
+          type: string
+          enum:
+          - interactive
+          - trigger
+          - workflow
+        state:
+          $ref: "#/components/schemas/SessionState"
+        flags:
+          $ref: "#/components/schemas/Flags"
+        steps:
+          type: integer
+        question:
+          type: string
+          description: Open question to the person
+          in state waiting: null
+        pending_actions:
+          type: array
+          items:
+            $ref: "common.yaml#/$defs/Id"
+        answer:
+          type: string
+        started:
+          $ref: "common.yaml#/$defs/Timestamp"
+        ended:
+          $ref: "common.yaml#/$defs/Timestamp"
+        end_reason:
+          type: string
+          enum:
+          - done
+          - failed
+          - stopped
+          - killed
+          - limit
+          - timeout
+          - revoked
+    Step:
+      type: object
+      required:
+      - session
+      - number
+      - kind
+      - result
+      properties:
+        session:
+          $ref: "common.yaml#/$defs/Id"
+        number:
+          type: integer
+        kind:
+          type: string
+          enum:
+          - model
+          - knowledge
+          - memory
+          - action
+          - extraction
+          - message
+        target:
+          type: string
+        result:
+          type: string
+          enum:
+          - ok
+          - refused
+          - failed
+          - waiting
+        reason:
+          type: string
+        flags:
+          $ref: "#/components/schemas/Flags"
+    Trigger:
+      type: object
+      required:
+      - agent
+      - kind
+      - spec
+      - purpose
+      - delegation
+      - input_template
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        agent:
+          type: string
+        kind:
+          type: string
+          enum:
+          - schedule
+          - event
+          - manual
+        spec:
+          type: object
+          description: "schedule: {cron, time_zone}; event: {type, filter}"
+          properties:
+            cron:
+              type: string
+            time_zone:
+              type: string
+            type:
+              type: string
+            filter:
+              type: object
+        purpose:
+          type: string
+        delegation:
+          $ref: "common.yaml#/$defs/Id"
+        input_template:
+          type: string
+          maxLength: 20000
+        expires:
+          $ref: "common.yaml#/$defs/Timestamp"
+        state:
+          type: string
+          enum:
+          - active
+          - paused
+          - expired
+        last_fired:
+          $ref: "common.yaml#/$defs/Timestamp"

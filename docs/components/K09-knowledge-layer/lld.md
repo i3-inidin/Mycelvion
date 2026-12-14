@@ -235,7 +235,7 @@ Agents (K06) use the same API with their own access token (audience `k09`, `act`
 - Originals encrypted at rest with per-object data keys; crypto-shredding on deletion.
 - Area partitions in every store; queries never span areas (I-15).
 - No content in logs or metrics; queries are stored only as hashes in evidence.
-- Prompt injection from content is out of scope for K09 but every passage carries its origin so that K05/K06 can treat it as untrusted (I-07).
+- Prompt injection from content is out of scope for K09 but every passage carries its origin so that K05/K06 can treat it as untrusted (I-07). Each source has a `trust` setting (`internal` or `external`, default `external`), returned with every passage; K06 counts external passages as untrusted input.
 
 ---
 

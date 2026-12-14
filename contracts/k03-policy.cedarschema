@@ -88,6 +88,12 @@ namespace Mycelvion {
     intermediary?: String,      // pseudonym of an intermediary, if any
     amount_cents?: Long,        // for typed actions with an amount
     second_person?: Bool,       // set when the request is the approval by a second person
+    session?: SessionFlags,     // agent sessions only: set by the K06 session proxy (I-07)
+  };
+  type SessionFlags = {         // monotonic within one agent session (K06 LLD 4)
+    untrusted_input: Bool,
+    sensitive_data: Bool,
+    external_effect: Bool,
   };
 
   // Read and write knowledge (crossing 1)

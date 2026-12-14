@@ -86,3 +86,16 @@ when { context has agent };
 @reason("K04 four-eyes: the owner never admits their own entry")
 forbid (principal, action == Mycelvion::Action::"registry.admit", resource is Mycelvion::RegistryEntry)
 when { resource.owner == principal };
+
+@id("baseline.rule-of-two.effect")
+@reason("I-07: untrusted input and sensitive data already in the session")
+forbid (principal, action in Mycelvion::Action::"execute", resource)
+when { context has session && context.session.untrusted_input && context.session.sensitive_data };
+
+@id("baseline.rule-of-two.sensitive")
+@reason("I-07: untrusted input and external effect already in the session")
+forbid (principal, action == Mycelvion::Action::"read", resource)
+when {
+  context has session && context.session.untrusted_input && context.session.external_effect &&
+  resource has data_class && ["confidential", "restricted", "personal-special"].contains(resource.data_class)
+};
