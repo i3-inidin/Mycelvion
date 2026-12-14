@@ -1,0 +1,67 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k19.action-token:0.1"
+title: "K19 action token claims (contract k19.action-token-claims.v1)"
+description: >
+  Claims of the action token (K19 LLD 1). JWS with typ mycelvion-action+jwt, ES256 via
+  K18 key k19.action-token. Writes carry params, reads carry frame. Version 0.1.0.
+  Licence AGPL-3.0-only.
+x-mycelvion-contract: k19.action-token-claims.v1
+x-mycelvion-consumers: [k11, k20, targets]
+type: object
+required: [iss, jti, sub, cnf, area, purpose, action, tool, target, mode, decisions, versions, epoch, iat, exp]
+properties:
+  iss: { type: string, format: uri }
+  jti: { $ref: "common.yaml#/$defs/Id" }
+  sub: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
+  act: { $ref: "k02-access-token.schema.yaml#/$defs/Actor" }
+  cnf:
+    type: object
+    required: [jkt]
+    properties:
+      jkt: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+    additionalProperties: false
+  area: { $ref: "common.yaml#/$defs/Area" }
+  purpose: { type: string }
+  del: { $ref: "common.yaml#/$defs/Id" }
+  action: { type: string, pattern: "^[a-z][a-z0-9_.-]{0,62}$" }
+  tool: { type: string, description: "Tool id with version, e.g. erp-payments@3.2.0" }
+  target: { type: string }
+  mode: { type: string, enum: [write, read] }
+  params:
+    description: SHA-256 over the RFC 8785 canonical JSON of the declared parameters (writes)
+    $ref: "common.yaml#/$defs/Hash"
+  frame:
+    description: Read frame with budget (reads)
+    type: object
+    required: [resources]
+    properties:
+      resources: { type: string }
+      max_calls: { type: integer, minimum: 1 }
+      max_items: { type: integer, minimum: 1 }
+    additionalProperties: false
+  decisions:
+    type: object
+    required: [k03, k16, k11]
+    properties:
+      k03: { $ref: "common.yaml#/$defs/Id" }
+      k16: { $ref: "common.yaml#/$defs/Id" }
+      k11: { $ref: "common.yaml#/$defs/Id" }
+      approval: { oneOf: [{ $ref: "common.yaml#/$defs/Id" }, { type: "null" }] }
+    additionalProperties: false
+  versions:
+    type: object
+    required: [policy, rulebook]
+    properties:
+      policy: { type: string }
+      rulebook: { type: string }
+  epoch: { type: integer, minimum: 0 }
+  iat: { type: integer }
+  exp: { type: integer, description: At most iat + 300 }
+additionalProperties: false
+oneOf:
+  - properties: { mode: { const: write } }
+    required: [params]
+    not: { required: [frame] }
+  - properties: { mode: { const: read } }
+    required: [frame]
+    not: { required: [params] }

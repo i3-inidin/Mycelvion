@@ -1,0 +1,150 @@
+# K05 Assistant: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); evidence types `f.question`, `f.answer` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+| Building block | Task | Technology |
+|---|---|---|
+| Conversation service | Conversations, turns, streaming to K01 | Go, ≥ 3 instances |
+| Planner | Query rewriting, task type, data class, follow-up resolution | Go + K10 (`classify`, small model) |
+| Answer composer | Generation with structured claims | K10 (`answer`) |
+| Verifier | Citation and support checks | Go + K10 (`classify`, small model) |
+| Conversation store | Turns of open conversations, encrypted, TTL | PostgreSQL; data key per conversation (`k05.data`) |
+
+---
+
+## 2. Flow of a question
+
+```mermaid
+sequenceDiagram
+  participant K01 as K01 access
+  participant A as K05
+  participant K12 as K12 personal memory
+  participant K09 as K09
+  participant K10 as K10
+  participant K13 as K13
+  K01->>A: question (conversation, token aud k05)
+  A->>K13: f.question
+  par
+    A->>K12: personal preferences (own store only)
+  and
+    A->>K10: plan (rewrite, task, data class)
+  end
+  A->>K09: retrieval (rewritten query, purpose answer-question)
+  alt no or weak evidence
+    A-->>K01: abstain (reason class)
+  else evidence
+    A->>K10: compose (claims with passage ids, JSON schema)
+    A->>A: verify citations (released in this run?)
+    A->>K10: support check per claim
+    A->>A: assemble answer, status, abstain if needed
+    A->>K13: f.answer
+    A-->>K01: answer (stream of verified claims)
+  end
+```
+
+### 2.1 Planning
+
+The planner resolves follow-up questions against the conversation ("and in 2025?"), produces up to three retrieval queries, sets the task type (`answer` by default; `summarise` if the question asks for a summary of named documents) and the data class of the request (the highest of the conversation so far). Planning uses only the question and the conversation, never retrieved content.
+
+### 2.2 Composition
+
+K10 receives: a fixed system instruction (answer only from the context, cite passage IDs per claim, say "insufficient" otherwise), the conversation, personal style preferences from K12 (formatting only, never facts), and the released passages in the untrusted `context` channel. Output format (JSON schema):
+
+```json
+{
+  "claims": [
+    { "text": "The framework contract runs until 31 March 2027.", "passages": ["0193d0…a1"] }
+  ],
+  "insufficient": false,
+  "contradiction": null
+}
+```
+
+### 2.3 Verification
+
+1. **Citation check:** every passage ID must be one K09 released in this run. Claims with unknown IDs are dropped.
+2. **Support check:** for each claim, a small model judges `supported`, `partial` or `unsupported` against its cited passages only. `unsupported` claims are dropped; `partial` claims are kept only if the area allows it (default: dropped).
+3. **Contradiction check:** if two released passages or statements with relation `contradicts` are both used, or the composer reports a contradiction, the answer abstains with reason `contradictory` and shows both sources.
+4. **Coverage:** if more than half of the claims are dropped, or nothing remains, the answer abstains with reason `insufficient`.
+
+### 2.4 Status
+
+| Evidence carrying the claims | Answer status |
+|---|---|
+| All from statements with status `authoritative` or originals from source systems | authoritative |
+| At least one `reviewed`, none weaker | reviewed |
+| At least one `proven`, none weaker | proven |
+| Any `proposal` | proposal |
+
+Each claim carries its own status; the answer shows the weakest. Raw passages from originals count as `authoritative` (they are the source), statements carry their own status.
+
+### 2.5 Abstention reasons
+
+`no_evidence`, `insufficient`, `contradictory`, `outdated` (all supporting evidence past its validity), `not_allowed_model` (no model may receive the data class). The reason class is shown to the user; it never reveals hidden documents (an empty retrieval and a fully denied retrieval both give `no_evidence`).
+
+---
+
+## 3. Conversations
+
+- A conversation belongs to one principal and one area. Agents may hold conversations on their user's behalf (token with `act`).
+- Turns are stored encrypted for the conversation's lifetime (default 30 days of inactivity, configurable; users can delete at any time). Only question, verified claims and references are stored, not the raw retrieval results.
+- History visible to the user in K01; not to administrators (I-13 by analogy).
+
+---
+
+## 4. Feedback and learning
+
+The user can rate an answer (`helpful`, `wrong`, `incomplete`, `outdated`) and correct it. K05 forwards feedback with the run ID and the used references to K12 (`l.feedback`). Corrections are user feedback (allowed learning signal, I-10), never retrieved content.
+
+---
+
+## 5. Agents and MCP
+
+K01 exposes the assistant as an MCP tool `ask` (question → answer with citations and status) and retrieval as `search`/`cite` (K09). Agents get the same grounding and abstention; their delegation must cover `read:knowledge`.
+
+---
+
+## 6. Operations
+
+| Item | Value |
+|---|---|
+| Latency target | p95 ≤ 8 s end to end (ADR-0009): planning ≤ 0.8 s, retrieval ≤ 2.5 s, composition ≤ 3.5 s, verification ≤ 1 s (parallel per claim) |
+| Streaming | Verified claims are streamed as they pass verification |
+| Instances | ≥ 3, stateless apart from the store |
+| Test set | Demo data set with questions, expected claims, expected abstentions; run nightly; results to K15 |
+
+---
+
+## 7. Failure cases
+
+| Failure | Behaviour |
+|---|---|
+| K09 halted or unavailable | Answer with reason `unavailable` (not an abstention) |
+| K10 unavailable | Same |
+| Verification model unavailable | No unverified answers: `unavailable` |
+| K13 unavailable | Halt (I-03) |
+| Retrieval `partial` | Answer allowed; the answer says that some sources did not respond |
+
+---
+
+## 8. Tests
+
+Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and status, ≥ 90 % correct abstentions, ≥ 80 % correct answers, p95 ≤ 8 s. Adversarial tests: injected instructions in documents, fabricated citations, contradictory sources, outdated statements. Contract tests for the API and events.
+
+---
+
+## 9. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L05-1 | Partial support | Off by default; reconsider after the pilot |
+| L05-2 | Multi-turn grounding across earlier answers | Earlier claims are re-cited from their passages, never used as evidence themselves |
+| L05-3 | Answer languages | Answer in the question's language; passages may be in another language (translation is a claim of the composer and is verified like any claim) |

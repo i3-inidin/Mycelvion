@@ -1,0 +1,380 @@
+openapi: "3.1.0"
+info:
+  title: K05 assistant
+  version: "0.1.0"
+  description: "Conversations, questions and answers with verified citations and status, and feedback\
+    \ (K05 LLD). Called by K01 for people (web, Teams) and agents (MCP, REST).\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k05.assistant.v1
+  x-mycelvion-consumers:
+  - k01
+servers:
+- url: "https://k05-assistant.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Conversations
+- name: Feedback
+- name: Operations
+paths:
+  /v1/conversations:
+    get:
+      tags:
+      - Conversations
+      operationId: listConversations
+      summary: "The caller's own conversations"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Conversation"
+    post:
+      tags:
+      - Conversations
+      operationId: startConversation
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                channel:
+                  type: string
+                  enum:
+                  - web
+                  - teams
+                  - mcp
+                  - rest
+                  - slack
+                language:
+                  type: string
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+  "/v1/conversations/{conversation}":
+    parameters:
+    - $ref: "#/components/parameters/Conversation"
+    get:
+      tags:
+      - Conversations
+      operationId: getConversation
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Conversation with turns
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: "#/components/schemas/Conversation"
+                - type: object
+                  properties:
+                    turns:
+                      type: array
+                      items:
+                        $ref: "#/components/schemas/Answer"
+        "404":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      tags:
+      - Conversations
+      operationId: deleteConversation
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "204":
+          description: Deleted (data key destroyed)
+  "/v1/conversations/{conversation}/questions":
+    parameters:
+    - $ref: "#/components/parameters/Conversation"
+    post:
+      tags:
+      - Conversations
+      operationId: ask
+      summary: Ask a question; JSON answer or a stream of verified claims (Server-Sent Events)
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - question
+              properties:
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 8000
+                stream:
+                  type: boolean
+                  default: false
+                spaces:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: "Answer or abstention (JSON), or stream with events claim, status, done, error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/answers/{answer}/feedback":
+    post:
+      tags:
+      - Feedback
+      operationId: giveFeedback
+      parameters:
+      - name: answer
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - class
+              properties:
+                class:
+                  type: string
+                  enum:
+                  - helpful
+                  - wrong
+                  - incomplete
+                  - outdated
+                correction:
+                  type: string
+                  maxLength: 4000
+      responses:
+        "202":
+          description: Forwarded to K12
+        "404":
+          $ref: "#/components/responses/Invalid"
+  /v1/health:
+    get:
+      tags:
+      - Operations
+      operationId: health
+      security: []
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    type: string
+                    enum:
+                    - ready
+                    - halted
+                    - degraded
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    Conversation:
+      name: conversation
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    Status:
+      type: string
+      enum:
+      - authoritative
+      - reviewed
+      - proven
+      - proposal
+    Conversation:
+      type: object
+      required:
+      - id
+      - created
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        title:
+          type: string
+        channel:
+          type: string
+        created:
+          $ref: "common.yaml#/$defs/Timestamp"
+        last_activity:
+          $ref: "common.yaml#/$defs/Timestamp"
+    Citation:
+      type: object
+      required:
+      - passage
+      - title
+      - status
+      properties:
+        passage:
+          $ref: "common.yaml#/$defs/Id"
+        title:
+          type: string
+        link:
+          type: string
+          format: uri
+        quote:
+          type: string
+          description: The passage text or the relevant part of it
+        status:
+          $ref: "#/components/schemas/Status"
+        route:
+          type: string
+          enum:
+          - index
+          - live
+    Claim:
+      type: object
+      required:
+      - text
+      - citations
+      - status
+      properties:
+        text:
+          type: string
+        citations:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Citation"
+        status:
+          $ref: "#/components/schemas/Status"
+    Answer:
+      type: object
+      required:
+      - id
+      - question
+      - outcome
+      - evidence
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        question:
+          type: string
+        outcome:
+          type: string
+          enum:
+          - answered
+          - abstained
+          - unavailable
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/Claim"
+        status:
+          $ref: "#/components/schemas/Status"
+        abstention:
+          type: string
+          enum:
+          - no_evidence
+          - insufficient
+          - contradictory
+          - outdated
+          - not_allowed_model
+        conflicting:
+          description: "With contradictory, the sources that contradict each other"
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+        completeness:
+          type: string
+          enum:
+          - complete
+          - partial
+          - unavailable
+        evidence:
+          $ref: "common.yaml#/$defs/EvidenceRef"

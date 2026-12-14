@@ -1,0 +1,148 @@
+# K01 Access: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+```mermaid
+flowchart LR
+  B[Browser] -- session cookie --> BFF[Web BFF<br/>Go]
+  T[Microsoft Teams] -- Teams activities --> TA[Teams adapter<br/>TypeScript]
+  M[MCP clients, agents] -- MCP Streamable HTTP, OAuth --> MCP[MCP server<br/>Go]
+  R[REST clients] -- OAuth, DPoP --> API[REST gateway<br/>Go]
+  BFF & TA & MCP & API --> CORE[Channel core<br/>token exchange, purpose, run]
+  CORE --> K02[K02] & K05[K05] & K09[K09] & K16[K16] & K03[K03] & K17[K17]
+  BFF --> S[(Sessions<br/>PostgreSQL)]
+```
+
+| Building block | Task | Technology |
+|---|---|---|
+| Web frontend | Single-page app: chat, sources, status, conversations, delegations, own data, administration views | TypeScript, React; static files served by the BFF |
+| Web BFF | Sign-in (code flow with PKCE and DPoP at K02), session, API for the frontend | Go |
+| Teams adapter | Receives Teams activities, SSO token exchange, renders answers as Adaptive Cards | TypeScript, Teams SDK |
+| MCP server | Tools `ask`, `search`, `cite`; OAuth resource server | Go; official MCP Go SDK (to be checked at implementation) |
+| REST gateway | Public API `k01.api.v1` | Go |
+| Channel core | Shared library: token exchange per audience, purpose, run ID, `traceparent`, uniform errors | Go |
+| Session store | Sessions with references to K02 tokens (encrypted) | PostgreSQL |
+
+All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k01-api`, plus the TypeScript `k01-teams`).
+
+---
+
+## 2. Channels
+
+### 2.1 Web
+
+1. The browser opens the app; the BFF has no session and redirects to K02 `/v1/authorize` (code flow, PKCE, `dpop_jkt` of the BFF instance key).
+2. K02 federates to the customer's IDM; the BFF receives the code and exchanges it (K02 LLD 5.1).
+3. The BFF creates a session (random 256-bit ID in an HTTP-only, Secure, SameSite=Strict cookie, idle 30 min, absolute 8 h) and stores the person's access token reference encrypted.
+4. For each frontend call, the channel core exchanges the session's token for one with the needed audience (`k05`, `k09`, …), adds `Mycelvion-Purpose` (from the view: `answer-question`, `personal-memory`, `audit`, …) and a new `Mycelvion-Run`.
+5. Sign-out deletes the session and its tokens.
+
+**Security headers:** CSP `default-src 'self'` without inline scripts, HSTS, `frame-ancestors 'none'` (the Teams tab is a separate origin allow-list), CSRF token on state-changing requests.
+
+### 2.2 Teams
+
+- The Teams app (manifest per installation) uses **single sign-on**: Teams supplies an Entra ID token for the app; the adapter passes it to K02 as `subject_token` (K02 LLD 5.2) and receives the person's access token.
+- The adapter accepts activities only from the customer's tenant (tenant ID pinned) and validates Microsoft's activity signatures.
+- Questions go to K05 with channel `teams`; answers are rendered as Adaptive Cards with claims, sources (links into the source systems) and status; abstentions are shown with their reason class.
+- Feedback buttons on each answer go to K05 feedback.
+- Proactive messages (e.g. delegation review due, K02 event) are sent through the same adapter.
+
+### 2.3 MCP
+
+- Endpoint `/mcp` with Streamable HTTP transport (MCP 2025-11-25).
+- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01-mcp` via code flow with PKCE (people's clients) or via token exchange (agents, K02 LLD 5.3). Dynamic client registration is off by default; clients are registered by an administrator.
+- **Tools** ([`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json)):
+
+| Tool | Calls | Scope needed |
+|---|---|---|
+| `ask` | K05 question in a new or given conversation | `read:knowledge` |
+| `search` | K09 retrieval, returns passages with citations | `read:knowledge` |
+| `cite` | K09 passage by ID | `read:knowledge` |
+
+- K01 exchanges the incoming token as an **intermediary** (K02 LLD 5.4): the outgoing token names K01's MCP server in the `act` chain, lives ≤ 5 min, and never exceeds the incoming scope.
+- Tool results carry passages as untrusted content; K01 adds no instructions to them.
+
+### 2.4 REST
+
+`k01.api.v1` exposes the same functions as the web app for programs: ask, conversations, search, cite, own delegations, own budget, own data requests. OAuth with DPoP; tokens with audience `k01-api`.
+
+### 2.5 Slack and A2A (stage 2)
+
+Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM, tokens through K02). A2A exposes the assistant as an A2A agent card with the same tools as MCP. Both are adapters on the channel core; no new rules.
+
+---
+
+## 3. Self-service views
+
+| View | Function | Backend |
+|---|---|---|
+| Delegations | Create, review, revoke own delegations to agents (only for oneself, K02 LLD 5.5) | K02 |
+| My agents | Agents the person owns or is responsible for; reviews | K02 |
+| My budget | Own consumption against budgets | K16 |
+| My data | Request access or erasure; see personal memory | K17, K12 |
+| Explanations | Why was something denied? Only via K17 (own case) or for reviewers | K03 |
+| Administration | Policy sets, catalogues, sources, routing rules, budgets, halts, for authorised roles | K03, K09, K10, K16, K14 |
+
+Administration functions show only what the person may do; every action still goes through the owning component's checks.
+
+---
+
+## 4. Pilot mode (K17)
+
+If the installation is in pilot mode, K01 shows a banner, limits access to pilot groups (via K03 policy), and offers the AI fact sheet from K17 on every page.
+
+---
+
+## 5. Operations
+
+| Item | Value |
+|---|---|
+| Instances | 2–3 per deployment |
+| Overhead target | p95 ≤ 50 ms added to downstream calls |
+| Rate limits | Per person and per client: 60 questions/min, 600 API calls/min (configurable) |
+| Accessibility | WCAG 2.2 AA; automated checks in CI, manual audit before release |
+| Languages | German and English UI |
+
+---
+
+## 6. Failure cases
+
+| Failure | Behaviour |
+|---|---|
+| K02 down | No new sign-ins; existing sessions work until tokens can no longer be exchanged, then a clear message |
+| K05 down or halted | "Assistant unavailable" (not an empty answer) |
+| Teams service issues | Web stays available; the adapter retries delivery per Teams guidance |
+| Halt by K14 | Banner with the scope of the halt; affected functions disabled |
+
+---
+
+## 7. Security
+
+- No tokens or session IDs in logs; no content in logs.
+- Uniform error pages; denial reasons are never shown (only abstention classes and halts).
+- File uploads are not accepted in stage 1 (knowledge enters only through K09 sources).
+- Dependency allow-list for the frontend; SBOM; no CDN.
+
+---
+
+## 8. Tests
+
+End-to-end tests per channel (web, Teams test tenant, MCP conformance against the reference client, REST contract tests); accessibility checks; security tests (CSRF, CSP, session fixation, token leakage); the same question through all channels gives the same answer and the same evidence.
+
+---
+
+## 9. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L01-1 | Teams SDK choice (Teams SDK or Microsoft 365 Agents SDK) | Check at implementation; adapter interface stays the same |
+| L01-2 | MCP dynamic client registration | Off by default; enable per installation only with K03 policy for registered client types |
+| L01-3 | Passkeys for separate sign-in (HLD K02) | Via the bundled IDM (Keycloak) only; K01 itself does not manage credentials |

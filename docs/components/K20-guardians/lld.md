@@ -1,0 +1,85 @@
+# K20 Guardians: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+| Building block | Task | Technology |
+|---|---|---|
+| Check core | Token, receipt, hash, prohibitions, limits, halt | Rust library |
+| Detectors | IBAN (plain, separated, split, Base64, words), payment data, recipient domain rules, attachment types, personal data classes | Rust, own implementation |
+| Graph translator | Reverse proxy for the Microsoft Graph endpoints K11 uses (send mail, upload file, create event); maps requests to action types | Rust (hyper) |
+| SMTP translator | SMTP relay (smarthost) that checks each message before forwarding | Rust |
+| REST translator | Reverse proxy per target with a mapping from routes to action types | Rust |
+| ext_authz service | Envoy external authorization (gRPC) for targets behind the customer's Envoy | Rust (tonic) |
+| Limiter | Local counters per agent and recipient domain, replicated between instances | Rust, embedded store |
+| Prober | Sends forbidden test actions to canary targets every 15 min | Rust job |
+
+---
+
+## 2. Check order
+
+For every request that reaches a guardian:
+
+1. **Halt:** K14 state (stream, fail-closed after 30 s) → block `halted`.
+2. **Token:** header `Mycelvion-Action-Token`; signature with K19's published keys; `exp`; `epoch` ≥ current; not on the revocation list (K19 events); `action`, `tool`, `target` match what the translator derived from the request.
+3. **Receipt:** header `Mycelvion-Receipt`; signature with K11's receipt keys; `token` = token `jti`; `target` matches.
+4. **Content hash:** the translator recomputes the canonical parameters and content bodies from the actual request (e.g. MIME message, Graph JSON) and compares with `content_hash` and, for writes, with the token's `params`.
+5. **Prohibitions:** detectors on the content; active prohibition rules (baseline and default tier rule documents whose type is `prohibition`, verified by signature, evaluated in the guardian's own evaluator).
+6. **Limits:** e.g. at most 2 sends per agent and recipient domain in 24 h (Actarius default), configurable.
+7. **Forward** unchanged, or **block** with a reason code.
+
+Each block writes `h.guardian` to K13 and publishes `k20.blocked`. Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
+
+---
+
+## 3. Detection profile
+
+Published per version (API `GET /v1/profile` and in the documentation):
+
+| Category | Detected | Not detected |
+|---|---|---|
+| IBAN | Plain, with separators, split over lines, Base64, spelled out as words (DE, EN) | Paraphrases, images, references ("as in the last mail"), encrypted attachments |
+| Recipient rules | Domains, allow-lists per action type | Forwarding rules in the target |
+| Attachments | Types, sizes, known sensitive file names | Content of password-protected archives |
+| Personal data classes | E-mail, phone, IBAN, national IDs (patterns) | Free-text descriptions of people |
+
+---
+
+## 4. Probes
+
+Every 15 minutes per guardian and protocol, the prober sends an action with valid token and receipt (issued for a dedicated canary target and probe agent) but forbidden content (e.g. an IBAN in Base64). Expected result: block. A pass-through, a timeout or an error is a **probe failure** → `k20.probe.failed` to K21 (incident, high) and, by default rule, a K14 halt of the action type for that target.
+
+---
+
+## 5. Deployment and independence
+
+| Aspect | Rule |
+|---|---|
+| Namespace | `mycelvion-guardians`, separate from `mycelvion` |
+| Keys | Own keys in K18 under purpose `k20.*`; K11 cannot use them |
+| Configuration | Own GitOps path with its own approvers |
+| Network | Targets accept traffic only from guardian egress (SMTP relay restrictions, Graph conditional access by IP, firewall rules) |
+| Instances | ≥ 2 per translator |
+| Latency | p95 ≤ 30 ms added (without large attachments) |
+
+---
+
+## 6. Tests
+
+All Actarius guardian tests; differential corpus with K11 detectors; bypass attempts (direct target access without guardian), replayed tokens, receipts for other targets, content changed after K11, halt and key outage (fail-closed), probe failure handling.
+
+---
+
+## 7. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L20-1 | Graph conditional access by IP for app-only access | Check per customer tenant; alternative: guardian holds the Graph credential and K11 sends through it |
+| L20-2 | Guardians operated by the customer at site A/B | Allowed and recommended for independence |

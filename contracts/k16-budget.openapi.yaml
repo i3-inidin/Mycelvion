@@ -1,0 +1,509 @@
+openapi: "3.1.0"
+info:
+  title: K16 costs and limits
+  version: "0.1.0"
+  description: "Reservations, commits and releases for model budgets and action limits, budget and limit\
+    \ administration, and aggregated reports (K16 LLD). The subject (principal, agent, area) comes from\
+    \ the access token; groups from K02.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k16.budget.v1
+  x-mycelvion-consumers:
+  - k01
+  - k10
+  - k11
+  - k15
+  - k19
+servers:
+- url: "https://k16-budget.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Reservations
+- name: Limits
+- name: Administration
+- name: Reports
+paths:
+  /v1/reservations:
+    post:
+      tags:
+      - Reservations
+      operationId: reserve
+      summary: Reserve an estimated amount against all applicable budgets
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - amount_cents
+              - task
+              properties:
+                amount_cents:
+                  type: integer
+                  minimum: 0
+                task:
+                  type: string
+                model:
+                  type: string
+                lease_seconds:
+                  type: integer
+                  minimum: 10
+                  maximum: 900
+                  default: 300
+      responses:
+        "201":
+          description: Reserved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/reservations/{reservation}/commit":
+    post:
+      tags:
+      - Reservations
+      operationId: commit
+      parameters:
+      - $ref: "#/components/parameters/Reservation"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - amount_cents
+              properties:
+                amount_cents:
+                  type: integer
+                  minimum: 0
+                quantities:
+                  description: "For limits, the actual quantities per limit name"
+                  type: object
+                  additionalProperties:
+                    type: integer
+                usage:
+                  type: object
+                  properties:
+                    input_tokens:
+                      type: integer
+                    output_tokens:
+                      type: integer
+      responses:
+        "200":
+          description: Committed; rest released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  "/v1/reservations/{reservation}/release":
+    post:
+      tags:
+      - Reservations
+      operationId: release
+      parameters:
+      - $ref: "#/components/parameters/Reservation"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Released
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reservation"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/limits/check:
+    post:
+      tags:
+      - Limits
+      operationId: checkLimits
+      summary: "Check and reserve quantities against named limits (K11, before the rulebook)"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - quantities
+              properties:
+                quantities:
+                  description: "Limit name to quantity, e.g. payments.daily-amount → 1200000"
+                  type: object
+                  additionalProperties:
+                    type: integer
+                    minimum: 0
+                keys:
+                  description: "Values for limit keys, e.g. recipient domain"
+                  type: object
+                  additionalProperties:
+                    type: string
+      responses:
+        "200":
+          description: Result; allow reserves the quantities
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - evidence
+                properties:
+                  result:
+                    type: string
+                    enum:
+                    - allow
+                    - deny
+                  reservation:
+                    $ref: "#/components/schemas/Reservation"
+                  limits:
+                    description: "Names of limits that denied (for the crossing's evidence only)"
+                    type: array
+                    items:
+                      type: string
+                  evidence:
+                    $ref: "common.yaml#/$defs/EvidenceRef"
+        "503":
+          $ref: "#/components/responses/Halted"
+  /v1/budgets:
+    get:
+      tags:
+      - Administration
+      operationId: listBudgets
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: mine
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: "Only budgets that apply to the caller, with own usage"
+      responses:
+        "200":
+          description: Budgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Budget"
+    post:
+      tags:
+      - Administration
+      operationId: createBudget
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Budget"
+      responses:
+        "201":
+          description: Created
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/limits:
+    get:
+      tags:
+      - Administration
+      operationId: listLimits
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Limits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Limit"
+    post:
+      tags:
+      - Administration
+      operationId: createLimit
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Limit"
+      responses:
+        "201":
+          description: Created
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/reports/usage:
+    get:
+      tags:
+      - Reports
+      operationId: usageReport
+      summary: Aggregated usage; groups below the minimum size are merged into other
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: from
+        in: query
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Timestamp"
+      - name: to
+        in: query
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Timestamp"
+      - name: by
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - area
+          - group
+          - task
+          - model
+          - agent
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - json
+          - focus-csv
+          default: json
+      responses:
+        "200":
+          description: Report
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    key:
+                      type: string
+                    cost_cents:
+                      type: integer
+                    calls:
+                      type: integer
+                    input_tokens:
+                      type: integer
+                    output_tokens:
+                      type: integer
+            text/csv:
+              schema:
+                type: string
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    Reservation:
+      name: reservation
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    Reservation:
+      type: object
+      required:
+      - id
+      - state
+      - expires
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        state:
+          type: string
+          enum:
+          - open
+          - committed
+          - released
+          - expired
+        amount_cents:
+          type: integer
+        expires:
+          $ref: "common.yaml#/$defs/Timestamp"
+    Budget:
+      type: object
+      required:
+      - scope
+      - subject
+      - amount_cents
+      - period
+      - kind
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        scope:
+          type: string
+          enum:
+          - area
+          - group
+          - user
+          - agent
+        subject:
+          type: string
+          description: Area id
+          group id: null
+          "pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>": null
+        amount_cents:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          default: EUR
+        period:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+        kind:
+          type: string
+          enum:
+          - hard
+          - soft
+        thresholds:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 100
+        used_cents:
+          type: integer
+          readOnly: true
+        reserved_cents:
+          type: integer
+          readOnly: true
+    Limit:
+      type: object
+      required:
+      - area
+      - name
+      - unit
+      - maximum
+      - period
+      - key
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        area:
+          $ref: "common.yaml#/$defs/Area"
+        name:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+        unit:
+          type: string
+          enum:
+          - count
+          - amount_cents
+        maximum:
+          type: integer
+          minimum: 0
+        period:
+          type: string
+          enum:
+          - hour
+          - day
+          - week
+          - month
+        key:
+          type: array
+          items:
+            type: string
+            enum:
+            - agent
+            - principal
+            - recipient
+            - recipient_domain
+            - target
+            - tool

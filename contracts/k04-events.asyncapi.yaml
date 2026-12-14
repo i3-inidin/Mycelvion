@@ -1,0 +1,189 @@
+asyncapi: "3.1.0"
+info:
+  title: K04 events
+  version: "0.1.0"
+  description: "K04 events (K04 LLD, sections 3 and 4), as CloudEvents 1.0. Consumers invalidate admission\
+    \ caches on receipt.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k04.events.v1
+  x-mycelvion-consumers:
+  - k02
+  - k03
+  - k06
+  - k08
+  - k10
+  - k11
+  - k15
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  entries:
+    address: mycelvion.k04.entries
+    messages:
+      changed:
+        $ref: "#/components/messages/EntryChanged"
+  admissions:
+    address: mycelvion.k04.admissions
+    messages:
+      changed:
+        $ref: "#/components/messages/AdmissionChanged"
+  skills:
+    address: mycelvion.k04.skills
+    messages:
+      published:
+        $ref: "#/components/messages/SkillPublished"
+      withdrawn:
+        $ref: "#/components/messages/SkillWithdrawn"
+operations:
+  publishEntries:
+    action: send
+    channel:
+      $ref: "#/channels/entries"
+  publishAdmissions:
+    action: send
+    channel:
+      $ref: "#/channels/admissions"
+  publishSkills:
+    action: send
+    channel:
+      $ref: "#/channels/skills"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k04\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    EntryChanged:
+      name: k04.entry.changed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - entry
+              - kind
+              - change
+              properties:
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                kind:
+                  type: string
+                version:
+                  type: string
+                change:
+                  type: string
+                  enum:
+                  - registered
+                  - version_added
+                  - retired
+    AdmissionChanged:
+      name: k04.admission.changed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - admission
+              - entry
+              - version
+              - area
+              - state
+              properties:
+                admission:
+                  $ref: "common.yaml#/$defs/Id"
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                subject:
+                  type: string
+                version:
+                  type: string
+                area:
+                  type: string
+                state:
+                  type: string
+                  enum:
+                  - proposed
+                  - admitted
+                  - suspended
+                  - revalidation
+                  - expired
+                  - revoked
+                  - rejected
+                incident:
+                  $ref: "common.yaml#/$defs/Id"
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    SkillPublished:
+      name: k04.skill.published
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - skill
+              - version
+              - scope
+              properties:
+                skill:
+                  type: string
+                version:
+                  type: string
+                scope:
+                  type: string
+                  enum:
+                  - personal
+                  - team
+                  - area
+                hash:
+                  $ref: "common.yaml#/$defs/Hash"
+    SkillWithdrawn:
+      name: k04.skill.withdrawn
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - skill
+              - version
+              - reason
+              properties:
+                skill:
+                  type: string
+                version:
+                  type: string
+                reason:
+                  type: string
+                  enum:
+                  - k12_withdrawn
+                  - expired
+                  - owner
+                  - incident

@@ -1,0 +1,63 @@
+# K01 Access: high-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **Build stage** | 1 (web, Teams, MCP, REST); Slack and A2A from stage 2 |
+| **Sources** | [HLD 0.3](../../01-high-level-design.md) K01, 3.1 (F1, F2), I-01, I-07; [ADR-0012](../../decisions/ADR-0012.md), [ADR-0015](../../decisions/ADR-0015.md); analysis 8 (Keyportis, intermediary pattern); [K02 LLD](../K02-identity/lld.md), [K05 LLD](../K05-assistant/lld.md) |
+| **LLD** | [lld.md](lld.md) |
+
+## 1. Purpose
+
+K01 is the **one door** for people and agents. Every channel ends in the same internal calls with the same token, purpose and run, so the same rules apply whether a question comes from the web, Teams, an MCP client or the REST API.
+
+## 2. Responsibility
+
+- **Web app** for people: questions and answers with sources and status, conversations, own delegations and agents, own budget and data, administration views for authorised roles.
+- **Teams integration** as a chatbot with single sign-on via Entra ID.
+- **MCP server** for agents and MCP-capable clients (tools `ask`, `search`, `cite`).
+- **REST API** as the programming interface.
+- **Slack** (stage 2) and **A2A** (stage 2) through the same internal path.
+- Sign-in through K02, token exchange per downstream component, purpose and run on every call (I-01).
+- Accessibility (WCAG 2.2 AA, European Accessibility Act) and German/English UI.
+
+## 3. Boundaries
+
+- K01 holds no business logic: answers come from K05, knowledge from K09, decisions from K03.
+- K01 stores sessions only; no content beyond what is needed to render the current view.
+- K01 does not issue tokens; it holds a session and exchanges tokens at K02.
+
+## 4. Interfaces
+
+| Direction | Interface | Contract |
+|---|---|---|
+| Provided | Public REST API | `k01.api.v1` (OpenAPI) |
+| Provided | MCP server (Streamable HTTP, MCP 2025-11-25) | `k01.mcp-tools.v1` (tool definitions, JSON Schema) |
+| Provided | Web app, Teams app | UI, no contract |
+| Used | Sign-in, token exchange | `k02.access-token.v1` |
+| Used | Delegations, agents (self-service) | `k02.identity.v1` |
+| Used | Answers | `k05.assistant.v1` |
+| Used | Retrieval and citation | `k09.retrieval.v1` |
+| Used | Own budget | `k16.budget.v1` |
+| Used | Explanations, catalogues | `k03.decision.v1` |
+| Used | Access and erasure requests | `k17.privacy.v1` |
+| Used | Evidence for sign-in sessions | `k13.evidence.v1` |
+
+## 5. Key design decisions
+
+| No. | Decision | Rationale |
+|---|---|---|
+| K01-D1 | **Backend for frontend** in Go: tokens stay on the server; the browser holds an HTTP-only session cookie | No tokens in the browser; DPoP keys stay server-side |
+| K01-D2 | **Web frontend** in TypeScript with React | Common skills, accessible component libraries |
+| K01-D3 | **Teams adapter** as a separate TypeScript service on Microsoft's current Teams SDK (successor of the Bot Framework SDK; version to be checked at implementation) | The SDK exists for TypeScript, .NET and Python, not Go |
+| K01-D4 | **MCP server** per MCP specification 2025-11-25, Streamable HTTP; K01 is the resource server, K02 the authorization server (RFC 9728 protected resource metadata) | Agents sign in like any OAuth client; intermediary tokens ≤ 5 min (K02) |
+| K01-D5 | **One internal path** for all channels: channel adapters translate to the same calls to K05 and K09 | Same rules everywhere (HLD K01) |
+
+## 6. Risks
+
+| Risk | Countermeasure |
+|---|---|
+| Session theft | HTTP-only, Secure, SameSite=Strict cookies; short idle timeout; DPoP on all downstream tokens |
+| Cross-site attacks | Strict CSP, CSRF tokens, no third-party scripts |
+| MCP clients with weak security | Only registered clients (dynamic registration off by default), PKCE, short tokens, scopes per tool |
+| Teams tenant misconfiguration | Tenant ID pinned per installation; only the customer's tenant accepted |

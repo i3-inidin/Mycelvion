@@ -1,0 +1,494 @@
+openapi: "3.1.0"
+info:
+  title: "K12 learning loop: experience"
+  version: "0.1.0"
+  description: "Run records, recall, personal memory, feedback and review of experience entries (K12 LLD).\
+    \ The personal store is readable only with a token of the person or of an agent acting for them (I-13).\
+    \ Content read is accepted only as a reference and never counts as a learning signal (I-10).\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k12.experience.v1
+  x-mycelvion-consumers:
+  - k01
+  - k05
+  - k06
+  - k09
+  - k10
+  - k11
+  - k17
+servers:
+- url: "https://k12-experience.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Record
+- name: Recall
+- name: Personal memory
+- name: Review
+paths:
+  /v1/runs:
+    post:
+      tags:
+      - Record
+      operationId: recordRun
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunRecord"
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  evidence:
+                    $ref: "common.yaml#/$defs/EvidenceRef"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/runs/{run}/feedback":
+    post:
+      tags:
+      - Record
+      operationId: addFeedback
+      parameters:
+      - name: run
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - class
+              properties:
+                class:
+                  type: string
+                  enum:
+                  - helpful
+                  - wrong
+                  - incomplete
+                  - outdated
+                answer:
+                  $ref: "common.yaml#/$defs/Id"
+                correction:
+                  type: string
+                  maxLength: 4000
+                entries_used:
+                  type: array
+                  items:
+                    $ref: "common.yaml#/$defs/Id"
+      responses:
+        "202":
+          description: Recorded
+        "404":
+          $ref: "#/components/responses/Invalid"
+  /v1/recall:
+    post:
+      tags:
+      - Recall
+      operationId: recall
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - task
+              properties:
+                task:
+                  type: string
+                tool:
+                  type: string
+                customer_ref:
+                  type: string
+                levels:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Level"
+      responses:
+        "200":
+          description: "Applicable entries, conflicts resolved"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Entry"
+  /v1/me/memory:
+    get:
+      tags:
+      - Personal memory
+      operationId: listMyMemory
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: All own entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Entry"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+      - Personal memory
+      operationId: addInstruction
+      summary: Explicit instruction of the person; applies immediately
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              - level
+              properties:
+                text:
+                  type: string
+                  maxLength: 1000
+                level:
+                  type: string
+                  enum:
+                  - user_customer
+                  - user_general
+                customer_ref:
+                  type: string
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/v1/me/memory/{entry}":
+    parameters:
+    - $ref: "#/components/parameters/Entry"
+    patch:
+      tags:
+      - Personal memory
+      operationId: changeMyEntry
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                  maxLength: 1000
+                share_up:
+                  description: "Consent to move this entry's content up a level"
+                  type: boolean
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+    delete:
+      tags:
+      - Personal memory
+      operationId: deleteMyEntry
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "204":
+          description: Deleted
+  /v1/entries:
+    get:
+      tags:
+      - Review
+      operationId: listSharedEntries
+      summary: Shared entries for owners and reviewers (stage 2)
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: "#/components/schemas/Status"
+      - name: tool
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Entry"
+  "/v1/entries/{entry}/reviews":
+    post:
+      tags:
+      - Review
+      operationId: reviewEntry
+      summary: Owner review (L4); required for shared entries that control writes or external effects
+      parameters:
+      - $ref: "#/components/parameters/Entry"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - result
+              properties:
+                result:
+                  type: string
+                  enum:
+                  - reviewed
+                  - withdrawn
+                justification:
+                  type: string
+                  maxLength: 500
+      responses:
+        "200":
+          description: Reviewed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    Entry:
+      name: entry
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    Level:
+      type: string
+      enum:
+      - organisation
+      - team
+      - user_customer
+      - user_general
+    Status:
+      type: string
+      enum:
+      - proposal
+      - proven
+      - reviewed
+      - withdrawn
+      - expired
+    Part:
+      type: object
+      required:
+      - origin
+      - kind
+      properties:
+        origin:
+          type: string
+          enum:
+          - agent_action
+          - tool_response
+          - user_feedback
+          - target_reconciliation
+          - content_read
+        kind:
+          type: string
+          enum:
+          - step
+          - tool_call
+          - error
+          - correction
+          - draft
+          - outcome
+        ref:
+          type: string
+          description: Evidence
+          passage: null
+          tool or error code reference; never content: null
+        evidence:
+          $ref: "common.yaml#/$defs/EvidenceRef"
+        code:
+          type: string
+    RunRecord:
+      type: object
+      required:
+      - run
+      - task
+      - parts
+      properties:
+        run:
+          $ref: "common.yaml#/$defs/Id"
+        task:
+          type: string
+        route:
+          type: string
+        tool_versions:
+          type: object
+          additionalProperties:
+            type: string
+        parts:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/Part"
+        entries_used:
+          type: array
+          items:
+            $ref: "common.yaml#/$defs/Id"
+    Entry:
+      type: object
+      required:
+      - id
+      - level
+      - kind
+      - text
+      - status
+      - origin
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        level:
+          $ref: "#/components/schemas/Level"
+        kind:
+          type: string
+          enum:
+          - procedure
+          - fact
+          - failure
+          - preference
+        text:
+          type: string
+        status:
+          $ref: "#/components/schemas/Status"
+        origin:
+          type: string
+          enum:
+          - generated
+          - instruction
+        scope:
+          type: object
+          properties:
+            area:
+              $ref: "common.yaml#/$defs/Area"
+            tool:
+              type: string
+            customer_ref:
+              type: string
+            group:
+              type: string
+        tool_version:
+          type: string
+        counters:
+          type: object
+          properties:
+            successes:
+              type: integer
+            failures:
+              type: integer
+            principals:
+              type: integer
+            days:
+              type: integer
+            helpful:
+              type: integer
+            harmful:
+              type: integer
+        expires:
+          $ref: "common.yaml#/$defs/Timestamp"

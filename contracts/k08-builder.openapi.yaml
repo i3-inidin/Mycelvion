@@ -1,0 +1,493 @@
+openapi: "3.1.0"
+info:
+  title: K08 agent builder
+  version: "0.1.0"
+  description: "Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD).\
+    \ Publishing goes into the registry, never directly into operation.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k08.builder.v1
+  x-mycelvion-consumers:
+  - k01
+  - k04
+  - k21
+servers:
+- url: "https://k08-builder.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Templates
+- name: Drafts
+- name: Suites
+- name: Runs
+- name: Revalidation
+paths:
+  /v1/templates:
+    get:
+      tags:
+      - Templates
+      operationId: listTemplates
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Template"
+  /v1/drafts:
+    post:
+      tags:
+      - Drafts
+      operationId: createDraft
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - area
+              properties:
+                template:
+                  type: string
+                from_version:
+                  type: string
+                  description: K04 entry and version to start from
+                area:
+                  type: string
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draft"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/v1/drafts/{draft}":
+    get:
+      tags:
+      - Drafts
+      operationId: getDraft
+      parameters:
+      - name: draft
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draft"
+    put:
+      tags:
+      - Drafts
+      operationId: updateDraft
+      parameters:
+      - name: draft
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - manifest
+              properties:
+                manifest:
+                  type: object
+                  description: K04 agent manifest
+      responses:
+        "200":
+          description: Updated; returns the new state hash
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Draft"
+        "400":
+          $ref: "#/components/responses/Invalid"
+  "/v1/drafts/{draft}/suite":
+    put:
+      tags:
+      - Suites
+      operationId: putSuite
+      parameters:
+      - name: draft
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Suite"
+      responses:
+        "200":
+          description: Stored
+        "400":
+          $ref: "#/components/responses/Invalid"
+  "/v1/drafts/{draft}/runs":
+    post:
+      tags:
+      - Runs
+      operationId: startTestRun
+      parameters:
+      - name: draft
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "202":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestRun"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  "/v1/runs/{testrun}":
+    get:
+      tags:
+      - Runs
+      operationId: getTestRun
+      parameters:
+      - name: testrun
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Test run with report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestRun"
+  "/v1/drafts/{draft}/publish":
+    post:
+      tags:
+      - Drafts
+      operationId: publishDraft
+      summary: Registers the draft as a K04 version with its passed test report; admission happens in
+        K04
+      parameters:
+      - name: draft
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - version
+              - test_run
+              properties:
+                version:
+                  type: string
+                  pattern: ^\d+\.\d+\.\d+$
+                test_run:
+                  $ref: "common.yaml#/$defs/Id"
+                change_note:
+                  type: string
+                  maxLength: 2000
+      responses:
+        "201":
+          description: Registered in K04
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entry:
+                    $ref: "common.yaml#/$defs/Id"
+                  version:
+                    type: string
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/revalidations:
+    get:
+      tags:
+      - Revalidation
+      operationId: listRevalidations
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Revalidations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Revalidation"
+  "/v1/revalidations/{revalidation}/cases":
+    post:
+      tags:
+      - Revalidation
+      operationId: confirmIncidentCases
+      summary: Responsible person confirms or edits the cases derived from the incident
+      parameters:
+      - name: revalidation
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: k08-test-case.schema.yaml
+      responses:
+        "202":
+          description: Cases accepted; run starts
+        "400":
+          $ref: "#/components/responses/Invalid"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    Template:
+      type: object
+      required:
+      - id
+      - name
+      - version
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        version:
+          type: string
+        cases:
+          type: integer
+          description: Visible cases; holdout cases are not listed
+    Draft:
+      type: object
+      required:
+      - id
+      - area
+      - owner
+      - state_hash
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        template:
+          type: string
+        area:
+          type: string
+        owner:
+          type: string
+        manifest:
+          type: object
+        state_hash:
+          $ref: "common.yaml#/$defs/Hash"
+        updated:
+          $ref: "common.yaml#/$defs/Timestamp"
+    Suite:
+      type: object
+      required:
+      - cases
+      properties:
+        cases:
+          type: array
+          items:
+            $ref: k08-test-case.schema.yaml
+        should_threshold:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0.8
+        repetitions:
+          type: integer
+          minimum: 3
+          default: 3
+    TestRun:
+      type: object
+      required:
+      - id
+      - subject
+      - reason
+      - state
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        subject:
+          type: string
+          description: "Draft state hash or K04 entry@version"
+        reason:
+          type: string
+          enum:
+          - author
+          - publish
+          - revalidation
+        state:
+          type: string
+          enum:
+          - running
+          - review
+          - passed
+          - failed
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              case:
+                type: string
+              severity:
+                type: string
+                enum:
+                - must
+                - should
+              passed:
+                type: integer
+                description: Repetitions passed
+              of:
+                type: integer
+              checks_failed:
+                type: array
+                items:
+                  type: string
+        coverage:
+          type: object
+          properties:
+            tools:
+              type: number
+            action_types:
+              type: number
+            injection_sources:
+              type: number
+        cost_cents:
+          type: integer
+        model_versions:
+          type: object
+          additionalProperties:
+            type: string
+        evidence:
+          $ref: "common.yaml#/$defs/EvidenceRef"
+    Revalidation:
+      type: object
+      required:
+      - id
+      - entry
+      - version
+      - incident
+      - state
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        entry:
+          $ref: "common.yaml#/$defs/Id"
+        version:
+          type: string
+        incident:
+          $ref: "common.yaml#/$defs/Id"
+        state:
+          type: string
+          enum:
+          - cases_pending
+          - running
+          - passed
+          - failed
+        test_run:
+          $ref: "common.yaml#/$defs/Id"

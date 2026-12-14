@@ -1,0 +1,93 @@
+# K19 Token service: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k19-action-token.openapi.yaml`](../../../contracts/k19-action-token.openapi.yaml), [`k19-action-token.schema.yaml`](../../../contracts/k19-action-token.schema.yaml), [`k19-events.asyncapi.yaml`](../../../contracts/k19-events.asyncapi.yaml); evidence types `h.token*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Token
+
+```json
+{
+  "typ": "mycelvion-action+jwt", "alg": "ES256", "kid": "k19.action-token/main@4"
+}
+{
+  "iss": "https://k19.customer-a.mycelvion.example",
+  "jti": "0193e1…",
+  "sub": "p-01jx7k3m9q2w5e8r1t4y6u0i3o",
+  "act": { "sub": "a-01jx7m2c4v6b8n0m1k3j5h7g9f", "rt": "0193c9a2-…" },
+  "cnf": { "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I" },
+  "area": "finance",
+  "purpose": "act-on-behalf",
+  "del": "0193c9a1-…",
+  "action": "payment.create",
+  "tool": "erp-payments@3.2.0",
+  "target": "erp:company-01",
+  "mode": "write",
+  "params": "sha256:9f2c…",
+  "decisions": { "k03": "0193e0…", "k16": "0193e0…", "k11": "0193e0…", "approval": null },
+  "versions": { "policy": "4.2.7f3a", "rulebook": "12" },
+  "epoch": 3,
+  "iat": 1797253262, "exp": 1797253562
+}
+```
+
+| Claim | Rule |
+|---|---|
+| `sub`, `act`, `cnf`, `area`, `del` | From the access token K11 forwards (audience `k19`, exchanged from the agent's token); never from the body |
+| `action`, `tool`, `target` | From the K11 declaration that the decisions refer to |
+| `params` (writes) | SHA-256 over the RFC 8785 canonical JSON of the declared parameters |
+| `frame` (reads, instead of `params`) | Resource pattern and budget (`max_calls`, `max_items`) |
+| `decisions` | IDs of the K03 decision, K16 reservation, K11 rulebook decision, and approval if the rulebook referred |
+| `epoch` | Current ledger epoch; older epochs are invalid |
+| `exp` | Default iat + 300 s; per action type configurable from 10 s to 300 s |
+
+## 2. Lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> reserved: issue (sealed in K13 first)
+  reserved --> consumed: K11 consume (atomic)
+  reserved --> invalid: expiry, revoke, halt, restore epoch
+  consumed --> [*]
+  invalid --> [*]
+```
+
+For reads with a frame, `consumed` is replaced by a counter: each use decrements the budget; at zero the token becomes `invalid`.
+
+## 3. Issue
+
+1. K11 calls `POST /v1/tokens` with the declaration ID and decision references, and the access token (audience `k19`).
+2. K19 checks: halt state (K14); the access token (K02 verifier); each decision reference: K03 decision `allow` for the same principal, agent, action, resource, not older than 60 s; K16 reservation `open`; K11 rulebook decision `allow` (signed by K11 with key `k11.decision`, K11 LLD 3.3) over the same parameter hash; approval present if the rulebook referred.
+3. K19 writes the token row (`reserved`) and `h.token.issued` to K13 in that order; only after K13 accepts does K18 sign and K19 return the token (seal before issue).
+
+## 4. Consume
+
+`POST /v1/tokens/{jti}/consume` by K11 only (mTLS identity `k11`), with the parameter hash K11 computed itself. K19 performs one compare-and-set: state `reserved`, not expired, epoch current, hash equal → `consumed`. Any mismatch returns `409` without changing state (a faulty request does not invalidate a valid token, Sigillarch pattern). Writes `h.token.consumed`.
+
+## 5. Revoke
+
+By K11 (declaration withdrawn), K14 (halt with scope token, agent, task, area, installation), K02 (delegation revoked, runtime killed), K18 (key locked). Revocation sets `invalid` and publishes `k19.token.revoked`; K11 and K20 also check K14 state, so a halt is effective even before the event arrives.
+
+## 6. Restore
+
+After a restore of K19's database, the restore procedure (K18 LLD) increases the epoch before K19 opens. All tokens with an older epoch are invalid, so tokens issued after the backup and before the failure can never be consumed twice.
+
+## 7. Operations, failure cases, tests
+
+| Item | Value |
+|---|---|
+| Instances | ≥ 2, PostgreSQL with synchronous replication |
+| Latency | Issue p95 ≤ 50 ms (excluding K13 and K18), consume p95 ≤ 10 ms |
+| K13, K18 or K14 unavailable | Halt (no issue) |
+| Tests | Every decision reference missing or mismatched; parameter change after decision; double consume under concurrency; restore epoch; expiry; revoke by halt |
+
+## 8. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L19-1 | Tokens to external targets that verify them themselves | Publish JWKS via K18 `k18.verification-keys.v1` and the claims schema |
+| L19-2 | Read frames for bulk reads through K11 | Only for tool calls that read from targets; K09 reads do not need action tokens |

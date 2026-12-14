@@ -208,7 +208,7 @@ With **live retrieval** (On-Behalf-Of), the source has already checked the user'
 
 | Level | Content |
 |---|---|
-| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 13 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
+| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 22 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
 | Differential | Same cases against `cedar-go` and the Rust reference; any difference fails the build |
 | Unit | Order of steps, scope patterns (3.2), autonomy minimum, version switch |
 | Contract | OpenAPI and gRPC against the implementation |

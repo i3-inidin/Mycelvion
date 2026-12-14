@@ -1,0 +1,130 @@
+asyncapi: "3.1.0"
+info:
+  title: K10 events
+  version: "0.1.0"
+  description: "K10 events (K10 LLD, sections 3 and 5), as CloudEvents 1.0. No prompts or answers.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k10.events.v1
+  x-mycelvion-consumers:
+  - k05
+  - k09
+  - k14
+  - k15
+  - k16
+defaultContentType: application/cloudevents+json
+channels:
+  providers:
+    address: mycelvion.k10.providers
+    messages:
+      state:
+        $ref: "#/components/messages/ProviderState"
+  models:
+    address: mycelvion.k10.models
+    messages:
+      changed:
+        $ref: "#/components/messages/ModelChanged"
+      quality:
+        $ref: "#/components/messages/ModelQuality"
+operations:
+  publishProviders:
+    action: send
+    channel:
+      $ref: "#/channels/providers"
+  publishModels:
+    action: send
+    channel:
+      $ref: "#/channels/models"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k10\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    ProviderState:
+      name: k10.provider.state
+      description: Circuit breaker state of a provider changed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - provider
+              - state
+              properties:
+                provider:
+                  type: string
+                state:
+                  type: string
+                  enum:
+                  - closed
+                  - half_open
+                  - open
+                error_rate:
+                  type: number
+    ModelChanged:
+      name: k10.model.changed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - model
+              - state
+              properties:
+                model:
+                  type: string
+                state:
+                  type: string
+                  enum:
+                  - measuring
+                  - available
+                  - withdrawn
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    ModelQuality:
+      name: k10.model.quality
+      description: New quality scores after a measurement run
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - model
+              - test_set
+              - scores
+              properties:
+                model:
+                  type: string
+                test_set:
+                  type: string
+                scores:
+                  type: object
+                  additionalProperties:
+                    type: number

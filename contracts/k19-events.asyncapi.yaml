@@ -1,0 +1,104 @@
+asyncapi: "3.1.0"
+info:
+  title: K19 events
+  version: "0.1.0"
+  description: "K19 events (K19 LLD), as CloudEvents 1.0. Guardians use revocations to refuse tokens that\
+    \ are still within their lifetime.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k19.events.v1
+  x-mycelvion-consumers:
+  - k11
+  - k15
+  - k20
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  tokens:
+    address: mycelvion.k19.tokens
+    messages:
+      revoked:
+        $ref: "#/components/messages/TokenRevoked"
+      bulkRevoked:
+        $ref: "#/components/messages/TokensRevoked"
+      epoch:
+        $ref: "#/components/messages/EpochChanged"
+operations:
+  publishTokens:
+    action: send
+    channel:
+      $ref: "#/channels/tokens"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k19\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    TokenRevoked:
+      name: k19.token.revoked
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - jti
+              - reason
+              properties:
+                jti:
+                  $ref: "common.yaml#/$defs/Id"
+                reason:
+                  type: string
+    TokensRevoked:
+      name: k19.tokens.revoked
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - scope
+              - count
+              properties:
+                scope:
+                  type: string
+                target:
+                  type: string
+                count:
+                  type: integer
+    EpochChanged:
+      name: k19.epoch.changed
+      description: After a restore; all tokens with an older epoch are invalid
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - epoch
+              properties:
+                epoch:
+                  type: integer

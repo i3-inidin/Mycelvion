@@ -1,0 +1,307 @@
+openapi: "3.1.0"
+info:
+  title: K19 token service
+  version: "0.1.0"
+  description: "Issue, consume and revoke action tokens (K19 LLD). Issue and consume only for K11 (mTLS\
+    \ identity). Principal, agent and runtime key come from the forwarded access token (audience k19),\
+    \ never from the body. Token claims: k19-action-token.schema.yaml.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k19.action-token.v1
+  x-mycelvion-consumers:
+  - k11
+  - k14
+  - k02
+  - k20
+servers:
+- url: "https://k19-token.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Tokens
+paths:
+  /v1/tokens:
+    post:
+      tags:
+      - Tokens
+      operationId: issue
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - declaration
+              - params
+              - decisions
+              properties:
+                declaration:
+                  $ref: "common.yaml#/$defs/Id"
+                params:
+                  $ref: "common.yaml#/$defs/Hash"
+                frame:
+                  type: object
+                  properties:
+                    resources:
+                      type: string
+                    max_calls:
+                      type: integer
+                    max_items:
+                      type: integer
+                decisions:
+                  type: object
+                  required:
+                  - k03
+                  - k16
+                  - k11
+                  properties:
+                    k03:
+                      $ref: "common.yaml#/$defs/Id"
+                    k16:
+                      $ref: "common.yaml#/$defs/Id"
+                    k11:
+                      description: "Signed rulebook decision (JWS, key k11.decision)"
+                      $ref: "common.yaml#/$defs/Signature"
+                    approval:
+                      $ref: "common.yaml#/$defs/Id"
+      responses:
+        "201":
+          description: Issued and sealed in K13
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - token
+                - jti
+                - expires
+                - evidence
+                properties:
+                  token:
+                    $ref: "common.yaml#/$defs/Signature"
+                  jti:
+                    $ref: "common.yaml#/$defs/Id"
+                  expires:
+                    $ref: "common.yaml#/$defs/Timestamp"
+                  evidence:
+                    $ref: "common.yaml#/$defs/EvidenceRef"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/tokens/{jti}":
+    get:
+      tags:
+      - Tokens
+      operationId: getTokenState
+      parameters:
+      - $ref: "#/components/parameters/Jti"
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenState"
+        "404":
+          $ref: "#/components/responses/Invalid"
+  "/v1/tokens/{jti}/consume":
+    post:
+      tags:
+      - Tokens
+      operationId: consume
+      summary: Atomic consumption before execution; mismatches change nothing
+      parameters:
+      - $ref: "#/components/parameters/Jti"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - params
+              properties:
+                params:
+                  $ref: "common.yaml#/$defs/Hash"
+                  description: Hash K11 computed itself
+                items:
+                  type: integer
+                  description: For read frames
+                  items consumed by this use: null
+      responses:
+        "200":
+          description: Consumed (or budget decremented)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenState"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/tokens/{jti}/revoke":
+    post:
+      tags:
+      - Tokens
+      operationId: revoke
+      parameters:
+      - $ref: "#/components/parameters/Jti"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reason
+              properties:
+                reason:
+                  type: string
+                  enum:
+                  - withdrawn
+                  - halt
+                  - delegation_revoked
+                  - runtime_killed
+                  - key_locked
+      responses:
+        "200":
+          description: Invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenState"
+  /v1/revocations:
+    post:
+      tags:
+      - Tokens
+      operationId: revokeBulk
+      summary: "Revoke all open tokens matching a scope (K14, K02)"
+      parameters:
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - scope
+              properties:
+                scope:
+                  type: string
+                  enum:
+                  - installation
+                  - area
+                  - agent
+                  - runtime
+                  - delegation
+                  - task
+                  - action_type
+                  - tool
+                target:
+                  type: string
+                reason:
+                  type: string
+      responses:
+        "200":
+          description: Count of revoked tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revoked:
+                    type: integer
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    Jti:
+      name: jti
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    TokenState:
+      type: object
+      required:
+      - jti
+      - state
+      - epoch
+      properties:
+        jti:
+          $ref: "common.yaml#/$defs/Id"
+        state:
+          type: string
+          enum:
+          - reserved
+          - consumed
+          - invalid
+        epoch:
+          type: integer
+        remaining_calls:
+          type: integer
+        expires:
+          $ref: "common.yaml#/$defs/Timestamp"

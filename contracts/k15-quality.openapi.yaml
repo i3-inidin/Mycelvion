@@ -1,0 +1,198 @@
+openapi: "3.1.0"
+info:
+  title: K15 quality
+  version: "0.1.0"
+  description: 'Quality runs against the test sets and the status of the pilot targets (K15 LLD 4). Telemetry
+    itself uses OTLP and is not part of this contract.
+
+    '
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k15.quality.v1
+  x-mycelvion-consumers:
+  - k01
+  - k17
+  - k21
+servers:
+- url: "https://k15-quality.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Quality
+paths:
+  /v1/runs:
+    get:
+      tags:
+      - Quality
+      operationId: listQualityRuns
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: from
+        in: query
+        required: false
+        schema:
+          $ref: "common.yaml#/$defs/Timestamp"
+      responses:
+        "200":
+          description: Runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QualityRun"
+    post:
+      tags:
+      - Quality
+      operationId: startQualityRun
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                test_set:
+                  type: string
+                reason:
+                  type: string
+                  enum:
+                  - nightly
+                  - update
+                  - manual
+      responses:
+        "202":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QualityRun"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/targets:
+    get:
+      tags:
+      - Quality
+      operationId: getTargets
+      summary: Current status of the pilot targets (ADR-0009)
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Targets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - metric
+                  - target
+                  - value
+                  - met
+                  properties:
+                    metric:
+                      type: string
+                      enum:
+                      - answers_with_evidence
+                      - correct_abstentions
+                      - correct_answers
+                      - rights_violations
+                      - evidence_gaps
+                      - latency_p95_ms
+                    target:
+                      type: number
+                    value:
+                      type: number
+                    met:
+                      type: boolean
+                    measured:
+                      $ref: "common.yaml#/$defs/Timestamp"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    QualityRun:
+      type: object
+      required:
+      - id
+      - test_set
+      - state
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        test_set:
+          type: string
+        test_set_version:
+          type: string
+        state:
+          type: string
+          enum:
+          - running
+          - completed
+          - failed
+        started:
+          $ref: "common.yaml#/$defs/Timestamp"
+        results:
+          type: object
+          additionalProperties:
+            type: number

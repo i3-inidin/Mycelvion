@@ -1,0 +1,132 @@
+asyncapi: "3.1.0"
+info:
+  title: K16 events
+  version: "0.1.0"
+  description: "K16 events (K16 LLD, section 3), as CloudEvents 1.0. Budget events name the budget's scope\
+    \ and subject; user budgets are addressed by pseudonym and delivered only to K01 for that user.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k16.events.v1
+  x-mycelvion-consumers:
+  - k01
+  - k10
+  - k11
+  - k15
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  budgets:
+    address: mycelvion.k16.budgets
+    messages:
+      threshold:
+        $ref: "#/components/messages/BudgetThreshold"
+      exhausted:
+        $ref: "#/components/messages/BudgetExhausted"
+      reset:
+        $ref: "#/components/messages/PeriodReset"
+operations:
+  publishBudgets:
+    action: send
+    channel:
+      $ref: "#/channels/budgets"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k16\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    BudgetThreshold:
+      name: k16.budget.threshold
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - budget
+              - scope
+              - percent
+              - period_start
+              properties:
+                budget:
+                  $ref: "common.yaml#/$defs/Id"
+                scope:
+                  type: string
+                  enum:
+                  - area
+                  - group
+                  - user
+                  - agent
+                subject:
+                  type: string
+                percent:
+                  type: integer
+                period_start:
+                  $ref: "common.yaml#/$defs/Timestamp"
+    BudgetExhausted:
+      name: k16.budget.exhausted
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - budget
+              - scope
+              - period_start
+              properties:
+                budget:
+                  $ref: "common.yaml#/$defs/Id"
+                scope:
+                  type: string
+                  enum:
+                  - area
+                  - group
+                  - user
+                  - agent
+                subject:
+                  type: string
+                period_start:
+                  $ref: "common.yaml#/$defs/Timestamp"
+    PeriodReset:
+      name: k16.period.reset
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - period
+              - period_start
+              properties:
+                period:
+                  type: string
+                  enum:
+                  - day
+                  - week
+                  - month
+                period_start:
+                  $ref: "common.yaml#/$defs/Timestamp"

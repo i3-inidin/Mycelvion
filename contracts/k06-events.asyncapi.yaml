@@ -1,0 +1,207 @@
+asyncapi: "3.1.0"
+info:
+  title: K06 events
+  version: "0.1.0"
+  description: "K06 events (K06 LLD, sections 2, 4 and 5), as CloudEvents 1.0. No content, only references.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k06.events.v1
+  x-mycelvion-consumers:
+  - k01
+  - k07
+  - k12
+  - k15
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  sessions:
+    address: mycelvion.k06.sessions
+    messages:
+      started:
+        $ref: "#/components/messages/SessionStarted"
+      blocked:
+        $ref: "#/components/messages/SessionBlocked"
+      ended:
+        $ref: "#/components/messages/SessionEnded"
+  triggers:
+    address: mycelvion.k06.triggers
+    messages:
+      fired:
+        $ref: "#/components/messages/TriggerFired"
+      paused:
+        $ref: "#/components/messages/TriggerPaused"
+operations:
+  publishSessions:
+    action: send
+    channel:
+      $ref: "#/channels/sessions"
+  publishTriggers:
+    action: send
+    channel:
+      $ref: "#/channels/triggers"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k06\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    SessionStarted:
+      name: k06.session.started
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - session
+              - run
+              - agent
+              - mode
+              properties:
+                session:
+                  $ref: "common.yaml#/$defs/Id"
+                run:
+                  $ref: "common.yaml#/$defs/Id"
+                agent:
+                  type: string
+                version:
+                  type: string
+                mode:
+                  type: string
+                  enum:
+                  - interactive
+                  - trigger
+                  - workflow
+                  - test
+                trigger:
+                  $ref: "common.yaml#/$defs/Id"
+    SessionBlocked:
+      name: k06.session.blocked
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - session
+              - agent
+              - flags
+              - refused
+              properties:
+                session:
+                  $ref: "common.yaml#/$defs/Id"
+                agent:
+                  type: string
+                flags:
+                  type: object
+                  properties:
+                    untrusted_input:
+                      type: boolean
+                    sensitive_data:
+                      type: boolean
+                    external_effect:
+                      type: boolean
+                refused:
+                  type: string
+                  enum:
+                  - untrusted_input
+                  - sensitive_data
+                  - external_effect
+                target:
+                  type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    SessionEnded:
+      name: k06.session.ended
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - session
+              - agent
+              - reason
+              properties:
+                session:
+                  $ref: "common.yaml#/$defs/Id"
+                agent:
+                  type: string
+                reason:
+                  type: string
+                  enum:
+                  - done
+                  - failed
+                  - stopped
+                  - killed
+                  - limit
+                  - timeout
+                  - revoked
+                steps:
+                  type: integer
+    TriggerFired:
+      name: k06.trigger.fired
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - trigger
+              - agent
+              - session
+              properties:
+                trigger:
+                  $ref: "common.yaml#/$defs/Id"
+                agent:
+                  type: string
+                session:
+                  $ref: "common.yaml#/$defs/Id"
+                source_event:
+                  type: string
+    TriggerPaused:
+      name: k06.trigger.paused
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - trigger
+              - reason
+              properties:
+                trigger:
+                  $ref: "common.yaml#/$defs/Id"
+                reason:
+                  type: string
+                  enum:
+                  - delegation
+                  - admission
+                  - halt
+                  - owner
+                  - expired

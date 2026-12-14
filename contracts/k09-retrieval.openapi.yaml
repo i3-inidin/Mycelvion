@@ -357,6 +357,10 @@ components:
           properties:
             standard: { type: string, enum: [graph, webdav, imap, git, s3, odata, rest, mcp] }
             link: { type: string, format: uri, description: Link to the item in the source, if it has one }
+            trust:
+              type: string
+              enum: [internal, external]
+              description: From the source setting; external content counts as untrusted input in agent sessions (K06, I-07)
         route: { type: string, enum: [index, live] }
         data_class: { type: string }
         rights_version: { type: integer }
@@ -427,6 +431,11 @@ components:
             type: array
             items: { type: string }
         data_class_default: { type: string }
+        trust:
+          type: string
+          enum: [internal, external]
+          default: external
+          description: Whether content from this source is written by the organisation (internal) or may come from outside, such as inbound mail or shared external folders (external). Used for the rule of two in K06 (I-07)
         max_rights_age: { type: string, format: duration }
         config_ref:
           description: Reference to the connector configuration in GitOps; secrets in K18

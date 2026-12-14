@@ -1,0 +1,113 @@
+asyncapi: "3.1.0"
+info:
+  title: K14 events
+  version: "0.1.0"
+  description: "K14 events (K14 LLD, section 3), as CloudEvents 1.0. Crossings do not rely on these events;\
+    \ they follow the state endpoint and stream of k14.halt.v1.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k14.events.v1
+  x-mycelvion-consumers:
+  - k02
+  - k15
+  - k17
+  - k19
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  halts:
+    address: mycelvion.k14.halts
+    messages:
+      halted:
+        $ref: "#/components/messages/Halted"
+      released:
+        $ref: "#/components/messages/Released"
+      observationEnded:
+        $ref: "#/components/messages/ObservationEnded"
+operations:
+  publishHalts:
+    action: send
+    channel:
+      $ref: "#/channels/halts"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k14\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    Halted:
+      name: k14.halted
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - halt
+              - scope
+              - effect
+              - reason
+              properties:
+                halt:
+                  $ref: "common.yaml#/$defs/Id"
+                scope:
+                  type: string
+                target:
+                  type: string
+                effect:
+                  type: string
+                  enum:
+                  - stop
+                  - read_only
+                reason:
+                  type: string
+    Released:
+      name: k14.released
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - halt
+              - observation_until
+              properties:
+                halt:
+                  $ref: "common.yaml#/$defs/Id"
+                observation_until:
+                  $ref: "common.yaml#/$defs/Timestamp"
+    ObservationEnded:
+      name: k14.observation.ended
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - halt
+              properties:
+                halt:
+                  $ref: "common.yaml#/$defs/Id"

@@ -1,0 +1,125 @@
+asyncapi: "3.1.0"
+info:
+  title: K17 events
+  version: "0.1.0"
+  description: "K17 events (K17 LLD, section 3), as CloudEvents 1.0. Every holder of personal data consumes\
+    \ request events and confirms through k17.privacy.v1.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k17.events.v1
+  x-mycelvion-consumers:
+  - k01
+  - k02
+  - k05
+  - k09
+  - k12
+  - k13
+  - k16
+  - k18
+defaultContentType: application/cloudevents+json
+channels:
+  requests:
+    address: mycelvion.k17.requests
+    messages:
+      opened:
+        $ref: "#/components/messages/RequestOpened"
+      completed:
+        $ref: "#/components/messages/RequestCompleted"
+  configuration:
+    address: mycelvion.k17.configuration
+    messages:
+      factSheet:
+        $ref: "#/components/messages/FactSheetChanged"
+operations:
+  publishRequests:
+    action: send
+    channel:
+      $ref: "#/channels/requests"
+  publishConfiguration:
+    action: send
+    channel:
+      $ref: "#/channels/configuration"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k17\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    RequestOpened:
+      name: k17.request.opened
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - request
+              - kind
+              - subject
+              - due
+              properties:
+                request:
+                  $ref: "common.yaml#/$defs/Id"
+                kind:
+                  type: string
+                  enum:
+                  - access
+                  - erasure
+                  - rectification
+                  - objection
+                subject:
+                  type: string
+                  description: Pseudonym
+                due:
+                  $ref: "common.yaml#/$defs/Timestamp"
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    RequestCompleted:
+      name: k17.request.completed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - request
+              properties:
+                request:
+                  $ref: "common.yaml#/$defs/Id"
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    FactSheetChanged:
+      name: k17.fact-sheet.changed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - hash
+              properties:
+                hash:
+                  $ref: "common.yaml#/$defs/Hash"

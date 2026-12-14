@@ -1,0 +1,126 @@
+# K07 workflow definition (contract k07.definition.v1), K07 LLD 2.
+# Definitions are registered in K04 as kind workflow and interpreted by K07.
+# Licence: AGPL-3.0-only
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://mycelvion.dev/contracts/k07-definition.schema.yaml
+title: K07 workflow definition
+x-mycelvion-contract: k07.definition.v1
+x-mycelvion-consumers: [k04, k07, k08]
+type: object
+required: [name, version, purpose, steps]
+additionalProperties: false
+properties:
+  name: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 64 }
+  version: { type: string, pattern: "^\\d+\\.\\d+\\.\\d+$" }
+  description: { type: string, maxLength: 2000 }
+  purpose: { type: string, description: K03 purpose catalogue id }
+  inputs:
+    type: object
+    additionalProperties: { $ref: "#/$defs/Field" }
+  schemas:
+    type: object
+    description: Named schemas for extraction and task forms; only structured fields (K06 4.1)
+    additionalProperties: { $ref: "#/$defs/StructuredObject" }
+  steps:
+    type: array
+    minItems: 1
+    maxItems: 50
+    items: { $ref: "#/$defs/Step" }
+$defs:
+  Field:
+    type: object
+    required: [type]
+    properties:
+      type: { enum: [string, integer, number, boolean] }
+      format: { enum: [date, date-time, email] }
+      pattern: { type: string }
+      enum: { type: array }
+      minimum: { type: number }
+      maximum: { type: number }
+      maxLength: { type: integer }
+  StructuredObject:
+    type: object
+    required: [type, properties]
+    properties:
+      type: { const: object }
+      required: { type: array, items: { type: string } }
+      properties:
+        type: object
+        additionalProperties:
+          allOf:
+            - $ref: "#/$defs/Field"
+            - description: Strings need enum, pattern or format, so that no free text passes
+              if: { properties: { type: { const: string } } }
+              then:
+                anyOf:
+                  - required: [enum]
+                  - required: [pattern]
+                  - required: [format]
+  Ref:
+    type: object
+    required: [$ref]
+    properties:
+      $ref: { type: string, pattern: "^#/schemas/[a-z0-9-]+$" }
+  Duration: { type: string, pattern: "^P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$" }
+  Step:
+    type: object
+    required: [id, kind]
+    properties:
+      id: { type: string, pattern: "^[a-z0-9_]+$" }
+      kind: { enum: [agent, action, task, condition, wait, notify] }
+      next: { type: string, description: Next step id; default is the following step }
+      retry: { type: integer, minimum: 0, maximum: 5 }
+      timeout: { $ref: "#/$defs/Duration" }
+    allOf:
+      - if: { properties: { kind: { const: agent } } }
+        then:
+          required: [agent, input]
+          properties:
+            agent: { type: string, description: K04 agent entry }
+            input: { type: string, description: CEL string expression or template }
+            extraction_schema: { $ref: "#/$defs/Ref" }
+      - if: { properties: { kind: { const: action } } }
+        then:
+          required: [action_type, params]
+          properties:
+            action_type: { type: string, description: From k11.action-types.v1 }
+            target: { type: string }
+            params: { type: string, description: CEL map expression }
+      - if: { properties: { kind: { const: task } } }
+        then:
+          required: [assignee, form]
+          properties:
+            assignee:
+              type: object
+              minProperties: 1
+              maxProperties: 1
+              properties:
+                person: { type: string }
+                group: { type: string }
+                run_person: { const: true }
+            form: { $ref: "#/$defs/Ref" }
+            outcomes: { type: array, items: { type: string }, default: [done] }
+      - if: { properties: { kind: { const: condition } } }
+        then:
+          required: [when, then, else]
+          properties:
+            when: { type: string, description: CEL boolean expression }
+            then: { type: string }
+            else: { type: string }
+      - if: { properties: { kind: { const: wait } } }
+        then:
+          properties:
+            duration: { $ref: "#/$defs/Duration" }
+            event: { type: string, description: CloudEvents type }
+            filter: { type: string, description: CEL boolean expression on the event }
+      - if: { properties: { kind: { const: notify } } }
+        then:
+          required: [to, template]
+          properties:
+            to:
+              type: object
+              properties:
+                person: { type: string }
+                group: { type: string }
+                run_person: { const: true }
+            template: { type: string, description: Template id; values only from structured outputs }

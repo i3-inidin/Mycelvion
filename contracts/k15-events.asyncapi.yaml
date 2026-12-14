@@ -1,0 +1,111 @@
+asyncapi: "3.1.0"
+info:
+  title: K15 events
+  version: "0.1.0"
+  description: "K15 events (K15 LLD, sections 4 and 5), as CloudEvents 1.0. Agents, tools and action types\
+    \ are dimensions; people never are.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k15.events.v1
+  x-mycelvion-consumers:
+  - k14
+  - k17
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  findings:
+    address: mycelvion.k15.findings
+    messages:
+      anomaly:
+        $ref: "#/components/messages/Anomaly"
+      regression:
+        $ref: "#/components/messages/QualityRegression"
+operations:
+  publishFindings:
+    action: send
+    channel:
+      $ref: "#/channels/findings"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k15\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    Anomaly:
+      name: k15.anomaly
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - dimension
+              - subject
+              - metric
+              - z
+              - window
+              properties:
+                dimension:
+                  type: string
+                  enum:
+                  - agent
+                  - tool
+                  - action_type
+                  - component
+                subject:
+                  type: string
+                metric:
+                  type: string
+                value:
+                  type: number
+                baseline:
+                  type: number
+                z:
+                  type: number
+                window:
+                  type: string
+    QualityRegression:
+      name: k15.quality.regression
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - run
+              - metric
+              - before
+              - after
+              properties:
+                run:
+                  $ref: "common.yaml#/$defs/Id"
+                metric:
+                  type: string
+                before:
+                  type: number
+                after:
+                  type: number
+                rights_violation:
+                  type: boolean

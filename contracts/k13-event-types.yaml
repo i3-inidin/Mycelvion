@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.4.0
+version: 0.12.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -76,12 +76,21 @@ types:
       tokens_in: { type: number }
       tokens_out: { type: number }
       cost_cents: { type: number }
+      task: { type: code }
+      masked: { type: boolean }
+      fallbacks: { type: number }
+      prompt_hash: { type: hash }
+      output_hash: { type: hash }
   f.answer:
     version: 1
     writers: [k05]
     fields:
       answer_hash: { type: hash }
       evidence: { type: ref_list }
+      outcome: { type: code, values: [answered, abstained, unavailable] }
+      abstention: { type: code, values: [no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
+      claims: { type: number }
+      dropped_claims: { type: number }
       status: { type: code, values: [proposal, proven, reviewed, authoritative] }
       abstained: { type: boolean }
       memory: { type: ref_list, note: "references only, never content ([R2])" }
@@ -139,12 +148,24 @@ types:
     fields:
       tool: { type: ref }
       outcome: { type: code }
+      task: { type: code }
+      parts: { type: number }
+      signal_parts: { type: number }
+      entries_used: { type: ref_list }
   l.feedback:
     version: 1
     writers: [k12]
     fields:
       class: { type: code, values: [helpful, wrong, incomplete, outdated] }
       answer: { type: ref }
+  l.entry:
+    version: 1
+    writers: [k12]
+    fields:
+      entry: { type: id }
+      level: { type: code, values: [organisation, team] }
+      change: { type: code, values: [proposed, promoted, demoted, reviewed, expired, withdrawn, published] }
+      runs: { type: ref_list }
   k02.sign-in:
     version: 1
     writers: [k02]
@@ -212,6 +233,193 @@ types:
       idm: { type: short_text }
       corrections: { type: number }
       result: { type: code, values: [complete, partial, unreachable] }
+  k10.catalogue:
+    version: 1
+    writers: [k10]
+    fields:
+      object: { type: code, values: [provider, model, routing_rule] }
+      id: { type: short_text }
+      change: { type: code, values: [added, changed, withdrawn] }
+      config_hash: { type: hash }
+  k16.limit:
+    version: 1
+    writers: [k16]
+    fields:
+      result: { type: code, values: [allow, deny] }
+      limits: { type: ref_list }
+      reservation: { type: id }
+  k16.budget:
+    version: 1
+    writers: [k16]
+    fields:
+      budget: { type: id }
+      change: { type: code, values: [created, changed, deleted, exhausted] }
+      scope: { type: code, values: [area, group, user, agent] }
+  k01.session:
+    version: 1
+    writers: [k01]
+    fields:
+      channel: { type: code, values: [web, teams, mcp, rest, slack, a2a] }
+      change: { type: code, values: [started, ended, expired] }
+      client: { type: short_text }
+  h.declaration:
+    version: 1
+    writers: [k11]
+    fields:
+      declaration: { type: id }
+      action: { type: code }
+      tool: { type: ref }
+      target: { type: short_text }
+      params_hash: { type: hash }
+      delegation: { type: id }
+  h.decision:
+    version: 1
+    writers: [k11]
+    fields:
+      declaration: { type: id }
+      result: { type: code, values: [allow, deny, refer] }
+      step: { type: code, values: [validation, k03, k16, rulebook, approval] }
+      rules: { type: ref_list }
+      rulebook_version: { type: short_text }
+      facts_hash: { type: hash }
+  h.approval:
+    version: 1
+    writers: [k11]
+    fields:
+      referral: { type: id }
+      declaration: { type: id }
+      result: { type: code, values: [confirmed, rejected, expired] }
+      justification_hash: { type: hash }
+    persons:
+      approver: { type: short_text, personal: true }
+  h.token.issued:
+    version: 1
+    writers: [k19]
+    fields:
+      jti: { type: id }
+      declaration: { type: id }
+      action: { type: code }
+      params_hash: { type: hash }
+      decisions: { type: ref_list }
+      epoch: { type: number }
+      expires: { type: timestamp }
+  h.token.consumed:
+    version: 1
+    writers: [k19]
+    fields:
+      jti: { type: id }
+      result: { type: code, values: [consumed, mismatch, expired, invalid] }
+  h.token.revoked:
+    version: 1
+    writers: [k19]
+    fields:
+      jti: { type: id }
+      scope: { type: code }
+      reason: { type: code }
+      count: { type: number }
+  h.execution:
+    version: 1
+    writers: [k11]
+    fields:
+      execution: { type: id }
+      jti: { type: id }
+      state: { type: code, values: [done, not_executed, unresolved, failed] }
+      receipt_hash: { type: hash }
+      content_hash: { type: hash }
+      target_ref: { type: short_text }
+      user_context: { type: code, values: [on_behalf_of, own_credentials] }
+  h.reconciliation:
+    version: 1
+    writers: [k11]
+    fields:
+      tool: { type: ref }
+      finding: { type: code, values: [matched, action_without_receipt, receipt_without_action, content_mismatch] }
+      receipt: { type: id }
+      target_ref: { type: short_text }
+  k11.rule-document:
+    version: 1
+    writers: [k11]
+    fields:
+      rule: { type: short_text }
+      version: { type: number }
+      tier: { type: code, values: [baseline, default, exception] }
+      change: { type: code, values: [proposed, approved, shadow, active, rollback, rejected] }
+      document_hash: { type: hash }
+  h.guardian:
+    version: 1
+    writers: [k20]
+    fields:
+      guardian: { type: short_text }
+      protocol: { type: code, values: [graph, smtp, rest, ext_authz] }
+      result: { type: code, values: [block] }
+      reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, internal] }
+      jti: { type: id }
+      rules: { type: short_text }
+  k21.incident:
+    version: 1
+    writers: [k21]
+    fields:
+      incident: { type: id }
+      kind: { type: short_text }
+      severity: { type: code, values: [low, medium, high, critical] }
+      change: { type: code, values: [opened, escalated, consequence, closed] }
+      consequence: { type: code, values: [none, notify, revalidate, halt] }
+  k04.admission:
+    version: 1
+    writers: [k04]
+    fields:
+      admission: { type: id }
+      entry: { type: id }
+      kind: { type: code, values: [agent, tool, skill, knowledge_space, model, app, workflow] }
+      version: { type: short_text }
+      area: { type: short_text }
+      change: { type: code, values: [proposed, admitted, rejected, suspended, revalidation, restored, expired, revoked, inherited] }
+      limits_hash: { type: hash }
+      manifest_hash: { type: hash }
+      incident: { type: id }
+  k06.session:
+    version: 1
+    writers: [k06]
+    fields:
+      session: { type: id }
+      agent: { type: short_text }
+      version: { type: short_text }
+      mode: { type: code, values: [interactive, trigger, workflow, test] }
+      change: { type: code, values: [started, blocked, ended] }
+      flags: { type: short_text }
+      refused: { type: code, values: [untrusted_input, sensitive_data, external_effect] }
+      end_reason: { type: code, values: [done, failed, stopped, killed, limit, timeout, revoked] }
+      trigger: { type: id }
+  k06.trigger:
+    version: 1
+    writers: [k06]
+    fields:
+      trigger: { type: id }
+      agent: { type: short_text }
+      kind: { type: code, values: [schedule, event, manual] }
+      change: { type: code, values: [created, paused, resumed, deleted, expired] }
+      delegation: { type: id }
+  k07.run:
+    version: 1
+    writers: [k07]
+    fields:
+      run: { type: id }
+      definition: { type: short_text }
+      version: { type: short_text }
+      change: { type: code, values: [started, step_done, task_created, task_completed, ended] }
+      step: { type: short_text }
+      outcome: { type: short_text }
+      state: { type: code, values: [running, waiting, completed, failed, cancelled] }
+  k08.test-run:
+    version: 1
+    writers: [k08]
+    fields:
+      test_run: { type: id }
+      subject: { type: short_text }
+      reason: { type: code, values: [author, publish, revalidation] }
+      result: { type: code, values: [passed, failed] }
+      report_hash: { type: hash }
+      incident: { type: id }
   k13.timestamp:
     version: 1
     writers: [k13]
@@ -252,6 +460,22 @@ types:
     fields:
       request: { type: id }
       destruction_certificates: { type: ref_list }
+  k17.request:
+    version: 1
+    writers: [k17]
+    fields:
+      request: { type: id }
+      kind: { type: code, values: [access, erasure, rectification, objection] }
+      change: { type: code, values: [opened, confirmed, completed, rejected] }
+      holder: { type: code }
+      due: { type: timestamp }
+  k17.configuration:
+    version: 1
+    writers: [k17]
+    fields:
+      object: { type: code, values: [pilot, fact_sheet, review_approval] }
+      change: { type: code }
+      config_hash: { type: hash }
   k18.journal.section:
     version: 1
     writers: [k18]

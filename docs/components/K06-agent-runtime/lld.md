@@ -1,0 +1,157 @@
+# K06 Agent runtime: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+```mermaid
+flowchart LR
+  K01[K01 / K07 / trigger] --> C[Controller]
+  C --> K04[K04 check]
+  C --> K16[K16 reserve]
+  C --> K02[K02 runtime + task grant]
+  C --> S[Sandbox pod<br/>gVisor, agent loop]
+  S -- only egress --> P[Session proxy<br/>flags, limits]
+  P --> K10[K10]
+  P --> K09[K09]
+  P --> K11[K11]
+  P --> K12[K12]
+  P --> K02t[K02 token]
+  K14[K14 halt] --> C
+```
+
+| Block | Task | Technology |
+|---|---|---|
+| Controller | Session lifecycle, triggers, limits, kill | Go, PostgreSQL, Kubernetes API |
+| Sandbox | Runs the agent loop for one session; holds the runtime key and DPoP key in memory | Go binary in a distroless image, `runsc` RuntimeClass, no service account token, read-only root, seccomp default, non-root |
+| Session proxy | The sandbox's only network path; mTLS to crossings with its SPIFFE ID; tracks flags; enforces step, token and time limits | Go, one per node (DaemonSet), state per session in memory and PostgreSQL |
+| Trigger service | Schedules, event subscriptions, de-duplication | Go, part of the controller |
+
+---
+
+## 2. Session lifecycle
+
+1. **Request:** from K01 (interactive), K07 (workflow step) or a trigger. Contains agent, purpose, input, mode.
+2. **Checks:** K14 not halted for agent, area or tool; K04 admitted (limits, rule of two profile); delegation valid (K02); K16 reservation for the session's expected cost.
+3. **Sandbox:** controller creates the pod; the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and, for triggers, obtains a task grant (≤ 1 h).
+4. **Loop:** the agent loop alternates model calls and tool calls until the agent answers, asks the person, or hits a limit. Every call goes through the proxy; tokens come from K02 token exchange with the runtime key (≤ 2 min).
+5. **Actions:** declared to K11 (H1); the session waits for decision and approval; in interactive mode the person approves in K01.
+6. **End:** answer delivered; run record to K12 (L1); K16 commit; runtime stopped in K02; sandbox deleted; `k06.session` evidence and `k06.session.ended`.
+
+| State | Meaning |
+|---|---|
+| `starting` | Checks and sandbox |
+| `running` | Loop active |
+| `waiting` | Waiting for the person (question or approval) |
+| `blocked` | A call was refused by the rule of two; the agent may continue without it |
+| `ended` | Done, failed, stopped, killed (reason) |
+
+### 2.1 Limits (defaults, overridden by K04 admission limits)
+
+| Limit | Default |
+|---|---|
+| Steps per session | 50 |
+| Wall time | `max_runtime` of the agent, at most 30 min interactive, 60 min trigger |
+| Waiting for a person | 24 h, then the session ends |
+| Parallel sessions per agent | 5; per area 50 |
+| Model tokens | from the K16 reservation |
+
+---
+
+## 3. Modes and delegation
+
+| Mode | Started by | Delegation | Autonomy |
+|---|---|---|---|
+| `interactive` | The person in K01 | `interactive`, subject token = the person's current token | ≤ delegation, ≤ ceiling |
+| `trigger` | Schedule or event | `standing`, narrowed by a task grant per run | ≤ delegation, ≤ ceiling |
+| `workflow` | K07 step | `standing` of the workflow's person for that step, task grant per run | ≤ delegation, ≤ ceiling |
+| `test` | K08 test run | Test principal of the K08 fixture area; the proxy routes K09 to the fixture space, K11 declarations to the K11 dry run (`/v1/rulebook/evaluate`) and tool results to the K08 simulator; nothing leaves the sandbox | as in the case |
+
+Only the person the agent acts for creates the delegation and the trigger, authenticated directly (K02 5.5). No other person confirms.
+
+---
+
+## 4. Rule of two (I-07)
+
+The proxy keeps three flags per session. They only ever switch on. In mode `workflow` the session starts with the `inherited_flags` that K07 passes for the outputs it hands in (K07 LLD 4).
+
+| Flag | Switched on by |
+|---|---|
+| `untrusted_input` | A K09 passage whose source has `trust: external`; a tool result from a read action on an external target; a trigger payload from outside (e.g. inbound mail); content fetched from the web (stage 3) |
+| `sensitive_data` | Any passage, memory entry or tool result with data class `confidential`, `restricted` or `personal-special` |
+| `external_effect` | Any action declared to K11 |
+
+The K04 admission names which two the agent may combine (`rule_of_two`). Before forwarding a call, the proxy computes the flags after the call:
+
+- If the call would set a flag the profile does not allow, or a third flag, the proxy refuses with `k06.forbidden.rule_of_two`, writes `k06.session` (`blocked`) and emits `k06.session.blocked`. The agent receives the refusal as a tool result and may continue.
+- For K09 reads, the proxy adds the filter that excludes content which would set a forbidden flag (e.g. `trust: internal` only, or data class ≤ `internal`), so that reads succeed with less instead of failing.
+- Every forwarded request carries `Mycelvion-Session: ui=0|1; sd=0|1; ee=0|1`. Crossings accept the header only on mTLS connections from the proxy's SPIFFE ID and pass it to K03 as context `session`. K03's baseline forbids an action when `untrusted_input` and `sensitive_data` are set, and a sensitive read when `untrusted_input` and `external_effect` are set.
+
+### 4.1 Structured extraction
+
+An agent definition may contain an extraction step: a sub-session with its own sandbox reads untrusted content and returns only a JSON object that validates against a schema from the K04 manifest. The schema may contain only enums, numbers, booleans, dates and ids matching a pattern; strings without pattern are refused at admission. The result does not set `untrusted_input` in the parent session. The sub-session itself has no external effect and no sensitive data.
+
+---
+
+## 5. Triggers
+
+| Kind | Source | Rules |
+|---|---|---|
+| `schedule` | Cron expression with time zone | At most every 5 min |
+| `event` | CloudEvents type and filter from K07, K09 (new or changed object in a space), K11 (action executed) | De-duplicated by event id; rate limit per trigger (default 60/h) |
+| `manual` | Person presses start in K01 | Same as interactive, but runs in background |
+
+A trigger names agent, purpose, input template, delegation, and expiry (≤ delegation expiry). It pauses when the delegation is revoked or past review, when the admission is not `admitted`, or when K14 halts the agent.
+
+---
+
+## 6. Kill and halt
+
+- `k14.halted` for installation, area, agent or tool: the controller ends affected sessions within 5 s (pod deletion), K02 revokes their runtimes; pending K11 declarations are withdrawn.
+- `k04.admission.changed` to `suspended` or `revalidation`: no new sessions; running sessions end after the current step.
+- `k02.delegation.revoked`: sessions on that delegation end immediately.
+
+---
+
+## 7. Data model
+
+| Entity | Fields |
+|---|---|
+| `session` | id, run, agent, version, area, purpose, mode, delegation, task grant, trigger, state, flags, steps, started, ended, end reason, reservation |
+| `step` | session, number, kind (`model`, `knowledge`, `memory`, `action`, `extraction`, `message`), target, result class, tokens, duration, flags after |
+| `trigger` | id, agent, person (pseudonym), kind, spec, purpose, input template, delegation, state (`active`, `paused`, `expired`), last fired |
+
+Step content is not stored by K06; content lives in the run record (K12, pseudonymised) and the evidence chain.
+
+---
+
+## 8. Errors
+
+| Code | Meaning |
+|---|---|
+| `k06.forbidden.not_admitted` | Agent version not admitted for the area |
+| `k06.forbidden.rule_of_two` | Call would combine three properties or one the profile does not allow |
+| `k06.forbidden.delegation` | No valid delegation or task grant |
+| `k06.conflict.limit` | Parallel session limit reached |
+| `k06.halted` | K14 halt in scope |
+
+---
+
+## 9. Operations and tests
+
+Controller with 2 instances (leader election for triggers), proxy as DaemonSet, sandboxes on a dedicated node pool with `runsc`. Tests: each flag and each combination; filter downgrade for K09; header spoofing from a sandbox (refused, no direct egress); K03 baseline cases; kill within 5 s; trigger pause on revocation; structured extraction schema checks; sandbox hardening checks (no service account token, no host paths, egress only to proxy).
+
+---
+
+## 10. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L06-1 | Code execution as a tool (e.g. data analysis) | Stage 3, in a separate sandbox without network, counted as its own flag source |
+| L06-2 | Agent-to-agent calls (A2A) | Stage 3; an agent may call another only as a tool, with its own session and the same person's delegation |
