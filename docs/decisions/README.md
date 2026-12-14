@@ -21,3 +21,4 @@ All decisions were made on 14 Dec 2026.
 | [ADR-0015](ADR-0015.md) | Microsoft Graph as a stage 1 interface | Decision by Yves on 14 Dec 2026 |
 | [ADR-0016](ADR-0016.md) | Adopting code from Custos, Actarius, Mnemosarch, Keyportis and Sigillarch | Clarification by Yves on 14 Dec 2026 |
 | [ADR-0017](ADR-0017.md) | Rulebook, tokens and key service | O-01, O-02, O-05, P-04 and P-05 in high-level design 0.3 |
+| [ADR-0018](ADR-0018.md) | Coding guideline, coding agents and post-quantum cryptography | Request by Yves on 14 Dec 2026 |
