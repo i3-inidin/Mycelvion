@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K06 agent runtime
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Agent sessions, messages, steps and triggers (K06 LLD). Every session runs isolated, on\
     \ behalf of one person, with a delegation that person granted, and with at most two of untrusted input,\
     \ sensitive data and external effect (I-07).\n"
@@ -482,12 +482,38 @@ components:
           - manual
         spec:
           type: object
-          description: "schedule: {cron, time_zone}; event: {type, filter}"
+          description: "schedule: {cron, time_zone, dst_gap, dst_overlap, catch_up, max_lateness}\
+            ; event: {type, filter}. Schedule semantics in K06 LLD 5.1; time_zone is required for\
+            \ schedules."
           properties:
             cron:
               type: string
+              description: Five fields; weekday 0 is Sunday
             time_zone:
               type: string
+              description: IANA time zone
+            dst_gap:
+              type: string
+              enum:
+              - next_valid
+              - skip
+              default: next_valid
+            dst_overlap:
+              type: string
+              enum:
+              - first
+              - both
+              default: first
+            catch_up:
+              type: string
+              enum:
+              - skip
+              - latest_one
+              default: skip
+            max_lateness:
+              type: string
+              description: ISO 8601 duration; later runs are recorded as missed
+              default: PT1H
             type:
               type: string
             filter:

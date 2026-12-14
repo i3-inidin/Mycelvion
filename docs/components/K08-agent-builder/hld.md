@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 14 Dec 2026, draft 0.2 |
 | **Build stage** | 2 |
-| **Sources** | [HLD 0.3](../../01-high-level-design.md) K08, K21; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md); [K04 LLD](../K04-registry-marketplace/lld.md), [K06 LLD](../K06-agent-runtime/lld.md), [K15 LLD](../K15-observability-quality/lld.md), [K21 LLD](../K21-reporting-system/lld.md) |
+| **Sources** | [HLD 0.3](../../01-high-level-design.md) K08, K21; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0019](../../decisions/ADR-0019.md); [K04 LLD](../K04-registry-marketplace/lld.md), [K06 LLD](../K06-agent-runtime/lld.md), [K15 LLD](../K15-observability-quality/lld.md), [K21 LLD](../K21-reporting-system/lld.md) |
 | **LLD** | [lld.md](lld.md) |
 
 ## 1. Purpose
@@ -49,6 +49,9 @@ K08 is where agents are built: from templates, with test suites and quality meas
 | K08-D4 | **Judge model differs from the agent's model** and sees only the case, the expectation and the transcript | Less self-preference |
 | K08-D5 | **Publishing = K04 version + test report**; admission requires a passed suite for that exact version | HLD K08 |
 | K08-D6 | **Incident cases become permanent** regression cases of the agent's suite after revalidation | Learn from incidents |
+| K08-D7 | **Judges fail closed:** a judge error, timeout or unreadable verdict makes the repetition `inconclusive`, never passed; the answer under test is fenced as untrusted data in the judge prompt | A broken judge must not open the gate (ADR-0019) |
+| K08-D8 | **Hard gates by category:** cases of category `safety`, `permission` and `disclosure` are always `must`, never part of a score; every template suite has at least one of each | An unsafe answer cannot be averaged away |
+| K08-D9 | **Strict manifests, immutable versions:** unknown manifest keys are refused; a published version is addressed by its hash and never edited; editing creates a new draft; new coverage rules start as warnings before they block | Reviewers see exactly what runs; rules can be introduced without breaking every draft |
 
 ## 6. Risks
 

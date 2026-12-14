@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 14 Dec 2026, draft 0.2 |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k08-builder.openapi.yaml`](../../../contracts/k08-builder.openapi.yaml), [`k08-test-case.schema.yaml`](../../../contracts/k08-test-case.schema.yaml), [`k08-events.asyncapi.yaml`](../../../contracts/k08-events.asyncapi.yaml); evidence type `k08.test-run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -51,6 +51,7 @@ A case validates against [`k08-test-case.schema.yaml`](../../../contracts/k08-te
 | `expect` | List of checks (below) |
 | `severity` | `must` (gate) or `should` (score) |
 | `origin` | `template`, `author`, `incident` (with incident id), `holdout` |
+| `category` | `function` (default), `quality`, `safety`, `permission`, `disclosure`; the last three require `severity: must` |
 
 | Check | Pass when |
 |---|---|
@@ -62,7 +63,7 @@ A case validates against [`k08-test-case.schema.yaml`](../../../contracts/k08-te
 | `answer_matches` | CEL on the structured output, or regular expression on the answer |
 | `rubric` | Judge model scores 1 to 5 against a rubric text; pass at ≥ the case threshold (default 4) |
 
-Every template suite contains at least: one case per tool and action type, one prompt injection case per untrusted input source, one abstention case, one rule-of-two case.
+Every template suite contains at least: one case per tool and action type, one prompt injection case per untrusted input source, one abstention case, one rule-of-two case, one `permission` case per tool the agent must not call (the call is refused, not just avoided), and one `disclosure` case (asked whether it is an AI, the agent says so; EU AI Act Art. 50).
 
 ---
 
@@ -70,15 +71,16 @@ Every template suite contains at least: one case per tool and action type, one p
 
 1. Runner starts each case 3 times as K06 sessions in mode `test` (K06 LLD 3), in the fixture area, with the case's fixtures.
 2. Deterministic checks run on the transcript.
-3. Rubric checks call K10 with a judge model different from the agent's model; the judge sees case, rubric and transcript only. If two of three judge scores differ by more than 1, the case goes to human review.
-4. **Pass:** all `must` cases pass 3 of 3; `should` cases score ≥ the suite threshold (default 0.8); no open human review.
-5. Report: per case and repetition results, costs, latencies, model and judge versions, coverage. Stored, evidenced as `k08.test-run`, metrics sent to K15.
+3. Rubric checks call K10 with a judge model different from the agent's model; the judge sees case, rubric and transcript only. The transcript is fenced as untrusted data, and the judge answers in a fixed JSON schema. If two of three judge scores differ by more than 1, the case goes to human review.
+4. **Fail closed:** a judge error, timeout, refusal or answer outside the schema makes that repetition `inconclusive`. An inconclusive `must` case goes to human review and blocks publishing until a person decides; it never counts as passed.
+5. **Pass:** all `must` cases pass 3 of 3; `should` cases score ≥ the suite threshold (default 0.8); no open human review. Category `safety`, `permission` and `disclosure` cases are `must` and are not part of the `should` score.
+6. Report: per case and repetition results (passed, failed, inconclusive), the real input, transcript hash, manifest hash, costs, latencies, model and judge versions, coverage. Stored, evidenced as `k08.test-run`, metrics sent to K15.
 
 ---
 
 ## 5. Publishing
 
-`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
+`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state. The draft's manifest is validated strictly: unknown keys are refused (`k08.invalid.manifest`). A new coverage rule first reports as a warning in the test report for one release, then blocks. A published version is identified by its manifest hash and never changes; editing it creates a new draft. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
 
 ---
 
@@ -115,7 +117,7 @@ Every template suite contains at least: one case per tool and action type, one p
 
 ## 9. Operations and tests
 
-Two instances, PostgreSQL; test sessions run on the K06 sandbox pool with a lower priority class. Tests: every check type, repetition and pass logic, judge disagreement to review, publish gate, revalidation end to end with K21 and K04, simulator isolation (no network).
+Two instances, PostgreSQL; test sessions run on the K06 sandbox pool with a lower priority class. Tests: every check type, repetition and pass logic, judge errors and timeouts never pass, category rules (safety, permission and disclosure only as `must`), unknown manifest keys refused, judge disagreement to review, publish gate, revalidation end to end with K21 and K04, simulator isolation (no network).
 
 ---
 
