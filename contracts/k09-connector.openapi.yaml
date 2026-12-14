@@ -1,0 +1,163 @@
+openapi: 3.1.0
+info:
+  title: "K09 connector worker"
+  version: 0.1.0
+  description: >
+    API that every connector worker implements (K09 LLD, sections 3 and 4.1). The
+    retrieval service calls it for live search and fetch; the operator calls it to start
+    syncs. One worker serves one configured source. Workers reach their source through
+    their own egress list only.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k09.connector.v1
+  x-mycelvion-consumers: [k09]
+servers:
+  - url: https://k09-connector-{source}.{namespace}.svc
+    variables:
+      source:
+        default: example
+      namespace:
+        default: mycelvion
+security:
+  - accessToken: []
+paths:
+  /v1/live/search:
+    post:
+      operationId: liveSearch
+      summary: Search the source in the user's context; the source checks rights itself
+      parameters:
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query, user_context]
+              properties:
+                query: { type: string, maxLength: 4000 }
+                top_k: { type: integer, minimum: 1, maximum: 50 }
+                deadline_ms: { type: integer }
+                user_context:
+                  description: How the worker acts for the user
+                  oneOf:
+                    - type: object
+                      required: [kind, assertion]
+                      properties:
+                        kind: { const: on_behalf_of }
+                        assertion: { type: string, description: User assertion released by K02; not stored }
+                    - type: object
+                      required: [kind, token]
+                      properties:
+                        kind: { const: exchanged_token }
+                        token: { type: string, description: Token exchanged for the source's audience }
+      responses:
+        "200":
+          description: Hits with passages; rights already checked by the source
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hits]
+                properties:
+                  hits:
+                    type: array
+                    items: { $ref: "#/components/schemas/LiveHit" }
+        "504":
+          description: Source did not answer within the deadline
+        "503":
+          description: Source unavailable or throttled
+  /v1/live/fetch:
+    post:
+      operationId: liveFetch
+      summary: Fetch one item in the user's context (for citation of live hits)
+      parameters:
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [external_id, user_context]
+              properties:
+                external_id: { type: string }
+                user_context: { type: object }
+      responses:
+        "200":
+          description: Content
+          content:
+            application/octet-stream:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        "404": { description: Not found or not visible to the user (indistinguishable) }
+  /v1/sync:
+    post:
+      operationId: startSync
+      summary: Start a delta or full sync
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [delta, full, rights] }
+      responses:
+        "202": { description: Started }
+        "409": { description: A sync is already running }
+  /v1/notifications:
+    post:
+      operationId: receiveNotification
+      summary: Change notifications from the source (e.g. Microsoft Graph webhooks), validated per source
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "202": { description: Accepted }
+  /v1/health:
+    get:
+      operationId: health
+      security: []
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { type: string, enum: [ready, syncing, throttled, degraded] }
+                  lag_seconds: { type: integer }
+                  last_delta: { $ref: "common.yaml#/$defs/Timestamp" }
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from K02, audience k09-connector-<source>; caller is K09 (mTLS).
+  parameters:
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+  schemas:
+    LiveHit:
+      type: object
+      required: [external_id, text]
+      properties:
+        external_id: { type: string }
+        title: { type: string }
+        text: { type: string, description: Passage or snippet }
+        link: { type: string, format: uri }
+        modified: { $ref: "common.yaml#/$defs/Timestamp" }
+        sensitivity_label: { type: string }
+        container: { type: string }
+        score: { type: number }

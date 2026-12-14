@@ -1,0 +1,130 @@
+asyncapi: 3.1.0
+info:
+  title: "K09 events"
+  version: 0.1.0
+  description: >
+    K09 events (K09 LLD, sections 2.2 and 3.4), as CloudEvents 1.0. Deletion events are
+    how deletions reach K12 and every other holder of derived data (I-09). Events carry
+    IDs and hashes only, never content.
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k09.events.v1
+  x-mycelvion-consumers: [k05, k12, k15, k17]
+defaultContentType: application/cloudevents+json
+channels:
+  originals:
+    address: mycelvion.k09.originals
+    messages:
+      ingested: { $ref: "#/components/messages/OriginalIngested" }
+      deleted: { $ref: "#/components/messages/OriginalDeleted" }
+  derivatives:
+    address: mycelvion.k09.derivatives
+    messages:
+      invalidated: { $ref: "#/components/messages/DerivativeInvalidated" }
+  statements:
+    address: mycelvion.k09.statements
+    messages:
+      changed: { $ref: "#/components/messages/StatementChanged" }
+  sources:
+    address: mycelvion.k09.sources
+    messages:
+      state: { $ref: "#/components/messages/SourceState" }
+operations:
+  publishOriginals:
+    action: send
+    channel: { $ref: "#/channels/originals" }
+  publishDerivatives:
+    action: send
+    channel: { $ref: "#/channels/derivatives" }
+  publishStatements:
+    action: send
+    channel: { $ref: "#/channels/statements" }
+  publishSources:
+    action: send
+    channel: { $ref: "#/channels/sources" }
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required: [specversion, id, source, type, time, data]
+      properties:
+        specversion: { const: "1.0" }
+        id: { $ref: "common.yaml#/$defs/Id" }
+        source: { type: string }
+        type: { type: string, pattern: "^k09\\." }
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+        data: { type: object }
+  messages:
+    OriginalIngested:
+      name: k09.original.ingested
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [object, revision, area, content_hash, evidence]
+                properties:
+                  object: { $ref: "common.yaml#/$defs/Id" }
+                  revision: { type: integer }
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  content_hash: { $ref: "common.yaml#/$defs/Hash" }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    OriginalDeleted:
+      name: k09.original.deleted
+      description: Excluded from retrieval at the time of the event; consumers remove everything derived from it
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [object, deletion_sequence, reason, evidence]
+                properties:
+                  object: { $ref: "common.yaml#/$defs/Id" }
+                  revisions:
+                    type: array
+                    items: { type: integer }
+                  deletion_sequence: { type: integer }
+                  reason: { type: string, enum: [source_deleted, erasure, retention, admin] }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    DerivativeInvalidated:
+      name: k09.derivative.invalidated
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [derivative, kind, cause]
+                properties:
+                  derivative: { $ref: "common.yaml#/$defs/Id" }
+                  kind: { type: string, enum: [fulltext, vector, statement, glossary] }
+                  cause: { $ref: "common.yaml#/$defs/Id" }
+    StatementChanged:
+      name: k09.statement.changed
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [statement, status, evidence]
+                properties:
+                  statement: { $ref: "common.yaml#/$defs/Id" }
+                  status: { type: string, enum: [proposal, proven, reviewed, authoritative, invalid, rejected] }
+                  replaces: { $ref: "common.yaml#/$defs/Id" }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    SourceState:
+      name: k09.source.state
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [source, state]
+                properties:
+                  source: { $ref: "common.yaml#/$defs/Id" }
+                  state: { type: string, enum: [configured, syncing, ready, degraded, stopped, throttled] }
+                  lag_seconds: { type: integer }

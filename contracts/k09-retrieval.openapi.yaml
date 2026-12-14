@@ -1,0 +1,443 @@
+openapi: 3.1.0
+info:
+  title: "K09 knowledge layer: retrieval"
+  version: 0.1.0
+  description: >
+    Retrieval, passages and originals, statements and source administration of K09
+    (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
+    evidenced in K13. Responses never contain counts of hidden or denied hits.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k09.retrieval.v1
+  x-mycelvion-consumers: [k05, k06, k12, k17]
+servers:
+  - url: https://k09-retrieval.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - accessToken: []
+tags:
+  - name: Retrieval
+  - name: Passages
+  - name: Statements
+  - name: Sources
+  - name: Operations
+paths:
+  /v1/retrievals:
+    post:
+      tags: [Retrieval]
+      operationId: retrieve
+      summary: Search index and live sources; returns checked evidence
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RetrievalRequest" }
+      responses:
+        "200":
+          description: Evidence and completeness
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RetrievalResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/passages/{passage}:
+    get:
+      tags: [Passages]
+      operationId: getPassage
+      summary: One passage again, under the same checks (for citations)
+      parameters:
+        - { name: passage, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Passage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Evidence" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/objects/{object}/revisions/{revision}/content:
+    get:
+      tags: [Passages]
+      operationId: getOriginal
+      summary: The original of a revision, if the purpose allows it
+      parameters:
+        - { name: object, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Original content
+          headers:
+            Digest:
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema: { type: string, contentMediaType: application/octet-stream }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/statements:
+    get:
+      tags: [Statements]
+      operationId: listStatements
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/StatementStatus" } }
+        - { name: about, in: query, required: false, description: Search text, schema: { type: string, maxLength: 500 } }
+      responses:
+        "200":
+          description: Statements visible to the caller
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Statement" }
+    post:
+      tags: [Statements]
+      operationId: createStatement
+      summary: Create a statement; by people directly, by agents only as origin generated and status proposal
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StatementNew" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Statement" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/statements/{statement}/reviews:
+    post:
+      tags: [Statements]
+      operationId: reviewStatement
+      summary: Second review by a person (not the author); raises status to reviewed or authoritative
+      parameters:
+        - { name: statement, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, justification]
+              properties:
+                status: { type: string, enum: [reviewed, authoritative, rejected] }
+                justification: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Reviewed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Statement" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/sources:
+    get:
+      tags: [Sources]
+      operationId: listSources
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Configured sources (administrators of the area)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Source" }
+    post:
+      tags: [Sources]
+      operationId: configureSource
+      summary: Configure a source with its rights mode and mappings
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SourceNew" }
+      responses:
+        "201":
+          description: Configured; the connector deployment follows via GitOps
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Source" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/erasures:
+    post:
+      tags: [Sources]
+      operationId: erase
+      summary: Erase objects for K17 (purpose audit); propagates to all derivatives
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [objects, request]
+              properties:
+                request: { $ref: "common.yaml#/$defs/Id" }
+                objects:
+                  type: array
+                  minItems: 1
+                  items: { $ref: "common.yaml#/$defs/Id" }
+      responses:
+        "202":
+          description: Excluded at once; derivatives and keys follow
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/health:
+    get:
+      tags: [Operations]
+      operationId: health
+      security: []
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [retrieval, index_generation]
+                properties:
+                  retrieval: { type: string, enum: [ready, halted, degraded] }
+                  index_generation: { type: integer }
+                  deletion_watermark: { type: integer }
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from K02, audience k09, DPoP-bound; plus mTLS.
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { type: string }
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, maxLength: 128 }
+  responses:
+    Invalid:
+      description: Invalid or not found (also for objects the caller may not see)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Forbidden:
+      description: Operation not allowed; reason in the evidence chain
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Conflict:
+      description: Reviewer is the author, or the statement changed
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: K03, K13 or K14 unavailable or halted; nothing released
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+  schemas:
+    StatementStatus:
+      type: string
+      enum: [proposal, proven, reviewed, authoritative, invalid, rejected]
+    RetrievalRequest:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string, minLength: 1, maxLength: 4000 }
+        top_k: { type: integer, minimum: 1, maximum: 50, default: 10 }
+        mode:
+          type: string
+          enum: [auto, index, live]
+          default: auto
+        spaces:
+          description: Restrict to knowledge spaces (must be within the token's scope)
+          type: array
+          items: { type: string }
+        statements_only:
+          type: boolean
+          default: false
+        min_status: { $ref: "#/components/schemas/StatementStatus" }
+        languages:
+          type: array
+          items: { type: string, pattern: "^[a-z]{2}$" }
+        deadline_ms: { type: integer, minimum: 200, maximum: 10000, default: 2000 }
+    RetrievalResult:
+      type: object
+      required: [snapshot, completeness, evidence]
+      properties:
+        snapshot:
+          type: object
+          required: [index_generation, deletion_watermark, policy_version]
+          properties:
+            index_generation: { type: integer }
+            deletion_watermark: { type: integer }
+            policy_version: { type: string }
+        completeness:
+          type: string
+          enum: [complete, partial, unavailable]
+        missing_source_types:
+          description: Only with partial; source standards that did not answer, without counts
+          type: array
+          items: { type: string }
+        mode:
+          type: string
+          enum: [hybrid, fulltext]
+        evidence:
+          type: array
+          items: { $ref: "#/components/schemas/Evidence" }
+    Anchor:
+      type: object
+      required: [object, revision]
+      properties:
+        object: { $ref: "common.yaml#/$defs/Id" }
+        revision: { type: integer }
+        start: { type: integer, description: Character offset in the extracted text }
+        end: { type: integer }
+        page: { type: integer }
+        path: { type: string, description: Element path (e.g. sheet, slide, heading), if any }
+    Evidence:
+      type: object
+      required: [passage, text, anchor, source, route, data_class, evidence]
+      properties:
+        passage: { $ref: "common.yaml#/$defs/Id" }
+        text: { type: string }
+        anchor: { $ref: "#/components/schemas/Anchor" }
+        title: { type: string }
+        source:
+          type: object
+          required: [standard]
+          properties:
+            standard: { type: string, enum: [graph, webdav, imap, git, s3, odata, rest, mcp] }
+            link: { type: string, format: uri, description: Link to the item in the source, if it has one }
+        route: { type: string, enum: [index, live] }
+        data_class: { type: string }
+        rights_version: { type: integer }
+        statement:
+          type: object
+          properties:
+            id: { $ref: "common.yaml#/$defs/Id" }
+            status: { $ref: "#/components/schemas/StatementStatus" }
+        score: { type: number }
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    StatementNew:
+      type: object
+      required: [text, sources]
+      properties:
+        text: { type: string, maxLength: 4000 }
+        language: { type: string, pattern: "^[a-z]{2}$" }
+        sources:
+          description: Supporting passages (mandatory)
+          type: array
+          minItems: 1
+          items: { $ref: "common.yaml#/$defs/Id" }
+        owners:
+          type: array
+          items: { type: string }
+        valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
+        valid_until: { $ref: "common.yaml#/$defs/Timestamp" }
+        relations:
+          type: array
+          items:
+            type: object
+            required: [kind, statement]
+            properties:
+              kind: { type: string, enum: [supports, contradicts, replaces, related] }
+              statement: { $ref: "common.yaml#/$defs/Id" }
+        scope:
+          type: array
+          items: { type: string }
+    Statement:
+      allOf:
+        - $ref: "#/components/schemas/StatementNew"
+        - type: object
+          required: [id, area, status, origin, created]
+          properties:
+            id: { $ref: "common.yaml#/$defs/Id" }
+            area: { $ref: "common.yaml#/$defs/Area" }
+            status: { $ref: "#/components/schemas/StatementStatus" }
+            origin: { type: string, enum: [generated, human] }
+            second_review:
+              type: object
+              properties:
+                by: { type: string }
+                at: { $ref: "common.yaml#/$defs/Timestamp" }
+            created: { $ref: "common.yaml#/$defs/Timestamp" }
+            evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    SourceNew:
+      type: object
+      required: [name, standard, rights_mode, area]
+      properties:
+        name: { type: string, maxLength: 64 }
+        standard: { type: string, enum: [graph, webdav, imap, git, s3, odata, rest, mcp] }
+        area: { $ref: "common.yaml#/$defs/Area" }
+        rights_mode: { type: string, enum: [taken_over, mapped, live_only] }
+        live: { type: boolean, default: true }
+        mapping:
+          description: For rights_mode mapped; container (site, bucket, prefix, repository, entity set) to group ids
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+        data_class_default: { type: string }
+        max_rights_age: { type: string, format: duration }
+        config_ref:
+          description: Reference to the connector configuration in GitOps; secrets in K18
+          type: string
+    Source:
+      allOf:
+        - $ref: "#/components/schemas/SourceNew"
+        - type: object
+          required: [id, state]
+          properties:
+            id: { $ref: "common.yaml#/$defs/Id" }
+            state: { type: string, enum: [configured, syncing, ready, degraded, stopped] }
+            last_sync: { $ref: "common.yaml#/$defs/Timestamp" }
+            evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }

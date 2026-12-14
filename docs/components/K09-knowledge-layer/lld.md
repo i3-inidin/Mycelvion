@@ -1,0 +1,264 @@
+# K09 Knowledge layer: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    S1[Microsoft Graph] 
+    S2[WebDAV, IMAP, Git, S3]
+    S3[REST/OpenAPI, OData, MCP]
+  end
+  CW[Connector workers<br/>one deployment per source] -- k09.connector.v1 --- S1 & S2 & S3
+  CW -- k09.ingest.v1 --> IN[Ingest service]
+  IN --> OS[(Originals<br/>S3 API)]
+  IN --> MD[(Metadata, rights, provenance,<br/>statements, deletion log<br/>PostgreSQL)]
+  IN --> Q[Derivation queue]
+  Q --> EX[Extraction<br/>Apache Tika, Tesseract]
+  EX --> FT[(Full text<br/>OpenSearch)]
+  EX -->|embeddings via K10| VX[(Vectors<br/>Qdrant)]
+  K05[K05, K06, K12] -- k09.retrieval.v1 --> R[Retrieval service]
+  R --> FT & VX & MD
+  R -- live search --> CW
+  R -- batch per hit --> K03[K03]
+  R & IN -->|evidence| K13[K13]
+```
+
+| Building block | Task | Technology |
+|---|---|---|
+| Connector workers | Sync (full, delta, change notifications), rights take-over, live search and fetch | Go; one deployment per configured source; own egress list |
+| Ingest service | Accept originals, encrypt, store, write `w.ingest`, schedule derivation | Go |
+| Originals | Revisions of originals, content-addressed, encrypted with `k09.data` | S3 API; Garage (AGPL-3.0) or Ceph RGW on-premises, an S3-compatible service at site A; Mnemosarch adapter optional |
+| Metadata | Objects, revisions, rights, provenance, statements, deletion log, sources | PostgreSQL (CloudNativePG) |
+| Extraction | Text and structure from formats; OCR | Apache Tika server (Apache-2.0), Tesseract (Apache-2.0) |
+| Full text | BM25 search with language analysis (German, English, identifiers) | OpenSearch (Apache-2.0), one index per area |
+| Vectors | Dense search over passages | Qdrant (Apache-2.0), one collection per area and embedding model |
+| Retrieval service | Snapshot, hybrid search, live search, K03 batch, evidence | Go |
+
+MinIO is not used: its community edition went into maintenance mode in 2025. The originals adapter speaks only the S3 API, so the store can be exchanged per site.
+
+**Language (ADR-0001):** Go, like K02, K03 and K13; Microsoft Graph SDK for Go (MIT) is available. Extraction runs as a separate Java service (Tika) behind an internal API.
+
+---
+
+## 2. Data model
+
+### 2.1 Objects, revisions, anchors
+
+| Entity | Fields | Notes |
+|---|---|---|
+| `source` | id, area, standard, connector config ref, rights mode (`taken_over`, `mapped`, `live_only`), max rights age, state | One configured source per connector deployment |
+| `object` | id, source, external id, area, data class, title hash, current revision, rights version, deleted_at | External id unique per source |
+| `revision` | object, number, content hash (`sha256:`), size, media type, store key, key ref, created, ingest evidence | Immutable, content-addressed |
+| `rights` | object, version, readers (group ids), reader persons (pseudonyms), owner, taken from (standard), taken at | Versioned; each hit is decided against the version in the snapshot |
+| `passage` | id, revision, anchor (byte or character range, page, element path), text hash, language, extraction version | Unit of evidence |
+| `derivative` | id, kind (`fulltext`, `vector`, `statement`, `glossary`), generator and version, input revisions (≥ 1), state (`valid`, `invalid`), created | Provenance: every derivative names all inputs |
+| `deletion_log` | sequence, object or revision, reason (`source_deleted`, `erasure`, `retention`, `admin`), time, evidence | Append-only; replayed after a restore |
+
+### 2.2 Statements
+
+| Field | Meaning |
+|---|---|
+| id, area, text, language | The statement itself |
+| status | `proposal`, `proven`, `reviewed`, `authoritative` (HLD 4); `proven` is set only by K12 |
+| origin | `generated` (by an agent or model) or `human` |
+| sources | Passages that support it (mandatory) |
+| owners | People responsible for it |
+| valid_from, valid_until | Validity |
+| second_review | Person and time, required for `reviewed` and above |
+| relations | `supports`, `contradicts`, `replaces`, `related` to other statements |
+| scope | Groups or the whole area |
+
+A model proposal never becomes `reviewed` by itself; a person creates a new statement with `origin=human` that `replaces` the proposal (Mnemosarch pattern). Statements are derivatives: if a source passage is deleted, the statement becomes `invalid` and its owners are notified.
+
+---
+
+## 3. W: Ingest
+
+### 3.1 Flow
+
+1. The connector worker reads a changed item (delta or notification), fetches content and rights.
+2. It calls `POST /v1/items` (k09.ingest.v1) with metadata, rights and the content as a stream.
+3. The ingest service checks the source's area and data class mapping (K03 catalogue), hashes the content, encrypts it with a data key under `k09.data` (K18), and stores it under its hash.
+4. It writes `w.ingest` to K13 and only then commits the revision (I-03). The object becomes visible with the next index generation.
+5. Derivation jobs run: extraction → passages → full-text index; embeddings via K10 (`model.use` with the object's data class; if no admitted embedding model is allowed for the data class, the object is indexed full-text only); each derivative writes `w.derivative`.
+
+Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
+
+### 3.2 Rights take-over per standard (ADR-0003)
+
+| Standard | Indexing rights | Live retrieval | Default mode |
+|---|---|---|---|
+| **Microsoft Graph** (SharePoint, OneDrive, Teams files) | `driveItem` permissions: groups and users, mapped to K02 group ids and pseudonyms; sharing links "anyone in organisation" → area group; anonymous links → not indexed | Yes, On-Behalf-Of; Graph search and item fetch in the user context | `taken_over` plus live |
+| Microsoft Graph mail, calendar | Owner only (reader person = mailbox owner); shared mailboxes → configured group | Yes, On-Behalf-Of | `live_only` by default; indexing per mailbox only on request of the owner |
+| Microsoft Graph Teams messages | Channel membership → Microsoft 365 group | Yes | `taken_over` |
+| WebDAV | WebDAV ACL (RFC 3744) where the server offers it | With the user's credentials only if the server accepts the IDM's tokens | `taken_over` if ACLs exist, else `mapped` |
+| IMAP | Mailbox owner | No | `mapped` (owner) |
+| Git | Repository level from the hosting API (teams, collaborators) or a configured group | No | `mapped` |
+| S3 | Bucket or prefix → configured group | No | `mapped` |
+| OData | Not standardised | If the service accepts the user's token | `live_only`, or `mapped` per entity set |
+| REST with OpenAPI | Not standardised | If the service accepts the user's token (OAuth) | `live_only` |
+| MCP | Not standardised | MCP server called with an exchanged token (intermediary pattern) | `live_only` |
+
+`mapped` means an administrator assigns groups per source, bucket, repository or entity set. Every mapping is a K03-checked administration action and appears in the evidence entry of each ingest (`rights_mode`). If neither `taken_over` nor `mapped` is configured, the source is `live_only`.
+
+**Rights freshness:** each source has a maximum rights age (default 24 h for `taken_over`, 7 d for `mapped`). Objects whose rights are older are treated as not indexed: the retrieval service either fetches them live (where possible) or drops them.
+
+### 3.3 Microsoft Graph specifics (ADR-0015)
+
+- **Scope in stage 1:** SharePoint and OneDrive files, Teams channel messages and files, mail and calendar live only.
+- **Change tracking:** change notifications (webhooks) where available, plus delta queries every 15 minutes as a safety net; full re-sync weekly.
+- **Throttling:** honour `Retry-After`; at most 4 concurrent requests per tenant and resource type (configurable); exponential back-off; JSON batching for permission reads.
+- **Credentials:** application permissions for indexing (Sites.Selected where possible, so the customer grants site by site); delegated permissions via On-Behalf-Of for live retrieval.
+
+### 3.4 Deletion (I-09)
+
+1. The connector reports a deletion (delta) or the ingest API receives `DELETE /v1/items/{source}/{external_id}`; K17 erasure arrives via the retrieval API with `audit` purpose.
+2. The object is marked deleted and the deletion log entry is written together with `w.deletion` in K13. From this moment the retrieval service excludes it (the deletion watermark is part of every snapshot).
+3. Derivatives that name the object as input are invalidated, including those with several inputs; statements become `invalid`.
+4. Event `k09.original.deleted` and `k09.derivative.invalidated` go out; K12 removes learned entries that reference them.
+5. Index entries and vectors are removed asynchronously; the originals' data keys are destroyed (crypto-shredding via K18, destruction certificate) when no revision of the object remains.
+6. **After a restore**, the deletion log from K13 (`w.deletion` entries after the backup time) is replayed before the retrieval service opens.
+
+---
+
+## 4. F4: Retrieval
+
+### 4.1 Flow
+
+```mermaid
+sequenceDiagram
+  participant K05 as K05 assistant
+  participant R as K09 retrieval
+  participant I as Indices
+  participant C as Connector (live)
+  participant K03 as K03
+  participant K13 as K13
+  K05->>R: POST /v1/retrievals (query, purpose, token aud k09)
+  R->>R: fix snapshot (index generation, rights versions, deletion watermark)
+  par index
+    R->>I: hybrid search (BM25 + vectors), area partition, pre-filter by groups
+  and live
+    R->>C: live search with exchanged token or OBO assertion
+  end
+  R->>R: merge (reciprocal rank fusion), optional rerank via K10
+  R->>K03: DecideBatch(read, hits with indexed attributes)
+  R->>R: drop denied hits silently, re-check deletion log
+  R->>K13: f.retrieval.evidence per released hit
+  R-->>K05: evidence (passages, anchors, sources, status), completeness
+```
+
+1. **Snapshot:** the request fixes index generation, rights versions and deletion watermark. Every later step uses only this snapshot (Mnemosarch `QueryEpoch`).
+2. **Search:** BM25 and vector search in the area's partitions, each returning up to 4 × `top_k` passages. A **pre-filter** on the principal's groups reduces work but is only an optimisation: the authoritative check is step 4.
+3. **Live search** for sources in `live_only` or `taken_over` with live enabled, in parallel, with a deadline (default 2 s). For On-Behalf-Of, K09 obtains the user assertion from K02 (`/v1/upstream-tokens/assertions`) and the connector performs OBO; for MCP and REST it exchanges the token (K02 LLD 5.4).
+4. **Decision:** K03 `DecideBatch` with action `read`; each item carries area, data class, readers, reader persons and source of the snapshot's rights version. Live hits carry the source's own check as `source` and are still decided by K03 for area, purpose and data class.
+5. **Release:** denied hits are dropped without trace in the response; the deletion log is checked once more; `f.retrieval.evidence` is written per released hit; then the response is returned.
+
+### 4.2 Result
+
+Each hit is **evidence**: passage text, anchor (object, revision, range), source, title, data class, rights version, statement status if the passage belongs to a statement, and the evidence reference. The response carries one **completeness** value only:
+
+| Value | Meaning |
+|---|---|
+| `complete` | All configured sources answered within the deadline |
+| `partial` | At least one source did not answer (named by source type only, never with counts) |
+| `unavailable` | No source answered |
+
+No counts of total hits, denied hits or hidden documents are returned (Mnemosarch pattern).
+
+### 4.3 Citation
+
+`GET /v1/passages/{id}` returns a passage again under the same checks (K03 single decision), for citations shown later. `GET /v1/objects/{id}/revisions/{n}/content` returns the original only for purposes that allow it and is evidenced.
+
+---
+
+## 5. Agents and MCP
+
+Agents (K06) use the same API with their own access token (audience `k09`, `act` = agent, `del` = delegation). The scope must contain `read:knowledge` or a narrower `read:space/<id>`. K01 offers retrieval as an MCP tool (`search`, `cite`) that calls this API; K09 itself does not speak MCP towards agents.
+
+---
+
+## 6. Mnemosarch against standard systems
+
+| Need | Mnemosarch (analysis 4.5) | Standard systems (chosen) |
+|---|---|---|
+| Originals and revisions | Good, encrypted, content-addressed | S3 API + PostgreSQL; same pattern |
+| Full text with anchors | Good for text, Markdown, mail; limited PDF, HTML, DOCX, no OCR | OpenSearch + Tika + Tesseract |
+| Vectors | Not yet | Qdrant |
+| Statements with status | Partial; no `proven`, no promotion | PostgreSQL, status model from HLD |
+| Live retrieval | No | Connector workers |
+| High availability | No, single node | All components HA |
+| Deletion with provenance | Good | Same pattern, own implementation |
+
+**Result:** stage 1 uses standard systems and adopts Mnemosarch's patterns (snapshot, last-barrier check, anchors, provenance and invalidation, three completeness values). An adapter `originals.mnemosarch` may be offered once Mnemosarch has replication; it must pass the same contract tests.
+
+---
+
+## 7. Operations
+
+| Item | Value |
+|---|---|
+| Deployments | `k09-retrieval` (≥ 3), `k09-ingest` (≥ 2), `k09-derive` (workers, scaled by queue length), one `k09-connector-<source>` per source |
+| Latency target | Retrieval p95 ≤ 800 ms with index only, ≤ 2.5 s with live sources; K03 batch included |
+| Ingest | ≥ 50 documents/s per ingest instance; derivation by queue |
+| Partitions | OpenSearch index and Qdrant collection per area; aliases per index generation, so re-indexing switches atomically |
+| Re-index | From originals at any time (I-08); new extraction or embedding version → new generation, old one kept until switch |
+| Backup | PostgreSQL and originals by Velero/CloudNativePG (K18 LLD); indices are rebuilt, not backed up (optional snapshots for faster restore) |
+
+---
+
+## 8. Failure cases
+
+| Failure | Behaviour |
+|---|---|
+| K03 unreachable | Retrieval halts (503), never releases unchecked hits |
+| K13 unreachable | Ingest and retrieval halt (I-03) |
+| K10 unreachable | Retrieval falls back to BM25 only, reported in the response as `mode=fulltext`; embedding jobs wait |
+| OpenSearch or Qdrant partly down | Search with the remaining index; completeness stays `complete` only if all sources answered; K15 alert |
+| Live source slow | Deadline, then `partial` |
+| Connector stops | Rights freshness ensures stale objects drop out after the maximum rights age |
+| Graph throttling | Back-off; sync lag reported to K15 |
+
+---
+
+## 9. Security
+
+- Source credentials only in the connector workers (K18 secrets, per source), never in the retrieval service.
+- Originals encrypted at rest with per-object data keys; crypto-shredding on deletion.
+- Area partitions in every store; queries never span areas (I-15).
+- No content in logs or metrics; queries are stored only as hashes in evidence.
+- Prompt injection from content is out of scope for K09 but every passage carries its origin so that K05/K06 can treat it as untrusted (I-07).
+
+---
+
+## 10. Tests
+
+| Level | Content |
+|---|---|
+| Unit | Snapshot, rank fusion, rights freshness, completeness values |
+| Contract | The three OpenAPI contracts and the events against the implementation; every connector against `k09.connector.v1` |
+| Rights | Per standard: a document visible to group A is never released to a person outside A (pre-filter disabled, K03 only); sharing links; changed rights after delta |
+| Deletion | Delete original → gone from retrieval at once, derivatives invalid, statement invalid, K12 event; replay after restore |
+| Leakage | No counts, no timing difference beyond tolerance between "no hits" and "hits denied" |
+| Load | Latency targets with 10 million passages per area |
+| Graph | Test tenant; throttling simulation |
+
+---
+
+## 11. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L09-1 | Graph store for relations beyond statements | Stage 1: relations in PostgreSQL; evaluate a dedicated graph store when queries need traversal |
+| L09-2 | Google Workspace (Drive, Gmail) as a standard connector | Not in ADR-0003's list; as REST with service account in stage 1 only on demand (see L02-5) |
+| L09-3 | Embedding model per data class | Decided by K10 routing; K09 stores model id per collection |
+| L09-4 | Rights for OData and REST sources beyond `mapped` | Per customer source in the connector configuration |
+| L09-5 | Originals store at site A (Azure) | S3-compatible gateway or Blob adapter; check in the K18 deployment design |
