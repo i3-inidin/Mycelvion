@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.7 (framework and contracts up to K10 and K16) |
+| **Version** | 14 Dec 2026, draft 0.8 (framework and contracts up to K05) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -101,6 +101,8 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k16.budget.v1` | K16 | K01, K10, K11, K15, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
 | `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
 | `k14.halt.v1` | K14 | all crossings | OpenAPI and events | planned |
+| `k05.assistant.v1` | K05 | K01 | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
+| `k05.events.v1` | K05 | K12, K15 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
 | `k19.action-token.v1` (from `capability.v1`) | K19 | K11, K20 | OpenAPI | planned (stage 2) |
 | `k11.action.v1`, `k11.receipt.v1` | K11 | K06, K07, K20 | OpenAPI | planned (stage 2) |
 | `k21.report.v1` | K21 | K11, K15, K20 | AsyncAPI | planned (stage 2) |

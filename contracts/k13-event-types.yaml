@@ -87,6 +87,10 @@ types:
     fields:
       answer_hash: { type: hash }
       evidence: { type: ref_list }
+      outcome: { type: code, values: [answered, abstained, unavailable] }
+      abstention: { type: code, values: [no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
+      claims: { type: number }
+      dropped_claims: { type: number }
       status: { type: code, values: [proposal, proven, reviewed, authoritative] }
       abstained: { type: boolean }
       memory: { type: ref_list, note: "references only, never content ([R2])" }
