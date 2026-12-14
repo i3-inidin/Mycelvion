@@ -1,0 +1,52 @@
+# 5. Languages and tools
+
+Each component chooses its language in its LLD (ADR-0001). For every language in use, this chapter fixes one formatter, one linter configuration and one type checker, so that code looks the same whoever wrote it. A new language **MUST** get a section here, through an ADR, before its first line of code.
+
+The formatter decides layout; nobody argues about it in review. Linter and type checker run in CI with warnings treated as errors. The limits from chapter 2 are configured in each linter.
+
+## 5.1 Rust (K18 facade and other security-critical units)
+
+- Edition: latest stable; toolchain pinned in `rust-toolchain.toml`.
+- Format: `rustfmt` with default settings, `max_width = 100`.
+- Lint: `cargo clippy --all-targets -- -D warnings -W clippy::pedantic`; `clippy.toml`: `too-many-lines-threshold = 80`, `too-many-arguments-threshold = 5`, `cognitive-complexity-threshold = 15`.
+- `#![forbid(unsafe_code)]` in every crate; an exception needs an ADR and a `// SAFETY:` comment on each block.
+- No `unwrap()` or `expect()` outside tests and `main`; errors are typed (`thiserror`) and mapped to RFC 9457 at the API layer.
+- Supply chain: `cargo deny check` (licences compatible with AGPL-3.0, advisories, bans, sources) and `cargo audit`.
+- Cryptography: `rustls` and `aws-lc-rs` only (chapter 7).
+
+## 5.2 Python
+
+- Version: the oldest CPython still in bugfix support or newer; pinned in `pyproject.toml`.
+- Packaging and lock: `uv` with `uv.lock`.
+- Format and lint: `ruff format` and `ruff check` with rule sets `E, F, I, N, UP, B, S, C90, PL, D`; `max-complexity = 10`, `max-args = 5`, `max-statements = 40`, pydocstyle convention `google`.
+- Types: `mypy --strict` (or `pyright` in strict mode); every public function fully annotated.
+- Supply chain: `pip-audit` on the lock file.
+
+## 5.3 TypeScript (web interface and connectors)
+
+- Runtime: the active LTS of Node.js; package manager `pnpm` with lock file.
+- `tsconfig`: `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`.
+- Format: Prettier, `printWidth: 100`.
+- Lint: ESLint with `typescript-eslint` strict type-checked; `max-lines: 500`, `max-lines-per-function: 80`, `max-depth: 4`, `max-params: 5`, `complexity: 15`; no `any`.
+- Supply chain: `pnpm audit`; no install scripts from dependencies unless allowed in `package.json`.
+
+## 5.4 Go
+
+- Version: one of the two supported Go releases; pinned in `go.mod`.
+- Format: `gofmt` and `goimports`.
+- Lint: `golangci-lint` with `govet`, `staticcheck`, `errcheck`, `gosec`, `revive`, `funlen` (80 lines), `gocyclo` (15), `nestif` (4).
+- Supply chain: `govulncheck`.
+
+## 5.5 Contracts and documents
+
+- OpenAPI and AsyncAPI: linted with Spectral using the repository ruleset once it exists; Protobuf with `buf lint` and `buf breaking`.
+- Markdown: `markdownlint` with default rules except line length.
+- Shell scripts: `shellcheck`; `set -euo pipefail` at the top.
+
+## 5.6 Tests
+
+- Every bug fix comes with a test that fails without it.
+- Test names describe behaviour: `rejects_token_after_nonce_consumed`.
+- Contract tests (`tests/contract/`) run against the contract file in `contracts/`, not against a copy.
+- Tests use no real secrets and no production data; test keys are generated per run.
+- Coverage is measured and shown, not used as a target. Security-critical paths (K02, K03, K11, K13, K18, K19) **SHOULD** also have property-based or fuzz tests.

@@ -68,6 +68,10 @@ Details are in the [high-level design](docs/01-high-level-design.md).
 
 The component designs are written in the order given in section 9 of the high-level design.
 
+## Contributing
+
+Everyone who contributes, people and coding agents alike, follows the [coding guideline](docs/guidelines/README.md): small files, one structure, documentation in step with the code, and post-quantum safe cryptography. Coding agents start with [`AGENTS.md`](AGENTS.md).
+
 ## Licence
 
 [GNU Affero General Public License v3.0](LICENSE), permanently and without a commercial dual licence. Anyone who modifies Mycelvion and offers it as a service provides the source code to their users, just as we do ourselves.

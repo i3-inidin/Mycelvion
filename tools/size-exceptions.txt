@@ -1,0 +1,2 @@
+# Files allowed above their hard limit (coding guideline 2.4). One path per line, followed by the reason.
+# This list may only shrink. Do not add new files.
