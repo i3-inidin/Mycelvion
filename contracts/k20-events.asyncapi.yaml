@@ -1,0 +1,123 @@
+asyncapi: "3.1.0"
+info:
+  title: K20 events
+  version: "0.1.0"
+  description: "K20 events (K20 LLD, sections 2 and 4), as CloudEvents 1.0.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k20.events.v1
+  x-mycelvion-consumers:
+  - k14
+  - k15
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  verdicts:
+    address: mycelvion.k20.verdicts
+    messages:
+      blocked:
+        $ref: "#/components/messages/Blocked"
+  probes:
+    address: mycelvion.k20.probes
+    messages:
+      failed:
+        $ref: "#/components/messages/ProbeFailed"
+operations:
+  publishVerdicts:
+    action: send
+    channel:
+      $ref: "#/channels/verdicts"
+  publishProbes:
+    action: send
+    channel:
+      $ref: "#/channels/probes"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k20\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    Blocked:
+      name: k20.blocked
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - guardian
+              - protocol
+              - reason
+              - action
+              properties:
+                guardian:
+                  type: string
+                protocol:
+                  type: string
+                  enum:
+                  - graph
+                  - smtp
+                  - rest
+                  - ext_authz
+                  - library
+                reason:
+                  type: string
+                action:
+                  type: string
+                agent:
+                  type: string
+                token:
+                  $ref: "common.yaml#/$defs/Id"
+                rules:
+                  type: array
+                  items:
+                    type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    ProbeFailed:
+      name: k20.probe.failed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - guardian
+              - protocol
+              - probe
+              - result
+              properties:
+                guardian:
+                  type: string
+                protocol:
+                  type: string
+                probe:
+                  type: string
+                result:
+                  type: string
+                  enum:
+                  - passed
+                  - error
+                  - timeout

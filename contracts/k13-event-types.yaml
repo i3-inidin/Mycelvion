@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.7.0
+version: 0.8.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -345,6 +345,25 @@ types:
       tier: { type: code, values: [baseline, default, exception] }
       change: { type: code, values: [proposed, approved, shadow, active, rollback, rejected] }
       document_hash: { type: hash }
+  h.guardian:
+    version: 1
+    writers: [k20]
+    fields:
+      guardian: { type: short_text }
+      protocol: { type: code, values: [graph, smtp, rest, ext_authz] }
+      result: { type: code, values: [block] }
+      reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, internal] }
+      jti: { type: id }
+      rules: { type: short_text }
+  k21.incident:
+    version: 1
+    writers: [k21]
+    fields:
+      incident: { type: id }
+      kind: { type: short_text }
+      severity: { type: code, values: [low, medium, high, critical] }
+      change: { type: code, values: [opened, escalated, consequence, closed] }
+      consequence: { type: code, values: [none, notify, revalidate, halt] }
   k13.timestamp:
     version: 1
     writers: [k13]

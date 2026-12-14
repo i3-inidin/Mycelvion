@@ -33,7 +33,7 @@ flowchart LR
 | Declaration API | H1; validates parameters against the action type schema | Go (from Actarius) |
 | Decision orchestrator | H2 in fixed order; signs the rulebook decision | Go (from Actarius, extended) |
 | Rulebook | Signed rule documents in Rego; evaluated with OPA as a Go library | OPA (Apache-2.0) |
-| Detectors | Facts from parameters and content: IBAN (plain, separated, split, Base64, words), recipient domains, attachments, amounts, personal data classes | Go library shared with K20 |
+| Detectors | Facts from parameters and content: IBAN (plain, separated, split, Base64, words), recipient domains, attachments, amounts, personal data classes | Go library; K20 has its own independent implementation in Rust, both tested against one corpus |
 | Approvals | Referral to a person who is not the principal | Go; notifications via K01 |
 | Executor | H4 in fixed order; unresolved handling | Go (from Actarius) |
 | Tool adapters | MCP client, REST/OpenAPI, Microsoft Graph (mail, files, calendar), SMTP | Go |
@@ -167,5 +167,5 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | No. | Point | Proposal |
 |---|---|---|
 | L11-1 | Exact Actarius code to adopt | Declaration, adjudication, grant consumption and executor packages; review at implementation with origin and commit noted |
-| L11-2 | Detector sharing with K20 | One Go library, versioned; K20 uses the same version or newer |
+| L11-2 | Detectors in K11 and K20 | Two independent implementations (Go here, Rust in K20) tested against one shared corpus (K20 LLD) |
 | L11-3 | Approvals in Teams | Adaptive Card via K01's Teams adapter |

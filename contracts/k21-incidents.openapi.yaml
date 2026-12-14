@@ -1,0 +1,340 @@
+openapi: "3.1.0"
+info:
+  title: K21 reporting system
+  version: "0.1.0"
+  description: "Incidents about agents and tools, rules and obligations (K21 LLD). Never about people's\
+    \ performance (I-12).\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k21.incidents.v1
+  x-mycelvion-consumers:
+  - k01
+  - k08
+  - k15
+  - k17
+servers:
+- url: "https://k21-incidents.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Incidents
+- name: Rules
+- name: Reports
+paths:
+  /v1/incidents:
+    get:
+      tags:
+      - Incidents
+      operationId: listIncidents
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - revalidating
+          - closed
+      - name: agent
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: tool
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "Incidents visible to the caller (owners, responsible persons, operations)"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Incident"
+  "/v1/incidents/{incident}":
+    patch:
+      tags:
+      - Incidents
+      operationId: updateIncident
+      parameters:
+      - name: incident
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                state:
+                  type: string
+                  enum:
+                  - acknowledged
+                  - closed
+                resolution:
+                  type: string
+                  enum:
+                  - fixed
+                  - false_positive
+                  - accepted_risk
+                note:
+                  type: string
+                  maxLength: 1000
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/reports:
+    post:
+      tags:
+      - Reports
+      operationId: reportBehaviour
+      summary: A person reports agent or tool behaviour (via K01)
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - subject_kind
+              - subject
+              - description
+              properties:
+                subject_kind:
+                  type: string
+                  enum:
+                  - agent
+                  - tool
+                subject:
+                  type: string
+                run:
+                  $ref: "common.yaml#/$defs/Id"
+                description:
+                  type: string
+                  maxLength: 4000
+      responses:
+        "201":
+          description: Signal recorded
+  /v1/rules:
+    get:
+      tags:
+      - Rules
+      operationId: listRules
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Rules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Rule"
+    post:
+      tags:
+      - Rules
+      operationId: proposeRule
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Rule"
+      responses:
+        "201":
+          description: Created in shadow state
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    Incident:
+      type: object
+      required:
+      - id
+      - kind
+      - severity
+      - state
+      - opened
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        kind:
+          type: string
+        severity:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          - critical
+        agent:
+          type: string
+        tool:
+          type: string
+        action_type:
+          type: string
+        state:
+          type: string
+          enum:
+          - open
+          - acknowledged
+          - revalidating
+          - closed
+        signals:
+          type: integer
+        consequences:
+          type: array
+          items:
+            type: string
+            enum:
+            - notify
+            - revalidate
+            - halt
+        owners:
+          type: array
+          items:
+            type: string
+        opened:
+          $ref: "common.yaml#/$defs/Timestamp"
+        closed:
+          $ref: "common.yaml#/$defs/Timestamp"
+        resolution:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: "common.yaml#/$defs/EvidenceRef"
+    Rule:
+      type: object
+      required:
+      - id
+      - pattern
+      - severity
+      - consequences
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        pattern:
+          type: object
+          properties:
+            kind:
+              type: string
+            source:
+              type: string
+            threshold:
+              type: integer
+            window:
+              type: string
+              format: duration
+        severity:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          - critical
+        consequences:
+          type: array
+          items:
+            type: string
+            enum:
+            - notify
+            - revalidate
+            - halt
+        halt_scope:
+          type: string
+          enum:
+          - agent
+          - tool
+          - action_type
+        state:
+          type: string
+          enum:
+          - shadow
+          - active
+          - retired

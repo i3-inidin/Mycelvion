@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.13 (framework, stage 1 and stage 2 contracts) |
+| **Version** | 14 Dec 2026, draft 0.14 (K20, K21) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -119,6 +119,9 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k11.action-types.v1` | K11 | K03 (Cedar actions), K06, K16, K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-action-types.yaml) |
 | `k11.receipt.v1` | K11 | K20, K21, targets | JSON Schema (JWS payload) | draft (stage 2), [file](../contracts/k11-receipt.schema.yaml) |
 | `k11.events.v1` | K11 | K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
-| `k21.report.v1` | K21 | K11, K15, K20 | AsyncAPI | planned (stage 2) |
+| `k20.guardian.v1` (status, rules, probes) | K20 | K11, K15, K17 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |
+| `k20.events.v1` | K20 | K14, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
+| `k21.incidents.v1` | K21 | K01, K08, K15 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
+| `k21.report.v1` | K21 | K01, K04, K08, K11, K14, K15, K20 | AsyncAPI | draft (stage 2), [file](../contracts/k21-report.asyncapi.yaml) |
 
 The catalogue grows with every LLD.

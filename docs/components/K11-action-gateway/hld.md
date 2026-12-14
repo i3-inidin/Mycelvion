@@ -46,7 +46,7 @@ K11 is **crossing 3**: the only way an agent changes anything outside the platfo
 |---|---|---|
 | K11-D1 | **Go service adopting the Actarius gateway** (ADR-0016) for declaration, decision, grant consumption and execution; new parts for K03/K16/K19 integration and user context | Actarius is Go and implements the core order; its gaps (analysis 3.6) are filled here |
 | K11-D2 | **Rulebook stays OPA/Rego** in signed, versioned rule documents with three tiers (decision of 14 Dec 2026: keep both languages) | Actarius rules carry over; content rules need a general language |
-| K11-D3 | **Detectors in code** produce facts for the rulebook (IBAN in five forms, recipient domains, attachments, amounts) | Rules stay readable; detection is tested separately and shared with K20 |
+| K11-D3 | **Detectors in code** produce facts for the rulebook (IBAN in five forms, recipient domains, attachments, amounts) | Rules stay readable; detection is tested separately; K20 implements its own detectors against the same corpus |
 | K11-D4 | **Tool classes A/B/C** by what the target can prove; autonomy limited by class | HLD K11 |
 | K11-D5 | **Unresolved instead of retry** after a crash between consume and acknowledgement | Never duplicate an action |
 

@@ -1,0 +1,166 @@
+asyncapi: "3.1.0"
+info:
+  title: K21 report intake and incident events
+  version: "0.1.0"
+  description: "K21 consumes the findings events of K11 (k11.events.v1), K15 (k15.events.v1), K20 (k20.events.v1)\
+    \ and K12 (k12.events.v1) as reports; this contract defines the generic report message for other sources\
+    \ and the incident events K21 publishes (K21 LLD), as CloudEvents 1.0.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k21.report.v1
+  x-mycelvion-consumers:
+  - k01
+  - k04
+  - k08
+  - k11
+  - k14
+  - k15
+  - k20
+defaultContentType: application/cloudevents+json
+channels:
+  reports:
+    address: mycelvion.k21.reports
+    messages:
+      report:
+        $ref: "#/components/messages/Report"
+  incidents:
+    address: mycelvion.k21.incidents
+    messages:
+      opened:
+        $ref: "#/components/messages/IncidentOpened"
+      consequence:
+        $ref: "#/components/messages/IncidentConsequence"
+      closed:
+        $ref: "#/components/messages/IncidentClosed"
+operations:
+  publishReports:
+    action: send
+    channel:
+      $ref: "#/channels/reports"
+  publishIncidents:
+    action: send
+    channel:
+      $ref: "#/channels/incidents"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k21\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    Report:
+      name: k21.report
+      description: Generic report from a component not covered by its own findings events
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - source
+              - kind
+              properties:
+                source:
+                  type: string
+                kind:
+                  type: string
+                agent:
+                  type: string
+                tool:
+                  type: string
+                action_type:
+                  type: string
+                evidence:
+                  type: array
+                  items:
+                    $ref: "common.yaml#/$defs/EvidenceRef"
+    IncidentOpened:
+      name: k21.incident.opened
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - incident
+              - kind
+              - severity
+              properties:
+                incident:
+                  $ref: "common.yaml#/$defs/Id"
+                kind:
+                  type: string
+                severity:
+                  type: string
+                  enum:
+                  - low
+                  - medium
+                  - high
+                  - critical
+                agent:
+                  type: string
+                tool:
+                  type: string
+    IncidentConsequence:
+      name: k21.incident.consequence
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - incident
+              - consequence
+              properties:
+                incident:
+                  $ref: "common.yaml#/$defs/Id"
+                consequence:
+                  type: string
+                  enum:
+                  - notify
+                  - revalidate
+                  - halt
+                target:
+                  type: string
+    IncidentClosed:
+      name: k21.incident.closed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - incident
+              - resolution
+              properties:
+                incident:
+                  $ref: "common.yaml#/$defs/Id"
+                resolution:
+                  type: string
+                  enum:
+                  - fixed
+                  - false_positive
+                  - accepted_risk

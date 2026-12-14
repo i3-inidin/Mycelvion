@@ -19,5 +19,9 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K17 | [Co-determination and data protection](K17-codetermination-privacy/) | draft 0.1 |
 | K19 | [Token service](K19-token-service/) (stage 2) | draft 0.1 |
 | K11 | [Action gateway](K11-action-gateway/) (stage 2) | draft 0.1 |
-| K20 | Guardians (stage 2) | next |
-| K21 | Reporting system (stage 2) | next |
+| K20 | [Guardians](K20-guardians/) (stage 2) | draft 0.1 |
+| K21 | [Reporting system](K21-reporting-system/) (stage 2) | draft 0.1 |
+| K04 | Registry and marketplace | next |
+| K06 | Agent runtime (stage 2) | planned |
+| K07 | Workflows and standard apps (stage 2) | planned |
+| K08 | Agent builder (stage 2) | planned |
