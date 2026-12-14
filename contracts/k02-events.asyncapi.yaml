@@ -1,0 +1,204 @@
+asyncapi: 3.1.0
+info:
+  title: "K02 events"
+  version: 0.1.0
+  description: >
+    K02 events (K02 LLD, sections 5 and 6), as CloudEvents 1.0. Contain pseudonyms only,
+    never names or e-mail addresses. Each event is published after its K13 entry exists
+    (outbox) and carries the entry's reference.
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k02.events.v1
+  x-mycelvion-consumers: [k01, k03, k09, k11, k12, k14, k15, k17, k19]
+defaultContentType: application/cloudevents+json
+channels:
+  persons:
+    address: mycelvion.k02.persons
+    messages:
+      provisioned: { $ref: "#/components/messages/PersonProvisioned" }
+      changed: { $ref: "#/components/messages/PersonChanged" }
+      deprovisioned: { $ref: "#/components/messages/PersonDeprovisioned" }
+  delegations:
+    address: mycelvion.k02.delegations
+    messages:
+      created: { $ref: "#/components/messages/DelegationCreated" }
+      revoked: { $ref: "#/components/messages/DelegationRevoked" }
+      reviewDue: { $ref: "#/components/messages/DelegationReviewDue" }
+  runtimes:
+    address: mycelvion.k02.runtimes
+    messages:
+      started: { $ref: "#/components/messages/RuntimeStarted" }
+      stopped: { $ref: "#/components/messages/RuntimeStopped" }
+  revocations:
+    address: mycelvion.k02.revocations
+    messages:
+      revocation: { $ref: "#/components/messages/Revocation" }
+operations:
+  publishPersons:
+    action: send
+    channel: { $ref: "#/channels/persons" }
+  publishDelegations:
+    action: send
+    channel: { $ref: "#/channels/delegations" }
+  publishRuntimes:
+    action: send
+    channel: { $ref: "#/channels/runtimes" }
+  publishRevocations:
+    action: send
+    channel: { $ref: "#/channels/revocations" }
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required: [specversion, id, source, type, time, data]
+      properties:
+        specversion: { const: "1.0" }
+        id: { $ref: "common.yaml#/$defs/Id" }
+        source: { type: string }
+        type: { type: string, pattern: "^k02\\." }
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+        data: { type: object }
+    Pseudonym:
+      $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
+  messages:
+    PersonProvisioned:
+      name: k02.person.provisioned
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [person, areas, source, evidence]
+                properties:
+                  person: { $ref: "#/components/schemas/Pseudonym" }
+                  areas:
+                    type: array
+                    items: { $ref: "common.yaml#/$defs/Area" }
+                  source: { type: string, enum: [scim, jit, reconcile] }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    PersonChanged:
+      name: k02.person.changed
+      description: State, areas or groups changed (suspension included)
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [person, state, evidence]
+                properties:
+                  person: { $ref: "#/components/schemas/Pseudonym" }
+                  state: { type: string, enum: [active, suspended] }
+                  areas:
+                    type: array
+                    items: { $ref: "common.yaml#/$defs/Area" }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    PersonDeprovisioned:
+      name: k02.person.deprovisioned
+      description: K12 and K17 start their clean-up; all delegations of the person are revoked
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [person, revoked_before, evidence]
+                properties:
+                  person: { $ref: "#/components/schemas/Pseudonym" }
+                  revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+                  erased: { type: boolean, default: false }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    DelegationCreated:
+      name: k02.delegation.created
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [delegation, delegator, agent, scopes, mode, autonomy, expires, evidence]
+                properties:
+                  delegation: { $ref: "common.yaml#/$defs/Id" }
+                  delegator: { $ref: "#/components/schemas/Pseudonym" }
+                  agent: { $ref: "#/components/schemas/Pseudonym" }
+                  scopes:
+                    type: array
+                    items: { type: string }
+                  mode: { type: string, enum: [interactive, standing] }
+                  autonomy: { type: string, enum: [assist, supervised, unattended] }
+                  expires: { $ref: "common.yaml#/$defs/Timestamp" }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    DelegationRevoked:
+      name: k02.delegation.revoked
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [delegation, reason, evidence]
+                properties:
+                  delegation: { $ref: "common.yaml#/$defs/Id" }
+                  reason:
+                    type: string
+                    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, expired]
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    DelegationReviewDue:
+      name: k02.delegation.review-due
+      description: K01 asks the delegator to confirm
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [delegation, delegator, review_due]
+                properties:
+                  delegation: { $ref: "common.yaml#/$defs/Id" }
+                  delegator: { $ref: "#/components/schemas/Pseudonym" }
+                  review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+    RuntimeStarted:
+      name: k02.runtime.started
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [runtime, agent, deployment, expires, evidence]
+                properties:
+                  runtime: { $ref: "common.yaml#/$defs/Id" }
+                  agent: { $ref: "#/components/schemas/Pseudonym" }
+                  deployment: { $ref: "common.yaml#/$defs/Id" }
+                  expires: { $ref: "common.yaml#/$defs/Timestamp" }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    RuntimeStopped:
+      name: k02.runtime.stopped
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [runtime, reason, evidence]
+                properties:
+                  runtime: { $ref: "common.yaml#/$defs/Id" }
+                  reason: { type: string, enum: [stopped, killed, expired] }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    Revocation:
+      name: k02.revocation
+      description: >
+        Cut-off for verifiers; same content as GET /v1/revocations. Verifiers reject tokens
+        of the identity with iat before revoked_before.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [kind, id, revoked_before]
+                properties:
+                  kind: { type: string, enum: [principal, agent, runtime, delegation, area] }
+                  id: { type: string }
+                  revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
