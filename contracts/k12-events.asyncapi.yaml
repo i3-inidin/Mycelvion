@@ -1,0 +1,148 @@
+asyncapi: "3.1.0"
+info:
+  title: K12 events
+  version: "0.1.0"
+  description: "K12 events (K12 LLD, section 3), as CloudEvents 1.0. Only shared entries; personal entries\
+    \ never produce events.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k12.events.v1
+  x-mycelvion-consumers:
+  - k04
+  - k05
+  - k09
+  - k15
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  entries:
+    address: mycelvion.k12.entries
+    messages:
+      status:
+        $ref: "#/components/messages/EntryStatus"
+      withdrawn:
+        $ref: "#/components/messages/EntryWithdrawn"
+  failures:
+    address: mycelvion.k12.failures
+    messages:
+      recurring:
+        $ref: "#/components/messages/ToolRecurringFailure"
+operations:
+  publishEntries:
+    action: send
+    channel:
+      $ref: "#/channels/entries"
+  publishFailures:
+    action: send
+    channel:
+      $ref: "#/channels/failures"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k12\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    EntryStatus:
+      name: k12.entry.status
+      description: "Shared entry promoted, demoted, reviewed or expired"
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - entry
+              - level
+              - status
+              properties:
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                level:
+                  type: string
+                  enum:
+                  - organisation
+                  - team
+                status:
+                  type: string
+                  enum:
+                  - proposal
+                  - proven
+                  - reviewed
+                  - expired
+                tool:
+                  type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    EntryWithdrawn:
+      name: k12.entry.withdrawn
+      description: Wrong entry withdrawn everywhere; K09 and K04 withdraw what was published from it
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - entry
+              - reason
+              properties:
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                reason:
+                  type: string
+                  enum:
+                  - harmful
+                  - source_deleted
+                  - review
+                  - owner
+                published:
+                  type: array
+                  items:
+                    type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    ToolRecurringFailure:
+      name: k12.tool.recurring-failure
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - tool
+              - code
+              - count
+              - since
+              properties:
+                tool:
+                  type: string
+                tool_version:
+                  type: string
+                code:
+                  type: string
+                count:
+                  type: integer
+                since:
+                  $ref: "common.yaml#/$defs/Timestamp"

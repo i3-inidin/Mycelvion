@@ -148,12 +148,24 @@ types:
     fields:
       tool: { type: ref }
       outcome: { type: code }
+      task: { type: code }
+      parts: { type: number }
+      signal_parts: { type: number }
+      entries_used: { type: ref_list }
   l.feedback:
     version: 1
     writers: [k12]
     fields:
       class: { type: code, values: [helpful, wrong, incomplete, outdated] }
       answer: { type: ref }
+  l.entry:
+    version: 1
+    writers: [k12]
+    fields:
+      entry: { type: id }
+      level: { type: code, values: [organisation, team] }
+      change: { type: code, values: [proposed, promoted, demoted, reviewed, expired, withdrawn, published] }
+      runs: { type: ref_list }
   k02.sign-in:
     version: 1
     writers: [k02]

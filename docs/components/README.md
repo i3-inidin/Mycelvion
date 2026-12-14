@@ -13,4 +13,5 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K16 | [Costs and limits](K16-costs/) | draft 0.1 |
 | K05 | [Assistant](K05-assistant/) | draft 0.1 |
 | K01 | [Access](K01-access/) | draft 0.1 |
-| K12 | Learning loop | next |
+| K12 | [Learning loop](K12-learning-loop/) | draft 0.1 |
+| K14 | Kill switch | next |
