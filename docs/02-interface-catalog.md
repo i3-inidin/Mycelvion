@@ -1,0 +1,94 @@
+# Mycelvion interface catalogue
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 (framework and K18 contracts) |
+| **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
+| **Contracts** | Directory [`contracts/`](../contracts/) |
+
+Every connection between components is described here as a contract before code is written (I-21). The catalogue defines *how* contracts are written (sections 1 to 6) and lists *which* contracts exist (section 7). The content of a contract is in the LLD of the providing component and as a machine-readable file in `contracts/`.
+
+---
+
+## 1. Formats
+
+| Kind of connection | Format | When |
+|---|---|---|
+| Synchronous calls | **OpenAPI 3.1** (HTTP/JSON) | Default for all calls between components and to the outside |
+| High-load synchronous calls | **Protobuf/gRPC** | Only if the LLD justifies a latency or throughput requirement. The same operation then also exists in OpenAPI so that tooling can read it. |
+| Events | **AsyncAPI 3.1**, envelope **CloudEvents 1.0** | Everything a component reports without waiting for an answer |
+| Data types | **JSON Schema 2020-12** | Common types in [`contracts/common.yaml`](../contracts/common.yaml); OpenAPI and AsyncAPI reference them |
+| Agents and tools | **MCP**, A2A | Only at K01 (access) and behind K11 (tools) |
+
+One contract is one file per component and interface: `contracts/<kNN>-<name>.<openapi|asyncapi|proto>.yaml`.
+
+## 2. Identifier and versioning
+
+- Every contract has an identifier of the form `<component>.<interface>.v<major>`, e.g. `k18.key-service.v1`. It is stored in `info.x-mycelvion-contract`.
+- The document version follows SemVer. A **breaking change** increases the major version and gets a new path (`/v2/…`). The old major version stays alongside the new one for at least one release (n-1), so updates remain reversible (ADR-0002).
+- Non-breaking are: new optional fields, new operations, new error codes within existing classes. Receivers ignore unknown fields.
+- Every component checks in CI that its code fulfils the contract version it declares (Keyportis pattern). A contract without a test counts as not fulfilled.
+
+## 3. Mandatory context of every call (I-01)
+
+| Element | Transport | Content |
+|---|---|---|
+| Calling component | mTLS with a workload certificate from K18 | SPIFFE-style ID `spiffe://<installation>/<component>` |
+| Identity and principal | `Authorization: Bearer <access token>` (K02), bound to the caller's key (DPoP) | `sub` = person, `act` = agent or service, audience exactly this component |
+| Purpose | Header `Mycelvion-Purpose` | Value from the K03 purpose catalogue |
+| Run | Header `Mycelvion-Run` | UUIDv7 of the run (question, action or background job) |
+| Tracing | `traceparent` (W3C Trace Context) | For K15; contains no content |
+
+Background jobs without a person (e.g. indexing) carry the service's identity instead of `sub`, and a purpose from the `system.*` class. A component rejects calls without this context.
+
+## 4. Common types
+
+Defined in [`contracts/common.yaml`](../contracts/common.yaml):
+
+| Type | Definition |
+|---|---|
+| `Id` | UUIDv7 (RFC 9562), time-sortable |
+| `Timestamp` | RFC 3339 in UTC, milliseconds |
+| `Hash` | Prefixed with the algorithm: `sha256:<hex>`; default SHA-256 |
+| `Signature` | JWS (RFC 7515); tokens compact, receipts and checkpoints as detached JWS |
+| `KeyRef` | `<purpose>/<key>@<version>`, never the key itself |
+| `Area` | ID of an area within the installation (I-15) |
+| `EvidenceRef` | Sequence number and hash of the entry in K13 |
+| `Problem` | Errors per RFC 9457 (see 5) |
+
+## 5. Errors and denials
+
+- Errors are returned as `application/problem+json` per RFC 9457, with the additional fields `code` (stable, machine-readable, form `<component>.<class>.<reason>`), `evidence` (reference to the K13 entry) and `retryable` (true or false).
+- **Uniform denial to the outside:** whoever is denied only learns the class (`forbidden`, `halted`, `invalid`, `unavailable`). The exact reason is in the evidence chain (Keyportis pattern). A denial thus reveals nothing about rights or rules.
+- **Halting is not denying** (ADR-0014): if a dependency fails, the component answers `halted` (HTTP 503) with `retryable: true`. It never falls back to "allow".
+
+## 6. CI checks
+
+- All contracts are linted (Spectral for OpenAPI and AsyncAPI, `buf lint` for Protobuf).
+- Breaking changes without a new major version fail (`oasdiff`, `buf breaking`).
+- Every contract lists its consumers. One contract test per consumer runs against the providing component.
+
+---
+
+## 7. List of contracts
+
+Status: **draft** (described in the LLD, file exists), **planned** (derived from the HLD, no LLD yet), **accepted** (implemented and tested).
+
+| Identifier | Provider | Consumers | Format | Status |
+|---|---|---|---|---|
+| `k18.key-service.v1` | K18 | K02, K09, K11, K12, K13, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k18-key-service.openapi.yaml) |
+| `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |
+| `k18.events.v1` | K18 | K13, K14, K15, K17 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
+| `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
+| `k13.evidence.v1` | K13 | all | OpenAPI and gRPC | planned |
+| `k02.identity.v1`, `k02.access-token.v1` | K02 | all | OpenAPI, OIDC | planned |
+| `k03.decision.v1` | K03 | K01, K05, K09, K10, K11, K19 | OpenAPI and gRPC | planned |
+| `k09.retrieval.v1`, `k09.connector.v1` | K09 | K05, K06, K12 | OpenAPI | planned |
+| `k10.model.v1` | K10 | K05, K06, K12 | OpenAPI | planned |
+| `k16.budget.v1` | K16 | K10, K19 | OpenAPI | planned |
+| `k14.halt.v1` | K14 | all crossings | OpenAPI and events | planned |
+| `k19.action-token.v1` (from `capability.v1`) | K19 | K11, K20 | OpenAPI | planned (stage 2) |
+| `k11.action.v1`, `k11.receipt.v1` | K11 | K06, K07, K20 | OpenAPI | planned (stage 2) |
+| `k21.report.v1` | K21 | K11, K15, K20 | AsyncAPI | planned (stage 2) |
+
+The catalogue grows with every LLD.

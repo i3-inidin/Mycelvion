@@ -1,0 +1,529 @@
+openapi: 3.1.0
+info:
+  title: "K18 key service"
+  version: 0.1.0
+  description: >
+    Single interface to keys (K18 LLD, section 4). Never releases private key material.
+    All operations except JWKS require the mandatory context from the interface catalogue
+    (mTLS, access token, Mycelvion-Purpose, Mycelvion-Run).
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k18.key-service.v1
+  x-mycelvion-consumers: [k02, k09, k11, k12, k13, k17, k19, k20]
+servers:
+  - url: https://k18-keys.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - accessToken: []
+tags:
+  - name: Use
+  - name: Administration
+  - name: Verification keys
+paths:
+  /v1/sign:
+    post:
+      tags: [Use]
+      operationId: sign
+      summary: Signature over a hash
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignRequest"
+      responses:
+        "200":
+          description: Signature created and recorded in the journal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignResult"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/Halted" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/wrap:
+    post:
+      tags: [Use]
+      operationId: wrap
+      summary: Generate a new data key or wrap an existing one
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WrapRequest"
+      responses:
+        "200":
+          description: Wrapped data key; for newly generated keys also the plaintext
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WrapResult"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/unwrap:
+    post:
+      tags: [Use]
+      operationId: unwrap
+      summary: Unwrap a data key (for user-bound rings only with a matching sub)
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnwrapRequest"
+      responses:
+        "200":
+          description: Plaintext of the data key; keep in memory for at most 5 minutes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnwrapResult"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/keys:
+    post:
+      tags: [Administration]
+      operationId: createKey
+      summary: Create a key or ring for a purpose from the catalogue
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Key"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/keys/{ref}:
+    get:
+      tags: [Administration]
+      operationId: getKey
+      summary: Metadata of a key (never material)
+      parameters:
+        - $ref: "#/components/parameters/Ref"
+      responses:
+        "200":
+          description: Metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Key"
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/keys/{ref}/rotate:
+    post:
+      tags: [Administration]
+      operationId: rotateKey
+      summary: Create a new version; the old one moves to verify_only after the lead time
+      parameters:
+        - $ref: "#/components/parameters/Ref"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "202":
+          description: Rotation scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Key"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/destructions:
+    post:
+      tags: [Administration]
+      operationId: destroy
+      summary: Destroy a key or ring with proof (O-04)
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DestructionRequest"
+      responses:
+        "202":
+          description: Request accepted; certificate available at Location
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestructionCertificate"
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/destructions/{id}:
+    get:
+      tags: [Administration]
+      operationId: getDestructionCertificate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: "common.yaml#/$defs/Id"
+      responses:
+        "200":
+          description: Destruction certificate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DestructionCertificate"
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/health:
+    get:
+      tags: [Administration]
+      operationId: health
+      responses:
+        "200":
+          description: Health of the facade and of each adapter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /v1/jwks/{purpose}:
+    get:
+      tags: [Verification keys]
+      operationId: jwksForPurpose
+      summary: Verification keys of a purpose (contract k18.verification-keys.v1)
+      security: []
+      parameters:
+        - name: purpose
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/PurposeName"
+      responses:
+        "200":
+          description: JWK set per RFC 7517
+          content:
+            application/jwk-set+json:
+              schema:
+                $ref: "#/components/schemas/JwkSet"
+  /.well-known/jwks.json:
+    get:
+      tags: [Verification keys]
+      operationId: jwksAll
+      security: []
+      responses:
+        "200":
+          description: All published verification keys
+          content:
+            application/jwk-set+json:
+              schema:
+                $ref: "#/components/schemas/JwkSet"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from K02, audience k18, bound to the calling component's key (DPoP); plus mTLS.
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Ref:
+      name: ref
+      in: path
+      required: true
+      description: Key reference, URL-encoded
+      schema:
+        $ref: "common.yaml#/$defs/KeyRef"
+  responses:
+    Invalid:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: Not allowed; only the class, reason in the journal
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: Halted (store, journal, K13, halt or rate); retryable
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Already exists
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    PurposeName:
+      type: string
+      description: Purpose from the key catalogue (K18 LLD, section 3)
+      pattern: "^k[0-9]{2}\\.[a-z0-9-]+$"
+    SignatureAlgorithm:
+      type: string
+      enum: [ES256, ES384, EdDSA, ML-DSA-65]
+    SignRequest:
+      type: object
+      required: [purpose, hash, algorithm]
+      properties:
+        purpose: { $ref: "#/components/schemas/PurposeName" }
+        key:
+          description: Optional; without it, the active version of the purpose
+          $ref: "common.yaml#/$defs/KeyRef"
+        hash: { $ref: "common.yaml#/$defs/Hash" }
+        algorithm: { $ref: "#/components/schemas/SignatureAlgorithm" }
+        additional:
+          description: Additional signature with a second algorithm, e.g. ML-DSA-65 for checkpoints
+          $ref: "#/components/schemas/SignatureAlgorithm"
+      additionalProperties: false
+    SignResult:
+      type: object
+      required: [key, algorithm, signature, journal]
+      properties:
+        key: { $ref: "common.yaml#/$defs/KeyRef" }
+        algorithm: { $ref: "#/components/schemas/SignatureAlgorithm" }
+        signature:
+          type: string
+          contentEncoding: base64url
+        additional:
+          type: object
+          properties:
+            key: { $ref: "common.yaml#/$defs/KeyRef" }
+            algorithm: { $ref: "#/components/schemas/SignatureAlgorithm" }
+            signature:
+              type: string
+              contentEncoding: base64url
+        journal:
+          $ref: "#/components/schemas/JournalRef"
+    WrapRequest:
+      type: object
+      required: [purpose]
+      properties:
+        purpose: { $ref: "#/components/schemas/PurposeName" }
+        ring:
+          description: Ring for user-bound or personal purposes
+          type: string
+        data_key:
+          description: Existing data key; if missing, a new one is generated
+          type: string
+          contentEncoding: base64
+        context:
+          description: Additional authenticated data (AAD), e.g. object group
+          type: string
+      additionalProperties: false
+    WrapResult:
+      type: object
+      required: [key, wrapped, journal]
+      properties:
+        key: { $ref: "common.yaml#/$defs/KeyRef" }
+        wrapped:
+          type: string
+          contentEncoding: base64
+        plaintext:
+          description: Only for a newly generated data key
+          type: string
+          contentEncoding: base64
+        journal:
+          $ref: "#/components/schemas/JournalRef"
+    UnwrapRequest:
+      type: object
+      required: [key, wrapped]
+      properties:
+        key: { $ref: "common.yaml#/$defs/KeyRef" }
+        wrapped:
+          type: string
+          contentEncoding: base64
+        context:
+          type: string
+      additionalProperties: false
+    UnwrapResult:
+      type: object
+      required: [plaintext, valid_until, journal]
+      properties:
+        plaintext:
+          type: string
+          contentEncoding: base64
+        valid_until:
+          description: Latest time until which the caller may hold the plaintext
+          $ref: "common.yaml#/$defs/Timestamp"
+        journal:
+          $ref: "#/components/schemas/JournalRef"
+    CreateRequest:
+      type: object
+      required: [purpose, area]
+      properties:
+        purpose: { $ref: "#/components/schemas/PurposeName" }
+        area: { $ref: "common.yaml#/$defs/Area" }
+        ring:
+          type: object
+          description: Only for rings (k12.user, k13.person)
+          required: [holder]
+          properties:
+            holder:
+              description: Pseudonym from K02, never a name
+              type: string
+      additionalProperties: false
+    Key:
+      type: object
+      required: [ref, purpose, area, algorithm, state, created]
+      properties:
+        ref: { $ref: "common.yaml#/$defs/KeyRef" }
+        purpose: { $ref: "#/components/schemas/PurposeName" }
+        area: { $ref: "common.yaml#/$defs/Area" }
+        algorithm:
+          type: string
+        state:
+          type: string
+          enum: [active, verify_only, locked, destroyed]
+        store:
+          type: string
+          enum: [sigillarch, openbao, azure-keyvault, pkcs11, test]
+        ring:
+          type: string
+        created: { $ref: "common.yaml#/$defs/Timestamp" }
+        rotation_due: { $ref: "common.yaml#/$defs/Timestamp" }
+    DestructionRequest:
+      type: object
+      required: [reason, request]
+      properties:
+        key: { $ref: "common.yaml#/$defs/KeyRef" }
+        ring:
+          type: string
+        reason:
+          type: string
+          enum: [data_subject_erasure, retention_end, compromise, replacement]
+        request:
+          description: Reference to the triggering process (e.g. erasure request in K17)
+          $ref: "common.yaml#/$defs/Id"
+      oneOf:
+        - required: [key]
+        - required: [ring]
+    DestructionCertificate:
+      type: object
+      required: [id, state, requested, grade]
+      properties:
+        id: { $ref: "common.yaml#/$defs/Id" }
+        key: { $ref: "common.yaml#/$defs/KeyRef" }
+        ring:
+          type: string
+        versions:
+          type: array
+          items:
+            type: integer
+        state:
+          type: string
+          enum: [requested, executed, complete, failed]
+        requested: { $ref: "common.yaml#/$defs/Timestamp" }
+        executed: { $ref: "common.yaml#/$defs/Timestamp" }
+        backup_free_from:
+          description: From this time, no backup and no store contains the key any more
+          $ref: "common.yaml#/$defs/Timestamp"
+        grade:
+          type: string
+          enum: [N1, N2]
+          description: N1 signed by the store, N2 attested by the facade
+        store_proof:
+          type: string
+          description: The store's proof, unchanged (e.g. Sigillarch certificate)
+        signature: { $ref: "common.yaml#/$defs/Signature" }
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    JournalRef:
+      type: object
+      required: [instance, sequence, hash]
+      properties:
+        instance:
+          type: string
+        sequence:
+          type: integer
+          minimum: 0
+        hash: { $ref: "common.yaml#/$defs/Hash" }
+    Health:
+      type: object
+      required: [state, adapters]
+      properties:
+        state:
+          type: string
+          enum: [ready, halted, degraded]
+        reason:
+          type: string
+        adapters:
+          type: array
+          items:
+            type: object
+            required: [name, state, capabilities]
+            properties:
+              name:
+                type: string
+              state:
+                type: string
+                enum: [ready, degraded]
+              capabilities:
+                description: Only capabilities proven by probe
+                type: array
+                items:
+                  type: string
+    JwkSet:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required: [kty, kid, alg, use]
+            properties:
+              kty: { type: string }
+              kid:
+                description: Key reference with version
+                type: string
+              alg: { type: string }
+              use:
+                type: string
+                const: sig
+              crv: { type: string }
+              x: { type: string }
+              y: { type: string }
+              pub:
+                description: Public key for ML-DSA (draft, per the IETF draft for ML-DSA in JOSE)
+                type: string
+              x-mycelvion-state:
+                type: string
+                enum: [active, verify_only]

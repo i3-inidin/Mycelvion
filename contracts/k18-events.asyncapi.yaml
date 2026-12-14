@@ -1,0 +1,183 @@
+asyncapi: 3.1.0
+info:
+  title: "K18 events"
+  version: 0.1.0
+  description: >
+    K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2), as CloudEvents 1.0
+    (structured mode, JSON). Never contain key material, content or real names.
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k18.events.v1
+  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02]
+defaultContentType: application/cloudevents+json
+channels:
+  keys:
+    address: mycelvion.k18.keys
+    messages:
+      created: { $ref: "#/components/messages/KeyCreated" }
+      rotated: { $ref: "#/components/messages/KeyRotated" }
+      locked: { $ref: "#/components/messages/KeyLocked" }
+      destroyed: { $ref: "#/components/messages/KeyDestroyed" }
+  journal:
+    address: mycelvion.k18.journal
+    messages:
+      section: { $ref: "#/components/messages/JournalSection" }
+  operations:
+    address: mycelvion.k18.operations
+    messages:
+      update: { $ref: "#/components/messages/Update" }
+      restore: { $ref: "#/components/messages/Restore" }
+      remoteAccess: { $ref: "#/components/messages/RemoteAccess" }
+operations:
+  publishKeys:
+    action: send
+    channel: { $ref: "#/channels/keys" }
+  publishJournal:
+    action: send
+    channel: { $ref: "#/channels/journal" }
+  publishOperations:
+    action: send
+    channel: { $ref: "#/channels/operations" }
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required: [specversion, id, source, type, time, data]
+      properties:
+        specversion: { const: "1.0" }
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+          description: spiffe://<installation>/k18
+        type:
+          type: string
+          pattern: "^k18\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        mycelvionrun:
+          $ref: "common.yaml#/$defs/Id"
+        data:
+          type: object
+  messages:
+    KeyCreated:
+      name: k18.key.created
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [key, purpose, area]
+                properties:
+                  key: { $ref: "common.yaml#/$defs/KeyRef" }
+                  purpose: { type: string }
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  ring: { type: string }
+    KeyRotated:
+      name: k18.key.rotated
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [old, new, active_from]
+                properties:
+                  old: { $ref: "common.yaml#/$defs/KeyRef" }
+                  new: { $ref: "common.yaml#/$defs/KeyRef" }
+                  active_from: { $ref: "common.yaml#/$defs/Timestamp" }
+    KeyLocked:
+      name: k18.key.locked
+      description: Emergency rotation or halt via K14; K19 and K02 invalidate open tokens.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [key, reason]
+                properties:
+                  key: { $ref: "common.yaml#/$defs/KeyRef" }
+                  reason:
+                    type: string
+                    enum: [compromise, halt, restore]
+    KeyDestroyed:
+      name: k18.key.destroyed
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                description: Destruction certificate as in contract k18.key-service.v1
+                type: object
+                required: [id, state, grade]
+                properties:
+                  id: { $ref: "common.yaml#/$defs/Id" }
+                  state: { type: string }
+                  grade: { type: string, enum: [N1, N2] }
+                  backup_free_from: { $ref: "common.yaml#/$defs/Timestamp" }
+                  signature: { $ref: "common.yaml#/$defs/Signature" }
+    JournalSection:
+      name: k18.journal.section
+      description: Signed section of one facade instance's hash chain; K13 takes it over and confirms.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [instance, from, to, last_hash, signature]
+                properties:
+                  instance: { type: string }
+                  from: { type: integer }
+                  to: { type: integer }
+                  last_hash: { $ref: "common.yaml#/$defs/Hash" }
+                  signature: { $ref: "common.yaml#/$defs/Signature" }
+    Update:
+      name: k18.update
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [phase, from, to]
+                properties:
+                  phase:
+                    type: string
+                    enum: [started, completed, rolled_back]
+                  from: { type: string }
+                  to: { type: string }
+                  reason: { type: string }
+    Restore:
+      name: k18.restore
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [backup, step]
+                properties:
+                  backup: { type: string }
+                  step:
+                    type: string
+                    enum: [started, destruction_list_applied, tokens_revoked, chain_checked, completed]
+    RemoteAccess:
+      name: k18.remote-access
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [phase, approval, until]
+                properties:
+                  phase:
+                    type: string
+                    enum: [approved, started, ended]
+                  approval:
+                    description: Pseudonym of the approving person at the customer
+                    type: string
+                  until: { $ref: "common.yaml#/$defs/Timestamp" }
