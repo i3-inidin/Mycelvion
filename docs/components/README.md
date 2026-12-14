@@ -9,5 +9,6 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K02 | [Identity](K02-identity/) | draft 0.1 |
 | K03 | [Access decision](K03-access-decision/) | draft 0.1 |
 | K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.1 |
-| K10 | Model gateway | next |
-| K16 | Costs | next (with K10) |
+| K10 | [Model gateway](K10-model-gateway/) | draft 0.1 |
+| K16 | [Costs and limits](K16-costs/) | draft 0.1 |
+| K05 | Assistant | next |

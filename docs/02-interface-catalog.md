@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.5 (framework, K18, K13, K02, K03 and K09 contracts) |
+| **Version** | 14 Dec 2026, draft 0.7 (framework and contracts up to K10 and K16) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -96,8 +96,10 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k09.ingest.v1` | K09 | K09 connector workers | OpenAPI | draft, [file](../contracts/k09-ingest.openapi.yaml) |
 | `k09.connector.v1` (implemented by each connector worker) | connector workers | K09 | OpenAPI | draft, [file](../contracts/k09-connector.openapi.yaml) |
 | `k09.events.v1` | K09 | K05, K12, K15, K17 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
-| `k10.model.v1` | K10 | K05, K06, K12 | OpenAPI | planned |
-| `k16.budget.v1` | K16 | K10, K19 | OpenAPI | planned |
+| `k10.model.v1` | K10 | K05, K06, K09, K12, K15, K16 | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml) |
+| `k10.events.v1` | K10 | K05, K09, K14, K15, K16 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
+| `k16.budget.v1` | K16 | K01, K10, K11, K15, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
+| `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
 | `k14.halt.v1` | K14 | all crossings | OpenAPI and events | planned |
 | `k19.action-token.v1` (from `capability.v1`) | K19 | K11, K20 | OpenAPI | planned (stage 2) |
 | `k11.action.v1`, `k11.receipt.v1` | K11 | K06, K07, K20 | OpenAPI | planned (stage 2) |

@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.4.0
+version: 0.5.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -76,6 +76,11 @@ types:
       tokens_in: { type: number }
       tokens_out: { type: number }
       cost_cents: { type: number }
+      task: { type: code }
+      masked: { type: boolean }
+      fallbacks: { type: number }
+      prompt_hash: { type: hash }
+      output_hash: { type: hash }
   f.answer:
     version: 1
     writers: [k05]
@@ -212,6 +217,28 @@ types:
       idm: { type: short_text }
       corrections: { type: number }
       result: { type: code, values: [complete, partial, unreachable] }
+  k10.catalogue:
+    version: 1
+    writers: [k10]
+    fields:
+      object: { type: code, values: [provider, model, routing_rule] }
+      id: { type: short_text }
+      change: { type: code, values: [added, changed, withdrawn] }
+      config_hash: { type: hash }
+  k16.limit:
+    version: 1
+    writers: [k16]
+    fields:
+      result: { type: code, values: [allow, deny] }
+      limits: { type: ref_list }
+      reservation: { type: id }
+  k16.budget:
+    version: 1
+    writers: [k16]
+    fields:
+      budget: { type: id }
+      change: { type: code, values: [created, changed, deleted, exhausted] }
+      scope: { type: code, values: [area, group, user, agent] }
   k13.timestamp:
     version: 1
     writers: [k13]
