@@ -3,13 +3,14 @@
 | | |
 |---|---|
 | **Projekt** | Mycelvion: Enterprise-Wissens- und Agentenplattform |
-| **Stand** | 14.12.2026, Entwurf 0.1 |
+| **Stand** | 14.12.2026, Entwurf 0.3 (Entscheidungen E-01 bis E-13 und ADR-0014 bis ADR-0016 eingearbeitet) |
 | **Phase** | Planung. Es gibt noch keinen Code. |
+| **Träger** | INIDIN OÜ (Estland) |
 | **Verantwortlich** | Yves (i3-inidin) |
 | **Lizenz** | AGPL-3.0 |
 | **Maßgebliche Grundlagen** | [R1] Architekturbild „Eine Tür für Anfragen, drei bewachte Übergänge zur Außenwelt, ein Nachweis für alles“ (A4, Stand 14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (Stand 14.12.2026, mit Nachtrag zur Kundenmail) |
 
-Alle anderen Vorarbeiten (frühere Pläne, Blueprints, Funktionskataloge) sind historisch. Wo sie [R1] oder [R2] widersprechen, gelten [R1] und [R2].
+Dazu kommen die Architekturentscheidungen in [entscheidungen/](entscheidungen/). Alle anderen Vorarbeiten (frühere Pläne, Blueprints, Funktionskataloge) sind historisch. Wo sie [R1] oder [R2] widersprechen, gelten [R1] und [R2].
 
 ## 1. Worum es geht
 
@@ -23,7 +24,7 @@ Leitsatz aus [R1]: **Eine Tür für Anfragen, drei bewachte Übergänge zur Auß
 - KI-Assistenten und Agenten entstehen in Insellösungen. Niemand weiß, welcher Agent was darf, in wessen Auftrag er handelt und auf welche Belege er sich stützt.
 - Widersprüchliche, veraltete und ungeprüfte Inhalte sind für Menschen und Agenten nicht unterscheidbar.
 - Erfahrungen aus der täglichen Arbeit, etwa welcher Weg funktioniert oder was ein Kunde erwartet, gehen verloren.
-- Aufzeichnung und Lernen berühren Mitbestimmung (§ 87 Abs. 1 Nr. 6 BetrVG), Datenschutz und die KI-Verordnung.
+- Aufzeichnung und Lernen berühren Datenschutz, die KI-Verordnung und beim Kunden die Mitbestimmung der Beschäftigten.
 
 ## 3. Ziel und Leitprinzipien
 
@@ -55,12 +56,12 @@ Leitsatz aus [R1]: **Eine Tür für Anfragen, drei bewachte Übergänge zur Auß
 
 **Im Umfang** (Gesamtvision nach [R1] und [R2]):
 
-- Zugang für Menschen (Web, Chat, eingebettet) und für Agenten (MCP-Server, A2A, REST)
-- Identität und Richtlinie: eigene Anmeldung mit Einbindung eines vorgelagerten IDM, Verzeichnis, Agentenidentität, Delegation, zentrale Richtlinienentscheidung
+- Zugang für Menschen (Web, Teams, später Slack) und für Agenten (MCP-Server, A2A, REST)
+- Identität: Menschen aus einem externen IDM über offene Standards; eigene Agentenidentität; Agenten handeln nur mit delegierten Benutzerrechten; kurzlebige Aktions-Tokens über einen Token-Dienst
 - Register und Marktplatz für Agenten, Werkzeuge, Skills, Wissensräume, Modelle und Apps
 - Assistent, Agenten-Laufzeit, Abläufe mit Anbindung der Standard-Apps, Agent Builder
 - Wissensschicht mit Konnektoren, Quellenspeicher, Ableitungen, Abruf mit Rechteprüfung und Aussagen mit Status
-- Modell-Gateway und Handlungs-Gateway
+- Anbieteroffenes Modell-Gateway mit Routing nach Aufgabe, Kosten und Datenklasse sowie Budgets je Gruppe; Handlungs-Gateway mit Regelwerk für Agentenverhalten, Guardians vor den Zielsystemen und Meldesystem
 - Lernschleife mit drei Gedächtnisebenen (Unternehmen, Team, Benutzer) und vier Status (Vorschlag, bewährt, geprüft, maßgeblich)
 - Nachweis und Steuerung: Nachweiskette, Notausschalter, Beobachtung, Kosten, Mitbestimmung und Datenschutz, Schlüssel und Betrieb
 
@@ -73,20 +74,25 @@ Leitsatz aus [R1]: **Eine Tür für Anfragen, drei bewachte Übergänge zur Auß
 
 ## 6. Baustufen
 
-Jede Stufe setzt die vorige voraus ([R1]). Die Lernschleife ist nach [R2] auf diese Stufen verteilt.
+Jede Stufe setzt die vorige voraus ([R1]). Die Lernschleife ist nach [R2] auf diese Stufen verteilt. Abweichend von [R1] kommt das Modell-Gateway schon in Stufe 1 (ADR-0013).
 
 | Stufe | Plattform ([R1]) | Lernen ([R2]) |
 |---|---|---|
-| 1 | Identität, Wissensschicht, Assistent | Jeden Lauf strukturiert aufzeichnen, Rückmeldungen erfassen, unbeantwortete Fragen und die Nutzung je Quelle auswerten; persönliches, einsehbares Gedächtnis |
-| 2 | Register, beide Gateways, erste Agenten | Entwürfe für Verantwortliche: Das System schlägt vor, ein Mensch veröffentlicht |
+| 1 | Identität (IDM, Agenten-Delegation), Wissensschicht mit Konnektoren je offenem Standard einschließlich Microsoft Graph (ADR-0015), Assistent, Modell-Gateway mit Routing, Web, Teams und MCP | Jeden Lauf strukturiert aufzeichnen, Rückmeldungen erfassen, unbeantwortete Fragen und die Nutzung je Quelle auswerten; persönliches, einsehbares Gedächtnis |
+| 2 | Register, Handlungs-Gateway mit Token-Dienst, Guardians und Meldesystem, erste Agenten, Slack, Sonderkonnektoren für Altsysteme | Entwürfe für Verantwortliche: Das System schlägt vor, ein Mensch veröffentlicht |
 | 3 | Interner Katalog | Selbstständiges Lernen im engen Rahmen: risikoarme Lektionen je Agent oder Team, mit Test und Ablaufdatum |
 | 4 | Marktplatz über Kundengrenzen | Unternehmensweites Teilen mit Wirkungsmessung und Rückruf |
 
 ## 7. Rahmenbedingungen
 
-- Betrieb in der EU; Modelle von EU-Anbietern oder selbst betrieben ([R1])
-- Schlüssel je Mandant, auf Wunsch beim Kunden ([R1])
-- Mitbestimmung nach § 87 Abs. 1 Nr. 6 BetrVG, sobald Nutzung aufgezeichnet wird ([R2])
+Rechtlicher Bezugsrahmen ist der des Herstellers, also **estnisches Recht und EU-Recht** (DSGVO, KI-Verordnung, NIS2, Cyber Resilience Act, Data Act). Nationales Recht der Kunden, etwa das deutsche Betriebsverfassungsgesetz, betrifft den Einsatz beim jeweiligen Kunden. Die Plattform muss es unterstützen (Prüfrolle, Pilotmodus, Zusammenfassung von Kennzahlen), es ist aber nicht der Rechtsrahmen des Projekts.
+
+- Ein installierbares Paket je Kunde, drei Betriebsorte: im Azure-Tenant des Kunden, im Rechenzentrum des Kunden, von uns betrieben in einer EU-Cloud (ADR-0002)
+- Modelle anbieteroffen; die Datenklasse entscheidet, welche Provider ein Aufruf erreichen darf (ADR-0007)
+- Schlüssel je Installation, auf Wunsch beim Kunden ([R1])
+- Lizenz AGPL-3.0 dauerhaft, ohne Zweitlizenz; Quellcode auch eigener Instanzen wird Kunden bereitgestellt (ADR-0011)
+- Code aus den eigenen AGPL-Projekten Custos, Actarius und Mnemosarch darf mit Herkunftsangabe übernommen werden (ADR-0016)
+- Mitbestimmung beim Kunden: In Deutschland etwa nach § 87 Abs. 1 Nr. 6 BetrVG, sobald Nutzung aufgezeichnet wird ([R2]); vergleichbare Beteiligungsrechte in anderen EU-Staaten sind je Zielmarkt zu prüfen
 - KI-Verordnung, Anhang III Nr. 4: Systeme, die Beschäftigte überwachen und bewerten, sind hochriskant; die Pflichten gelten ab 02.12.2027 ([R2]). Die Plattform ist so zu bauen, dass sie nicht in diese Klasse fällt.
 - DSGVO: Zweckbindung, Auskunft, Berichtigung und Löschung bis in abgeleitete Lektionen ([R2])
 
@@ -103,7 +109,7 @@ Jede Stufe setzt die vorige voraus ([R1]). Die Lernschleife ist nach [R2] auf di
 
 ## 9. Erfolgskriterien
 
-Zielwerte stehen in [R1] und [R2] nicht. Sie sind in der Planung festzulegen (siehe offene Entscheidungen im High-Level-Design). Messbar sind unter anderem:
+Startwerte für den Pilot sind in ADR-0009 festgelegt, unter anderem:
 
 - Anteil der Antworten mit Beleg und Status
 - Enthaltungsquote bei fehlenden oder widersprüchlichen Belegen
@@ -113,8 +119,8 @@ Zielwerte stehen in [R1] und [R2] nicht. Sie sind in der Planung festzulegen (si
 
 ## 10. Vorgehen
 
-1. **Jetzt:** Projektsteckbrief, High-Level-Design und README
-2. **Danach:** Für jede Komponente ein eigenes High-Level- und Low-Level-Design, dazu alle Schnittstellen im Detail
+1. **Erledigt:** Projektsteckbrief, High-Level-Design, README und Entscheidungen E-01 bis E-13
+2. **Jetzt:** Prüfung der Vorbilder P-01 bis P-03, dann Für jede Komponente ein eigenes High-Level- und Low-Level-Design, dazu alle Schnittstellen im Detail
 3. **Erst dann:** Code, beginnend mit Stufe 1
 
 Alles wird vollständig durchgeplant, bevor Code entsteht, damit es unterwegs keine Überraschungen gibt.
@@ -122,4 +128,5 @@ Alles wird vollständig durchgeplant, bevor Code entsteht, damit es unterwegs ke
 ## 11. Dokumente
 
 - [High-Level-Design](01-high-level-design.md)
+- [Architekturentscheidungen](entscheidungen/)
 - [README](../README.md)

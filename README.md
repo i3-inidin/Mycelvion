@@ -40,7 +40,9 @@ Mycelvion verbindet diese Systeme wie ein Myzel, statt sie zu ersetzen. Menschen
 - **Lesen** nur über die Wissensschicht, **Schreiben** nur über das Handlungs-Gateway, **Modelle** nur über das Modell-Gateway.
 - **Ohne Nachweis kein Übergang:** Fällt die Nachweiskette aus, hält die Plattform an.
 - **Anbinden statt nachbauen:** ERP, CRM, Mail und Tickets bleiben, wo sie sind, mit ihren eigenen Zugriffsrechten.
-- **Betrieb in der EU,** Schlüssel je Mandant, Modelle austauschbar.
+- **Ein Paket je Kunde:** im eigenen Azure-Tenant, im eigenen Rechenzentrum oder von uns in einer europäischen Cloud betrieben.
+- **Agenten handeln nur im Auftrag eines Menschen:** mit delegierten Rechten und einem kurzlebigen Token je Aktion.
+- **Modelle frei wählbar:** beliebige Provider und lokale Modelle, Routing nach Aufgabe, Kosten und Datenklasse.
 
 Details stehen im [High-Level-Design](docs/01-high-level-design.md).
 
@@ -48,8 +50,8 @@ Details stehen im [High-Level-Design](docs/01-high-level-design.md).
 
 | Stufe | Plattform | Lernen |
 |---|---|---|
-| 1 | Identität, Wissensschicht, Assistent | Jeden Lauf aufzeichnen, persönliches Gedächtnis |
-| 2 | Register, Gateways, erste Agenten | Entwürfe, die ein Mensch veröffentlicht |
+| 1 | Identität, Wissensschicht, Assistent, Modell-Gateway; Web, Teams, MCP | Jeden Lauf aufzeichnen, persönliches Gedächtnis |
+| 2 | Register, Handlungs-Gateway, erste Agenten | Entwürfe, die ein Mensch veröffentlicht |
 | 3 | Interner Katalog | Lernen im engen Rahmen, mit Test und Ablaufdatum |
 | 4 | Marktplatz über Kundengrenzen | Unternehmensweites Teilen mit Wirkungsmessung und Rückruf |
 
@@ -58,10 +60,13 @@ Details stehen im [High-Level-Design](docs/01-high-level-design.md).
 | Dokument | Inhalt |
 |---|---|
 | [Projektsteckbrief](docs/00-projektsteckbrief.md) | Ziel, Umfang, Zielgruppen, Rahmenbedingungen, Risiken, Vorgehen |
-| [High-Level-Design](docs/01-high-level-design.md) | Systemkontext, Komponenten K01 bis K18, Wege durch die Plattform, Wissens- und Gedächtnismodell, Abhängigkeiten, Invarianten, offene Entscheidungen |
+| [High-Level-Design](docs/01-high-level-design.md) | Systemkontext, Komponenten K01 bis K21, Wege durch die Plattform, Wissens- und Gedächtnismodell, Abhängigkeiten, Invarianten, Zielwerte, Betrieb |
+| [Architekturentscheidungen](docs/entscheidungen/) | ADR-0001 bis ADR-0016 |
 
 Als Nächstes folgen ein Schnittstellenkatalog sowie ein eigenes High-Level- und Low-Level-Design für jede Komponente.
 
 ## Lizenz
 
-[GNU Affero General Public License v3.0](LICENSE)
+[GNU Affero General Public License v3.0](LICENSE), dauerhaft und ohne kommerzielle Zweitlizenz. Wer Mycelvion verändert und als Dienst anbietet, stellt seinen Nutzern den Quellcode bereit, so wie wir es selbst tun.
+
+Getragen von der INIDIN OÜ (Estland).
