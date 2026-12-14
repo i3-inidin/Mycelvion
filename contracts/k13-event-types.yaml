@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.10.0
+version: 0.11.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -370,7 +370,7 @@ types:
     fields:
       admission: { type: id }
       entry: { type: id }
-      kind: { type: code, values: [agent, tool, skill, knowledge_space, model, app] }
+      kind: { type: code, values: [agent, tool, skill, knowledge_space, model, app, workflow] }
       version: { type: short_text }
       area: { type: short_text }
       change: { type: code, values: [proposed, admitted, rejected, suspended, revalidation, restored, expired, revoked, inherited] }
@@ -399,6 +399,17 @@ types:
       kind: { type: code, values: [schedule, event, manual] }
       change: { type: code, values: [created, paused, resumed, deleted, expired] }
       delegation: { type: id }
+  k07.run:
+    version: 1
+    writers: [k07]
+    fields:
+      run: { type: id }
+      definition: { type: short_text }
+      version: { type: short_text }
+      change: { type: code, values: [started, step_done, task_created, task_completed, ended] }
+      step: { type: short_text }
+      outcome: { type: short_text }
+      state: { type: code, values: [running, waiting, completed, failed, cancelled] }
   k13.timestamp:
     version: 1
     writers: [k13]

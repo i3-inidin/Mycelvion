@@ -38,7 +38,7 @@ flowchart LR
 
 | Entity | Fields |
 |---|---|
-| `entry` | id, kind (`agent`, `tool`, `skill`, `knowledge_space`, `model`, `app`), name, area (or `installation` for models), owner (person), responsible (person), purpose (catalogue id), risk class (`minimal`, `limited`, `high`), cost reference (K16), state (`active`, `retired`) |
+| `entry` | id, kind (`agent`, `tool`, `skill`, `knowledge_space`, `model`, `app`, `workflow`), name, area (or `installation` for models), owner (person), responsible (person), purpose (catalogue id), risk class (`minimal`, `limited`, `high`), cost reference (K16), state (`active`, `retired`) |
 | `version` | entry, semver, manifest (per kind, JSON), manifest hash, change note, created, created by, origin (`human`, `generated`, `marketplace`) |
 | `admission` | id, version, area, state (`proposed`, `admitted`, `suspended`, `revalidation`, `expired`, `revoked`), limits, valid until, reviewer, decided, reason |
 | `limits` | action types[], tools[], models[], data classes[], autonomy ceiling, max runtime, rule of two profile (which of untrusted input, sensitive data, external effect the agent may combine; at most two, I-07) |
@@ -55,7 +55,8 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 | `skill` | `SKILL.md` text (front matter `name`, `description`, then instructions), hash, tools referenced |
 | `knowledge_space` | K09 space id, data class, writers |
 | `model` | K10 catalogue id, provider, location, data classes, model card link |
-| `app` | standard app connected via K07: system, connectors, action types |
+| `app` | standard app connected via K07: system, K09 connectors, action types, inbound event types, workflow templates |
+| `workflow` | K07 workflow definition (steps, approvals, triggers), see [K07 LLD](../K07-workflows-apps/lld.md) |
 
 ### 2.2 Version rules
 
@@ -94,7 +95,7 @@ K21 consequence `revalidate` → admission state `revalidation`: no new runtimes
 
 ## 5. Marketplace (stage 3)
 
-Exports a version as a package: manifest, skill text, K08 test suite, signed with the installation's K18 key. Import validates the signature against a trusted publisher list and the schema, creates an entry with `origin=marketplace` and starts the normal admission. No data, admissions, sources or evidence travel.
+Exports a version as a package: manifest, skill text, K08 test suite, signed with the installation's K18 key `k04.package`. Import validates the signature against a trusted publisher list and the schema, creates an entry with `origin=marketplace` and starts the normal admission. No data, admissions, sources or evidence travel.
 
 ---
 

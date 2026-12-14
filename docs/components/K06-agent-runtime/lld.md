@@ -78,7 +78,7 @@ Only the person the agent acts for creates the delegation and the trigger, authe
 
 ## 4. Rule of two (I-07)
 
-The proxy keeps three flags per session. They only ever switch on.
+The proxy keeps three flags per session. They only ever switch on. In mode `workflow` the session starts with the `inherited_flags` that K07 passes for the outputs it hands in (K07 LLD 4).
 
 | Flag | Switched on by |
 |---|---|

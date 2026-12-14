@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-K04 is the one catalogue of everything that may run: agents, tools, skills, knowledge spaces, models and apps. Each entry has an owner, a purpose, a risk class and costs. **Only registered and admitted items run.** Admission only ever restricts; it never grants a right a person does not have (I-16).
+K04 is the one catalogue of everything that may run: agents, tools, skills, knowledge spaces, models, apps and workflows. Each entry has an owner, a purpose, a risk class and costs. **Only registered and admitted items run.** Admission only ever restricts; it never grants a right a person does not have (I-16).
 
 ## 2. Responsibility
 

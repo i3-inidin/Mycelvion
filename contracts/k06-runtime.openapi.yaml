@@ -58,6 +58,10 @@ paths:
                   type: string
                   description: K07 step reference
                   for mode workflow: null
+                inherited_flags:
+                  $ref: "#/components/schemas/Flags"
+                  description: "Mode workflow only, set by K07: flags of the outputs passed in (K07 LLD\
+                    \ 4)"
                 input:
                   type: string
                   maxLength: 20000

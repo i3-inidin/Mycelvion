@@ -455,6 +455,7 @@ components:
       - knowledge_space
       - model
       - app
+      - workflow
     AdmissionState:
       type: string
       enum:
