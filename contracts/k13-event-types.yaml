@@ -1,0 +1,175 @@
+# Catalogue of evidence chain event types (contract k13.event-types.v1)
+# K13 LLD, section 2.2. K13 rejects fields not listed here.
+# Types: id, timestamp, hash, ref (component reference with version), code (fixed value),
+#        number, boolean, short_text (max. 64 characters, no free text), ref_list
+# personal: true = may only appear under "persons" and is encrypted.
+contract: k13.event-types.v1
+version: 0.1.0
+licence: AGPL-3.0-only
+types:
+  f.question:
+    version: 1
+    writers: [k05]
+    fields:
+      channel: { type: code, values: [web, teams, mcp, rest, slack] }
+      question_hash: { type: hash }
+      data_class: { type: code }
+  f.access:
+    version: 1
+    writers: [k03]
+    fields:
+      decision: { type: code, values: [allowed, denied, referred] }
+      rule: { type: ref }
+      reason: { type: code }
+      resource: { type: ref }
+  f.retrieval.evidence:
+    version: 1
+    writers: [k09]
+    fields:
+      evidence: { type: ref }
+      decision: { type: code, values: [allowed, denied] }
+      rule: { type: ref }
+      route: { type: code, values: [live, index] }
+  f.model:
+    version: 1
+    writers: [k10]
+    fields:
+      model: { type: ref }
+      provider: { type: short_text }
+      data_class: { type: code }
+      routing_rule: { type: ref }
+      tokens_in: { type: number }
+      tokens_out: { type: number }
+      cost_cents: { type: number }
+  f.answer:
+    version: 1
+    writers: [k05]
+    fields:
+      answer_hash: { type: hash }
+      evidence: { type: ref_list }
+      status: { type: code, values: [proposal, proven, reviewed, authoritative] }
+      abstained: { type: boolean }
+      memory: { type: ref_list, note: "references only, never content ([R2])" }
+  w.ingest:
+    version: 1
+    writers: [k09]
+    fields:
+      source: { type: ref }
+      original: { type: ref }
+      content_hash: { type: hash }
+  w.derivative:
+    version: 1
+    writers: [k09]
+    fields:
+      original: { type: ref }
+      derivative: { type: ref }
+      kind: { type: code }
+  w.deletion:
+    version: 1
+    writers: [k09]
+    fields:
+      original: { type: ref }
+      derivatives: { type: ref_list }
+      request: { type: id }
+  l.recorded:
+    version: 1
+    writers: [k12]
+    fields:
+      tool: { type: ref }
+      outcome: { type: code }
+  l.feedback:
+    version: 1
+    writers: [k12]
+    fields:
+      class: { type: code, values: [helpful, wrong, incomplete, outdated] }
+      answer: { type: ref }
+  k13.timestamp:
+    version: 1
+    writers: [k13]
+    fields:
+      size: { type: number }
+      provider: { type: short_text }
+      token_hash: { type: hash }
+  k13.audit-package:
+    version: 1
+    writers: [k13]
+    fields:
+      package: { type: id }
+      from: { type: timestamp }
+      to: { type: timestamp }
+      includes_personal_parts: { type: boolean }
+  k14.halt:
+    version: 1
+    writers: [k14]
+    fields:
+      scope: { type: code, values: [agent, tool, action_type, task, token, key, installation] }
+      target: { type: ref }
+      second_person: { type: boolean }
+  k14.release:
+    version: 1
+    writers: [k14]
+    fields:
+      halt: { type: ref }
+      observation_until: { type: timestamp }
+  k17.access-request:
+    version: 1
+    writers: [k17]
+    fields:
+      request: { type: id }
+      scope: { type: code }
+  k17.erasure:
+    version: 1
+    writers: [k17]
+    fields:
+      request: { type: id }
+      destruction_certificates: { type: ref_list }
+  k18.journal.section:
+    version: 1
+    writers: [k18]
+    fields:
+      instance: { type: short_text }
+      from: { type: number }
+      to: { type: number }
+      last_hash: { type: hash }
+  k18.key.destroyed:
+    version: 1
+    writers: [k18]
+    fields:
+      certificate: { type: id }
+      grade: { type: code, values: [N1, N2] }
+      backup_free_from: { type: timestamp }
+  k18.update:
+    version: 1
+    writers: [k18]
+    fields:
+      phase: { type: code, values: [started, completed, rolled_back] }
+      from: { type: short_text }
+      to: { type: short_text }
+  k18.restore:
+    version: 1
+    writers: [k18]
+    fields:
+      backup: { type: short_text }
+      step: { type: code }
+  k18.remote-access:
+    version: 1
+    writers: [k18]
+    fields:
+      phase: { type: code, values: [approved, started, ended] }
+      until: { type: timestamp }
+    persons:
+      approval: { type: short_text, personal: true }
+  system.timestamp.gap:
+    version: 1
+    writers: [k13]
+    fields:
+      from: { type: timestamp }
+      to: { type: timestamp }
+      reason: { type: code, values: [offline, provider_outage] }
+  system.restore:
+    version: 1
+    writers: [k13]
+    fields:
+      lost_from: { type: number }
+      lost_to: { type: number }
+      last_witnessed_checkpoint: { type: number }

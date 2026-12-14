@@ -1,0 +1,57 @@
+// K13 evidence chain: write path as gRPC (contract k13.evidence.v1).
+// Same semantics as POST /v1/entries and /v1/entries:batch in k13-evidence.openapi.yaml.
+// Mandatory context as metadata: authorization, mycelvion-purpose, mycelvion-run; mTLS.
+// Licence: AGPL-3.0-only
+
+syntax = "proto3";
+
+package mycelvion.k13.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "mycelvion/contracts/proto/mycelvion/k13/v1;k13v1";
+
+service EvidenceService {
+  // Response only after a durably assigned sequence number (I-03).
+  rpc Write(WriteRequest) returns (WriteResponse);
+  // Up to 500 entries, all or nothing.
+  rpc WriteBatch(WriteBatchRequest) returns (WriteBatchResponse);
+}
+
+message Person {
+  string pseudonym = 1;
+  google.protobuf.Struct fields = 2;
+}
+
+message NewEntry {
+  string type = 1;
+  uint32 version = 2;
+  string principal = 3;
+  string actor = 4;
+  google.protobuf.Struct fields = 5;
+  repeated Person persons = 6;
+}
+
+message WriteRequest {
+  string idempotency_key = 1;
+  NewEntry entry = 2;
+}
+
+message Acceptance {
+  uint64 sequence = 1;
+  string leaf = 2; // "sha256:<hex>"
+  google.protobuf.Timestamp time = 3;
+}
+
+message WriteBatchRequest {
+  repeated WriteRequest entries = 1;
+}
+
+message WriteBatchResponse {
+  repeated Acceptance acceptances = 1;
+}
+
+message WriteResponse {
+  Acceptance acceptance = 1;
+}

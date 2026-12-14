@@ -1,0 +1,437 @@
+openapi: 3.1.0
+info:
+  title: "K13 evidence chain"
+  version: 0.1.0
+  description: >
+    Writing, reading and verifying the evidence chain (K13 LLD). Writing requires the
+    mandatory context from the interface catalogue. The tree tiles (C2SP tlog-tiles) are
+    served under /tile and /checkpoint and need no rights, because they contain only hashes.
+    The same write operations exist as gRPC (proto/mycelvion/k13/v1/evidence.proto).
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k13.evidence.v1
+  x-mycelvion-consumers: [k01, k02, k03, k05, k09, k10, k11, k12, k14, k15, k16, k17, k18, k19, k20, k21]
+servers:
+  - url: https://k13-evidence.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - accessToken: []
+tags:
+  - name: Write
+  - name: Read
+  - name: Proofs
+  - name: Audit packages
+paths:
+  /v1/entries:
+    post:
+      tags: [Write]
+      operationId: writeEntry
+      summary: Write one entry; the response comes only after a durable sequence number
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewEntry"
+      responses:
+        "201":
+          description: Durably accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Acceptance"
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+    get:
+      tags: [Read]
+      operationId: searchEntries
+      summary: Search entries by run, type, time or area (without personal parts)
+      parameters:
+        - name: run
+          in: query
+          schema: { $ref: "common.yaml#/$defs/Id" }
+        - name: type
+          in: query
+          schema: { type: string }
+        - name: area
+          in: query
+          schema: { $ref: "common.yaml#/$defs/Area" }
+        - name: from
+          in: query
+          schema: { $ref: "common.yaml#/$defs/Timestamp" }
+        - name: to
+          in: query
+          schema: { $ref: "common.yaml#/$defs/Timestamp" }
+        - name: after
+          in: query
+          description: Continue after this sequence number
+          schema: { type: integer, minimum: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+      responses:
+        "200":
+          description: Hits
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items: { $ref: "#/components/schemas/StoredEntry" }
+                  next_after:
+                    type: integer
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/entries:batch:
+    post:
+      tags: [Write]
+      operationId: writeBatch
+      summary: Up to 500 entries in one call
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entries]
+              properties:
+                entries:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [idempotency_key, entry]
+                    properties:
+                      idempotency_key: { type: string, maxLength: 128 }
+                      entry: { $ref: "#/components/schemas/NewEntry" }
+      responses:
+        "201":
+          description: All accepted (all or nothing)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [acceptances]
+                properties:
+                  acceptances:
+                    type: array
+                    items: { $ref: "#/components/schemas/Acceptance" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/entries/{sequence}:
+    get:
+      tags: [Read]
+      operationId: getEntry
+      parameters:
+        - $ref: "#/components/parameters/Sequence"
+      responses:
+        "200":
+          description: Entry without personal parts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoredEntry" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+  /v1/checkpoints/latest:
+    get:
+      tags: [Proofs]
+      operationId: latestCheckpoint
+      security: []
+      responses:
+        "200":
+          description: Latest signed checkpoint with time stamp, if any
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checkpoint" }
+  /v1/checkpoints/{size}:
+    get:
+      tags: [Proofs]
+      operationId: getCheckpoint
+      security: []
+      parameters:
+        - name: size
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Checkpoint for this tree size
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Checkpoint" }
+        "404": { $ref: "#/components/responses/Invalid" }
+  /v1/proofs/inclusion:
+    get:
+      tags: [Proofs]
+      operationId: inclusionProof
+      parameters:
+        - $ref: "#/components/parameters/SequenceQuery"
+        - name: size
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Inclusion proof per RFC 9162, section 2.1.3
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proof" }
+  /v1/proofs/consistency:
+    get:
+      tags: [Proofs]
+      operationId: consistencyProof
+      security: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: to
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Consistency proof per RFC 9162, section 2.1.4
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proof" }
+  /v1/audit-packages:
+    post:
+      tags: [Audit packages]
+      operationId: createAuditPackage
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AuditPackageRequest" }
+      responses:
+        "202":
+          description: Request accepted
+          headers:
+            Location:
+              schema: { type: string }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/audit-packages/{id}:
+    get:
+      tags: [Audit packages]
+      operationId: getAuditPackage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { $ref: "common.yaml#/$defs/Id" }
+      responses:
+        "200":
+          description: Finished package (signed archive) or state
+          content:
+            application/zip:
+              schema:
+                type: string
+                contentEncoding: binary
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state:
+                    type: string
+                    enum: [in_progress, ready, failed]
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/health:
+    get:
+      tags: [Read]
+      operationId: health
+      responses:
+        "200":
+          description: Health of acceptor, log, checkpoints and time stamps
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from K02, audience k13; plus mTLS. An entry's source comes only from the mTLS certificate.
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { type: string }
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, maxLength: 128 }
+    Sequence:
+      name: sequence
+      in: path
+      required: true
+      schema: { type: integer, minimum: 0 }
+    SequenceQuery:
+      name: sequence
+      in: query
+      required: true
+      schema: { type: integer, minimum: 0 }
+  responses:
+    Invalid:
+      description: Invalid or not found
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Forbidden:
+      description: Not allowed; only the class, reason in the evidence chain
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Conflict:
+      description: Same idempotency key with different content
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: Writing not possible; the calling component must halt (I-03)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+  schemas:
+    NewEntry:
+      type: object
+      required: [type, version, fields]
+      properties:
+        type:
+          type: string
+          pattern: "^(f|w|h|l|k[0-9]{2}|system)\\.[a-z0-9_.-]+$"
+        version: { type: integer, minimum: 1 }
+        principal:
+          description: Pseudonym; must match the access token's sub, otherwise K13 sets it
+          type: string
+        actor:
+          type: string
+        fields:
+          description: Only the fields allowed for this type in catalogue k13.event-types.v1
+          type: object
+        persons:
+          description: Personal data in plaintext; K13 encrypts it per person before writing
+          type: array
+          items:
+            type: object
+            required: [pseudonym, fields]
+            properties:
+              pseudonym: { type: string }
+              fields: { type: object }
+      additionalProperties: false
+    PersonalPart:
+      type: object
+      required: [ring, key, ciphertext, wrapped_key]
+      properties:
+        ring: { type: string }
+        key: { $ref: "common.yaml#/$defs/KeyRef" }
+        ciphertext: { type: string, contentEncoding: base64 }
+        wrapped_key: { type: string, contentEncoding: base64 }
+    StoredEntry:
+      type: object
+      required: [sequence, leaf, type, version, time, source, fields, previous]
+      properties:
+        sequence: { type: integer, minimum: 0 }
+        leaf: { $ref: "common.yaml#/$defs/Hash" }
+        type: { type: string }
+        version: { type: integer }
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+        source: { type: string }
+        area: { $ref: "common.yaml#/$defs/Area" }
+        run: { $ref: "common.yaml#/$defs/Id" }
+        purpose: { type: string }
+        principal: { type: string }
+        actor: { type: string }
+        fields: { type: object }
+        personal_parts:
+          description: Only in audit packages with the corresponding approval and for K17; otherwise empty
+          type: array
+          items: { $ref: "#/components/schemas/PersonalPart" }
+        previous: { $ref: "common.yaml#/$defs/Hash" }
+    Acceptance:
+      type: object
+      required: [sequence, leaf, time]
+      properties:
+        sequence: { type: integer, minimum: 0 }
+        leaf: { $ref: "common.yaml#/$defs/Hash" }
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+    Checkpoint:
+      type: object
+      required: [note, size, root]
+      properties:
+        note:
+          description: Signed note per C2SP tlog-checkpoint, unchanged
+          type: string
+        size: { type: integer, minimum: 1 }
+        root: { $ref: "common.yaml#/$defs/Hash" }
+        timestamp_token:
+          description: Qualified time stamp per RFC 3161 (DER, base64), if one exists for this checkpoint
+          type: string
+          contentEncoding: base64
+        timestamp_provider: { type: string }
+        witnessed_by:
+          description: Size of the next stamped checkpoint, if this one has no stamp itself
+          type: integer
+    Proof:
+      type: object
+      required: [hashes]
+      properties:
+        sequence: { type: integer }
+        from: { type: integer }
+        to: { type: integer }
+        size: { type: integer }
+        hashes:
+          type: array
+          items: { $ref: "common.yaml#/$defs/Hash" }
+    AuditPackageRequest:
+      type: object
+      properties:
+        from: { $ref: "common.yaml#/$defs/Timestamp" }
+        to: { $ref: "common.yaml#/$defs/Timestamp" }
+        run: { $ref: "common.yaml#/$defs/Id" }
+        area: { $ref: "common.yaml#/$defs/Area" }
+        include_personal_parts:
+          description: Only with approval from K17
+          type: boolean
+          default: false
+        fresh_timestamp:
+          description: Fetch a time stamp for the latest checkpoint before building
+          type: boolean
+          default: true
+    Health:
+      type: object
+      required: [acceptor, log, last_checkpoint]
+      properties:
+        acceptor: { type: string, enum: [ready, halted] }
+        log: { type: string, enum: [ready, degraded] }
+        last_checkpoint: { $ref: "common.yaml#/$defs/Timestamp" }
+        last_timestamp: { $ref: "common.yaml#/$defs/Timestamp" }
+        size: { type: integer }

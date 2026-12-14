@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 (framework and K18 contracts) |
+| **Version** | 14 Dec 2026, draft 0.2 (framework, K18 and K13 contracts) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -20,7 +20,7 @@ Every connection between components is described here as a contract before code 
 | Data types | **JSON Schema 2020-12** | Common types in [`contracts/common.yaml`](../contracts/common.yaml); OpenAPI and AsyncAPI reference them |
 | Agents and tools | **MCP**, A2A | Only at K01 (access) and behind K11 (tools) |
 
-One contract is one file per component and interface: `contracts/<kNN>-<name>.<openapi|asyncapi|proto>.yaml`.
+One contract is one file per component and interface: `contracts/<kNN>-<name>.<openapi|asyncapi>.yaml`. Protobuf files follow the package layout that `buf` expects: `contracts/proto/mycelvion/<kNN>/v<major>/<name>.proto`.
 
 ## 2. Identifier and versioning
 
@@ -80,7 +80,9 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |
 | `k18.events.v1` | K18 | K13, K14, K15, K17 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
 | `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
-| `k13.evidence.v1` | K13 | all | OpenAPI and gRPC | planned |
+| `k13.evidence.v1` | K13 | all | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k13-evidence.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k13/v1/evidence.proto) |
+| `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
+| `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml) |
 | `k02.identity.v1`, `k02.access-token.v1` | K02 | all | OpenAPI, OIDC | planned |
 | `k03.decision.v1` | K03 | K01, K05, K09, K10, K11, K19 | OpenAPI and gRPC | planned |
 | `k09.retrieval.v1`, `k09.connector.v1` | K09 | K05, K06, K12 | OpenAPI | planned |
