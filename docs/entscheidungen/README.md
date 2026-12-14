@@ -17,3 +17,6 @@ Alle Entscheidungen wurden am 14.12.2026 getroffen; Status jeweils „angenommen
 | [ADR-0011](ADR-0011.md) | Lizenz AGPL-3.0 | E-11 |
 | [ADR-0012](ADR-0012.md) | Oberflächen in Stufe 1 | E-12 |
 | [ADR-0013](ADR-0013.md) | Modell-Gateway vollständig in Stufe 1 | E-13 |
+| [ADR-0014](ADR-0014.md) | Korrekturen aus der Analyse von Custos, Actarius und Mnemosarch | Analyse, HLD 0.3 |
+| [ADR-0015](ADR-0015.md) | Microsoft Graph als Schnittstelle in Stufe 1 | HLD 0.3 |
+| [ADR-0016](ADR-0016.md) | Übernahme von Code aus Custos, Actarius und Mnemosarch | HLD 0.3 |

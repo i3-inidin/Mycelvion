@@ -2,13 +2,24 @@
 
 | | |
 |---|---|
-| **Stand** | 14.12.2026, Entwurf 0.2 |
-| **Grundlagen** | [R1] Architekturbild A4 (14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (14.12.2026)<br>[E] Entscheidungen [ADR-0001 bis ADR-0013](entscheidungen/) (14.12.2026) |
+| **Stand** | 14.12.2026, Entwurf 0.3 |
+| **Grundlagen** | [R1] Architekturbild A4 (14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (14.12.2026)<br>[E] Entscheidungen [ADR-0001 bis ADR-0016](entscheidungen/)<br>[A] Analyse von Custos, Actarius und Mnemosarch (14.12.2026; Prüfungen P-01 bis P-03) |
 | **Zweck** | Gesamtbild der Plattform: Komponenten, Grenzen, Datenflüsse, Abhängigkeiten und Regeln. Grundlage für ein eigenes High-Level- und Low-Level-Design je Komponente. |
 
 Kennzeichnung: Was direkt aus [R1], [R2] oder einer Entscheidung [E] stammt, ist mit der Quelle markiert. **[Annahme]** markiert Ergänzungen, die in den Grundlagen nicht stehen und im Low-Level-Design zu bestätigen sind.
 
-**Änderungen gegenüber 0.1:**
+**Änderungen in 0.3** (nach der Analyse [A] der Vorbilder):
+- Das Aktions-Token entsteht erst nach Berechtigung, Regelwerk und gegebenenfalls Freigabe (3.3).
+- Das Gateway verbraucht das Token vor der Ausführung und stellt einen Ausführungsbeleg aus, den der Guardian prüft (I-17).
+- Eine dritte Grenze für Agentenrechte kommt hinzu: die Zulassung im Register (I-16).
+- Schreibende Tokens binden die exakten Parameter.
+- Guardians (K20) und Meldesystem (K21) sind neu entworfen.
+- K02, K11, K13, K14 und K19 übernehmen konkrete Muster aus Custos und Actarius, K09 und K12 aus Mnemosarch.
+- Microsoft Graph gehört zu den Schnittstellen in Stufe 1.
+- Code aus Custos, Actarius und Mnemosarch darf übernommen werden.
+- „Mandant“ heißt jetzt „Bereich“ bzw. „Installation“.
+
+**Änderungen in 0.2:**
 - Die Entscheidungen E-01 bis E-13 sind eingearbeitet.
 - Neu sind K19 Token-Dienst, K20 Guardians und K21 Meldesystem.
 - Agenten handeln nur mit delegierten Benutzerrechten.
@@ -78,9 +89,9 @@ Die Kennungen K01 bis K21 sind die Einheiten, für die je ein eigenes High-Level
 | ID | Komponente | Aufgabe | Stufe | Quelle |
 |---|---|---|---|---|
 | K01 | **Zugang (F1)** | Eine Tür für alle. Für Menschen: Web-App und Teams-Einbindung als Chatbot (Stufe 1), Slack ab Stufe 2. Für Agenten: MCP-Server, A2A und REST. Für beide gelten dieselben Regeln. | 1 | [R1], [E] ADR-0012 |
-| K02 | **Identität (F2)** | *Menschen:* Benutzer und Gruppen kommen aus einem externen IDM über OIDC, SAML und SCIM, unabhängig vom Produkt (z. B. Entra ID, Google Workspace, Keycloak); eine eigene Anmeldung mit Passkeys bleibt möglich. *Verzeichnis:* Menschen, Dienste und Agenten sind Identitäten; Bereiche sind hart getrennt. *Agentenidentität* (Muster Custos, portiert): Jeder Agent hat einen Eigentümer, einen verantwortlichen Menschen und eine Autonomie-Obergrenze; fällt der Mensch weg, stoppt der Agent. *Delegation:* Nur Menschen delegieren. Ein Agent handelt **immer im Kontext eines Benutzers und nur mit von ihm delegierten Rechten, nie mit eigenen**. Seine wirksamen Rechte sind die Schnittmenge aus den Rechten des Benutzers und dem delegierten Umfang. | 1 | [R1], [E] ADR-0004 |
-| K03 | **Zugriffsentscheidung (F2)** | Eine Stelle entscheidet, wer was sehen und welche Aktion anstoßen darf, nach Rolle, Attribut, Beziehung und Zweck. Verbot schlägt Erlaubnis. Entschieden wird hier, durchgesetzt an den Übergängen. Sie regelt die **Berechtigung**, nicht den Inhalt einer Handlung (der gehört zum Regelwerk in K11). | 1 | [R1], [E] ADR-0005 |
-| K19 | **Token-Dienst** | Stellt für jede angemeldete Aktion eines Agenten ein Aktions-Token aus, sofern K03 zustimmt. Das Token gilt Sekunden bis wenige Minuten und legt Auftraggeber, Agent, Zweck, erlaubte Werkzeuge, Ziel und Parameterrahmen fest. Gateways und Guardians lassen nur zu, was das Token deckt. Vorbild sind die Delegation aus Custos und die kurzlebigen Geheimnisse eines Dienstes wie OpenBao. | 2 | [E] ADR-0004 |
+| K02 | **Identität (F2)** | *Menschen:* Benutzer und Gruppen kommen aus einem externen IDM über OIDC, SAML und SCIM, unabhängig vom Produkt (z. B. Entra ID, Google Workspace, Keycloak); eine eigene Anmeldung mit Passkeys bleibt möglich. *Verzeichnis:* Menschen, Dienste und Agenten sind Identitäten; Bereiche sind hart getrennt. *Agentenidentität* (Muster Custos): dreistufig aus Definition, Bereitstellung und Laufzeit. Eigentümer, verantwortlicher Mensch, Autonomie-Obergrenze und Höchstdauer sind **Pflichtfelder**. Die Laufzeit hat einen eigenen, kurzlebigen Schlüssel, der an das Aktions-Token gebunden wird. Fällt der Mensch weg, stoppt der Agent. *Delegation* als eigener, dauerhaft gespeicherter Datensatz mit Umfang (Aktion und Ressource), Grund, Ablauf, Prüftermin und Widerruf. Nur Menschen delegieren, Agent an Agent ist verboten, und empfangene Rechte werden nicht weitergegeben. Ein Agent handelt **immer im Kontext eines Benutzers und nur mit delegierten Rechten, nie mit eigenen**. Seine wirksamen Rechte sind die Schnittmenge aus drei Grenzen (I-16). Die Aufsicht durch den verantwortlichen Menschen wird bei jeder Entscheidung geprüft. Der Widerruf gilt mit Stichzeitpunkt. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
+| K03 | **Zugriffsentscheidung (F2)** | Eine Stelle entscheidet, wer was sehen und welche Aktion anstoßen darf, nach Rolle, Attribut, Beziehung und Zweck. Verbot schlägt Erlaubnis. Entschieden wird hier, durchgesetzt an den Übergängen. Sie regelt die **Berechtigung**, nicht den Inhalt einer Handlung (der gehört zum Regelwerk in K11). Feste Reihenfolge der Prüfschritte; jede Entscheidung trägt Regelkennung und Richtlinienversion; Änderung und Nachweis in derselben Transaktion (Muster Custos). | 1 | [R1], [E] ADR-0005, [A] |
+| K19 | **Token-Dienst** | Stellt ein Aktions-Token erst aus, **nachdem** Berechtigung (K03), Regelwerk (K11) und gegebenenfalls die menschliche Freigabe zugestimmt haben (siehe 3.3). Absender, Agent und Auftraggeber übernimmt er aus der geprüften Identität, nie aus der Anfrage. *Felder* nach dem Vertrag `capability.v1` aus Custos: Auftraggeber, Agent, Laufzeitschlüssel, Zweck, Handlungstyp, Werkzeug, Ziel. Bei schreibenden Handlungen werden die **exakten Parameter** über einen Hash gebunden. Bei lesenden Handlungen gilt ein Rahmen mit Budget. *Lebenszyklus* nach dem Grant aus Actarius: signiert, vor der Ausgabe im Nachweis versiegelt, Gültigkeit Sekunden bis wenige Minuten (Standard 5 Minuten). Einmalige Verwendung ist Standard für Schreibzugriffe; die Zustände sind reserviert, verbraucht und ungültig. Nach einer Wiederherstellung werden alle offenen Tokens widerrufen. | 2 | [E] ADR-0004, ADR-0014, [A] |
 | K04 | **Register und Marktplatz** | Ein Katalog für Menschen und Agenten: Agenten, Werkzeuge, Skills, Wissensräume, Modelle und Apps, je mit Eigentümer, Zweck, Risikoklasse und Kosten. Nur Eingetragenes und Freigegebenes läuft. Zuerst ein interner Katalog, später ein Marktplatz über Kundengrenzen. Gelernte Verfahren werden hier als versionierte Skills geführt. In Stufe 1 gibt es ein minimales Register für Modelle und Agenten. | 1 (minimal), 2 | [R1], [R2] |
 
 ### 2.2 Arbeit
@@ -98,16 +109,16 @@ Zwischen der Arbeit und den Übergängen gilt: **Jeder Aufruf trägt Identität,
 
 | ID | Komponente | Aufgabe | Stufe | Quelle |
 |---|---|---|---|---|
-| K09 | **Wissensschicht (Übergang 1)** | *W1 Konnektoren* je offenem Standard statt je Produkt: MCP, REST mit OpenAPI, OData, WebDAV, IMAP, Git und S3 in Stufe 1; Sonderwege wie Browser-Automatisierung für Altsysteme ab Stufe 2. Zugriffsrechte werden übernommen, entweder durch Live-Abruf im Namen des Benutzers (OAuth On-Behalf-Of, die Quelle prüft selbst) oder durch Indexierung nur mit Rechteangabe. *W2 Quellenspeicher:* Das Original ist maßgeblich. *W3 Ableitungen:* Volltext- und Vektorindex, Aussagen, Glossar und Graph, versioniert und neu erzeugbar, in getrennten Spezialsystemen je Zweck. *F4 Abruf:* Rechte und Zweck werden je Treffer unmittelbar vor der Herausgabe geprüft; Verweigertes bleibt unsichtbar. *Aussagen mit Status:* Quelle, Verantwortliche, Gültigkeit, Zweitprüfung; Beziehungen stützt, widerspricht, ersetzt. *Gedächtnis* als Ableitung mit Quellenbezug. Löschen pflanzt sich auf alle Ableitungen fort. | 1 | [R1], [E] ADR-0001, ADR-0003 |
-| K10 | **Modell-Gateway (Übergang 2, F5)** | Ein Weg zu allen Modellen, **anbieteroffen**: beliebig viele kommerzielle Provider und lokal betriebene Modelle. *Modellregister* mit Fähigkeiten (z. B. Text, Reasoning, Code, Bild, Recherche), Preisen, Datenstandort und Qualitätswerten aus eigenen Tests. *Routing* nach Aufgabe, Komplexität, Kosten und Verfügbarkeit, fest vorgegeben oder automatisch (bestes geeignetes bzw. günstigstes erreichbares Modell), mit Ausweichweg bei Ausfall. *Regeln und Budgets* je Mandant, Gruppe und Benutzer. *Datenklasse vor Routing:* Die Richtlinie prüft je Aufruf, ob diese Datenklasse zu diesem Provider darf. *Maskierung* personenbezogener Daten. Kein Aufruf geht am Gateway vorbei. | 1 | [R1], [E] ADR-0007, ADR-0013 |
-| K11 | **Handlungs-Gateway (Übergang 3)** | *H1 erklären:* Der Agent meldet eine typisierte Handlung an. *H2 entscheiden:* Erst die Berechtigung, also ein gültiges Aktions-Token von K19. Dann das Verhalten nach dem Regelwerk (Muster Actarius): Verhaltenskodex und Verbote, signiert je Mandant, etwa „keine IBAN und keine Kundendaten per Mail nach außen“. Ergebnis: erlauben, blockieren oder einem Menschen vorlegen. *H3 freigeben:* an das Token gebunden, einmalig, kurz gültig. *H4 ausführen:* Nur das Gateway hält die Zugangsdaten der Zielsysteme; der Inhalt wird gegen das Regelwerk geprüft. *H5 nachprüfen:* Abgleich mit den Protokollen des Zielsystems. *Vorlage:* Ein Mensch entscheidet mit Begründung; wer den Auftrag gab, gibt ihn nicht selbst frei. Werkzeuge hängen als MCP-Server oder API dahinter. Das Gateway begrenzt, welche persönlichen Gedächtniseinträge in welchen Werkzeugaufruf gelangen. Auffälliges geht an K21. | 2 | [R1], [R2], [E] ADR-0005 |
-| K20 | **Guardians** | Letzte Sperre vor den Zielsystemen, außerhalb des Gateways: als vorgeschalteter Dienst oder auf (Reverse-)Proxies. Sie fangen Aktionen ab, die gegen das Regelwerk verstoßen oder kein gültiges Token tragen, aber das Gateway überwunden haben, und melden sie an K21. | 2 | [E] ADR-0005 |
+| K09 | **Wissensschicht (Übergang 1)** | *W1 Konnektoren* je offenem Standard statt je Produkt: MCP, REST mit OpenAPI, OData, Microsoft Graph, WebDAV, IMAP, Git und S3 in Stufe 1; Sonderwege wie Browser-Automatisierung für Altsysteme ab Stufe 2. Zugriffsrechte werden übernommen, entweder durch Live-Abruf im Namen des Benutzers (OAuth On-Behalf-Of, die Quelle prüft selbst) oder durch Indexierung nur mit Rechteangabe. *W2 Quellenspeicher:* Das Original ist maßgeblich. *W3 Ableitungen:* Volltext- und Vektorindex, Aussagen, Glossar und Graph, versioniert und neu erzeugbar, in getrennten Spezialsystemen je Zweck. *F4 Abruf:* Rechte und Zweck werden je Treffer unmittelbar vor der Herausgabe geprüft; Verweigertes bleibt unsichtbar. *Aussagen mit Status:* Quelle, Verantwortliche, Gültigkeit, Zweitprüfung; Beziehungen stützt, widerspricht, ersetzt. *Gedächtnis* als Ableitung mit Quellenbezug. Löschen pflanzt sich auf alle Ableitungen fort; Ableitungen aus mehreren Quellen werden ungültig, sobald eine davon gelöscht wird, und nach einer Wiederherstellung werden Löschungen erneut angewendet. *Muster aus Mnemosarch:* fester Abfragestand je Abfrage (Daten, Rechte, Löschungen), belegte Textstellen, Herkunft jeder Ableitung, keine Andeutung verborgener Treffer, auch nicht über Zähler. Mnemosarch ist Kandidat für Originale und Volltext; das LLD vergleicht es mit Standardsystemen, ohne feste Abhängigkeit in Stufe 1. | 1 | [R1], [E] ADR-0001, ADR-0003, ADR-0015, [A] |
+| K10 | **Modell-Gateway (Übergang 2, F5)** | Ein Weg zu allen Modellen, **anbieteroffen**: beliebig viele kommerzielle Provider und lokal betriebene Modelle. *Modellregister* mit Fähigkeiten (z. B. Text, Reasoning, Code, Bild, Recherche), Preisen, Datenstandort und Qualitätswerten aus eigenen Tests. *Routing* nach Aufgabe, Komplexität, Kosten und Verfügbarkeit, fest vorgegeben oder automatisch (bestes geeignetes bzw. günstigstes erreichbares Modell), mit Ausweichweg bei Ausfall. *Regeln und Budgets* je Bereich, Gruppe und Benutzer. *Datenklasse vor Routing:* Die Richtlinie prüft je Aufruf, ob diese Datenklasse zu diesem Provider darf. *Maskierung* personenbezogener Daten. Kein Aufruf geht am Gateway vorbei. | 1 | [R1], [E] ADR-0007, ADR-0013 |
+| K11 | **Handlungs-Gateway (Übergang 3)** | *H1 erklären:* Der Agent meldet eine typisierte Handlung mit Parametern und Zweck an. *H2 entscheiden:* erst die Berechtigung über K03 (Benutzerrecht, Delegation, Zulassung des Agenten), dann das Verhalten nach dem Regelwerk (Muster Actarius). Das Regelwerk besteht aus signierten, versionierten Regeldokumenten mit Eigentümer, Grundcode und drei Stufen (Grundregel, Standard, Ausnahme); eine Ausnahme hebt nie eine Grundregel auf. Ergebnis: erlauben, ablehnen oder vorlegen. *Vorlage:* Ein Mensch, der nicht der Auftraggeber ist, bestätigt mit Begründung. Danach meldet der Agent **neu** an und erhält eine eigene Entscheidung. *H3 freigeben:* Nur bei „erlauben“ stellt K19 das Aktions-Token aus. *H4 ausführen:* Das Gateway prüft die Signatur, berechnet den Parameter-Hash selbst und prüft den Inhalt. Dann prüft es Halt und Uhr, **verbraucht das Token vor der Ausführung**, prüft den Halt erneut und führt aus. Nach einem Absturz ist eine Handlung höchstens „ungeklärt“, nie doppelt. Anhalten ist etwas anderes als Ablehnen: Fällt eine Abhängigkeit aus, wird angehalten. Für das Ziel stellt das Gateway einen signierten **Ausführungsbeleg** aus, gebunden an Token, Ziel und Inhalts-Hash. *Benutzerkontext:* Bei Postfach, Dateien und ähnlichen Zielen handelt das Gateway mit einem Token des Benutzers (z. B. OAuth On-Behalf-Of über Entra ID), sonst mit eigenen Zugangsdaten. Agenten erhalten nie Zugangsdaten. Der Weg ist im LLD neu zu entwerfen. *H5 nachprüfen:* Ein Beobachter gleicht die Protokolle der Ziele mit den Tokens ab. Werkzeugklassen werden danach eingeteilt, was das Ziel beweisen kann. Werkzeuge hängen als MCP-Server oder API dahinter. Das Gateway begrenzt, welche persönlichen Gedächtniseinträge in welchen Werkzeugaufruf gelangen. Abgelehnte Inhalte und Befunde gehen an K21. | 2 | [R1], [R2], [E] ADR-0005, ADR-0014, [A] |
+| K20 | **Guardians** | Letzte Sperre vor den Zielsystemen; neu entworfen, weil das Vorbild in Actarius im Prozess des Gateways läuft und keine Tokens prüft. *Unabhängig:* eigener Prozess, eigene Konfiguration und eigene Schlüssel; Betrieb getrennt vom Gateway. *Prüft:* Signatur des Aktions-Tokens, den Ausführungsbeleg des Gateways (passen Ziel und Inhalts-Hash?) und den Inhalt gegen die Verbote des Regelwerks. *Darf nur einschränken, nie erlauben.* *Form:* als vorgeschalteter Dienst vor einem Ziel oder als Erweiterung eines (Reverse-)Proxys. Weil ein Proxy nur HTTP sieht und keine typisierte Handlung, braucht es je Protokoll einen Übersetzer (z. B. Microsoft Graph, SMTP, REST eines Zielsystems). *Erkennungsprofil:* Was erkannt wird und was ausdrücklich nicht (z. B. Umschreibungen, Bilder), ist veröffentlicht. *Probe:* Regelmäßige Testhandlungen (z. B. alle 15 Minuten) prüfen, ob der Guardian noch blockiert; eine fehlgeschlagene Probe ist ein Vorfall für K21. *Begrenzungen* wie Sendungen je Agent und Empfänger im Zeitraum. | 2 | [E] ADR-0005, ADR-0014, [A] |
 
 ### 2.4 Lernen
 
 | ID | Komponente | Aufgabe | Stufe | Quelle |
 |---|---|---|---|---|
-| K12 | **Lernschleife** | Vierter Weg neben F, W und H, mit sechs Schritten von L1 Aufzeichnen bis L6 Messen und Zurückrufen (siehe 3.4). Der Erfahrungsspeicher ist ein **eigener Dienst** mit eigenem, pseudonymisiertem Speicher, getrennt von Nachweiskette und Wissensschicht. Ergebnisse gehen als Aussagen mit Status in die Wissensschicht (K09) und als versionierte Skills ins Register (K04). | 1 (L1, persönliches Gedächtnis), 2–4 | [R2], [E] ADR-0008 |
+| K12 | **Lernschleife** | Vierter Weg neben F, W und H, mit sechs Schritten von L1 Aufzeichnen bis L6 Messen und Zurückrufen (siehe 3.4). Der Erfahrungsspeicher ist ein **eigener Dienst** mit eigenem, pseudonymisiertem Speicher, getrennt von Nachweiskette und Wissensschicht. Der Status „bewährt“ und der automatische Aufstieg werden hier geführt, nicht in der Wissensschicht. Was ein Agent speichert, ist immer als „erzeugt“ gekennzeichnet und braucht eine Quelle; ein Modellvorschlag wird nie selbst „geprüft“, sondern ein Mensch legt eine neue Aussage an. Ergebnisse gehen als Aussagen mit Status in die Wissensschicht (K09) und als versionierte Skills ins Register (K04). | 1 (L1, persönliches Gedächtnis), 2–4 | [R2], [E] ADR-0008, [A] |
 
 ### 2.5 Nachweis und Steuerung
 
@@ -115,11 +126,11 @@ Jede Schicht schreibt hierher. Nichts wirkt nach außen ohne Eintrag ([R1]).
 
 | ID | Komponente | Aufgabe | Stufe | Quelle |
 |---|---|---|---|---|
-| K13 | **Nachweiskette** | Jede Entscheidung, jeder Abruf, jede Handlung, lückenlos verkettet und unabhängig nachprüfbar. Signierte Kontrollpunkte der Hash-Kette werden bei einem **qualifizierten Zeitstempeldienst nach eIDAS** bezeugt. Festgehalten wird, *welcher* Gedächtniseintrag verwendet wurde, nicht sein Inhalt. | 1 | [R1], [R2], [E] ADR-0006 |
-| K14 | **Notausschalter** | Stoppt Agent, Werkzeug, Handlungstyp oder Bereich. Bleibt die Rückfrage der Übergänge unbeantwortet, halten sie an. | 1 | [R1] |
-| K21 | **Meldesystem** | Nimmt Meldungen von K11, K20 und K15 über auffällige oder fehlerhafte Agentenaktivität an, bewertet sie, stößt die Nachvalidierung des Agenten an und kann K14 auslösen. | 2 | [E] ADR-0005 |
+| K13 | **Nachweiskette** | Jede Entscheidung, jeder Abruf, jede Handlung, lückenlos verkettet und unabhängig nachprüfbar: Laufnummer und Hash-Kette, **Merkle-Kontrollpunkte**, bezeugt bei einem **qualifizierten Zeitstempeldienst nach eIDAS**. Personenbezogene Teile werden über Schlüssel gelöscht, sodass der Eintrag prüfbar bleibt. Festgehalten wird, *welcher* Gedächtniseintrag verwendet wurde, nicht sein Inhalt. | 1 | [R1], [R2], [E] ADR-0006, [A] |
+| K14 | **Notausschalter** | Stoppt Agent, Werkzeug, Handlungstyp, Aufgabe, einzelnes Token oder die ganze Installation. Läuft unabhängig von Entscheidung und Nachweis. Für den Halt der ganzen Installation sind zwei Personen nötig oder eine dokumentierte Prüfung. Die Aufhebung beginnt mit einer Beobachtungsphase. Bleibt die Rückfrage der Übergänge unbeantwortet, halten sie an. | 1 | [R1], [A] |
+| K21 | **Meldesystem** | Neuentwicklung, im Vorbild gibt es nur Einzelteile. *Eingänge:* Befunde des Beobachters (H5: Handlung im Ziel ohne passendes Token oder umgekehrt), abgelehnte Inhalte aus K11 und K20, fehlgeschlagene Guardian-Proben, Pflichten mit abgelaufener Frist, Auffälligkeiten aus K15 (z. B. ungewöhnliche Häufung von Ablehnungen eines Agenten). *Verarbeitung:* Bündeln zu Vorfällen, Schweregrad, Zuständigkeit (Eigentümer und verantwortlicher Mensch des Agenten, Eigentümer des Werkzeugs). *Ausgänge:* Nachvalidierung des Agenten im Agent Builder (K08, Tests gegen die gemeldeten Fälle) mit Sperre bis zum Abschluss; Auslösen des Notausschalters (K14) nach Regel; Meldung an den Verantwortlichen. *Grenze:* Gemeldet wird über Agenten und Werkzeuge, nie über die Leistung von Personen (I-12). | 2 | [E] ADR-0005, ADR-0014, [A] |
 | K15 | **Beobachtung und Qualität** | Ablaufverfolgung je Anfrage, Messung der Antwortqualität (Zielwerte in 7.1). Nutzung wird nur zusammengefasst ausgewertet. | 1 | [R1], [E] ADR-0009 |
-| K16 | **Kosten** | Zuordnung je Agent, Gruppe, Benutzer und Mandant. Budgets mit hartem Stopp, gestaffelt je Gruppe (z. B. Auszubildende, Fachabteilungen, Forschung); Grundlage für das Routing in K10. | 1 | [R1], [E] ADR-0007 |
+| K16 | **Kosten** | Zuordnung je Agent, Gruppe, Benutzer und Bereich. Budgets mit hartem Stopp, gestaffelt je Gruppe (z. B. Auszubildende, Fachabteilungen, Forschung); Grundlage für das Routing in K10. | 1 | [R1], [E] ADR-0007 |
 | K17 | **Mitbestimmung und Datenschutz** | Prüfrolle für Beschäftigtenvertretungen, KI-Steckbrief, Pilotmodus, Auskunft und Löschung mit Nachweis. | 1 | [R1] |
 | K18 | **Schlüssel, Paket und Betrieb** | Ein installierbares Paket je Kunde (Container, Kubernetes mit Helm; k3s für Installationen auf einer oder wenigen VMs) für drei Betriebsorte (siehe 7.2). Schlüssel je Installation, auf Wunsch beim Kunden (z. B. Key Vault oder HSM). Eigener Schlüssel je Benutzer für den persönlichen Speicher. Automatische, häufige Updates mit Rücknahme. | 1 | [R1], [R2], [E] ADR-0002 |
 
@@ -147,17 +158,39 @@ W1 bis W3 laufen ständig im Hintergrund:
 
 Löschungen pflanzen sich fort.
 
-### 3.3 H: Handlung ([R1], [E] ADR-0004, ADR-0005)
+### 3.3 H: Handlung ([R1], [E] ADR-0004, ADR-0005, ADR-0014)
 
-1. **H1 erklären:** Der Agent meldet eine typisierte Handlung an, im Namen seines Benutzers.
-2. **Token:** Der Token-Dienst (K19) fragt K03: Darf dieser Benutzer diese Aktion ausführen, und hat er sie an diesen Agenten delegiert? Wenn ja, stellt er ein Aktions-Token aus, das Sekunden bis Minuten gilt und Werkzeug, Ziel und Parameterrahmen festlegt.
-3. **H2 entscheiden:** Das Gateway prüft das Token und dann den Inhalt gegen das Regelwerk. Ergebnis: erlauben, blockieren oder vorlegen. Bei „vorlegen“ entscheidet ein Mensch, der nicht der Auftraggeber ist.
-4. **H3 freigeben:** einmalig und an das Token gebunden.
-5. **H4 ausführen:** Das Gateway führt mit seinen eigenen Zugangsdaten aus, im Benutzerkontext.
-6. **Guardian (K20):** prüft unmittelbar vor dem Zielsystem erneut Token und Regelwerk.
-7. **H5 nachprüfen:** Abgleich mit den Protokollen des Zielsystems.
+1. **H1 erklären:** Der Agent meldet eine typisierte Handlung mit Parametern, Ziel und Zweck an, im Namen seines Benutzers. Er weist sich mit dem Schlüssel seiner Laufzeit aus.
+2. **Berechtigung (K03):** Hat der Benutzer das Recht? Gibt es eine aktive Delegation genau dieses Benutzers an diesen Agenten, die Aktion und Ressource deckt? Ist der Agent im Register dafür zugelassen? Ist der verantwortliche Mensch aktiv? Verbot schlägt Erlaubnis. Fehlt etwas, wird abgelehnt.
+3. **H2 Regelwerk (K11):** Verhaltenskodex und Verbote. Ergebnis: erlauben, ablehnen oder vorlegen, jeweils mit Regelkennung und Katalogversion.
+4. **Vorlage:** Ein Mensch, der nicht der Auftraggeber ist, bestätigt mit Begründung. Danach meldet der Agent neu an und durchläuft die Schritte 2 und 3 noch einmal.
+5. **H3 Token (K19):** Nur bei „erlauben“ wird das Aktions-Token ausgestellt und im Nachweis versiegelt. Bei Schreibzugriffen ist es an die exakten Parameter gebunden und nur einmal verwendbar.
+6. **H4 ausführen (K11):** Das Gateway prüft Signatur, Parameter-Hash und Inhalt, dann Halt und Uhr. Es verbraucht das Token und prüft den Halt erneut. Dann führt es im Benutzerkontext oder mit eigenen Zugangsdaten aus und stellt den Ausführungsbeleg aus.
+7. **Guardian (K20):** Unmittelbar vor dem Zielsystem prüft er Token-Signatur, Ausführungsbeleg und Verbote. Er kann nur blockieren.
+8. **H5 nachprüfen:** Ein Beobachter gleicht die Protokolle des Zielsystems mit Tokens und Belegen ab.
 
-H5 liefert zugleich das Ergebnis-Signal für die Lernschleife ([R2]). Auffälligkeiten gehen an das Meldesystem (K21).
+H5 liefert zugleich das Ergebnis-Signal für die Lernschleife ([R2]). Ablehnungen, Blockaden und Abweichungen gehen an das Meldesystem (K21).
+
+```mermaid
+sequenceDiagram
+  participant Ag as Agent
+  participant G as K11 Handlungs-Gateway
+  participant Z as K03 Zugriff
+  participant T as K19 Token-Dienst
+  participant Gu as K20 Guardian
+  participant Ziel as Zielsystem
+  Ag->>G: H1 Anmeldung (Typ, Parameter, Ziel, Zweck)
+  G->>Z: Benutzerrecht, Delegation, Zulassung?
+  Z-->>G: ja / nein
+  G->>G: H2 Regelwerk: erlauben / ablehnen / vorlegen
+  G->>T: Token anfordern (nur bei erlauben)
+  T-->>G: Aktions-Token (signiert, versiegelt)
+  G->>G: H4 prüfen, Token verbrauchen, Beleg ausstellen
+  G->>Gu: Aufruf mit Token und Ausführungsbeleg
+  Gu->>Gu: Signatur, Beleg, Verbote prüfen
+  Gu->>Ziel: Ausführung (oder Block)
+  Ziel-->>G: Quittung, später Protokolle für H5
+```
 
 ### 3.4 L: Lernen ([R2])
 
@@ -210,7 +243,7 @@ Bei Widersprüchen gilt: Verbindliche Vorgaben schlagen persönliche Vorlieben, 
 - Ein Fehlschlag stuft zurück. Fehlschlag-Einträge tragen Ursache und Fehlercode und werden nach ihrem Ablauf erneut versucht.
 - Geteilte Einträge, die schreibende Handlungen oder Außenwirkung steuern, brauchen den Status „geprüft“.
 - Zähler für „hilfreich“ und „schädlich“ je Eintrag; Einträge werden schrittweise ergänzt.
-- **Startwerte (je Mandant einstellbar):**
+- **Startwerte (je Installation einstellbar):**
   - „bewährt“ nach 5 Erfolgen von 3 Auftraggebern an 3 Tagen
   - zurück auf „Vorschlag“ nach 2 Fehlschlägen oder bei neuer Werkzeugversion
   - Verfall nach 90 Tagen ohne Bestätigung
@@ -221,21 +254,22 @@ Auf der persönlichen Ebene gilt eine ausdrückliche Vorgabe des Benutzers sofor
 
 | Objekt | Inhalt (grob) | Zuständig |
 |---|---|---|
-| Identität | Mensch (aus IDM), Dienst oder Agent; Bereich; bei Agenten Eigentümer, verantwortlicher Mensch, Autonomie-Obergrenze | K02 |
-| Delegation | Benutzer, Agent, delegierter Umfang, Zweck, Gültigkeit; bei autonomen Agenten befristet und vorab erteilt | K02 |
-| Aktions-Token | Auftraggeber, Agent, Zweck, Werkzeug, Ziel, Parameterrahmen, Gültigkeit (Sekunden bis Minuten), Signatur | K19 |
+| Identität | Mensch (aus IDM), Dienst oder Agent; Bereich; Agent dreistufig (Definition, Bereitstellung, Laufzeit) mit Pflichtfeldern Eigentümer, verantwortlicher Mensch, Autonomie-Obergrenze, Höchstdauer | K02 |
+| Delegation | Delegierender, Agent, Umfang (Aktion und Ressource), Grund, Ablauf, Aufgabe, Prüftermin, Widerruf mit Stichzeitpunkt; bei autonomen Agenten befristet und vorab erteilt | K02 |
+| Aktions-Token | Auftraggeber, Agent, Laufzeitschlüssel, Zweck, Handlungstyp, Werkzeug, Ziel, Parameter-Hash (Schreiben) oder Rahmen mit Budget (Lesen), Gültigkeit, Zustand (reserviert, verbraucht, ungültig), Signatur | K19 |
+| Ausführungsbeleg | Token-Kennung, Ziel, Inhalts-Hash, Zeitpunkt, Signatur des Gateways | K11, K20 |
 | Zugriffsregel | Regeln nach Rolle, Attribut, Beziehung, Zweck | K03 |
-| Verhaltensregel | Kodex oder Verbot, Geltungsbereich (Werkzeug, Handlungstyp, Datenklasse), signiert je Mandant | K11, K20 |
-| Meldung | Quelle (Gateway, Guardian, Beobachtung), Agent, Regel, Schwere, Status der Nachvalidierung | K21 |
+| Verhaltensregel | Regeldokument: Stufe (Grundregel, Standard, Ausnahme), Grundcode, Eigentümer, Quelle, betroffene Handlungstypen, Datenklasse; signiert und versioniert | K11, K20 |
+| Meldung und Vorfall | Quelle (Gateway, Guardian, Beobachter, Probe, Pflicht, Beobachtung), Agent, Werkzeug, Regel, Schwere, Zuständigkeit, Status der Nachvalidierung | K21 |
 | Registereintrag | Typ (Agent, Werkzeug, Skill, Wissensraum, Modell, App), Eigentümer, Zweck, Risikoklasse, Kosten, Version, Freigabestand | K04 |
 | Modelleintrag und Routingregel | Provider, Modell, Fähigkeiten, Preis, Datenstandort, Qualitätswerte; Regeln nach Aufgabe, Gruppe, Benutzer, Datenklasse | K10 |
-| Budget | Mandant, Gruppe, Benutzer, Agent; Grenze und Verbrauch | K16 |
+| Budget | Bereich, Gruppe, Benutzer, Agent; Grenze und Verbrauch | K16 |
 | Quelle und Original | Inhalt, Zugriffsrechte der Quelle, Herkunft, Standard des Konnektors | K09 (W1, W2) |
 | Ableitung | Indexeintrag, Aussage, Glossar- oder Graphknoten, mit Version und Verweis auf das Original | K09 (W3) |
 | Aussage | Text, Status, Quelle, Verantwortliche, Gültigkeit, Zweitprüfung, Beziehungen, Geltungsbereich | K09 |
 | Gedächtniseintrag | Ebene, Status, Geltungsbereich, Werkzeugversion, Zähler, Ablaufdatum, Verweise auf Läufe | K09, K12 |
 | Lauf (Episode) | Aufzeichnung nach L1, pseudonymisiert, mit Herkunft je Teil | K12 |
-| Handlung | Typ, Parameter, Ziel, Token, Entscheidung, Freigabe, Ergebnis, Abgleich | K11 |
+| Handlung | Anmeldung (Typ, Parameter, Zweck, Ziel), Entscheidung mit Regel- und Katalogversion, Freigabe, Token, Ausführungsbeleg, Ergebnis (inkl. „ungeklärt“), Abgleich | K11 |
 | Nachweis-Eintrag und Kontrollpunkt | Verketteter Eintrag; signierter Kontrollpunkt mit eIDAS-Zeitstempel | K13 |
 
 ---
@@ -258,7 +292,7 @@ Auf der persönlichen Ebene gilt eine ausdrückliche Vorgabe des Benutzers sofor
 | K01 Zugang | K02, K03, K13 |
 | K02 Identität | externes IDM, K18, K13 |
 | K03 Zugriffsentscheidung | K02, K13 |
-| K19 Token-Dienst | K02, K03, K18, K13 |
+| K19 Token-Dienst | K02, K03, K11 (Entscheidung), K18, K13 |
 | K04 Register | K02, K03, K13 |
 | K05 Assistent | K01, K03, K09, K10, K13 |
 | K06 Agenten-Laufzeit | K02, K03, K04, K09, K10, K11, K13, K14, K16, K19 |
@@ -267,11 +301,11 @@ Auf der persönlichen Ebene gilt eine ausdrückliche Vorgabe des Benutzers sofor
 | K09 Wissensschicht | K02, K03, K13, K18 |
 | K10 Modell-Gateway | K03, K04, K13, K16 |
 | K11 Handlungs-Gateway | K03, K04, K13, K14, K18, K19, K21 |
-| K20 Guardians | K19 (Token-Prüfung), Regelwerk aus K11, K13, K21 |
+| K20 Guardians | Prüfschlüssel von K19 und K11, Verbote aus dem Regelwerk, K13, K21 |
 | K12 Lernschleife | K09, K04, K11 (H5), K15, K03, K17 |
 | K13 Nachweiskette | K18, eIDAS-Zeitstempeldienst |
 | K14 Notausschalter | K13 |
-| K21 Meldesystem | K13, K14 |
+| K21 Meldesystem | K08 (Nachvalidierung), K11, K13, K14, K15, K20 |
 | K15 Beobachtung | K13 |
 | K16 Kosten | K04, K15 |
 | K17 Mitbestimmung, Datenschutz | K09, K12, K13 |
@@ -300,8 +334,8 @@ Diese Regeln gelten für jede Komponente und werden in jedem Low-Level-Design ge
 | I-13 | Der persönliche Speicher ist technisch nur für den Benutzer und Agenten in seinem Auftrag lesbar, auch nicht für Administratoren. | [R2] |
 | I-14 | Modellgewichte werden aus der Nutzung nicht verändert. | [R2] |
 | I-15 | Bereiche sind hart getrennt; je Installation gibt es genau einen Kunden. | [R1], [E] ADR-0002 |
-| I-16 | Ein Agent handelt nie mit eigenen Rechten, sondern nur mit der Schnittmenge aus den Rechten seines Benutzers und dem delegierten Umfang. | [E] ADR-0004 |
-| I-17 | Jede Handlung braucht ein gültiges Aktions-Token; Gateway und Guardian prüfen es unabhängig voneinander. | [E] ADR-0004, ADR-0005 |
+| I-16 | Ein Agent handelt nie mit eigenen Rechten. Seine wirksamen Rechte sind die Schnittmenge aus drei Grenzen: den Rechten seines Benutzers, dem delegierten Umfang und der Zulassung des Agenten im Register (K04). Die Zulassung begrenzt nur und verleiht nie Rechte. | [E] ADR-0004, ADR-0014 |
+| I-17 | Jede Handlung braucht ein gültiges Aktions-Token. Das Gateway verbraucht es vor der Ausführung und stellt einen Ausführungsbeleg aus; der Guardian prüft unabhängig Token-Signatur und Beleg. Ein Token entsteht erst nach Berechtigung, Regelwerk und gegebenenfalls Freigabe. | [E] ADR-0004, ADR-0005, ADR-0014 |
 | I-18 | Berechtigung (darf die Aktion?) und Verhalten (darf dieser Inhalt hinaus?) werden getrennt und hintereinander geprüft. | [E] ADR-0005 |
 | I-19 | Die Datenklasse entscheidet vor dem Routing, zu welchen Modellen ein Aufruf darf. | [E] ADR-0007 |
 | I-20 | Keine Pflicht-Abhängigkeit von Diensten eines bestimmten Cloud-Anbieters; jede Komponente läuft als Container an allen drei Betriebsorten. | [E] ADR-0002 |
@@ -338,26 +372,37 @@ Gemessen wird auf einem Demo-Datenbestand mit Testsatz.
 | Thema | Festlegung | Quelle |
 |---|---|---|
 | Recht | Träger ist die INIDIN OÜ (Estland). Rechtsrahmen sind estnisches Recht und EU-Recht (DSGVO, KI-Verordnung, NIS2, Cyber Resilience Act, Data Act). Nationales Recht der Kunden, etwa zur Mitbestimmung, unterstützt die Plattform über K17. | Steckbrief |
-| Lizenz | AGPL-3.0, dauerhaft, ohne Zweitlizenz und ohne CLA. Der Quellcode auch der eigenen Instanzen wird Kunden bereitgestellt. Abhängigkeiten nur nach Positivliste (MIT, BSD, Apache-2.0, MPL-2.0, LGPL, GPL-3.0, AGPL-3.0), automatisch geprüft. Beiträge mit DCO (vorgeschlagen). | [E] ADR-0011 |
+| Lizenz | AGPL-3.0, dauerhaft, ohne Zweitlizenz und ohne CLA. Der Quellcode auch der eigenen Instanzen wird Kunden bereitgestellt. Abhängigkeiten nur nach Positivliste (MIT, BSD, Apache-2.0, MPL-2.0, LGPL, GPL-3.0, AGPL-3.0), automatisch geprüft. Beiträge mit DCO (vorgeschlagen). Code aus Custos, Actarius und Mnemosarch (ebenfalls AGPL-3.0, gleicher Eigentümer) darf übernommen werden; übernommene Teile nennen Herkunft und Commit. Ob ein Produkt eingebunden oder sein Muster portiert wird, ist eine Architekturentscheidung je Komponente. | [E] ADR-0011, ADR-0016 |
 | Sprachen | Je Komponente die Sprache, die für den Anwendungsfall am besten passt; Wahl und Begründung im LLD der Komponente. | [E] ADR-0001 |
 | Datenhaltung | Getrennte Spezialsysteme je Zweck ab Tag 1 (u. a. Originale, Volltext, Vektoren, Graph, Metadaten, Nachweiskette, Erfahrungsspeicher). Die konkreten Systeme wählen die LLDs von K09, K12 und K13. Die Eigenentwicklung Mnemosarch wird für Spezialfälle geprüft. | [E] ADR-0001 |
 | Sicherheit | Abgeschottete Sitzungen, kurzlebige Aktions-Tokens, Regelwerk im Gateway, Guardians, Notausschalter, Meldesystem, Schutz des Gedächtnisses | [R1], [R2], [E] |
 | Datenschutz | Maskierung am Modell-Gateway, Datenklasse vor Routing, pseudonymisierter Erfahrungsspeicher, Auskunft und Löschung mit Nachweis | [R1], [R2], [E] |
-| Protokolle | MCP, A2A, REST am Zugang; Teams-Bot; MCP oder API für Werkzeuge; OIDC, SAML, SCIM für das IDM; MCP, OpenAPI, OData, WebDAV, IMAP, Git, S3 für Quellen | [R1], [E] |
+| Protokolle | MCP, A2A, REST am Zugang; Teams-Bot; MCP oder API für Werkzeuge; OIDC, SAML, SCIM für das IDM; MCP, OpenAPI, OData, Microsoft Graph, WebDAV, IMAP, Git, S3 für Quellen | [R1], [E] ADR-0015 |
 
 ---
 
-## 8. Getroffene Entscheidungen und offene Prüfungen
+## 8. Entscheidungen, Prüfungen und offene Fragen
 
-Die Entscheidungen E-01 bis E-13 sind getroffen und als [ADRs](entscheidungen/) festgehalten. Vor den jeweiligen Low-Level-Designs stehen noch drei Prüfungen aus:
+Die Entscheidungen sind als [ADRs](entscheidungen/) festgehalten (ADR-0001 bis ADR-0016).
 
-| Nr. | Prüfung | Betrifft |
+**Erledigte Prüfungen** (Analyse [A] vom 14.12.2026):
+
+| Nr. | Prüfung | Ergebnis |
 |---|---|---|
-| P-01 | Code von **Custos** lesen: Agentenidentität, Delegation, Ausgabe kurzlebiger Tokens | K02, K19 |
-| P-02 | Code von **Actarius** lesen: Regelwerk, Gateway-Prüfung, Meldesystem, Guardians | K11, K20, K21 |
-| P-03 | Code von **Mnemosarch** lesen: Eignung für Spezialfälle der Datenhaltung | K09, K12 |
+| P-01 | Custos | Muster für K02 (dreistufiger Agent, Delegation, Aufsicht) und Felder für K19 (`capability.v1`, dort nur als Vertrag) |
+| P-02 | Actarius | Muster für K11, K13, K14 und den Lebenszyklus von K19 (Grant). K20 und K21 sind neu zu entwerfen. |
+| P-03 | Mnemosarch | Muster für K09 und K12; Kandidat für Originale und Volltext, nicht für Graph oder Vektoren; nur ein Knoten |
 
-Dafür ist Lesezugriff auf die jeweiligen Repositories nötig. Übernommen werden Arbeitsweisen, nicht die Produkte selbst.
+**Offene Punkte vor den Low-Level-Designs:**
+
+| Nr. | Frage | Betrifft |
+|---|---|---|
+| P-04 | Repo `keyportis` lesen: Token-Tausch mit erhaltenem Benutzer und höchstens 5 Minuten Laufzeit | K02, K19 |
+| O-01 | Darf das Regelwerk mit einer vorhandenen Regelsprache ausgewertet werden (Actarius nutzt OPA/Rego, Apache-2.0)? ADR-0005 schließt nur eine *eigene* Sprache aus. Vorschlag: ja, Regeldokumente bleiben das Format, Rego ist die Auswertung. | K11, K20 |
+| O-02 | Das Actarius-Regelwerk enthält auch Berechtigungsnahes (Rollen wie `payment.approve`, Tageslimits, Lesebudgets). Vorschlag: Rollen gehen in K03, Limits und Budgets in K16, Inhaltsregeln bleiben in K11. | K03, K11, K16 |
+| O-03 | Ausführung im Benutzerkontext (OAuth On-Behalf-Of über Entra ID) ist ohne Vorbild und im LLD von K11 neu zu entwerfen. | K11, K02 |
+| O-04 | Nachweisliches Löschen über Schlüsselvernichtung muss der Schlüsseldienst unterstützen (offen bei Mnemosarch) | K13, K18, I-09 |
+| O-05 | Lizenzdateien (AGPL-3.0) in Custos, Actarius und Mnemosarch ergänzen und die Angabe in Mnemosarch berichtigen, bevor Code übernommen wird | ADR-0016 |
 
 ---
 
@@ -382,12 +427,12 @@ Vorgeschlagene Reihenfolge, nach Baustufe 1 und den Abhängigkeiten:
 
 1. K18 Schlüssel, Paket und Betrieb
 2. K13 Nachweiskette
-3. K02 Identität (nach P-01)
+3. K02 Identität
 4. K03 Zugriffsentscheidung
-5. K09 Wissensschicht (nach P-03)
+5. K09 Wissensschicht (mit Vergleich Mnemosarch gegen Standardsysteme)
 6. K10 Modell-Gateway und K16 Kosten
 7. K05 Assistent
 8. K01 Zugang (Web, Teams, MCP, REST)
 9. K12 Lernschleife (L1 und persönliches Gedächtnis)
 10. K14 Notausschalter, K15 Beobachtung, K17 Mitbestimmung und Datenschutz
-11. Stufe 2: K19 und K11 (nach P-01, P-02), K20, K21, K04, K06, K07, K08
+11. Stufe 2: K19 und K11 gemeinsam (nach P-04, O-01 bis O-03), K20, K21, K04, K06, K07, K08
