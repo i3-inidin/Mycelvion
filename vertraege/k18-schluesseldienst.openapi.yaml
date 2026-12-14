@@ -1,0 +1,529 @@
+openapi: 3.1.0
+info:
+  title: "K18 Schlüsseldienst"
+  version: 0.1.0
+  description: >
+    Einzige Schnittstelle zu Schlüsseln (LLD K18, Abschnitt 4). Gibt nie privates
+    Schlüsselmaterial heraus. Alle Operationen außer JWKS verlangen den Pflichtkontext
+    aus dem Schnittstellenkatalog (mTLS, Zugangstoken, Mycelvion-Zweck, Mycelvion-Lauf).
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-vertrag: k18.schluesseldienst.v1
+  x-mycelvion-verbraucher: [k02, k09, k11, k12, k13, k17, k19, k20]
+servers:
+  - url: https://k18-schluessel.{namensraum}.svc
+    variables:
+      namensraum:
+        default: mycelvion
+security:
+  - zugangstoken: []
+tags:
+  - name: Nutzung
+  - name: Verwaltung
+  - name: Prüfschlüssel
+paths:
+  /v1/signieren:
+    post:
+      tags: [Nutzung]
+      operationId: signieren
+      summary: Signatur über einen Hash
+      parameters:
+        - $ref: "#/components/parameters/Zweck"
+        - $ref: "#/components/parameters/Lauf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignierAuftrag"
+      responses:
+        "200":
+          description: Signatur erstellt und im Journal festgehalten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignierErgebnis"
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "429": { $ref: "#/components/responses/Angehalten" }
+        "503": { $ref: "#/components/responses/Angehalten" }
+  /v1/einwickeln:
+    post:
+      tags: [Nutzung]
+      operationId: einwickeln
+      summary: Neuen Datenschlüssel erzeugen oder vorhandenen einwickeln
+      parameters:
+        - $ref: "#/components/parameters/Zweck"
+        - $ref: "#/components/parameters/Lauf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EinwickelAuftrag"
+      responses:
+        "200":
+          description: Eingewickelter Datenschlüssel; bei neu erzeugten zusätzlich der Klartext
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EinwickelErgebnis"
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "503": { $ref: "#/components/responses/Angehalten" }
+  /v1/auspacken:
+    post:
+      tags: [Nutzung]
+      operationId: auspacken
+      summary: Datenschlüssel auspacken (bei benutzergebundenen Ringen nur mit passendem sub)
+      parameters:
+        - $ref: "#/components/parameters/Zweck"
+        - $ref: "#/components/parameters/Lauf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuspackAuftrag"
+      responses:
+        "200":
+          description: Klartext des Datenschlüssels; höchstens 5 Minuten im Speicher halten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuspackErgebnis"
+        "400": { $ref: "#/components/responses/Ungueltig" }
+        "403": { $ref: "#/components/responses/Verboten" }
+        "503": { $ref: "#/components/responses/Angehalten" }
+  /v1/schluessel:
+    post:
+      tags: [Verwaltung]
+      operationId: schluesselAnlegen
+      summary: Schlüssel oder Ring für einen Zweck aus dem Katalog anlegen
+      parameters:
+        - $ref: "#/components/parameters/Zweck"
+        - $ref: "#/components/parameters/Lauf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnlegeAuftrag"
+      responses:
+        "201":
+          description: Angelegt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schluessel"
+        "403": { $ref: "#/components/responses/Verboten" }
+        "409": { $ref: "#/components/responses/Konflikt" }
+        "503": { $ref: "#/components/responses/Angehalten" }
+  /v1/schluessel/{verweis}:
+    get:
+      tags: [Verwaltung]
+      operationId: schluesselLesen
+      summary: Metadaten eines Schlüssels (nie Material)
+      parameters:
+        - $ref: "#/components/parameters/Verweis"
+      responses:
+        "200":
+          description: Metadaten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schluessel"
+        "403": { $ref: "#/components/responses/Verboten" }
+  /v1/schluessel/{verweis}/wechsel:
+    post:
+      tags: [Verwaltung]
+      operationId: schluesselWechseln
+      summary: Neue Version anlegen; die alte geht nach Vorlaufzeit in nur_pruefen
+      parameters:
+        - $ref: "#/components/parameters/Verweis"
+        - $ref: "#/components/parameters/Zweck"
+        - $ref: "#/components/parameters/Lauf"
+      responses:
+        "202":
+          description: Wechsel geplant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Schluessel"
+        "403": { $ref: "#/components/responses/Verboten" }
+        "503": { $ref: "#/components/responses/Angehalten" }
+  /v1/vernichtungen:
+    post:
+      tags: [Verwaltung]
+      operationId: vernichten
+      summary: Schlüssel oder Ring nachweislich vernichten (O-04)
+      parameters:
+        - $ref: "#/components/parameters/Zweck"
+        - $ref: "#/components/parameters/Lauf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VernichtungsAuftrag"
+      responses:
+        "202":
+          description: Auftrag angenommen; Nachweis unter Location abrufbar
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vernichtungsnachweis"
+        "403": { $ref: "#/components/responses/Verboten" }
+        "503": { $ref: "#/components/responses/Angehalten" }
+  /v1/vernichtungen/{kennung}:
+    get:
+      tags: [Verwaltung]
+      operationId: vernichtungsnachweisLesen
+      parameters:
+        - name: kennung
+          in: path
+          required: true
+          schema:
+            $ref: "gemeinsam.yaml#/$defs/Kennung"
+      responses:
+        "200":
+          description: Vernichtungsnachweis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vernichtungsnachweis"
+        "403": { $ref: "#/components/responses/Verboten" }
+  /v1/zustand:
+    get:
+      tags: [Verwaltung]
+      operationId: zustand
+      responses:
+        "200":
+          description: Zustand der Fassade und je Adapter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Zustand"
+  /v1/jwks/{zweck}:
+    get:
+      tags: [Prüfschlüssel]
+      operationId: jwksJeZweck
+      summary: Prüfschlüssel eines Zwecks (Vertrag k18.pruefschluessel.v1)
+      security: []
+      parameters:
+        - name: zweck
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/ZweckName"
+      responses:
+        "200":
+          description: JWK Set nach RFC 7517
+          content:
+            application/jwk-set+json:
+              schema:
+                $ref: "#/components/schemas/JwkSet"
+  /.well-known/jwks.json:
+    get:
+      tags: [Prüfschlüssel]
+      operationId: jwksAlle
+      security: []
+      responses:
+        "200":
+          description: Alle veröffentlichten Prüfschlüssel
+          content:
+            application/jwk-set+json:
+              schema:
+                $ref: "#/components/schemas/JwkSet"
+components:
+  securitySchemes:
+    zugangstoken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Zugangstoken von K02, Zielgruppe k18, an den Schlüssel der aufrufenden Komponente gebunden (DPoP); zusätzlich mTLS.
+  parameters:
+    Zweck:
+      name: Mycelvion-Zweck
+      in: header
+      required: true
+      schema:
+        type: string
+    Lauf:
+      name: Mycelvion-Lauf
+      in: header
+      required: true
+      schema:
+        $ref: "gemeinsam.yaml#/$defs/Kennung"
+    Verweis:
+      name: verweis
+      in: path
+      required: true
+      description: Schlüsselverweis, URL-kodiert
+      schema:
+        $ref: "gemeinsam.yaml#/$defs/Schluesselverweis"
+  responses:
+    Ungueltig:
+      description: Anfrage ungültig
+      content:
+        application/problem+json:
+          schema:
+            $ref: "gemeinsam.yaml#/$defs/Problem"
+    Verboten:
+      description: Nicht erlaubt; nur die Klasse, Grund im Journal
+      content:
+        application/problem+json:
+          schema:
+            $ref: "gemeinsam.yaml#/$defs/Problem"
+    Angehalten:
+      description: Angehalten (Speicher, Journal, K13, Halt oder Rate); wiederholbar
+      content:
+        application/problem+json:
+          schema:
+            $ref: "gemeinsam.yaml#/$defs/Problem"
+    Konflikt:
+      description: Besteht bereits
+      content:
+        application/problem+json:
+          schema:
+            $ref: "gemeinsam.yaml#/$defs/Problem"
+  schemas:
+    ZweckName:
+      type: string
+      description: Zweck aus dem Schlüsselkatalog (LLD K18, Abschnitt 3)
+      pattern: "^k[0-9]{2}\\.[a-z0-9-]+$"
+    Signaturverfahren:
+      type: string
+      enum: [ES256, ES384, EdDSA, ML-DSA-65]
+    SignierAuftrag:
+      type: object
+      required: [zweck, hash, verfahren]
+      properties:
+        zweck: { $ref: "#/components/schemas/ZweckName" }
+        schluessel:
+          description: Optional; ohne Angabe die aktive Version des Zwecks
+          $ref: "gemeinsam.yaml#/$defs/Schluesselverweis"
+        hash: { $ref: "gemeinsam.yaml#/$defs/Hash" }
+        verfahren: { $ref: "#/components/schemas/Signaturverfahren" }
+        zusaetzlich:
+          description: Zusätzliche Signatur mit zweitem Verfahren, z. B. ML-DSA-65 für Kontrollpunkte
+          $ref: "#/components/schemas/Signaturverfahren"
+      additionalProperties: false
+    SignierErgebnis:
+      type: object
+      required: [schluessel, verfahren, signatur, journal]
+      properties:
+        schluessel: { $ref: "gemeinsam.yaml#/$defs/Schluesselverweis" }
+        verfahren: { $ref: "#/components/schemas/Signaturverfahren" }
+        signatur:
+          type: string
+          contentEncoding: base64url
+        zusaetzlich:
+          type: object
+          properties:
+            schluessel: { $ref: "gemeinsam.yaml#/$defs/Schluesselverweis" }
+            verfahren: { $ref: "#/components/schemas/Signaturverfahren" }
+            signatur:
+              type: string
+              contentEncoding: base64url
+        journal:
+          $ref: "#/components/schemas/Journalverweis"
+    EinwickelAuftrag:
+      type: object
+      required: [zweck]
+      properties:
+        zweck: { $ref: "#/components/schemas/ZweckName" }
+        ring:
+          description: Ring bei benutzergebundenen oder personenbezogenen Zwecken
+          type: string
+        datenschluessel:
+          description: Vorhandener Datenschlüssel; fehlt er, wird ein neuer erzeugt
+          type: string
+          contentEncoding: base64
+        kontext:
+          description: Zusätzliche authentifizierte Daten (AAD), z. B. Objektgruppe
+          type: string
+      additionalProperties: false
+    EinwickelErgebnis:
+      type: object
+      required: [schluessel, eingewickelt, journal]
+      properties:
+        schluessel: { $ref: "gemeinsam.yaml#/$defs/Schluesselverweis" }
+        eingewickelt:
+          type: string
+          contentEncoding: base64
+        klartext:
+          description: Nur bei neu erzeugtem Datenschlüssel
+          type: string
+          contentEncoding: base64
+        journal:
+          $ref: "#/components/schemas/Journalverweis"
+    AuspackAuftrag:
+      type: object
+      required: [schluessel, eingewickelt]
+      properties:
+        schluessel: { $ref: "gemeinsam.yaml#/$defs/Schluesselverweis" }
+        eingewickelt:
+          type: string
+          contentEncoding: base64
+        kontext:
+          type: string
+      additionalProperties: false
+    AuspackErgebnis:
+      type: object
+      required: [klartext, gueltig_bis, journal]
+      properties:
+        klartext:
+          type: string
+          contentEncoding: base64
+        gueltig_bis:
+          description: Spätester Zeitpunkt, bis zu dem der Aufrufer den Klartext halten darf
+          $ref: "gemeinsam.yaml#/$defs/Zeitpunkt"
+        journal:
+          $ref: "#/components/schemas/Journalverweis"
+    AnlegeAuftrag:
+      type: object
+      required: [zweck, bereich]
+      properties:
+        zweck: { $ref: "#/components/schemas/ZweckName" }
+        bereich: { $ref: "gemeinsam.yaml#/$defs/Bereich" }
+        ring:
+          type: object
+          description: Nur für Ringe (k12.benutzer, k13.person)
+          required: [inhaber]
+          properties:
+            inhaber:
+              description: Pseudonym aus K02, nie ein Name
+              type: string
+      additionalProperties: false
+    Schluessel:
+      type: object
+      required: [verweis, zweck, bereich, verfahren, zustand, angelegt]
+      properties:
+        verweis: { $ref: "gemeinsam.yaml#/$defs/Schluesselverweis" }
+        zweck: { $ref: "#/components/schemas/ZweckName" }
+        bereich: { $ref: "gemeinsam.yaml#/$defs/Bereich" }
+        verfahren:
+          type: string
+        zustand:
+          type: string
+          enum: [aktiv, nur_pruefen, gesperrt, vernichtet]
+        speicher:
+          type: string
+          enum: [sigillarch, openbao, azure-keyvault, pkcs11, test]
+        ring:
+          type: string
+        angelegt: { $ref: "gemeinsam.yaml#/$defs/Zeitpunkt" }
+        wechsel_faellig: { $ref: "gemeinsam.yaml#/$defs/Zeitpunkt" }
+    VernichtungsAuftrag:
+      type: object
+      required: [grund, auftrag]
+      properties:
+        schluessel: { $ref: "gemeinsam.yaml#/$defs/Schluesselverweis" }
+        ring:
+          type: string
+        grund:
+          type: string
+          enum: [loeschung_betroffener, ende_aufbewahrung, kompromittierung, austausch]
+        auftrag:
+          description: Verweis auf den auslösenden Vorgang (z. B. Löschauftrag in K17)
+          $ref: "gemeinsam.yaml#/$defs/Kennung"
+      oneOf:
+        - required: [schluessel]
+        - required: [ring]
+    Vernichtungsnachweis:
+      type: object
+      required: [kennung, zustand, beantragt, guete]
+      properties:
+        kennung: { $ref: "gemeinsam.yaml#/$defs/Kennung" }
+        schluessel: { $ref: "gemeinsam.yaml#/$defs/Schluesselverweis" }
+        ring:
+          type: string
+        versionen:
+          type: array
+          items:
+            type: integer
+        zustand:
+          type: string
+          enum: [beantragt, ausgefuehrt, vollstaendig, fehlgeschlagen]
+        beantragt: { $ref: "gemeinsam.yaml#/$defs/Zeitpunkt" }
+        ausgefuehrt: { $ref: "gemeinsam.yaml#/$defs/Zeitpunkt" }
+        sicherungsfrei_ab:
+          description: Ab diesem Zeitpunkt enthält keine Sicherung und kein Speicher den Schlüssel mehr
+          $ref: "gemeinsam.yaml#/$defs/Zeitpunkt"
+        guete:
+          type: string
+          enum: [N1, N2]
+          description: N1 vom Speicher signiert, N2 von der Fassade bezeugt
+        speicher_nachweis:
+          type: string
+          description: Nachweis des Speichers unverändert (z. B. Zertifikat von Sigillarch)
+        signatur: { $ref: "gemeinsam.yaml#/$defs/Signatur" }
+        nachweis: { $ref: "gemeinsam.yaml#/$defs/Nachweisverweis" }
+    Journalverweis:
+      type: object
+      required: [instanz, laufnummer, hash]
+      properties:
+        instanz:
+          type: string
+        laufnummer:
+          type: integer
+          minimum: 0
+        hash: { $ref: "gemeinsam.yaml#/$defs/Hash" }
+    Zustand:
+      type: object
+      required: [zustand, adapter]
+      properties:
+        zustand:
+          type: string
+          enum: [bereit, angehalten, gestoert]
+        grund:
+          type: string
+        adapter:
+          type: array
+          items:
+            type: object
+            required: [name, zustand, faehigkeiten]
+            properties:
+              name:
+                type: string
+              zustand:
+                type: string
+                enum: [bereit, gestoert]
+              faehigkeiten:
+                description: Nur durch Probe nachgewiesene Fähigkeiten
+                type: array
+                items:
+                  type: string
+    JwkSet:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required: [kty, kid, alg, use]
+            properties:
+              kty: { type: string }
+              kid:
+                description: Schlüsselverweis mit Version
+                type: string
+              alg: { type: string }
+              use:
+                type: string
+                const: sig
+              crv: { type: string }
+              x: { type: string }
+              y: { type: string }
+              pub:
+                description: Öffentlicher Schlüssel für ML-DSA (Entwurf, nach IETF-Entwurf für ML-DSA in JOSE)
+                type: string
+              x-mycelvion-zustand:
+                type: string
+                enum: [aktiv, nur_pruefen]
