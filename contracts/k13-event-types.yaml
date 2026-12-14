@@ -154,7 +154,7 @@ types:
     writers: [k02]
     fields:
       delegation: { type: id }
-      change: { type: code, values: [created, approved, confirmed, revoked, expired] }
+      change: { type: code, values: [created, confirmed, revoked, expired] }
       agent: { type: short_text }
       scope_hash: { type: hash }
       mode: { type: code, values: [interactive, standing] }

@@ -223,7 +223,7 @@ With **live retrieval** (On-Behalf-Of), the source has already checked the user'
 | No. | Point | Proposal |
 |---|---|---|
 | L03-1 | Relationships beyond IDM groups and source rights | Stage 1 without a relationship store; evaluate OpenFGA (CNCF incubating) when a customer needs it |
-| L03-2 | Second-person approval for standing delegations (from K02, L02-3) | Open, waiting for a decision. Proposal: on for `unattended`, off for `supervised`, enforced as a baseline-style rule in K03 at delegation creation |
+| L03-2 | ~~Second-person approval for standing delegations~~ | Decided 14 Dec 2026: not needed; only the delegating person confirms (K02 LLD 5.5) |
 | L03-3 | Approval role for co-determination (customer side) | Optional role per installation; content of the agreement is the customer's |
 | L03-4 | Two policy languages (Cedar in K03, Rego in K11) | Accept for stage 1; revisit after K11 LLD whether K11 content rules could also use Cedar or K03 could use Rego |
 | L03-5 | Label mapping for sources other than Microsoft Purview (Google Drive labels, others) | Add per connector in the K09 LLD |

@@ -348,7 +348,7 @@ paths:
     post:
       tags: [Delegations]
       operationId: createDelegation
-      summary: A person delegates to one agent; tokens with an act claim are refused (I-06)
+      summary: A person delegates for themselves to one agent; only that person confirms, no second person; tokens with an act claim are refused (I-06)
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -361,11 +361,6 @@ paths:
       responses:
         "201":
           description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Delegation" }
-        "202":
-          description: Awaiting a second person (four-eyes rule of the area)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Delegation" }
@@ -409,7 +404,7 @@ paths:
     post:
       tags: [Delegations]
       operationId: confirmDelegation
-      summary: Periodic review by the delegator, or approval by the second person
+      summary: Periodic review by the delegator
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -421,7 +416,7 @@ paths:
               type: object
               required: [kind]
               properties:
-                kind: { type: string, enum: [review, second_person] }
+                kind: { type: string, enum: [review] }
       responses:
         "200":
           description: Confirmed; new review date
@@ -805,7 +800,7 @@ components:
             id: { $ref: "common.yaml#/$defs/Id" }
             delegator: { $ref: "#/components/schemas/Pseudonym" }
             area: { $ref: "common.yaml#/$defs/Area" }
-            state: { type: string, enum: [pending_second_person, active, review_overdue, expired, revoked] }
+            state: { type: string, enum: [active, review_overdue, expired, revoked] }
             review_due: { $ref: "common.yaml#/$defs/Timestamp" }
             revoked_at: { $ref: "common.yaml#/$defs/Timestamp" }
             revoked_reason: { $ref: "#/components/schemas/RevocationReason" }
