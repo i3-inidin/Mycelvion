@@ -68,6 +68,9 @@ Every key has a fixed purpose. A purpose belongs to exactly one component.
 | `k19.action-token` | K19 | sign | ES256 | 30 days | Permanently (receipts stay verifiable) |
 | `k11.receipt` | K11 | sign | ES256 | 30 days | Permanently |
 | `k11.rule-document` | K11 (rule administration) | sign | Ed25519 | 365 days | Permanently |
+| `k11.decision` | K11 (rulebook decisions for K19) | sign | ES256 | 30 days | 1 year |
+| `k14.release` | K14 (releases of halts) | sign | Ed25519 | 365 days | Permanently |
+| `k17.proof` | K17 (proof packages) | sign | Ed25519 | 365 days | Permanently |
 | `k13.checkpoint` | K13 | sign | Ed25519 **and** ML-DSA-65 if the store supports it | 90 days | Permanently |
 | `k18.journal` | K18 | sign | Ed25519 | 90 days | Permanently |
 | `k18.workload-ca` | K18 | sign | ES256 | 365 days, certificates 24 hours | Until all certificates have expired |

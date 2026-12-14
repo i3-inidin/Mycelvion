@@ -1,0 +1,171 @@
+# K11 Action gateway: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+```mermaid
+flowchart LR
+  AG[Agent runtime K06] -- H1 declare --> D[Declaration API]
+  D --> O[Decision orchestrator]
+  O --> K03[K03] & K16[K16]
+  O --> RB[Rulebook<br/>OPA/Rego + detectors]
+  O --> AP[Approvals]
+  O -- allow --> K19[K19 issue]
+  AG -- H4 execute with token --> X[Executor]
+  X --> K19c[K19 consume]
+  X --> TA[Tool adapters<br/>MCP, REST, Graph, SMTP]
+  TA --> G[K20 guardian] --> T[Target]
+  X -->|receipt| K18[K18 sign]
+  OB[Observer H5] --> T
+  O & X & OB --> K13[K13]
+  O & X & OB --> K21[K21 findings]
+```
+
+| Building block | Task | Technology |
+|---|---|---|
+| Declaration API | H1; validates parameters against the action type schema | Go (from Actarius) |
+| Decision orchestrator | H2 in fixed order; signs the rulebook decision | Go (from Actarius, extended) |
+| Rulebook | Signed rule documents in Rego; evaluated with OPA as a Go library | OPA (Apache-2.0) |
+| Detectors | Facts from parameters and content: IBAN (plain, separated, split, Base64, words), recipient domains, attachments, amounts, personal data classes | Go library shared with K20 |
+| Approvals | Referral to a person who is not the principal | Go; notifications via K01 |
+| Executor | H4 in fixed order; unresolved handling | Go (from Actarius) |
+| Tool adapters | MCP client, REST/OpenAPI, Microsoft Graph (mail, files, calendar), SMTP | Go |
+| Observer | H5 reconciliation with target logs | Go, per tool |
+| Store | Declarations, decisions, approvals, executions | PostgreSQL |
+
+---
+
+## 2. Action types
+
+The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml) defines per action type: parameter JSON Schema, mode (`write` or `read`), tool class, which parameters are content (checked by detectors), default token lifetime, and the K16 limit quantities it produces. Each action type is also a Cedar action in K03's schema (under `execute` or `approve`). Stage 2 starts with `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`.
+
+### 2.1 Tool classes
+
+| Class | What the target can prove | Examples | Autonomy |
+|---|---|---|---|
+| **A** | Target or its guardian verifies the action token and receipt itself | Own services with K20 integration | up to `unattended` |
+| **B** | Target keeps logs that the observer can reconcile (message ID, audit log) | Microsoft Graph mail and files, ticket systems, ERP with audit log | up to `supervised` without guardian, `unattended` with guardian |
+| **C** | Nothing reconcilable | Plain SMTP relay, legacy systems | only `assist` or with a guardian proxy (K20) in front |
+
+---
+
+## 3. H2: decision
+
+### 3.1 Order (ADR-0017)
+
+1. **Declaration valid:** schema, target known, tool admitted (K04), purpose in catalogue.
+2. **K03** `Decide` with the action type as Cedar action and the target as resource → deny ends.
+3. **K16** `limits/check` with the quantities of the action type → deny ends (reservation kept until execution or withdrawal).
+4. **Rulebook:** detectors compute facts; OPA evaluates the active catalogue → `allow`, `deny` or `refer`, with rule IDs and catalogue version.
+5. **Approval** on `refer` (3.4).
+6. **K19** issue on `allow`.
+
+Each step writes its result; the declaration records the step that ended it. Denials are uniform to the agent (`k11.forbidden.denied`), reasons only in K13 and for the responsible person.
+
+### 3.2 Rulebook
+
+- **Rule documents:** YAML header (id, tier `baseline`/`default`/`exception`, reason code, owner, source, affected action types, data classes, version) plus a Rego module; signed with `k11.rule-document` (K18).
+- **Tiers:** an `exception` can only relax a `default`; it never overrides a `baseline` (enforced by the evaluation wrapper, not by rule authors).
+- **Result combination:** any baseline deny → deny; else any deny → deny unless an exception for that default applies; else any refer → refer; else allow.
+- **Input:** declaration, detector facts, K03 decision summary, principal and agent attributes (pseudonyms, autonomy, risk class), history facts (earlier denied declarations of the same task).
+- **Standard rules** from Actarius carried over: payment only for an open invoice; second human above an amount threshold (refer); mail only to the supplier's domain; no IBAN in outgoing mail; no re-declaration of a denied action with changed parameters. Authorisation-like rules moved out (O-02): roles → K03 policies, daily amounts and send limits → K16 limits.
+- **Lifecycle** like K03 policy sets: propose with tests, second person approves, shadow, activate after K13 entry.
+
+### 3.3 Signed decision
+
+The rulebook result is signed with `k11.decision` (K18) over declaration ID, parameter hash, result, rule IDs and catalogue version, so K19 can verify it (K19 LLD 3).
+
+### 3.4 Referral
+
+1. The decision is `refer`; K11 notifies eligible approvers (role from the rule, never the principal and never an agent; I-06).
+2. The approver sees the declaration (parameters, detector facts, rule) in K01 and confirms or rejects with a justification.
+3. The agent must **declare again**; the new declaration runs steps 1–6 and the rulebook sees the approval as a fact. If anything changed, the approval does not apply.
+
+---
+
+## 4. H4: execution
+
+```mermaid
+sequenceDiagram
+  participant A as Agent
+  participant X as K11 executor
+  participant K14 as K14
+  participant K19 as K19
+  participant T as Tool adapter / K20 / target
+  participant K13 as K13
+  A->>X: execute(declaration, action token, parameters)
+  X->>X: verify token signature, cnf = runtime key, exp, epoch
+  X->>X: recompute parameter hash = token.params
+  X->>X: detectors + rulebook prohibitions on actual content
+  X->>K14: halt state (cached stream) and clock check
+  X->>K19: consume (atomic)
+  X->>K14: halt check again
+  X->>T: execute with token and receipt
+  T-->>X: acknowledgement (or none)
+  X->>K13: h.execution (result, receipt hash)
+  X-->>A: result + receipt
+```
+
+- The token is consumed only after all other checks have passed (Sigillarch pattern).
+- **User context:** for Graph mail, files and calendar, the adapter obtains the person's user assertion from K02 and performs On-Behalf-Of; otherwise the tool's own credentials (K18 secrets). The agent never sees either.
+- **Receipt** ([`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml)): token ID, target, content hash (canonical parameters plus content bodies), time, gateway instance; signed JWS with `k11.receipt`. Sent with the call to the guardian and target (header `Mycelvion-Receipt`).
+- **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. It is never retried automatically; the observer resolves it (found in target → `done`; not found after the reconciliation window → `not_executed`, agent may declare again). Event to K21.
+- **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
+
+---
+
+## 5. H5: observer
+
+Per tool, the observer reads the target's log (Graph message trace or sent items, ticket audit log, ERP audit log) every 5–15 minutes and matches each target action with a receipt:
+
+| Finding | Meaning | Action |
+|---|---|---|
+| Target action without receipt | Something acted outside the crossing | K21 incident, high |
+| Receipt without target action after window | Not executed or lost | Resolve unresolved; K21 if repeated |
+| Content hash mismatch | Content changed after the gateway | K21 incident, high |
+
+The outcome signals feed K12 (L2) as `target_reconciliation`.
+
+---
+
+## 6. Operations and failure cases
+
+| Item | Value |
+|---|---|
+| Instances | ≥ 2 for API and executor; observer leader-elected |
+| Decision latency | p95 ≤ 300 ms (without approval) |
+| Dependency failure (K03, K16, K19, K13, K14, K18) | Halt, never deny or allow |
+| Target down | Execution fails before consumption if detected by health check; after consumption → unresolved |
+| Rulebook evaluation error | Deny and K15 alert |
+
+---
+
+## 7. Security
+
+- Credentials only inside K11 adapters, per tool, from K18; egress allow-list per tool.
+- Agents authenticate with their access token (audience `k11`) and runtime key (DPoP); the token's `cnf` must match.
+- All content checked twice: K11 rulebook and K20 guardian (independent process and keys).
+- Detection profile published (what detectors find and what not: paraphrases, images, references are not detected).
+
+---
+
+## 8. Tests
+
+The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 integration; every order step failing; parameter change after decision; replay of a consumed token; crash between consume and acknowledgement; referral by the principal (refused); re-declaration with changed parameters; observer findings.
+
+---
+
+## 9. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L11-1 | Exact Actarius code to adopt | Declaration, adjudication, grant consumption and executor packages; review at implementation with origin and commit noted |
+| L11-2 | Detector sharing with K20 | One Go library, versioned; K20 uses the same version or newer |
+| L11-3 | Approvals in Teams | Adaptive Card via K01's Teams adapter |

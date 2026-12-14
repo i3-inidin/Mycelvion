@@ -1,0 +1,24 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k11.receipt:0.1"
+title: "K11 execution receipt (contract k11.receipt.v1)"
+description: >
+  Payload of the execution receipt (K11 LLD 4), signed as compact JWS with K18 key
+  k11.receipt and sent to guardian and target in the header Mycelvion-Receipt.
+  Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k11.receipt.v1
+x-mycelvion-consumers: [k20, k21, targets]
+type: object
+required: [token, target, action, content_hash, time, gateway, execution]
+properties:
+  token: { $ref: "common.yaml#/$defs/Id", description: jti of the action token }
+  execution: { $ref: "common.yaml#/$defs/Id" }
+  action: { type: string }
+  target: { type: string }
+  content_hash:
+    description: SHA-256 over canonical parameters plus content bodies as sent to the target
+    $ref: "common.yaml#/$defs/Hash"
+  params: { $ref: "common.yaml#/$defs/Hash" }
+  time: { $ref: "common.yaml#/$defs/Timestamp" }
+  gateway: { type: string, description: SPIFFE id of the K11 instance }
+  rulebook: { type: string, description: Catalogue version applied }
+additionalProperties: false

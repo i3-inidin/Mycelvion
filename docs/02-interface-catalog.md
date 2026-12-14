@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.11 (framework and stage 1 contracts) |
+| **Version** | 14 Dec 2026, draft 0.13 (framework, stage 1 and stage 2 contracts) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -112,8 +112,13 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | MCP clients, agents | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |
 | `k12.experience.v1` | K12 | K01, K05, K06, K09, K10, K11, K17 | OpenAPI | draft, [file](../contracts/k12-experience.openapi.yaml) |
 | `k12.events.v1` | K12 | K04, K05, K09, K15, K21 | AsyncAPI | draft, [file](../contracts/k12-events.asyncapi.yaml) |
-| `k19.action-token.v1` (from `capability.v1`) | K19 | K11, K20 | OpenAPI | planned (stage 2) |
-| `k11.action.v1`, `k11.receipt.v1` | K11 | K06, K07, K20 | OpenAPI | planned (stage 2) |
+| `k19.action-token.v1` (from `capability.v1`) | K19 | K02, K11, K14, K20 | OpenAPI | draft (stage 2), [file](../contracts/k19-action-token.openapi.yaml) |
+| `k19.action-token-claims.v1` | K19 | K11, K20, targets | JSON Schema | draft (stage 2), [file](../contracts/k19-action-token.schema.yaml) |
+| `k19.events.v1` | K19 | K11, K15, K20, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k19-events.asyncapi.yaml) |
+| `k11.action.v1` | K11 | K01, K06, K07, K12, K20, K21 | OpenAPI | draft (stage 2), [file](../contracts/k11-action.openapi.yaml) |
+| `k11.action-types.v1` | K11 | K03 (Cedar actions), K06, K16, K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-action-types.yaml) |
+| `k11.receipt.v1` | K11 | K20, K21, targets | JSON Schema (JWS payload) | draft (stage 2), [file](../contracts/k11-receipt.schema.yaml) |
+| `k11.events.v1` | K11 | K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
 | `k21.report.v1` | K21 | K11, K15, K20 | AsyncAPI | planned (stage 2) |
 
 The catalogue grows with every LLD.

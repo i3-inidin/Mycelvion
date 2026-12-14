@@ -1,0 +1,509 @@
+openapi: "3.1.0"
+info:
+  title: K11 action gateway
+  version: "0.1.0"
+  description: "Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5)\
+    \ and rulebook administration (K11 LLD). Agents call with their access token (audience k11, DPoP with\
+    \ the runtime key). Action types and parameter schemas: k11-action-types.yaml; receipts: k11-receipt.schema.yaml.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k11.action.v1
+  x-mycelvion-consumers:
+  - k06
+  - k07
+  - k01
+  - k12
+  - k20
+  - k21
+servers:
+- url: "https://k11-action.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Declarations
+- name: Approvals
+- name: Executions
+- name: Rulebook
+paths:
+  /v1/declarations:
+    post:
+      tags:
+      - Declarations
+      operationId: declare
+      summary: "Declare a typed action; runs K03, K16, rulebook and, on allow, K19"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Declaration"
+      responses:
+        "200":
+          description: Decision; on allow with the action token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeclarationResult"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/declarations/{declaration}":
+    get:
+      tags:
+      - Declarations
+      operationId: getDeclaration
+      parameters:
+      - $ref: "#/components/parameters/Declaration"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Declaration with state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeclarationResult"
+        "404":
+          $ref: "#/components/responses/Invalid"
+    delete:
+      tags:
+      - Declarations
+      operationId: withdrawDeclaration
+      summary: Withdraw; revokes the token and releases K16 reservations
+      parameters:
+      - $ref: "#/components/parameters/Declaration"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "204":
+          description: Withdrawn
+  /v1/approvals:
+    get:
+      tags:
+      - Approvals
+      operationId: listApprovals
+      summary: Referrals waiting for the caller (people only)
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Pending referrals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Referral"
+  "/v1/approvals/{referral}":
+    post:
+      tags:
+      - Approvals
+      operationId: decideReferral
+      summary: Confirm or reject; never by the principal or an agent
+      parameters:
+      - name: referral
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - result
+              - justification
+              properties:
+                result:
+                  type: string
+                  enum:
+                  - confirmed
+                  - rejected
+                justification:
+                  type: string
+                  minLength: 10
+                  maxLength: 1000
+      responses:
+        "200":
+          description: Recorded; the agent must declare again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Referral"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/executions:
+    post:
+      tags:
+      - Executions
+      operationId: execute
+      summary: Execute with the action token (H4); consumes the token before execution
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      - name: Mycelvion-Action-Token
+        in: header
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Signature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - declaration
+              - parameters
+              properties:
+                declaration:
+                  $ref: "common.yaml#/$defs/Id"
+                parameters:
+                  type: object
+      responses:
+        "200":
+          description: "Executed, not executed, or unresolved, with receipt where executed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Execution"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/executions/{execution}":
+    get:
+      tags:
+      - Executions
+      operationId: getExecution
+      parameters:
+      - name: execution
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Execution state (unresolved ones are resolved by the observer)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Execution"
+  /v1/rulebook/documents:
+    get:
+      tags:
+      - Rulebook
+      operationId: listRuleDocuments
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Rule documents with state
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RuleDocument"
+    post:
+      tags:
+      - Rulebook
+      operationId: proposeRuleDocument
+      summary: Propose a rule document with tests; lifecycle like K03 policy sets
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RuleDocument"
+      responses:
+        "201":
+          description: Proposed
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/v1/rulebook/documents/{rule}/approvals":
+    post:
+      tags:
+      - Rulebook
+      operationId: approveRuleDocument
+      parameters:
+      - name: rule
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - version
+              - mode
+              properties:
+                version:
+                  type: integer
+                mode:
+                  type: string
+                  enum:
+                  - approve
+                  - shadow
+                  - activate
+                  - rollback
+                justification:
+                  type: string
+      responses:
+        "200":
+          description: Done; active only after its K13 entry
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    Declaration:
+      name: declaration
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    Declaration:
+      type: object
+      required:
+      - action
+      - tool
+      - target
+      - parameters
+      properties:
+        action:
+          type: string
+          description: Action type from k11.action-types.v1
+        tool:
+          type: string
+        target:
+          type: string
+        parameters:
+          type: object
+          description: "Validated against the action type's schema"
+        task:
+          type: string
+        memory_entries:
+          description: K12 entries the agent wants to use for this call
+          type: array
+          items:
+            $ref: "common.yaml#/$defs/Id"
+    DeclarationResult:
+      type: object
+      required:
+      - id
+      - result
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        result:
+          type: string
+          enum:
+          - allow
+          - deny
+          - refer
+        referral:
+          $ref: "common.yaml#/$defs/Id"
+        token:
+          $ref: "common.yaml#/$defs/Signature"
+        token_expires:
+          $ref: "common.yaml#/$defs/Timestamp"
+        evidence:
+          $ref: "common.yaml#/$defs/EvidenceRef"
+    Referral:
+      type: object
+      required:
+      - id
+      - declaration
+      - state
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        declaration:
+          $ref: "common.yaml#/$defs/Id"
+        action:
+          type: string
+        parameters:
+          type: object
+        facts:
+          type: object
+          description: Detector facts shown to the approver
+        rules:
+          type: array
+          items:
+            type: string
+        state:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          - rejected
+          - expired
+        approver:
+          type: string
+    Execution:
+      type: object
+      required:
+      - id
+      - declaration
+      - state
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        declaration:
+          $ref: "common.yaml#/$defs/Id"
+        state:
+          type: string
+          enum:
+          - done
+          - not_executed
+          - unresolved
+          - failed
+        receipt:
+          $ref: "common.yaml#/$defs/Signature"
+        target_ref:
+          type: string
+          description: Id in the target (message id
+          ticket id): null
+        evidence:
+          $ref: "common.yaml#/$defs/EvidenceRef"
+    RuleDocument:
+      type: object
+      required:
+      - id
+      - tier
+      - reason_code
+      - owner
+      - action_types
+      - rego
+      properties:
+        id:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+        version:
+          type: integer
+        tier:
+          type: string
+          enum:
+          - baseline
+          - default
+          - exception
+        reason_code:
+          type: string
+        owner:
+          type: string
+        source:
+          type: string
+        action_types:
+          type: array
+          items:
+            type: string
+        data_classes:
+          type: array
+          items:
+            type: string
+        relaxes:
+          type: string
+          description: For exceptions
+          the default rule they relax: null
+        rego:
+          type: string
+        tests:
+          type: array
+          items:
+            type: object
+        state:
+          type: string
+          enum:
+          - proposed
+          - approved
+          - shadow
+          - active
+          - superseded
+          - rejected
+        signature:
+          $ref: "common.yaml#/$defs/Signature"

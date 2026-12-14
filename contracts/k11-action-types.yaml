@@ -1,0 +1,119 @@
+# K11 action type catalogue (contract k11.action-types.v1), K11 LLD 2.
+# Each action type is also a Cedar action in k03-policy.cedarschema (under execute or
+# approve). content: parameters checked by detectors and guardians. limits: quantities
+# reported to K16. Licence: AGPL-3.0-only
+contract: k11.action-types.v1
+version: 0.1.0
+types:
+  mail.send:
+    mode: write
+    tool_class: B
+    token_lifetime_s: 120
+    content: [subject, body, attachments]
+    limits:
+      mail.per-recipient-day: 1
+      mail.per-agent-day: 1
+    parameters:
+      type: object
+      required: [to, subject, body]
+      properties:
+        from: { type: string, description: Defaults to the principal's mailbox }
+        to: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: email } }
+        cc: { type: array, items: { type: string, format: email } }
+        subject: { type: string, maxLength: 255 }
+        body: { type: string, maxLength: 100000 }
+        body_type: { type: string, enum: [text, html], default: text }
+        attachments:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [name, passage_or_object]
+            properties:
+              name: { type: string }
+              passage_or_object: { type: string, description: K09 reference; content is fetched by K11, never passed by the agent }
+      additionalProperties: false
+  file.write:
+    mode: write
+    tool_class: B
+    token_lifetime_s: 120
+    content: [content]
+    limits:
+      file.writes-per-agent-day: 1
+    parameters:
+      type: object
+      required: [location, name, content]
+      properties:
+        location: { type: string, description: Drive or folder reference in the target }
+        name: { type: string, maxLength: 255 }
+        content: { type: string, maxLength: 5000000 }
+        media_type: { type: string }
+        overwrite: { type: boolean, default: false }
+      additionalProperties: false
+  calendar.write:
+    mode: write
+    tool_class: B
+    token_lifetime_s: 120
+    content: [subject, body]
+    limits:
+      calendar.events-per-agent-day: 1
+    parameters:
+      type: object
+      required: [subject, start, end]
+      properties:
+        subject: { type: string, maxLength: 255 }
+        body: { type: string, maxLength: 20000 }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        attendees: { type: array, maxItems: 100, items: { type: string, format: email } }
+        location: { type: string }
+      additionalProperties: false
+  ticket.create:
+    mode: write
+    tool_class: B
+    token_lifetime_s: 120
+    content: [title, description]
+    limits:
+      ticket.per-agent-day: 1
+    parameters:
+      type: object
+      required: [system, title, description]
+      properties:
+        system: { type: string }
+        project: { type: string }
+        title: { type: string, maxLength: 255 }
+        description: { type: string, maxLength: 50000 }
+        priority: { type: string, enum: [low, normal, high] }
+      additionalProperties: false
+  payment.create:
+    mode: write
+    tool_class: B
+    token_lifetime_s: 60
+    content: [reference]
+    limits:
+      payments.daily-amount: amount_cents
+      payments.daily-count: 1
+    parameters:
+      type: object
+      required: [invoice, amount_cents, currency, creditor]
+      properties:
+        invoice: { type: string, description: Open invoice id in the ERP }
+        amount_cents: { type: integer, minimum: 1 }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        creditor: { type: string, description: Creditor id in the ERP, never a free IBAN }
+        reference: { type: string, maxLength: 140 }
+        execution_date: { type: string, format: date }
+      additionalProperties: false
+  payment.approve:
+    mode: write
+    tool_class: B
+    token_lifetime_s: 60
+    approve: true
+    content: []
+    limits: {}
+    parameters:
+      type: object
+      required: [payment]
+      properties:
+        payment: { type: string, description: Payment id in the ERP }
+      additionalProperties: false

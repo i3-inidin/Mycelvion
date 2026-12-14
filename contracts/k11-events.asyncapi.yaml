@@ -1,0 +1,170 @@
+asyncapi: "3.1.0"
+info:
+  title: K11 events
+  version: "0.1.0"
+  description: "K11 findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain references\
+    \ and codes, never content.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k11.events.v1
+  x-mycelvion-consumers:
+  - k12
+  - k15
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  findings:
+    address: mycelvion.k11.findings
+    messages:
+      rejected:
+        $ref: "#/components/messages/ContentRejected"
+      unresolved:
+        $ref: "#/components/messages/ExecutionUnresolved"
+      reconciliation:
+        $ref: "#/components/messages/ReconciliationFinding"
+  outcomes:
+    address: mycelvion.k11.outcomes
+    messages:
+      executed:
+        $ref: "#/components/messages/ExecutionDone"
+operations:
+  publishFindings:
+    action: send
+    channel:
+      $ref: "#/channels/findings"
+  publishOutcomes:
+    action: send
+    channel:
+      $ref: "#/channels/outcomes"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k11\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    ContentRejected:
+      name: k11.content.rejected
+      description: Rulebook or detectors rejected content of a declaration or execution
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - declaration
+              - agent
+              - action
+              - rules
+              properties:
+                declaration:
+                  $ref: "common.yaml#/$defs/Id"
+                agent:
+                  type: string
+                action:
+                  type: string
+                rules:
+                  type: array
+                  items:
+                    type: string
+                stage:
+                  type: string
+                  enum:
+                  - decision
+                  - execution
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    ExecutionUnresolved:
+      name: k11.execution.unresolved
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - execution
+              - token
+              properties:
+                execution:
+                  $ref: "common.yaml#/$defs/Id"
+                token:
+                  $ref: "common.yaml#/$defs/Id"
+                resolved_as:
+                  type: string
+                  enum:
+                  - pending
+                  - done
+                  - not_executed
+    ReconciliationFinding:
+      name: k11.reconciliation.finding
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - tool
+              - finding
+              properties:
+                tool:
+                  type: string
+                finding:
+                  type: string
+                  enum:
+                  - action_without_receipt
+                  - receipt_without_action
+                  - content_mismatch
+                target_ref:
+                  type: string
+                receipt:
+                  $ref: "common.yaml#/$defs/Id"
+    ExecutionDone:
+      name: k11.execution.done
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - execution
+              - action
+              - tool
+              - state
+              properties:
+                execution:
+                  $ref: "common.yaml#/$defs/Id"
+                run:
+                  $ref: "common.yaml#/$defs/Id"
+                action:
+                  type: string
+                tool:
+                  type: string
+                state:
+                  type: string
+                  enum:
+                  - done
+                  - not_executed
+                  - failed
