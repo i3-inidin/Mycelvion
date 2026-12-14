@@ -1,0 +1,18 @@
+[
+  {"uid": {"type": "Mycelvion::Area", "id": "sales"}, "attrs": {}, "parents": []},
+  {"uid": {"type": "Mycelvion::Area", "id": "finance"}, "attrs": {}, "parents": []},
+  {"uid": {"type": "Mycelvion::Group", "id": "sales-team"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+  {"uid": {"type": "Mycelvion::Group", "id": "payment-approvers"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
+  {"uid": {"type": "Mycelvion::Person", "id": "p-anna"}, "attrs": {"areas": [{"__entity": {"type": "Mycelvion::Area", "id": "sales"}}], "state": "active"}, "parents": [{"type": "Mycelvion::Group", "id": "sales-team"}]},
+  {"uid": {"type": "Mycelvion::Person", "id": "p-ben"}, "attrs": {"areas": [{"__entity": {"type": "Mycelvion::Area", "id": "finance"}}], "state": "active"}, "parents": [{"type": "Mycelvion::Group", "id": "payment-approvers"}]},
+  {"uid": {"type": "Mycelvion::Person", "id": "p-carl"}, "attrs": {"areas": [{"__entity": {"type": "Mycelvion::Area", "id": "sales"}}], "state": "suspended"}, "parents": [{"type": "Mycelvion::Group", "id": "sales-team"}]},
+  {"uid": {"type": "Mycelvion::Agent", "id": "a-helper"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}, "state": "active", "autonomy_ceiling": "supervised", "risk_class": "limited"}, "parents": []},
+  {"uid": {"type": "Mycelvion::Purpose", "id": "answer-question"}, "attrs": {"data_classes": ["public", "internal", "confidential"], "paths": ["f"], "agents_allowed": true}, "parents": []},
+  {"uid": {"type": "Mycelvion::Purpose", "id": "payment-run"}, "attrs": {"data_classes": ["internal", "confidential"], "paths": ["h"], "agents_allowed": true}, "parents": []},
+  {"uid": {"type": "Mycelvion::Document", "id": "doc-offer"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}, "data_class": "confidential", "source": "sharepoint", "readers": [{"__entity": {"type": "Mycelvion::Group", "id": "sales-team"}}], "reader_persons": []}, "parents": []},
+  {"uid": {"type": "Mycelvion::Document", "id": "doc-hr"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}, "data_class": "restricted", "source": "sharepoint", "readers": [{"__entity": {"type": "Mycelvion::Group", "id": "sales-team"}}], "reader_persons": []}, "parents": []},
+  {"uid": {"type": "Mycelvion::PersonalStore", "id": "ps-anna"}, "attrs": {"owner": {"__entity": {"type": "Mycelvion::Person", "id": "p-anna"}}}, "parents": []},
+  {"uid": {"type": "Mycelvion::Model", "id": "m-eu"}, "attrs": {"data_classes": ["public", "internal", "confidential"], "location": "eu"}, "parents": []},
+  {"uid": {"type": "Mycelvion::Model", "id": "m-other"}, "attrs": {"data_classes": ["public"], "location": "other"}, "parents": []},
+  {"uid": {"type": "Mycelvion::Target", "id": "erp"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}, "data_class": "confidential", "kind": "erp-payment"}, "parents": []}
+]

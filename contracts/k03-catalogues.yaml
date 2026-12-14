@@ -1,0 +1,75 @@
+# K03 catalogues (contract k03.catalogues.v1): purposes and data classes.
+# K03 LLD, section 6. Defaults shipped with the product; an installation may add
+# entries and narrow existing ones, but not widen the defaults. Served by
+# GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
+contract: k03.catalogues.v1
+version: 0.1.0
+data_classes:
+  # Ordered from lowest to highest. A request's data class is the highest of its inputs.
+  - id: public
+    rank: 0
+    description: Published or meant for publication
+  - id: internal
+    rank: 1
+    description: For everyone in the installation's area
+  - id: confidential
+    rank: 2
+    description: For a defined group; default for documents without a label
+  - id: restricted
+    rank: 3
+    description: Need-to-know; e.g. HR, legal, board, health
+  - id: personal-special
+    rank: 4
+    description: Special categories of personal data (GDPR Art. 9 and 10); never to models outside the installation's own location
+label_mapping:
+  # Sensitivity labels of sources mapped to data classes (example Microsoft Purview)
+  microsoft-purview:
+    Public: public
+    General: internal
+    Confidential: confidential
+    Highly Confidential: restricted
+  default_without_label: confidential
+purposes:
+  - id: answer-question
+    description: Answer a person's question from knowledge (path F)
+    paths: [f]
+    data_classes: [public, internal, confidential, restricted]
+    agents_allowed: true
+    legal_basis: gdpr-6-1-f
+    retention_days: 0
+  - id: ingest
+    description: Take over content and rights from sources (path W)
+    paths: [w]
+    data_classes: [public, internal, confidential, restricted, personal-special]
+    agents_allowed: false
+    legal_basis: gdpr-6-1-f
+  - id: act-on-behalf
+    description: Prepare and execute actions delegated by a person (path H)
+    paths: [h]
+    data_classes: [public, internal, confidential]
+    agents_allowed: true
+    legal_basis: gdpr-6-1-b
+  - id: learn
+    description: Record and review experience (path L); never about people (I-12)
+    paths: [l]
+    data_classes: [public, internal, confidential]
+    agents_allowed: true
+    legal_basis: gdpr-6-1-f
+  - id: personal-memory
+    description: The person's own memory and preferences (I-13)
+    paths: [f, l]
+    data_classes: [public, internal, confidential, restricted]
+    agents_allowed: true
+    legal_basis: gdpr-6-1-b
+  - id: audit
+    description: Audit, access and erasure requests (K17)
+    paths: [f]
+    data_classes: [public, internal, confidential, restricted, personal-special]
+    agents_allowed: false
+    legal_basis: gdpr-6-1-c
+  - id: operations
+    description: Running the platform; no content
+    paths: [f, w, h, l]
+    data_classes: [public, internal]
+    agents_allowed: false
+    legal_basis: gdpr-6-1-f

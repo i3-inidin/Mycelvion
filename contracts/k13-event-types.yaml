@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.2.0
+version: 0.3.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -18,10 +18,41 @@ types:
     version: 1
     writers: [k03]
     fields:
-      decision: { type: code, values: [allowed, denied, referred] }
+      decision: { type: code, values: [allowed, denied] }
+      action: { type: code }
+      step: { type: number, note: "step of the fixed order that ended the decision (K03 LLD 3.1)" }
       rule: { type: ref }
+      rules: { type: ref_list }
+      policy_version: { type: short_text }
       reason: { type: code }
       resource: { type: ref }
+      delegation: { type: id }
+  k03.decision.batch:
+    version: 1
+    writers: [k03]
+    fields:
+      action: { type: code }
+      items: { type: number }
+      allowed: { type: number }
+      items_hash: { type: hash, note: "hash over resource ids and results in request order" }
+      policy_version: { type: short_text }
+      delegation: { type: id }
+  k03.policy-set:
+    version: 1
+    writers: [k03]
+    fields:
+      set: { type: short_text }
+      tier: { type: code, values: [baseline, default, area] }
+      version: { type: number }
+      change: { type: code, values: [proposed, approved, shadow, active, rollback, rejected] }
+      policy_hash: { type: hash }
+      policy_version: { type: short_text }
+  k03.catalogue:
+    version: 1
+    writers: [k03]
+    fields:
+      catalogue: { type: code, values: [purposes, data_classes, label_mapping] }
+      catalogue_hash: { type: hash }
   f.retrieval.evidence:
     version: 1
     writers: [k09]
@@ -123,7 +154,7 @@ types:
     writers: [k02]
     fields:
       delegation: { type: id }
-      change: { type: code, values: [created, approved, confirmed, revoked, expired] }
+      change: { type: code, values: [created, confirmed, revoked, expired] }
       agent: { type: short_text }
       scope_hash: { type: hash }
       mode: { type: code, values: [interactive, standing] }

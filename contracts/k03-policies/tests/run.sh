@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Runs the K03 policy test cases with the Cedar CLI (cedar-policy-cli 4.x).
+# Usage: contracts/k03-policies/tests/run.sh   Licence: AGPL-3.0-only
+set -euo pipefail
+dir=$(cd "$(dirname "$0")" && pwd)
+schema="$dir/../../k03-policy.cedarschema"
+policies=$(mktemp); ctx=$(mktemp); trap 'rm -f "$policies" "$ctx"' EXIT
+cat "$dir"/../*.cedar > "$policies"
+cedar validate --schema "$schema" --schema-format cedar --policies "$policies" >/dev/null
+fail=0
+while IFS=$'\t' read -r expected name principal action resource context; do
+  [[ "$expected" == \#* || -z "$expected" ]] && continue
+  printf '%s' "$context" > "$ctx"
+  out=$(cedar authorize --schema "$schema" --schema-format cedar --policies "$policies" \
+        --entities "$dir/entities.json" --principal "Mycelvion::$principal" \
+        --action "Mycelvion::Action::\"$action\"" --resource "Mycelvion::$resource" \
+        --context "$ctx" </dev/null 2>&1 | grep -m1 -E "^(ALLOW|DENY)" || true)
+  if [[ "$out" == "$expected" ]]; then echo "ok    $name"; else echo "FAIL  $name (got $out)"; fail=1; fi
+done < "$dir/cases.tsv"
+exit $fail

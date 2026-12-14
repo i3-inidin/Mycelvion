@@ -1,0 +1,75 @@
+asyncapi: 3.1.0
+info:
+  title: "K03 events"
+  version: 0.1.0
+  description: >
+    K03 events (K03 LLD, sections 5 and 6), as CloudEvents 1.0. Crossings and K01 use
+    them to drop cached decisions and to reload catalogues. Individual decisions are
+    not published as events; they are in the evidence chain.
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k03.events.v1
+  x-mycelvion-consumers: [k01, k05, k09, k10, k11, k15, k17, k19]
+defaultContentType: application/cloudevents+json
+channels:
+  policies:
+    address: mycelvion.k03.policies
+    messages:
+      changed: { $ref: "#/components/messages/PolicySetChanged" }
+  catalogues:
+    address: mycelvion.k03.catalogues
+    messages:
+      changed: { $ref: "#/components/messages/CatalogueChanged" }
+operations:
+  publishPolicies:
+    action: send
+    channel: { $ref: "#/channels/policies" }
+  publishCatalogues:
+    action: send
+    channel: { $ref: "#/channels/catalogues" }
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required: [specversion, id, source, type, time, data]
+      properties:
+        specversion: { const: "1.0" }
+        id: { $ref: "common.yaml#/$defs/Id" }
+        source: { type: string }
+        type: { type: string, pattern: "^k03\\." }
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+        data: { type: object }
+  messages:
+    PolicySetChanged:
+      name: k03.policy-set.changed
+      description: A policy set version was proposed, approved, put into shadow mode, activated or rolled back
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [set, version, state, policy_version, evidence]
+                properties:
+                  set: { type: string }
+                  tier: { type: string, enum: [baseline, default, area] }
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  version: { type: integer }
+                  state: { type: string, enum: [proposed, approved, shadow, active, superseded, rejected] }
+                  policy_version:
+                    description: Combined policy version now in effect
+                    type: string
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    CatalogueChanged:
+      name: k03.catalogue.changed
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [catalogue, etag, evidence]
+                properties:
+                  catalogue: { type: string, enum: [purposes, data_classes, label_mapping] }
+                  etag: { type: string }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }

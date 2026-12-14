@@ -63,6 +63,8 @@ Every key has a fixed purpose. A purpose belongs to exactly one component.
 | Purpose | Holder | Operation | Algorithm | Rotation | Keep verification key |
 |---|---|---|---|---|---|
 | `k02.access-token` | K02 | sign | ES256 (alternative EdDSA) | 30 days | Maximum token lifetime + 1 day |
+| `k02.upstream` | ring per person (K02 LLD 5.6) | wrap, unwrap, **user-bound** | AES-256-GCM | 365 days | Until destruction |
+| `k03.policy` | K03 (policy administration) | sign | Ed25519 | 365 days | Permanently |
 | `k19.action-token` | K19 | sign | ES256 | 30 days | Permanently (receipts stay verifiable) |
 | `k11.receipt` | K11 | sign | ES256 | 30 days | Permanently |
 | `k11.rule-document` | K11 (rule administration) | sign | Ed25519 | 365 days | Permanently |

@@ -232,7 +232,7 @@ A holder exchanges its token for one with another audience or narrower scope: `s
 
 ### 5.5 Delegation lifecycle
 
-- **Create:** only a person, authenticated directly (not via an agent token), through K01 or the API. Scope ⊆ agent's allowed scopes; autonomy ≤ ceiling; reason mandatory. `standing` delegations above `supervised` need a second person (four-eyes) if the area's policy says so (K03 rule, checked through `k03.decision.v1`).
+- **Create:** only the person who delegates, for themselves and to the agent that acts for them, authenticated directly (not via an agent token), through K01 or the API. Scope ⊆ agent's allowed scopes; autonomy ≤ ceiling; reason mandatory. The person's own confirmation is sufficient; no second person is involved. Other kinds of delegation (on behalf of someone else, by an administrator, agent to agent) do not exist.
 - **Review:** at `review_due` the delegator is asked through K01 to confirm; without confirmation the delegation stops working (no silent extension).
 - **Revoke:** by the delegator, the responsible person, an admin of the area, K17 (erasure) or automatically when the delegator is deprovisioned. Revocation is immediate for new exchanges; existing tokens run out within 2 min, or at once via the revocation list (6.4).
 
@@ -338,7 +338,7 @@ Per installation (GitOps, ADR-0017): IDM connections, group → area mapping, au
 |---|---|---|
 | L02-1 | O-03 linkage of person identities across areas | One pseudonym per person, areas as attribute; revisit if a customer needs unlinkable personas |
 | L02-2 | Keycloak facts (standard token exchange since 26.2, DPoP since 26.4, native SCIM) | Check against current Keycloak docs before the bundled-IDM package is built |
-| L02-3 | Four-eyes rule for standing delegations above `supervised` | Default on for `unattended`, off for `supervised`; decided per area in K03 |
+| L02-3 | ~~Four-eyes rule for standing delegations~~ | Decided 14 Dec 2026: no second person; only the delegating person confirms for themselves and their agent |
 | L02-4 | SCIM library or own layer | Evaluate `elimity-com/scim` against the compliance suite; fall back to own layer |
 | L02-5 | Upstream tokens for IDMs other than Entra ID | Stage 1: Entra ID only; Google via domain-wide service account in K09, reviewed separately |
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |
