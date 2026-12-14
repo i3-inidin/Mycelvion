@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 14 Dec 2026, draft 0.2 |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence type `k07.run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -81,6 +81,30 @@ Limits: at most 50 steps, no loops except `retry` per step (max 5), run duration
 - A run belongs to exactly one person: the starter in K01, or the owner of the trigger. Trigger-started runs need that person's standing delegation for the workflow's agents and action types; each run gets a task grant per step (≤ 1 h).
 - Action steps use token exchange with K07 as intermediary (outer `act`, K02 5.4); K03 sees the run's person as principal.
 - A `task` for another person is that person's own decision in their own session; it is not a delegation. If it approves a K11 action, it is a K11 approval (`approve` in K03).
+- Every start path (K01 start, "run now", K06 trigger, inbound hook) passes the same checks: definition admitted (K04), no K14 halt in scope, valid delegation. Each `action` step is checked again by K03 and K11 when it runs, not only when the run started.
+
+### 3.1 Decision tasks (ADR-0019)
+
+A `task` step may contain a `decision` block ([`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml)):
+
+```yaml
+  - id: approve-payment
+    kind: task
+    assignee: { group: accounts-payable }
+    form: { $ref: "#/schemas/review" }
+    outcomes: [approve, reject]
+    timeout: P2D
+    decision:
+      binds_to: [definition, inputs, outputs, preview]
+      four_eyes: true
+      reason_required: true
+```
+
+- **Binding:** when the task is created, K07 computes a hash over the parts named in `binds_to`. `outputs` covers the outputs of earlier steps that the task shows. `preview` covers the K11 action preview with its parameters already evaluated. The hash is stored with the task and shown in K01; completion is refused with `k07.conflict.binding_changed` if the hash no longer matches. A step after the task uses the bound values, never values evaluated again later.
+- **Frozen selection:** if the next action works on a set of objects (e.g. a query), the set is resolved into ids before the task is created and is part of the preview. Objects that appear later are not covered.
+- **Four eyes:** with `four_eyes: true`, the run's person and every person who completed an earlier decision task of the same run cannot complete the task (`k07.forbidden.four_eyes`).
+- **Reason:** with `reason_required: true`, completion needs a `reason` (≤ 2,000 characters). K07 stores the reason with the task; `k07.run` records its hash and the binding hash.
+- **Expiry:** an undecided task ends at `timeout` as `timed_out`; the run takes the `else` path or ends. It never counts as approved.
 
 ---
 
@@ -116,12 +140,14 @@ Connecting an app means admitting its entry and configuring connectors and the t
 | `k07.forbidden.delegation` | No standing delegation for a trigger-started run |
 | `k07.invalid.hook_signature` | Inbound hook not verified |
 | `k07.conflict.task_done` | Task already completed |
+| `k07.conflict.binding_changed` | Bound content changed since the task was created |
+| `k07.forbidden.four_eyes` | The caller may not decide this task (run's person or earlier decider) |
 
 ---
 
 ## 7. Operations and tests
 
-Temporal service (frontend, history, matching) and workers with 2 instances each; PostgreSQL. Tests: replay determinism of the interpreter, each step kind, approval timeout, delegation revoked mid-run (stops at next step), taint propagation, hook verification and de-duplication, K14 halt cancels runs in scope.
+Temporal service (frontend, history, matching) and workers with 2 instances each; PostgreSQL. Tests: replay determinism of the interpreter, each step kind, decision binding (change voids, later steps use bound values), four eyes, reason required, expiry never approves, "run now" passes all checks, approval timeout, delegation revoked mid-run (stops at next step), taint propagation, hook verification and de-duplication, K14 halt cancels runs in scope.
 
 ---
 

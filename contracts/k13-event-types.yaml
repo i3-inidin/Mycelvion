@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.12.0
+version: 0.13.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -385,7 +385,8 @@ types:
       agent: { type: short_text }
       version: { type: short_text }
       mode: { type: code, values: [interactive, trigger, workflow, test] }
-      change: { type: code, values: [started, blocked, ended] }
+      change: { type: code, values: [started, blocked, answered, ended] }
+      answer_hash: { type: hash, note: "for change answered: written before the answer is released (K06 LLD 2)" }
       flags: { type: short_text }
       refused: { type: code, values: [untrusted_input, sensitive_data, external_effect] }
       end_reason: { type: code, values: [done, failed, stopped, killed, limit, timeout, revoked] }
@@ -397,7 +398,9 @@ types:
       trigger: { type: id }
       agent: { type: short_text }
       kind: { type: code, values: [schedule, event, manual] }
-      change: { type: code, values: [created, paused, resumed, deleted, expired] }
+      change: { type: code, values: [created, paused, resumed, deleted, expired, missed, skipped] }
+      scheduled_for: { type: timestamp, note: "for missed and skipped: the scheduled time (K06 LLD 5.1)" }
+      reason: { type: code }
       delegation: { type: id }
   k07.run:
     version: 1
@@ -409,6 +412,8 @@ types:
       change: { type: code, values: [started, step_done, task_created, task_completed, ended] }
       step: { type: short_text }
       outcome: { type: short_text }
+      binding_hash: { type: hash, note: "for decision tasks: hash of the bound content (K07 LLD 3.1)" }
+      reason_hash: { type: hash }
       state: { type: code, values: [running, waiting, completed, failed, cancelled] }
   k08.test-run:
     version: 1

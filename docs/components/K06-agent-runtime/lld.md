@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 14 Dec 2026, draft 0.2 |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -28,10 +28,23 @@ flowchart LR
 
 | Block | Task | Technology |
 |---|---|---|
-| Controller | Session lifecycle, triggers, limits, kill | Go, PostgreSQL, Kubernetes API |
+| Controller | Session lifecycle, triggers, limits, kill | Go, PostgreSQL, Kubernetes API; sandboxes through `kubernetes-sigs/agent-sandbox` (section 1.1) |
 | Sandbox | Runs the agent loop for one session; holds the runtime key and DPoP key in memory | Go binary in a distroless image, `runsc` RuntimeClass, no service account token, read-only root, seccomp default, non-root |
 | Session proxy | The sandbox's only network path; mTLS to crossings with its SPIFFE ID; tracks flags; enforces step, token and time limits | Go, one per node (DaemonSet), state per session in memory and PostgreSQL |
 | Trigger service | Schedules, event subscriptions, de-duplication | Go, part of the controller |
+
+### 1.1 Sandbox lifecycle (ADR-0019)
+
+The controller does not create pods itself. It uses the resources of `kubernetes-sigs/agent-sandbox` (Apache-2.0):
+
+| Resource | Use in K06 |
+|---|---|
+| `SandboxTemplate` | One per sandbox class (`session`, `extraction`, `test`): image digest, `runsc` RuntimeClass (or Kata per site), hardening of section 1, resource limits, network policy that allows only the session proxy |
+| `SandboxWarmPool` | Pre-started sandboxes per class and node pool; size per site, default 5 for `session`, 0 for `test` |
+| `SandboxClaim` | One per session; binds a warm sandbox to the session id, or starts a new one when the pool is empty |
+| `Sandbox` | Deleted at session end; never returned to the pool |
+
+A warm sandbox has no runtime key, no DPoP key, no token and no session data. It receives the session id only when claimed, and generates its keys after that. The controller stores its own session state in PostgreSQL; agent-sandbox state is never the source of truth. If agent-sandbox is unavailable, no session starts and the API answers 503.
 
 ---
 
@@ -39,10 +52,11 @@ flowchart LR
 
 1. **Request:** from K01 (interactive), K07 (workflow step) or a trigger. Contains agent, purpose, input, mode.
 2. **Checks:** K14 not halted for agent, area or tool; K04 admitted (limits, rule of two profile); delegation valid (K02); K16 reservation for the session's expected cost.
-3. **Sandbox:** controller creates the pod; the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and, for triggers, obtains a task grant (≤ 1 h).
+3. **Sandbox:** controller claims a sandbox (section 1.1); the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and, for triggers, obtains a task grant (≤ 1 h).
 4. **Loop:** the agent loop alternates model calls and tool calls until the agent answers, asks the person, or hits a limit. Every call goes through the proxy; tokens come from K02 token exchange with the runtime key (≤ 2 min).
 5. **Actions:** declared to K11 (H1); the session waits for decision and approval; in interactive mode the person approves in K01.
-6. **End:** answer delivered; run record to K12 (L1); K16 commit; runtime stopped in K02; sandbox deleted; `k06.session` evidence and `k06.session.ended`.
+6. **Seal:** before the answer is released, the controller writes its hash to K13 (`k06.session`, change `answered`, field `answer_hash`). If the write fails, the answer is withheld, the session ends with `failed` and the person sees an error, never an unsealed answer.
+7. **End:** answer delivered; run record to K12 (L1); K16 commit; runtime stopped in K02; sandbox deleted; `k06.session` evidence and `k06.session.ended`.
 
 | State | Meaning |
 |---|---|
@@ -105,7 +119,24 @@ An agent definition may contain an extraction step: a sub-session with its own s
 |---|---|---|
 | `schedule` | Cron expression with time zone | At most every 5 min |
 | `event` | CloudEvents type and filter from K07, K09 (new or changed object in a space), K11 (action executed) | De-duplicated by event id; rate limit per trigger (default 60/h) |
-| `manual` | Person presses start in K01 | Same as interactive, but runs in background |
+| `manual` | Person presses start in K01, or "run now" on a schedule or event trigger | Same checks as every other start: K14, K04, delegation, K16; runs in background |
+
+### 5.1 Schedule semantics (ADR-0019)
+
+| Field | Values | Default |
+|---|---|---|
+| `time_zone` | IANA zone, required | none |
+| `cron` | Five fields, weekday 0 = Sunday as in standard cron | none |
+| `dst_gap` | Local time that does not exist: `next_valid` or `skip` | `next_valid` |
+| `dst_overlap` | Local time that exists twice: `first` or `both` | `first` |
+| `catch_up` | Missed times after a pause or outage: `skip` or `latest_one` | `skip` |
+| `max_lateness` | ISO 8601 duration; a run that cannot start within it is recorded as `missed` | `PT1H` |
+
+- Each scheduled time fires at most once. The fire record is unique on (trigger, scheduled time), and the session's idempotency key is derived from it.
+- Occurrences are computed only a short time ahead (default 10 min). A change to the trigger takes effect from the next occurrence that is not yet fired.
+- Checks run when the trigger is created and again at each fire: delegation, admission, K14 and K16. A failed check pauses or skips that fire with a reason; it never fires without the check.
+- An error in one trigger is recorded on that trigger and never stops the evaluation of other triggers.
+- Resume after a pause never replays missed times, unless `catch_up` is `latest_one`.
 
 A trigger names agent, purpose, input template, delegation, and expiry (≤ delegation expiry). It pauses when the delegation is revoked or past review, when the admission is not `admitted`, or when K14 halts the agent.
 
@@ -145,7 +176,7 @@ Step content is not stored by K06; content lives in the run record (K12, pseudon
 
 ## 9. Operations and tests
 
-Controller with 2 instances (leader election for triggers), proxy as DaemonSet, sandboxes on a dedicated node pool with `runsc`. Tests: each flag and each combination; filter downgrade for K09; header spoofing from a sandbox (refused, no direct egress); K03 baseline cases; kill within 5 s; trigger pause on revocation; structured extraction schema checks; sandbox hardening checks (no service account token, no host paths, egress only to proxy).
+Controller with 2 instances (leader election for triggers), proxy as DaemonSet, sandboxes on a dedicated node pool with `runsc`. Tests: each flag and each combination; warm sandboxes hold no keys before a claim; answer withheld when the seal write fails; schedule semantics (daylight saving gap and overlap, catch-up, lateness, one fire per time under concurrent controllers, manual start passes all checks, one failing trigger does not stop others); filter downgrade for K09; header spoofing from a sandbox (refused, no direct egress); K03 baseline cases; kill within 5 s; trigger pause on revocation; structured extraction schema checks; sandbox hardening checks (no service account token, no host paths, egress only to proxy).
 
 ---
 
@@ -153,5 +184,7 @@ Controller with 2 instances (leader election for triggers), proxy as DaemonSet, 
 
 | No. | Point | Proposal |
 |---|---|---|
-| L06-1 | Code execution as a tool (e.g. data analysis) | Stage 3, in a separate sandbox without network, counted as its own flag source |
+| L06-1 | Code execution as a tool (e.g. data analysis) | Stage 3, in its own sandbox class without network, keys or tokens; gVisor by default, Kata or a microVM where a site requires hardware isolation; counted as its own flag source |
 | L06-2 | Agent-to-agent calls (A2A) | Stage 3; an agent may call another only as a tool, with its own session and the same person's delegation |
+| L06-3 | Sessions waiting for a person hold a sandbox for up to 24 h | Stage 3: checkpoint the gVisor sandbox to encrypted storage (K18 key) and restore it on answer, as shown by Agent Substrate (CNCF Sandbox); until then the waiting limit applies |
+| L06-4 | Flags are per session, so one untrusted passage marks everything after it | Stage 3: evaluate provenance per value, as in CaMeL; structured extraction (4.1) is the stage 2 form of this |

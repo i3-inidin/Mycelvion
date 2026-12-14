@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 14 Dec 2026, draft 0.2 |
 | **Build stage** | 2 |
-| **Sources** | [HLD 0.3](../../01-high-level-design.md) K06, I-07, I-16; [ADR-0004](../../decisions/ADR-0004.md); [K02 LLD](../K02-identity/lld.md) 5.3 and 5.5, [K03 LLD](../K03-access-decision/lld.md), [K04 LLD](../K04-registry-marketplace/lld.md), [K11 LLD](../K11-action-gateway/lld.md), [K14 LLD](../K14-kill-switch/lld.md) |
+| **Sources** | [HLD 0.3](../../01-high-level-design.md) K06, I-07, I-16; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0019](../../decisions/ADR-0019.md); [K02 LLD](../K02-identity/lld.md) 5.3 and 5.5, [K03 LLD](../K03-access-decision/lld.md), [K04 LLD](../K04-registry-marketplace/lld.md), [K11 LLD](../K11-action-gateway/lld.md), [K14 LLD](../K14-kill-switch/lld.md) |
 | **LLD** | [lld.md](lld.md) |
 
 ## 1. Purpose
@@ -44,19 +44,21 @@ K06 runs agent sessions. Every session runs **isolated**, on behalf of exactly o
 
 | No. | Decision | Rationale |
 |---|---|---|
-| K06-D1 | **Go** controller and session proxy; sandboxes as Kubernetes pods with **gVisor** (`runsc` RuntimeClass); Kata Containers as an alternative per site | Strong isolation without a VM fleet; works on customer Kubernetes |
+| K06-D1 | **Go** controller and session proxy; sandboxes with **gVisor** (`runsc` RuntimeClass), managed through **`kubernetes-sigs/agent-sandbox`** (templates, warm pools, claims); Kata Containers as an alternative per site | Strong isolation without a VM fleet; works on customer Kubernetes; no escape-class CVE for gVisor in 24 months; warm pools shorten session start (ADR-0019) |
 | K06-D2 | **One sandbox per session**, destroyed at the end; no shared file system, no state outside K12 | Isolation, no cross-session leaks |
 | K06-D3 | **Session proxy is the only egress**; it tracks the three flags monotonically and refuses a call that would add the third | I-07 cannot rely on the model's good behaviour |
 | K06-D4 | **Flags travel to K03** in the context (`session`), with baseline forbid rules; crossings accept the header only from the proxy's SPIFFE ID | Defence in depth: proxy and K03 both enforce |
 | K06-D5 | **Agents are configuration**, run by one agent loop in the platform | No arbitrary code; reviewable in K04 and K08 |
 | K06-D6 | **Triggers only with a standing delegation** of the person the agent acts for, narrowed to one task grant per run (≤ 1 h) | ADR-0004; the user confirms only for themselves |
 | K06-D7 | **Structured extraction** as an allowed way out of the rule of two: a sub-session reads untrusted content and returns only schema-limited values (enums, numbers, ids, dates); free text stays untrusted | Lets an agent act on external input without carrying injected text |
+| K06-D8 | **Answer seal:** the hash of every answer is written to K13 before the answer is released; if the write fails, the answer is not released | Every answer a person saw can be proven later |
+| K06-D9 | **Schedules state their time semantics** (time zone, daylight saving, catch-up, lateness) and fire at most once per scheduled time; every start path, including manual start, passes the same checks | No silent shifts, double runs or bypass of checks (ADR-0019) |
 
 ## 6. Risks
 
 | Risk | Countermeasure |
 |---|---|
 | Prompt injection through documents or mail | Rule of two, structured extraction, K11 rulebook and K20 guardians at the action |
-| Sandbox escape | gVisor, no privileges, read-only root, seccomp, no service account token, network only to the proxy |
+| Sandbox escape | gVisor, no privileges, read-only root, seccomp, no service account token, network only to the proxy; warm sandboxes hold no keys or data before they are claimed |
 | Runaway agent | Step and time limits, K16 reservations, K14 halts within 5 s, K21 anomalies |
 | Trigger floods | Rate limits per trigger and agent, de-duplication by event id |

@@ -100,6 +100,18 @@ $defs:
                 run_person: { const: true }
             form: { $ref: "#/$defs/Ref" }
             outcomes: { type: array, items: { type: string }, default: [done] }
+            decision:
+              type: object
+              description: Decision task rules (K07 LLD 3.1)
+              additionalProperties: false
+              properties:
+                binds_to:
+                  type: array
+                  uniqueItems: true
+                  items: { enum: [definition, inputs, outputs, preview] }
+                  description: Parts hashed at task creation; any change voids the decision
+                four_eyes: { type: boolean, default: false, description: Run's person and earlier deciders may not decide }
+                reason_required: { type: boolean, default: false }
       - if: { properties: { kind: { const: condition } } }
         then:
           required: [when, then, else]

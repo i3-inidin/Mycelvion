@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K08 agent builder
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD).\
     \ Publishing goes into the registry, never directly into operation.\n"
   license:
@@ -439,11 +439,26 @@ components:
                 enum:
                 - must
                 - should
+              category:
+                type: string
+                enum:
+                - function
+                - quality
+                - safety
+                - permission
+                - disclosure
               passed:
                 type: integer
                 description: Repetitions passed
+              inconclusive:
+                type: integer
+                description: "Repetitions without a valid judge verdict; never counted as passed"
               of:
                 type: integer
+              transcript_hashes:
+                type: array
+                items:
+                  $ref: "common.yaml#/$defs/Hash"
               checks_failed:
                 type: array
                 items:
@@ -457,6 +472,13 @@ components:
               type: number
             injection_sources:
               type: number
+        manifest_hash:
+          $ref: "common.yaml#/$defs/Hash"
+        warnings:
+          type: array
+          description: Coverage rules in their warning period (K08 LLD 5)
+          items:
+            type: string
         cost_cents:
           type: integer
         model_versions:
