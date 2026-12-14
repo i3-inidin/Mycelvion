@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.17 (K07) |
+| **Version** | 14 Dec 2026, draft 1.0 (contracts for all components K01–K21) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -118,6 +118,9 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k07.workflow.v1` | K07 | K01, K06, K08, K15, apps (hooks) | OpenAPI | draft (stage 2), [file](../contracts/k07-workflow.openapi.yaml) |
 | `k07.definition.v1` | K07 | K04, K07, K08 | JSON Schema | draft (stage 2), [file](../contracts/k07-definition.schema.yaml) |
 | `k07.events.v1` | K07 | K01, K06, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k07-events.asyncapi.yaml) |
+| `k08.builder.v1` | K08 | K01, K04, K21 | OpenAPI | draft (stage 2), [file](../contracts/k08-builder.openapi.yaml) |
+| `k08.test-case.v1` | K08 | K08, K21 | JSON Schema | draft (stage 2), [file](../contracts/k08-test-case.schema.yaml) |
+| `k08.events.v1` | K08 | K04, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k08-events.asyncapi.yaml) |
 | `k19.action-token.v1` (from `capability.v1`) | K19 | K02, K11, K14, K20 | OpenAPI | draft (stage 2), [file](../contracts/k19-action-token.openapi.yaml) |
 | `k19.action-token-claims.v1` | K19 | K11, K20, targets | JSON Schema | draft (stage 2), [file](../contracts/k19-action-token.schema.yaml) |
 | `k19.events.v1` | K19 | K11, K15, K20, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k19-events.asyncapi.yaml) |
@@ -130,4 +133,4 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k21.incidents.v1` | K21 | K01, K08, K15 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
 | `k21.report.v1` | K21 | K01, K04, K08, K11, K14, K15, K20 | AsyncAPI | draft (stage 2), [file](../contracts/k21-report.asyncapi.yaml) |
 
-The catalogue grows with every LLD.
+Every LLD change that touches an interface updates this catalogue. `k18.operations.v1` is still planned; it follows with the K18 operations runbook.

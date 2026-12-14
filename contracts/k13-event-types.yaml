@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.11.0
+version: 0.12.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -384,7 +384,7 @@ types:
       session: { type: id }
       agent: { type: short_text }
       version: { type: short_text }
-      mode: { type: code, values: [interactive, trigger, workflow] }
+      mode: { type: code, values: [interactive, trigger, workflow, test] }
       change: { type: code, values: [started, blocked, ended] }
       flags: { type: short_text }
       refused: { type: code, values: [untrusted_input, sensitive_data, external_effect] }
@@ -410,6 +410,16 @@ types:
       step: { type: short_text }
       outcome: { type: short_text }
       state: { type: code, values: [running, waiting, completed, failed, cancelled] }
+  k08.test-run:
+    version: 1
+    writers: [k08]
+    fields:
+      test_run: { type: id }
+      subject: { type: short_text }
+      reason: { type: code, values: [author, publish, revalidation] }
+      result: { type: code, values: [passed, failed] }
+      report_hash: { type: hash }
+      incident: { type: id }
   k13.timestamp:
     version: 1
     writers: [k13]

@@ -287,6 +287,56 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+  /v1/rulebook/evaluate:
+    post:
+      tags:
+      - Rulebook
+      operationId: evaluateDeclaration
+      summary: "Dry run for K08 test runs and shadow rules; no state, no token, no execution"
+      description: "Runs schema check, detectors and the rulebook (and optionally a proposed rule document\
+        \ version) on a declaration. Only for callers with the K08 or K11 administration SPIFFE ID. Writes\
+        \ no evidence; K08 evidences the test run as a whole.\n"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - declaration
+              properties:
+                declaration:
+                  $ref: "#/components/schemas/Declaration"
+                rule_document_version:
+                  type: integer
+                  description: Evaluate against this version instead of the active one
+      responses:
+        "200":
+          description: Result as it would be
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                properties:
+                  result:
+                    type: string
+                    enum:
+                    - allow
+                    - deny
+                    - refer
+                  rules:
+                    type: array
+                    items:
+                      type: string
+                  facts:
+                    type: object
+        "400":
+          $ref: "#/components/responses/Invalid"
 components:
   securitySchemes:
     accessToken:

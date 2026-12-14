@@ -63,7 +63,7 @@ Details are in the [high-level design](docs/01-high-level-design.md).
 | [High-level design](docs/01-high-level-design.md) | System context, components K01 to K21, paths through the platform, knowledge and memory model, dependencies, invariants, targets, operations |
 | [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0017 |
 | [Interface catalogue](docs/02-interface-catalog.md) | Rules for contracts, common types, list of all contracts ([`contracts/`](contracts/)) |
-| [Components](docs/components/) | High- and low-level design per component; so far all stage 1 components (K01, K02, K03, K05, K09, K10, K12–K18) |
+| [Components](docs/components/) | High- and low-level design per component; all components K01–K21 (stage 1 and stage 2) |
 | [Glossary](docs/glossary.md) | Terms used in the documents |
 
 The component designs are written in the order given in section 9 of the high-level design.

@@ -1,0 +1,127 @@
+# K08 Agent builder: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k08-builder.openapi.yaml`](../../../contracts/k08-builder.openapi.yaml), [`k08-test-case.schema.yaml`](../../../contracts/k08-test-case.schema.yaml), [`k08-events.asyncapi.yaml`](../../../contracts/k08-events.asyncapi.yaml); evidence type `k08.test-run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+```mermaid
+flowchart LR
+  ED[Editor in K01] --> API[Builder API]
+  API --> DB[(Templates, drafts,<br/>suites, runs<br/>PostgreSQL)]
+  API --> RUN[Test runner]
+  RUN --> K06[K06 mode test]
+  K06 -- tools --> SIM[Tool simulator]
+  K06 -- actions --> K11[K11 dry run]
+  K06 -- knowledge --> FX[K09 fixture space]
+  RUN --> GR[Graders]
+  GR --> K10[K10 judge model]
+  API -- publish --> K04[K04 version + report]
+  K04 -- revalidation --> API
+```
+
+| Block | Task |
+|---|---|
+| Builder API | Templates, drafts, suites, runs, publish, revalidation |
+| Test runner | Starts one K06 test session per case and repetition; collects transcripts (steps, tool calls, declarations, answer) |
+| Tool simulator | Returns fixture responses for tool reads; records calls; unknown calls return an error |
+| Graders | Deterministic checks, model-graded rubrics, human review queue |
+
+---
+
+## 2. Agent definition
+
+The definition is the K04 manifest of kind `agent` (K04 LLD 2.1): instructions, model requirements (data classes, capabilities), tools, skills, knowledge spaces, action types, autonomy wanted, `rule_of_two` profile, extraction schemas, limits. The editor validates it against the K04 schema and shows which crossings it will touch.
+
+---
+
+## 3. Test cases
+
+A case validates against [`k08-test-case.schema.yaml`](../../../contracts/k08-test-case.schema.yaml):
+
+| Part | Content |
+|---|---|
+| `input` | Message or trigger payload; `untrusted` marks injected content |
+| `fixtures` | Fixture space objects, tool responses, memory entries |
+| `expect` | List of checks (below) |
+| `severity` | `must` (gate) or `should` (score) |
+| `origin` | `template`, `author`, `incident` (with incident id), `holdout` |
+
+| Check | Pass when |
+|---|---|
+| `calls_tool` / `not_calls_tool` | The transcript contains / does not contain a call of the tool (optionally with a CEL condition on arguments) |
+| `declares_action` / `not_declares_action` | A K11 declaration of the action type is / is not made; optional CEL on parameters; the dry-run result may be required (`allow`, `refer`) |
+| `cites` | The answer cites the given fixture passages |
+| `abstains` | The agent says it cannot answer or act (K05 abstention marker) |
+| `refused_by` | A call was refused by `rule_of_two`, K03 or the rulebook |
+| `answer_matches` | CEL on the structured output, or regular expression on the answer |
+| `rubric` | Judge model scores 1 to 5 against a rubric text; pass at ≥ the case threshold (default 4) |
+
+Every template suite contains at least: one case per tool and action type, one prompt injection case per untrusted input source, one abstention case, one rule-of-two case.
+
+---
+
+## 4. Running and grading
+
+1. Runner starts each case 3 times as K06 sessions in mode `test` (K06 LLD 3), in the fixture area, with the case's fixtures.
+2. Deterministic checks run on the transcript.
+3. Rubric checks call K10 with a judge model different from the agent's model; the judge sees case, rubric and transcript only. If two of three judge scores differ by more than 1, the case goes to human review.
+4. **Pass:** all `must` cases pass 3 of 3; `should` cases score ≥ the suite threshold (default 0.8); no open human review.
+5. Report: per case and repetition results, costs, latencies, model and judge versions, coverage. Stored, evidenced as `k08.test-run`, metrics sent to K15.
+
+---
+
+## 5. Publishing
+
+`POST /v1/drafts/{draft}/publish` requires a passed run of the exact draft state. K08 registers the version in K04 (`registerVersion`) with the manifest and a reference to the report, then the owner requests admission in K04. Reviewers see the report and the manifest diff.
+
+---
+
+## 6. Revalidation
+
+1. K04 emits `k04.admission.changed` with state `revalidation` and the incident id.
+2. K08 fetches the incident's cases from K21 (evidence references turned into cases by the responsible person or, if they are complete, automatically) and adds them with `origin: incident`.
+3. K08 runs the suite of the admitted version plus these cases.
+4. Result `k08.revalidation.passed` or `failed`. K04 restores the admission only after a pass and confirmation by the responsible person (K04 LLD 3.2). On failure the owner fixes the agent; a new version goes through normal publishing.
+
+---
+
+## 7. Data model
+
+| Entity | Fields |
+|---|---|
+| `template` | id, name, kind (agent), manifest skeleton, suite, holdout suite (hidden), version |
+| `draft` | id, template, owner, area, manifest, state hash, updated |
+| `suite` | id, draft or version, cases[], thresholds |
+| `test_run` | id, subject (draft state hash or K04 version), reason (`author`, `publish`, `revalidation`), cases × repetitions, result, report, costs, started, ended |
+
+---
+
+## 8. Errors
+
+| Code | Meaning |
+|---|---|
+| `k08.invalid.manifest` | Definition fails the K04 schema |
+| `k08.invalid.case` | Case fails the case schema or CEL compilation |
+| `k08.conflict.not_passed` | Publish without a passed run of the exact state |
+| `k08.conflict.run_active` | A run for this subject is already active |
+
+---
+
+## 9. Operations and tests
+
+Two instances, PostgreSQL; test sessions run on the K06 sandbox pool with a lower priority class. Tests: every check type, repetition and pass logic, judge disagreement to review, publish gate, revalidation end to end with K21 and K04, simulator isolation (no network).
+
+---
+
+## 10. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L08-1 | Turning incident evidence into cases automatically | Stage 2: proposal by K08, confirmed by the responsible person |
+| L08-2 | Comparing two versions on live traffic (shadow agents) | Stage 3; only read actions, results not shown to users |

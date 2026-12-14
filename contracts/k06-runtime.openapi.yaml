@@ -52,12 +52,18 @@ paths:
                   enum:
                   - interactive
                   - workflow
+                  - test
+                  description: test only from K08
                 delegation:
                   $ref: "common.yaml#/$defs/Id"
                 workflow_step:
                   type: string
                   description: K07 step reference
                   for mode workflow: null
+                test_run:
+                  $ref: "common.yaml#/$defs/Id"
+                  description: K08 test run
+                  for mode test: null
                 inherited_flags:
                   $ref: "#/components/schemas/Flags"
                   description: "Mode workflow only, set by K07: flags of the outputs passed in (K07 LLD\
@@ -389,6 +395,7 @@ components:
           - interactive
           - trigger
           - workflow
+          - test
         state:
           $ref: "#/components/schemas/SessionState"
         flags:

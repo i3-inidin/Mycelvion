@@ -71,6 +71,7 @@ flowchart LR
 | `interactive` | The person in K01 | `interactive`, subject token = the person's current token | ≤ delegation, ≤ ceiling |
 | `trigger` | Schedule or event | `standing`, narrowed by a task grant per run | ≤ delegation, ≤ ceiling |
 | `workflow` | K07 step | `standing` of the workflow's person for that step, task grant per run | ≤ delegation, ≤ ceiling |
+| `test` | K08 test run | Test principal of the K08 fixture area; the proxy routes K09 to the fixture space, K11 declarations to the K11 dry run (`/v1/rulebook/evaluate`) and tool results to the K08 simulator; nothing leaves the sandbox | as in the case |
 
 Only the person the agent acts for creates the delegation and the trigger, authenticated directly (K02 5.5). No other person confirms.
 

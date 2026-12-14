@@ -93,6 +93,7 @@ components:
                   - interactive
                   - trigger
                   - workflow
+                  - test
                 trigger:
                   $ref: "common.yaml#/$defs/Id"
     SessionBlocked:

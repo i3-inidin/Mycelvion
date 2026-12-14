@@ -44,7 +44,7 @@ flowchart LR
 
 ## 2. Action types
 
-The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml) defines per action type: parameter JSON Schema, mode (`write` or `read`), tool class, which parameters are content (checked by detectors), default token lifetime, and the K16 limit quantities it produces. Each action type is also a Cedar action in K03's schema (under `execute` or `approve`). Stage 2 starts with `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`, and the internal `skill.publish` (class A, target K04, used by the K12 publisher).
+The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml) defines per action type: parameter JSON Schema, mode (`write` or `read`), tool class, which parameters are content (checked by detectors), default token lifetime, and the K16 limit quantities it produces. Each action type is also a Cedar action in K03's schema (under `execute` or `approve`). Stage 2 starts with `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`, and the internal `skill.publish` (class A, target K04, used by the K12 publisher). A dry run (`POST /v1/rulebook/evaluate`) runs schema, detectors and rulebook without state, token or execution, for K08 test runs and for testing proposed rule document versions.
 
 ### 2.1 Tool classes
 

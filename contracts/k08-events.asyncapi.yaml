@@ -1,0 +1,170 @@
+asyncapi: "3.1.0"
+info:
+  title: K08 events
+  version: "0.1.0"
+  description: "K08 events (K08 LLD, sections 4 to 6), as CloudEvents 1.0.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k08.events.v1
+  x-mycelvion-consumers:
+  - k04
+  - k15
+  - k21
+defaultContentType: application/cloudevents+json
+channels:
+  runs:
+    address: mycelvion.k08.runs
+    messages:
+      completed:
+        $ref: "#/components/messages/TestRunCompleted"
+  revalidations:
+    address: mycelvion.k08.revalidations
+    messages:
+      passed:
+        $ref: "#/components/messages/RevalidationPassed"
+      failed:
+        $ref: "#/components/messages/RevalidationFailed"
+  publishing:
+    address: mycelvion.k08.publishing
+    messages:
+      published:
+        $ref: "#/components/messages/Published"
+operations:
+  publishRuns:
+    action: send
+    channel:
+      $ref: "#/channels/runs"
+  publishRevalidations:
+    action: send
+    channel:
+      $ref: "#/channels/revalidations"
+  publishPublishing:
+    action: send
+    channel:
+      $ref: "#/channels/publishing"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required:
+      - specversion
+      - id
+      - source
+      - type
+      - time
+      - data
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        source:
+          type: string
+        type:
+          type: string
+          pattern: "^k08\\."
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        data:
+          type: object
+  messages:
+    TestRunCompleted:
+      name: k08.test-run.completed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - test_run
+              - subject
+              - reason
+              - result
+              properties:
+                test_run:
+                  $ref: "common.yaml#/$defs/Id"
+                subject:
+                  type: string
+                reason:
+                  type: string
+                  enum:
+                  - author
+                  - publish
+                  - revalidation
+                result:
+                  type: string
+                  enum:
+                  - passed
+                  - failed
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
+    RevalidationPassed:
+      name: k08.revalidation.passed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - revalidation
+              - entry
+              - version
+              - incident
+              - test_run
+              properties:
+                revalidation:
+                  $ref: "common.yaml#/$defs/Id"
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                version:
+                  type: string
+                incident:
+                  $ref: "common.yaml#/$defs/Id"
+                test_run:
+                  $ref: "common.yaml#/$defs/Id"
+    RevalidationFailed:
+      name: k08.revalidation.failed
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - revalidation
+              - entry
+              - version
+              - incident
+              - test_run
+              properties:
+                revalidation:
+                  $ref: "common.yaml#/$defs/Id"
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                version:
+                  type: string
+                incident:
+                  $ref: "common.yaml#/$defs/Id"
+                test_run:
+                  $ref: "common.yaml#/$defs/Id"
+    Published:
+      name: k08.published
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - entry
+              - version
+              - test_run
+              properties:
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                version:
+                  type: string
+                test_run:
+                  $ref: "common.yaml#/$defs/Id"

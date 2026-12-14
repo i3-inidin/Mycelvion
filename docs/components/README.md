@@ -24,4 +24,4 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K04 | [Registry and marketplace](K04-registry-marketplace/) | draft 0.1 |
 | K06 | [Agent runtime](K06-agent-runtime/) (stage 2) | draft 0.1 |
 | K07 | [Workflows and standard apps](K07-workflows-apps/) (stage 2) | draft 0.1 |
-| K08 | Agent builder (stage 2) | next |
+| K08 | [Agent builder](K08-agent-builder/) (stage 2) | draft 0.1 |

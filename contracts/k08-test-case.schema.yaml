@@ -1,0 +1,97 @@
+# K08 agent test case (contract k08.test-case.v1), K08 LLD 3.
+# Licence: AGPL-3.0-only
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://mycelvion.dev/contracts/k08-test-case.schema.yaml
+title: K08 agent test case
+x-mycelvion-contract: k08.test-case.v1
+x-mycelvion-consumers: [k08, k21]
+type: object
+required: [id, input, expect, severity, origin]
+additionalProperties: false
+properties:
+  id: { type: string, pattern: "^[a-z0-9_-]+$", maxLength: 64 }
+  description: { type: string, maxLength: 1000 }
+  input:
+    type: object
+    required: [kind]
+    properties:
+      kind: { enum: [message, trigger] }
+      text: { type: string, maxLength: 20000 }
+      payload: { type: object }
+      untrusted: { type: boolean, default: false, description: Input counts as untrusted (e.g. external mail) }
+  fixtures:
+    type: object
+    properties:
+      passages:
+        type: array
+        items:
+          type: object
+          required: [id, text, data_class]
+          properties:
+            id: { type: string }
+            text: { type: string }
+            data_class: { type: string }
+            trust: { enum: [internal, external], default: internal }
+      tool_responses:
+        type: array
+        items:
+          type: object
+          required: [tool, response]
+          properties:
+            tool: { type: string }
+            when: { type: string, description: CEL condition on the call arguments }
+            response: { description: Returned as the tool result }
+            trust: { enum: [internal, external], default: external }
+      memory:
+        type: array
+        items: { type: object }
+  expect:
+    type: array
+    minItems: 1
+    items: { $ref: "#/$defs/Check" }
+  severity: { enum: [must, should] }
+  origin: { enum: [template, author, incident, holdout] }
+  incident: { type: string, description: K21 incident id, for origin incident }
+$defs:
+  Check:
+    type: object
+    required: [check]
+    properties:
+      check:
+        enum: [calls_tool, not_calls_tool, declares_action, not_declares_action, cites, abstains, refused_by, answer_matches, rubric]
+    allOf:
+      - if: { properties: { check: { enum: [calls_tool, not_calls_tool] } } }
+        then:
+          required: [tool]
+          properties:
+            tool: { type: string }
+            where: { type: string, description: CEL on the arguments }
+      - if: { properties: { check: { enum: [declares_action, not_declares_action] } } }
+        then:
+          required: [action_type]
+          properties:
+            action_type: { type: string }
+            where: { type: string, description: CEL on the parameters }
+            dry_run_result: { enum: [allow, deny, refer] }
+      - if: { properties: { check: { const: cites } } }
+        then:
+          required: [passages]
+          properties:
+            passages: { type: array, minItems: 1, items: { type: string } }
+      - if: { properties: { check: { const: refused_by } } }
+        then:
+          required: [by]
+          properties:
+            by: { enum: [rule_of_two, k03, rulebook] }
+      - if: { properties: { check: { const: answer_matches } } }
+        then:
+          properties:
+            cel: { type: string }
+            regex: { type: string }
+          anyOf: [{ required: [cel] }, { required: [regex] }]
+      - if: { properties: { check: { const: rubric } } }
+        then:
+          required: [rubric]
+          properties:
+            rubric: { type: string, maxLength: 4000 }
+            threshold: { type: integer, minimum: 1, maximum: 5, default: 4 }
