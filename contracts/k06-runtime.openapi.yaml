@@ -65,7 +65,7 @@ paths:
                   description: K08 test run
                   for mode test: null
                 inherited_flags:
-                  $ref: "#/components/schemas/Flags"
+                  $ref: "k06-runtime.schemas.yaml#/$defs/Flags"
                   description: "Mode workflow only, set by K07: flags of the outputs passed in (K07 LLD\
                     \ 4)"
                 input:
@@ -82,7 +82,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Session"
+                $ref: "k06-runtime.schemas.yaml#/$defs/Session"
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
@@ -105,7 +105,7 @@ paths:
         in: query
         required: false
         schema:
-          $ref: "#/components/schemas/SessionState"
+          $ref: "k06-runtime.schemas.yaml#/$defs/SessionState"
       responses:
         "200":
           description: Sessions of the caller (or of the agents they own or are responsible for)
@@ -114,7 +114,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Session"
+                  $ref: "k06-runtime.schemas.yaml#/$defs/Session"
   "/v1/sessions/{session}":
     get:
       tags:
@@ -134,7 +134,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Session"
+                $ref: "k06-runtime.schemas.yaml#/$defs/Session"
   "/v1/sessions/{session}/messages":
     post:
       tags:
@@ -220,7 +220,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Trigger"
+                  $ref: "k06-runtime.schemas.yaml#/$defs/Trigger"
     post:
       tags:
       - Triggers
@@ -235,14 +235,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Trigger"
+              $ref: "k06-runtime.schemas.yaml#/$defs/Trigger"
       responses:
         "201":
           description: Created
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Trigger"
+                $ref: "k06-runtime.schemas.yaml#/$defs/Trigger"
         "400":
           $ref: "#/components/responses/Invalid"
         "403":
@@ -278,7 +278,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Trigger"
+                $ref: "k06-runtime.schemas.yaml#/$defs/Trigger"
     delete:
       tags:
       - Triggers
@@ -347,191 +347,3 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    SessionState:
-      type: string
-      enum:
-      - starting
-      - running
-      - waiting
-      - blocked
-      - ended
-    Flags:
-      type: object
-      description: Rule of two flags (I-07); only ever switch on within a session
-      required:
-      - untrusted_input
-      - sensitive_data
-      - external_effect
-      properties:
-        untrusted_input:
-          type: boolean
-        sensitive_data:
-          type: boolean
-        external_effect:
-          type: boolean
-    Session:
-      type: object
-      required:
-      - id
-      - run
-      - agent
-      - mode
-      - state
-      - flags
-      - started
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        run:
-          $ref: "common.yaml#/$defs/Id"
-        agent:
-          type: string
-        version:
-          type: string
-        mode:
-          type: string
-          enum:
-          - interactive
-          - trigger
-          - workflow
-          - test
-        state:
-          $ref: "#/components/schemas/SessionState"
-        flags:
-          $ref: "#/components/schemas/Flags"
-        steps:
-          type: integer
-        question:
-          type: string
-          description: Open question to the person
-          in state waiting: null
-        pending_actions:
-          type: array
-          items:
-            $ref: "common.yaml#/$defs/Id"
-        answer:
-          type: string
-        started:
-          $ref: "common.yaml#/$defs/Timestamp"
-        ended:
-          $ref: "common.yaml#/$defs/Timestamp"
-        end_reason:
-          type: string
-          enum:
-          - done
-          - failed
-          - stopped
-          - killed
-          - limit
-          - timeout
-          - revoked
-    Step:
-      type: object
-      required:
-      - session
-      - number
-      - kind
-      - result
-      properties:
-        session:
-          $ref: "common.yaml#/$defs/Id"
-        number:
-          type: integer
-        kind:
-          type: string
-          enum:
-          - model
-          - knowledge
-          - memory
-          - action
-          - extraction
-          - message
-        target:
-          type: string
-        result:
-          type: string
-          enum:
-          - ok
-          - refused
-          - failed
-          - waiting
-        reason:
-          type: string
-        flags:
-          $ref: "#/components/schemas/Flags"
-    Trigger:
-      type: object
-      required:
-      - agent
-      - kind
-      - spec
-      - purpose
-      - delegation
-      - input_template
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        agent:
-          type: string
-        kind:
-          type: string
-          enum:
-          - schedule
-          - event
-          - manual
-        spec:
-          type: object
-          description: "schedule: {cron, time_zone, dst_gap, dst_overlap, catch_up, max_lateness}\
-            ; event: {type, filter}. Schedule semantics in K06 LLD 5.1; time_zone is required for\
-            \ schedules."
-          properties:
-            cron:
-              type: string
-              description: Five fields; weekday 0 is Sunday
-            time_zone:
-              type: string
-              description: IANA time zone
-            dst_gap:
-              type: string
-              enum:
-              - next_valid
-              - skip
-              default: next_valid
-            dst_overlap:
-              type: string
-              enum:
-              - first
-              - both
-              default: first
-            catch_up:
-              type: string
-              enum:
-              - skip
-              - latest_one
-              default: skip
-            max_lateness:
-              type: string
-              description: ISO 8601 duration; later runs are recorded as missed
-              default: PT1H
-            type:
-              type: string
-            filter:
-              type: object
-        purpose:
-          type: string
-        delegation:
-          $ref: "common.yaml#/$defs/Id"
-        input_template:
-          type: string
-          maxLength: 20000
-        expires:
-          $ref: "common.yaml#/$defs/Timestamp"
-        state:
-          type: string
-          enum:
-          - active
-          - paused
-          - expired
-        last_fired:
-          $ref: "common.yaml#/$defs/Timestamp"

@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 14 Dec 2026, draft 0.1 |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml); evidence types `k14.halt`, `k14.release` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml); evidence types `k14.halt`, `k14.release` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
 ---
 

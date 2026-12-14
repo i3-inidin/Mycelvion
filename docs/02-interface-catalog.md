@@ -28,6 +28,7 @@ One contract is one file per component and interface: `contracts/<kNN>-<name>.<o
 - The document version follows SemVer. A **breaking change** increases the major version and gets a new path (`/v2/…`). The old major version stays alongside the new one for at least one release (n-1), so updates remain reversible (ADR-0002).
 - Non-breaking are: new optional fields, new operations, new error codes within existing classes. Receivers ignore unknown fields.
 - Every component checks in CI that its code fulfils the contract version it declares (Keyportis pattern). A contract without a test counts as not fulfilled.
+- A contract above 500 lines keeps its data types in `<kNN>-<name>.schemas.yaml` (JSON Schema `$defs`) and, if still too long, groups of path items in `<kNN>-<name>.<group>.yaml`, both next to it and versioned with it (guideline 2.2).
 
 ## 3. Mandatory context of every call (I-01)
 
@@ -85,7 +86,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
 | `k13.evidence.v1` | K13 | all | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k13-evidence.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k13/v1/evidence.proto) |
 | `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
-| `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml) |
+| `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml), [part 2](../contracts/k13-event-types.operations.yaml) |
 | `k02.access-token.v1` (OIDC provider, token exchange, token claims) | K02 | all | OIDC, OpenAPI, JSON Schema | draft, [endpoints](../contracts/k02-identity.openapi.yaml), [claims](../contracts/k02-access-token.schema.yaml) |
 | `k02.identity.v1` (agents, delegations, runtimes, facts, upstream tokens) | K02 | K01, K03, K04, K05, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml) |
 | `k02.events.v1` | K02 | K01, K03, K09, K11, K12, K14, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |

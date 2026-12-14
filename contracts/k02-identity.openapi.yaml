@@ -105,30 +105,30 @@ paths:
           application/x-www-form-urlencoded:
             schema:
               oneOf:
-                - $ref: "#/components/schemas/CodeGrant"
-                - $ref: "#/components/schemas/TokenExchangeGrant"
-                - $ref: "#/components/schemas/ClientCredentialsGrant"
+                - $ref: "k02-identity.schemas.yaml#/$defs/CodeGrant"
+                - $ref: "k02-identity.schemas.yaml#/$defs/TokenExchangeGrant"
+                - $ref: "k02-identity.schemas.yaml#/$defs/ClientCredentialsGrant"
       responses:
         "200":
           description: Access token issued
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/TokenResponse" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/TokenResponse" }
         "400":
           description: OAuth error (invalid_request, invalid_grant, invalid_target, invalid_scope, use_dpop_nonce)
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OAuthError" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
         "401":
           description: Client authentication failed
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OAuthError" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
         "503":
           description: Halted (K13 or K18 unavailable, I-03)
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/OAuthError" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
   /v1/revocations:
     get:
       tags: [Revocation]
@@ -144,7 +144,7 @@ paths:
           description: Revocations
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/RevocationList" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/RevocationList" }
   /v1/runtimes:
     post:
       tags: [Runtimes]
@@ -158,13 +158,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/RuntimeStart" }
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/RuntimeStart" }
       responses:
         "201":
           description: Runtime registered
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Runtime" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Runtime" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
@@ -182,7 +182,7 @@ paths:
           description: Runtime
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Runtime" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Runtime" }
         "404": { $ref: "#/components/responses/Invalid" }
     delete:
       tags: [Runtimes]
@@ -207,7 +207,7 @@ paths:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
         - { name: area, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Area" } }
-        - { name: state, in: query, required: false, schema: { $ref: "#/components/schemas/AgentState" } }
+        - { name: state, in: query, required: false, schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentState" } }
       responses:
         "200":
           description: Agent definitions visible to the caller
@@ -215,7 +215,7 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/AgentDefinition" }
+                items: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinition" }
     post:
       tags: [Agents]
       operationId: createAgent
@@ -228,13 +228,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/AgentDefinitionNew" }
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinitionNew" }
       responses:
         "201":
           description: Created
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AgentDefinition" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinition" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
@@ -253,7 +253,7 @@ paths:
           description: Agent definition
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AgentDefinition" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinition" }
         "404": { $ref: "#/components/responses/Invalid" }
     patch:
       tags: [Agents]
@@ -268,13 +268,13 @@ paths:
         required: true
         content:
           application/merge-patch+json:
-            schema: { $ref: "#/components/schemas/AgentDefinitionChange" }
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinitionChange" }
       responses:
         "200":
           description: Changed
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AgentDefinition" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/AgentDefinition" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
@@ -293,13 +293,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/DeploymentNew" }
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/DeploymentNew" }
       responses:
         "201":
           description: Created
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Deployment" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Deployment" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
@@ -318,146 +318,23 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ReviewNew" }
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/ReviewNew" }
       responses:
         "201":
           description: Recorded
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Review" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Review" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/delegations:
-    get:
-      tags: [Delegations]
-      operationId: listDelegations
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - { name: delegator, in: query, required: false, schema: { $ref: "#/components/schemas/Pseudonym" } }
-        - { name: agent, in: query, required: false, schema: { $ref: "#/components/schemas/Pseudonym" } }
-        - { name: active, in: query, required: false, schema: { type: boolean, default: true } }
-      responses:
-        "200":
-          description: Delegations visible to the caller
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Delegation" }
-    post:
-      tags: [Delegations]
-      operationId: createDelegation
-      summary: A person delegates for themselves to one agent; only that person confirms, no second person; tokens with an act claim are refused (I-06)
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/DelegationNew" }
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Delegation" }
-        "400": { $ref: "#/components/responses/Invalid" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { $ref: "#/components/responses/Conflict" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.delegations.yaml#/delegations"
   /v1/delegations/{delegation}:
-    parameters:
-      - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
-    get:
-      tags: [Delegations]
-      operationId: getDelegation
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: Delegation
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Delegation" }
-        "404": { $ref: "#/components/responses/Invalid" }
-    delete:
-      tags: [Delegations]
-      operationId: revokeDelegation
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - name: reason
-          in: query
-          required: true
-          schema: { $ref: "#/components/schemas/RevocationReason" }
-      responses:
-        "204": { description: Revoked; on the revocation list at once }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.delegations.yaml#/delegations-delegation"
   /v1/delegations/{delegation}/confirmations:
-    parameters:
-      - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
-    post:
-      tags: [Delegations]
-      operationId: confirmDelegation
-      summary: Periodic review by the delegator
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [kind]
-              properties:
-                kind: { type: string, enum: [review] }
-      responses:
-        "200":
-          description: Confirmed; new review date
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Delegation" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.delegations.yaml#/delegations-delegation-confirmations"
   /v1/delegations/{delegation}/task-grants:
-    parameters:
-      - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
-    post:
-      tags: [Delegations]
-      operationId: createTaskGrant
-      summary: Narrow a standing delegation to one task (at most 1 hour)
-      parameters:
-        - $ref: "#/components/parameters/Purpose"
-        - $ref: "#/components/parameters/Run"
-        - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [scopes, expires]
-              properties:
-                scopes:
-                  type: array
-                  minItems: 1
-                  items: { $ref: "#/components/schemas/Scope" }
-                expires: { $ref: "common.yaml#/$defs/Timestamp" }
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/TaskGrant" }
-        "400": { $ref: "#/components/responses/Invalid" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "503": { $ref: "#/components/responses/Halted" }
+    $ref: "k02-identity.delegations.yaml#/delegations-delegation-task-grants"
   /v1/facts/{principal}:
     get:
       tags: [Facts]
@@ -465,7 +342,7 @@ paths:
       summary: Facts about a principal for K03 decisions (state, groups, areas, delegation)
       description: Only for K03 and K17 (mTLS identity). Contains pseudonyms only.
       parameters:
-        - { name: principal, in: path, required: true, schema: { $ref: "#/components/schemas/Pseudonym" } }
+        - { name: principal, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
         - { name: delegation, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Id" } }
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -477,7 +354,7 @@ paths:
               schema: { type: string, example: "max-age=10" }
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Facts" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Facts" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
   /v1/upstream-tokens/assertions:
@@ -527,7 +404,7 @@ paths:
           description: State
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Health" }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Health" }
 components:
   securitySchemes:
     accessToken:
@@ -555,7 +432,7 @@ components:
       name: agent
       in: path
       required: true
-      schema: { $ref: "#/components/schemas/Pseudonym" }
+      schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
   responses:
     Invalid:
       description: Invalid or not found
@@ -577,274 +454,3 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
-  schemas:
-    Pseudonym:
-      $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
-    Scope:
-      description: action:resource
-      type: string
-      pattern: "^[a-z0-9_.-]+:[a-z0-9_.*/-]+$"
-    Autonomy:
-      type: string
-      enum: [assist, supervised, unattended]
-    AgentState:
-      type: string
-      enum: [draft, active, suspended, retired]
-    RevocationReason:
-      type: string
-      enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed]
-    CodeGrant:
-      type: object
-      required: [grant_type, code, redirect_uri, code_verifier, client_id]
-      properties:
-        grant_type: { const: authorization_code }
-        code: { type: string }
-        redirect_uri: { type: string, format: uri }
-        code_verifier: { type: string }
-        client_id: { type: string }
-    TokenExchangeGrant:
-      type: object
-      required: [grant_type, subject_token, subject_token_type, audience]
-      properties:
-        grant_type: { const: "urn:ietf:params:oauth:grant-type:token-exchange" }
-        subject_token:
-          description: Access token of the person or holder, or a delegation reference (JWT signed by the runtime)
-          type: string
-        subject_token_type:
-          type: string
-          enum:
-            - "urn:ietf:params:oauth:token-type:access_token"
-            - "urn:ietf:params:oauth:token-type:jwt"
-            - "urn:mycelvion:params:oauth:token-type:delegation"
-        actor_token:
-          description: JWT signed with the runtime or intermediary key; mandatory for agents and intermediaries
-          type: string
-        actor_token_type: { const: "urn:ietf:params:oauth:token-type:jwt" }
-        audience:
-          description: Exactly one component
-          type: string
-          pattern: "^k[0-9]{2}$"
-        scope: { type: string }
-        area: { $ref: "common.yaml#/$defs/Area" }
-        task_grant: { $ref: "common.yaml#/$defs/Id" }
-    ClientCredentialsGrant:
-      type: object
-      required: [grant_type, audience]
-      description: Service identities for background jobs; client authentication by mTLS (RFC 8705)
-      properties:
-        grant_type: { const: client_credentials }
-        audience: { type: string, pattern: "^k[0-9]{2}$" }
-        scope: { type: string }
-        area: { $ref: "common.yaml#/$defs/Area" }
-    TokenResponse:
-      type: object
-      required: [access_token, token_type, expires_in, issued_token_type]
-      properties:
-        access_token: { type: string }
-        token_type: { const: DPoP }
-        expires_in: { type: integer, maximum: 300 }
-        issued_token_type: { const: "urn:ietf:params:oauth:token-type:access_token" }
-        scope: { type: string }
-        id_token:
-          description: Only for the code grant; contains the pseudonym, no name
-          type: string
-    OAuthError:
-      type: object
-      required: [error]
-      properties:
-        error:
-          type: string
-          enum: [invalid_request, invalid_client, invalid_grant, unauthorized_client, unsupported_grant_type, invalid_scope, invalid_target, invalid_dpop_proof, use_dpop_nonce, temporarily_unavailable]
-        error_description:
-          description: Generic text only
-          type: string
-    RevocationList:
-      type: object
-      required: [until, entries]
-      properties:
-        until: { $ref: "common.yaml#/$defs/Timestamp" }
-        entries:
-          type: array
-          items:
-            type: object
-            required: [kind, id, revoked_before]
-            properties:
-              kind: { type: string, enum: [principal, agent, runtime, delegation, area] }
-              id: { type: string }
-              revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
-    RuntimeStart:
-      type: object
-      required: [deployment, public_key]
-      properties:
-        deployment: { $ref: "common.yaml#/$defs/Id" }
-        public_key:
-          description: Ephemeral public JWK, kty AKP with alg ML-DSA-65 (RFC 9964); the private key never leaves the runtime
-          type: object
-        run: { $ref: "common.yaml#/$defs/Id" }
-    Runtime:
-      type: object
-      required: [id, deployment, agent, jkt, started, expires, state]
-      properties:
-        id: { $ref: "common.yaml#/$defs/Id" }
-        deployment: { $ref: "common.yaml#/$defs/Id" }
-        agent: { $ref: "#/components/schemas/Pseudonym" }
-        jkt: { type: string }
-        started: { $ref: "common.yaml#/$defs/Timestamp" }
-        expires: { $ref: "common.yaml#/$defs/Timestamp" }
-        state: { type: string, enum: [running, stopped, killed] }
-        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    AgentDefinitionNew:
-      type: object
-      required: [name, owner, responsible, area, autonomy_ceiling, max_runtime, allowed_scopes]
-      properties:
-        name: { type: string, maxLength: 64 }
-        owner: { $ref: "#/components/schemas/Pseudonym" }
-        responsible: { $ref: "#/components/schemas/Pseudonym" }
-        area: { $ref: "common.yaml#/$defs/Area" }
-        autonomy_ceiling: { $ref: "#/components/schemas/Autonomy" }
-        max_runtime:
-          description: ISO 8601 duration, at most PT24H
-          type: string
-          format: duration
-        allowed_scopes:
-          type: array
-          minItems: 1
-          items: { $ref: "#/components/schemas/Scope" }
-        admission_ref:
-          description: Entry in the K04 registry
-          type: string
-    AgentDefinitionChange:
-      type: object
-      properties:
-        owner: { $ref: "#/components/schemas/Pseudonym" }
-        responsible: { $ref: "#/components/schemas/Pseudonym" }
-        autonomy_ceiling: { $ref: "#/components/schemas/Autonomy" }
-        max_runtime: { type: string, format: duration }
-        allowed_scopes:
-          type: array
-          items: { $ref: "#/components/schemas/Scope" }
-        state: { $ref: "#/components/schemas/AgentState" }
-    AgentDefinition:
-      allOf:
-        - $ref: "#/components/schemas/AgentDefinitionNew"
-        - type: object
-          required: [pseudonym, state, version]
-          properties:
-            pseudonym: { $ref: "#/components/schemas/Pseudonym" }
-            state: { $ref: "#/components/schemas/AgentState" }
-            qualification_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
-            oversight_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
-            revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
-            version: { type: string, description: ETag value }
-    DeploymentNew:
-      type: object
-      required: [image_digest, environment]
-      properties:
-        image_digest: { $ref: "common.yaml#/$defs/Hash" }
-        environment: { type: string, enum: [test, production] }
-        admission_ref: { type: string }
-    Deployment:
-      allOf:
-        - $ref: "#/components/schemas/DeploymentNew"
-        - type: object
-          required: [id, agent, state]
-          properties:
-            id: { $ref: "common.yaml#/$defs/Id" }
-            agent: { $ref: "#/components/schemas/Pseudonym" }
-            state: { type: string, enum: [pending_admission, admitted, withdrawn] }
-    ReviewNew:
-      type: object
-      required: [kind, result]
-      properties:
-        kind: { type: string, enum: [qualification, oversight] }
-        result: { type: string, enum: [passed, conditions, failed] }
-        next_due: { $ref: "common.yaml#/$defs/Timestamp" }
-    Review:
-      allOf:
-        - $ref: "#/components/schemas/ReviewNew"
-        - type: object
-          required: [id, reviewer, time, evidence]
-          properties:
-            id: { $ref: "common.yaml#/$defs/Id" }
-            reviewer: { $ref: "#/components/schemas/Pseudonym" }
-            time: { $ref: "common.yaml#/$defs/Timestamp" }
-            evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    DelegationNew:
-      type: object
-      required: [agent, scopes, reason, mode, autonomy, expires]
-      properties:
-        agent: { $ref: "#/components/schemas/Pseudonym" }
-        scopes:
-          type: array
-          minItems: 1
-          items: { $ref: "#/components/schemas/Scope" }
-        reason:
-          type: object
-          required: [code]
-          properties:
-            code: { type: string }
-            text: { type: string, maxLength: 200 }
-        task_ref: { type: string }
-        mode: { type: string, enum: [interactive, standing] }
-        autonomy: { $ref: "#/components/schemas/Autonomy" }
-        valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
-        expires:
-          description: Standing delegations at most 90 days ahead
-          $ref: "common.yaml#/$defs/Timestamp"
-    Delegation:
-      allOf:
-        - $ref: "#/components/schemas/DelegationNew"
-        - type: object
-          required: [id, delegator, area, state, review_due]
-          properties:
-            id: { $ref: "common.yaml#/$defs/Id" }
-            delegator: { $ref: "#/components/schemas/Pseudonym" }
-            area: { $ref: "common.yaml#/$defs/Area" }
-            state: { type: string, enum: [active, review_overdue, expired, revoked] }
-            review_due: { $ref: "common.yaml#/$defs/Timestamp" }
-            revoked_at: { $ref: "common.yaml#/$defs/Timestamp" }
-            revoked_reason: { $ref: "#/components/schemas/RevocationReason" }
-            evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    TaskGrant:
-      type: object
-      required: [id, delegation, scopes, expires]
-      properties:
-        id: { $ref: "common.yaml#/$defs/Id" }
-        delegation: { $ref: "common.yaml#/$defs/Id" }
-        scopes:
-          type: array
-          items: { $ref: "#/components/schemas/Scope" }
-        run: { $ref: "common.yaml#/$defs/Id" }
-        expires: { $ref: "common.yaml#/$defs/Timestamp" }
-    Facts:
-      type: object
-      required: [principal, kind, state, areas, groups, as_of]
-      properties:
-        principal: { $ref: "#/components/schemas/Pseudonym" }
-        kind: { type: string, enum: [person, agent, service] }
-        state: { type: string, enum: [active, suspended, deprovisioned, erased, draft, retired] }
-        areas:
-          type: array
-          items: { $ref: "common.yaml#/$defs/Area" }
-        groups:
-          description: Group ids (no display names)
-          type: array
-          items: { type: string }
-        revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
-        delegation:
-          description: Only if requested; the delegation's current state
-          $ref: "#/components/schemas/Delegation"
-        as_of: { $ref: "common.yaml#/$defs/Timestamp" }
-    Health:
-      type: object
-      required: [token, directory, idm]
-      properties:
-        token: { type: string, enum: [ready, halted] }
-        directory: { type: string, enum: [ready, degraded] }
-        idm:
-          type: object
-          additionalProperties:
-            type: object
-            properties:
-              state: { type: string, enum: [reachable, unreachable] }
-              last_reconcile: { $ref: "common.yaml#/$defs/Timestamp" }

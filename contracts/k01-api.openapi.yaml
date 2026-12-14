@@ -128,7 +128,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "k02-identity.openapi.yaml#/components/schemas/Delegation"
+                  $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
     post:
       tags:
       - Self-service
@@ -141,14 +141,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "k02-identity.openapi.yaml#/components/schemas/DelegationNew"
+              $ref: "k02-identity.schemas.yaml#/$defs/DelegationNew"
       responses:
         "201":
           description: Created
           content:
             application/json:
               schema:
-                $ref: "k02-identity.openapi.yaml#/components/schemas/Delegation"
+                $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
         "403":
           $ref: "#/components/responses/Forbidden"
   "/api/v1/me/delegations/{delegation}":
@@ -178,7 +178,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "k16-budget.openapi.yaml#/components/schemas/Budget"
+                  $ref: "k16-budget.schemas.yaml#/$defs/Budget"
   /api/v1/me/requests:
     post:
       tags:

@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 14 Dec 2026, draft 0.1 |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
 ---
 
@@ -75,7 +75,7 @@ The leaf in the Merkle tree is the hash over the canonical form of the entry (JS
 
 ### 2.2 Event types
 
-The catalogue `contracts/k13-event-types.yaml` defines for each type the allowed fields, their types and whether they are personal. Rules:
+The catalogue `contracts/k13-event-types.yaml` (with platform operation types in `contracts/k13-event-types.operations.yaml`) defines for each type the allowed fields, their types and whether they are personal. Rules:
 
 - Fields not listed in the catalogue lead to rejection (`k13.invalid.field`).
 - Free text is allowed only in fields marked `personal` or explicitly `free_text_allowed`; the default is no.
