@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.1.0
+version: 0.2.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -83,6 +83,73 @@ types:
     fields:
       class: { type: code, values: [helpful, wrong, incomplete, outdated] }
       answer: { type: ref }
+  k02.sign-in:
+    version: 1
+    writers: [k02]
+    fields:
+      idm: { type: short_text }
+      method: { type: code, values: [oidc, saml, teams] }
+      result: { type: code, values: [success, refused] }
+      reason: { type: code }
+  k02.token.exchange:
+    version: 1
+    writers: [k02]
+    fields:
+      grant: { type: code, values: [authorization_code, token_exchange, client_credentials] }
+      result: { type: code, values: [issued, refused] }
+      reason: { type: code, note: "number of the failed check in K02 LLD 5.3, never shown to the caller" }
+      audience: { type: code }
+      scope_hash: { type: hash }
+      delegation: { type: id }
+      runtime: { type: id }
+      jti: { type: id }
+      expires: { type: timestamp }
+  k02.person:
+    version: 1
+    writers: [k02]
+    fields:
+      change: { type: code, values: [provisioned, changed, suspended, deprovisioned, erased] }
+      source: { type: code, values: [scim, jit, reconcile, admin, k17] }
+  k02.agent:
+    version: 1
+    writers: [k02]
+    fields:
+      change: { type: code, values: [created, changed, activated, suspended, retired, review] }
+      review_kind: { type: code, values: [qualification, oversight] }
+      review_result: { type: code, values: [passed, conditions, failed] }
+      autonomy_ceiling: { type: code, values: [assist, supervised, unattended] }
+  k02.delegation:
+    version: 1
+    writers: [k02]
+    fields:
+      delegation: { type: id }
+      change: { type: code, values: [created, approved, confirmed, revoked, expired] }
+      agent: { type: short_text }
+      scope_hash: { type: hash }
+      mode: { type: code, values: [interactive, standing] }
+      autonomy: { type: code, values: [assist, supervised, unattended] }
+      expires: { type: timestamp }
+      reason: { type: code }
+  k02.runtime:
+    version: 1
+    writers: [k02]
+    fields:
+      runtime: { type: id }
+      deployment: { type: id }
+      change: { type: code, values: [started, stopped, killed, expired] }
+  k02.upstream-token:
+    version: 1
+    writers: [k02]
+    fields:
+      action: { type: code, values: [stored, released, deleted] }
+      caller: { type: code, values: [k09, k11] }
+  k02.reconcile:
+    version: 1
+    writers: [k02]
+    fields:
+      idm: { type: short_text }
+      corrections: { type: number }
+      result: { type: code, values: [complete, partial, unreachable] }
   k13.timestamp:
     version: 1
     writers: [k13]

@@ -1,0 +1,99 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k02.access-token:0.1"
+title: "K02 access token claims (contract k02.access-token.v1)"
+description: >
+  Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ES256 via K18 key
+  k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match.
+  Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k02.access-token.v1
+x-mycelvion-consumers: [all]
+type: object
+required: [iss, sub, aud, scope, area, cnf, client_id, iat, exp, jti]
+properties:
+  iss:
+    type: string
+    format: uri
+  sub:
+    $ref: "#/$defs/Pseudonym"
+  act:
+    $ref: "#/$defs/Actor"
+  aud:
+    description: Exactly one component; arrays are not allowed.
+    type: string
+    pattern: "^k[0-9]{2}$"
+  scope:
+    description: Space-separated action:resource pairs.
+    type: string
+    pattern: "^[a-z0-9_.-]+:[a-z0-9_.*/-]+( [a-z0-9_.-]+:[a-z0-9_.*/-]+)*$"
+  area:
+    $ref: "common.yaml#/$defs/Area"
+  del:
+    description: Delegation id; mandatory when act names an agent.
+    $ref: "common.yaml#/$defs/Id"
+  aut:
+    description: Effective autonomy, min(delegation, agent ceiling).
+    type: string
+    enum: [assist, supervised, unattended]
+  cnf:
+    type: object
+    required: [jkt]
+    properties:
+      jkt:
+        description: JWK SHA-256 thumbprint (RFC 7638) of the DPoP key (RFC 9449).
+        type: string
+        pattern: "^[A-Za-z0-9_-]{43}$"
+    additionalProperties: false
+  client_id:
+    $ref: "#/$defs/Pseudonym"
+  auth_time:
+    type: integer
+  iat:
+    type: integer
+  exp:
+    description: At most iat + 120 for agents, + 300 for intermediaries, people and services.
+    type: integer
+  jti:
+    $ref: "common.yaml#/$defs/Id"
+additionalProperties: false
+if:
+  description: An agent appears in the actor chain, directly or below an intermediary.
+  required: [act]
+  properties:
+    act:
+      anyOf:
+        - properties:
+            sub: { pattern: "^a-" }
+        - required: [act]
+          properties:
+            act:
+              properties:
+                sub: { pattern: "^a-" }
+then:
+  required: [del, aut]
+$defs:
+  Pseudonym:
+    description: p- person, a- agent definition, s- service identity.
+    type: string
+    pattern: "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+  Actor:
+    description: >
+      Current actor per RFC 8693 section 4.1. The outer act is the current actor; a nested
+      act is the prior actor. At most two levels: an intermediary with the agent nested below it.
+    type: object
+    required: [sub]
+    properties:
+      sub:
+        $ref: "#/$defs/Pseudonym"
+      rt:
+        description: Runtime id, if the actor is an agent.
+        $ref: "common.yaml#/$defs/Id"
+      act:
+        type: object
+        required: [sub]
+        properties:
+          sub:
+            $ref: "#/$defs/Pseudonym"
+          rt:
+            $ref: "common.yaml#/$defs/Id"
+        additionalProperties: false
+    additionalProperties: false
