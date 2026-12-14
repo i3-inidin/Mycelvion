@@ -5,6 +5,7 @@
 | **Projekt** | Mycelvion: Enterprise-Wissens- und Agentenplattform |
 | **Stand** | 14.12.2026, Entwurf 0.1 |
 | **Phase** | Planung. Es gibt noch keinen Code. |
+| **Träger** | INIDIN OÜ (Estland) |
 | **Verantwortlich** | Yves (i3-inidin) |
 | **Lizenz** | AGPL-3.0 |
 | **Maßgebliche Grundlagen** | [R1] Architekturbild „Eine Tür für Anfragen, drei bewachte Übergänge zur Außenwelt, ein Nachweis für alles“ (A4, Stand 14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (Stand 14.12.2026, mit Nachtrag zur Kundenmail) |
@@ -23,7 +24,7 @@ Leitsatz aus [R1]: **Eine Tür für Anfragen, drei bewachte Übergänge zur Auß
 - KI-Assistenten und Agenten entstehen in Insellösungen. Niemand weiß, welcher Agent was darf, in wessen Auftrag er handelt und auf welche Belege er sich stützt.
 - Widersprüchliche, veraltete und ungeprüfte Inhalte sind für Menschen und Agenten nicht unterscheidbar.
 - Erfahrungen aus der täglichen Arbeit, etwa welcher Weg funktioniert oder was ein Kunde erwartet, gehen verloren.
-- Aufzeichnung und Lernen berühren Mitbestimmung (§ 87 Abs. 1 Nr. 6 BetrVG), Datenschutz und die KI-Verordnung.
+- Aufzeichnung und Lernen berühren Datenschutz, die KI-Verordnung und beim Kunden die Mitbestimmung der Beschäftigten.
 
 ## 3. Ziel und Leitprinzipien
 
@@ -84,9 +85,11 @@ Jede Stufe setzt die vorige voraus ([R1]). Die Lernschleife ist nach [R2] auf di
 
 ## 7. Rahmenbedingungen
 
+Rechtlicher Bezugsrahmen ist der des Herstellers, also **estnisches Recht und EU-Recht** (DSGVO, KI-Verordnung, NIS2, Cyber Resilience Act, Data Act). Nationales Recht der Kunden, etwa das deutsche Betriebsverfassungsgesetz, betrifft den Einsatz beim jeweiligen Kunden. Die Plattform muss es unterstützen (Prüfrolle, Pilotmodus, Zusammenfassung von Kennzahlen), es ist aber nicht der Rechtsrahmen des Projekts.
+
 - Betrieb in der EU; Modelle von EU-Anbietern oder selbst betrieben ([R1])
 - Schlüssel je Mandant, auf Wunsch beim Kunden ([R1])
-- Mitbestimmung nach § 87 Abs. 1 Nr. 6 BetrVG, sobald Nutzung aufgezeichnet wird ([R2])
+- Mitbestimmung beim Kunden: In Deutschland etwa nach § 87 Abs. 1 Nr. 6 BetrVG, sobald Nutzung aufgezeichnet wird ([R2]); vergleichbare Beteiligungsrechte in anderen EU-Staaten sind je Zielmarkt zu prüfen
 - KI-Verordnung, Anhang III Nr. 4: Systeme, die Beschäftigte überwachen und bewerten, sind hochriskant; die Pflichten gelten ab 02.12.2027 ([R2]). Die Plattform ist so zu bauen, dass sie nicht in diese Klasse fällt.
 - DSGVO: Zweckbindung, Auskunft, Berichtigung und Löschung bis in abgeleitete Lektionen ([R2])
 
