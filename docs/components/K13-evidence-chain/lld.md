@@ -1,0 +1,273 @@
+# K13 Evidence chain: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+```mermaid
+flowchart LR
+  C[Components] -- gRPC/REST, mTLS --> A[Acceptor<br/>Go, ≥ 2 instances]
+  A -->|validate schema, encrypt personal parts| L[Log<br/>Tessera]
+  L --> T[(Tiles and entries<br/>object storage or volume)]
+  L --> I[(Index<br/>PostgreSQL)]
+  KP[Checkpoint service] --> L
+  KP -->|sign| K18[K18 key service]
+  KP -->|RFC 3161| TSA[Qualified time-stamping service]
+  P[Audit package service] --> L
+  P --> I
+  V[Verifier<br/>open, command line] -. reads tiles and packages .-> T
+```
+
+| Building block | Task | Technology |
+|---|---|---|
+| Acceptor | Check context and schema, encrypt personal parts, hand over to the log, return the sequence number | Go; gRPC and REST |
+| Log | Ordering, Merkle tree, tiles, durable writes | Tessera (Apache-2.0) |
+| Index | Search by run, type, time, area, pseudonym | PostgreSQL (CloudNativePG); can be rebuilt from the log at any time |
+| Checkpoint service | Sign checkpoints, fetch and store time stamps, add them later | Go |
+| Audit package service | Build packages for a period or a case | Go |
+| Verifier | Independent verification of packages and log | Go, published as a separate program |
+
+**Language (ADR-0001):** Go, because Tessera and the tools for C2SP formats are available in Go. The hot path (acceptor) needs nothing that Go makes hard.
+
+---
+
+## 2. Entry
+
+### 2.1 Structure
+
+```json
+{
+  "type": "f.retrieval.evidence",
+  "version": 1,
+  "time": "2026-12-14T16:01:02.345Z",
+  "source": "spiffe://customer-a/k09",
+  "area": "sales",
+  "run": "0193c1a2-…",
+  "purpose": "answer",
+  "principal": "p-7f3a…",
+  "actor": "a-assistant",
+  "fields": { "evidence": "k09:doc/4711@3", "decision": "allowed", "rule": "k03:r-12@5" },
+  "personal_parts": [
+    { "ring": "k13.person/p-7f3a…/2026", "key": "k13.person/p-7f3a…-2026@1", "ciphertext": "…", "wrapped_key": "…" }
+  ],
+  "previous": "sha256:…"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `type`, `version` | Event type from the `k13.event-types.v1` catalogue; determines the allowed `fields` |
+| `time` | Time of acceptance by K13 (not the caller's; the caller's time may appear as a field) |
+| `source` | Component from the mTLS certificate, never from the request |
+| `area`, `run`, `purpose` | From the mandatory context |
+| `principal`, `actor` | Pseudonyms from K02 (`sub`, `act`); never real names |
+| `fields` | Only the fields allowed for the type: references, hashes, results, rule and version information |
+| `personal_parts` | Encrypted data with a personal reference, separate per person concerned (2.3) |
+| `previous` | Hash of the previous entry; allows simple verification in a stream in addition to the Merkle tree |
+
+The leaf in the Merkle tree is the hash over the canonical form of the entry (JSON per RFC 8785). Encrypted personal parts are included; after a key is destroyed, the hash stays the same.
+
+### 2.2 Event types
+
+The catalogue `contracts/k13-event-types.yaml` defines for each type the allowed fields, their types and whether they are personal. Rules:
+
+- Fields not listed in the catalogue lead to rejection (`k13.invalid.field`).
+- Free text is allowed only in fields marked `personal` or explicitly `free_text_allowed`; the default is no.
+- New types come with the LLD of the writing component and raise the catalogue's minor version.
+- Prefixes: `f.` question, `w.` knowledge, `h.` action, `l.` learning, `k02.` to `k21.` component-specific, `system.` operations.
+
+Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
+
+| Type | Writer | Main fields |
+|---|---|---|
+| `f.question` | K05 | Channel, question hash, data class |
+| `f.access` | K03 | Decision, rule and version, reason code |
+| `f.retrieval.evidence` | K09 | Evidence reference with version, decision, live or index |
+| `f.model` | K10 | Model, provider, data class, routing rule, tokens, costs |
+| `f.answer` | K05 | Answer hash, evidence references, status, abstention yes/no, memory entries used (references only) |
+| `w.ingest`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, kind of derivative |
+| `h.declared`, `h.decided`, `h.token`, `h.executed`, `h.receipt` | K11, K19 | Stage 2; fields with the LLDs of K11 and K19 |
+| `l.recorded`, `l.feedback` | K12 | Run, tool version, outcome code, feedback (class only) |
+| `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
+| `k14.halt`, `k14.release` | K14 | Scope, trigger, second person |
+| `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
+| `system.timestamp.gap` | K13 | Period without time stamp and reason |
+
+### 2.3 Personal parts and erasure
+
+- For every person concerned and every calendar year there is a ring `k13.person/<pseudonym>/<year>` in K18. K13 creates it on first need.
+- K13 generates one data key per entry and person, encrypts the personal part with AES-256-GCM (additional data: type, sequence number of the predecessor, field name) and stores the wrapped data key next to the ciphertext.
+- **Data subject access** (GDPR Art. 15): only via K17. K13 searches the index by pseudonym, unwraps and hands the parts to K17.
+- **Erasure** (Art. 17): K17 has the person's rings destroyed via K18. The index removes the pseudonym. The entries remain, the personal parts are unreadable, and all proofs stay valid.
+- **Retention:** one period per event type (default: 3 years from the end of the year, configurable per installation). When it ends, K13 has K18 destroy the year rings of all persons for that year. Non-personal fields stay permanently.
+- Because personal parts are also only encrypted in backups, erasure applies to backups from the `backup_free_from` time of the destruction certificate (K18 LLD, 4.8).
+
+---
+
+## 3. Writing
+
+### 3.1 Flow
+
+```mermaid
+sequenceDiagram
+  participant C as Component
+  participant A as K13 acceptor
+  participant K18 as K18
+  participant L as Log (Tessera)
+  C->>A: write(entry) with mandatory context
+  A->>A: Check context, type, version, field list
+  A->>K18: wrap (only if there are personal parts)
+  A->>L: append
+  L-->>A: Sequence number (durably assigned)
+  A-->>C: Sequence number, leaf hash
+  Note over L: Integration into the tree batched, at most 1 s
+```
+
+- Confirmation comes only once the sequence number is durably assigned. From then on, the component may take effect outside (I-03).
+- **Batching:** components may batch up to 500 entries or 50 ms (`POST /v1/entries:batch`). Each entry gets its own sequence number.
+- **Duplicate submission:** every entry carries a caller key (`Idempotency-Key`). Same key and same content give the same sequence number; same key and different content are rejected.
+- Target: 95th percentile ≤ 50 ms for single entries, 2,000 entries per second per installation in the `standard` profile (to be measured).
+
+### 3.2 Halt on failure
+
+- Every component that takes effect outside calls `write` before the effect and waits for the confirmation. If none arrives (timeout 2 s), the component answers `halted`.
+- K13 sends K14 a heartbeat with the acceptor's state every 5 seconds. If it is missing for 30 seconds or K13 reports `halted`, K14 halts the crossings.
+- K13 never writes to a buffer to fill in later. What is not in the log did not happen (Keyportis pattern).
+
+---
+
+## 4. Checkpoints and time stamps
+
+### 4.1 Checkpoint
+
+- Format per C2SP `tlog-checkpoint` (signed note): origin `mycelvion/<installation>`, size, root hash, signatures.
+- Every minute (or after 10,000 entries), the checkpoint service signs via K18 with `k13.checkpoint` (Ed25519, additionally ML-DSA-65 as soon as the store supports it; K18 LLD L18-3).
+- Before signing, the service checks the consistency proof to the previous checkpoint. If it fails, nothing is signed; K13 halts and reports to K14 and K21.
+- K18's journal sections are taken in as entries of type `k18.journal.section`. Checkpoint signatures appear there and therefore in the next checkpoint (no loop, K18 LLD 4.6).
+
+### 4.2 Time stamps under eIDAS (ADR-0006)
+
+- Every 15 minutes (configurable from 5 to 60 minutes) and on demand for audit packages, the service fetches a **qualified time stamp** per RFC 3161 for the latest checkpoint. The SHA-256 of the signed note is stamped; only hashes leave the platform.
+- The time stamp is verified (signature, provider certificate against the EU trusted list, hash) and written to the log as a `k13.timestamp` entry.
+- The default is a qualified provider from Estonia (e.g. SK ID Solutions), replaceable by any qualified provider on the EU trusted list. A second provider can be configured as a fallback.
+- **Offline or on failure:** checkpoints continue. As soon as the service is reachable, the latest checkpoint is stamped; a consistency proof links it to all unstamped ones. The time in between is evidenced only by our own signatures. K13 writes `system.timestamp.gap` for this, and every audit package states the gap.
+
+### 4.3 Witness (optional)
+
+On the customer's request, a witness outside our administration countersigns every checkpoint (protocol per C2SP `tlog-witness`), for example a service run by the customer's internal audit. Then not even the operator can roll back the state unnoticed (Actarius pattern).
+
+---
+
+## 5. Reading and verifying
+
+### 5.1 Access
+
+| Reader | What | Check |
+|---|---|---|
+| Components | Their own entries of a run (e.g. K11 for "unresolved") | mTLS, purpose |
+| Internal audit, security | All entries of their areas without personal parts | K03, role `audit.evidence` |
+| Employee representatives | Summaries and entries without personal parts | K03, role from K17 |
+| K17 | Personal parts for access requests and erasure | K03, request from K17 |
+| External verifiers | Checkpoints, tiles, audit packages | no rights needed for tiles without content; packages only with approval |
+
+The tiles contain only hashes. The entries themselves are stored separately and readable only through the API.
+
+### 5.2 Audit package (output 3)
+
+An audit package is a signed archive with:
+
+- the selected entries (by period, run or case), without personal parts unless the approval covers them;
+- inclusion proofs for every entry;
+- the checkpoints and consistency proofs over the period;
+- the time stamps and the providers' certificate chains;
+- the K18 verification keys for all versions involved;
+- a list of time-stamp gaps;
+- instructions for the verifier.
+
+Creating a package is itself an entry (`k13.audit-package`).
+
+### 5.3 Verifier
+
+A standalone program (Go, AGPL-3.0, published with Mycelvion). It verifies without access to the installation:
+
+1. Checkpoint signatures with the verification keys in the package.
+2. Consistency between all checkpoints.
+3. Inclusion of every entry.
+4. Time stamps against the EU trusted list.
+5. The chain via `previous` within gap-free ranges.
+6. Field lists against the event type catalogue.
+
+The result is a verification report that the tool can sign itself.
+
+---
+
+## 6. Data storage and operations
+
+| Part | Profile `small` | Profile `standard` |
+|---|---|---|
+| Tiles and entries | Tessera with file system on a persistent volume | Tessera with S3-compatible object storage (choice L13-1) |
+| Index | PostgreSQL, one instance | PostgreSQL, highly available |
+| Acceptor | 1 instance | ≥ 2 instances |
+| Checkpoint service | 1 instance | 2 instances, one active (leader election) |
+
+- Tessera's data is encrypted with `k13.data` from K18, in addition to the personal parts.
+- **Backup:** per K18.O. After a restore, K13 checks whether the restored state is consistent with the last **witnessed** checkpoint. Entries after the backup are missing; K13 writes `system.restore` with the range of lost sequence numbers and the last known checkpoint. A gap is never hidden.
+- **Growth:** about 1 KB per entry without personal parts. At 2 million entries a day, that is about 0.7 TB a year. Older tiles can move to cheaper storage.
+
+---
+
+## 7. Failure cases
+
+| Case | Behaviour |
+|---|---|
+| Unknown type or field | `k13.invalid.field` (400); the component counts as faulty, report to K15 |
+| Mandatory context missing | `k13.invalid.context` (400) |
+| Log not writable | `k13.halted.log` (503); heartbeat to K14 reports `halted` |
+| K18 unreachable | Keep accepting entries without personal parts; with personal parts `k13.halted.keys` (503) |
+| Consistency proof fails | Immediate halt, report to K14 and K21, no further checkpoints |
+| Time-stamping service unreachable | Keep working, add stamps later, `system.timestamp.gap` |
+| Duplicate submission with different content | `k13.conflict.idempotency` (409) |
+
+---
+
+## 8. Security
+
+| Threat | Countermeasure |
+|---|---|
+| Later change or removal | Merkle tree, signed checkpoints, external time stamps, optional witness |
+| Rollback of the whole log | Time stamps and witness bind the state externally; check after every restore |
+| Forged entries by a component | `source` only from mTLS; field lists; rules on which component may write which type |
+| Personal data in the evidence chain | Field lists, personal parts only encrypted, canary tests |
+| Evaluation of people | Index by pseudonym only for K17; queries are themselves recorded |
+
+---
+
+## 9. Tests
+
+| Kind | Content |
+|---|---|
+| Contract tests | `k13.evidence.v1` with all consumers from the catalogue |
+| Properties | No confirmation without a durable sequence number; proofs hold for random sequences; hash unchanged after key destruction |
+| Canary values | Test data with IBANs, email addresses and names in all fields; expected: rejection, or only as a personal part |
+| Failure | Switch off log, K18 and time-stamping service one at a time; expected per section 7 |
+| Tampering | Change or delete an entry in storage; expected: consistency check fires, halt |
+| Restore | Backup, more entries, restore; expected: gap stated, chain consistent from there |
+| Verifier | Packages from CI are verified by the tool; additionally with a third-party tool for C2SP formats |
+| Performance | 2,000 entries per second, 95th percentile ≤ 50 ms |
+
+---
+
+## 10. Open points
+
+| No. | Question | Proposal |
+|---|---|---|
+| L13-1 | Which S3-compatible object storage in the `standard` profile? | Choose together with the K09 LLD (originals need it too) |
+| L13-2 | Retention periods per event type | Default 3 years; configurable per customer and legal situation; check with the first customer |
+| L13-3 | Time-stamping service: contract and costs | Fix provider and quota before the pilot |
+| L13-4 | Witness at the customer as a product feature | Build only on demand |
