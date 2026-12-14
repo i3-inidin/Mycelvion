@@ -1,0 +1,95 @@
+asyncapi: 3.1.0
+info:
+  title: "K13 events"
+  version: 0.1.0
+  description: >
+    K13 events (K13 LLD, sections 3.2 and 4), as CloudEvents 1.0. Contain only
+    sequence numbers, sizes and hashes.
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k13.events.v1
+  x-mycelvion-consumers: [k14, k15, k17, k18, k21]
+defaultContentType: application/cloudevents+json
+channels:
+  checkpoints:
+    address: mycelvion.k13.checkpoints
+    messages:
+      created: { $ref: "#/components/messages/CheckpointCreated" }
+      timestamp: { $ref: "#/components/messages/TimestampReceived" }
+  state:
+    address: mycelvion.k13.state
+    messages:
+      heartbeat: { $ref: "#/components/messages/Heartbeat" }
+      halted: { $ref: "#/components/messages/Halted" }
+operations:
+  publishCheckpoints:
+    action: send
+    channel: { $ref: "#/channels/checkpoints" }
+  publishState:
+    action: send
+    channel: { $ref: "#/channels/state" }
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required: [specversion, id, source, type, time, data]
+      properties:
+        specversion: { const: "1.0" }
+        id: { $ref: "common.yaml#/$defs/Id" }
+        source: { type: string }
+        type: { type: string, pattern: "^k13\\." }
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+        data: { type: object }
+  messages:
+    CheckpointCreated:
+      name: k13.checkpoint.created
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [size, root]
+                properties:
+                  size: { type: integer }
+                  root: { $ref: "common.yaml#/$defs/Hash" }
+    TimestampReceived:
+      name: k13.timestamp.received
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [size, provider, time]
+                properties:
+                  size: { type: integer }
+                  provider: { type: string }
+                  time: { $ref: "common.yaml#/$defs/Timestamp" }
+                  added_later: { type: boolean }
+    Heartbeat:
+      name: k13.heartbeat
+      description: Every 5 seconds to K14; if missing for 30 seconds, the crossings halt.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [acceptor, size]
+                properties:
+                  acceptor: { type: string, enum: [ready, halted] }
+                  size: { type: integer }
+    Halted:
+      name: k13.halted
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [reason]
+                properties:
+                  reason:
+                    type: string
+                    enum: [log, keys, consistency]

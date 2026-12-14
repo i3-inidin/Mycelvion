@@ -1,445 +1,446 @@
-# High-Level-Design Mycelvion
+# Mycelvion high-level design
 
 | | |
 |---|---|
-| **Stand** | 14.12.2026, Entwurf 0.3 |
-| **Grundlagen** | [R1] Architekturbild A4 (14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (14.12.2026)<br>[E] Entscheidungen [ADR-0001 bis ADR-0017](entscheidungen/)<br>[A] Analyse von Custos, Actarius und Mnemosarch (14.12.2026; Prüfungen P-01 bis P-03; Nachträge Keyportis P-04 und Sigillarch P-05) |
-| **Zweck** | Gesamtbild der Plattform: Komponenten, Grenzen, Datenflüsse, Abhängigkeiten und Regeln. Grundlage für ein eigenes High-Level- und Low-Level-Design je Komponente. |
+| **Version** | 14 Dec 2026, draft 0.3 |
+| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0017](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
+| **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
-Kennzeichnung: Was direkt aus [R1], [R2] oder einer Entscheidung [E] stammt, ist mit der Quelle markiert. **[Annahme]** markiert Ergänzungen, die in den Grundlagen nicht stehen und im Low-Level-Design zu bestätigen sind.
+Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked with its source. **[Assumption]** marks additions that are not in the sources and must be confirmed in the low-level design.
 
-**Änderungen in 0.3** (nach der Analyse [A] der Vorbilder):
-- Das Aktions-Token entsteht erst nach Berechtigung, Regelwerk und gegebenenfalls Freigabe (3.3).
-- Das Gateway verbraucht das Token vor der Ausführung und stellt einen Ausführungsbeleg aus, den der Guardian prüft (I-17).
-- Eine dritte Grenze für Agentenrechte kommt hinzu: die Zulassung im Register (I-16).
-- Schreibende Tokens binden die exakten Parameter.
-- Guardians (K20) und Meldesystem (K21) sind neu entworfen.
-- K02, K11, K13, K14 und K19 übernehmen konkrete Muster aus Custos und Actarius, K09 und K12 aus Mnemosarch.
-- Microsoft Graph gehört zu den Schnittstellen in Stufe 1.
-- Code aus Custos, Actarius und Mnemosarch darf übernommen werden.
-- „Mandant“ heißt jetzt „Bereich“ bzw. „Installation“.
+**Changes in 0.3** (after the analysis [A] of the reference projects):
+- The action token is created only after authorisation, rulebook and, where needed, approval (3.3).
+- The gateway consumes the token before execution and issues an execution receipt that the guardian checks (I-17).
+- A third limit on agent rights is added: admission in the registry (I-16).
+- Write tokens bind the exact parameters.
+- Guardians (K20) and the reporting system (K21) are newly designed.
+- K02, K11, K13, K14 and K19 adopt concrete patterns from Custos and Actarius, K09 and K12 from Mnemosarch.
+- Microsoft Graph is one of the stage 1 interfaces.
+- Code from Custos, Actarius and Mnemosarch may be adopted.
+- "Tenant" is now called "area" or "installation".
 
-**Änderungen in 0.2:**
-- Die Entscheidungen E-01 bis E-13 sind eingearbeitet.
-- Neu sind K19 Token-Dienst, K20 Guardians und K21 Meldesystem.
-- Agenten handeln nur mit delegierten Benutzerrechten.
-- Das Modell-Gateway ist anbieteroffen, routet und gehört zu Stufe 1.
-- Es gibt ein Paket je Kunde mit drei Betriebsorten.
-- Die Konnektoren arbeiten je offenem Standard.
+**Changes in 0.2:**
+- Decisions E-01 to E-13 are incorporated.
+- New: K19 token service, K20 guardians and K21 reporting system.
+- Agents act only with delegated user rights.
+- The model gateway is provider-open, routes, and belongs to stage 1.
+- There is one package per customer with three deployment sites.
+- Connectors work per open standard.
 
 ---
 
-## 1. Systemkontext
+## 1. System context
 
-Die Plattform berührt die Außenwelt an drei Übergängen: Wissen, Modelle und Handlungen. Menschen und Agenten kommen durch dieselbe Tür ([R1]). Vor den Zielsystemen steht zusätzlich eine letzte Sperre, die Guardians ([E] ADR-0005).
+The platform touches the outside world at three crossings: knowledge, models and actions. People and agents come through the same door ([R1]). In front of the target systems there is an additional last barrier, the guardians ([E] ADR-0005).
 
 ```mermaid
 flowchart TB
-  subgraph Nutzer["Eingang 1"]
-    M[Menschen<br/>Web, Teams, später Slack]
-    A[KI-Agenten<br/>MCP, A2A, REST]
-    T[Auslöser<br/>Zeitpläne, Webhooks, Ereignisse]
+  subgraph Users["Input 1"]
+    M[People<br/>Web, Teams, later Slack]
+    A[AI agents<br/>MCP, A2A, REST]
+    T[Triggers<br/>Schedules, webhooks, events]
   end
-  AV[Aufsicht und Verwaltung<br/>Admins, Revision, Mitbestimmung, Datenschutz]
-  IDM[Externes IDM<br/>OIDC, SAML, SCIM]
+  AV[Oversight and administration<br/>Admins, audit, co-determination, data protection]
+  IDM[External IDM<br/>OIDC, SAML, SCIM]
 
-  subgraph P["Plattform, eine Installation je Kunde"]
-    Z[K01 Zugang] --> IR[K02 Identität, K03 Zugriff, K19 Token-Dienst]
-    IR --> RM[K04 Register und Marktplatz]
-    RM --> AR[Arbeit: K05 Assistent, K06 Agenten-Laufzeit,<br/>K07 Abläufe, K08 Agent Builder]
-    AR --> U1[Übergang 1<br/>K09 Wissensschicht]
-    AR --> U2[Übergang 2<br/>K10 Modell-Gateway]
-    AR --> U3[Übergang 3<br/>K11 Handlungs-Gateway]
-    AR -.-> LS[K12 Lernschleife]
-    NS[Nachweis und Steuerung<br/>K13–K18, K21]
+  subgraph P["Platform, one installation per customer"]
+    Z[K01 Access] --> IR[K02 Identity, K03 Access decision, K19 Token service]
+    IR --> RM[K04 Registry and marketplace]
+    RM --> AR[Work: K05 Assistant, K06 Agent runtime,<br/>K07 Workflows, K08 Agent builder]
+    AR --> U1[Crossing 1<br/>K09 Knowledge layer]
+    AR --> U2[Crossing 2<br/>K10 Model gateway]
+    AR --> U3[Crossing 3<br/>K11 Action gateway]
+    AR -.-> LS[K12 Learning loop]
+    NS[Proof and control<br/>K13–K18, K21]
   end
 
   M & A & T --> Z
-  IDM -- "Benutzer und Gruppen" --> IR
+  IDM -- "Users and groups" --> IR
   AV --> NS
-  Q[Quellsysteme<br/>offene Standards] -- "Eingang 2: Inhalte und Rechte" --> U1
-  U2 <--> MO[Modelle<br/>beliebige Provider und lokal]
-  U3 -- "Ausgang 2: Handlungen" --> G[K20 Guardians] --> ZS[Zielsysteme]
-  ZS -. "Protokolle für den Abgleich" .-> U3
-  Z -- "Ausgang 1: Antworten, Ergebnisse" --> M & A
-  NS -- "Ausgang 3: Nachweise, Export" --> EX[Nachweise und Export]
-  NS -. "Kontrollpunkte" .-> TS[eIDAS-Zeitstempeldienst]
+  Q[Source systems<br/>open standards] -- "Input 2: content and rights" --> U1
+  U2 <--> MO[Models<br/>any provider and local]
+  U3 -- "Output 2: actions" --> G[K20 Guardians] --> ZS[Target systems]
+  ZS -. "Logs for reconciliation" .-> U3
+  Z -- "Output 1: answers, results" --> M & A
+  NS -- "Output 3: proofs, export" --> EX[Proofs and export]
+  NS -. "Checkpoints" .-> TS[eIDAS time-stamping service]
 ```
 
-| Grenze | Richtung | Inhalt | Quelle |
+| Boundary | Direction | Content | Source |
 |---|---|---|---|
-| Eingang 1 | herein | Fragen, Aufträge, Agentenaufrufe, Ereignisse | [R1] |
-| Eingang 2 | herein | Inhalte und Zugriffsrechte der Quellsysteme über offene Standards, laufend | [R1], [E] ADR-0003 |
-| IDM | herein | Benutzer und Gruppen über OIDC, SAML, SCIM | [E] ADR-0004 |
-| Ausgang 1 | hinaus | Antworten mit Quelle und Status (F6), Ergebnisse | [R1] |
-| Ausgang 2 | hinaus | Handlungen in Zielsystemen, über Guardians | [R1], [E] ADR-0005 |
-| Ausgang 3 | hinaus | Nachweise, Prüfpaket, vollständiger Datenexport | [R1] |
-| Modelle | beide | Modellaufrufe zu beliebigen Providern, nur über das Modell-Gateway | [R1], [E] ADR-0007 |
-| Zeitstempel | hinaus | Hashes der Kontrollpunkte der Nachweiskette | [E] ADR-0006 |
-| Aufsicht | herein | Regeln, Freigaben, Halt | [R1] |
+| Input 1 | in | Questions, tasks, agent calls, events | [R1] |
+| Input 2 | in | Content and access rights of source systems via open standards, continuously | [R1], [E] ADR-0003 |
+| IDM | in | Users and groups via OIDC, SAML, SCIM | [E] ADR-0004 |
+| Output 1 | out | Answers with source and status (F6), results | [R1] |
+| Output 2 | out | Actions in target systems, through guardians | [R1], [E] ADR-0005 |
+| Output 3 | out | Proofs, audit package, complete data export | [R1] |
+| Models | both | Model calls to any provider, only through the model gateway | [R1], [E] ADR-0007 |
+| Time stamps | out | Hashes of the evidence chain checkpoints | [E] ADR-0006 |
+| Oversight | in | Rules, approvals, halts | [R1] |
 
 ---
 
-## 2. Bausteine
+## 2. Building blocks
 
-Die Kennungen K01 bis K21 sind die Einheiten, für die je ein eigenes High-Level- und Low-Level-Design entsteht. Die Spalte „Stufe“ nennt die Baustufe, in der die Komponente zuerst gebraucht wird.
+The identifiers K01 to K21 are the units for which a separate high-level and low-level design is written. The "Stage" column gives the build stage in which the component is first needed.
 
-### 2.1 Zugang und Vertrauen
+### 2.1 Access and trust
 
-| ID | Komponente | Aufgabe | Stufe | Quelle |
+| ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
-| K01 | **Zugang (F1)** | Eine Tür für alle. Für Menschen: Web-App und Teams-Einbindung als Chatbot (Stufe 1), Slack ab Stufe 2. Für Agenten: MCP-Server, A2A und REST. Für beide gelten dieselben Regeln. | 1 | [R1], [E] ADR-0012 |
-| K02 | **Identität (F2)** | *Menschen:* Benutzer und Gruppen kommen aus einem externen IDM über OIDC, SAML und SCIM, unabhängig vom Produkt (z. B. Entra ID, Google Workspace, Keycloak); eine eigene Anmeldung mit Passkeys bleibt möglich. *Verzeichnis:* Menschen, Dienste und Agenten sind Identitäten; Bereiche sind hart getrennt. *Agentenidentität* (Muster Custos): dreistufig aus Definition, Bereitstellung und Laufzeit. Eigentümer, verantwortlicher Mensch, Autonomie-Obergrenze und Höchstdauer sind **Pflichtfelder**. Die Laufzeit hat einen eigenen, kurzlebigen Schlüssel, der an das Zugangstoken und an das Aktions-Token gebunden wird. *Zugangstoken* (Muster Keyportis, Token-Tausch nach RFC 8693): K02 stellt es aus; es nennt den Benutzer als `sub`, den Agenten als `act`, genau eine registrierte Zielgruppe und einen Umfang, der beim Tausch nur kleiner wird. Unbekannte Zielgruppen werden abgelehnt, es gibt kein Refresh-Token für Agenten, die Sitzung wird bei jedem Tausch geprüft. Laufzeit für Agenten standardmäßig höchstens 2 Minuten, für Vermittler wie den MCP-Server höchstens 5 Minuten und nie länger als das Ausgangstoken. Ein Zugangstoken ersetzt nie ein Aktions-Token. Eine Delegationsantwort ohne Verweis, Zeitpunkt oder Ende gilt als Fehler, nie als Erlaubnis. Fällt der Mensch weg, stoppt der Agent. *Delegation* als eigener, dauerhaft gespeicherter Datensatz mit Umfang (Aktion und Ressource), Grund, Ablauf, Prüftermin und Widerruf. Nur Menschen delegieren, Agent an Agent ist verboten, und empfangene Rechte werden nicht weitergegeben. Ein Agent handelt **immer im Kontext eines Benutzers und nur mit delegierten Rechten, nie mit eigenen**. Seine wirksamen Rechte sind die Schnittmenge aus drei Grenzen (I-16). Die Aufsicht durch den verantwortlichen Menschen wird bei jeder Entscheidung geprüft. Der Widerruf gilt mit Stichzeitpunkt. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
-| K03 | **Zugriffsentscheidung (F2)** | Eine Stelle entscheidet, wer was sehen und welche Aktion anstoßen darf, nach Rolle, Attribut, Beziehung und Zweck. Verbot schlägt Erlaubnis. Entschieden wird hier, durchgesetzt an den Übergängen. Sie regelt die **Berechtigung**, nicht den Inhalt einer Handlung (der gehört zum Regelwerk in K11). Feste Reihenfolge der Prüfschritte; jede Entscheidung trägt Regelkennung und Richtlinienversion; Änderung und Nachweis in derselben Transaktion (Muster Custos). | 1 | [R1], [E] ADR-0005, [A] |
-| K19 | **Token-Dienst** | Stellt ein Aktions-Token erst aus, **nachdem** Berechtigung (K03), Regelwerk (K11) und gegebenenfalls die menschliche Freigabe zugestimmt haben (siehe 3.3). Absender, Agent und Auftraggeber übernimmt er aus der geprüften Identität, nie aus der Anfrage. *Felder* nach dem Vertrag `capability.v1` aus Custos: Auftraggeber, Agent, Laufzeitschlüssel, Zweck, Handlungstyp, Werkzeug, Ziel. Bei schreibenden Handlungen werden die **exakten Parameter** über einen Hash gebunden. Bei lesenden Handlungen gilt ein Rahmen mit Budget. *Lebenszyklus* nach dem Grant aus Actarius: signiert, vor der Ausgabe im Nachweis versiegelt, Gültigkeit Sekunden bis wenige Minuten (Standard 5 Minuten). Einmalige Verwendung ist Standard für Schreibzugriffe; die Zustände sind reserviert, verbraucht und ungültig. Nach einer Wiederherstellung werden alle offenen Tokens widerrufen. *Schlüssel:* K19 hält **keinen privaten Schlüssel**, sondern lässt jedes Token über den Schlüsseldienst aus K18 signieren. Dasselbe gilt für Zugangstokens (K02), den Ausführungsbeleg (K11) und die Kontrollpunkte (K13). | 2 | [E] ADR-0004, ADR-0014, [A] |
-| K04 | **Register und Marktplatz** | Ein Katalog für Menschen und Agenten: Agenten, Werkzeuge, Skills, Wissensräume, Modelle und Apps, je mit Eigentümer, Zweck, Risikoklasse und Kosten. Nur Eingetragenes und Freigegebenes läuft. Zuerst ein interner Katalog, später ein Marktplatz über Kundengrenzen. Gelernte Verfahren werden hier als versionierte Skills geführt. In Stufe 1 gibt es ein minimales Register für Modelle und Agenten. | 1 (minimal), 2 | [R1], [R2] |
+| K01 | **Access (F1)** | One door for everyone. For people: web app and Teams integration as a chatbot (stage 1), Slack from stage 2. For agents: MCP server, A2A and REST. The same rules apply to both. | 1 | [R1], [E] ADR-0012 |
+| K02 | **Identity (F2)** | *People:* users and groups come from an external IDM via OIDC, SAML and SCIM, independent of the product (e.g. Entra ID, Google Workspace, Keycloak); a separate sign-in with passkeys remains possible. *Directory:* people, services and agents are identities; areas are strictly separated. *Agent identity* (Custos pattern): three tiers of definition, deployment and runtime. Owner, responsible person, autonomy ceiling and maximum duration are **mandatory fields**. The runtime has its own short-lived key, bound to the access token and the action token. *Access token* (Keyportis pattern, token exchange per RFC 8693): issued by K02; it names the user as `sub`, the agent as `act`, exactly one registered audience, and a scope that can only shrink on exchange. Unknown audiences are rejected, agents get no refresh token, and the session is checked on every exchange. Lifetime for agents by default at most 2 minutes, for intermediaries such as the MCP server at most 5 minutes and never longer than the original token. An access token never replaces an action token. A delegation response without reference, timestamp or end is an error, never a permission. If the person goes away, the agent stops. *Delegation* as a separate, persistently stored record with scope (action and resource), reason, expiry, review date and revocation. Only people delegate; agent-to-agent delegation is forbidden, and received rights are not passed on. An agent **always acts in a user's context and only with delegated rights, never with its own**. Its effective rights are the intersection of three limits (I-16). Oversight by the responsible person is checked at every decision. Revocation takes effect from a cut-off time. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
+| K03 | **Access decision (F2)** | One place decides who may see what and trigger which action, by role, attribute, relationship and purpose. Deny beats allow. Decisions are made here and enforced at the crossings. It governs **authorisation**, not the content of an action (that belongs to the rulebook in K11). Fixed order of checks; every decision carries rule ID and policy version; change and proof in the same transaction (Custos pattern). | 1 | [R1], [E] ADR-0005, [A] |
+| K19 | **Token service** | Issues an action token only **after** authorisation (K03), rulebook (K11) and, where needed, human approval have agreed (see 3.3). It takes sender, agent and principal from the verified identity, never from the request. *Fields* per the Custos contract `capability.v1`: principal, agent, runtime key, purpose, action type, tool, target. For write actions, the **exact parameters** are bound via a hash. For read actions, a frame with a budget applies. *Lifecycle* per the Actarius grant: signed, sealed in the evidence chain before issue, valid for seconds to a few minutes (default 5 minutes). Single use is the default for writes; the states are reserved, consumed and invalid. After a restore, all open tokens are revoked. *Keys:* K19 holds **no private key**; it has every token signed by the key service in K18. The same applies to access tokens (K02), the execution receipt (K11) and checkpoints (K13). | 2 | [E] ADR-0004, ADR-0014, [A] |
+| K04 | **Registry and marketplace** | One catalogue for people and agents: agents, tools, skills, knowledge spaces, models and apps, each with owner, purpose, risk class and costs. Only registered and approved items run. First an internal catalogue, later a marketplace across customers. Learned procedures are kept here as versioned skills. Stage 1 has a minimal registry for models and agents. | 1 (minimal), 2 | [R1], [R2] |
 
-### 2.2 Arbeit
+### 2.2 Work
 
-| ID | Komponente | Aufgabe | Stufe | Quelle |
+| ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
-| K05 | **Assistent (F3)** | Beantwortet Fragen nur aus freigegebenen Belegen, nennt Quelle und Status und enthält sich, wenn Belege fehlen oder sich widersprechen. | 1 | [R1], [R2] |
-| K06 | **Agenten-Laufzeit** | Jede Sitzung läuft abgeschottet, delegiert oder autonom. Höchstens zwei von drei zugleich: ungeprüfte Eingaben, sensible Daten, Außenwirkung. Auch autonome Sitzungen und solche aus Auslösern laufen im Namen ihres Benutzers, mit einer vorab erteilten, befristeten Delegation. | 2 | [R1], [E] ADR-0004 |
-| K07 | **Abläufe und Standard-Apps** | Auslöser, Schritte und Freigaben durch Menschen. Standard-Apps werden angebunden, nicht nachgebaut. | 2 | [R1] |
-| K08 | **Agent Builder** | Vorlagen, Tests und Qualitätsmessung. Veröffentlicht wird in das Register, nie direkt in den Betrieb. | 2 | [R1] |
+| K05 | **Assistant (F3)** | Answers questions only from approved evidence, names source and status, and abstains when evidence is missing or contradictory. | 1 | [R1], [R2] |
+| K06 | **Agent runtime** | Every session runs isolated, delegated or autonomous. At most two of three at once: untrusted input, sensitive data, external effect. Autonomous sessions and those started by triggers also run on behalf of their user, with a delegation granted in advance and limited in time. | 2 | [R1], [E] ADR-0004 |
+| K07 | **Workflows and standard apps** | Triggers, steps and approvals by people. Standard apps are connected, not rebuilt. | 2 | [R1] |
+| K08 | **Agent builder** | Templates, tests and quality measurement. Publishing goes into the registry, never directly into operation. | 2 | [R1] |
 
-Zwischen der Arbeit und den Übergängen gilt: **Jeder Aufruf trägt Identität, Auftraggeber und Zweck** ([R1]).
+Between work and the crossings: **every call carries identity, principal and purpose** ([R1]).
 
-### 2.3 Übergänge
+### 2.3 Crossings
 
-| ID | Komponente | Aufgabe | Stufe | Quelle |
+| ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
-| K09 | **Wissensschicht (Übergang 1)** | *W1 Konnektoren* je offenem Standard statt je Produkt: MCP, REST mit OpenAPI, OData, Microsoft Graph, WebDAV, IMAP, Git und S3 in Stufe 1; Sonderwege wie Browser-Automatisierung für Altsysteme ab Stufe 2. Zugriffsrechte werden übernommen, entweder durch Live-Abruf im Namen des Benutzers (OAuth On-Behalf-Of, die Quelle prüft selbst) oder durch Indexierung nur mit Rechteangabe. *W2 Quellenspeicher:* Das Original ist maßgeblich. *W3 Ableitungen:* Volltext- und Vektorindex, Aussagen, Glossar und Graph, versioniert und neu erzeugbar, in getrennten Spezialsystemen je Zweck. *F4 Abruf:* Rechte und Zweck werden je Treffer unmittelbar vor der Herausgabe geprüft; Verweigertes bleibt unsichtbar. *Aussagen mit Status:* Quelle, Verantwortliche, Gültigkeit, Zweitprüfung; Beziehungen stützt, widerspricht, ersetzt. *Gedächtnis* als Ableitung mit Quellenbezug. Löschen pflanzt sich auf alle Ableitungen fort; Ableitungen aus mehreren Quellen werden ungültig, sobald eine davon gelöscht wird, und nach einer Wiederherstellung werden Löschungen erneut angewendet. *Muster aus Mnemosarch:* fester Abfragestand je Abfrage (Daten, Rechte, Löschungen), belegte Textstellen, Herkunft jeder Ableitung, keine Andeutung verborgener Treffer, auch nicht über Zähler. Mnemosarch ist Kandidat für Originale und Volltext; das LLD vergleicht es mit Standardsystemen, ohne feste Abhängigkeit in Stufe 1. | 1 | [R1], [E] ADR-0001, ADR-0003, ADR-0015, [A] |
-| K10 | **Modell-Gateway (Übergang 2, F5)** | Ein Weg zu allen Modellen, **anbieteroffen**: beliebig viele kommerzielle Provider und lokal betriebene Modelle. *Modellregister* mit Fähigkeiten (z. B. Text, Reasoning, Code, Bild, Recherche), Preisen, Datenstandort und Qualitätswerten aus eigenen Tests. *Routing* nach Aufgabe, Komplexität, Kosten und Verfügbarkeit, fest vorgegeben oder automatisch (bestes geeignetes bzw. günstigstes erreichbares Modell), mit Ausweichweg bei Ausfall. *Regeln und Budgets* je Bereich, Gruppe und Benutzer. *Datenklasse vor Routing:* Die Richtlinie prüft je Aufruf, ob diese Datenklasse zu diesem Provider darf. *Maskierung* personenbezogener Daten. Kein Aufruf geht am Gateway vorbei. | 1 | [R1], [E] ADR-0007, ADR-0013 |
-| K11 | **Handlungs-Gateway (Übergang 3)** | *H1 erklären:* Der Agent meldet eine typisierte Handlung mit Parametern und Zweck an. *H2 entscheiden:* erst die Berechtigung über K03 (Benutzerrecht, Delegation, Zulassung des Agenten), dann das Verhalten nach dem Regelwerk (Muster Actarius). Das Regelwerk besteht aus signierten, versionierten Regeldokumenten mit Eigentümer, Grundcode und drei Stufen (Grundregel, Standard, Ausnahme); eine Ausnahme hebt nie eine Grundregel auf. Ergebnis: erlauben, ablehnen oder vorlegen. *Vorlage:* Ein Mensch, der nicht der Auftraggeber ist, bestätigt mit Begründung. Danach meldet der Agent **neu** an und erhält eine eigene Entscheidung. *H3 freigeben:* Nur bei „erlauben“ stellt K19 das Aktions-Token aus. *H4 ausführen:* Das Gateway prüft die Signatur, berechnet den Parameter-Hash selbst und prüft den Inhalt. Dann prüft es Halt und Uhr, **verbraucht das Token vor der Ausführung**, prüft den Halt erneut und führt aus. Das Token wird erst verbraucht, wenn alle anderen Prüfungen bestanden sind, damit eine fehlerhafte Anfrage kein gültiges Token entwertet (Muster Sigillarch). Nach einem Absturz ist eine Handlung höchstens „ungeklärt“, nie doppelt. Anhalten ist etwas anderes als Ablehnen: Fällt eine Abhängigkeit aus, wird angehalten. Für das Ziel stellt das Gateway einen signierten **Ausführungsbeleg** aus, gebunden an Token, Ziel und Inhalts-Hash. *Benutzerkontext:* Bei Postfach, Dateien und ähnlichen Zielen handelt das Gateway mit einem Token des Benutzers (z. B. OAuth On-Behalf-Of über Entra ID), sonst mit eigenen Zugangsdaten. Agenten erhalten nie Zugangsdaten. Der Weg ist im LLD neu zu entwerfen. *H5 nachprüfen:* Ein Beobachter gleicht die Protokolle der Ziele mit den Tokens ab. Werkzeugklassen werden danach eingeteilt, was das Ziel beweisen kann. Werkzeuge hängen als MCP-Server oder API dahinter. Das Gateway begrenzt, welche persönlichen Gedächtniseinträge in welchen Werkzeugaufruf gelangen. Abgelehnte Inhalte und Befunde gehen an K21. | 2 | [R1], [R2], [E] ADR-0005, ADR-0014, [A] |
-| K20 | **Guardians** | Letzte Sperre vor den Zielsystemen; neu entworfen, weil das Vorbild in Actarius im Prozess des Gateways läuft und keine Tokens prüft. *Unabhängig:* eigener Prozess, eigene Konfiguration und eigene Schlüssel; Betrieb getrennt vom Gateway. *Prüft:* Signatur des Aktions-Tokens, den Ausführungsbeleg des Gateways (passen Ziel und Inhalts-Hash?) und den Inhalt gegen die Verbote des Regelwerks. *Darf nur einschränken, nie erlauben.* *Form:* als vorgeschalteter Dienst vor einem Ziel oder als Erweiterung eines (Reverse-)Proxys. Weil ein Proxy nur HTTP sieht und keine typisierte Handlung, braucht es je Protokoll einen Übersetzer (z. B. Microsoft Graph, SMTP, REST eines Zielsystems). *Erkennungsprofil:* Was erkannt wird und was ausdrücklich nicht (z. B. Umschreibungen, Bilder), ist veröffentlicht. *Probe:* Regelmäßige Testhandlungen (z. B. alle 15 Minuten) prüfen, ob der Guardian noch blockiert; eine fehlgeschlagene Probe ist ein Vorfall für K21. *Begrenzungen* wie Sendungen je Agent und Empfänger im Zeitraum. | 2 | [E] ADR-0005, ADR-0014, [A] |
+| K09 | **Knowledge layer (crossing 1)** | *W1 connectors* per open standard instead of per product: MCP, REST with OpenAPI, OData, Microsoft Graph, WebDAV, IMAP, Git and S3 in stage 1; special routes such as browser automation for legacy systems from stage 2. Access rights are taken over either by live retrieval on the user's behalf (OAuth On-Behalf-Of, the source checks itself) or by indexing only with rights information. *W2 source store:* the original is authoritative. *W3 derivatives:* full-text and vector index, statements, glossary and graph, versioned and reproducible, in separate specialised systems per purpose. *F4 retrieval:* rights and purpose are checked per hit immediately before release; anything denied stays invisible. *Statements with status:* source, owners, validity, second review; relations supports, contradicts, replaces. *Memory* as a derivative with source reference. Deletion propagates to all derivatives; derivatives from several sources become invalid as soon as one of them is deleted, and after a restore, deletions are reapplied. *Mnemosarch patterns:* fixed query snapshot per query (data, rights, deletions), evidenced text passages, provenance of every derivative, no hint of hidden hits, not even through counts. Mnemosarch is a candidate for originals and full text; the LLD compares it with standard systems, without a hard dependency in stage 1. | 1 | [R1], [E] ADR-0001, ADR-0003, ADR-0015, [A] |
+| K10 | **Model gateway (crossing 2, F5)** | One route to all models, **provider-open**: any number of commercial providers and locally operated models. *Model registry* with capabilities (e.g. text, reasoning, code, image, research), prices, data location and quality scores from our own tests. *Routing* by task, complexity, cost and availability, fixed or automatic (best suitable or cheapest reachable model), with a fallback route on failure. *Rules and budgets* per area, group and user. *Data class before routing:* the policy checks for each call whether this data class may go to this provider. *Masking* of personal data. No call bypasses the gateway. | 1 | [R1], [E] ADR-0007, ADR-0013 |
+| K11 | **Action gateway (crossing 3)** | *H1 declare:* the agent declares a typed action with parameters and purpose. *H2 decide:* first authorisation via K03 (user right, delegation, agent admission), then behaviour according to the rulebook (Actarius pattern). The rulebook consists of signed, versioned rule documents with owner, reason code and three tiers (baseline rule, default, exception); an exception never overrides a baseline rule. Result: allow, deny or refer. *Referral:* a person who is not the principal confirms with a justification. The agent then declares **again** and gets a new decision. *H3 release:* only on "allow" does K19 issue the action token. *H4 execute:* the gateway checks the signature, computes the parameter hash itself and checks the content. It then checks halt and clock, **consumes the token before execution**, checks the halt again and executes. The token is consumed only after all other checks have passed, so a faulty request does not invalidate a valid token (Sigillarch pattern). After a crash, an action is at worst "unresolved", never duplicated. Halting is not the same as denying: if a dependency fails, the gateway halts. For the target, the gateway issues a signed **execution receipt**, bound to token, target and content hash. *User context:* for mailboxes, files and similar targets, the gateway acts with a user token (e.g. OAuth On-Behalf-Of via Entra ID), otherwise with its own credentials. Agents never receive credentials. This route must be newly designed in the LLD. *H5 verify:* an observer reconciles the targets' logs with the tokens. Tool classes are grouped by what the target can prove. Tools sit behind as MCP servers or APIs. The gateway limits which personal memory entries reach which tool call. Rejected content and findings go to K21. | 2 | [R1], [R2], [E] ADR-0005, ADR-0014, [A] |
+| K20 | **Guardians** | Last barrier in front of the target systems; newly designed because the Actarius model runs in the gateway's process and checks no tokens. *Independent:* own process, own configuration and own keys; operated separately from the gateway. *Checks:* the action token's signature, the gateway's execution receipt (do target and content hash match?) and the content against the rulebook's prohibitions. *May only restrict, never allow.* *Form:* as a service in front of a target or as an extension of a (reverse) proxy. Because a proxy sees only HTTP and not a typed action, each protocol needs a translator (e.g. Microsoft Graph, SMTP, a target system's REST API). *Detection profile:* what is detected and what is explicitly not (e.g. paraphrases, images) is published. *Probe:* regular test actions (e.g. every 15 minutes) check that the guardian still blocks; a failed probe is an incident for K21. *Limits* such as sends per agent and recipient per period. | 2 | [E] ADR-0005, ADR-0014, [A] |
 
-### 2.4 Lernen
+### 2.4 Learning
 
-| ID | Komponente | Aufgabe | Stufe | Quelle |
+| ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
-| K12 | **Lernschleife** | Vierter Weg neben F, W und H, mit sechs Schritten von L1 Aufzeichnen bis L6 Messen und Zurückrufen (siehe 3.4). Der Erfahrungsspeicher ist ein **eigener Dienst** mit eigenem, pseudonymisiertem Speicher, getrennt von Nachweiskette und Wissensschicht. Der Status „bewährt“ und der automatische Aufstieg werden hier geführt, nicht in der Wissensschicht. Was ein Agent speichert, ist immer als „erzeugt“ gekennzeichnet und braucht eine Quelle; ein Modellvorschlag wird nie selbst „geprüft“, sondern ein Mensch legt eine neue Aussage an. Ergebnisse gehen als Aussagen mit Status in die Wissensschicht (K09) und als versionierte Skills ins Register (K04). | 1 (L1, persönliches Gedächtnis), 2–4 | [R2], [E] ADR-0008, [A] |
+| K12 | **Learning loop** | Fourth path next to F, W and H, with six steps from L1 record to L6 measure and recall (see 3.4). The experience store is a **separate service** with its own pseudonymised storage, separate from the evidence chain and the knowledge layer. The "proven" status and automatic promotion are managed here, not in the knowledge layer. Whatever an agent stores is always marked "generated" and needs a source; a model proposal never becomes "reviewed" by itself; a person creates a new statement instead. Results go into the knowledge layer (K09) as statements with status and into the registry (K04) as versioned skills. | 1 (L1, personal memory), 2–4 | [R2], [E] ADR-0008, [A] |
 
-### 2.5 Nachweis und Steuerung
+### 2.5 Proof and control
 
-Jede Schicht schreibt hierher. Nichts wirkt nach außen ohne Eintrag ([R1]).
+Every layer writes here. Nothing takes effect outside without an entry ([R1]).
 
-| ID | Komponente | Aufgabe | Stufe | Quelle |
+| ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
-| K13 | **Nachweiskette** | Jede Entscheidung, jeder Abruf, jede Handlung, lückenlos verkettet und unabhängig nachprüfbar: Laufnummer und Hash-Kette, **Merkle-Kontrollpunkte**, bezeugt bei einem **qualifizierten Zeitstempeldienst nach eIDAS**. Personenbezogene Teile werden über Schlüssel gelöscht, sodass der Eintrag prüfbar bleibt. Festgehalten wird, *welcher* Gedächtniseintrag verwendet wurde, nicht sein Inhalt. | 1 | [R1], [R2], [E] ADR-0006, [A] |
-| K14 | **Notausschalter** | Stoppt Agent, Werkzeug, Handlungstyp, Aufgabe, einzelnes Token oder die ganze Installation. Läuft unabhängig von Entscheidung und Nachweis. Für den Halt der ganzen Installation sind zwei Personen nötig oder eine dokumentierte Prüfung. Die Aufhebung beginnt mit einer Beobachtungsphase. Bleibt die Rückfrage der Übergänge unbeantwortet, halten sie an. | 1 | [R1], [A] |
-| K21 | **Meldesystem** | Neuentwicklung, im Vorbild gibt es nur Einzelteile. *Eingänge:* Befunde des Beobachters (H5: Handlung im Ziel ohne passendes Token oder umgekehrt), abgelehnte Inhalte aus K11 und K20, fehlgeschlagene Guardian-Proben, Pflichten mit abgelaufener Frist, Auffälligkeiten aus K15 (z. B. ungewöhnliche Häufung von Ablehnungen eines Agenten). *Verarbeitung:* Bündeln zu Vorfällen, Schweregrad, Zuständigkeit (Eigentümer und verantwortlicher Mensch des Agenten, Eigentümer des Werkzeugs). *Ausgänge:* Nachvalidierung des Agenten im Agent Builder (K08, Tests gegen die gemeldeten Fälle) mit Sperre bis zum Abschluss; Auslösen des Notausschalters (K14) nach Regel; Meldung an den Verantwortlichen. *Grenze:* Gemeldet wird über Agenten und Werkzeuge, nie über die Leistung von Personen (I-12). | 2 | [E] ADR-0005, ADR-0014, [A] |
-| K15 | **Beobachtung und Qualität** | Ablaufverfolgung je Anfrage, Messung der Antwortqualität (Zielwerte in 7.1). Nutzung wird nur zusammengefasst ausgewertet. | 1 | [R1], [E] ADR-0009 |
-| K16 | **Kosten** | Zuordnung je Agent, Gruppe, Benutzer und Bereich. Budgets mit hartem Stopp, gestaffelt je Gruppe (z. B. Auszubildende, Fachabteilungen, Forschung); Grundlage für das Routing in K10. | 1 | [R1], [E] ADR-0007 |
-| K17 | **Mitbestimmung und Datenschutz** | Prüfrolle für Beschäftigtenvertretungen, KI-Steckbrief, Pilotmodus, Auskunft und Löschung mit Nachweis. | 1 | [R1] |
-| K18 | **Schlüssel, Paket und Betrieb** | Ein installierbares Paket je Kunde (Container, Kubernetes mit Helm; k3s für Installationen auf einer oder wenigen VMs) für drei Betriebsorte (siehe 7.2). Schlüssel je Installation, auf Wunsch beim Kunden. *Schlüsseldienst* als austauschbare Schnittstelle: signieren, Schlüssel einwickeln (Wrap), vernichten mit signiertem Nachweis; private Schlüssel verlassen ihn nie. Kandidaten sind Sigillarch, Azure Key Vault, ein HSM und OpenBao. Für Tokens nach außen ein klassisches Signaturverfahren (z. B. ES256), weil Fremddienste Post-Quanten-Signaturen oft noch nicht annehmen. Eigener Schlüssel je Benutzer für den persönlichen Speicher, gebündelt in Schlüsselringen, die gemeinsam vernichtet werden können. Automatische, häufige Updates mit Rücknahme. | 1 | [R1], [R2], [E] ADR-0002, ADR-0017, [A] |
+| K13 | **Evidence chain** | Every decision, every retrieval, every action, chained without gaps and independently verifiable: sequence number and hash chain, **Merkle checkpoints**, witnessed by a **qualified time-stamping service under eIDAS**. Personal parts are erased through keys, so the entry stays verifiable. What is recorded is *which* memory entry was used, not its content. | 1 | [R1], [R2], [E] ADR-0006, [A] |
+| K14 | **Kill switch** | Stops an agent, tool, action type, task, single token or the whole installation. Runs independently of decision and proof. Halting the whole installation needs two people or a documented review. Lifting a halt starts with an observation phase. If the crossings' query goes unanswered, they halt. | 1 | [R1], [A] |
+| K21 | **Reporting system** | New development; the reference project has only individual parts. *Inputs:* observer findings (H5: action in the target without a matching token, or the reverse), rejected content from K11 and K20, failed guardian probes, obligations past their deadline, anomalies from K15 (e.g. an unusual accumulation of rejections for one agent). *Processing:* grouping into incidents, severity, responsibility (owner and responsible person of the agent, owner of the tool). *Outputs:* revalidation of the agent in the agent builder (K08, tests against the reported cases) with a block until completion; triggering the kill switch (K14) by rule; notifying the responsible person. *Limit:* reports concern agents and tools, never people's performance (I-12). | 2 | [E] ADR-0005, ADR-0014, [A] |
+| K15 | **Observability and quality** | Tracing per request, measurement of answer quality (targets in 7.1). Usage is evaluated only in aggregate. | 1 | [R1], [E] ADR-0009 |
+| K16 | **Costs** | Attribution per agent, group, user and area. Budgets with a hard stop, tiered per group (e.g. apprentices, business units, research); basis for routing in K10. | 1 | [R1], [E] ADR-0007 |
+| K17 | **Co-determination and data protection** | Review role for employee representatives, AI fact sheet, pilot mode, access and erasure with proof. | 1 | [R1] |
+| K18 | **Keys, package and operations** | One installable package per customer (containers, Kubernetes with Helm; k3s for installations on one or a few VMs) for three deployment sites (see 7.2). Keys per installation, held by the customer on request. *Key service* as a replaceable interface: sign, wrap keys, destroy with signed proof; private keys never leave it. Candidates are Sigillarch, Azure Key Vault, an HSM and OpenBao. For tokens leaving the platform, a classic signature algorithm (e.g. ES256), because external services often do not yet accept post-quantum signatures. A separate key per user for personal storage, grouped in key rings that can be destroyed together. Automatic, frequent updates with rollback. | 1 | [R1], [R2], [E] ADR-0002, ADR-0017, [A] |
 
 ---
 
-## 3. Wege durch die Plattform
+## 3. Paths through the platform
 
-### 3.1 F: Frage ([R1])
+### 3.1 F: Question ([R1])
 
-1. **F1 Zugang:** Ein Mensch (Web, Teams) oder ein Agent (MCP) stellt eine Frage.
-2. **F2 Anmeldung und Zugriff:** Die Identität wird geprüft. Ein Agent trägt die Delegation seines Benutzers.
-3. **F3 Assistent:** nimmt die Frage an.
-4. **F4 Abruf:** Die Wissensschicht liefert nur Belege, für die Rechte und Zweck je Treffer geprüft sind. Bei Live-Abruf prüft zusätzlich die Quelle im Namen des Benutzers.
-5. **F5 Modell:** Das Modell-Gateway wählt nach Datenklasse, Regel, Budget und Aufgabe ein Modell, und das Modell formuliert.
-6. **F6 Antwort:** Die Antwort nennt Quelle und Status. Fehlen Belege oder widersprechen sie sich, enthält sich der Assistent.
+1. **F1 Access:** A person (web, Teams) or an agent (MCP) asks a question.
+2. **F2 Sign-in and access:** The identity is verified. An agent carries its user's delegation.
+3. **F3 Assistant:** accepts the question.
+4. **F4 Retrieval:** The knowledge layer returns only evidence for which rights and purpose have been checked per hit. With live retrieval, the source additionally checks on the user's behalf.
+5. **F5 Model:** The model gateway selects a model by data class, rule, budget and task, and the model writes the answer.
+6. **F6 Answer:** The answer names source and status. If evidence is missing or contradictory, the assistant abstains.
 
-Jeder Schritt schreibt einen Eintrag in die Nachweiskette.
+Every step writes an entry to the evidence chain.
 
-### 3.2 W: Wissen ([R1])
+### 3.2 W: Knowledge ([R1])
 
-W1 bis W3 laufen ständig im Hintergrund:
-- **W1:** Konnektoren je Standard übernehmen Inhalte und Zugriffsrechte.
-- **W2:** Der Quellenspeicher hält das Original.
-- **W3:** Ableitungen werden versioniert erzeugt.
+W1 to W3 run continuously in the background:
+- **W1:** Connectors per standard take over content and access rights.
+- **W2:** The source store keeps the original.
+- **W3:** Derivatives are generated with versions.
 
-Löschungen pflanzen sich fort.
+Deletions propagate.
 
-### 3.3 H: Handlung ([R1], [E] ADR-0004, ADR-0005, ADR-0014)
+### 3.3 H: Action ([R1], [E] ADR-0004, ADR-0005, ADR-0014)
 
-1. **H1 erklären:** Der Agent meldet eine typisierte Handlung mit Parametern, Ziel und Zweck an, im Namen seines Benutzers. Er weist sich mit dem Schlüssel seiner Laufzeit aus.
-2. **Berechtigung (K03):** Hat der Benutzer das Recht? Gibt es eine aktive Delegation genau dieses Benutzers an diesen Agenten, die Aktion und Ressource deckt? Ist der Agent im Register dafür zugelassen? Ist der verantwortliche Mensch aktiv? Verbot schlägt Erlaubnis. Fehlt etwas, wird abgelehnt.
-3. **H2 Regelwerk (K11):** Verhaltenskodex und Verbote. Ergebnis: erlauben, ablehnen oder vorlegen, jeweils mit Regelkennung und Katalogversion.
-4. **Vorlage:** Ein Mensch, der nicht der Auftraggeber ist, bestätigt mit Begründung. Danach meldet der Agent neu an und durchläuft die Schritte 2 und 3 noch einmal.
-5. **H3 Token (K19):** Nur bei „erlauben“ wird das Aktions-Token ausgestellt und im Nachweis versiegelt. Bei Schreibzugriffen ist es an die exakten Parameter gebunden und nur einmal verwendbar.
-6. **H4 ausführen (K11):** Das Gateway prüft Signatur, Parameter-Hash und Inhalt, dann Halt und Uhr. Es verbraucht das Token und prüft den Halt erneut. Dann führt es im Benutzerkontext oder mit eigenen Zugangsdaten aus und stellt den Ausführungsbeleg aus.
-7. **Guardian (K20):** Unmittelbar vor dem Zielsystem prüft er Token-Signatur, Ausführungsbeleg und Verbote. Er kann nur blockieren.
-8. **H5 nachprüfen:** Ein Beobachter gleicht die Protokolle des Zielsystems mit Tokens und Belegen ab.
+1. **H1 declare:** The agent declares a typed action with parameters, target and purpose, on behalf of its user. It identifies itself with its runtime key.
+2. **Authorisation (K03):** Does the user have the right? Is there an active delegation from exactly this user to this agent that covers action and resource? Is the agent admitted for it in the registry? Is the responsible person active? Deny beats allow. If anything is missing, the action is denied.
+3. **H2 rulebook (K11):** Code of conduct and prohibitions. Result: allow, deny or refer, each with rule ID and catalogue version.
+4. **Referral:** A person who is not the principal confirms with a justification. The agent then declares again and goes through steps 2 and 3 once more.
+5. **H3 token (K19):** Only on "allow" is the action token issued and sealed in the evidence chain. For writes it is bound to the exact parameters and usable only once.
+6. **H4 execute (K11):** The gateway checks signature, parameter hash and content, then halt and clock. It consumes the token and checks the halt again. It then executes in the user context or with its own credentials and issues the execution receipt.
+7. **Guardian (K20):** Immediately in front of the target system, it checks token signature, execution receipt and prohibitions. It can only block.
+8. **H5 verify:** An observer reconciles the target system's logs with tokens and receipts.
 
-H5 liefert zugleich das Ergebnis-Signal für die Lernschleife ([R2]). Ablehnungen, Blockaden und Abweichungen gehen an das Meldesystem (K21).
+H5 also delivers the outcome signal for the learning loop ([R2]). Denials, blocks and deviations go to the reporting system (K21).
 
 ```mermaid
 sequenceDiagram
   participant Ag as Agent
-  participant G as K11 Handlungs-Gateway
-  participant Z as K03 Zugriff
-  participant T as K19 Token-Dienst
+  participant G as K11 Action gateway
+  participant Z as K03 Access decision
+  participant T as K19 Token service
   participant Gu as K20 Guardian
-  participant Ziel as Zielsystem
-  Ag->>G: H1 Anmeldung (Typ, Parameter, Ziel, Zweck)
-  G->>Z: Benutzerrecht, Delegation, Zulassung?
-  Z-->>G: ja / nein
-  G->>G: H2 Regelwerk: erlauben / ablehnen / vorlegen
-  G->>T: Token anfordern (nur bei erlauben)
-  T-->>G: Aktions-Token (signiert, versiegelt)
-  G->>G: H4 prüfen, Token verbrauchen, Beleg ausstellen
-  G->>Gu: Aufruf mit Token und Ausführungsbeleg
-  Gu->>Gu: Signatur, Beleg, Verbote prüfen
-  Gu->>Ziel: Ausführung (oder Block)
-  Ziel-->>G: Quittung, später Protokolle für H5
+  participant Tgt as Target system
+  Ag->>G: H1 declaration (type, parameters, target, purpose)
+  G->>Z: User right, delegation, admission?
+  Z-->>G: yes / no
+  G->>G: H2 rulebook: allow / deny / refer
+  G->>T: Request token (only on allow)
+  T-->>G: Action token (signed, sealed)
+  G->>G: H4 check, consume token, issue receipt
+  G->>Gu: Call with token and execution receipt
+  Gu->>Gu: Check signature, receipt, prohibitions
+  Gu->>Tgt: Execute (or block)
+  Tgt-->>G: Acknowledgement, later logs for H5
 ```
 
-### 3.4 L: Lernen ([R2])
+### 3.4 L: Learning ([R2])
 
-| Schritt | Inhalt | Beteiligte Komponenten |
+| Step | Content | Components involved |
 |---|---|---|
-| L1 Aufzeichnen | Je Lauf: Auftrag, verwendete Belege, Werkzeuge, Zugang (API, MCP), Fehlercodes, Schritte, Iterationen, Entwurfsfassungen, Korrekturen, Ergebnis, Rückmeldung. Jeder Teil trägt seine Herkunft: Handlung des Agenten, Antwort eines Werkzeugs, Rückmeldung des Benutzers oder gelesener Inhalt. Die Plattform zeichnet an den Übergängen auf. | K09–K11, K12, K15 |
-| L2 Bewerten | Ein getrennter Lauf nach Abschluss. Es zählen nur Signale von außen: Werkzeugantwort, Umfang der Korrekturen, Entscheidung des Benutzers, Abgleich im Zielsystem (H5). | K12, K11 |
-| L3 Verdichten | Zuordnung zu einer Ebene; Bestätigung oder Widerspruch zu vorhandenen Einträgen; sonst ein Vorschlag mit Verweis auf den Lauf. | K12 |
-| L4 Prüfen | Aufstieg nur unter den Bedingungen in 4.3; je nach Risiko Freigabe durch einen Verantwortlichen. | K12, K03 |
-| L5 Veröffentlichen | Fakten als Aussagen mit Status in K09, Verfahren als versionierte Skills in K04, jeweils mit Geltungsbereich, Verantwortlichem und Ablaufdatum. Ein Schreibzugriff auf geteiltes Wissen ist eine Handlung. | K09, K04, K03 |
-| L6 Messen und zurückrufen | Wirkung je Eintrag; was nicht hilft, läuft ab; was falsch ist, wird überall zurückgezogen. Wiederkehrende Fehlschläge gehen an den Verantwortlichen des Werkzeugs. | K12, K15 |
+| L1 Record | Per run: task, evidence used, tools, access route (API, MCP), error codes, steps, iterations, draft versions, corrections, outcome, feedback. Each part carries its origin: agent action, tool response, user feedback or content read. The platform records at the crossings. | K09–K11, K12, K15 |
+| L2 Evaluate | A separate run after completion. Only external signals count: tool response, extent of corrections, user decision, reconciliation in the target system (H5). | K12, K11 |
+| L3 Condense | Assignment to a level; confirmation of or contradiction to existing entries; otherwise a proposal with a reference to the run. | K12 |
+| L4 Review | Promotion only under the conditions in 4.3; depending on risk, approval by an owner. | K12, K03 |
+| L5 Publish | Facts as statements with status in K09, procedures as versioned skills in K04, each with scope, owner and expiry date. A write to shared knowledge is an action. | K09, K04, K03 |
+| L6 Measure and recall | Effect per entry; what does not help expires; what is wrong is withdrawn everywhere. Recurring failures go to the tool's owner. | K12, K15 |
 
 ---
 
-## 4. Wissens- und Gedächtnismodell
+## 4. Knowledge and memory model
 
-### 4.1 Vier Status je Eintrag ([R2])
+### 4.1 Four statuses per entry ([R2])
 
-| Status | Bedeutung |
+| Status | Meaning |
 |---|---|
-| Maßgeblich | Original aus einem Quellsystem |
-| Geprüft | Von einem Verantwortlichen bestätigt |
-| Bewährt | Vom System gelernt und durch wiederholten, unabhängigen Erfolg bestätigt |
-| Vorschlag | Vom System aus Läufen abgeleitet, noch unbestätigt |
+| Authoritative | Original from a source system |
+| Reviewed | Confirmed by an owner |
+| Proven | Learned by the system and confirmed by repeated, independent success |
+| Proposal | Derived by the system from runs, not yet confirmed |
 
-Der Assistent zeigt den Status bei jeder Antwort. Aus einem Vorschlag wird nie stillschweigend „geprüft“.
+The assistant shows the status with every answer. A proposal never silently becomes "reviewed".
 
-### 4.2 Drei Ebenen ([R2])
+### 4.2 Three levels ([R2])
 
-| Ebene | Beispiel | Wer liest | Ab wann es gilt |
+| Level | Example | Who reads it | When it applies |
 |---|---|---|---|
-| Unternehmen: Werkzeuge und Verfahren | „Kundendaten kommen über den MCP-Zugang; die API brach bei dieser Abfrage ab“ | Alle Agenten, die das Werkzeug nutzen dürfen | Als Vorschlag sofort, als bewährt nach unabhängigen Erfolgen |
-| Team: Wissen über den Kunden | „Kunde G erwartet die Auftragsnummer im Betreff“ | Wer den Kunden sehen darf | Nach Bestätigung durch den Kundenverantwortlichen |
-| Benutzer, je Kunde | „Mails an Kunde G förmlich, Liefertermin im ersten Satz“ | Nur der Benutzer und Agenten in seinem Auftrag | Ab der nächsten Mail |
-| Benutzer, allgemein | „Kundenmails kurz und mit Stichpunkten“ | Wie oben | Nach demselben Muster bei mehreren Kunden oder nach einer Rückfrage |
+| Organisation: tools and procedures | "Customer data comes via the MCP access; the API broke off on this query" | All agents allowed to use the tool | As a proposal immediately, as proven after independent successes |
+| Team: knowledge about the customer | "Customer G expects the order number in the subject line" | Whoever may see the customer | After confirmation by the account owner |
+| User, per customer | "Mails to customer G formal, delivery date in the first sentence" | Only the user and agents acting for them | From the next mail |
+| User, general | "Customer mails short and with bullet points" | As above | After the same pattern with several customers or after a follow-up question |
 
-Zuordnungsregeln:
-- Korrigiert derselbe Benutzer bei mehreren Kunden gleich, ist es sein Stil.
-- Korrigieren mehrere Benutzer beim selben Kunden gleich, liegt es am Kunden. Das wird nur an freigegebenen Einträgen erkannt, private Speicher werden nie verglichen.
-- Inhalt wandert nur mit Zustimmung des Benutzers nach oben.
-- Ablaufmuster ohne Inhalt gehen automatisch nach oben.
+Assignment rules:
+- If the same user makes the same correction for several customers, it is their style.
+- If several users make the same correction for the same customer, it is down to the customer. This is detected only from released entries; private stores are never compared.
+- Content moves up only with the user's consent.
+- Process patterns without content move up automatically.
 
-Bei Widersprüchen gilt: Verbindliche Vorgaben schlagen persönliche Vorlieben, diese schlagen Empfehlungen, und das Speziellere schlägt das Allgemeinere.
+In case of contradictions: binding requirements beat personal preferences, these beat recommendations, and the more specific beats the more general.
 
-### 4.3 Aufstieg vom Vorschlag ([R2], [E] ADR-0010)
+### 4.3 Promotion from proposal ([R2], [E] ADR-0010)
 
-- Es zählen nur Läufe mit einem Signal von außen, von verschiedenen Auftraggebern und an verschiedenen Tagen.
-- Maßgeblich ist die Erfolgsquote, wo möglich im Vergleich mit Läufen ohne den Eintrag.
-- Jeder Eintrag ist an die Werkzeugversion gebunden und verfällt ohne erneute Bestätigung.
-- Ein Fehlschlag stuft zurück. Fehlschlag-Einträge tragen Ursache und Fehlercode und werden nach ihrem Ablauf erneut versucht.
-- Geteilte Einträge, die schreibende Handlungen oder Außenwirkung steuern, brauchen den Status „geprüft“.
-- Zähler für „hilfreich“ und „schädlich“ je Eintrag; Einträge werden schrittweise ergänzt.
-- **Startwerte (je Installation einstellbar):**
-  - „bewährt“ nach 5 Erfolgen von 3 Auftraggebern an 3 Tagen
-  - zurück auf „Vorschlag“ nach 2 Fehlschlägen oder bei neuer Werkzeugversion
-  - Verfall nach 90 Tagen ohne Bestätigung
+- Only runs with an external signal count, from different principals and on different days.
+- The success rate is decisive, where possible compared with runs without the entry.
+- Every entry is bound to the tool version and expires without renewed confirmation.
+- A failure demotes. Failure entries carry cause and error code and are retried after they expire.
+- Shared entries that control writes or external effects need the status "reviewed".
+- Counters for "helpful" and "harmful" per entry; entries are extended step by step.
+- **Starting values (configurable per installation):**
+  - "proven" after 5 successes from 3 principals on 3 days
+  - back to "proposal" after 2 failures or a new tool version
+  - expiry after 90 days without confirmation
 
-Auf der persönlichen Ebene gilt eine ausdrückliche Vorgabe des Benutzers sofort. Der Benutzer kann jeden Eintrag einsehen, ändern und löschen.
+At the personal level, an explicit instruction from the user applies immediately. The user can view, change and delete every entry.
 
-### 4.4 Zentrale Datenobjekte [Annahme]
+### 4.4 Core data objects [Assumption]
 
-| Objekt | Inhalt (grob) | Zuständig |
+| Object | Content (outline) | Owner |
 |---|---|---|
-| Identität | Mensch (aus IDM), Dienst oder Agent; Bereich; Agent dreistufig (Definition, Bereitstellung, Laufzeit) mit Pflichtfeldern Eigentümer, verantwortlicher Mensch, Autonomie-Obergrenze, Höchstdauer | K02 |
-| Delegation | Delegierender, Agent, Umfang (Aktion und Ressource), Grund, Ablauf, Aufgabe, Prüftermin, Widerruf mit Stichzeitpunkt; bei autonomen Agenten befristet und vorab erteilt | K02 |
-| Zugangstoken | Benutzer (`sub`), Handelnder (`act`), Zielgruppe (genau ein Dienst), Umfang, Verweis auf die Delegation, Bindung an den Laufzeitschlüssel, Gültigkeit (Agent ≤ 2 Min., Vermittler ≤ 5 Min.); mehrfach nutzbar bis zum Ablauf; berechtigt nie allein zu einer Handlung | K02 |
-| Aktions-Token | Auftraggeber, Agent, Laufzeitschlüssel, Zweck, Handlungstyp, Werkzeug, Ziel, Parameter-Hash (Schreiben) oder Rahmen mit Budget (Lesen), Gültigkeit, Zustand (reserviert, verbraucht, ungültig), Signatur | K19 |
-| Ausführungsbeleg | Token-Kennung, Ziel, Inhalts-Hash, Zeitpunkt, Signatur des Gateways | K11, K20 |
-| Zugriffsregel | Regeln nach Rolle, Attribut, Beziehung, Zweck | K03 |
-| Verhaltensregel | Regeldokument: Stufe (Grundregel, Standard, Ausnahme), Grundcode, Eigentümer, Quelle, betroffene Handlungstypen, Datenklasse; signiert und versioniert | K11, K20 |
-| Meldung und Vorfall | Quelle (Gateway, Guardian, Beobachter, Probe, Pflicht, Beobachtung), Agent, Werkzeug, Regel, Schwere, Zuständigkeit, Status der Nachvalidierung | K21 |
-| Registereintrag | Typ (Agent, Werkzeug, Skill, Wissensraum, Modell, App), Eigentümer, Zweck, Risikoklasse, Kosten, Version, Freigabestand | K04 |
-| Modelleintrag und Routingregel | Provider, Modell, Fähigkeiten, Preis, Datenstandort, Qualitätswerte; Regeln nach Aufgabe, Gruppe, Benutzer, Datenklasse | K10 |
-| Budget | Bereich, Gruppe, Benutzer, Agent; Grenze und Verbrauch | K16 |
-| Quelle und Original | Inhalt, Zugriffsrechte der Quelle, Herkunft, Standard des Konnektors | K09 (W1, W2) |
-| Ableitung | Indexeintrag, Aussage, Glossar- oder Graphknoten, mit Version und Verweis auf das Original | K09 (W3) |
-| Aussage | Text, Status, Quelle, Verantwortliche, Gültigkeit, Zweitprüfung, Beziehungen, Geltungsbereich | K09 |
-| Gedächtniseintrag | Ebene, Status, Geltungsbereich, Werkzeugversion, Zähler, Ablaufdatum, Verweise auf Läufe | K09, K12 |
-| Lauf (Episode) | Aufzeichnung nach L1, pseudonymisiert, mit Herkunft je Teil | K12 |
-| Handlung | Anmeldung (Typ, Parameter, Zweck, Ziel), Entscheidung mit Regel- und Katalogversion, Freigabe, Token, Ausführungsbeleg, Ergebnis (inkl. „ungeklärt“), Abgleich | K11 |
-| Nachweis-Eintrag und Kontrollpunkt | Verketteter Eintrag; signierter Kontrollpunkt mit eIDAS-Zeitstempel | K13 |
+| Identity | Person (from IDM), service or agent; area; agent in three tiers (definition, deployment, runtime) with mandatory fields owner, responsible person, autonomy ceiling, maximum duration | K02 |
+| Delegation | Delegator, agent, scope (action and resource), reason, expiry, task, review date, revocation with cut-off time; for autonomous agents limited in time and granted in advance | K02 |
+| Access token | User (`sub`), actor (`act`), audience (exactly one service), scope, reference to the delegation, binding to the runtime key, validity (agent ≤ 2 min, intermediary ≤ 5 min); reusable until expiry; never on its own authorises an action | K02 |
+| Action token | Principal, agent, runtime key, purpose, action type, tool, target, parameter hash (write) or frame with budget (read), validity, state (reserved, consumed, invalid), signature | K19 |
+| Execution receipt | Token ID, target, content hash, timestamp, gateway signature | K11, K20 |
+| Access rule | Rules by role, attribute, relationship, purpose | K03 |
+| Behaviour rule | Rule document: tier (baseline, default, exception), reason code, owner, source, affected action types, data class; signed and versioned | K11, K20 |
+| Report and incident | Source (gateway, guardian, observer, probe, obligation, observability), agent, tool, rule, severity, responsibility, revalidation status | K21 |
+| Registry entry | Type (agent, tool, skill, knowledge space, model, app), owner, purpose, risk class, costs, version, approval state | K04 |
+| Model entry and routing rule | Provider, model, capabilities, price, data location, quality scores; rules by task, group, user, data class | K10 |
+| Budget | Area, group, user, agent; limit and consumption | K16 |
+| Source and original | Content, the source's access rights, provenance, connector standard | K09 (W1, W2) |
+| Derivative | Index entry, statement, glossary or graph node, with version and reference to the original | K09 (W3) |
+| Statement | Text, status, source, owners, validity, second review, relations, scope | K09 |
+| Memory entry | Level, status, scope, tool version, counters, expiry date, references to runs | K09, K12 |
+| Run (episode) | Record per L1, pseudonymised, with origin per part | K12 |
+| Action | Declaration (type, parameters, purpose, target), decision with rule and catalogue version, approval, token, execution receipt, outcome (incl. "unresolved"), reconciliation | K11 |
+| Evidence entry and checkpoint | Chained entry; signed checkpoint with eIDAS time stamp | K13 |
 
 ---
 
-## 5. Abhängigkeiten
+## 5. Dependencies
 
-### 5.1 Was ohne was nicht läuft ([R1], [E])
+### 5.1 What does not run without what ([R1], [E])
 
-- Ohne geprüfte Identität kein Zugang, für Menschen wie für Agenten.
-- Ohne Delegation durch einen Benutzer handelt kein Agent.
-- Ohne Registereintrag läuft kein Agent, kein Werkzeug und kein Modell.
-- Ohne Rechteprüfung kein Beleg, ohne Beleg keine Antwort.
-- Ohne Aktions-Token und regelkonformen Inhalt keine Handlung; Zugangsdaten hat nur das Gateway.
-- Ohne Nachweis kein Übergang: Fällt die Kette aus, wird angehalten.
+- No verified identity, no access, for people as for agents.
+- No delegation from a user, no agent action.
+- No registry entry, no agent, tool or model runs.
+- No rights check, no evidence; no evidence, no answer.
+- No action token and compliant content, no action; only the gateway holds credentials.
+- No proof, no crossing: if the chain fails, the platform halts.
 
-### 5.2 Komponentenabhängigkeiten [Annahme, abgeleitet]
+### 5.2 Component dependencies [Assumption, derived]
 
-| Komponente | braucht |
+| Component | needs |
 |---|---|
-| K01 Zugang | K02, K03, K13 |
-| K02 Identität | externes IDM, K18, K13 |
-| K03 Zugriffsentscheidung | K02, K13 |
-| K19 Token-Dienst | K02 (Zugangstoken), K03, K16, K11 (Entscheidung), K18 (Signaturprozess), K13 |
-| K04 Register | K02, K03, K13 |
-| K05 Assistent | K01, K03, K09, K10, K13 |
-| K06 Agenten-Laufzeit | K02, K03, K04, K09, K10, K11, K13, K14, K16, K19 |
-| K07 Abläufe | K04, K06, K11, K13 |
-| K08 Agent Builder | K04, K15 |
-| K09 Wissensschicht | K02, K03, K13, K18 |
-| K10 Modell-Gateway | K03, K04, K13, K16 |
-| K11 Handlungs-Gateway | K03, K04, K13, K14, K18, K19, K21 |
-| K20 Guardians | Prüfschlüssel von K19 und K11, Verbote aus dem Regelwerk, K13, K21 |
-| K12 Lernschleife | K09, K04, K11 (H5), K15, K03, K17 |
-| K13 Nachweiskette | K18, eIDAS-Zeitstempeldienst |
-| K14 Notausschalter | K13 |
-| K21 Meldesystem | K08 (Nachvalidierung), K11, K13, K14, K15, K20 |
-| K15 Beobachtung | K13 |
-| K16 Kosten | K04, K15 |
-| K17 Mitbestimmung, Datenschutz | K09, K12, K13 |
-| K18 Schlüssel, Paket, Betrieb | (Basis) |
+| K01 Access | K02, K03, K13 |
+| K02 Identity | external IDM, K18, K13 |
+| K03 Access decision | K02, K13 |
+| K19 Token service | K02 (access token), K03, K16, K11 (decision), K18 (signing), K13 |
+| K04 Registry | K02, K03, K13 |
+| K05 Assistant | K01, K03, K09, K10, K13 |
+| K06 Agent runtime | K02, K03, K04, K09, K10, K11, K13, K14, K16, K19 |
+| K07 Workflows | K04, K06, K11, K13 |
+| K08 Agent builder | K04, K15 |
+| K09 Knowledge layer | K02, K03, K13, K18 |
+| K10 Model gateway | K03, K04, K13, K16 |
+| K11 Action gateway | K03, K04, K13, K14, K18, K19, K21 |
+| K20 Guardians | Verification keys of K19 and K11, prohibitions from the rulebook, K13, K21 |
+| K12 Learning loop | K09, K04, K11 (H5), K15, K03, K17 |
+| K13 Evidence chain | K18, eIDAS time-stamping service |
+| K14 Kill switch | K13 |
+| K21 Reporting system | K08 (revalidation), K11, K13, K14, K15, K20 |
+| K15 Observability | K13 |
+| K16 Costs | K04, K15 |
+| K17 Co-determination, data protection | K09, K12, K13 |
+| K18 Keys, package, operations | (base) |
 
 ---
 
-## 6. Übergreifende Regeln (Invarianten)
+## 6. Cross-cutting rules (invariants)
 
-Diese Regeln gelten für jede Komponente und werden in jedem Low-Level-Design geprüft.
+These rules apply to every component and are checked in every low-level design.
 
-| Nr. | Regel | Quelle |
+| No. | Rule | Source |
 |---|---|---|
-| I-01 | Jeder Aufruf trägt Identität, Auftraggeber und Zweck. | [R1] |
-| I-02 | Lesen nur über Übergang 1, Schreiben nur über Übergang 3, Modelle nur über Übergang 2. | [R1] |
-| I-03 | Nichts wirkt nach außen ohne Nachweis-Eintrag; fällt die Kette aus, halten die Übergänge an. | [R1] |
-| I-04 | Rechte und Zweck werden je Treffer unmittelbar vor der Herausgabe geprüft. | [R1] |
-| I-05 | Verbot schlägt Erlaubnis. | [R1] |
-| I-06 | Nur Menschen delegieren. Wer einen Auftrag gab, gibt ihn nicht selbst frei. | [R1] |
-| I-07 | Eine Agentensitzung hat höchstens zwei von drei: ungeprüfte Eingaben, sensible Daten, Außenwirkung. | [R1] |
-| I-08 | Das Original ist maßgeblich; alles andere ist eine versionierte, neu erzeugbare Ableitung. | [R1] |
-| I-09 | Löschen pflanzt sich auf alle Ableitungen fort, auch auf gelernte Einträge. | [R1], [R2] |
-| I-10 | Gelernt wird nur aus Handlungen, Werkzeugantworten und Rückmeldungen des Benutzers, nie aus gelesenem Inhalt. | [R2] |
-| I-11 | Geteiltes Wissen entsteht nie aus einem einzelnen Lauf. | [R2] |
-| I-12 | Kein Lernen über Personen. Kennzahlen je Person bleiben im persönlichen Speicher und gehen nur zusammengefasst je Aufgabentyp nach oben. | [R2] |
-| I-13 | Der persönliche Speicher ist technisch nur für den Benutzer und Agenten in seinem Auftrag lesbar, auch nicht für Administratoren. | [R2] |
-| I-14 | Modellgewichte werden aus der Nutzung nicht verändert. | [R2] |
-| I-15 | Bereiche sind hart getrennt; je Installation gibt es genau einen Kunden. | [R1], [E] ADR-0002 |
-| I-16 | Ein Agent handelt nie mit eigenen Rechten. Seine wirksamen Rechte sind die Schnittmenge aus drei Grenzen: den Rechten seines Benutzers, dem delegierten Umfang und der Zulassung des Agenten im Register (K04). Die Zulassung begrenzt nur und verleiht nie Rechte. | [E] ADR-0004, ADR-0014 |
-| I-17 | Jede Handlung braucht ein gültiges Aktions-Token. Das Gateway verbraucht es vor der Ausführung und stellt einen Ausführungsbeleg aus; der Guardian prüft unabhängig Token-Signatur und Beleg. Ein Token entsteht erst nach Berechtigung, Regelwerk und gegebenenfalls Freigabe. | [E] ADR-0004, ADR-0005, ADR-0014 |
-| I-18 | Berechtigung (darf die Aktion?) und Verhalten (darf dieser Inhalt hinaus?) werden getrennt und hintereinander geprüft. | [E] ADR-0005 |
-| I-19 | Die Datenklasse entscheidet vor dem Routing, zu welchen Modellen ein Aufruf darf. | [E] ADR-0007 |
-| I-20 | Keine Pflicht-Abhängigkeit von Diensten eines bestimmten Cloud-Anbieters; jede Komponente läuft als Container an allen drei Betriebsorten. | [E] ADR-0002 |
-| I-21 | Jede Verbindung zwischen Komponenten ist vor dem Code sprachneutral als Vertrag beschrieben (z. B. OpenAPI, Protobuf, AsyncAPI). | [E] ADR-0001 |
+| I-01 | Every call carries identity, principal and purpose. | [R1] |
+| I-02 | Read only through crossing 1, write only through crossing 3, models only through crossing 2. | [R1] |
+| I-03 | Nothing takes effect outside without an evidence entry; if the chain fails, the crossings halt. | [R1] |
+| I-04 | Rights and purpose are checked per hit immediately before release. | [R1] |
+| I-05 | Deny beats allow. | [R1] |
+| I-06 | Only people delegate. Whoever gave a task does not approve it themselves. | [R1] |
+| I-07 | An agent session has at most two of three: untrusted input, sensitive data, external effect. | [R1] |
+| I-08 | The original is authoritative; everything else is a versioned, reproducible derivative. | [R1] |
+| I-09 | Deletion propagates to all derivatives, including learned entries. | [R1], [R2] |
+| I-10 | Learning happens only from actions, tool responses and user feedback, never from content read. | [R2] |
+| I-11 | Shared knowledge never comes from a single run. | [R2] |
+| I-12 | No learning about people. Per-person metrics stay in the personal store and move up only aggregated per task type. | [R2] |
+| I-13 | The personal store is technically readable only by the user and agents acting for them, not even by administrators. | [R2] |
+| I-14 | Model weights are not changed from use. | [R2] |
+| I-15 | Areas are strictly separated; each installation has exactly one customer. | [R1], [E] ADR-0002 |
+| I-16 | An agent never acts with its own rights. Its effective rights are the intersection of three limits: its user's rights, the delegated scope and the agent's admission in the registry (K04). Admission only restricts and never grants rights. | [E] ADR-0004, ADR-0014 |
+| I-17 | Every action needs a valid action token. The gateway consumes it before execution and issues an execution receipt; the guardian independently checks token signature and receipt. A token is created only after authorisation, rulebook and, where needed, approval. | [E] ADR-0004, ADR-0005, ADR-0014 |
+| I-18 | Authorisation (may the action happen?) and behaviour (may this content go out?) are checked separately and in sequence. | [E] ADR-0005 |
+| I-19 | The data class decides before routing which models a call may reach. | [E] ADR-0007 |
+| I-20 | No mandatory dependency on services of a particular cloud provider; every component runs as a container at all three deployment sites. | [E] ADR-0002 |
+| I-21 | Every connection between components is described as a language-neutral contract before code (e.g. OpenAPI, Protobuf, AsyncAPI). | [E] ADR-0001 |
 
 ---
 
-## 7. Querschnitt
+## 7. Cross-cutting concerns
 
-### 7.1 Zielwerte für den Pilot ([E] ADR-0009)
+### 7.1 Pilot targets ([E] ADR-0009)
 
-| Kennzahl | Zielwert |
+| Metric | Target |
 |---|---|
-| Antworten mit Beleg und Status | 100 % (Regel) |
-| Richtige Enthaltung bei fehlenden oder widersprüchlichen Belegen | ≥ 90 % |
-| Korrekte, belegte Antworten auf dem Testsatz | ≥ 80 % zum Start, ≥ 90 % nach drei Monaten |
-| Rechteverletzungen im Abruf | 0 |
-| Lücken in der Nachweiskette | 0 |
-| Antwortzeit des Assistenten, 95. Perzentil | ≤ 8 Sekunden |
-| Nutzung | nur je Aufgabentyp, nie je Person |
+| Answers with evidence and status | 100 % (rule) |
+| Correct abstention when evidence is missing or contradictory | ≥ 90 % |
+| Correct, evidenced answers on the test set | ≥ 80 % at launch, ≥ 90 % after three months |
+| Rights violations in retrieval | 0 |
+| Gaps in the evidence chain | 0 |
+| Assistant response time, 95th percentile | ≤ 8 seconds |
+| Usage | only per task type, never per person |
 
-Gemessen wird auf einem Demo-Datenbestand mit Testsatz.
+Measured on a demo data set with a test set.
 
-### 7.2 Betrieb ([E] ADR-0002)
+### 7.2 Operations ([E] ADR-0002)
 
-| Betriebsort | Wer betreibt | Passt für |
+| Deployment site | Operated by | Suits |
 |---|---|---|
-| A. Im Azure-Tenant des Kunden (Managed Application oder Helm auf AKS bzw. VMs) | Wir mit begrenztem Zugriff oder der Kunde | Kunden mit Microsoft 365 und Azure |
-| B. Im Rechenzentrum des Kunden oder in einer anderen Cloud | Der Kunde oder ein Partner | Regulierte Kunden, Behörden |
-| C. Von uns betrieben in einer europäischen Cloud, eine Installation je Kunde | Wir | Kunden ohne eigenen Betrieb; Pilot und Demo |
+| A. In the customer's Azure tenant (Managed Application or Helm on AKS or VMs) | Us with limited access, or the customer | Customers with Microsoft 365 and Azure |
+| B. In the customer's data centre or another cloud | The customer or a partner | Regulated customers, public authorities |
+| C. Operated by us in a European cloud, one installation per customer | Us | Customers without their own operations; pilot and demo |
 
-### 7.3 Weitere Festlegungen
+### 7.3 Further settings
 
-| Thema | Festlegung | Quelle |
+| Topic | Setting | Source |
 |---|---|---|
-| Recht | Träger ist die INIDIN OÜ (Estland). Rechtsrahmen sind estnisches Recht und EU-Recht (DSGVO, KI-Verordnung, NIS2, Cyber Resilience Act, Data Act). Nationales Recht der Kunden, etwa zur Mitbestimmung, unterstützt die Plattform über K17. | Steckbrief |
-| Lizenz | AGPL-3.0, dauerhaft, ohne Zweitlizenz und ohne CLA. Der Quellcode auch der eigenen Instanzen wird Kunden bereitgestellt. Abhängigkeiten nur nach Positivliste (MIT, BSD, Apache-2.0, MPL-2.0, LGPL, GPL-3.0, AGPL-3.0), automatisch geprüft. Beiträge mit DCO (vorgeschlagen). Code aus Custos, Actarius und Mnemosarch (ebenfalls AGPL-3.0, gleicher Eigentümer) darf übernommen werden; übernommene Teile nennen Herkunft und Commit. Ob ein Produkt eingebunden oder sein Muster portiert wird, ist eine Architekturentscheidung je Komponente. | [E] ADR-0011, ADR-0016 |
-| Sprachen | Je Komponente die Sprache, die für den Anwendungsfall am besten passt; Wahl und Begründung im LLD der Komponente. | [E] ADR-0001 |
-| Datenhaltung | Getrennte Spezialsysteme je Zweck ab Tag 1 (u. a. Originale, Volltext, Vektoren, Graph, Metadaten, Nachweiskette, Erfahrungsspeicher). Die konkreten Systeme wählen die LLDs von K09, K12 und K13. Die Eigenentwicklung Mnemosarch wird für Spezialfälle geprüft. | [E] ADR-0001 |
-| Sicherheit | Abgeschottete Sitzungen, kurzlebige Aktions-Tokens, Regelwerk im Gateway, Guardians, Notausschalter, Meldesystem, Schutz des Gedächtnisses | [R1], [R2], [E] |
-| Datenschutz | Maskierung am Modell-Gateway, Datenklasse vor Routing, pseudonymisierter Erfahrungsspeicher, Auskunft und Löschung mit Nachweis | [R1], [R2], [E] |
-| Protokolle | MCP, A2A, REST am Zugang; Teams-Bot; MCP oder API für Werkzeuge; OIDC, SAML, SCIM für das IDM; MCP, OpenAPI, OData, Microsoft Graph, WebDAV, IMAP, Git, S3 für Quellen | [R1], [E] ADR-0015 |
+| Law | The owner is INIDIN OÜ (Estonia). The legal frame is Estonian and EU law (GDPR, AI Act, NIS2, Cyber Resilience Act, Data Act). Customers' national law, e.g. on co-determination, is supported by the platform through K17. | Project brief |
+| Licence | AGPL-3.0, permanently, without a dual licence and without a CLA. Source code of our own instances is also provided to customers. Dependencies only from an allow list (MIT, BSD, Apache-2.0, MPL-2.0, LGPL, GPL-3.0, AGPL-3.0), checked automatically. Contributions with DCO (proposed). Code from Custos, Actarius, Mnemosarch, Keyportis and Sigillarch (also AGPL-3.0, same owner) may be adopted; adopted parts name origin and commit. Whether a product is integrated or its pattern ported is an architecture decision per component. | [E] ADR-0011, ADR-0016 |
+| Languages | For each component the language that best fits the use case; choice and rationale in the component's LLD. | [E] ADR-0001 |
+| Data storage | Separate specialised systems per purpose from day one (incl. originals, full text, vectors, graph, metadata, evidence chain, experience store). The LLDs of K09, K12 and K13 choose the concrete systems. Our own Mnemosarch is evaluated for special cases. | [E] ADR-0001 |
+| Security | Isolated sessions, short-lived action tokens, rulebook in the gateway, guardians, kill switch, reporting system, memory protection | [R1], [R2], [E] |
+| Data protection | Masking at the model gateway, data class before routing, pseudonymised experience store, access and erasure with proof | [R1], [R2], [E] |
+| Protocols | MCP, A2A, REST at the access layer; Teams bot; MCP or API for tools; OIDC, SAML, SCIM for the IDM; MCP, OpenAPI, OData, Microsoft Graph, WebDAV, IMAP, Git, S3 for sources | [R1], [E] ADR-0015 |
 
 ---
 
-## 8. Entscheidungen, Prüfungen und offene Fragen
+## 8. Decisions, reviews and open questions
 
-Die Entscheidungen sind als [ADRs](entscheidungen/) festgehalten (ADR-0001 bis ADR-0017).
+The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0017).
 
-**Erledigte Prüfungen** (Analyse [A] vom 14.12.2026, Keyportis und Sigillarch als Nachträge):
+**Completed reviews** (analysis [A] of 14 Dec 2026, Keyportis and Sigillarch as addenda):
 
-| Nr. | Prüfung | Ergebnis |
+| No. | Review | Result |
 |---|---|---|
-| P-01 | Custos | Muster für K02 (dreistufiger Agent, Delegation, Aufsicht) und Felder für K19 (`capability.v1`, dort nur als Vertrag) |
-| P-02 | Actarius | Muster für K11, K13, K14 und den Lebenszyklus von K19 (Grant). K20 und K21 sind neu zu entwerfen. |
-| P-03 | Mnemosarch | Muster für K09 und K12; Kandidat für Originale und Volltext, nicht für Graph oder Vektoren; nur ein Knoten |
-| P-04 | Keyportis | Ersetzt K19 nicht, sondern deckt die Stufe davor ab (Zugangstoken). Muster für K02 (Token-Tausch, Zielgruppen, strenge Delegationsprüfung), für K01 und K09 (Vermittler-Muster am MCP-Server), für K18 und K19 (getrennter Signaturprozess) und für K13 (ohne Protokoll keine Ausgabe). Nicht eingebunden: keine Anbindung externer IDMs, Delegation ohne echte Quelle. Das LLD von K02 vergleicht Keyportis mit Keycloak. |
-| P-05 | Sigillarch | Schlüsselverwaltung (KMS), kein Aussteller für Aktions-Tokens. Kandidat für den Schlüsseldienst in K18 und Signierer für K02, K11, K13 und K19; Vorbild für O-04 und für den Verbrauch des Einmalwerts zuletzt. Grenze: nur für eigene VMs gebaut, kein Kubernetes-Paket, kein HSM. |
+| P-01 | Custos | Patterns for K02 (three-tier agent, delegation, oversight) and fields for K19 (`capability.v1`, there only as a contract) |
+| P-02 | Actarius | Patterns for K11, K13, K14 and the K19 lifecycle (grant). K20 and K21 need a new design. |
+| P-03 | Mnemosarch | Patterns for K09 and K12; candidate for originals and full text, not for graph or vectors; single node only |
+| P-04 | Keyportis | Does not replace K19 but covers the step before it (access token). Patterns for K02 (token exchange, audiences, strict delegation check), for K01 and K09 (intermediary pattern at the MCP server), for K18 and K19 (separate signing process) and for K13 (no log, no output). Not integrated: no connection to external IDMs, delegation without a real source. The K02 LLD compares Keyportis with Keycloak. |
+| P-05 | Sigillarch | Key management (KMS), not an issuer of action tokens. Candidate for the key service in K18 and signer for K02, K11, K13 and K19; model for O-04 and for consuming the nonce last. Limit: built only for dedicated VMs, no Kubernetes package, no HSM. |
 
-**Geklärte Punkte** (14.12.2026, [ADR-0017](entscheidungen/ADR-0017.md)):
+**Resolved points** (14 Dec 2026, [ADR-0017](decisions/ADR-0017.md)):
 
-| Nr. | Frage | Ergebnis |
+| No. | Question | Result |
 |---|---|---|
-| O-01 | Regelwerk mit vorhandener Regelsprache auswerten? | Ja. Regeldokumente bleiben das Format, OPA/Rego ist die Auswertung (K11, K20). |
-| O-02 | Wohin mit Berechtigungsnahem aus dem Actarius-Regelwerk? | Rollen wie `payment.approve` → K03; Tageslimits und Lesebudgets → K16; Inhaltsregeln bleiben in K11. Prüfreihenfolge K03 → K16 → K11 → Token (K19). |
-| O-05 | Lizenzdateien in Custos, Actarius und Mnemosarch | Alle vier Repos (mit Keyportis) haben eine `LICENSE` mit AGPL-3.0 (geprüft in [A]). Noch zu berichtigen: `Cargo.toml` in Mnemosarch (nennt Apache-2.0) und `package.json` in Keyportis (nennt UNLICENSED). |
+| O-01 | Evaluate the rulebook with an existing rule language? | Yes. Rule documents remain the format, OPA/Rego is the evaluator (K11, K20). |
+| O-02 | Where do authorisation-like parts of the Actarius rulebook go? | Roles such as `payment.approve` → K03; daily limits and read budgets → K16; content rules stay in K11. Check order K03 → K16 → K11 → token (K19). |
+| O-05 | Licence files in Custos, Actarius and Mnemosarch | All four repos (with Keyportis) have a `LICENSE` with AGPL-3.0 (checked in [A]). Still to fix: `Cargo.toml` in Mnemosarch (says Apache-2.0) and `package.json` in Keyportis (says UNLICENSED). |
 
-**Offene Punkte vor den Low-Level-Designs:**
+**Open points before the low-level designs:**
 
-| Nr. | Frage | Betrifft |
+| No. | Question | Affects |
 |---|---|---|
-| O-03 | Ausführung im Benutzerkontext (OAuth On-Behalf-Of über Entra ID) ist ohne Vorbild, auch Keyportis tauscht nur eigene Tokens; im LLD von K11 neu zu entwerfen. Dazu gehört, wie ein an einen Schlüssel gebundenes Benutzertoken getauscht wird, ohne die Bindung zu verlieren. | K11, K02 |
-| O-04 | Nachweisliches Löschen über Schlüsselvernichtung: **Vorbild vorhanden** (Sigillarch vernichtet mit signiertem Zertifikat und nennt das Datum, ab dem keine Sicherung den Schlüssel mehr enthält). Im LLD von K18 zu prüfen: ob Key Vault oder HSM beim Kunden einen gleichwertigen Nachweis liefern; Anbindung in Mnemosarch (`mn-sigillarch`) anpassen. | K13, K18, I-09 |
+| O-03 | Execution in the user context (OAuth On-Behalf-Of via Entra ID) has no model; Keyportis also exchanges only its own tokens. To be designed in the K11 LLD, including how a key-bound user token is exchanged without losing the binding. | K11, K02 |
+| O-04 | Provable erasure through key destruction: **model available** (Sigillarch destroys with a signed certificate and names the date from which no backup contains the key). To be checked in the K18 LLD: whether Key Vault or an HSM at the customer provide equivalent proof; adapt the connection in Mnemosarch (`mn-sigillarch`). | K13, K18, I-09 |
 
 ---
 
-## 9. Nächste Schritte: Dokumentstruktur je Komponente
+## 9. Next steps: document structure per component
 
-Für jede Komponente K01 bis K21 entstehen zwei Dokumente:
+Each component K01 to K21 gets two documents:
 
 ```
 docs/
-  00-projektsteckbrief.md
+  00-project-brief.md
   01-high-level-design.md
-  02-schnittstellenkatalog.md        alle Verbindungen als Verträge (I-21)
-  entscheidungen/                    ADRs
-  komponenten/
-    K01-zugang/
-      hld.md   Zweck, Verantwortung, Grenzen, Schnittstellen, Abhängigkeiten, Invarianten
-      lld.md   Datenmodell, APIs mit Schemas, Abläufe, Fehlerfälle, Sicherheit, Tests, Betrieb
+  02-interface-catalog.md            all connections as contracts (I-21)
+  decisions/                         ADRs
+  components/
+    K01-access/
+      hld.md   Purpose, responsibility, boundaries, interfaces, dependencies, invariants
+      lld.md   Data model, APIs with schemas, flows, failure cases, security, tests, operations
     …
+contracts/                           machine-readable contracts (OpenAPI, AsyncAPI, Protobuf, JSON Schema)
 ```
 
-Vorgeschlagene Reihenfolge, nach Baustufe 1 und den Abhängigkeiten:
+Proposed order, by build stage 1 and dependencies:
 
-1. K18 Schlüssel, Paket und Betrieb
-2. K13 Nachweiskette
-3. K02 Identität
-4. K03 Zugriffsentscheidung
-5. K09 Wissensschicht (mit Vergleich Mnemosarch gegen Standardsysteme)
-6. K10 Modell-Gateway und K16 Kosten
-7. K05 Assistent
-8. K01 Zugang (Web, Teams, MCP, REST)
-9. K12 Lernschleife (L1 und persönliches Gedächtnis)
-10. K14 Notausschalter, K15 Beobachtung, K17 Mitbestimmung und Datenschutz
-11. Stufe 2: K19 und K11 gemeinsam (nach O-03), K20, K21, K04, K06, K07, K08
+1. K18 Keys, package and operations
+2. K13 Evidence chain
+3. K02 Identity
+4. K03 Access decision
+5. K09 Knowledge layer (with a comparison of Mnemosarch against standard systems)
+6. K10 Model gateway and K16 Costs
+7. K05 Assistant
+8. K01 Access (web, Teams, MCP, REST)
+9. K12 Learning loop (L1 and personal memory)
+10. K14 Kill switch, K15 Observability, K17 Co-determination and data protection
+11. Stage 2: K19 and K11 together (after O-03), K20, K21, K04, K06, K07, K08

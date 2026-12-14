@@ -1,72 +1,75 @@
 # Mycelvion
 
-**Eine Wissens- und Agentenplattform für Unternehmen: eine Tür für Anfragen, drei bewachte Übergänge zur Außenwelt, ein Nachweis für alles.**
+**A knowledge and agent platform for organisations: one door for requests, three guarded crossings to the outside world, one proof for everything.**
 
-> Status: **Planungsphase.** Es gibt noch keinen Code. Zuerst wird die Plattform vollständig beschrieben, bis hin zum Detaildesign jeder Komponente und jeder Verbindung. Erst danach entsteht Code.
+> Status: **Planning phase.** There is no code yet. The platform is first described completely, down to the detailed design of every component and every connection. Code comes after that.
 
-## Worum es geht
+## What it is about
 
-In Unternehmen liegt Wissen verteilt in Dateiablagen, Wikis, Mails, Tickets, CRM und ERP. KI-Assistenten und Agenten entstehen nebeneinander, ohne gemeinsame Regeln dafür, was sie dürfen, in wessen Auftrag sie handeln und worauf sie sich stützen.
+In organisations, knowledge is scattered across file shares, wikis, mail, tickets, CRM and ERP. AI assistants and agents appear side by side, without shared rules for what they may do, on whose behalf they act and what they rely on.
 
-Mycelvion verbindet diese Systeme wie ein Myzel, statt sie zu ersetzen. Menschen und KI-Agenten greifen über dieselbe Tür auf dasselbe freigegebene Wissen, dieselben Werkzeuge und dieselben Regeln zu:
+Mycelvion connects these systems like a mycelium instead of replacing them. People and AI agents use the same door to reach the same approved knowledge, the same tools and the same rules:
 
-- **Antworten mit Beleg:** Der Assistent antwortet nur aus freigegebenen Quellen, nennt Quelle und Status und enthält sich, wenn Belege fehlen oder sich widersprechen.
-- **Sichtbarer Stand statt Einheitswahrheit:** Jede Aussage trägt Quelle, Verantwortliche, Gültigkeit und Prüfstand. Widersprüche werden gezeigt, nicht weggemittelt.
-- **Kontrollierte Handlungen:** Agenten handeln nur über ein Gateway, das erklärt, entscheidet, freigibt, ausführt und nachprüft. Bei Bedarf entscheidet ein Mensch.
-- **Ein Nachweis für alles:** Jede Entscheidung, jeder Abruf und jede Handlung wird lückenlos und unabhängig nachprüfbar festgehalten.
-- **Lernen aus der Nutzung:** Die Plattform lernt aus ihren Läufen, welche Wege funktionieren und wie einzelne Benutzer arbeiten. Gelerntes trägt einen sichtbaren Status und wird erst nach Bestätigung geteilt.
+- **Answers with evidence:** The assistant answers only from approved sources, names source and status, and abstains when evidence is missing or contradictory.
+- **Visible state instead of a single truth:** Every statement carries its source, owners, validity and review state. Contradictions are shown, not averaged away.
+- **Controlled actions:** Agents act only through a gateway that declares, decides, approves, executes and verifies. Where needed, a person decides.
+- **One proof for everything:** Every decision, every retrieval and every action is recorded completely and can be verified independently.
+- **Learning from use:** The platform learns from its runs which paths work and how individual users work. What it learns carries a visible status and is shared only after confirmation.
 
-## Architektur auf einen Blick
+## Architecture at a glance
 
 ```
-   Menschen        KI-Agenten        Auslöser            Aufsicht und Verwaltung
+   People          AI agents         Triggers            Oversight and administration
        \               |               /                          |
         v              v              v                           v
   +-----------------------------------------------------+   +-------------------+
-  | Zugang: eine Tür für Menschen und Agenten           |   | Nachweis und      |
-  | Identität und Richtlinie: eine Identität, eine Regel|-->| Steuerung         |
-  | Register und Marktplatz: nur Freigegebenes läuft    |   |  Nachweiskette    |
-  | Arbeit: Assistent, Agenten, Abläufe, Agent Builder  |   |  Notausschalter   |
-  |        | jeder Aufruf trägt Identität,              |   |  Beobachtung      |
-  |        | Auftraggeber und Zweck                     |   |  Kosten           |
-  |   +----------+-----------+------------+             |   |  Mitbestimmung,   |
-  |   | Übergang1| Übergang 2| Übergang 3 |  Lern-      |   |  Datenschutz      |
-  |   | Wissen   | Modelle   | Handlungen |  schleife   |   |  Schlüssel,       |
-  +---+----------+-----------+------------+-------------+   |  Betrieb          |
+  | Access: one door for people and agents              |   | Proof and         |
+  | Identity and policy: one identity, one policy       |-->| control           |
+  | Registry and marketplace: only approved items run   |   |  Evidence chain   |
+  | Work: assistant, agents, workflows, agent builder   |   |  Kill switch      |
+  |        | every call carries identity,               |   |  Observability    |
+  |        | principal and purpose                      |   |  Costs            |
+  |   +----------+-----------+------------+             |   |  Co-determination,|
+  |   |Crossing 1|Crossing 2 | Crossing 3 |  Learning   |   |  data protection  |
+  |   |Knowledge | Models    | Actions    |  loop       |   |  Keys,            |
+  +---+----------+-----------+------------+-------------+   |  operations       |
           ^            ^             |                       +-------------------+
-     Quellsysteme   Modelle     Zielsysteme                  Nachweise und Export
+     Source systems  Models     Target systems               Proofs and export
 ```
 
-- **Lesen** nur über die Wissensschicht, **Schreiben** nur über das Handlungs-Gateway, **Modelle** nur über das Modell-Gateway.
-- **Ohne Nachweis kein Übergang:** Fällt die Nachweiskette aus, hält die Plattform an.
-- **Anbinden statt nachbauen:** ERP, CRM, Mail und Tickets bleiben, wo sie sind, mit ihren eigenen Zugriffsrechten.
-- **Ein Paket je Kunde:** im eigenen Azure-Tenant, im eigenen Rechenzentrum oder von uns in einer europäischen Cloud betrieben.
-- **Agenten handeln nur im Auftrag eines Menschen:** mit delegierten Rechten und einem kurzlebigen Token je Aktion.
-- **Modelle frei wählbar:** beliebige Provider und lokale Modelle, Routing nach Aufgabe, Kosten und Datenklasse.
+- **Reading** only through the knowledge layer, **writing** only through the action gateway, **models** only through the model gateway.
+- **No proof, no crossing:** If the evidence chain fails, the platform halts.
+- **Connect, don't rebuild:** ERP, CRM, mail and tickets stay where they are, with their own access rights.
+- **One package per customer:** in the customer's own Azure tenant, in their own data centre, or operated by us in a European cloud.
+- **Agents act only on behalf of a person:** with delegated rights and a short-lived token for each action.
+- **Free choice of models:** any provider and local models, routed by task, cost and data class.
 
-Details stehen im [High-Level-Design](docs/01-high-level-design.md).
+Details are in the [high-level design](docs/01-high-level-design.md).
 
-## Baustufen
+## Build stages
 
-| Stufe | Plattform | Lernen |
+| Stage | Platform | Learning |
 |---|---|---|
-| 1 | Identität, Wissensschicht, Assistent, Modell-Gateway; Web, Teams, MCP | Jeden Lauf aufzeichnen, persönliches Gedächtnis |
-| 2 | Register, Handlungs-Gateway, erste Agenten | Entwürfe, die ein Mensch veröffentlicht |
-| 3 | Interner Katalog | Lernen im engen Rahmen, mit Test und Ablaufdatum |
-| 4 | Marktplatz über Kundengrenzen | Unternehmensweites Teilen mit Wirkungsmessung und Rückruf |
+| 1 | Identity, knowledge layer, assistant, model gateway; web, Teams, MCP | Record every run, personal memory |
+| 2 | Registry, action gateway, first agents | Drafts that a person publishes |
+| 3 | Internal catalogue | Learning within narrow limits, with tests and expiry |
+| 4 | Marketplace across customers | Organisation-wide sharing with impact measurement and recall |
 
-## Dokumentation
+## Documentation
 
-| Dokument | Inhalt |
+| Document | Content |
 |---|---|
-| [Projektsteckbrief](docs/00-projektsteckbrief.md) | Ziel, Umfang, Zielgruppen, Rahmenbedingungen, Risiken, Vorgehen |
-| [High-Level-Design](docs/01-high-level-design.md) | Systemkontext, Komponenten K01 bis K21, Wege durch die Plattform, Wissens- und Gedächtnismodell, Abhängigkeiten, Invarianten, Zielwerte, Betrieb |
-| [Architekturentscheidungen](docs/entscheidungen/) | ADR-0001 bis ADR-0017 |
+| [Project brief](docs/00-project-brief.md) | Goal, scope, audiences, constraints, risks, approach |
+| [High-level design](docs/01-high-level-design.md) | System context, components K01 to K21, paths through the platform, knowledge and memory model, dependencies, invariants, targets, operations |
+| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0017 |
+| [Interface catalogue](docs/02-interface-catalog.md) | Rules for contracts, common types, list of all contracts ([`contracts/`](contracts/)) |
+| [Components](docs/components/) | High- and low-level design per component; so far K18 and K13 |
+| [Glossary](docs/glossary.md) | Terms used in the documents |
 
-Als Nächstes folgen ein Schnittstellenkatalog sowie ein eigenes High-Level- und Low-Level-Design für jede Komponente.
+The component designs are written in the order given in section 9 of the high-level design.
 
-## Lizenz
+## Licence
 
-[GNU Affero General Public License v3.0](LICENSE), dauerhaft und ohne kommerzielle Zweitlizenz. Wer Mycelvion verändert und als Dienst anbietet, stellt seinen Nutzern den Quellcode bereit, so wie wir es selbst tun.
+[GNU Affero General Public License v3.0](LICENSE), permanently and without a commercial dual licence. Anyone who modifies Mycelvion and offers it as a service provides the source code to their users, just as we do ourselves.
 
-Getragen von der INIDIN OÜ (Estland).
+Maintained by INIDIN OÜ (Estonia).

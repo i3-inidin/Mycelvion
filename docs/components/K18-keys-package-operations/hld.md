@@ -1,0 +1,101 @@
+# K18 Keys, package and operations: high-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **Build stage** | 1 (base of all components) |
+| **Sources** | [HLD 0.3](../../01-high-level-design.md) K18, 7.2, I-03, I-09, I-13, I-15, I-20; [ADR-0002](../../decisions/ADR-0002.md), [ADR-0011](../../decisions/ADR-0011.md), [ADR-0016](../../decisions/ADR-0016.md), [ADR-0017](../../decisions/ADR-0017.md); analysis section 9 (Sigillarch) |
+| **LLD** | [lld.md](lld.md) |
+
+## 1. Purpose
+
+K18 is the foundation on which every other component runs. It has three parts:
+
+| Part | Question it answers |
+|---|---|
+| **K18.S Key service** | Who may use which key to sign, encrypt or decrypt what, and how is a key destroyed with proof? |
+| **K18.P Package** | How does Mycelvion reach a customer verified and complete, at each of the three deployment sites? |
+| **K18.O Operations** | How does an installation stay current, secure, backed up and reversible? |
+
+## 2. Responsibility
+
+**K18.S Key service**
+
+- Offers all components **one** interface to sign, to wrap and unwrap data keys, and to destroy keys with proof (ADR-0017).
+- **Never** releases a private key or a wrapping key. Components only get signatures, or unwrapped data keys for a short time.
+- Enforces the key rules: which component may use which key for which operation.
+- Connects replaceable key stores: **Sigillarch**, **OpenBao**, **Azure Key Vault or Managed HSM**, and **HSMs via PKCS#11**.
+- Publishes the verification keys (JWKS) and keeps old verification keys as long as proofs signed with them must remain verifiable.
+- Holds the key rings per user for personal storage (I-13) and the keys for personal parts of the evidence chain (K13).
+- Keeps the list of destroyed keys and reapplies it after every restore (I-09).
+- Issues the workload certificates for mTLS between components.
+
+**K18.P Package**
+
+- One Helm chart `mycelvion` with sub-charts per component and profiles per size and deployment site.
+- Signed container images with SBOM and provenance; licence check against the allow list (ADR-0011).
+- An offline package for installations without internet.
+- An Azure variant for deployment site A.
+
+**K18.O Operations**
+
+- Automatic, frequent and reversible updates with health checks and automatic rollback.
+- Backup and restore with regular drills.
+- Network boundaries: the default is "deny all"; each component may reach only its named targets.
+- Baseline observability (OpenTelemetry) on which K15 builds.
+- Access by us only time-limited, approved by the customer and recorded in the evidence chain.
+
+## 3. Boundaries
+
+- K18 does **not** decide whether an action is allowed (K03, K11, K19). It only checks whether the calling component may use the key for this operation.
+- K18 issues **no** tokens. K19 and K02 build their tokens themselves and only have the signature produced by K18.
+- K18 does **not** choose the data stores of K09, K12 and K13. It sets the frame: run as containers, encrypt with keys from K18.S, back up via K18.O.
+- K18 does not operate keys that the customer manages themselves at the customer. It only connects them.
+
+## 4. Interfaces
+
+| Direction | Interface | Contract |
+|---|---|---|
+| Provided | Key service: sign, wrap, unwrap, create key, rotate, destroy, health | `k18.key-service.v1` |
+| Provided | Verification keys (JWKS), public within the installation, also outside for target systems and guardians | `k18.verification-keys.v1` |
+| Provided | Events: key created, rotated, destroyed; restore; update | `k18.events.v1` |
+| Provided | Operations: version, health, maintenance window | `k18.operations.v1` (planned) |
+| Used | Key stores: Sigillarch (REST), OpenBao (Transit), Azure Key Vault (REST), HSM (PKCS#11) | Adapters in the LLD |
+| Used | K13 evidence chain: every key use and change | `k13.evidence.v1` |
+| Used | K14 kill switch: halt of single keys or the installation | `k14.halt.v1` |
+
+## 5. Dependencies
+
+K18 is the base and needs no other component to start. There is a mutual dependency with K13: K13 has its checkpoints signed by K18, and K18 writes its uses into K13. The LLD resolves this with a separate, chained journal in K18.S that K13 takes over afterwards (LLD 4.6).
+
+## 6. Invariants carried by K18
+
+| Invariant | K18's contribution |
+|---|---|
+| I-03 Nothing takes effect outside without proof | No signature leaves K18.S before the use is durably written to the journal. Without the key service nobody signs; the crossings halt. |
+| I-09 Deletion propagates | Key destruction with proof; the list of destroyed keys survives every restore. |
+| I-13 Personal store only for the user | A user's data key is unwrapped only if the access token names this user as `sub`. Administrator roles are not enough. |
+| I-15 Areas separated | Keys per installation and per area; a key belongs to exactly one area. |
+| I-20 No mandatory dependency on a cloud provider | Every key store is replaceable; each deployment site has a store without vendor lock-in. |
+| I-21 Contracts before code | All interfaces in `contracts/`. |
+
+## 7. Key design decisions
+
+| No. | Decision | Rationale |
+|---|---|---|
+| K18-D1 | A dedicated **facade** in front of replaceable key stores instead of direct connection per component | Uniform rules, one journal, one behaviour on failure; ADR-0017 requires replaceability |
+| K18-D2 | Facade in **Rust** | Cryptography and memory safety; same stack as Sigillarch and Mnemosarch, whose connectors can be adopted (ADR-0016) |
+| K18-D3 | Default store per site: A Key Vault/Managed HSM, B HSM or Sigillarch, C Sigillarch; small (k3s) OpenBao | Sigillarch runs only on dedicated VMs (analysis 9.6); OpenBao is available as a container |
+| K18-D4 | Tokens leaving the platform signed with a classic algorithm (ES256); long-lived proofs signed twice where possible (Ed25519 and ML-DSA-65) | External services often do not yet accept post-quantum signatures; proofs must stay verifiable for years |
+| K18-D5 | Updates via **Flux** with signature verification; database changes only in two steps (expand, later contract) | Rollback must always be possible (ADR-0002) |
+| K18-D6 | One Helm chart for all deployment sites, differences only via profiles | One package per customer (ADR-0002) |
+
+## 8. Risks
+
+| Risk | Countermeasure |
+|---|---|
+| Key service outage stops all crossings | Several facade instances; highly available store in the "standard" profile; halting is intended behaviour (I-03) |
+| Key Vault does not destroy immediately (soft-delete retention 7 to 90 days) | The certificate names the date from which the key is finally gone; check in the LLD (L18-2) |
+| The key store's administrator could use user keys | User keys usable only through the facade; store access separated from platform operations; HSM if needed; residual risk documented |
+| Sigillarch has no container package | OpenBao for small installations; container package for Sigillarch as an open point (L18-1) |
+| Contract breaks during updates | n-1 rule from the interface catalogue; contract tests in CI |

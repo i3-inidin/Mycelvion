@@ -1,0 +1,67 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:common:0.1"
+title: "Mycelvion: common types"
+description: >
+  Common data types of all contracts (interface catalogue, section 4).
+  Version 0.1.0.
+$defs:
+  Id:
+    description: UUIDv7 per RFC 9562.
+    type: string
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+  Timestamp:
+    description: RFC 3339 in UTC with milliseconds.
+    type: string
+    format: date-time
+  Hash:
+    description: Hash prefixed with its algorithm, e.g. sha256:<hex>.
+    type: string
+    pattern: "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+  Signature:
+    description: JWS per RFC 7515, compact or detached (empty payload).
+    type: string
+    pattern: "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+$"
+  KeyRef:
+    description: Reference to a key, never the key itself. Form <purpose>/<key>@<version>.
+    type: string
+    pattern: "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*@[0-9]+$"
+  Area:
+    description: ID of an area within the installation (I-15).
+    type: string
+    pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+  EvidenceRef:
+    description: Reference to an entry in the evidence chain (K13).
+    type: object
+    required: [sequence, hash]
+    properties:
+      sequence:
+        type: integer
+        minimum: 0
+      hash:
+        $ref: "#/$defs/Hash"
+    additionalProperties: false
+  Problem:
+    description: Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).
+    type: object
+    required: [type, title, status, code, retryable]
+    properties:
+      type:
+        type: string
+        format: uri-reference
+      title:
+        type: string
+      status:
+        type: integer
+      detail:
+        type: string
+        description: General information only; the exact reason is in the evidence chain.
+      code:
+        type: string
+        pattern: "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+      class:
+        type: string
+        enum: [forbidden, halted, invalid, unavailable, conflict, internal]
+      retryable:
+        type: boolean
+      evidence:
+        $ref: "#/$defs/EvidenceRef"

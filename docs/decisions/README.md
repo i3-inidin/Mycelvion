@@ -1,0 +1,23 @@
+# Architecture decision records (ADRs)
+
+All decisions were made on 14 Dec 2026.
+
+| ADR | Title | Origin |
+|---|---|---|
+| [ADR-0001](ADR-0001.md) | Technology stack and data storage | E-01 in high-level design 0.1 |
+| [ADR-0002](ADR-0002.md) | Operating model: one package per customer | E-02 in high-level design 0.1 |
+| [ADR-0003](ADR-0003.md) | Connectors per open standard | E-03 in high-level design 0.1 |
+| [ADR-0004](ADR-0004.md) | Identity: external IDM for people, delegation and action tokens for agents | E-04 in high-level design 0.1 |
+| [ADR-0005](ADR-0005.md) | Rulebook for agent behaviour, guardians and reporting system | E-05 in high-level design 0.1 |
+| [ADR-0006](ADR-0006.md) | External witness for the evidence chain | E-06 in high-level design 0.1 |
+| [ADR-0007](ADR-0007.md) | Provider-open model gateway with routing | E-07 in high-level design 0.1 |
+| [ADR-0008](ADR-0008.md) | Separate service for the experience store | E-08 in high-level design 0.1 |
+| [ADR-0009](ADR-0009.md) | Pilot targets | E-09 in high-level design 0.1 |
+| [ADR-0010](ADR-0010.md) | Starting values for promoting learned entries | E-10 in high-level design 0.1 |
+| [ADR-0011](ADR-0011.md) | Licence AGPL-3.0 | E-11 in high-level design 0.1 |
+| [ADR-0012](ADR-0012.md) | User interfaces in stage 1 | E-12 in high-level design 0.1 |
+| [ADR-0013](ADR-0013.md) | Complete model gateway in stage 1 | E-13 in high-level design 0.1 |
+| [ADR-0014](ADR-0014.md) | Corrections from the analysis of Custos, Actarius and Mnemosarch | Analysis of 14 Dec 2026, high-level design 0.3 |
+| [ADR-0015](ADR-0015.md) | Microsoft Graph as a stage 1 interface | Decision by Yves on 14 Dec 2026 |
+| [ADR-0016](ADR-0016.md) | Adopting code from Custos, Actarius, Mnemosarch, Keyportis and Sigillarch | Clarification by Yves on 14 Dec 2026 |
+| [ADR-0017](ADR-0017.md) | Rulebook, tokens and key service | O-01, O-02, O-05, P-04 and P-05 in high-level design 0.3 |

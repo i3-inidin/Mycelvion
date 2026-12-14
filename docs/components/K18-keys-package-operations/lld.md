@@ -1,0 +1,354 @@
+# K18 Keys, package and operations: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
+
+---
+
+## 1. Building blocks
+
+```mermaid
+flowchart LR
+  subgraph Installation
+    K[Components K01 … K21] -- mTLS + access token --> F[K18.S facade<br/>Rust, ≥ 2 instances]
+    F --> J[(Journal<br/>chained, durable)]
+    J -. taken over .-> K13[K13 evidence chain]
+    F --> A{Adapters}
+    A --> S1[Sigillarch]
+    A --> S2[OpenBao Transit]
+    A --> S3[Azure Key Vault / Managed HSM]
+    A --> S4[HSM via PKCS#11]
+    F --> JW[JWKS endpoint]
+    CM[cert-manager + K18.S issuer] --> K
+    FL[Flux] -->|verifies signatures, helm upgrade| K
+    V[Velero + native backups] --> K
+  end
+  R[(INIDIN OÜ registry, EU)] --> FL
+```
+
+| Building block | Task | Technology |
+|---|---|---|
+| Facade `k18-keys` | Single interface to keys; key rules; journal; JWKS | Rust, `axum`, `rustls`; cryptography for verification via `aws-lc-rs` |
+| Journal | Every use and change, chained, durably written before the response | Append-only PostgreSQL table (CloudNativePG), hash chain per instance |
+| Adapters | Translation to the respective key store | One Rust module per store behind a shared interface (`trait KeyStore`) |
+| Workload certificates | mTLS between components | cert-manager with an issuer whose key lives in K18.S; 24-hour lifetime |
+| Package | Helm chart, images, offline package | Helm 3, OCI registry, cosign, CycloneDX |
+| Updates | Automatic and reversible | Flux (`OCIRepository` with cosign verification, `HelmRelease` with rollback) |
+| Backup | Kubernetes objects and data stores | Velero, plus native backups per data store |
+
+**Language (ADR-0001):** Rust for the facade for memory safety and cryptography, and because Sigillarch and Mnemosarch are written in Rust. Their connectors (`mn-sigillarch`, the Keyportis signer) can be adopted (ADR-0016). Package and operations consist of Helm, Kustomize and Flux; own code only for the update health checks (Go, for the Kubernetes libraries).
+
+---
+
+## 2. Data model
+
+| Object | Fields | Note |
+|---|---|---|
+| **Key** | `ref` (`<purpose>/<name>@<version>`), `purpose`, `area`, `algorithm`, `store` (adapter and ID in the store), `state` (active, verify_only, locked, destroyed), `created`, `rotation_due`, `ring` (optional) | No key material. Material lives only in the store. |
+| **Key rule** | `purpose`, `operations` (sign, wrap, unwrap, destroy), `allowed_callers` (component IDs), `user_bound` (yes/no), `max_rate`, `version`, `signature` | Part of the package; changed only by update or signed rule document. |
+| **Ring** | `id`, `kind` (user, evidence_person), `holder` (pseudonym), `area`, `state` | Groups keys that are destroyed together (analysis 9.5). |
+| **Journal entry** | `sequence`, `previous_hash`, `time`, `caller`, `sub` (pseudonym), `run`, `operation`, `key`, `input_hash`, `result` (ok, denied, halted), `hash` | Never plaintext or key material. |
+| **Destruction certificate** | `id`, `key` or `ring`, `versions`, `requested`, `executed`, `backup_free_from`, `grade` (N1 signed by the store, N2 attested by the facade), `store_proof` (if any), `signature` | Sent as an event to K13 and K17. |
+| **Destruction list** | References of all destroyed keys and rings with certificate | Also stored in K13; reapplied after every restore (6.2). |
+
+---
+
+## 3. Key catalogue
+
+Every key has a fixed purpose. A purpose belongs to exactly one component.
+
+| Purpose | Holder | Operation | Algorithm | Rotation | Keep verification key |
+|---|---|---|---|---|---|
+| `k02.access-token` | K02 | sign | ES256 (alternative EdDSA) | 30 days | Maximum token lifetime + 1 day |
+| `k19.action-token` | K19 | sign | ES256 | 30 days | Permanently (receipts stay verifiable) |
+| `k11.receipt` | K11 | sign | ES256 | 30 days | Permanently |
+| `k11.rule-document` | K11 (rule administration) | sign | Ed25519 | 365 days | Permanently |
+| `k13.checkpoint` | K13 | sign | Ed25519 **and** ML-DSA-65 if the store supports it | 90 days | Permanently |
+| `k18.journal` | K18 | sign | Ed25519 | 90 days | Permanently |
+| `k18.workload-ca` | K18 | sign | ES256 | 365 days, certificates 24 hours | Until all certificates have expired |
+| `<component>.data` | per data store | wrap, unwrap | AES-256-GCM (KEK), data key per object group | 365 days, old material only for unwrapping | Until all data is rewrapped |
+| `k12.user` | ring per user | wrap, unwrap, **user-bound** | AES-256-GCM | 365 days | Until destruction |
+| `k13.person` | ring per person and year in the evidence chain (K13 LLD) | wrap, unwrap | AES-256-GCM | never (destruction only) | Until destruction |
+| `k18.backup` | K18.O | wrap, unwrap | AES-256-GCM | 365 days | Until the last backup encrypted with it has expired |
+
+Images and charts are **not** signed in an installation but at INIDIN OÜ in the build pipeline (5.2).
+
+---
+
+## 4. Key service
+
+### 4.1 Operations
+
+Contract `k18.key-service.v1`. All operations except JWKS require the mandatory context from the interface catalogue (mTLS, access token, purpose, run).
+
+| Operation | Path | Result |
+|---|---|---|
+| Sign | `POST /v1/sign` | Signature over a given hash; the facade never sees the content |
+| Wrap | `POST /v1/wrap` | New data key, in plaintext for the caller and wrapped for storage; or wrapping of an existing one |
+| Unwrap | `POST /v1/unwrap` | Plaintext of the data key; the caller keeps it in memory for at most 5 minutes |
+| Create key | `POST /v1/keys` | New key or ring for a purpose from the catalogue |
+| Rotate key | `POST /v1/keys/{ref}/rotate` | New version; the old version moves to `verify_only` |
+| Destroy | `POST /v1/destructions` | Request; the result is a destruction certificate |
+| Get certificate | `GET /v1/destructions/{id}` | Destruction certificate |
+| Verification keys | `GET /v1/jwks/{purpose}` and `/.well-known/jwks.json` | Public keys of all versions in `active` and `verify_only` |
+| Health | `GET /v1/health` | Ready, halted or degraded; per adapter |
+
+### 4.2 Signing flow
+
+```mermaid
+sequenceDiagram
+  participant C as Component (e.g. K19)
+  participant F as K18.S facade
+  participant J as Journal
+  participant S as Key store
+  C->>F: sign(purpose, hash, algorithm) with mTLS, access token, purpose, run
+  F->>F: 1. context complete? 2. caller allowed by key rule? 3. halt from K14? 4. rate?
+  F->>J: Write "requested" entry durably
+  F->>S: Signature over hash
+  S-->>F: Signature
+  F->>J: Write "executed" entry with signature hash durably
+  F-->>C: Signature, key ref with version
+```
+
+- The facade signs **only hashes** (SHA-256 or SHA-384). Building the content and the hash stays with the caller.
+- No durably written entry, no signature (I-03; Sigillarch pattern 9.3, item 4).
+- If the store fails, the answer is "halted", never a local fallback signature.
+
+### 4.3 Key rules and caller checks
+
+The facade checks in a fixed order and stops at the first failure:
+
+1. mTLS certificate valid and issued by `k18.workload-ca`; component ID from the certificate.
+2. Access token valid (signature via K02's JWKS, audience `k18`, bound to the calling component's key).
+3. The key's purpose belongs to the component according to the key rule; the operation is allowed.
+4. If `user_bound`: the access token's `sub` is the ring's holder (4.5).
+5. No halt from K14 for key, component or installation.
+6. Rate within `max_rate`.
+
+The key rules are part of the package (file `key-rules.yaml` in the chart) and are verified against their signature at start-up. Denials follow the catalogue's error model: to the outside only the class, the reason in the journal.
+
+### 4.4 Adapters and capabilities
+
+Every adapter reports its capabilities at start-up. The facade measures them with a probe (Keyportis pattern: what is not proven counts as absent).
+
+| Capability | Sigillarch | OpenBao Transit | Azure Key Vault / Managed HSM | HSM (PKCS#11) |
+|---|---|---|---|---|
+| Sign ES256, Ed25519 | yes | yes | ES256 yes; Ed25519 to be checked | per device |
+| Sign ML-DSA-65 | yes | to be checked (L18-3) | to be checked (L18-3) | per device |
+| Wrap/unwrap (AES-256-GCM) | yes | yes | yes (Managed HSM; RSA wrap in the standard vault) | yes |
+| Immediate destruction | yes, confirmed by all nodes | yes (`deletion_allowed`) | no: soft delete with 7 to 90 days retention, then final | yes (`C_DestroyObject`) |
+| Signed destruction certificate from the store | **yes** (certificate with "backup-free from") | no | no | no |
+| Destroy rings together | yes | no (facade destroys one by one) | no (facade destroys one by one) | per device |
+| Runs as a container | no (dedicated VMs) | yes | Azure service | device or service |
+| No cloud vendor lock-in | yes | yes | no | yes |
+
+Default per deployment site and profile:
+
+| Profile | Site | Default store | Alternative |
+|---|---|---|---|
+| `small` (k3s, one VM) | B, C | OpenBao in the cluster | Sigillarch on dedicated VMs |
+| `standard` (Kubernetes, highly available) | A | Azure Key Vault Managed HSM | OpenBao in the cluster, if the customer does not want to bind to Azure (I-20) |
+| `standard` | B | Customer's HSM | Sigillarch or OpenBao |
+| `standard` | C | Sigillarch on dedicated VMs (operated by us) | OpenBao |
+
+For development and tests there is a `store-test` adapter with keys in memory. The facade starts with it only if the `development` profile is set; in every other profile it refuses to start.
+
+### 4.5 Keys per user (I-13)
+
+- Every user with a personal store gets a ring `k12.user/<pseudonym>`. K02 creates the pseudonym; the facade knows no names.
+- Unwrapping a data key from this ring is allowed only if **(a)** the calling component is K12 (or an agent via K06 on behalf of the user) **and (b)** the access token names exactly this user as `sub`. An administrator role never replaces this.
+- An agent acting for the user carries the user's `sub` and itself as `act`; that satisfies (b) if the delegation covers the personal store (checked by K03 before the call; the facade checks only `sub`).
+- **Residual risk:** whoever administers the key store itself could use it without the facade. Countermeasures: store access separated from platform operations; store access logs are taken into the journal where the store supports it; HSM on request. The residual risk is stated in the customer documentation.
+
+### 4.6 Journal and evidence chain
+
+- Every facade instance keeps its own hash chain in the journal (sequence number, previous hash). Every 1,000 entries or every minute, the facade signs a section with `k18.journal`.
+- K13 takes over the sections via the `k18.journal.section` event and confirms them. Only then may the facade remove journal entries older than 30 days.
+- **Mutual dependency with K13:** K13 signs its checkpoints via the facade. These signatures appear in the journal like any other use. K13 includes them in the *next* checkpoint. This avoids a loop.
+- If K13 is unreachable for more than 15 minutes, the facade halts (except for `k13.checkpoint`, so K13 can start again). That is I-03.
+
+### 4.7 Rotation and verification keys
+
+- Rotation runs automatically per the catalogue in section 3. The new version is published in the JWKS first and used for signing only after a lead time (default: 1 hour), so verifiers know it.
+- Old versions move to `verify_only`. Verification keys for permanently verifiable purposes are also stored in K13, so proofs stay verifiable even after the store is replaced.
+- On suspected compromise: emergency rotation via K14 ("lock key"), state `locked`, event to K19 and K02 (open tokens become invalid).
+
+### 4.8 Destruction with proof (O-04)
+
+```mermaid
+sequenceDiagram
+  participant A as Requester (K17 or K12)
+  participant F as K18.S facade
+  participant S as Key store
+  participant K13 as K13
+  A->>F: destroy(ring or key, reason, request)
+  F->>F: Check rule (only K17, K12 for own rings, K13 for k13.person)
+  F->>F: Entry in destruction list (state "requested")
+  F->>S: destroy (per version, for rings all keys)
+  S-->>F: Confirmation, possibly signed certificate (Sigillarch)
+  F->>F: backup_free_from = max(store value, oldest expiry of a backup containing this key)
+  F->>F: Build and sign destruction certificate (k18.journal)
+  F->>K13: Event k18.key.destroyed with certificate
+  F-->>A: Destruction certificate
+```
+
+- **Grade N1:** the store delivers its own signed certificate (Sigillarch). It is included unchanged.
+- **Grade N2:** the store only confirms (OpenBao, PKCS#11). The facade attests the destruction with its own signature.
+- **Key Vault:** the key is deleted and, if purge protection allows it, purged immediately. Otherwise `backup_free_from` names the end of the retention period. Until then the key is locked in the facade. Whether this is equivalent for the customer is clarified with the first customer at site A (L18-2).
+- A certificate is never reported as "complete" while `backup_free_from` lies in the future. K17 shows both times.
+
+### 4.9 Workload certificates
+
+- cert-manager issues each component a certificate with the ID `spiffe://<installation>/<component>`. Lifetime 24 hours, renewal after 16 hours.
+- The issuer's key lives in K18.S (`k18.workload-ca`); cert-manager calls the facade through its own issuer adapter.
+- If the facade fails, existing certificates keep working for up to 8 hours. This is the only function that briefly bridges a key service outage.
+
+### 4.10 Failure cases
+
+| Case | Behaviour |
+|---|---|
+| Store unreachable | `k18.halted.store` (503, retryable). No fallback key. Event to K14 and K15. |
+| Journal not writable | `k18.halted.journal` (503). No operation is executed. |
+| K13 unreachable for more than 15 minutes | Halt except `k13.checkpoint` (4.6). |
+| Caller not authorised | `k18.forbidden.rule` (403). Reason only in the journal. |
+| User-bound, `sub` does not match | `k18.forbidden.rule` (403), same answer as above. |
+| Key locked or destroyed | `k18.forbidden.state` (403). |
+| Rate exceeded | `k18.halted.rate` (429, retryable). |
+| Adapter reports a capability, probe fails | Capability counts as absent; start only if no mandatory purpose needs it. |
+
+---
+
+## 5. Package
+
+### 5.1 Structure
+
+```
+charts/mycelvion/
+  Chart.yaml                  version = platform version
+  values.yaml                 defaults
+  profiles/
+    small.yaml                k3s, one VM, one instance per service, OpenBao
+    standard.yaml             Kubernetes, highly available, ≥ 2 instances
+    development.yaml          store-test allowed, CI only
+  sites/
+    a-azure.yaml              Key Vault, Workload Identity, Azure Disk/Files
+    b-datacentre.yaml         HSM or Sigillarch, customer storage classes
+    c-inidin.yaml             Sigillarch, remote access for operation by us
+  charts/                     sub-charts per component (k01 … k21) and per data store
+  key-rules.yaml              key rules (4.3), signed
+  network.yaml                allowed connections (6.3)
+```
+
+- An installation is created from `values.yaml` + a profile + a site + the customer's values.
+- Data stores run via operators (e.g. CloudNativePG for PostgreSQL). Which data store each component uses is set by the LLDs of K09, K12 and K13. K18 requires: containers, encryption with `<component>.data`, backup per 6.2.
+
+### 5.2 Build pipeline (at INIDIN OÜ)
+
+1. Reproducible build per component; base images without a shell (distroless) where possible.
+2. **SBOM** per image (CycloneDX) and provenance (SLSA provenance).
+3. **Licence check** against the allow list from ADR-0011; a violation fails the build. Code adopted from our own projects is listed with origin and commit in `NOTICE` (ADR-0016).
+4. Signing of images, chart, SBOM and provenance with cosign. The signing key lives in an HSM or Sigillarch at INIDIN OÜ, not in CI.
+5. Storage in INIDIN OÜ's OCI registry in the EU. Customers can mirror into their own registry.
+
+### 5.3 Offline package
+
+A signed archive with chart, all images, SBOMs, signatures, the cosign verification key and verification instructions. For installations without internet; updates arrive the same way. Time stamps for K13 are then added later (ADR-0006).
+
+### 5.4 Deployment site A: Azure
+
+- **Variant A1:** offered as a Kubernetes application in Azure Marketplace on the customer's AKS. The deployment installs Flux and the chart with profile `standard` and site `a-azure`.
+- **Variant A2:** for small customers, a template (Bicep) that creates a VM with k3s and installs the chart with profile `small`.
+- Access to Key Vault via Workload Identity, without stored secrets.
+- Whether we operate as a Managed Application or the customer operates themselves is a contractual question; the package supports both.
+
+---
+
+## 6. Operations
+
+### 6.1 Updates
+
+| Step | Setting |
+|---|---|
+| Channels | `stable` (default, every 2 weeks) and `fast` (weekly); security fixes immediately in both |
+| Source | Flux `OCIRepository` with cosign signature verification against INIDIN OÜ's verification key; unsigned charts are never applied |
+| Before | Backup (6.2) and check that all contracts of the new version satisfy the n-1 rule |
+| Databases | Only "expand, then contract": version n adds, version n+1 at the earliest removes. So n-1 keeps running on the new schema. |
+| Rollout | Component by component; health checks: readiness, error rate, contract probes, no gap in the K13 chain |
+| Rollback | Automatic by Flux if a health check fails for 10 minutes |
+| Proof | Every update and rollback as a `k18.update.*` event in K13 |
+| Customer controls | Maintenance window, channel, deferral up to 30 days (security fixes up to 7 days) |
+
+### 6.2 Backup and restore
+
+- Velero backs up the Kubernetes objects; each data store additionally backs up with its own method (e.g. CloudNativePG with continuous backup). All backups are encrypted with `k18.backup`.
+- Default: daily full, continuous for databases, retention 30 days. Restore targets: data loss at most 15 minutes, duration at most 4 hours.
+- The facade tracks for each key which backups still contain it. This yields `backup_free_from` (4.8).
+- **After every restore**, before any crossing reopens:
+  1. The facade reapplies the destruction list from K13. Keys destroyed after the backup are locked immediately and destroyed again (I-09).
+  2. K19 revokes all open action tokens, K02 all access tokens (HLD K19).
+  3. K13 checks the chain for gaps and records the restore.
+  4. K14 lifts the halt only after these three steps, with an observation phase.
+- Restore is drilled quarterly per installation: by us for site C, for A and B with a tool the customer can run.
+
+### 6.3 Network
+
+- Default in every namespace: all traffic denied (NetworkPolicy). Only what is listed in `network.yaml` is allowed.
+- Ingress from outside only to K01 (and to the JWKS endpoint for target systems and guardians).
+- Egress to the outside only for: K09 (sources), K10 (model providers), K11 (targets, stage 2), K13 (time-stamping service), K02 (IDM), Flux (registry). Per target as a list of host names via an egress proxy.
+- Internally: only mTLS with workload certificates (4.9).
+
+### 6.4 Observability
+
+- OpenTelemetry Collector as part of the package; tracing, metrics and logs of all components.
+- Logs contain no content and no real names; people only as pseudonyms. Evaluation per person is excluded (I-12); K15 aggregates.
+- K18 metrics: signatures per purpose, facade latency (target: 95th percentile ≤ 20 ms excluding store latency), error rate per adapter, age of the oldest pending journal takeover, days until the next rotation per key.
+
+### 6.5 Access by us
+
+- For site A (if we operate) and C: access only on request, time-limited (default 4 hours), approved by the customer and recorded as an event in K13. No permanent access.
+- Even then there is no access to content and the personal store (I-13, 4.5).
+
+---
+
+## 7. Security
+
+| Threat | Countermeasure |
+|---|---|
+| A component misuses another's key | Key rules per purpose and component; mTLS ID; journal |
+| Theft of a private key | Keys never leave the store; the facade sees only hashes; emergency rotation via K14 |
+| Forged update | cosign verification by Flux; INIDIN OÜ verification key in the package and published separately |
+| Administrator reads the personal store | User-bound rings (4.5); residual risk documented |
+| Restore brings back deleted data | Destruction list reapplied after every restore (6.2) |
+| Supply chain (dependencies) | SBOM, licence and vulnerability checks in CI, provenance |
+| Lateral movement in the cluster | Network denied by default, only mTLS, egress only via proxy |
+| Post-quantum risk for long-lived proofs | Dual signature of checkpoints as soon as the store supports ML-DSA; algorithm stated in every signature |
+
+---
+
+## 8. Tests
+
+| Kind | Content |
+|---|---|
+| Contract tests | `k18.key-service.v1` against every adapter combination, with the same cases |
+| Adapter tests | Sigillarch and OpenBao as containers in CI; Key Vault against an Azure test environment (nightly); PKCS#11 against SoftHSM |
+| Properties | No signature without a journal entry; user-bound rings never without a matching `sub`; hash chain without gaps |
+| Failure | Switch off store, journal and K13 one at a time; expected: halt, no fallback key |
+| Updates | Each version: installation n-1 → n → rollback → n on k3s and AKS in CI |
+| Restore | Backup, destroy a ring, restore; expected: ring stays destroyed |
+| Package | Signatures, SBOM and licences are verified in CI as a customer would |
+| Performance | 2,000 signatures per second per facade instance with OpenBao (target; to be measured) |
+
+---
+
+## 9. Open points
+
+| No. | Question | Proposal |
+|---|---|---|
+| L18-1 | Sigillarch as a container for k3s? | OpenBao for `small` for now; clarify a Sigillarch container package with the Sigillarch project |
+| L18-2 | Is Key Vault's deletion proof (7 to 90 days retention) equivalent for customers? | Shortest retention (7 days) as default; clarify with the first customer at site A |
+| L18-3 | Can OpenBao and Key Vault sign with ML-DSA-65? | Check during build; until then checkpoints only with Ed25519 |
+| L18-4 | INIDIN OÜ registry: self-hosted or an EU provider's service? | Decide in the project before the first package ships |
+| L18-5 | Health checks: own code or Flagger? | Start with Flux and readiness checks; add Flagger if load-based progressive delivery is needed |
