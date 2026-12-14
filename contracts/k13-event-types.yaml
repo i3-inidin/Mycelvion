@@ -4,7 +4,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.5.0
+version: 0.6.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -243,6 +243,13 @@ types:
       budget: { type: id }
       change: { type: code, values: [created, changed, deleted, exhausted] }
       scope: { type: code, values: [area, group, user, agent] }
+  k01.session:
+    version: 1
+    writers: [k01]
+    fields:
+      channel: { type: code, values: [web, teams, mcp, rest, slack, a2a] }
+      change: { type: code, values: [started, ended, expired] }
+      client: { type: short_text }
   k13.timestamp:
     version: 1
     writers: [k13]

@@ -1,0 +1,272 @@
+openapi: "3.1.0"
+info:
+  title: K01 public API
+  version: "0.1.0"
+  description: "Public REST API of Mycelvion (K01 LLD 2.4). Same functions as the web app; every call\
+    \ is translated into the internal calls of K05, K09, K02, K16 and K17 with a token exchanged per audience.\
+    \ Purpose and run are set by K01 if the client does not send them. Schemas are those of the internal\
+    \ contracts.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k01.api.v1
+  x-mycelvion-consumers:
+  - external clients
+servers:
+- url: "https://k01-api.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Assistant
+- name: Knowledge
+- name: Self-service
+paths:
+  /api/v1/conversations:
+    post:
+      tags:
+      - Assistant
+      operationId: startConversation
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "k05-assistant.openapi.yaml#/components/schemas/Conversation"
+  "/api/v1/conversations/{conversation}/questions":
+    post:
+      tags:
+      - Assistant
+      operationId: ask
+      parameters:
+      - name: conversation
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - question
+              properties:
+                question:
+                  type: string
+                  maxLength: 8000
+                stream:
+                  type: boolean
+      responses:
+        "200":
+          description: Answer or abstention
+          content:
+            application/json:
+              schema:
+                $ref: "k05-assistant.openapi.yaml#/components/schemas/Answer"
+            text/event-stream:
+              schema:
+                type: string
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  /api/v1/search:
+    post:
+      tags:
+      - Knowledge
+      operationId: search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k09-retrieval.openapi.yaml#/components/schemas/RetrievalRequest"
+      responses:
+        "200":
+          description: Evidence
+          content:
+            application/json:
+              schema:
+                $ref: "k09-retrieval.openapi.yaml#/components/schemas/RetrievalResult"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/api/v1/passages/{passage}":
+    get:
+      tags:
+      - Knowledge
+      operationId: cite
+      parameters:
+      - name: passage
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      responses:
+        "200":
+          description: Passage
+          content:
+            application/json:
+              schema:
+                $ref: "k09-retrieval.openapi.yaml#/components/schemas/Evidence"
+        "404":
+          $ref: "#/components/responses/Invalid"
+  /api/v1/me/delegations:
+    get:
+      tags:
+      - Self-service
+      operationId: myDelegations
+      responses:
+        "200":
+          description: Own delegations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "k02-identity.openapi.yaml#/components/schemas/Delegation"
+    post:
+      tags:
+      - Self-service
+      operationId: delegate
+      summary: "Delegate for oneself to an agent; only people, never with an agent token"
+      parameters:
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k02-identity.openapi.yaml#/components/schemas/DelegationNew"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "k02-identity.openapi.yaml#/components/schemas/Delegation"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/api/v1/me/delegations/{delegation}":
+    delete:
+      tags:
+      - Self-service
+      operationId: revokeMyDelegation
+      parameters:
+      - name: delegation
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      responses:
+        "204":
+          description: Revoked
+  /api/v1/me/budgets:
+    get:
+      tags:
+      - Self-service
+      operationId: myBudgets
+      responses:
+        "200":
+          description: "Budgets that apply to the caller, with own usage"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "k16-budget.openapi.yaml#/components/schemas/Budget"
+  /api/v1/me/requests:
+    post:
+      tags:
+      - Self-service
+      operationId: privacyRequest
+      summary: Request access to or erasure of own data (K17)
+      parameters:
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - kind
+              properties:
+                kind:
+                  type: string
+                  enum:
+                  - access
+                  - erasure
+                  - rectification
+                  - objection
+                note:
+                  type: string
+                  maxLength: 2000
+      responses:
+        "202":
+          description: Request registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request:
+                    $ref: "common.yaml#/$defs/Id"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "OAuth 2.0 access token from K02 (audience k01-api), DPoP-bound (RFC 9449)."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas: {}
