@@ -25,3 +25,13 @@ permit (principal, action == Mycelvion::Action::"model.use", resource is Mycelvi
 @reason("space rights")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"write", resource is Mycelvion::KnowledgeSpace)
 when { principal in resource.writers };
+
+@id("default.registry.owner-manages")
+@reason("K04 owner")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.manage", resource is Mycelvion::RegistryEntry)
+when { resource.owner == principal };
+
+@id("default.registry.admins-admit")
+@reason("K04 registry admins of the area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.admit", resource is Mycelvion::RegistryEntry)
+when { principal in Mycelvion::Group::"registry-admins" && resource.risk_class != "high" };

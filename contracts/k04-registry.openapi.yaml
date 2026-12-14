@@ -1,0 +1,642 @@
+openapi: "3.1.0"
+info:
+  title: K04 registry
+  version: "0.1.0"
+  description: "Entries, versions, admissions, the admission check and skills (K04 LLD). Admission only\
+    \ restricts (I-16); the owner never admits their own entry (K03 baseline). Stage 1 accepts only the\
+    \ kinds agent and model.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k04.registry.v1
+  x-mycelvion-consumers:
+  - k01
+  - k02
+  - k03
+  - k06
+  - k07
+  - k08
+  - k10
+  - k11
+  - k12
+  - k16
+  - k21
+servers:
+- url: "https://k04-registry.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Entries
+- name: Admissions
+- name: Check
+- name: Skills
+paths:
+  /v1/entries:
+    get:
+      tags:
+      - Entries
+      operationId: listEntries
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: kind
+        in: query
+        required: false
+        schema:
+          $ref: "#/components/schemas/Kind"
+      - name: area
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: owner
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Entries visible to the caller
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Entry"
+    post:
+      tags:
+      - Entries
+      operationId: registerEntry
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Entry"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/v1/entries/{entry}/versions":
+    get:
+      tags:
+      - Entries
+      operationId: listVersions
+      parameters:
+      - name: entry
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: "Versions, newest first"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Version"
+    post:
+      tags:
+      - Entries
+      operationId: registerVersion
+      parameters:
+      - name: entry
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Version"
+      responses:
+        "201":
+          description: Registered; a patch version inherits the previous admission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/admissions:
+    get:
+      tags:
+      - Admissions
+      operationId: listAdmissions
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: entry
+        in: query
+        required: false
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: "#/components/schemas/AdmissionState"
+      responses:
+        "200":
+          description: Admissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Admission"
+    post:
+      tags:
+      - Admissions
+      operationId: requestAdmission
+      summary: Owner requests admission of a version for an area
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - entry
+              - version
+              - area
+              - limits
+              properties:
+                entry:
+                  $ref: "common.yaml#/$defs/Id"
+                version:
+                  type: string
+                area:
+                  type: string
+                limits:
+                  $ref: "#/components/schemas/Limits"
+                valid_until:
+                  type: string
+                  format: date
+      responses:
+        "201":
+          description: Proposed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Admission"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/v1/admissions/{admission}/decision":
+    post:
+      tags:
+      - Admissions
+      operationId: decideAdmission
+      summary: Reviewer admits or rejects; never the owner (K03 registry.admit)
+      parameters:
+      - name: admission
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - decision
+              - reason
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - admit
+                  - reject
+                limits:
+                  $ref: "#/components/schemas/Limits"
+                reason:
+                  type: string
+                  maxLength: 1000
+      responses:
+        "200":
+          description: Decided and evidenced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Admission"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  "/v1/admissions/{admission}/state":
+    post:
+      tags:
+      - Admissions
+      operationId: changeAdmissionState
+      summary: "Suspend, revalidate (K21), restore after K08 pass and confirmation, or revoke"
+      parameters:
+      - name: admission
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - state
+              - reason
+              properties:
+                state:
+                  type: string
+                  enum:
+                  - suspended
+                  - revalidation
+                  - admitted
+                  - revoked
+                reason:
+                  type: string
+                  maxLength: 1000
+                incident:
+                  $ref: "common.yaml#/$defs/Id"
+                revalidation_run:
+                  type: string
+                  description: K08 run that passed (required to restore from revalidation)
+      responses:
+        "200":
+          description: Changed and evidenced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Admission"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /v1/check:
+    get:
+      tags:
+      - Check
+      operationId: checkAdmission
+      summary: "Is this subject version admitted in this area, and with which limits"
+      parameters:
+      - $ref: "#/components/parameters/Run"
+      - name: subject
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: area
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Result; cacheable up to max_age seconds
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - admitted
+                - state
+                - max_age
+                properties:
+                  admitted:
+                    type: boolean
+                  state:
+                    $ref: "#/components/schemas/AdmissionState"
+                  admission:
+                    $ref: "common.yaml#/$defs/Id"
+                  version:
+                    type: string
+                  risk_class:
+                    type: string
+                    enum:
+                    - minimal
+                    - limited
+                    - high
+                  limits:
+                    $ref: "#/components/schemas/Limits"
+                  max_age:
+                    type: integer
+                    maximum: 60
+  "/v1/skills/{skill}":
+    get:
+      tags:
+      - Skills
+      operationId: getSkill
+      summary: "Current admitted skill version for the caller's area and scope"
+      parameters:
+      - name: skill
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Skill text and metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Skill"
+        "404":
+          description: No admitted version
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    Kind:
+      type: string
+      enum:
+      - agent
+      - tool
+      - skill
+      - knowledge_space
+      - model
+      - app
+    AdmissionState:
+      type: string
+      enum:
+      - proposed
+      - admitted
+      - suspended
+      - revalidation
+      - expired
+      - revoked
+      - rejected
+    Entry:
+      type: object
+      required:
+      - kind
+      - name
+      - area
+      - owner
+      - responsible
+      - purpose
+      - risk_class
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        kind:
+          $ref: "#/components/schemas/Kind"
+        name:
+          type: string
+          maxLength: 100
+        area:
+          type: string
+          description: Area
+          or installation for models: null
+        owner:
+          type: string
+          description: Person pseudonym (K02)
+        responsible:
+          type: string
+          description: Person pseudonym (K02)
+        purpose:
+          type: string
+          description: K03 purpose catalogue id
+        risk_class:
+          type: string
+          enum:
+          - minimal
+          - limited
+          - high
+        cost_ref:
+          type: string
+          description: K16 cost centre or budget
+        state:
+          type: string
+          enum:
+          - active
+          - retired
+    Version:
+      type: object
+      required:
+      - version
+      - manifest
+      properties:
+        version:
+          type: string
+          pattern: ^\d+\.\d+\.\d+$
+        manifest:
+          type: object
+          description: Per kind
+          see K04 LLD 2.1: null
+        manifest_hash:
+          $ref: "common.yaml#/$defs/Hash"
+        change_note:
+          type: string
+          maxLength: 2000
+        origin:
+          type: string
+          enum:
+          - human
+          - generated
+          - marketplace
+        created:
+          $ref: "common.yaml#/$defs/Timestamp"
+    Limits:
+      type: object
+      properties:
+        action_types:
+          type: array
+          items:
+            type: string
+        tools:
+          type: array
+          items:
+            type: string
+        models:
+          type: array
+          items:
+            type: string
+        data_classes:
+          type: array
+          items:
+            type: string
+        autonomy_ceiling:
+          type: string
+          enum:
+          - assist
+          - supervised
+          - unattended
+        max_runtime:
+          type: string
+          format: duration
+        rule_of_two:
+          type: array
+          description: The properties an agent session may combine (I-07); at most two
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - untrusted_input
+            - sensitive_data
+            - external_effect
+    Admission:
+      type: object
+      required:
+      - id
+      - entry
+      - version
+      - area
+      - state
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        entry:
+          $ref: "common.yaml#/$defs/Id"
+        version:
+          type: string
+        area:
+          type: string
+        state:
+          $ref: "#/components/schemas/AdmissionState"
+        limits:
+          $ref: "#/components/schemas/Limits"
+        valid_until:
+          type: string
+          format: date
+        reviewer:
+          type: string
+        decided:
+          $ref: "common.yaml#/$defs/Timestamp"
+        reason:
+          type: string
+        evidence:
+          $ref: "common.yaml#/$defs/EvidenceRef"
+    Skill:
+      type: object
+      required:
+      - name
+      - version
+      - body
+      - hash
+      - scope
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        body:
+          type: string
+          description: SKILL.md text
+        hash:
+          $ref: "common.yaml#/$defs/Hash"
+        scope:
+          type: string
+          enum:
+          - personal
+          - team
+          - area
+        expires:
+          type: string
+          format: date
+        sources:
+          type: array
+          items:
+            type: string
+        state:
+          $ref: "#/components/schemas/AdmissionState"

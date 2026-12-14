@@ -76,3 +76,13 @@ unless { !(context has agent) && context has second_person && context.second_per
 @reason("I-06")
 forbid (principal, action in [Mycelvion::Action::"policy.manage", Mycelvion::Action::"audit.read"], resource)
 when { context has agent };
+
+@id("baseline.registry.no-agent")
+@reason("I-16: agents never manage or admit registry entries")
+forbid (principal, action in [Mycelvion::Action::"registry.manage", Mycelvion::Action::"registry.admit"], resource)
+when { context has agent };
+
+@id("baseline.registry.no-self-admission")
+@reason("K04 four-eyes: the owner never admits their own entry")
+forbid (principal, action == Mycelvion::Action::"registry.admit", resource is Mycelvion::RegistryEntry)
+when { resource.owner == principal };

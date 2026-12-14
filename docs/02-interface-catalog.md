@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.14 (K20, K21) |
+| **Version** | 14 Dec 2026, draft 0.15 (K04) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -87,7 +87,8 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k02.identity.v1` (agents, delegations, runtimes, facts, upstream tokens) | K02 | K01, K03, K04, K05, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml) |
 | `k02.events.v1` | K02 | K01, K03, K09, K11, K12, K14, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |
 | SCIM 2.0 (users, groups) | K02 | customer IDM | RFC 7643, RFC 7644 | draft, K02 LLD 6.1 |
-| `k04.registry.v1` (agent and model admission) | K04 | K02, K10 | OpenAPI | planned (minimal in stage 1) |
+| `k04.registry.v1` (entries, admissions, check, skills) | K04 | K01, K02, K03, K06, K07, K08, K10, K11, K12, K16, K21 | OpenAPI | draft (minimal in stage 1), [file](../contracts/k04-registry.openapi.yaml) |
+| `k04.events.v1` | K04 | K02, K03, K06, K08, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k04-events.asyncapi.yaml) |
 | `k03.decision.v1` | K03 | K01, K05, K09, K10, K11, K12, K17, K19 | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k03-decision.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k03/v1/decision.proto) |
 | `k03.policy-schema.v1` | K03 | policy authors, K11 (action types) | Cedar schema | draft, [file](../contracts/k03-policy.cedarschema), policy sets in [`k03-policies/`](../contracts/k03-policies/) |
 | `k03.catalogues.v1` (purposes, data classes) | K03 | all | YAML, served by the API | draft, [file](../contracts/k03-catalogues.yaml) |

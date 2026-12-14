@@ -57,6 +57,12 @@ namespace Mycelvion {
     data_class: String,
     kind: String,
   };
+  entity RegistryEntry = {      // K04 registry entry (agent, tool, skill, knowledge space, model, app)
+    area: Area,
+    kind: String,
+    risk_class: String,         // minimal, limited, high
+    owner: Person,
+  };
   entity PolicySet = {
     area: Area,
   };
@@ -110,7 +116,7 @@ namespace Mycelvion {
   // Typed actions (crossing 3); each action type is a member of "execute" or "approve"
   action "execute";
   action "approve";
-  action "mail.send", "file.write", "calendar.write", "ticket.create", "payment.create" in [Action::"execute"] appliesTo {
+  action "mail.send", "file.write", "calendar.write", "ticket.create", "payment.create", "skill.publish" in [Action::"execute"] appliesTo {
     principal: [Person],
     resource: [Target],
     context: RequestContext,
@@ -124,6 +130,11 @@ namespace Mycelvion {
   action "policy.manage", "policy.approve" appliesTo {
     principal: [Person],
     resource: [PolicySet],
+    context: RequestContext,
+  };
+  action "registry.manage", "registry.admit" appliesTo {
+    principal: [Person],
+    resource: [RegistryEntry],
     context: RequestContext,
   };
   action "audit.read" appliesTo {

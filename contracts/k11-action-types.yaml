@@ -3,7 +3,7 @@
 # approve). content: parameters checked by detectors and guardians. limits: quantities
 # reported to K16. Licence: AGPL-3.0-only
 contract: k11.action-types.v1
-version: 0.1.0
+version: 0.2.0
 types:
   mail.send:
     mode: write
@@ -116,4 +116,25 @@ types:
       required: [payment]
       properties:
         payment: { type: string, description: Payment id in the ERP }
+      additionalProperties: false
+  skill.publish:
+    mode: write
+    tool_class: A
+    token_lifetime_s: 120
+    content: [body]
+    limits:
+      skills.publish-per-agent-day: 1
+    parameters:
+      type: object
+      required: [skill, version, body, scope, expires]
+      properties:
+        skill: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 64, description: Skill name in the K04 registry }
+        version: { type: string, pattern: "^\\d+\\.\\d+\\.\\d+$" }
+        body: { type: string, maxLength: 200000, description: SKILL.md text (front matter and instructions) }
+        scope: { type: string, enum: [personal, team, area] }
+        expires: { type: string, format: date }
+        sources:
+          type: array
+          minItems: 1
+          items: { type: string, description: K12 entry or K13 evidence reference the procedure was learned from }
       additionalProperties: false
