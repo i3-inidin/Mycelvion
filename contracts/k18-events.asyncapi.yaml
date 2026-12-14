@@ -1,7 +1,7 @@
 asyncapi: 3.1.0
 info:
   title: "K18 events"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2), as CloudEvents 1.0
     (structured mode, JSON). Never contain key material, content or real names.
@@ -117,7 +117,7 @@ components:
                   state: { type: string }
                   grade: { type: string, enum: [N1, N2] }
                   backup_free_from: { $ref: "common.yaml#/$defs/Timestamp" }
-                  signature: { $ref: "common.yaml#/$defs/Signature" }
+                  signature: { $ref: "common.yaml#/$defs/SignatureSet" }
     JournalSection:
       name: k18.journal.section
       description: Signed section of one facade instance's hash chain; K13 takes it over and confirms.
@@ -133,7 +133,7 @@ components:
                   from: { type: integer }
                   to: { type: integer }
                   last_hash: { $ref: "common.yaml#/$defs/Hash" }
-                  signature: { $ref: "common.yaml#/$defs/Signature" }
+                  signature: { $ref: "common.yaml#/$defs/SignatureSet" }
     Update:
       name: k18.update
       payload:

@@ -42,7 +42,7 @@ K19 issues the **action token**: the one-time permission for exactly one action,
 | No. | Decision | Rationale |
 |---|---|---|
 | K19-D1 | **Own Go service**, fields from Custos `capability.v1`, lifecycle from the Actarius grant, adopting Actarius code where it fits (ADR-0016) | Analysis 9.4: Sigillarch is the signer below, not the issuer |
-| K19-D2 | Token as **JWS (ES256)** with type `mycelvion-action+jwt`; parameters bound by **SHA-256 over RFC 8785 canonical JSON** | Verifiable by K11 and K20 independently; canonical form avoids hash disagreements |
+| K19-D2 | Token as **JWS (ML-DSA-65, RFC 9964)** with type `mycelvion-action+jwt` (post-quantum by default, ADR-0018); parameters bound by **SHA-256 over RFC 8785 canonical JSON** | Verifiable by K11 and K20 independently; canonical form avoids hash disagreements |
 | K19-D3 | **Default lifetime 5 min**, writes single use; reads may be multi-use within the frame | HLD K19 |
 | K19-D4 | **Consumption ledger in PostgreSQL** with compare-and-set; restore bumps an **epoch** that invalidates all older tokens | Exactly-once consumption; Actarius "revoke all after restore" |
 

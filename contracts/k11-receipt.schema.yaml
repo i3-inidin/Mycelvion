@@ -2,9 +2,10 @@ $schema: "https://json-schema.org/draft/2020-12/schema"
 $id: "urn:mycelvion:contracts:k11.receipt:0.1"
 title: "K11 execution receipt (contract k11.receipt.v1)"
 description: >
-  Payload of the execution receipt (K11 LLD 4), signed as compact JWS with K18 key
-  k11.receipt and sent to guardian and target in the header Mycelvion-Receipt.
-  Version 0.1.0. Licence AGPL-3.0-only.
+  Payload of the execution receipt (K11 LLD 4), signed with K18 key k11.receipt twice
+  (ES256 and ML-DSA-65) as a JWS JSON serialization (common.yaml SignatureSet) and
+  sent base64url-encoded to guardian and target in the header Mycelvion-Receipt.
+  Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k11.receipt.v1
 x-mycelvion-consumers: [k20, k21, targets]
 type: object

@@ -2,9 +2,9 @@ $schema: "https://json-schema.org/draft/2020-12/schema"
 $id: "urn:mycelvion:contracts:k02.access-token:0.1"
 title: "K02 access token claims (contract k02.access-token.v1)"
 description: >
-  Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ES256 via K18 key
-  k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match.
-  Version 0.1.0. Licence AGPL-3.0-only.
+  Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ML-DSA-65 per RFC 9964 via
+  K18 key k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match.
+  Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.access-token.v1
 x-mycelvion-consumers: [all]
 type: object

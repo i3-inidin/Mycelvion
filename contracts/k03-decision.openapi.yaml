@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K03 access decision"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     Access decisions, per-hit batch decisions, explanations, catalogues and policy
     management of K03 (K03 LLD). Principal, actor and delegation are taken from the
@@ -454,7 +454,7 @@ components:
         version: { type: integer }
         state: { type: string, enum: [proposed, approved, shadow, active, superseded, rejected] }
         hash: { $ref: "common.yaml#/$defs/Hash" }
-        signature: { $ref: "common.yaml#/$defs/Signature" }
+        signature: { $ref: "common.yaml#/$defs/SignatureSet" }
         proposed_by: { type: string }
         approved_by: { type: string }
         evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }

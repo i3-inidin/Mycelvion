@@ -51,24 +51,24 @@ Grover's algorithm only halves the strength of symmetric keys and hashes, so AES
 - **Business code names purposes, not algorithms.** A service asks K18 to sign for `k13.checkpoint`; K18 maps the purpose to algorithms. Algorithm names appear only in K18, in the approved libraries and in configuration.
 - **Every artefact names its algorithm:** JWS `alg` and `kid`, hash prefix (`sha256:`), key version in `KeyRef`. Old artefacts stay verifiable after a change.
 - **Verifiers use an allowlist** of algorithms per purpose and never trust the `alg` of an incoming message on its own.
-- **Approved libraries:** Rust `rustls` with `aws-lc-rs`; Go `crypto/tls` and `crypto/mlkem` (Go 1.24 or later); Python and TypeScript use TLS from a runtime linked against OpenSSL 3.5 or later and do no application-level cryptography themselves, they call K18. Any other library needs an ADR.
+- **Approved libraries:** Rust `rustls` with `aws-lc-rs`; Go `crypto/tls`, `crypto/mlkem` and `crypto/mldsa` (Go 1.27 or later); Python and TypeScript use TLS from a runtime linked against OpenSSL 3.5 or later, call K18 for signing and wrapping, and verify ML-DSA signatures only through the shared library decided under K18 L18-7. Any other library needs an ADR.
 - **Cryptography bill of materials (CBOM):** every release lists algorithms, key purposes, protocols, libraries and versions in CycloneDX format, so that a broken algorithm can be found everywhere within hours.
 - **Classical exceptions are registered:** each place where an external interface forces a classical-only algorithm is listed in the LLD of the component that owns the interface (section "Deviations"), with the external party, the reason, a metric of its use and a review date. The CBOM marks it. The list is reviewed with every release and may only shrink.
 - **Rotation is rehearsed:** an algorithm change is a K18 rotation and is tested in staging before each release that touches cryptography.
 
 ## 7.7 Transition and known gaps
 
-New code follows 7.3 immediately, with post-quantum algorithms as the default configuration. The existing designs predate this chapter; these gaps are closed in the named documents:
+New code follows 7.3 immediately, with post-quantum algorithms as the default configuration. The designs written before this chapter had the gaps below; they were closed in the designs and contracts on 14 Dec 2026. What remains open is tracked as open points in the LLDs.
 
-| No. | Gap | Required change | Where | By |
+| No. | Gap | Resolution | Where | State |
 |---|---|---|---|---|
-| PQ-1 | `k19.action-token` and `k11.receipt` sign with ES256 only, but their verification keys are kept permanently because receipts are proofs | Action tokens are signed with ML-DSA-65; receipts are dual-signed (ES256 + ML-DSA-65) | K18 LLD key table, K11 and K19 LLD | stage 1 go-live |
-| PQ-2 | `k11.rule-document` and `k18.journal` are signed with Ed25519 only, kept permanently | Dual signature Ed25519 + ML-DSA-65 | K18 LLD | stage 1 go-live |
-| PQ-3 | `k13.checkpoint` gets ML-DSA-65 only "if the store supports it" (L18-3) | ML-DSA-65 is mandatory; a key store without it is not acceptable for this purpose | K18 and K13 LLD | stage 1 go-live |
-| PQ-4 | Access tokens are ES256 (K02-D5, K18-D4); DPoP keys are P-256 or Ed25519 (K02 contract) | Access tokens and DPoP proofs inside Mycelvion use ML-DSA-65 (JWS `alg` as in the IETF specification for ML-DSA in JOSE); tokens that an external system must verify are a registered exception | K02 LLD and contracts, K18 LLD | stage 1 go-live |
-| PQ-5 | Azure Key Vault standard tier wraps with RSA | Deployment site A uses Managed HSM or symmetric wrapping | K18 LLD | stage 1 go-live |
-| PQ-6 | TLS groups for mTLS are not specified; `k18.workload-ca` issues ES256 certificates | Add the rules of 7.4 to the interface catalogue section 3; workload CA and certificates become ML-DSA-65 | interface catalogue, K18 LLD | stage 1 go-live |
-| PQ-7 | Qualified time stamps (RFC 3161) are classical signatures from external providers | Rely on the dual checkpoint signature; re-time-stamp with post-quantum time stamps once qualified providers offer them | K13 LLD | open |
+| PQ-1 | Action tokens and receipts signed with ES256 only, receipts kept permanently | Action tokens ML-DSA-65; receipts dual-signed (`SignatureSet`) | K18 LLD 3, K19, K11, K20 LLD, contracts | resolved in design |
+| PQ-2 | Rule documents, policies, halt releases, proof packages, marketplace packages and the K18 journal signed with Ed25519 only, kept permanently | Dual signature Ed25519 + ML-DSA-65 | K18 LLD 3, contracts | resolved in design |
+| PQ-3 | Checkpoints got ML-DSA-65 only "if the store supports it" (L18-3) | ML-DSA-65 mandatory; OpenBao 2.7 signs it natively, for stores without ML-DSA the facade signs with a store-wrapped key (K18-D7) | K18 HLD and LLD 4.11, K13 LLD | resolved in design |
+| PQ-4 | Access tokens ES256, DPoP keys P-256 or Ed25519 | ML-DSA-65 for access tokens and DPoP; `k02.external-token` (ES256) only for external verifiers, as a registered exception | K02 HLD and LLD, contracts | resolved in design |
+| PQ-5 | Azure Key Vault standard tier wraps with RSA | Only Managed HSM with AES wrapping is supported | K18 LLD 4.4 | resolved in design |
+| PQ-6 | TLS groups for mTLS unspecified; workload CA ES256 | `X25519MLKEM768` only between components, ML-DSA-65 workload certificates, header limits for larger tokens | interface catalogue 3, K18 LLD 4.9 | resolved in design; L18-6 checks every TLS stack |
+| PQ-7 | Qualified time stamps are classical signatures from external providers | Evidence rests on the dual checkpoint signature; stamps are renewed once qualified post-quantum time stamps exist | K13 LLD 4.2 | open, depends on providers |
 
 ## 7.8 Sources
 

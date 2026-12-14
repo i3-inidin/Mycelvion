@@ -115,7 +115,7 @@ sequenceDiagram
 
 - The token is consumed only after all other checks have passed (Sigillarch pattern).
 - **User context:** for Graph mail, files and calendar, the adapter obtains the person's user assertion from K02 and performs On-Behalf-Of; otherwise the tool's own credentials (K18 secrets). The agent never sees either.
-- **Receipt** ([`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml)): token ID, target, content hash (canonical parameters plus content bodies), time, gateway instance; signed JWS with `k11.receipt`. Sent with the call to the guardian and target (header `Mycelvion-Receipt`).
+- **Receipt** ([`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml)): token ID, target, content hash (canonical parameters plus content bodies), time, gateway instance; signed with `k11.receipt` twice (ES256 **and** ML-DSA-65, K18 LLD 4.11) as a JWS JSON serialization (`SignatureSet`); verifiers require both signatures. Sent with the call to the guardian and target (header `Mycelvion-Receipt`).
 - **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. It is never retried automatically; the observer resolves it (found in target → `done`; not found after the reconciliation window → `not_executed`, agent may declare again). Event to K21.
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
 
