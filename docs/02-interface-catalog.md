@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.10 (framework and contracts up to K12) |
+| **Version** | 14 Dec 2026, draft 0.11 (framework and stage 1 contracts) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -100,7 +100,12 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k10.events.v1` | K10 | K05, K09, K14, K15, K16 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
 | `k16.budget.v1` | K16 | K01, K10, K11, K15, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
 | `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
-| `k14.halt.v1` | K14 | all crossings | OpenAPI and events | planned |
+| `k14.halt.v1` | K14 | all crossings, K15, K19, K20, K21 | OpenAPI | draft, [file](../contracts/k14-halt.openapi.yaml) |
+| `k14.events.v1` | K14 | K02, K15, K17, K19, K21 | AsyncAPI | draft, [file](../contracts/k14-events.asyncapi.yaml) |
+| `k15.quality.v1` | K15 | K01, K17, K21 | OpenAPI | draft, [file](../contracts/k15-quality.openapi.yaml); telemetry via OTLP |
+| `k15.events.v1` | K15 | K14, K17, K21 | AsyncAPI | draft, [file](../contracts/k15-events.asyncapi.yaml) |
+| `k17.privacy.v1` | K17 | K01 and all holders of personal data | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
+| `k17.events.v1` | K17 | all holders of personal data | AsyncAPI | draft, [file](../contracts/k17-events.asyncapi.yaml) |
 | `k05.assistant.v1` | K05 | K01 | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
 | `k05.events.v1` | K05 | K12, K15 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
 | `k01.api.v1` (public REST API) | K01 | external clients | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml) |

@@ -1,0 +1,81 @@
+# K17 Co-determination and data protection: low-level design
+
+| | |
+|---|---|
+| **Version** | 14 Dec 2026, draft 0.1 |
+| **HLD** | [hld.md](hld.md) |
+| **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml); evidence types `k17.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+
+---
+
+## 1. Building blocks
+
+| Building block | Task | Technology |
+|---|---|---|
+| Request service | Data subject requests, state, deadlines, proof packages | Go, PostgreSQL |
+| Holder registry | Which components hold personal data of which kind, and how they erase | Configuration, versioned |
+| Fact sheet generator | AI fact sheet and records of processing from configuration | Go; Markdown and PDF output |
+| Review views | Read-only views for the review role | Served through K01 |
+
+---
+
+## 2. Holder registry (stage 1)
+
+| Component | Personal data | Access (Art. 15) | Erasure (Art. 17) |
+|---|---|---|---|
+| K02 | Directory entry, names, upstream tokens | Export of the person's directory entry, delegations, agents | Row data key destroyed, upstream ring destroyed; pseudonym kept as tombstone |
+| K01 | Sessions | Active sessions | Sessions deleted |
+| K05 | Conversations | Export of conversations | Conversation keys destroyed |
+| K09 | Objects whose content is about the person, as identified by the request (e.g. the person's own mailbox items, documents they own) | Search by the person's identifiers in their own items | Objects erased (K09 LLD 3.4), derivatives invalidated |
+| K12 | Personal store, run records | Export of personal entries | User ring destroyed; run records' references removed |
+| K13 | Personal parts of entries | Audit package with personal parts for this person (approval needed) | Person-year keys destroyed (destruction certificates) |
+| K16 | Usage records | Own usage | Rows deleted after budget period |
+| K18 | Keys only | Certificates | Executes destructions, issues certificates |
+
+Third-party documents that merely mention a person are not erased automatically; they are listed for the controller's decision (K09 erasure on request).
+
+---
+
+## 3. Request flow
+
+1. The person (via K01) or the data protection officer (on behalf of a person) opens a request; identity is the person's K02 identity; requests by others need the DPO role.
+2. K17 writes `k17.request` to K13 and publishes `k17.request.opened` with the person's pseudonym and the kind.
+3. Each holder acts and calls `POST /v1/requests/{id}/confirmations` with its result (export file reference, or erasure with evidence references and destruction certificates).
+4. When all holders have confirmed, K17 assembles the **proof package**: request, confirmations, destruction certificates, K13 evidence references and an audit package covering them; signed via K18. For access requests, the export is delivered to the person in K01 (encrypted download, 7 days).
+5. Deadline: one month (GDPR Art. 12(3)); K17 alerts after 14 days if holders are missing.
+
+---
+
+## 4. Review role and fact sheet
+
+- **Review role** (`k17.reviewer`): K03 role with `audit.read` on configuration objects only: policy sets, purposes, data classes, model catalogue and routing rules, budgets and limits, retention settings, dashboards (aggregated, minimum 5 people), fact sheet, change history of these objects. Baseline policy forbids access to conversations, personal stores, usage per person and personal parts of evidence.
+- **Change notification:** configuration changes flagged `co_determination` (K03 LLD 5.2) notify the review role and can require its approval before activation (installation setting).
+- **AI fact sheet:** generated on every configuration change: purpose of the system, models and providers (with location), data classes per provider, human oversight (delegations, autonomy levels, approvals), limits of the assistant (abstention, status), retention, contacts. Serves transparency duties under the EU AI Act for deployers and information duties under GDPR Art. 13/14 as input; the customer adapts wording.
+- **Records of processing:** one record per purpose from the K03 purpose catalogue, with legal basis, data classes, recipients (providers from K10), retention.
+
+---
+
+## 5. Pilot mode
+
+Installation setting with start and end date and pilot groups. Effects: K03 policy limits access to pilot groups; K01 banner and fact sheet link; K15 measures pilot targets daily. Leaving pilot mode is a configuration change with evidence.
+
+---
+
+## 6. Legal frame
+
+Mycelvion is built by INIDIN OÜ under Estonian and EU law. Relevant: GDPR, the Estonian Personal Data Protection Act, the EU AI Act. National co-determination rules apply on the customer's side (e.g. German works council rights for systems that can monitor employees); K17 supplies the role and the information such agreements need, but does not encode a specific national law.
+
+---
+
+## 7. Tests
+
+Complete erasure across all holders with proof package verification by the K13 verifier; access export completeness; review role cannot reach individual data; fact sheet changes with configuration; deadline alerts.
+
+---
+
+## 8. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L17-1 | Identifying documents "about" a person in K09 | Own items automatically; others listed for decision |
+| L17-2 | Approval workflow for personal parts in audit packages | Two people (DPO and one other role), evidenced |

@@ -302,6 +302,22 @@ types:
     fields:
       request: { type: id }
       destruction_certificates: { type: ref_list }
+  k17.request:
+    version: 1
+    writers: [k17]
+    fields:
+      request: { type: id }
+      kind: { type: code, values: [access, erasure, rectification, objection] }
+      change: { type: code, values: [opened, confirmed, completed, rejected] }
+      holder: { type: code }
+      due: { type: timestamp }
+  k17.configuration:
+    version: 1
+    writers: [k17]
+    fields:
+      object: { type: code, values: [pilot, fact_sheet, review_approval] }
+      change: { type: code }
+      config_hash: { type: hash }
   k18.journal.section:
     version: 1
     writers: [k18]

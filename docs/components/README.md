@@ -14,4 +14,8 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K05 | [Assistant](K05-assistant/) | draft 0.1 |
 | K01 | [Access](K01-access/) | draft 0.1 |
 | K12 | [Learning loop](K12-learning-loop/) | draft 0.1 |
-| K14 | Kill switch | next |
+| K14 | [Kill switch](K14-kill-switch/) | draft 0.1 |
+| K15 | [Observability and quality](K15-observability-quality/) | draft 0.1 |
+| K17 | [Co-determination and data protection](K17-codetermination-privacy/) | draft 0.1 |
+| K19 | Token service (stage 2) | next |
+| K11 | Action gateway (stage 2) | next |

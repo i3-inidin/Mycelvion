@@ -1,0 +1,332 @@
+openapi: "3.1.0"
+info:
+  title: K14 kill switch
+  version: "0.1.0"
+  description: "Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings\
+    \ use the state stream or poll; without a fresh state for 30 seconds they halt (fail-closed). Halting\
+    \ is not denying.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k14.halt.v1
+  x-mycelvion-consumers:
+  - k01
+  - k05
+  - k09
+  - k10
+  - k11
+  - k15
+  - k19
+  - k20
+  - k21
+servers:
+- url: "https://k14-halt.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: State
+- name: Orders
+paths:
+  /v1/state:
+    get:
+      tags:
+      - State
+      operationId: getState
+      summary: All active halts with a state version
+      parameters:
+      - name: If-None-Match
+        in: header
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: State
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+        "304":
+          description: Unchanged
+  /v1/state/stream:
+    get:
+      tags:
+      - State
+      operationId: streamState
+      summary: Server-Sent Events with the full state on every change and a keep-alive every 5 seconds
+      responses:
+        "200":
+          description: Stream of state and keepalive events
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /v1/halts:
+    get:
+      tags:
+      - Orders
+      operationId: listHalts
+      parameters:
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - active
+          - observation
+          - released
+      responses:
+        "200":
+          description: Halts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Halt"
+    post:
+      tags:
+      - Orders
+      operationId: orderHalt
+      parameters:
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HaltOrder"
+      responses:
+        "201":
+          description: Active (or pending a second person for installation scope)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Halt"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/v1/halts/{halt}/confirmations":
+    post:
+      tags:
+      - Orders
+      operationId: confirmHalt
+      summary: Second person confirms an installation halt
+      parameters:
+      - $ref: "#/components/parameters/Halt"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Halt"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  "/v1/halts/{halt}/release":
+    post:
+      tags:
+      - Orders
+      operationId: releaseHalt
+      summary: Start the observation phase; installation scope needs two people
+      parameters:
+      - $ref: "#/components/parameters/Halt"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - justification
+              properties:
+                justification:
+                  type: string
+                  maxLength: 1000
+                observation_minutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 1440
+      responses:
+        "200":
+          description: In observation (or pending a second person)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Halt"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    Halt:
+      name: halt
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+  responses:
+    Invalid:
+      description: Invalid request or not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Halted:
+      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
+        \ blindly"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    HaltOrder:
+      type: object
+      required:
+      - scope
+      - reason
+      - effect
+      properties:
+        scope:
+          type: string
+          enum:
+          - installation
+          - area
+          - agent
+          - tool
+          - action_type
+          - task
+          - token
+          - key
+          - system
+        target:
+          type: string
+        effect:
+          type: string
+          enum:
+          - stop
+          - read_only
+        reason:
+          type: object
+          required:
+          - code
+          properties:
+            code:
+              type: string
+              enum:
+              - incident
+              - misuse
+              - test
+              - evidence_missing
+              - keys_unavailable
+              - report
+              - other
+            text:
+              type: string
+              maxLength: 500
+        review_ref:
+          type: string
+          description: Documented review instead of a second person (installation scope)
+    Halt:
+      allOf:
+      - $ref: "#/components/schemas/HaltOrder"
+      - type: object
+        required:
+        - id
+        - state
+        - created
+        properties:
+          id:
+            $ref: "common.yaml#/$defs/Id"
+          state:
+            type: string
+            enum:
+            - pending
+            - active
+            - observation
+            - released
+          authors:
+            type: array
+            items:
+              type: string
+          created:
+            $ref: "common.yaml#/$defs/Timestamp"
+          observation_until:
+            $ref: "common.yaml#/$defs/Timestamp"
+          released:
+            $ref: "common.yaml#/$defs/Timestamp"
+    State:
+      type: object
+      required:
+      - version
+      - issued
+      - halts
+      properties:
+        version:
+          type: integer
+        issued:
+          $ref: "common.yaml#/$defs/Timestamp"
+        evidence_chain:
+          type: string
+          enum:
+          - ok
+          - missing
+        halts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Halt"
