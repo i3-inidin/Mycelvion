@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Stand** | 14.12.2026, Entwurf 0.3 |
-| **Grundlagen** | [R1] Architekturbild A4 (14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (14.12.2026)<br>[E] Entscheidungen [ADR-0001 bis ADR-0016](entscheidungen/)<br>[A] Analyse von Custos, Actarius und Mnemosarch (14.12.2026; Prüfungen P-01 bis P-03) |
+| **Grundlagen** | [R1] Architekturbild A4 (14.12.2026)<br>[R2] Bericht „Wissensgewinnung und lernendes System“ (14.12.2026)<br>[E] Entscheidungen [ADR-0001 bis ADR-0017](entscheidungen/)<br>[A] Analyse von Custos, Actarius und Mnemosarch (14.12.2026; Prüfungen P-01 bis P-03) |
 | **Zweck** | Gesamtbild der Plattform: Komponenten, Grenzen, Datenflüsse, Abhängigkeiten und Regeln. Grundlage für ein eigenes High-Level- und Low-Level-Design je Komponente. |
 
 Kennzeichnung: Was direkt aus [R1], [R2] oder einer Entscheidung [E] stammt, ist mit der Quelle markiert. **[Annahme]** markiert Ergänzungen, die in den Grundlagen nicht stehen und im Low-Level-Design zu bestätigen sind.
@@ -383,7 +383,7 @@ Gemessen wird auf einem Demo-Datenbestand mit Testsatz.
 
 ## 8. Entscheidungen, Prüfungen und offene Fragen
 
-Die Entscheidungen sind als [ADRs](entscheidungen/) festgehalten (ADR-0001 bis ADR-0016).
+Die Entscheidungen sind als [ADRs](entscheidungen/) festgehalten (ADR-0001 bis ADR-0017).
 
 **Erledigte Prüfungen** (Analyse [A] vom 14.12.2026):
 
@@ -393,16 +393,21 @@ Die Entscheidungen sind als [ADRs](entscheidungen/) festgehalten (ADR-0001 bis A
 | P-02 | Actarius | Muster für K11, K13, K14 und den Lebenszyklus von K19 (Grant). K20 und K21 sind neu zu entwerfen. |
 | P-03 | Mnemosarch | Muster für K09 und K12; Kandidat für Originale und Volltext, nicht für Graph oder Vektoren; nur ein Knoten |
 
+**Geklärte Punkte** (14.12.2026, [ADR-0017](entscheidungen/ADR-0017.md)):
+
+| Nr. | Frage | Ergebnis |
+|---|---|---|
+| O-01 | Regelwerk mit vorhandener Regelsprache auswerten? | Ja. Regeldokumente bleiben das Format, OPA/Rego ist die Auswertung (K11, K20). |
+| O-02 | Wohin mit Berechtigungsnahem aus dem Actarius-Regelwerk? | Rollen wie `payment.approve` → K03; Tageslimits und Lesebudgets → K16; Inhaltsregeln bleiben in K11. Prüfreihenfolge K03 → K16 → K11 → Token (K19). |
+| O-05 | Lizenzdateien in Custos, Actarius und Mnemosarch | Laut Yves ergänzt; Code-Übernahme nach ADR-0016 ist frei. |
+
 **Offene Punkte vor den Low-Level-Designs:**
 
 | Nr. | Frage | Betrifft |
 |---|---|---|
 | P-04 | Repo `keyportis` lesen: Token-Tausch mit erhaltenem Benutzer und höchstens 5 Minuten Laufzeit | K02, K19 |
-| O-01 | Darf das Regelwerk mit einer vorhandenen Regelsprache ausgewertet werden (Actarius nutzt OPA/Rego, Apache-2.0)? ADR-0005 schließt nur eine *eigene* Sprache aus. Vorschlag: ja, Regeldokumente bleiben das Format, Rego ist die Auswertung. | K11, K20 |
-| O-02 | Das Actarius-Regelwerk enthält auch Berechtigungsnahes (Rollen wie `payment.approve`, Tageslimits, Lesebudgets). Vorschlag: Rollen gehen in K03, Limits und Budgets in K16, Inhaltsregeln bleiben in K11. | K03, K11, K16 |
 | O-03 | Ausführung im Benutzerkontext (OAuth On-Behalf-Of über Entra ID) ist ohne Vorbild und im LLD von K11 neu zu entwerfen. | K11, K02 |
 | O-04 | Nachweisliches Löschen über Schlüsselvernichtung muss der Schlüsseldienst unterstützen (offen bei Mnemosarch) | K13, K18, I-09 |
-| O-05 | Lizenzdateien (AGPL-3.0) in Custos, Actarius und Mnemosarch ergänzen und die Angabe in Mnemosarch berichtigen, bevor Code übernommen wird | ADR-0016 |
 
 ---
 
@@ -435,4 +440,4 @@ Vorgeschlagene Reihenfolge, nach Baustufe 1 und den Abhängigkeiten:
 8. K01 Zugang (Web, Teams, MCP, REST)
 9. K12 Lernschleife (L1 und persönliches Gedächtnis)
 10. K14 Notausschalter, K15 Beobachtung, K17 Mitbestimmung und Datenschutz
-11. Stufe 2: K19 und K11 gemeinsam (nach P-04, O-01 bis O-03), K20, K21, K04, K06, K07, K08
+11. Stufe 2: K19 und K11 gemeinsam (nach P-04 und O-03), K20, K21, K04, K06, K07, K08
