@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 15 Dec 2026, draft 0.5 |
-| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0022](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
+| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0028](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
 Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked with its source. **[Assumption]** marks additions that are not in the sources and must be confirmed in the low-level design.
@@ -402,6 +402,7 @@ Measured on a demo data set with a test set.
 | Topic | Setting | Source |
 |---|---|---|
 | Law | The owner is INIDIN OÜ (Estonia). The legal frame is Estonian and EU law (GDPR, AI Act, NIS2, Cyber Resilience Act, Data Act). Customers' national law, e.g. on co-determination, is supported by the platform through K17. | Project brief |
+| Legally restricted features | Mycelvion builds the full feature list. Features whose use depends on country, jurisdiction or time are switchable features in a signed catalogue; the operator switches them per area, off is one step, on is a deliberate step, every switch is evidenced. Hard limits (AI Act Art. 5, GDPR Art. 22, the AI notice, the product boundary against assessing people, the invariants) have no switch. No legal sign-off by us is a go-live gate. | [E] ADR-0028 |
 | Licence | AGPL-3.0, permanently, without a dual licence and without a CLA. Source code of our own instances is also provided to customers. Dependencies only from an allow list (MIT, BSD, Apache-2.0, MPL-2.0, LGPL, GPL-3.0, AGPL-3.0), checked automatically. Contributions with DCO (proposed). Code from Custos, Actarius, Mnemosarch, Keyportis and Sigillarch (also AGPL-3.0, same owner) may be adopted; adopted parts name origin and commit. Whether a product is integrated or its pattern ported is an architecture decision per component. | [E] ADR-0011, ADR-0016 |
 | Languages | For each component the language that best fits the use case; choice and rationale in the component's LLD. | [E] ADR-0001 |
 | Data storage | Separate specialised systems per purpose from day one (incl. originals, full text, vectors, graph, metadata, evidence chain, experience store). The LLDs of K09, K12 and K13 choose the concrete systems. Our own Mnemosarch is evaluated for special cases. | [E] ADR-0001 |

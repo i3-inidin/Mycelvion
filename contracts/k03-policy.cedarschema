@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.10.0 (allow-listed external agents, ADR-0027).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.11.0 (operator feature switches, ADR-0028).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -88,6 +88,9 @@ namespace Mycelvion {
     kind: String,
     risk_class: String,         // minimal, limited, high
     owner: Person,
+  };
+  entity Feature = {           // switchable feature in one area, id "<feature>@<area>" (ADR-0028)
+    area: Area,
   };
   entity PolicySet = {
     area: Area,
@@ -209,6 +212,11 @@ namespace Mycelvion {
   action "registry.manage", "registry.admit" appliesTo {
     principal: [Person],
     resource: [RegistryEntry],
+    context: RequestContext,
+  };
+  action "feature.manage" appliesTo {   // switch operator features (K18 LLD part 2)
+    principal: [Person],
+    resource: [Feature],
     context: RequestContext,
   };
   action "audit.read" appliesTo {

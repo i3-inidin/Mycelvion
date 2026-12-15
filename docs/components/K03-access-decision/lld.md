@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.8 (requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 15 Dec 2026, draft 0.9 (operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -113,7 +113,7 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 | Principals | `Person` (member of `Group`s), `Service`, `ServiceAccount` (organisational agents, with `owner`, `deputy`, `users`; the instructing person is `context.instructed_by`, ADR-0025) |
 | Context entities | `Agent`, `ExternalAgent` (allow-listed outside agent, resource of `agent.request`), `Purpose`, `Area`, `ExternalParty` (the external requester of a front agent session, with `level` and `reference`, ADR-0027) |
 | Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `Target` (with `kind` and optional `owner`; kinds `mailbox`, `calendar`, `files`, `calendar.free-busy`, `directory`, `places`, `ticket` or a system kind), `Agent` (for `agent.request`), `PolicySet`, `AuditScope` |
-| Actions | the access modes `read`, `write`, `change`, `delete`, `disclose` (ADR-0022), `agent.request`, `notify.broadcast` (K07 campaigns, on a `Group`), `personal.read`, `personal.write`, `model.use`, the typed action types of K11 as members of their mode and of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `policy.manage`, `policy.approve`, `audit.read` |
+| Actions | the access modes `read`, `write`, `change`, `delete`, `disclose` (ADR-0022), `agent.request`, `notify.broadcast` (K07 campaigns, on a `Group`), `personal.read`, `personal.write`, `model.use`, the typed action types of K11 as members of their mode and of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `policy.manage`, `policy.approve`, `audit.read`, `feature.manage` (operator feature switches on `Feature::"<feature>@<area>"`, ADR-0028) |
 
 **Organisation-wide rights** (ADR-0022) are rights of people that the customer's IDM and target systems give everyone, such as reading the address book or other people's free/busy times. They are `permit` rules of the default tier (`default.org.*`: address book, free/busy, rooms, opening a ticket as requester), which an area administrator can disable. **Own resources** work the same way: `default.own.write`, `default.own.change` and `default.own.delete` let a person create, change and delete in their own mailbox, calendar and files, and so an agent under a delegation for `calendar/self` and the like. An agent uses them only when the person's delegation names the scope (e.g. `read:calendar/free-busy`); the crossing reads with its own credential, narrowed to that purpose.
 
@@ -131,11 +131,13 @@ New product action types are added with K11's action catalogue (stage 2); each n
 
 | Tier | Content | Who changes it | Can be weakened? |
 |---|---|---|---|
-| **Baseline** | Only `forbid` rules: external requester levels (ADR-0027), areas (I-15, with the one organisation-wide exception of ADR-0024 for `directory`, `calendar.free-busy` and `agent.request`), inactive principals and agents, agent without delegation (I-16), purpose and data class (I-04, I-19), personal store (I-13), approval only by people (I-06), no `execute` at `assist`, four-eyes for policy approval, no administration by agents | INIDIN, signed with the product release | No; Cedar's `forbid` wins over every `permit` |
+| **Baseline** | Only `forbid` rules: external requester levels (ADR-0027), areas (I-15, with the one organisation-wide exception of ADR-0024 for `directory`, `calendar.free-busy` and `agent.request`), inactive principals and agents, agent without delegation (I-16), purpose and data class (I-04, I-19), personal store (I-13), approval only by people (I-06), no `execute` at `assist`, four-eyes for policy approval, no administration or feature switching by agents | INIDIN, signed with the product release | No; Cedar's `forbid` wins over every `permit` |
 | **Default** | `permit` rules for source rights, own personal store, model use, space writers, own mailbox, calendar and files (read, write, change, delete, disclose), organisation-wide reads and tickets (`default.org.*`) | INIDIN, shipped | A customer can disable single rules per area |
 | **Area** | Customer rules per area: roles (e.g. `payment.approve`, O-02), additional forbids | Area administrators, with a second person | Only by a new version |
 
 Files: [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar), [`default.cedar`](../../../contracts/k03-policies/default.cedar), and an example area set [`example-area-finance.cedar`](../../../contracts/k03-policies/example-area-finance.cedar) that shows how the role `payment.approve` from the Actarius rulebook moves to K03 (O-02). Every policy carries `@id` and `@reason`; the ID is what appears in decisions and evidence.
+
+**Feature-bound rules (ADR-0028):** a `permit` rule may carry `@feature("<feature>")` with an ID from the K18 feature catalogue (e.g. `default.team.absence-read` with `people.manager-absence-read`). K03 compiles the policy set per area without the rules whose feature is off there, recompiles on the event `k18.feature`, and treats an unknown state as off. Only `permit` rules are feature-bound, so switching off can only narrow. Hard limits are `forbid` rules in the baseline and never carry `@feature`. The rule `default.feature.admins-manage` lets the group `feature-admins` of the area switch features; `baseline.admin.no-agent` keeps agents out.
 
 ### 5.2 Lifecycle
 

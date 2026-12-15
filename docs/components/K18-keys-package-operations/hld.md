@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (ADR-0020) |
+| **Version** | 15 Dec 2026, draft 0.3 (ADR-0020; feature switches, ADR-0028) |
 | **Build stage** | 1 (base of all components) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K18, 7.2, I-03, I-09, I-13, I-15, I-20; [ADR-0002](../../decisions/ADR-0002.md), [ADR-0011](../../decisions/ADR-0011.md), [ADR-0016](../../decisions/ADR-0016.md), [ADR-0017](../../decisions/ADR-0017.md); analysis section 9 (Sigillarch) |
-| **LLD** | [lld.md](lld.md) |
+| **LLD** | [lld.md](lld.md), part 2 [lld-features.md](lld-features.md) (feature switches) |
 
 ## 1. Purpose
 
@@ -15,7 +15,7 @@ K18 is the foundation on which every other component runs. It has three parts:
 |---|---|
 | **K18.S Key service** | Who may use which key to sign, encrypt or decrypt what, and how is a key destroyed with proof? |
 | **K18.P Package** | How does Mycelvion reach a customer verified and complete, at each of the three deployment sites? |
-| **K18.O Operations** | How does an installation stay current, secure, backed up and reversible? |
+| **K18.O Operations** | How does an installation stay current, secure, backed up and reversible, and which switchable features has the operator turned on? |
 
 ## 2. Responsibility
 
@@ -44,6 +44,7 @@ K18 is the foundation on which every other component runs. It has three parts:
 - Network boundaries: the default is "deny all"; each component may reach only its named targets.
 - Baseline observability (OpenTelemetry) on which K15 builds.
 - Access by us only time-limited, approved by the customer and recorded in the evidence chain.
+- **Feature switches** (ADR-0028): the signed feature catalogue of switchable features and hard limits; the operator's on and off state per area; easy deactivation, deliberate activation; every change evidenced in K13.
 
 ## 3. Boundaries
 
@@ -60,6 +61,7 @@ K18 is the foundation on which every other component runs. It has three parts:
 | Provided | Verification keys (JWKS), public within the installation, also outside for target systems and guardians | `k18.verification-keys.v1` |
 | Provided | Events: key created, rotated, destroyed; restore; update | `k18.events.v1` |
 | Provided | Operations: version, health, maintenance window | `k18.operations.v1` (planned) |
+| Provided | Feature switches: catalogue, state per area, activation and deactivation | `k18.features.v1`, `k18.feature-catalogue.v1` |
 | Used | Key stores: Sigillarch (REST), OpenBao (Transit), Azure Key Vault (REST), HSM (PKCS#11) | Adapters in the LLD |
 | Used | K13 evidence chain: every key use and change | `k13.evidence.v1` |
 | Used | K14 kill switch: halt of single keys or the installation | `k14.halt.v1` |
@@ -100,3 +102,4 @@ K18 is the base and needs no other component to start. There is a mutual depende
 | The key store's administrator could use user keys | User keys usable only through the facade; store access separated from platform operations; HSM if needed; residual risk documented |
 | Sigillarch has no container package | OpenBao for small installations; container package for Sigillarch as an open point (L18-1) |
 | Contract breaks during updates | n-1 rule from the interface catalogue; contract tests in CI |
+| A legally restricted feature is switched on by accident | Deliberate activation (typed phrase, reason, jurisdictions, fresh sign-in, two calls, optional second person); default off; evidenced (ADR-0028) |

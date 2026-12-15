@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 15 Dec 2026, draft 0.4 (operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -98,6 +98,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `k02.task-grant`, `k02.standing-order`, `k02.order-key`, `k02.user-assertion` | K02 | Mandate and grant; order signed, fired, refused or ended, with content hash; key enrolled or revoked; assertion released or refused for a plan step |
 | `l.recorded`, `l.feedback` | K12 | Run, tool version, outcome code, feedback (class only) |
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
+| `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
 | `k14.halt`, `k14.release` | K14 | Scope, trigger, second person |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |

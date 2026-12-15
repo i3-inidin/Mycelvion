@@ -1,0 +1,370 @@
+openapi: 3.1.0
+info:
+  title: "K18 feature switches"
+  version: 0.1.0
+  description: >
+    Operator feature switches (K18 LLD part 2, ADR-0028). Switchable features are listed in
+    contract k18.feature-catalogue.v1; hard limits have no switch. People call the admin paths
+    through K01 with their access token (audience k18, never an agent in the token); K03 decides
+    feature.manage per area. Deactivation is one step. Activation and reactivation need a
+    prepare call, then a confirm call by the same person within 10 minutes with the hand-typed
+    phrase, the warning hash, a reason, the jurisdictions considered and the operator's
+    responsibility, after an IDM sign-in at most 5 minutes old; optionally a second person.
+    Every change is evidenced as k18.feature in K13 before the response (I-03). Components read
+    the state over mTLS and treat an unknown state as off.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k18.features.v1
+  x-mycelvion-consumers: [k01, k03, k04, k05, k06, k09, k11]
+servers:
+  - url: https://k18-ops.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - mtls: []
+    accessToken: []
+tags:
+  - name: Administration
+  - name: Enforcement
+paths:
+  /v1/features:
+    get:
+      tags: [Administration]
+      operationId: listFeatures
+      summary: Catalogue with the state per area, and the hard limits
+      responses:
+        "200":
+          description: Features and hard limits
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [catalogue_version, features, hard_limits]
+                properties:
+                  catalogue_version: { type: string }
+                  features:
+                    type: array
+                    items: { $ref: "#/components/schemas/Feature" }
+                  hard_limits:
+                    type: array
+                    items: { $ref: "#/components/schemas/HardLimit" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/features/{feature}:
+    get:
+      tags: [Administration]
+      operationId: getFeature
+      summary: One feature with its state per area and its history
+      parameters:
+        - $ref: "#/components/parameters/Feature"
+      responses:
+        "200":
+          description: Feature with history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Feature"
+                  - type: object
+                    properties:
+                      history:
+                        type: array
+                        items: { $ref: "#/components/schemas/SwitchState" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/features/{feature}/deactivation:
+    post:
+      tags: [Administration]
+      operationId: deactivateFeature
+      summary: Switch a feature off in the given areas, at once
+      parameters:
+        - $ref: "#/components/parameters/Feature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [areas, reason]
+              properties:
+                areas: { $ref: "#/components/schemas/Areas" }
+                reason: { $ref: "#/components/schemas/Reason" }
+      responses:
+        "200":
+          description: Feature off; evidenced and published
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SwitchState" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/features/{feature}/activation:
+    post:
+      tags: [Administration]
+      operationId: prepareActivation
+      summary: Step 1 of activation or reactivation; returns the warning and a challenge
+      description: Needs an access token whose auth_time is at most 5 minutes old.
+      parameters:
+        - $ref: "#/components/parameters/Feature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [areas]
+              properties:
+                areas: { $ref: "#/components/schemas/Areas" }
+      responses:
+        "201":
+          description: Challenge created; evidenced as change prepared
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Challenge" }
+        "401": { $ref: "#/components/responses/FreshSignIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/features/{feature}/activation/{challenge}:
+    post:
+      tags: [Administration]
+      operationId: confirmActivation
+      summary: Step 2 of activation; the deliberate confirmation by the preparer
+      parameters:
+        - $ref: "#/components/parameters/Feature"
+        - $ref: "#/components/parameters/Challenge"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Confirmation" }
+      responses:
+        "200":
+          description: Feature on, or waiting for the second person
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivationResult" }
+        "401": { $ref: "#/components/responses/FreshSignIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "410": { $ref: "#/components/responses/Expired" }
+        "422": { $ref: "#/components/responses/Refused" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/features/{feature}/activation/{challenge}/second:
+    post:
+      tags: [Administration]
+      operationId: confirmActivationSecondPerson
+      summary: Step 3, only if the installation requires a second person; never the preparer
+      parameters:
+        - $ref: "#/components/parameters/Feature"
+        - $ref: "#/components/parameters/Challenge"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [warning_hash, operator_responsibility]
+              properties:
+                warning_hash: { $ref: "common.yaml#/$defs/Hash" }
+                operator_responsibility: { const: true }
+      responses:
+        "200":
+          description: Feature on
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivationResult" }
+        "401": { $ref: "#/components/responses/FreshSignIn" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "410": { $ref: "#/components/responses/Expired" }
+        "422": { $ref: "#/components/responses/Refused" }
+  /v1/features/state:
+    get:
+      tags: [Enforcement]
+      operationId: getFeatureState
+      summary: Effective state of the features a component enforces (mTLS only)
+      security:
+        - mtls: []
+      parameters:
+        - name: component
+          in: query
+          required: true
+          schema: { type: string, pattern: "^k[0-9]{2}$" }
+      responses:
+        "200":
+          description: State per feature and area; absent means off
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [catalogue_version, state_version, states, max_age_seconds]
+                properties:
+                  catalogue_version: { type: string }
+                  state_version: { type: integer, minimum: 0 }
+                  max_age_seconds: { type: integer, const: 60 }
+                  states:
+                    type: array
+                    items:
+                      type: object
+                      required: [feature, area, state]
+                      properties:
+                        feature: { $ref: "#/components/schemas/FeatureId" }
+                        area: { $ref: "common.yaml#/$defs/Area" }
+                        state: { $ref: "#/components/schemas/State" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID).
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The person's access token from K02, audience k18, forwarded by K01; must not name an agent.
+  parameters:
+    Feature:
+      name: feature
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/FeatureId" }
+    Challenge:
+      name: challenge
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+  schemas:
+    FeatureId:
+      description: ID from the feature catalogue, e.g. front.call-recording
+      type: string
+      pattern: "^[a-z]+(\\.[a-z0-9-]+)+$"
+    State:
+      type: string
+      enum: ["on", "off"]
+    Areas:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items: { $ref: "common.yaml#/$defs/Area" }
+    Reason:
+      description: Free text, kept in K18 only; K13 holds its hash
+      type: string
+      minLength: 20
+      maxLength: 2000
+    Feature:
+      type: object
+      required: [id, title, stage, enforced_by, legal_points, states]
+      properties:
+        id: { $ref: "#/components/schemas/FeatureId" }
+        title: { type: string }
+        stage: { type: integer, minimum: 1, maximum: 4 }
+        enforced_by:
+          type: array
+          items: { type: string }
+        legal_points:
+          description: Operator information, not legal advice
+          type: array
+          items: { type: string }
+        states:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchState" }
+    HardLimit:
+      type: object
+      required: [id, kind, rule]
+      properties:
+        id: { type: string, pattern: "^H-[0-9]{2}$" }
+        kind: { type: string, enum: [law, product-boundary] }
+        rule: { type: string }
+    SwitchState:
+      type: object
+      required: [feature, area, state, version, changed]
+      properties:
+        feature: { $ref: "#/components/schemas/FeatureId" }
+        area: { $ref: "common.yaml#/$defs/Area" }
+        state: { $ref: "#/components/schemas/State" }
+        version: { type: integer, minimum: 0 }
+        changed: { $ref: "common.yaml#/$defs/Timestamp" }
+        changed_by: { type: string, description: Pseudonym of the person }
+        reason: { type: string }
+        jurisdictions:
+          type: array
+          items: { type: string, pattern: "^[A-Z]{2}$" }
+        warning_hash: { $ref: "common.yaml#/$defs/Hash" }
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    Challenge:
+      type: object
+      required: [id, feature, areas, warning, warning_hash, phrase, expires, second_person_required]
+      properties:
+        id: { $ref: "common.yaml#/$defs/Id" }
+        feature: { $ref: "#/components/schemas/FeatureId" }
+        areas: { $ref: "#/components/schemas/Areas" }
+        warning:
+          description: >
+            Full warning text: title, legal points, effect, the operator's responsibility and,
+            on reactivation, the date and reason of the last deactivation per area
+          type: string
+        warning_hash: { $ref: "common.yaml#/$defs/Hash" }
+        phrase:
+          description: Phrase the person must type by hand, e.g. "activate front.call-recording in 1 areas"
+          type: string
+        expires: { $ref: "common.yaml#/$defs/Timestamp" }
+        second_person_required: { type: boolean }
+        last_deactivation:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchState" }
+    Confirmation:
+      type: object
+      required: [phrase, warning_hash, reason, jurisdictions, operator_responsibility]
+      properties:
+        phrase: { type: string }
+        warning_hash: { $ref: "common.yaml#/$defs/Hash" }
+        reason: { $ref: "#/components/schemas/Reason" }
+        jurisdictions:
+          description: ISO 3166-1 alpha-2 codes the operator has considered
+          type: array
+          minItems: 1
+          items: { type: string, pattern: "^[A-Z]{2}$" }
+        operator_responsibility:
+          description: The operator states that it decides and takes responsibility
+          const: true
+    ActivationResult:
+      type: object
+      required: [challenge, state]
+      properties:
+        challenge: { type: string, enum: [confirmed, waiting_second] }
+        state:
+          type: array
+          items: { $ref: "#/components/schemas/SwitchState" }
+  responses:
+    Forbidden:
+      description: Not a feature administrator of every named area, or an agent in the token
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: No such feature in the catalogue (hard limits are never features)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    FreshSignIn:
+      description: The access token's auth_time is older than 5 minutes; sign in again at the IDM
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Expired:
+      description: Challenge expired, used or ended after three refusals; prepare again
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Refused:
+      description: Wrong phrase, warning hash, person or missing statement; evidenced as refused
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: K13 or the state store unreachable; nothing changed
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }

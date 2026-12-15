@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.8 (front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
+| **Version** | 15 Dec 2026, draft 0.9 (feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -51,7 +51,7 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 ## 2. Session lifecycle
 
 1. **Request:** from K01 (interactive), K07 (workflow step) or a trigger. Contains agent, purpose, input, mode.
-2. **Checks:** K14 not halted for agent, area or tool; K04 admitted (limits, rule of two profile); delegation valid (K02); K16 reservation for the session's expected cost.
+2. **Checks:** K14 not halted for agent, area or tool; K04 admitted (limits, rule of two profile); the agent's switchable feature on in the area (`front.agents` for front agents, `people.availability-agents` for people-related agents; K18 LLD part 2, ADR-0028); delegation valid (K02); K16 reservation for the session's expected cost.
 3. **Sandbox:** controller claims a sandbox (section 1.1); the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and obtains the **task grant for the session's mandate** (≤ 1 h): `user_request` for interactive sessions, `standing_order` for trigger fires, `agent_request` for inbound requests from K01 (ADR-0022), `workflow_step` for K07 steps (K02 LLD part 2, 3). Without a grant the session does not start.
 4. **Plan:** the agent files its task plan with K02 (every step: crossing, kind, action or tool, target, scopes, data class, estimate). A question to the assistant is an `ask` step with crossing `k05` (K02 LLD part 2, 4.1); a request to another agent, and the answer to an inbound request, are `disclose` steps with crossing `k01` (4.2). In interactive mode K01 shows the plan to the person when a step writes or leaves the person's own data. More work later needs a new plan under the same grant.
 5. **Loop:** the agent loop runs the plan's steps. For each step it obtains one single-use step token from K02 (30 s for reads, 180 s for model calls, writes and `ask` at most) and calls through the proxy; the crossing consumes the token. A failed step may be retried once against its failure entry; a second failure ends the plan and the agent reports to the person (K02 LLD part 2, 5).
@@ -169,6 +169,7 @@ Rate limits and K16 budgets stop a loop only late. Each session therefore carrie
 - `k14.halted` for installation, area, agent or tool: the controller ends affected sessions within 5 s (pod deletion), K02 revokes their runtimes; pending K11 declarations are withdrawn.
 - `k04.admission.changed` to `suspended` or `revalidation`: no new sessions; running sessions end after the current step.
 - `k02.delegation.revoked`: sessions on that delegation end immediately.
+- `k18.feature` with change `deactivated`: no new sessions of agents bound to that feature in the named areas; running ones end after the current step, reason `feature_off` (ADR-0028).
 
 ---
 
