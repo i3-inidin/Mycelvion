@@ -31,6 +31,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Kill switch (K14) | Notausschalter | Halts agents, tools, tokens or the whole installation |
 | Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire, an inbound request covered by an inbound order, or a workflow step (ADR-0020, ADR-0022) |
 | Organisation-wide right | Unternehmensrecht | Right every person has, such as reading the address book or free/busy times; a default K03 rule, used by an agent only when the delegation names it (ADR-0022) |
+| Personal instance | Persönliche Instanz | The deployment of an agent admitted as `personal` (e.g. the personal assistant) for one person, with its own handle; one admission serves all instances (K01 LLD 2.7) |
 | Principal | Auftraggeber | The person on whose behalf something happens |
 | Purpose | Zweck | The declared purpose of a call, checked by K03 |
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |

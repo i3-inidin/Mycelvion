@@ -179,6 +179,7 @@ On the customer's request, a witness outside our administration countersigns eve
 | Internal audit, security | All entries of their areas without personal parts | K03, action `audit.read` on the area's `AuditScope` |
 | Employee representatives | Summaries and entries without personal parts | K03, role from K17 |
 | K17 | Personal parts for access requests and erasure | K03, request from K17 |
+| The person, through K01 | Entries of runs where they are principal ("my agents' activity", K01 LLD 3), with their own personal parts only | Person's token, purpose `personal-memory`; no administrator role reads through this path |
 | External verifiers | Checkpoints, tiles, audit packages | no rights needed for tiles without content; packages only with approval |
 
 The tiles contain only hashes. The entries themselves are stored separately and readable only through the API.
