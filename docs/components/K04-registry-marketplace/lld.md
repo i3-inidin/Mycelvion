@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 15 Dec 2026, draft 0.5 (front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml); Cedar actions `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence type `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -50,7 +50,7 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 
 | Kind | Manifest |
 |---|---|
-| `agent` | model requirements, tools, skills, knowledge spaces, action types, autonomy wanted, rule of two profile, triggers (stage 2), test suite in K08; `personal: true` for an agent every person of the area may activate as their own instance (K01 LLD 2.7), admitted once for all instances; `organisational: true` for an agent bound to a K02 service account (ADR-0025), mutually exclusive with `personal` |
+| `agent` | model requirements, tools, skills, knowledge spaces, action types, autonomy wanted, rule of two profile, triggers (stage 2), test suite in K08; `personal: true` for an agent every person of the area may activate as their own instance (K01 LLD 2.7), admitted once for all instances; `organisational: true` for an agent bound to a K02 service account (ADR-0025), mutually exclusive with `personal`; `exposure: external` for a front agent (ADR-0027), which also publishes an agent card |
 | `tool` | protocol (MCP, REST/OpenAPI, Microsoft Graph, SMTP), endpoint, tool class (A/B/C), action types offered, guardian |
 | `skill` | `SKILL.md` text (front matter `name`, `description`, then instructions), hash, tools referenced |
 | `knowledge_space` | K09 space id, data class, writers |
@@ -90,6 +90,7 @@ The internal address book of agents: which agents exist, for whom they act, what
 - **Entries** are listed agent deployments: the admitted agent (K04 entry and version), the person it acts for (K02 deployment `person`; for a personal assistant one entry per personal instance), a handle (K02 deployment `handle`), purpose, a short description and `accepts` (kinds of request it answers, e.g. scheduling). A personal agent is listed only when its person turns listing on in K01; area agents (e.g. an HR assistant) are listed by their responsible person. **Organisational agents** (agent manifest `organisational: true`, bound to a K02 service account, ADR-0025) are shown only to people on the account's user list and to agents whose person is on it.
 - **Who may ask whom** is the intersection of three things: the caller's admission limit `contacts` (set by the reviewer), the K03 decision `agent.request` for the caller's person (default: listed, active agents of the installation; area rules may narrow it), and the receiver's inbound order or its person (K02 LLD part 2, 6.5).
 - `GET /v1/directory` returns only entries the caller may ask, filtered by those rules. Being listed is no promise to answer.
+- **External agents** (ADR-0027): each area keeps an allow-list of external agents (agent card URL, domain, signing key) that its agents may ask; the reviewer sets `contacts` to entries of that list. Front agents with `exposure: external` are not in the internal directory; their cards are published by K01.
 - **Across areas** (ADR-0024): the directory covers listed agents of all areas of the installation; asking an agent of another area is allowed by the baseline exception, unless that area's rules switch it off. The request gives no rights in the other area.
 - The directory is rebuilt from K04 admissions and K02 deployment events; a suspended agent or a revoked admission disappears within 10 s.
 

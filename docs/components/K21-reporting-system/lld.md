@@ -25,6 +25,7 @@
 | K02 | IDM trust anchor changed without an administrator action | critical |
 | K02 reconciler | Mapped IDM group disappeared; standing orders group and Exchange scope differ | high; medium |
 | K15 | Anomaly (z ≥ 4) for an agent or tool | medium |
+| K01 front | Request spike per domain or channel, repeated code lockouts, cost cap reached, partner key failures (ADR-0027) | medium; high if a front agent is affected for more than 15 min |
 | K15 | Quality regression with rights violation | critical |
 | K12 | Recurring tool failure | low (to tool owner) |
 | K21 itself | Obligation past deadline (e.g. delegation review overdue, unresolved older than 24 h, incident not acknowledged) | medium |

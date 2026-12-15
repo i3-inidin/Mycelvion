@@ -7,22 +7,22 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K22 | [Certificate authority](K22-certificate-authority/) (from Catenarch, ADR-0021) | draft 0.1 |
 | K18 | [Keys, package and operations](K18-keys-package-operations/) | draft 0.4 |
 | K13 | [Evidence chain](K13-evidence-chain/) | draft 0.3 |
-| K02 | [Identity](K02-identity/) | draft 0.6 |
-| K03 | [Access decision](K03-access-decision/) | draft 0.6 |
-| K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.6 |
+| K02 | [Identity](K02-identity/) | draft 0.7 |
+| K03 | [Access decision](K03-access-decision/) | draft 0.7 |
+| K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.7 |
 | K10 | [Model gateway](K10-model-gateway/) | draft 0.1 |
 | K16 | [Costs and limits](K16-costs/) | draft 0.1 |
 | K05 | [Assistant](K05-assistant/) | draft 0.1 |
-| K01 | [Access](K01-access/) | draft 0.5 |
+| K01 | [Access](K01-access/) | draft 0.6 |
 | K12 | [Learning loop](K12-learning-loop/) | draft 0.2 |
 | K14 | [Kill switch](K14-kill-switch/) | draft 0.1 |
 | K15 | [Observability and quality](K15-observability-quality/) | draft 0.1 |
-| K17 | [Co-determination and data protection](K17-codetermination-privacy/) | draft 0.4 |
+| K17 | [Co-determination and data protection](K17-codetermination-privacy/) | draft 0.5 |
 | K19 | [Token service](K19-token-service/) (stage 2) | draft 0.1 |
 | K11 | [Action gateway](K11-action-gateway/) (stage 2) | draft 0.3 |
-| K20 | [Guardians](K20-guardians/) (stage 2) | draft 0.4 |
+| K20 | [Guardians](K20-guardians/) (stage 2) | draft 0.5 |
 | K21 | [Reporting system](K21-reporting-system/) (stage 2) | draft 0.1 |
-| K04 | [Registry and marketplace](K04-registry-marketplace/) | draft 0.4 |
-| K06 | [Agent runtime](K06-agent-runtime/) (stage 2) | draft 0.7 |
+| K04 | [Registry and marketplace](K04-registry-marketplace/) | draft 0.5 |
+| K06 | [Agent runtime](K06-agent-runtime/) (stage 2) | draft 0.8 |
 | K07 | [Workflows and standard apps](K07-workflows-apps/) (stage 2) | draft 0.4 |
 | K08 | [Agent builder](K08-agent-builder/) (stage 2) | draft 0.4 |

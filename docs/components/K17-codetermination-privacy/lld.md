@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (review of people-related agents; attestation records 6; holder registry for stage 2, legal hold 3.1) |
+| **Version** | 15 Dec 2026, draft 0.5 (front holder row; review of people-related agents; attestation records 6; holder registry for stage 2, legal hold 3.1) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -42,6 +42,7 @@ From stage 2 (each new LLD adds its row here in the same pull request):
 | K07 | Run state and step outputs of runs the person started or took a task in | Export of own runs and tasks | Outputs of own runs deleted; tasks in others' runs pseudonymised |
 | K11 | Declarations with content (e.g. mail text) where the person is principal or recipient | Export of own declarations | Content deleted after the evidence period; parameter hashes stay |
 | K21 | Incidents naming the person (reporter, affected) | Incidents about or by the person | Personal fields removed; incident stays for the agent's record |
+| K01 front (stage 3, ADR-0027) | Conversations, transcripts and voice recordings of external parties; bound customer reference | On request by reference after E1 verification | Deleted at retention end (default 90 days) or on request; partners' registrations kept for the contract term |
 
 Third-party documents that merely mention a person are not erased automatically; they are listed for the controller's decision (K09 erasure on request).
 

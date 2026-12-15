@@ -57,6 +57,7 @@ Guiding principle from [R1]: **One door for requests, three guarded crossings to
 **In scope** (overall vision according to [R1] and [R2]):
 
 - Access for people (web, Teams, later Slack) and for agents (MCP server, A2A, REST)
+- Outward-facing agents from stage 3: website chat, ticket intake, order and contract status for consumers and business customers, an agent endpoint for external agents, voice through a provider in stage 4; no customer accounts or logins (ADR-0027)
 - Identity: people from an external IDM via open standards; separate agent identity; agents act only with delegated user rights; short-lived action tokens from a token service
 - Registry and marketplace for agents, tools, skills, knowledge spaces, models and apps
 - Assistant, agent runtime, workflows connected to standard apps, agent builder

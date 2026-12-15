@@ -45,13 +45,14 @@ Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked wit
 
 ## 1. System context
 
-The platform touches the outside world at three crossings: knowledge, models and actions. People and agents come through the same door ([R1]). In front of the target systems there is an additional last barrier, the guardians ([E] ADR-0005).
+The platform touches the outside world at three crossings: knowledge, models and actions. People and agents come through the same door ([R1]). From stage 3, outside parties (website visitors, consumers' and partners' agents) reach front agents through a separate external entry of K01; they ask and never act (ADR-0027). In front of the target systems there is an additional last barrier, the guardians ([E] ADR-0005).
 
 ```mermaid
 flowchart TB
   subgraph Users["Input 1"]
     M[People<br/>Web, Teams, later Slack]
     A[AI agents<br/>MCP, A2A, REST]
+    X[Outside parties, stage 3<br/>Website visitors, customers' and partners' agents]
     T[Triggers<br/>Schedules, webhooks, events]
   end
   AV[Oversight and administration<br/>Admins, audit, co-determination, data protection]

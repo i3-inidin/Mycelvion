@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K02 identity"
-  version: 0.9.0
+  version: 0.10.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -32,6 +32,7 @@ tags:
   - name: Runtimes
   - name: Agents
   - name: Service accounts
+  - name: Partners
   - name: Delegations
   - name: Facts
   - name: Task plans
@@ -453,6 +454,53 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/ServiceAccount" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/partners:
+    post:
+      tags: [Partners]
+      operationId: proposePartner
+      summary: Register a business partner's agent (ADR-0027, S5); active after a second person confirms
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/RegisteredPartnerNew" }
+      responses:
+        "201":
+          description: Proposed
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/RegisteredPartner" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/partners/{partner}/decisions:
+    parameters:
+      - { name: partner, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    post:
+      tags: [Partners]
+      operationId: decidePartner
+      summary: Confirm, reject or revoke; confirm never by the proposer
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [confirm, reject, revoke] }
+      responses:
+        "200":
+          description: Decided
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/RegisteredPartner" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /v1/agents/{agent}/reviews:
     parameters:

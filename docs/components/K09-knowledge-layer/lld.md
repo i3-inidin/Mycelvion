@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.6 (absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 15 Dec 2026, draft 0.7 (contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -143,6 +143,10 @@ Scheduling needs facts, not content. Free/busy and address book reads may cover 
 
 Absence results contain only date ranges and the state `absent`, never the type or reason. Results contain only times, ids, display names, addresses and fixed enums: never the subject, body, location text or attendees of an event. They carry `trust: internal` and data class `internal`, so they do not switch on `untrusted_input` or `sensitive_data` in an agent session (K06 LLD 4). Each call is decided by K03 and evidenced like a retrieval (`f.retrieval.evidence`, operation name instead of query hash). Booking a room is a `calendar.write` on the own calendar with the room's address as attendee; whether the room accepts is the room mailbox's booking policy in Exchange.
 
+
+### 3.6 Contact on file for one-time codes (ADR-0027)
+
+For the E1 level of an external requester, K01 asks K09 for the contact on file of a customer reference (`POST /v1/contact-lookup` on the CRM or ERP source of the "public front" area). K09 returns only a delivery handle (masked address and a channel id), never the address itself to the agent; K01 sends the code through that handle. Lookups are not indexed, not logged with the address, and limited per conversation and reference.
 ---
 
 ## 4. F4: Retrieval

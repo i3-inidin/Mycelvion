@@ -1,0 +1,67 @@
+# K01 Access: low-level design, part 2: outward-facing agents and external agents
+
+| | |
+|---|---|
+| **Version** | 15 Dec 2026, draft 0.1 |
+| **Part 1** | [lld.md](lld.md) |
+| **Decisions** | [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester), [ADR-0022](../../decisions/ADR-0022.md) (inbound requests) |
+| **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |
+
+---
+
+## 1. Principles
+
+- External parties **ask**; they never act inside the platform and never get tokens of it.
+- **No customer accounts and no login.** K01 only establishes, per conversation, how sure it is who is asking (identity level), and binds a **customer reference** from the company's own systems.
+- Front agents are **organisational agents** (ADR-0025) whose service account has `external: true` and lives in the area "public front" (S4). Their rights come from that account and its inbound order, never from the conversation.
+- Everything from outside is **untrusted input**: front sessions start with `untrusted_input` on (K06 LLD 4).
+- Every answer to a person carries the **AI notice** (EU AI Act Art. 50(1)).
+
+## 2. Channels (S1)
+
+| Channel | Stage | Entry |
+|---|---|---|
+| Web chat | 3 | Widget on the company website; `POST /ext/v1/{front}/conversations` with `channel: web-chat`; one conversation per browser session |
+| Mail and form intake | 3 | Support mailbox read through K09 (source `trust: external`) or form posts with `channel: form`; each message is one conversation |
+| Agent endpoint | 3 | A2A and MCP per front agent, described by its card at `/.well-known/agent-cards/{front}.json`; plain HTTPS API of `k01.external.v1` |
+| Registered partners | 3 | Agent endpoint with partner mTLS or `private_key_jwt` (S5) |
+| Voice | 4 | A connected telephony and speech provider forwards calls and transcripts as `channel: voice`; Mycelvion does not run telephony |
+
+The external entry runs as its own deployment (`k01-front`) on its own host name, separate from the employee entry; it never accepts employee tokens.
+
+## 3. Identity levels
+
+| Level | How | What it allows |
+|---|---|---|
+| **E0** unknown | Nothing, or a request signature (RFC 9421) with a key published under the agent's domain, which gives a verified **domain** for limits and abuse handling only | Public information; the low-risk actions of the front agent's inbound order (ticket, consultation booking, callback, S3) |
+| **E1** contact-verified | The requester names a customer reference; K01 asks K09 for the **contact on file** for it (CRM or ERP, K09 LLD 3.6) and sends a one-time code there; the code comes back in the same conversation | Records of that reference only (`disclose:<kind>/requester`, ADR-0023); low-risk self-service on it, confirmed to the contact on file |
+| **E2** registered partner | Partner key registered by the company with four eyes (K02 `RegisteredPartner`), presented by mTLS or `private_key_jwt` | Records of the partner's reference within the agreed scope; the actions named in the partner agreement within limits |
+
+**One-time code (S2).** 6 to 8 digits, valid 10 minutes, single use, bound to the conversation and reference. The response to "send a code" is the same whether the reference exists or not. After 5 wrong codes the reference path is locked for 1 hour for that conversation, domain and reference (`k01.external` `locked`). Caller ID or a domain signature never raises the level.
+
+K01 creates an `ExternalParty` (pseudonym `x-…`, channel, level, reference, domain, partner) in K02 for the conversation only; it expires with the conversation (default 24 h idle). K03 sees it as `context.requester`.
+
+## 4. From a message to an answer
+
+1. K01 checks limits (per channel, domain, partner, reference; K16 cost caps) and records `k01.external`.
+2. K01 hands the message to the front agent as an inbound request (ADR-0022) with mandate `agent_request`; the session runs under the front agent's service account, with the external party as requester and the agent's inbound order deciding which actions are allowed at which level.
+3. K03 baseline applies the level: E0 reads and discloses only `public` data, E1 and E2 only records whose `reference` equals the bound one, and no one below E2 changes, deletes or pays (`baseline.external.*`).
+4. Answers leave through the `disclose` step (ADR-0022) with the AI notice.
+5. **Bookings at E0** (S3) are tentative until the contact the requester gave confirms them (double opt-in); unconfirmed bookings expire after 24 h.
+6. **Hand-over:** anything the front agent may not do (contract changes, cancellations, payments, complaints) becomes a K07 task for the front agent's users via `workflow.start`; the requester is told that a person will answer.
+
+## 5. Outbound to external agents
+
+An internal agent asks an external agent (UC-EXT-07) only with an `agent_request` step whose target is on the area's **external agent allow-list** (K04 LLD 3.3), through a `disclose` step for what leaves. K01 signs the request with the installation's agent identity (certificate from K22, RFC 9421 signature), sends it, and returns the answer to the asking session as **untrusted input**. K20 checks what leaves like any outbound content.
+
+## 6. Abuse protection (G-40)
+
+Per channel and front agent: request rate per IP prefix, per verified domain and per partner; cost cap per conversation and per day (K16); message size limits; code request and failure limits (3); prompt injection treated as content (rule of two, no tools beyond the inbound order). K21 signals: spikes per domain, repeated lockouts, cost cap reached. K14 can stop one front agent or the whole front area.
+
+## 7. Data protection
+
+Conversations, transcripts and recordings are personal data of the external party: purpose `customer-service`, retention 90 days by default (configurable shorter), holder row in K17 LLD 2. Codes are sent under the contract or legitimate interest of the company; the legal points of the D5 proposal (Art. 50, information duties, call recording, consumer protection for agent bookings) are checked before stage 3.
+
+## 8. Tests
+
+E0 sees no order; E1 sees only the bound reference; wrong code five times locks; same answer for unknown and known references; partner key of another partner refused; booking without confirmation expires; hand-over for a cancellation; outbound request to an agent not on the allow-list refused; answer from an external agent sets `untrusted_input`.
