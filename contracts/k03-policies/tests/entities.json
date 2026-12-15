@@ -54,5 +54,6 @@
  {"uid": {"type": "Mycelvion::ExternalAgent", "id": "xa-supplier-s"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}, "domain": "supplier-s.example", "state": "active"}, "parents": []},
  {"uid": {"type": "Mycelvion::ExternalAgent", "id": "xa-finance-bank"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}, "domain": "bank.example", "state": "active"}, "parents": []},
  {"uid": {"type": "Mycelvion::Group", "id": "feature-admins"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
- {"uid": {"type": "Mycelvion::Feature", "id": "front.agents@sales"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []}
+ {"uid": {"type": "Mycelvion::Feature", "id": "front.agents@sales"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Feature", "id": "front.agents@finance"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []}
 ]
