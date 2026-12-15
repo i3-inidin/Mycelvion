@@ -52,7 +52,7 @@ K01 creates an `ExternalParty` (pseudonym `x-…`, channel, level, reference, do
 
 ## 5. Outbound to external agents
 
-An internal agent asks an external agent (UC-EXT-07) only with an `agent_request` step whose target `k01:external/<entry>` is on the area's **external agent allow-list** (K04 LLD 3.3, `/v1/areas/{area}/external-agents`; K03 entity `ExternalAgent`, `default.agent.request-external`), sent through MCP `request` with `agent: ext:<entry>` and recorded as `k01.outbound`, through a `disclose` step for what leaves. K01 signs the request with the installation's agent identity (certificate from K22, RFC 9421 signature), sends it, and returns the answer to the asking session as **untrusted input**. K20 checks what leaves like any outbound content.
+An internal agent asks an external agent (UC-EXT-07) only with an `agent_request` step whose target `k01:external/<entry>` is on the area's **external agent allow-list** (K04 LLD 3.3, `/v1/areas/{area}/external-agents`; K03 entity `ExternalAgent`, `default.agent.request-external`), sent through MCP `request` with `agent: ext:<entry>` and recorded as `k01.outbound`, through a `disclose` step for what leaves. K01 signs the request with the installation's agent identity (certificate from K22, RFC 9421 signature), sends it, and returns the answer to the asking session as **untrusted input**. K01 refuses a `disclose` step whose data class is above the entry's `disclose_max`. K20 checks what leaves like any outbound content.
 
 ## 6. Abuse protection (G-40)
 
