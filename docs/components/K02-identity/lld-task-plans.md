@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 15 Dec 2026, draft 0.4 (delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
-| **Part 1** | [lld.md](lld.md) |
+| **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
 
@@ -43,7 +43,8 @@ The crossings keep their own replicated store of consumed `jti` values, kept unt
 1. **Who asks.** For a user request: K05 or the K06 controller, with the person's current access token and the request's run. For a standing order fire: the K06 controller. For a workflow step: K07. Callers are recognised by their K22 certificate; agents never create grants.
 2. **Checks.** The mandate exists and belongs to this delegation and its person; a standing order is active and its fire is due (from `lead_time`, default 2 minutes, before the scheduled time until `max_lateness`, 6.3); a workflow step is the current step of its run. The delegation passes checks 5 and 6 of part 1, 5.3.
 3. **Scope.** The grant's scopes are the intersection of what the mandate declares (the trigger's or workflow step's scopes, or for a request what K05 or the K06 planner derived from it), the delegation and the agent's admission in K04.
-4. **Binding and end.** The grant names its run and runtime and lasts at most 1 hour. The K06 controller closes it when the session ends, K07 when the step completes (`DELETE /v1/task-grants/{grant}`); K02 closes it at expiry. A closed grant is never reopened; another run needs another mandate. A delegation of mode `once` closes with its single grant.
+4. **Service accounts.** For an organisational agent the grant is issued under its service account; the instructing person (user list member, or owner or deputy for standing orders) is recorded in the grant and carried as `ins` in every step token ([part 3](lld-service-accounts.md), 4).
+5. **Binding and end.** The grant names its run and runtime and lasts at most 1 hour. The K06 controller closes it when the session ends, K07 when the step completes (`DELETE /v1/task-grants/{grant}`); K02 closes it at expiry. A closed grant is never reopened; another run needs another mandate. A delegation of mode `once` closes with its single grant.
 
 ## 4. Task plans and step tokens
 

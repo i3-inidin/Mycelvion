@@ -2,8 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (personal instances, owner reassignment 6.5, area moves 3.3, deployments by manifest hash) |
+| **Version** | 15 Dec 2026, draft 0.5 (service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
+| **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -72,6 +73,7 @@ Every identity has a **pseudonym** that is the only name used outside K02:
 | Person | `p-` + 26 characters Crockford base32 of a random 128-bit value | `p-01jx7k3m9q2w5e8r1t4y6u0i3o` |
 | Agent definition | `a-` + same | `a-…` |
 | Service identity (component, connector) | `s-` + component or service name | `s-k09`, `s-k09-sharepoint` |
+| Service account (organisational agent, [part 3](lld-service-accounts.md)) | `sa-` + 26 characters | `sa-…` |
 
 Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names (display name, e-mail, IDM object ID) lives only in K02's directory, with the name fields encrypted by `k02.data` (K18 data key, envelope encryption per row). Erasure of a person (K17) destroys the row's data key; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
 
@@ -99,6 +101,7 @@ erDiagram
 | `group` | id, idm_id, display_name, area | Groups only ever belong to one area |
 | `membership` | person, group, source `scim / jit / reconcile` | |
 | `service_identity` | pseudonym, component, spiffe_id, areas[] | Created at installation by K18/K14 |
+| `service_account`, `service_account_user` | see [part 3](lld-service-accounts.md) | Organisational agents (ADR-0025) |
 | `agent_definition` | pseudonym, name, owner (person), responsible (person), area, autonomy_ceiling `assist / supervised / unattended`, max_runtime, allowed_scopes[], admission_ref (K04), qualification_review_due, oversight_review_due, state `draft / active / suspended / retired`, `revoked_before` | Owner and responsible person are mandatory and may be the same person |
 | `deployment` | id, agent, manifest_hash (K04 version), sandbox_class (K06 template, which pins the image), environment, admission_ref, person (personal instance), handle, state | One definition, several deployments (e.g. test and production); a definition admitted as `personal` has one production deployment per person who activated it (K01 LLD 2.7) |
 | `runtime` | id, deployment, public_jwk_thumbprint, started, expires, state `running / stopped / killed` | Ephemeral key per runtime; at most `max_runtime` |
@@ -299,6 +302,7 @@ An agent must never depend on one person's employment to stop safely, nor run on
 2. **Grace period** per area (default 7 days, at most 30): the agent keeps working while the other of the two is active. If both are inactive, or the grace period ends without reassignment, check 4 of 5.3 fails and the agent stops; its delegations stay, so it resumes after reassignment.
 3. **Reassignment:** an area administrator proposes a new owner and/or responsible person (`POST /v1/agents/{agent}/reassignments`, with a reason); a second area administrator confirms (four eyes, never the proposer, never with an agent token). The new person must be active in the agent's area. Evidence `reassignment_proposed` and `reassigned`. While the owner is active, the owner may hand over directly with `PATCH /v1/agents/{agent}`.
 4. Personal instances (K01 LLD 2.7) end with their person; they are never reassigned.
+5. Service accounts follow the same rules for owner and deputy, without grace period when both are gone ([part 3](lld-service-accounts.md), 3).
 
 ---
 

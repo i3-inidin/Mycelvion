@@ -148,6 +148,9 @@ $defs:
       owner: { $ref: "#/$defs/Pseudonym" }
       responsible: { $ref: "#/$defs/Pseudonym" }
       area: { $ref: "common.yaml#/$defs/Area" }
+      service_account:
+        description: For an organisational agent (ADR-0025); the agent then acts only under this account
+        allOf: [{ $ref: "#/$defs/Pseudonym" }]
       autonomy_ceiling: { $ref: "#/$defs/Autonomy" }
       max_runtime:
         description: ISO 8601 duration, at most PT24H
@@ -218,6 +221,40 @@ $defs:
           id: { $ref: "common.yaml#/$defs/Id" }
           agent: { $ref: "#/$defs/Pseudonym" }
           state: { type: string, enum: [pending_admission, admitted, withdrawn] }
+  ServiceAccountNew:
+    description: >
+      Request for a service account of an organisational agent (ADR-0025, K02 LLD part 3).
+      Requested by the owner; active after two area administrators approved it.
+    type: object
+    required: [name, area, owner, deputy, purpose, users, rights_ref, review_interval]
+    properties:
+      name: { type: string, maxLength: 64 }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      owner: { $ref: "#/$defs/Pseudonym" }
+      deputy: { $ref: "#/$defs/Pseudonym" }
+      purpose: { type: string, description: Purpose id from k03.catalogues.v1 }
+      users:
+        description: Who may use and instruct the agent; IDM groups and persons (like a restricted distribution list)
+        type: object
+        properties:
+          groups: { type: array, items: { type: string, description: IDM group object id } }
+          persons: { type: array, items: { $ref: "#/$defs/Pseudonym" } }
+      rights_ref:
+        description: Area policy set version that grants the account its function rights (K03)
+        type: string
+      review_interval: { type: string, format: duration, description: At most P180D }
+  ServiceAccount:
+    allOf:
+      - $ref: "#/$defs/ServiceAccountNew"
+      - type: object
+        required: [pseudonym, state, version]
+        properties:
+          pseudonym: { $ref: "#/$defs/Pseudonym" }
+          state: { type: string, enum: [requested, active, suspended, retired, rejected] }
+          approved_by: { type: array, maxItems: 2, items: { $ref: "#/$defs/Pseudonym" } }
+          agents: { type: array, items: { $ref: "#/$defs/Pseudonym" }, description: Organisational agent definitions bound to the account }
+          review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+          version: { type: string, description: ETag value }
   ReassignmentNew:
     description: >
       New owner and/or responsible person of an agent definition, proposed by an area

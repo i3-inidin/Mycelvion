@@ -7,7 +7,7 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K22 | [Certificate authority](K22-certificate-authority/) (from Catenarch, ADR-0021) | draft 0.1 |
 | K18 | [Keys, package and operations](K18-keys-package-operations/) | draft 0.4 |
 | K13 | [Evidence chain](K13-evidence-chain/) | draft 0.3 |
-| K02 | [Identity](K02-identity/) | draft 0.4 |
+| K02 | [Identity](K02-identity/) | draft 0.5 |
 | K03 | [Access decision](K03-access-decision/) | draft 0.5 |
 | K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.5 |
 | K10 | [Model gateway](K10-model-gateway/) | draft 0.1 |

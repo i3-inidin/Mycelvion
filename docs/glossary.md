@@ -40,6 +40,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |
 | Run | Lauf | One question, action or background job, identified by a run ID |
 | Sequence number | Laufnummer | Position of an entry in the evidence log |
+| Service account | Dienstkonto | Non-person principal of one area that holds a function's rights for an organisational agent; owned by an accountable lead with a deputy, used by a list of people (ADR-0025) |
 | Standing order | Dauerauftrag | Recurring task, or rule for answering inbound requests, that the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020, ADR-0022) |
 | Step token | Schritt-Token | Single-use access token for one step of a task plan and one target; lifetime from the estimate, capped at 30 s for reads and 180 s for model calls and writes |
 | Task plan | Arbeitsplan | List of all steps of a mandate (crossing, target, scope, estimated duration), checked by K02 and signed by K18; closed when the task ends |

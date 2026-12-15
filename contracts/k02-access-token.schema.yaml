@@ -18,6 +18,11 @@ properties:
     $ref: "#/$defs/Pseudonym"
   act:
     $ref: "#/$defs/Actor"
+  ins:
+    description: >
+      Instructing person (ADR-0025): mandatory when sub is a service account. The person on the
+      account's user list who gave the task, or the owner or deputy who signed the standing order.
+    $ref: "#/$defs/Pseudonym"
   aud:
     description: Exactly one component; arrays are not allowed.
     type: string
@@ -91,26 +96,33 @@ properties:
   jti:
     $ref: "common.yaml#/$defs/Id"
 additionalProperties: false
-if:
-  description: An agent appears in the actor chain, directly or below an intermediary.
-  required: [act]
-  properties:
-    act:
-      anyOf:
-        - properties:
-            sub: { pattern: "^a-" }
-        - required: [act]
-          properties:
-            act:
-              properties:
+allOf:
+  - if:
+      description: An agent appears in the actor chain, directly or below an intermediary.
+      required: [act]
+      properties:
+        act:
+          anyOf:
+            - properties:
                 sub: { pattern: "^a-" }
-then:
-  required: [del, aut, stp]
+            - required: [act]
+              properties:
+                act:
+                  properties:
+                    sub: { pattern: "^a-" }
+    then:
+      required: [del, aut, stp]
+  - if:
+      description: The subject is a service account; it acts only through its agent.
+      properties:
+        sub: { pattern: "^sa-" }
+    then:
+      required: [act, ins, del, aut, stp]
 $defs:
   Pseudonym:
-    description: p- person, a- agent definition, s- service identity.
+    description: p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).
     type: string
-    pattern: "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+    pattern: "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
   Actor:
     description: >
       Current actor per RFC 8693 section 4.1. The outer act is the current actor; a nested

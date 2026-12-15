@@ -351,7 +351,7 @@ These rules apply to every component and are checked in every low-level design.
 | I-03 | Nothing takes effect outside without an evidence entry; if the chain fails, the crossings halt. | [R1] |
 | I-04 | Rights and purpose are checked per hit immediately before release. | [R1] |
 | I-05 | Deny beats allow. | [R1] |
-| I-06 | Only people delegate. Whoever gave a task does not approve it themselves. | [R1] |
+| I-06 | Only people delegate. Whoever gave a task does not approve it themselves. A service account's rights are requested by its accountable owner and approved by two area administrators; it never delegates or approves (ADR-0025). | [R1], ADR-0025 |
 | I-07 | An agent session has at most two of three: untrusted input, sensitive data, external effect. Returning a result to the principal through K01 is not an external effect; structured availability (free/busy, rooms) is not untrusted input. | [R1] |
 | I-08 | The original is authoritative; everything else is a versioned, reproducible derivative. | [R1] |
 | I-09 | Deletion propagates to all derivatives, including learned entries. | [R1], [R2] |
@@ -367,7 +367,7 @@ These rules apply to every component and are checked in every low-level design.
 | I-19 | The data class decides before routing which models a call may reach. | [E] ADR-0007 |
 | I-20 | No mandatory dependency on services of a particular cloud provider; every component runs as a container at all three deployment sites. | [E] ADR-0002 |
 | I-21 | Every connection between components is described as a language-neutral contract before code (e.g. OpenAPI, Protobuf, AsyncAPI). | [E] ADR-0001 |
-| I-22 | An agent holds approvals, never permissions. Only the crossings hold credentials for sources, models and targets, and use them only for a step of a signed task plan. | [E] ADR-0020 |
+| I-22 | An agent holds approvals, never permissions. Only the crossings hold credentials for sources, models and targets, and use them only for a step of a signed task plan. An organisational agent acts under a service account's rights, never with its credentials (ADR-0025). | [E] ADR-0020, ADR-0025 |
 | I-23 | No component requires a credential that it, or a component depending on it, has to issue. | [E] ADR-0020 |
 
 ---

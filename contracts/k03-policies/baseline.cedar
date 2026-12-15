@@ -106,3 +106,16 @@ when {
   context has session && context.session.untrusted_input && context.session.external_effect &&
   resource has data_class && ["confidential", "restricted", "personal-special"].contains(resource.data_class)
 };
+
+// Service accounts of organisational agents (ADR-0025): they act only through their agent,
+// only when a person on the account's user list instructed it, and never approve.
+@id("baseline.service-account.agent-only")
+@reason("ADR-0025, I-22")
+forbid (principal is Mycelvion::ServiceAccount, action, resource)
+unless { context has agent && context has delegation };
+
+@id("baseline.service-account.instructor")
+@reason("ADR-0025: user list")
+forbid (principal is Mycelvion::ServiceAccount, action, resource)
+unless { context has instructed_by && context.instructed_by in principal.users &&
+         context.instructed_by.state == "active" };

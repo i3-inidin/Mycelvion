@@ -1,8 +1,10 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.5.0 (action type packages, ADR-0023).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.6.0 (service accounts, ADR-0025).
 // Licence: AGPL-3.0-only
 //
-// Principal is the person or service from the access token's sub (never the agent).
+// Principal is the person, service or service account from the access token's sub (never
+// the agent). A service account (ADR-0025) is the principal of an organisational agent; the
+// person who instructs it travels in the context as instructed_by.
 // The acting agent and the delegation travel in the context; agents never hold rights
 // of their own (I-16). Resources carry area and data class.
 
@@ -18,6 +20,13 @@ namespace Mycelvion {
   entity Service = {
     component: String,          // k09, k12, ...
     areas: Set<Area>,
+  };
+  entity ServiceAccount = {     // organisational agents (ADR-0025)
+    areas: Set<Area>,           // exactly one
+    state: String,              // requested, active, suspended, retired
+    owner: Person,              // accountable department or team lead
+    deputy?: Person,
+    users: Group,               // who may use and instruct the agent (K02-managed group)
   };
   entity Agent = {
     area: Area,
@@ -91,6 +100,7 @@ namespace Mycelvion {
     intermediary?: String,      // pseudonym of an intermediary, if any
     amount_cents?: Long,        // for typed actions with an amount
     second_person?: Bool,       // set when the request is the approval by a second person
+    instructed_by?: Person,     // service account sessions: the person who instructed the agent
     action_type?: String,       // for package.* actions: the package type, e.g. hr.leave-request (ADR-0023)
     session?: SessionFlags,     // agent sessions only: set by the K06 session proxy (I-07)
   };
@@ -103,22 +113,22 @@ namespace Mycelvion {
   // Read and write knowledge (crossing 1)
   // Access modes (ADR-0022): read, write, change, delete, disclose are parents of the typed actions
   action "read" appliesTo {
-    principal: [Person, Service],
+    principal: [Person, Service, ServiceAccount],
     resource: [Document, KnowledgeSpace, Target],
     context: RequestContext,
   };
   action "change", "delete" appliesTo {
-    principal: [Person],
+    principal: [Person, ServiceAccount],
     resource: [Target],
     context: RequestContext,
   };
   action "disclose" appliesTo {
-    principal: [Person],
+    principal: [Person, ServiceAccount],
     resource: [Document, KnowledgeSpace, Target],
     context: RequestContext,
   };
   action "write" appliesTo {
-    principal: [Person, Service],
+    principal: [Person, Service, ServiceAccount],
     resource: [KnowledgeSpace, Target],
     context: RequestContext,
   };
@@ -130,7 +140,7 @@ namespace Mycelvion {
   };
   // Models (crossing 2)
   action "model.use" appliesTo {
-    principal: [Person, Service],
+    principal: [Person, Service, ServiceAccount],
     resource: [Model],
     context: RequestContext,
   };
@@ -138,23 +148,23 @@ namespace Mycelvion {
   action "execute";
   action "approve";
   action "mail.send", "file.write", "calendar.write", "ticket.create", "workflow.start", "payment.create", "skill.publish" in [Action::"execute", Action::"write"] appliesTo {
-    principal: [Person],
+    principal: [Person, ServiceAccount],
     resource: [Target],
     context: RequestContext,
   };
   // Installation action type packages (ADR-0023); the concrete type is context.action_type
   action "package.write" in [Action::"execute", Action::"write"] appliesTo {
-    principal: [Person],
+    principal: [Person, ServiceAccount],
     resource: [Target],
     context: RequestContext,
   };
   action "package.change" in [Action::"execute", Action::"change"] appliesTo {
-    principal: [Person],
+    principal: [Person, ServiceAccount],
     resource: [Target],
     context: RequestContext,
   };
   action "package.delete" in [Action::"execute", Action::"delete"] appliesTo {
-    principal: [Person],
+    principal: [Person, ServiceAccount],
     resource: [Target],
     context: RequestContext,
   };
