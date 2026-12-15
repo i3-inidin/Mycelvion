@@ -319,6 +319,10 @@
    {
     "type": "Mycelvion::Group",
     "id": "registry-admins"
+   },
+   {
+    "type": "Mycelvion::Group",
+    "id": "internal-comms"
    }
   ]
  },
@@ -732,6 +736,21 @@
    "autonomy_ceiling": "supervised",
    "risk_class": "limited",
    "listed": true
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Group",
+   "id": "internal-comms"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   }
   },
   "parents": []
  }

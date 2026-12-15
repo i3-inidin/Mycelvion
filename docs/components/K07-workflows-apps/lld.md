@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (workflow steps as mandates, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.4 (campaigns, surveys and attestation 5.1; workflow starts by agents) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence type `k07.run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -71,6 +71,7 @@ steps:
 | `condition` | CEL expression on inputs and step outputs; chooses the next step |
 | `wait` | Timer (ISO 8601 duration) or an event with a CEL filter |
 | `notify` | Message to people through K01; text from a template, never from untrusted output |
+| `campaign` | Company-wide message to every member of a group, with optional per-member confirmation, reminders and aggregated progress (5.1) |
 
 Limits: at most 50 steps, no loops except `retry` per step (max 5), run duration ≤ 90 days.
 
@@ -128,6 +129,18 @@ An app entry (K04 kind `app`) contains:
 | Templates | `invoice-intake` workflow, agent templates for K08 |
 
 Connecting an app means admitting its entry and configuring connectors and the tool in K11. No app logic is rebuilt in Mycelvion.
+
+### 5.1 Campaigns, surveys and attestation
+
+A `campaign` step reaches every member of a group (resolved transitively by K02) with one templated message, for rollouts, policy notices, mandatory training (e.g. EU AI Act Art. 4 literacy) and surveys.
+
+- **Right:** the run's person needs `notify.broadcast` on the audience group (K03, granted to a role such as internal communications in the area tier). Agents never start campaigns on their own; a campaign is a workflow a person starts.
+- **Delivery:** K01 queues one message per member and channel and sends with throttling (`rate_per_minute`, Teams and mail limits, K01 LLD 5). Text comes only from the template and structured inputs, never from agent output.
+- **Member task (optional):** each member confirms ("read and understood", "training done") in K01. Confirmations are collected and handed to the customer's LMS or HR system as one action per batch (`record_to`, e.g. a package type `lms.attestation`), under purpose `compliance-attestation` (GDPR Art. 6(1)(c)). They are never kept in K15 or K16; K07 keeps only counts.
+- **Reminders** go only to members without confirmation, at the listed intervals, until the deadline.
+- **Progress** is aggregated (delivered, confirmed, open), shown to the run's person per group of at least 5 people; individual non-confirmation lists go only to the record system, where its own access rules apply.
+- **Surveys (decision D3 = A):** a survey is a campaign with a `link` to the connected survey tool. Mycelvion sends invitations and reminders and tracks delivery only; it never receives or stores answers, and the link carries no personal token, so answers cannot be joined to evidence. Reminders then go to everyone until the deadline, or the survey tool reports completion counts only.
+- **Evidence:** `k07.campaign` with counts per batch; no per-member content.
 
 ---
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (personal assistant instance and agent tasks 2.7, API for agent functions, client classes, activity view) |
+| **Version** | 15 Dec 2026, draft 0.5 (organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -86,6 +86,7 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 
 - **Inbound:** people, registered external clients and platform agents ask a person's agent through MCP `request`, A2A or `POST /api/v1/agents/{agent}/requests`. K01 records `t.request`, asks K02 for the person's inbound order and hands a covered request to K06 (mandate `agent_request`); otherwise it puts it into the person's inbox (3). The caller's token gives the request no rights; platform agents send it with a `disclose` step token (target `k01:agent/<agent>`), because the request text leaves their person.
 - **Disclosure crossing:** answers to inbound requests leave only through K01 with a `disclose` step token of the receiving agent's plan. K01 consumes it once, compares the answer's data classes and sources with the step's `disclose` scopes, releases the covered part to the requester only, and writes `t.step` and `t.request` (`answered`, what was disclosed). For `<kind>/requester` scopes it also checks that each item's subject is the requester (ADR-0023, K02 LLD part 2, 4.2).
+- **Group requests:** a person may send one request to several listed agents at once (e.g. "who of the team can take a shift on Friday?"). K01 fans it out as one inbound request per agent; the sending agent needs one `disclose` step per fan-out (target `k01:group/<group>`), and each receiving agent answers under its own inbound order. Answers are collected for the sender only.
 - **Organisational agents** (ADR-0025): K01 accepts a person's task or request for one only if the person is on its service account's user list, and releases its answers about people only under `<kind>/requester` scopes.
 - External agents are requesters only; they never receive step tokens or act inside the platform.
 - **Delivery to the principal:** results of an agent for its own person (e.g. the 8:00 summary) arrive with a `deliver` step token, target `k01:principal` (K02 LLD part 2, 4.3). K01 consumes it once, posts the content as plain text with links shown in full into the principal's own conversation, Teams chat or web inbox, never to anyone else, and writes `t.step`.
@@ -134,6 +135,7 @@ If the installation is in pilot mode, K01 shows a banner, limits access to pilot
 | Instances | 2–3 per deployment |
 | Overhead target | p95 ≤ 50 ms added to downstream calls |
 | Rate limits | Per person and per client: 60 questions/min, 600 API calls/min (configurable) |
+| Delivery queue | Campaign and notify messages (K07 LLD 5.1) leave through one queue per channel with throttling: Teams proactive messages within Microsoft's per-app limits, mail through K11 `mail.send` batches; retries with backoff; delivery state per message for K07 counts |
 | Accessibility | WCAG 2.2 AA; automated checks in CI, manual audit before release |
 | Languages | German and English UI |
 

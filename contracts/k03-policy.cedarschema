@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.6.0 (service accounts, ADR-0025).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.7.0 (notify.broadcast for campaigns).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -171,6 +171,12 @@ namespace Mycelvion {
   action "payment.approve" in [Action::"approve"] appliesTo {
     principal: [Person],
     resource: [Target],
+    context: RequestContext,
+  };
+  // Company-wide messages to a group (K07 campaigns); granted to a role in the area tier
+  action "notify.broadcast" appliesTo {
+    principal: [Person],
+    resource: [Group],
     context: RequestContext,
   };
   // Inbound requests to another person's agent (ADR-0022)

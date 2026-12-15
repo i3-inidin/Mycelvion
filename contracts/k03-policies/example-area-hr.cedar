@@ -12,3 +12,8 @@ when { resource.kind == "hr.leave" };
 permit (principal == Mycelvion::ServiceAccount::"sa-hr", action == Mycelvion::Action::"disclose", resource is Mycelvion::Target)
 when { resource.kind == "hr.leave" && resource has owner && context has instructed_by &&
        resource.owner == context.instructed_by };
+
+@id("hr.broadcast.internal-comms")
+@reason("role internal communications: company-wide campaigns (K07 LLD 5.1)")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"notify.broadcast", resource is Mycelvion::Group)
+when { principal in Mycelvion::Group::"internal-comms" && principal.state == "active" };

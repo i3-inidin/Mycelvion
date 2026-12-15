@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.2 |
+| **Version** | 15 Dec 2026, draft 0.3 (suite refresh after rule changes 6.1) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k08-builder.openapi.yaml`](../../../contracts/k08-builder.openapi.yaml), [`k08-test-case.schema.yaml`](../../../contracts/k08-test-case.schema.yaml), [`k08-events.asyncapi.yaml`](../../../contracts/k08-events.asyncapi.yaml); evidence type `k08.test-run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -91,6 +91,10 @@ Every template suite contains at least: one case per tool and action type, one p
 3. K08 runs the suite of the admitted version plus these cases.
 4. Result `k08.revalidation.passed` or `failed`. K04 restores the admission only after a pass and confirmation by the responsible person (K04 LLD 3.2). On failure the owner fixes the agent; a new version goes through normal publishing.
 
+
+### 6.1 Suite refresh after a rule change
+
+When an area skill, a K03 policy set or a K11 rule catalogue of an area changes, K08 runs the admitted suites of all agents of that area against the new version **in shadow**: before activation, with the change applied only in the test run. Results go to the change's approvers (K03 LLD 5.2) and the agents' responsible persons. A regression on a `must` case blocks activation until the change or the agent is fixed; other regressions are reported. Agents are not re-admitted one by one.
 ---
 
 ## 7. Data model

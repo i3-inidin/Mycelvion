@@ -98,6 +98,7 @@ The internal address book of agents: which agents exist, for whom they act, what
 
 - Published by the K12 publisher as action `skill.publish` through K11: K03, rulebook (skill text is content), token, evidence.
 - `personal` skills are admitted for their owner immediately; `team` and `area` skills need review like any version.
+- **Area skills** (e.g. the company's writing rules or the new AI policy) are admitted **once** for all admitted agents of the area that declare the skill slot `area`; agents load the admitted version at session start. Because a skill is text only and never widens limits, this does not re-admit the agents; K08 runs a suite refresh in shadow (K08 LLD 6.1) and K04 withdraws the skill version if the refresh shows regressions.
 - A skill is text only. Tools it mentions must be admitted for the agent separately; a skill never widens limits.
 - K12 `entry.withdrawn` → all skill versions from that entry are `revoked`; agents load the previous admitted version or none.
 

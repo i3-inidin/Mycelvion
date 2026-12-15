@@ -3,7 +3,7 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.3.0
+version: 0.4.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   - id: public
@@ -67,6 +67,16 @@ purposes:
     data_classes: [public, internal, confidential, restricted, personal-special]
     agents_allowed: false
     legal_basis: gdpr-6-1-c
+  - id: compliance-attestation
+    description: >
+      Distribute mandatory information and training (e.g. EU AI Act Art. 4 literacy, policies)
+      and record confirmations; records go to the customer's LMS or HR system through an
+      action, never into K15 or K16 (K07 LLD 5.1)
+    paths: [h]
+    data_classes: [public, internal]
+    agents_allowed: true
+    legal_basis: gdpr-6-1-c
+    retention_days: 0
   - id: operations
     description: Running the platform; no content
     paths: [f, w, h, l]

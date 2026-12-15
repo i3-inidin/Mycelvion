@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (holder registry for stage 2, legal hold 3.1) |
+| **Version** | 15 Dec 2026, draft 0.3 (attestation records 6; holder registry for stage 2, legal hold 3.1) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -85,6 +85,8 @@ Installation setting with start and end date and pilot groups. Effects: K03 poli
 ## 6. Legal frame
 
 Mycelvion is built by INIDIN OÜ under Estonian and EU law. Relevant: GDPR, the Estonian Personal Data Protection Act, the EU AI Act. National co-determination rules apply on the customer's side (e.g. German works council rights for systems that can monitor employees); K17 supplies the role and the information such agreements need, but does not encode a specific national law.
+
+**Attestation records.** Confirmations of mandatory information and training (K07 LLD 5.1) are processed under purpose `compliance-attestation` (GDPR Art. 6(1)(c), e.g. the deployer's AI literacy duty under EU AI Act Art. 4) and are held by the customer's LMS or HR system, not by Mycelvion; K17's records of processing list that recipient. Campaign counts in K07 are not personal data at group sizes of 5 or more.
 
 ---
 

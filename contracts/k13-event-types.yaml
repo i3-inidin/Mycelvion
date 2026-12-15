@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.20.0
+version: 0.21.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -490,6 +490,16 @@ types:
       reason: { type: code }
       delegation: { type: id }
       standing_order: { type: id }
+  k07.campaign:
+    version: 1
+    writers: [k07]
+    fields:
+      run: { type: id }
+      step: { type: short_text }
+      change: { type: code, values: [started, batch_delivered, reminder_sent, closed] }
+      audience_size: { type: number }
+      delivered: { type: number }
+      confirmed: { type: number }
   k07.run:
     version: 1
     writers: [k07]
