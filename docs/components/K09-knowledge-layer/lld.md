@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (step tokens, session-bound On-Behalf-Of, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -98,7 +98,7 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 | Standard | Indexing rights | Live retrieval | Default mode |
 |---|---|---|---|
 | **Microsoft Graph** (SharePoint, OneDrive, Teams files) | `driveItem` permissions: groups and users, mapped to K02 group ids and pseudonyms; sharing links "anyone in organisation" → area group; anonymous links → not indexed | Yes, On-Behalf-Of; Graph search and item fetch in the user context | `taken_over` plus live |
-| Microsoft Graph mail, calendar | Owner only (reader person = mailbox owner); shared mailboxes → configured group | Yes, On-Behalf-Of | `live_only` by default; indexing per mailbox only on request of the owner |
+| Microsoft Graph mail, calendar | Owner only (reader person = mailbox owner); shared mailboxes → configured group | Yes: interactive runs On-Behalf-Of; scheduled runs through the application permission narrowed by Exchange RBAC for Applications, own mailbox only | `live_only` by default; indexing per mailbox only on request of the owner |
 | Microsoft Graph Teams messages | Channel membership → Microsoft 365 group | Yes | `taken_over` |
 | WebDAV | WebDAV ACL (RFC 3744) where the server offers it | With the user's credentials only if the server accepts the IDM's tokens | `taken_over` if ACLs exist, else `mapped` |
 | IMAP | Mailbox owner | No | `mapped` (owner) |
@@ -117,7 +117,7 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 - **Scope in stage 1:** SharePoint and OneDrive files, Teams channel messages and files, mail and calendar live only.
 - **Change tracking:** change notifications (webhooks) where available, plus delta queries every 15 minutes as a safety net; full re-sync weekly.
 - **Throttling:** honour `Retry-After`; at most 4 concurrent requests per tenant and resource type (configurable); exponential back-off; JSON batching for permission reads.
-- **Credentials:** application permissions for indexing (Sites.Selected where possible, so the customer grants site by site); delegated permissions via On-Behalf-Of for live retrieval.
+- **Credentials:** K09 holds them; agents never do (I-22). Application permissions for indexing (`Sites.Selected` where possible, so the customer grants site by site). Live retrieval in **interactive** runs uses delegated permissions via On-Behalf-Of with the person's live session (K02 LLD 5.6). Live retrieval in **scheduled** runs (standing orders) uses an application permission the customer narrows: Exchange Online RBAC for Applications with a management scope containing only the mailboxes of people enrolled for standing orders, `Sites.Selected` for files. K09 then reads only resources the order's signer owns, so the person-level check is Mycelvion's (K03 with K09's rights mapping), not Microsoft's.
 
 ### 3.4 Deletion (I-09)
 
@@ -158,7 +158,7 @@ sequenceDiagram
 
 1. **Snapshot:** the request fixes index generation, rights versions and deletion watermark. Every later step uses only this snapshot (Mnemosarch `QueryEpoch`).
 2. **Search:** BM25 and vector search in the area's partitions, each returning up to 4 × `top_k` passages. A **pre-filter** on the principal's groups reduces work but is only an optimisation: the authoritative check is step 4.
-3. **Live search** for sources in `live_only` or `taken_over` with live enabled, in parallel, with a deadline (default 2 s). For On-Behalf-Of, K09 obtains the user assertion from K02 (`/v1/upstream-tokens/assertions`) and the connector performs OBO; for MCP and REST it exchanges the token (K02 LLD 5.4).
+3. **Live search** for sources in `live_only` or `taken_over` with live enabled, in parallel, with a deadline (default 2 s). For On-Behalf-Of (interactive runs only), K09 obtains the user assertion for the plan step from K02 (`/v1/user-assertions`) and the connector performs OBO; for scheduled runs it uses the narrowed application permission on the signer's own resources; for MCP and REST it exchanges the token (K02 LLD 5.4). If the person's session has ended, the live source counts as not answered (`partial`).
 4. **Decision:** K03 `DecideBatch` with action `read`; each item carries area, data class, readers, reader persons and source of the snapshot's rights version. Live hits carry the source's own check as `source` and are still decided by K03 for area, purpose and data class.
 5. **Release:** denied hits are dropped without trace in the response; the deletion log is checked once more; `f.retrieval.evidence` is written per released hit; then the response is returned.
 
@@ -182,7 +182,7 @@ No counts of total hits, denied hits or hidden documents are returned (Mnemosarc
 
 ## 5. Agents and MCP
 
-Agents (K06) use the same API with their own access token (audience `k09`, `act` = agent, `del` = delegation). The scope must contain `read:knowledge` or a narrower `read:space/<id>`. K01 offers retrieval as an MCP tool (`search`, `cite`) that calls this API; K09 itself does not speak MCP towards agents.
+Agents (K06) use the same API with a **step token** (audience `k09`, `act` = agent, `del` = delegation, `stp` = plan step). K09 consumes the token's `jti` once in its replicated store, checks that the request matches the step's target, and writes `t.step` with result and duration (ADR-0020). The scope must contain `read:knowledge` or a narrower `read:space/<id>`. K01 offers retrieval as an MCP tool (`search`, `cite`) that calls this API; K09 itself does not speak MCP towards agents.
 
 ---
 

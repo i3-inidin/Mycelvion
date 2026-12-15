@@ -23,7 +23,7 @@
 
 | Component | Personal data | Access (Art. 15) | Erasure (Art. 17) |
 |---|---|---|---|
-| K02 | Directory entry, names, upstream tokens | Export of the person's directory entry, delegations, agents | Row data key destroyed, upstream ring destroyed; pseudonym kept as tombstone |
+| K02 | Directory entry, names, delegations, standing orders, order key | Export of the person's directory entry, delegations, standing orders, agents | Row data key destroyed, order key ring `k02.order/<pseudonym>` destroyed, standing orders ended; pseudonym kept as tombstone |
 | K01 | Sessions | Active sessions | Sessions deleted |
 | K05 | Conversations | Export of conversations | Conversation keys destroyed |
 | K09 | Objects whose content is about the person, as identified by the request (e.g. the person's own mailbox items, documents they own) | Search by the person's identifiers in their own items | Objects erased (K09 LLD 3.4), derivatives invalidated |

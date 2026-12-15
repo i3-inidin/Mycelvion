@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml); evidence type `k21.incident` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -18,6 +18,10 @@
 | K20 | Block (prohibition) | medium; high if repeated ≥ 3 in 24 h for one agent |
 | K11 | Content rejected by rulebook | low; medium if repeated |
 | K11 | Unresolved execution | medium |
+| K02 | Task plan closed after a second failure of a step | low; medium if repeated ≥ 3 in 24 h for one agent |
+| K02, crossings | Plan refused, or step token refused for a step outside the plan (`t.step` with `refused`, `step_mismatch`) | medium; high if repeated for one agent version |
+| K02 | Standing order ended because its signer left or the key was revoked | low (to the agent's responsible person, without personal details) |
+| K02 | IDM trust anchor changed without an administrator action | critical |
 | K15 | Anomaly (z ≥ 4) for an agent or tool | medium |
 | K15 | Quality regression with rights violation | critical |
 | K12 | Recurring tool failure | low (to tool owner) |

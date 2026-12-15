@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.2 |
+| **Version** | 15 Dec 2026, draft 0.3 (mandates, task plans, standing orders, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -15,14 +15,14 @@ flowchart LR
   K01[K01 / K07 / trigger] --> C[Controller]
   C --> K04[K04 check]
   C --> K16[K16 reserve]
-  C --> K02[K02 runtime + task grant]
+  C --> K02[K02 runtime, task grant,<br/>standing order fire]
   C --> S[Sandbox pod<br/>gVisor, agent loop]
   S -- only egress --> P[Session proxy<br/>flags, limits]
   P --> K10[K10]
   P --> K09[K09]
   P --> K11[K11]
   P --> K12[K12]
-  P --> K02t[K02 token]
+  P --> K02t[K02 task plan,<br/>step tokens]
   K14[K14 halt] --> C
 ```
 
@@ -30,7 +30,7 @@ flowchart LR
 |---|---|---|
 | Controller | Session lifecycle, triggers, limits, kill | Go, PostgreSQL, Kubernetes API; sandboxes through `kubernetes-sigs/agent-sandbox` (section 1.1) |
 | Sandbox | Runs the agent loop for one session; holds the runtime key and DPoP key in memory | Go binary in a distroless image, `runsc` RuntimeClass, no service account token, read-only root, seccomp default, non-root |
-| Session proxy | The sandbox's only network path; mTLS to crossings with its SPIFFE ID; tracks flags; enforces step, token and time limits | Go, one per node (DaemonSet), state per session in memory and PostgreSQL |
+| Session proxy | The sandbox's only network path; mTLS to crossings with its K22 certificate; tracks flags; refuses any call that does not carry a step token for an open step of the session's signed plan; enforces step, token and time limits | Go, one per node (DaemonSet), state per session in memory and PostgreSQL |
 | Trigger service | Schedules, event subscriptions, de-duplication | Go, part of the controller |
 
 ### 1.1 Sandbox lifecycle (ADR-0019)
@@ -52,11 +52,12 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 
 1. **Request:** from K01 (interactive), K07 (workflow step) or a trigger. Contains agent, purpose, input, mode.
 2. **Checks:** K14 not halted for agent, area or tool; K04 admitted (limits, rule of two profile); delegation valid (K02); K16 reservation for the session's expected cost.
-3. **Sandbox:** controller claims a sandbox (section 1.1); the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and, for triggers, obtains a task grant (≤ 1 h).
-4. **Loop:** the agent loop alternates model calls and tool calls until the agent answers, asks the person, or hits a limit. Every call goes through the proxy; tokens come from K02 token exchange with the runtime key (≤ 2 min).
-5. **Actions:** declared to K11 (H1); the session waits for decision and approval; in interactive mode the person approves in K01.
-6. **Seal:** before the answer is released, the controller writes its hash to K13 (`k06.session`, change `answered`, field `answer_hash`). If the write fails, the answer is withheld, the session ends with `failed` and the person sees an error, never an unsealed answer.
-7. **End:** answer delivered; run record to K12 (L1); K16 commit; runtime stopped in K02; sandbox deleted; `k06.session` evidence and `k06.session.ended`.
+3. **Sandbox:** controller claims a sandbox (section 1.1); the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and obtains the **task grant for the session's mandate** (≤ 1 h): `user_request` for interactive sessions, `standing_order` for trigger fires, `workflow_step` for K07 steps (K02 LLD part 2, 3). Without a grant the session does not start.
+4. **Plan:** the agent files its task plan with K02 (every step: crossing, kind, action or tool, target, scopes, data class, estimate). In interactive mode K01 shows the plan to the person when a step writes or leaves the person's own data. More work later needs a new plan under the same grant.
+5. **Loop:** the agent loop runs the plan's steps. For each step it obtains one single-use step token from K02 (30 s for reads, 180 s for model calls and writes at most) and calls through the proxy; the crossing consumes the token. A failed step may be retried once against its failure entry; a second failure ends the plan and the agent reports to the person (K02 LLD part 2, 5).
+6. **Actions:** declared to K11 (H1) with their plan step; the session waits for decision and approval; in interactive mode the person approves in K01.
+7. **Seal:** before the answer is released, the controller writes its hash to K13 (`k06.session`, change `answered`, field `answer_hash`). If the write fails, the answer is withheld, the session ends with `failed` and the person sees an error, never an unsealed answer.
+8. **End:** answer delivered; run record to K12 (L1); K16 commit; plan and task grant closed in K02; runtime stopped in K02; sandbox deleted; `k06.session` evidence and `k06.session.ended`.
 
 | State | Meaning |
 |---|---|
@@ -82,12 +83,12 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 
 | Mode | Started by | Delegation | Autonomy |
 |---|---|---|---|
-| `interactive` | The person in K01 | `interactive`, subject token = the person's current token | ≤ delegation, ≤ ceiling |
-| `trigger` | Schedule or event | `standing`, narrowed by a task grant per run | ≤ delegation, ≤ ceiling |
-| `workflow` | K07 step | `standing` of the workflow's person for that step, task grant per run | ≤ delegation, ≤ ceiling |
+| `interactive` | The person in K01 | `once` or `interactive`, subject token = the person's current token; mandate `user_request` | ≤ delegation, ≤ ceiling |
+| `trigger` | Schedule or event | `standing`; mandate = a fire of the person's signed **standing order**; scheduled runs reach Microsoft 365 only through the crossing's narrowed application permission and only the signer's own resources | ≤ delegation, ≤ ceiling |
+| `workflow` | K07 step | `standing` of the workflow's person; mandate `workflow_step` | ≤ delegation, ≤ ceiling |
 | `test` | K08 test run | Test principal of the K08 fixture area; the proxy routes K09 to the fixture space, K11 declarations to the K11 dry run (`/v1/rulebook/evaluate`) and tool results to the K08 simulator; nothing leaves the sandbox | as in the case |
 
-Only the person the agent acts for creates the delegation and the trigger, authenticated directly (K02 5.5). No other person confirms.
+Only the person the agent acts for creates the delegation and signs the standing order behind a trigger, authenticated directly with a fresh sign-in (K02 5.5, part 2, 6). No other person confirms. The platform stores no refresh token of the person.
 
 ---
 
@@ -134,11 +135,12 @@ An agent definition may contain an extraction step: a sub-session with its own s
 
 - Each scheduled time fires at most once. The fire record is unique on (trigger, scheduled time), and the session's idempotency key is derived from it.
 - Occurrences are computed only a short time ahead (default 10 min). A change to the trigger takes effect from the next occurrence that is not yet fired.
-- Checks run when the trigger is created and again at each fire: delegation, admission, K14 and K16. A failed check pauses or skips that fire with a reason; it never fires without the check.
+- Each fire starts up to `lead_time` (default 2 minutes) before the scheduled time, so that an 8:00 report can be ready at 8:00.
+- Checks run when the trigger is created and again at each fire: standing order (K02 part 2, 6.3), delegation, admission, K14 and K16. A failed check pauses or skips that fire with a reason; it never fires without the check.
 - An error in one trigger is recorded on that trigger and never stops the evaluation of other triggers.
 - Resume after a pause never replays missed times, unless `catch_up` is `latest_one`.
 
-A trigger names agent, purpose, input template, delegation, and expiry (≤ delegation expiry). It pauses when the delegation is revoked or past review, when the admission is not `admitted`, when K14 halts the agent, when K02 reports that the person must sign in again for On-Behalf-Of (`sign_in_required`, K02 LLD 5.6), or on a loop (5.2).
+A trigger names agent, purpose, input template, delegation, the signed standing order, the scopes its task needs, and expiry (≤ order expiry). It stops when K02 reports the order ended (`k02.standing-order.ended`), and pauses when the delegation is past review, when the admission is not `admitted`, when K14 halts the agent, or on a loop (5.2).
 
 ### 5.2 Loop protection
 
@@ -162,9 +164,9 @@ Rate limits and K16 budgets stop a loop only late. Each session therefore carrie
 
 | Entity | Fields |
 |---|---|
-| `session` | id, run, agent, version, area, purpose, mode, delegation, task grant, trigger, state, flags, steps, started, ended, end reason, reservation |
+| `session` | id, run, agent, version, area, purpose, mode, delegation, task grant, task plans, trigger, state, flags, steps, started, ended, end reason, reservation |
 | `step` | session, number, kind (`model`, `knowledge`, `memory`, `action`, `extraction`, `message`), target, result class, tokens, duration, flags after |
-| `trigger` | id, agent, person (pseudonym), kind, spec, purpose, input template, delegation, state (`active`, `paused`, `expired`), last fired |
+| `trigger` | id, agent, person (pseudonym), kind, spec, purpose, input template, delegation, standing order, scopes, state (`active`, `paused`, `expired`), last fired |
 
 Step content is not stored by K06; content lives in the run record (K12, pseudonymised) and the evidence chain.
 
@@ -176,7 +178,8 @@ Step content is not stored by K06; content lives in the run record (K12, pseudon
 |---|---|
 | `k06.forbidden.not_admitted` | Agent version not admitted for the area |
 | `k06.forbidden.rule_of_two` | Call would combine three properties or one the profile does not allow |
-| `k06.forbidden.delegation` | No valid delegation or task grant |
+| `k06.forbidden.delegation` | No valid delegation, standing order or task grant |
+| `k06.forbidden.plan` | Call outside the session's signed plan, or without a step token |
 | `k06.conflict.limit` | Parallel session limit reached |
 | `k06.halted` | K14 halt in scope |
 

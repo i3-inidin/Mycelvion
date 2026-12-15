@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (task plans, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -69,7 +69,7 @@ Every decision runs these steps in this order. The first failing step ends the d
 | 1 | Context | Token valid (signature, `aud=k03`, DPoP, revocation list), purpose in catalogue, area set, action known | deny (`invalid` for malformed requests) |
 | 2 | Halt | K14 state for installation, area, agent, action type, tool | halt (503) |
 | 3 | Principal | K02 facts: principal `active`, token `iat` ≥ `revoked_before` | deny |
-| 4 | Delegation | Only if `act` names an agent: agent `active`, responsible person active, reviews not overdue, delegation active and not past review, **delegation scope covers action and resource** (3.2), task grant if given, effective autonomy | deny |
+| 4 | Delegation | Only if `act` names an agent: agent `active`, responsible person active, reviews not overdue, delegation active and not past review, **delegation scope covers action and resource** (3.2), **task grant and signed plan step required** (the token's `stp` names an open step whose action and target equal the request), effective autonomy | deny |
 | 5 | Admission | Only for agents and models: K04 admits the agent deployment for this action type, tool or model | deny |
 | 6 | Policies | Cedar evaluation of baseline, default and area policy sets with principal = **person** and the agent in the context | deny if a `forbid` matches or no `permit` matches |
 | 7 | Evidence | K13 accepts `f.access` or `k03.decision.batch` | halt (503) |
@@ -161,7 +161,9 @@ Catalogue changes follow the same lifecycle as policy sets (second person, K13 e
 
 K09 calls `DecideBatch` (gRPC) with up to 1,000 hits for action `read`, each with its indexed attributes, immediately before releasing them to K05. K03 evaluates every item against the same policy version and facts snapshot and returns one boolean per item. K09 drops denied hits silently, without counts or placeholders (Mnemosarch pattern), and writes its own per-hit `f.retrieval.evidence` entries; K03 writes one `k03.decision.batch` entry with a hash over IDs and results, so the two can be matched.
 
-With **live retrieval** (On-Behalf-Of), the source has already checked the user's rights; K03 still checks area, purpose, data class and agent rules, because the source knows none of them.
+**Task plans (ADR-0020).** K02 asks K03 for every step of a plan before it is signed (batch decision with the plan's principal, agent, purpose, data class and targets); the decision references go into the plan. At call time the crossing asks again with the step token, so a policy change between signing and use still applies.
+
+With **interactive live retrieval** (On-Behalf-Of), the source has already checked the user's rights; for **scheduled runs** through the crossing's narrowed application permission it has not, and K03's source-rights rules (K09 mapping) decide alone. In both cases K03 checks area, purpose, data class and agent rules, because the source knows none of them.
 
 **Caching:** an `allow` for a read may be reused by the caller for the same principal, actor, purpose, resource and policy version for at most 10 seconds (`valid_until`). Typed actions (`execute`, `approve`) are never cached.
 
