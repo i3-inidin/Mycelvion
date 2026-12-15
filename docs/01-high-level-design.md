@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 15 Dec 2026, draft 0.5 |
-| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0021](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
+| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0022](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
 Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked with its source. **[Assumption]** marks additions that are not in the sources and must be confirmed in the low-level design.
@@ -319,7 +319,7 @@ At the personal level, an explicit instruction from the user applies immediately
 | K19 Token service | K02 (access token), K03, K14, K16, K18 (signing), K13; verifies the decision K11 signs, without calling K11 |
 | K04 Registry | K02, K03, K13 |
 | K05 Assistant | K01, K03, K09, K10, K13, K14 |
-| K06 Agent runtime | K02, K03, K04, K09, K10, K11, K13, K14, K16, K19 |
+| K06 Agent runtime | K02, K03, K04, K05, K09, K10, K11, K13, K14, K16, K19 |
 | K07 Workflows | K04, K06, K11, K13 |
 | K08 Agent builder | K04, K15 |
 | K09 Knowledge layer | K02, K03, K10 (embeddings), K13, K14, K18 |
@@ -412,7 +412,7 @@ Measured on a demo data set with a test set.
 
 ## 8. Decisions, reviews and open questions
 
-The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0021).
+The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0022).
 
 **Completed reviews** (analysis [A] of 14 Dec 2026, Keyportis and Sigillarch as addenda):
 

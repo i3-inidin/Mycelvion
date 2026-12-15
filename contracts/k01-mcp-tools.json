@@ -65,6 +65,31 @@
         "additionalProperties": false
       },
       "annotations": { "readOnlyHint": true, "openWorldHint": false }
+    },
+    {
+      "name": "request",
+      "title": "Ask a person's agent",
+      "description": "Sends a request to a named agent of a person (inbound request, ADR-0022). The agent answers only under its own person's delegation and disclosure rules; the request carries no rights of the caller. Returns the state and, once released, the answer.",
+      "inputSchema": {
+        "type": "object",
+        "required": ["agent", "request"],
+        "properties": {
+          "agent": { "type": "string", "maxLength": 128 },
+          "request": { "type": "string", "maxLength": 8000 },
+          "wait_seconds": { "type": "integer", "minimum": 0, "maximum": 30, "default": 10 }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": ["request", "state"],
+        "properties": {
+          "request": { "type": "string" },
+          "state": { "type": "string", "enum": ["received", "waiting_for_person", "running", "answered", "declined", "expired"] },
+          "answer": { "type": "string" }
+        }
+      },
+      "annotations": { "readOnlyHint": false, "openWorldHint": true }
     }
   ]
 }

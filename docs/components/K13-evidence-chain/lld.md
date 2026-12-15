@@ -94,7 +94,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `w.ingest`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, kind of derivative |
 | `h.declared`, `h.decided`, `h.token`, `h.executed`, `h.receipt` | K11, K19 | Stage 2; fields with the LLDs of K11 and K19 |
 | `t.plan` | K02 | Plan, grant, mandate kind, change (signed, refused, closed, failed, expired), plan hash, decisions per step |
-| `t.step` | K09, K10, K11, K20 | Plan, step, attempt, token `jti`, result (done, failed, unresolved, refused), reason, actual duration; the entry a retry cites |
+| `t.step` | K05, K09, K10, K11, K20 | Plan, step, attempt, token `jti`, result (done, failed, unresolved, refused), reason, actual duration; the entry a retry cites |
 | `k02.task-grant`, `k02.standing-order`, `k02.order-key`, `k02.user-assertion` | K02 | Mandate and grant; order signed, fired, refused or ended, with content hash; key enrolled or revoked; assertion released or refused for a plan step |
 | `l.recorded`, `l.feedback` | K12 | Run, tool version, outcome code, feedback (class only) |
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |

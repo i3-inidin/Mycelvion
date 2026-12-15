@@ -10,9 +10,12 @@ $defs:
   Pseudonym:
     $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
   Scope:
-    description: action:resource
+    description: >
+      <mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create
+      or send), change (alter what exists), delete, disclose (give information to someone other
+      than the person). Example read:calendar, disclose:calendar/free-busy.
     type: string
-    pattern: "^[a-z0-9_.-]+:[a-z0-9_.*/-]+$"
+    pattern: "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
   Autonomy:
     type: string
     enum: [assist, supervised, unattended]
@@ -59,6 +62,9 @@ $defs:
         description: >
           Mandatory when the actor is an agent: the step of a signed task plan this token is for
           (form <plan id>/<step number>). The token is single use for that step and its target (ADR-0020).
+          Also set by K05 when it derives a step token for its own call to K09 or K10 under an
+          assistant step: subject_token is then the step token K05 consumed, actor_token is K05's
+          intermediary token, and the result carries stp.drv (K02 LLD part 2, 4.1).
         $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
       retry_of:
         description: >

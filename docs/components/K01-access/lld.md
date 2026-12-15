@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (plans, standing orders, order keys, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (plans, standing orders, order keys, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -58,7 +58,7 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 ### 2.3 MCP
 
 - Endpoint `/mcp` with Streamable HTTP transport (MCP 2025-11-25).
-- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01-mcp` via code flow with PKCE (people's clients) or via token exchange (agents, K02 LLD 5.3). Dynamic client registration is off by default; clients are registered by an administrator.
+- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01-mcp` via code flow with PKCE. The MCP server serves people's own clients; tokens with an agent in the actor chain are refused, because agents use single-use step tokens addressed to the crossing itself (agents ask K05 through an assistant step, K02 LLD part 2, 4.1). Dynamic client registration is off by default; clients are registered by an administrator.
 - **Tools** ([`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json)):
 
 | Tool | Calls | Scope needed |
@@ -66,6 +66,7 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 | `ask` | K05 question in a new or given conversation | `read:knowledge` |
 | `search` | K09 retrieval, returns passages with citations | `read:knowledge` |
 | `cite` | K09 passage by ID | `read:knowledge` |
+| `request` | Inbound request to a person's agent (2.6) | none of the caller's; the receiving person's inbound order decides |
 
 - K01 exchanges the incoming token as an **intermediary** (K02 LLD 5.4): the outgoing token names K01's MCP server in the `act` chain, lives ≤ 5 min, and never exceeds the incoming scope.
 - Tool results carry passages as untrusted content; K01 adds no instructions to them.
@@ -80,14 +81,23 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 
 ---
 
+### 2.6 Inbound agent requests and disclosure (ADR-0022)
+
+- **Inbound:** people, registered external clients and platform agents ask a person's agent through MCP `request`, A2A or `POST /api/v1/agents/{agent}/requests`. K01 records `t.request`, asks K02 for the person's inbound order and hands a covered request to K06 (mandate `agent_request`); otherwise it puts it into the person's inbox (3). The caller's token gives the request no rights; platform agents send it with a `disclose` step token (target `k01:agent/<agent>`), because the request text leaves their person.
+- **Disclosure crossing:** answers to inbound requests leave only through K01 with a `disclose` step token of the receiving agent's plan. K01 consumes it once, compares the answer's data classes and sources with the step's `disclose` scopes, releases the covered part to the requester only, and writes `t.step` and `t.request` (`answered`, what was disclosed).
+- External agents are requesters only; they never receive step tokens or act inside the platform.
+
+---
+
 ## 3. Self-service views
 
 | View | Function | Backend |
 |---|---|---|
 | Delegations | Create, review, revoke own delegations to agents (only for oneself, K02 LLD 5.5); each change asks for a fresh sign-in at the IDM (at most 5 minutes); shows the IDM's capability class | K02 |
 | Task plans | Shows the agent's plan in interactive sessions before a step that writes or leaves the person's own data, the state of each step, and what failed after a second failure | K02, K06 |
-| Standing orders | Create, sign, list and revoke own standing orders: content in plain words, own resources only, schedule, expiry (at most 90 days), delivery; signing with the passkey after a fresh sign-in (K02 LLD part 2, 6) | K02, K06 |
+| Standing orders | Create, sign, list and revoke own standing orders: content in plain words, own resources only, schedule or inbound rule (requesters, disclosure scopes, daily limit), expiry (at most 90 days), delivery; signing with the passkey after a fresh sign-in (K02 LLD part 2, 6) | K02, K06 |
 | Order key | Enrol and revoke the person's order key: WebAuthn registration of a passkey on the device; the K18 half is created by K02 | K02 |
+| Inbound requests | Inbox of requests to the person's agents that no inbound order covers (accept or decline); log of every answered request with what was disclosed to whom | K01, K02, K06 |
 | My agents | Agents the person owns or is responsible for; reviews | K02 |
 | My budget | Own consumption against budgets | K16 |
 | My data | Request access or erasure; see personal memory | K17, K12 |

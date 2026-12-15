@@ -1,15 +1,18 @@
 openapi: "3.1.0"
 info:
   title: K05 assistant
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Conversations, questions and answers with verified citations and status, and feedback\
-    \ (K05 LLD). Called by K01 for people (web, Teams) and agents (MCP, REST).\n"
+    \ (K05 LLD). Called by K01 for people (web, Teams, MCP, REST) and by agents (K06, K07) directly\
+    \ with a step token of an assistant step (crossing k05, kind ask; ADR-0020).\n"
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k05.assistant.v1
   x-mycelvion-consumers:
   - k01
+  - k06
+  - k07
 servers:
 - url: "https://k05-assistant.{namespace}.svc"
   variables:
@@ -151,6 +154,55 @@ paths:
           $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StepMismatch"
+        "503":
+          $ref: "#/components/responses/Halted"
+  /v1/questions:
+    post:
+      tags:
+      - Conversations
+      operationId: askNew
+      summary: "Ask in a new conversation; the form agents use for an ask step with target k05:conversation/new"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - question
+              properties:
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 8000
+                language:
+                  type: string
+                spaces:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        "201":
+          description: "Answer or abstention; the Location header names the new conversation"
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/StepMismatch"
         "503":
           $ref: "#/components/responses/Halted"
   "/v1/answers/{answer}/feedback":
@@ -258,6 +310,12 @@ components:
             $ref: "common.yaml#/$defs/Problem"
     Conflict:
       description: Conflict with the current state or idempotency key
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    StepMismatch:
+      description: "Step token already consumed, or the request does not match the plan step (target, conversation)"
       content:
         application/problem+json:
           schema:

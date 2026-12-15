@@ -1,11 +1,12 @@
 openapi: "3.1.0"
 info:
   title: K01 public API
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Public REST API of Mycelvion (K01 LLD 2.4). Same functions as the web app; every call\
     \ is translated into the internal calls of K05, K09, K02, K16 and K17 with a token exchanged per audience.\
     \ Purpose and run are set by K01 if the client does not send them. Schemas are those of the internal\
-    \ contracts.\n"
+    \ contracts. Inbound agent requests (ADR-0022) are the way another agent, inside or outside the\
+    \ platform, asks a person's agent; they carry no rights of the requester.\n"
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -23,7 +24,73 @@ tags:
 - name: Assistant
 - name: Knowledge
 - name: Self-service
+- name: Agent requests
 paths:
+  "/api/v1/agents/{agent}/requests":
+    post:
+      tags:
+      - Agent requests
+      operationId: requestAgent
+      summary: Ask a person's agent (inbound request, ADR-0022)
+      description: "Accepted from people, from registered external clients (token audience k01-api) and\
+        \ from platform agents with a disclose step token (audience k01, target k01:agent/<agent>).\
+        \ The request runs under the receiving person's inbound standing order, or waits in that person's\
+        \ inbox. The requester learns only the state and, when released, the answer."
+      parameters:
+      - name: agent
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - request
+              properties:
+                request:
+                  type: string
+                  minLength: 1
+                  maxLength: 8000
+                reply_by:
+                  $ref: "common.yaml#/$defs/Timestamp"
+      responses:
+        "202":
+          description: Request received
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/api/v1/agent-requests/{request}":
+    get:
+      tags:
+      - Agent requests
+      operationId: getAgentRequest
+      summary: State of an own inbound request and, when released, the answer
+      parameters:
+      - name: request
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentRequest"
+        "404":
+          $ref: "#/components/responses/Invalid"
   /api/v1/conversations:
     post:
       tags:
@@ -269,4 +336,26 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
-  schemas: {}
+  schemas:
+    AgentRequest:
+      type: object
+      required:
+      - id
+      - state
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        state:
+          type: string
+          enum:
+          - received
+          - waiting_for_person
+          - running
+          - answered
+          - declined
+          - expired
+        answer:
+          type: string
+          description: "Only the part released by the receiving agent's disclose step"
+        answered:
+          $ref: "common.yaml#/$defs/Timestamp"

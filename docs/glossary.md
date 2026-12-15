@@ -6,9 +6,11 @@ Terms used across the Mycelvion documents. The German term is given because the 
 |---|---|---|
 | Access (K01) | Zugang | The one door through which people and agents enter the platform |
 | Access decision (K03) | Zugriffsentscheidung | The single place that decides authorisation |
+| Access mode | Zugriffsart | What a delegated scope allows to do with a resource: `read`, `write`, `change`, `delete` or `disclose`; independent of each other (ADR-0022) |
 | Access token | Zugangstoken | Token issued by K02 that says who acts for whom at which service; for agents single use per plan step (step token); never authorises an action on its own |
 | Action token | Aktions-Token | Token issued by K19 for exactly one action, after authorisation, rulebook and approval |
 | Approval | Freigabe | What an agent holds: permission to obtain a right for a mandate, never the right itself; only crossings hold credentials (I-22) |
+| Agent directory | Agenten-Adressbuch | K04 list of agents that may be asked, for whom they act and what they answer (ADR-0022) |
 | Area | Bereich | A strictly separated partition within one installation (formerly "tenant") |
 | Audit package | Prüfpaket | Signed export of evidence entries with proofs, for auditors and authorities |
 | Authoritative / reviewed / proven / proposal | maßgeblich / geprüft / bewährt / Vorschlag | The four statuses of a knowledge or memory entry |
@@ -22,17 +24,19 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Execution receipt | Ausführungsbeleg | Signed receipt from the action gateway, bound to token, target and content hash |
 | Experience store | Erfahrungsspeicher | Pseudonymised store of the learning loop (K12) |
 | Guardian (K20) | Guardian | Last barrier in front of a target system; can only block |
+| Inbound request | Eingehende Anfrage | A request from another agent or client to a person's agent; it carries no rights and runs under the receiving person's delegation and inbound order (ADR-0022) |
 | Installation | Installation | One customer's platform: one package at one deployment site, with its own keys; exactly one customer per installation (I-15) |
 | Key ring | Schlüsselring | Group of keys destroyed together, e.g. per user |
 | Key service | Schlüsseldienst | The K18 interface for signing, wrapping and destroying keys |
 | Kill switch (K14) | Notausschalter | Halts agents, tools, tokens or the whole installation |
-| Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire or a workflow step (ADR-0020) |
+| Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire, an inbound request covered by an inbound order, or a workflow step (ADR-0020, ADR-0022) |
+| Organisation-wide right | Unternehmensrecht | Right every person has, such as reading the address book or free/busy times; a default K03 rule, used by an agent only when the delegation names it (ADR-0022) |
 | Principal | Auftraggeber | The person on whose behalf something happens |
 | Purpose | Zweck | The declared purpose of a call, checked by K03 |
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |
 | Run | Lauf | One question, action or background job, identified by a run ID |
 | Sequence number | Laufnummer | Position of an entry in the evidence log |
-| Standing order | Dauerauftrag | Recurring task the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020) |
+| Standing order | Dauerauftrag | Recurring task, or rule for answering inbound requests, that the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020, ADR-0022) |
 | Step token | Schritt-Token | Single-use access token for one step of a task plan and one target; lifetime from the estimate, capped at 30 s for reads and 180 s for model calls and writes |
 | Task plan | Arbeitsplan | List of all steps of a mandate (crossing, target, scope, estimated duration), checked by K02 and signed by K18; closed when the task ends |

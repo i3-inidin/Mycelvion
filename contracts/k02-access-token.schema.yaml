@@ -5,7 +5,7 @@ description: >
   Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ML-DSA-65 per RFC 9964 via
   K18 key k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match.
   Tokens an agent uses are step tokens: single use for one step of a signed task plan and its
-  target, consumed by the receiving crossing (ADR-0020). Version 0.3.0. Licence AGPL-3.0-only.
+  target, consumed by the receiving crossing (ADR-0020). Version 0.3.2. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.access-token.v1
 x-mycelvion-consumers: [all]
 type: object
@@ -35,6 +35,8 @@ properties:
     description: >
       Step binding; mandatory when an agent is in the actor chain. The receiving crossing
       consumes the jti once and checks that the request matches the step's action and target.
+      For an assistant step (crossing k05) K05 obtains derived step tokens for its own calls to
+      K09 and K10; they carry the same pln, n and att plus drv, and K05 as the outer actor.
     type: object
     required: [pln, n, att]
     properties:
@@ -54,6 +56,13 @@ properties:
         description: The step's target
         type: string
         maxLength: 256
+      drv:
+        description: >
+          Number of a derived step token for an assistant step (1 to 16); absent on the agent's own
+          step token. Each derived token is single use; the receiving crossing writes no t.step for it.
+        type: integer
+        minimum: 1
+        maximum: 16
     additionalProperties: false
   aut:
     description: Effective autonomy, min(delegation, agent ceiling).

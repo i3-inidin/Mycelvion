@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (trust model of [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (trust model of [ADR-0020](../../decisions/ADR-0020.md); assistant steps; access modes of [ADR-0022](../../decisions/ADR-0022.md)) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
@@ -102,7 +102,7 @@ erDiagram
 | `agent_definition` | pseudonym, name, owner (person), responsible (person), area, autonomy_ceiling `assist / supervised / unattended`, max_runtime, allowed_scopes[], admission_ref (K04), qualification_review_due, oversight_review_due, state `draft / active / suspended / retired`, `revoked_before` | Owner and responsible person are mandatory and may be the same person |
 | `deployment` | id, agent, version_ref (image digest), environment, admission_ref, state | One definition, several deployments (e.g. test and production) |
 | `runtime` | id, deployment, public_jwk_thumbprint, started, expires, state `running / stopped / killed` | Ephemeral key per runtime; at most `max_runtime` |
-| `delegation` | id, delegator (person), agent, scopes[] (`action:resource`), reason (code + short text), task_ref, mode `once / interactive / standing`, autonomy `assist / supervised / unattended` ≤ ceiling, valid_from, expires, review_due, sign_in_hash, sign_in_time, acr, revoked_at, revoked_reason | Standing delegations at most 90 days, review every 30 days (configurable lower; class B IDMs at most 7 days, 6.3). `once` closes with its single task grant. `sign_in_hash` is the hash of the fresh IDM sign-in that created, widened or last confirmed it |
+| `delegation` | id, delegator (person), agent, scopes[] (`<mode>:<resource>`, modes `read / write / change / delete / disclose`, ADR-0022), reason (code + short text), task_ref, mode `once / interactive / standing`, autonomy `assist / supervised / unattended` ≤ ceiling, valid_from, expires, review_due, sign_in_hash, sign_in_time, acr, revoked_at, revoked_reason | Standing delegations at most 90 days, review every 30 days (configurable lower; class B IDMs at most 7 days, 6.3). `once` closes with its single task grant. `sign_in_hash` is the hash of the fresh IDM sign-in that created, widened or last confirmed it |
 | `task_grant` | id, delegation, mandate (kind + reference, unique), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired` | The right for exactly one mandate ([part 2](lld-task-plans.md)); closed with its session or workflow step |
 | `task_plan`, `plan_step`, `step_token_used`, `standing_order`, `order_key` | see [part 2](lld-task-plans.md), section 2 | ADR-0020 |
 | `oversight_review` | id, agent, reviewer, kind `qualification / oversight`, result, time, evidence_ref | EU AI Act Art. 14 and 26 support |
@@ -160,7 +160,7 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 | Token holder | Lifetime | Refresh |
 |---|---|---|
 | Person via K01 (internal) | 5 min | K01 exchanges again with its session; session up to 8 h, idle 30 min (configurable) |
-| Agent runtime (step token) | The step's estimate, at most 30 s for reads and 180 s for model calls and writes; never beyond the plan's deadline, the task grant or the delegation; **single use** | None; the next step needs its own token |
+| Agent runtime (step token) | The step's estimate, at most 30 s for reads and 180 s for model calls, writes and assistant steps; never beyond the plan's deadline, the task grant or the delegation; **single use** | None; the next step needs its own token |
 | Intermediary (MCP, tool) | ≤ 5 min and ≤ remaining lifetime of the input token | None |
 | Service (component) for background jobs | 5 min | Via client credentials with mTLS (RFC 8705) |
 
@@ -237,7 +237,7 @@ For `interactive` and `once` delegations the `subject_token` is the person's cur
 
 ### 5.4 Narrowing and intermediaries (MCP, tools)
 
-A holder that is not an agent exchanges its token for one with another audience or narrower scope (an agent's step token is never exchanged; it is consumed): `subject_token` = own token, `audience` = target, `scope` ⊆ current. If the requester is an intermediary (e.g. an MCP server in front of tools), it adds its own `actor_token`; K02 makes the intermediary the outer `act`, moves the previous actor into the nested `act`, and refuses a third level. The lifetime is the minimum of 5 min and the input's remaining lifetime. The `del` claim is carried unchanged; a new delegation is never created by exchange (I-06).
+A holder that is not an agent exchanges its token for one with another audience or narrower scope (an agent's step token is never exchanged; it is consumed. The one exception is K05 deriving tokens under an assistant step it has consumed, [part 2](lld-task-plans.md), 4.1): `subject_token` = own token, `audience` = target, `scope` ⊆ current. If the requester is an intermediary (e.g. an MCP server in front of tools), it adds its own `actor_token`; K02 makes the intermediary the outer `act`, moves the previous actor into the nested `act`, and refuses a third level. The lifetime is the minimum of 5 min and the input's remaining lifetime. The `del` claim is carried unchanged; a new delegation is never created by exchange (I-06).
 
 ### 5.5 Delegation lifecycle
 

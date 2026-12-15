@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (mandates, task plans, standing orders, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.4 (mandates, task plans, standing orders, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -52,9 +52,9 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 
 1. **Request:** from K01 (interactive), K07 (workflow step) or a trigger. Contains agent, purpose, input, mode.
 2. **Checks:** K14 not halted for agent, area or tool; K04 admitted (limits, rule of two profile); delegation valid (K02); K16 reservation for the session's expected cost.
-3. **Sandbox:** controller claims a sandbox (section 1.1); the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and obtains the **task grant for the session's mandate** (≤ 1 h): `user_request` for interactive sessions, `standing_order` for trigger fires, `workflow_step` for K07 steps (K02 LLD part 2, 3). Without a grant the session does not start.
-4. **Plan:** the agent files its task plan with K02 (every step: crossing, kind, action or tool, target, scopes, data class, estimate). In interactive mode K01 shows the plan to the person when a step writes or leaves the person's own data. More work later needs a new plan under the same grant.
-5. **Loop:** the agent loop runs the plan's steps. For each step it obtains one single-use step token from K02 (30 s for reads, 180 s for model calls and writes at most) and calls through the proxy; the crossing consumes the token. A failed step may be retried once against its failure entry; a second failure ends the plan and the agent reports to the person (K02 LLD part 2, 5).
+3. **Sandbox:** controller claims a sandbox (section 1.1); the sandbox generates its runtime key and DPoP key; the controller registers the runtime with K02 (`POST /v1/runtimes`, public JWK) and obtains the **task grant for the session's mandate** (≤ 1 h): `user_request` for interactive sessions, `standing_order` for trigger fires, `agent_request` for inbound requests from K01 (ADR-0022), `workflow_step` for K07 steps (K02 LLD part 2, 3). Without a grant the session does not start.
+4. **Plan:** the agent files its task plan with K02 (every step: crossing, kind, action or tool, target, scopes, data class, estimate). A question to the assistant is an `ask` step with crossing `k05` (K02 LLD part 2, 4.1); a request to another agent, and the answer to an inbound request, are `disclose` steps with crossing `k01` (4.2). In interactive mode K01 shows the plan to the person when a step writes or leaves the person's own data. More work later needs a new plan under the same grant.
+5. **Loop:** the agent loop runs the plan's steps. For each step it obtains one single-use step token from K02 (30 s for reads, 180 s for model calls, writes and `ask` at most) and calls through the proxy; the crossing consumes the token. A failed step may be retried once against its failure entry; a second failure ends the plan and the agent reports to the person (K02 LLD part 2, 5).
 6. **Actions:** declared to K11 (H1) with their plan step; the session waits for decision and approval; in interactive mode the person approves in K01.
 7. **Seal:** before the answer is released, the controller writes its hash to K13 (`k06.session`, change `answered`, field `answer_hash`). If the write fails, the answer is withheld, the session ends with `failed` and the person sees an error, never an unsealed answer.
 8. **End:** answer delivered; run record to K12 (L1); K16 commit; plan and task grant closed in K02; runtime stopped in K02; sandbox deleted; `k06.session` evidence and `k06.session.ended`.
@@ -196,6 +196,6 @@ Controller with 2 instances (leader election for triggers), proxy as DaemonSet, 
 | No. | Point | Proposal |
 |---|---|---|
 | L06-1 | Code execution as a tool (e.g. data analysis) | Stage 3, in its own sandbox class without network, keys or tokens; gVisor by default, Kata or a microVM where a site requires hardware isolation; counted as its own flag source |
-| L06-2 | Agent-to-agent calls (A2A) | Stage 3; an agent may call another only as a tool, with its own session and the same person's delegation |
+| L06-2 | Agent-to-agent calls (A2A) | Stage 3; follows the inbound path of ADR-0022: the caller sends a request (`disclose` step), the receiver runs its own session under its own person's delegation and inbound order; no rights pass between them |
 | L06-3 | Sessions waiting for a person hold a sandbox for up to 24 h | Stage 3: checkpoint the gVisor sandbox to encrypted storage (K18 key) and restore it on answer, as shown by Agent Substrate (CNCF Sandbox); until then the waiting limit applies |
 | L06-4 | Flags are per session, so one untrusted passage marks everything after it | Stage 3: evaluate provenance per value, as in CaMeL; structured extraction (4.1) is the stage 2 form of this |

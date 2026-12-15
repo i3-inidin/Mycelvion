@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (agent directory, contacts limit, [ADR-0022](../../decisions/ADR-0022.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml); Cedar actions `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence type `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -41,7 +41,7 @@ flowchart LR
 | `entry` | id, kind (`agent`, `tool`, `skill`, `knowledge_space`, `model`, `app`, `workflow`), name, area (or `installation` for models), owner (person), responsible (person), purpose (catalogue id), risk class (`minimal`, `limited`, `high`), cost reference (K16), state (`active`, `retired`) |
 | `version` | entry, semver, manifest (per kind, JSON), manifest hash, change note, created, created by, origin (`human`, `generated`, `marketplace`) |
 | `admission` | id, version, area, state (`proposed`, `admitted`, `suspended`, `revalidation`, `expired`, `revoked`), limits, valid until, reviewer, decided, reason |
-| `limits` | action types[], tools[], models[], data classes[], autonomy ceiling, max runtime, rule of two profile (which of untrusted input, sensitive data, external effect the agent may combine; at most two, I-07) |
+| `limits` | action types[], tools[], models[], data classes[], autonomy ceiling, max runtime, contacts[] (agents or agent kinds it may send requests to), rule of two profile (which of untrusted input, sensitive data, external effect the agent may combine; at most two, I-07) |
 | `skill_meta` | version, scope (`personal`, `team`, `area`), expires, sources[], helpful, harmful |
 
 Admission only restricts: K03 intersects `limits` with the person's rights and the delegation (I-16).
@@ -81,6 +81,15 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 ### 3.2 Revalidation (stage 2)
 
 K21 consequence `revalidate` → admission state `revalidation`: no new runtimes (K02), next step of running sessions refused (K03 step 5). K08 runs the suite plus the incident cases and reports; the responsible person confirms; the admission returns to `admitted`. Every change is evidenced.
+
+### 3.3 Agent directory (stage 2, ADR-0022)
+
+The internal address book of agents: which agents exist, for whom they act, what they answer, and which of them the caller may ask.
+
+- **Entries** are listed agent deployments: the admitted agent (K04 entry and version), the person it acts for (K02 deployment), a handle, purpose, a short description and `accepts` (kinds of request it answers, e.g. scheduling). A personal agent is listed only when its person turns listing on in K01; area agents (e.g. an HR assistant) are listed by their responsible person.
+- **Who may ask whom** is the intersection of three things: the caller's admission limit `contacts` (set by the reviewer), the K03 decision `agent.request` for the caller's person (default: listed, active agents of the installation; area rules may narrow it), and the receiver's inbound order or its person (K02 LLD part 2, 6.5).
+- `GET /v1/directory` returns only entries the caller may ask, filtered by those rules. Being listed is no promise to answer.
+- The directory is rebuilt from K04 admissions and K02 deployment events; a suspended agent or a revoked admission disappears within 10 s.
 
 ---
 

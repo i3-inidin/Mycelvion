@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K04 registry
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Entries, versions, admissions, the admission check and skills (K04 LLD). Admission only\
     \ restricts (I-16); the owner never admits their own entry (K03 baseline). Stage 1 accepts only the\
     \ kinds agent and model.\n"
@@ -33,6 +33,7 @@ tags:
 - name: Admissions
 - name: Check
 - name: Skills
+- name: Directory
 paths:
   /v1/entries:
     get:
@@ -310,6 +311,40 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+  /v1/directory:
+    get:
+      tags:
+      - Directory
+      operationId: listDirectory
+      summary: "Agents the caller may send inbound requests to (ADR-0022)"
+      description: "Filtered for the caller: listed and active deployments, the K03 decision agent.request\
+        \ for the caller's person, and, for an agent caller, its admission limit contacts. Being listed is\
+        \ not a promise to answer; the receiver's inbound order or its person decides."
+      parameters:
+      - $ref: "#/components/parameters/Run"
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 128
+      - name: accepts
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        "200":
+          description: Directory entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry"
+        "503":
+          $ref: "#/components/responses/Halted"
   /v1/check:
     get:
       tags:
