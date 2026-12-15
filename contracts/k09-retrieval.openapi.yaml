@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: retrieval"
-  version: 0.5.0
+  version: 0.6.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -228,8 +228,9 @@ paths:
       operationId: lookupContact
       summary: Delivery handle for the contact on file of a customer reference (ADR-0027, K09 LLD 3.6); K01 only
       description: >
-        Reads the CRM or ERP source of the "public front" area live. Returns a handle that K01
-        redeems once to send a one-time code (redeemContact, ADR-0030), and a masked address;
+        Reads the CRM or ERP source of the "public front" area live, only while
+        front.contact-verification or front.verify-magic-link is on. Returns a handle that K01
+        redeems once to send a one-time code or a magic link (redeemContact, ADR-0030), and a masked address;
         never the address itself. Not indexed;
         the address is not written to the evidence.
       parameters:
@@ -277,9 +278,16 @@ paths:
           application/json:
             schema:
               type: object
-              required: [reference]
+              description: >
+                Exactly one of reference (agent keys, enrolment, revocation) or credential_id (passkey
+                sign-in with a discoverable credential, G-50). A lookup by credential_id also returns
+                the reference the credential is bound to.
               properties:
                 reference: { type: string, maxLength: 64 }
+                credential_id: { type: string, maxLength: 1024, description: "passkey credential id, base64url" }
+              oneOf:
+                - required: [reference]
+                - required: [credential_id]
               additionalProperties: false
       responses:
         "200":
@@ -290,6 +298,7 @@ paths:
                 type: object
                 required: [credentials]
                 properties:
+                  reference: { type: string, maxLength: 64, description: "Only for a lookup by credential_id: the reference the credential is bound to" }
                   domain: { type: string, description: "Customer domain for domain-bound agent keys, if kept" }
                   credentials:
                     type: array
@@ -310,8 +319,8 @@ paths:
       operationId: redeemContact
       summary: Address behind a contact handle, once, for sending one one-time code (ADR-0030); k01-front only
       description: >
-        Accepted only from the k01-front K22 certificate, only while front.contact-verification is
-        on, once per handle and within its 10 minutes. K01 holds the address in memory for one code
+        Accepted only from the k01-front K22 certificate, only while front.contact-verification or
+        front.verify-magic-link is on, once per handle and within its 10 minutes. K01 holds the address in memory for one code
         message through a K20 translator and never logs, stores or shows it. Not evidenced with the
         address; K09 records only that the handle was redeemed.
       parameters:
