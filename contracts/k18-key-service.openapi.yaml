@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K18 key service"
-  version: 0.3.0
+  version: 0.4.0
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.
     All operations except JWKS require mTLS with the caller's K22 certificate, Mycelvion-Purpose

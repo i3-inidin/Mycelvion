@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (writers by K22 certificate, task plan types, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -109,7 +109,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 - K13 generates one data key per entry and person, encrypts the personal part with AES-256-GCM (additional data: type, sequence number of the predecessor, field name) and stores the wrapped data key next to the ciphertext.
 - **Data subject access** (GDPR Art. 15): only via K17. K13 searches the index by pseudonym, unwraps and hands the parts to K17.
 - **Erasure** (Art. 17): K17 has the person's rings destroyed via K18. The index removes the pseudonym. The entries remain, the personal parts are unreadable, and all proofs stay valid.
-- **Retention:** one period per event type (default: 3 years from the end of the year, configurable per installation). When it ends, K13 has K18 destroy the year rings of all persons for that year. Non-personal fields stay permanently.
+- **Retention:** one period per event type (default: 3 years from the end of the year, configurable per installation). When it ends, K13 has K18 destroy the year rings of all persons for that year, except rings of persons under an active K17 legal hold (K17 LLD 3.1), which are retried when the hold is released. Non-personal fields stay permanently.
 - Because personal parts are also only encrypted in backups, erasure applies to backups from the `backup_free_from` time of the destruction certificate (K18 LLD, 4.8).
 
 ---

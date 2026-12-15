@@ -111,7 +111,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k14.events.v1` | K14 | K02, K15, K17, K19, K21 | AsyncAPI | draft, [file](../contracts/k14-events.asyncapi.yaml) |
 | `k15.quality.v1` | K15 | K01, K17, K21 | OpenAPI | draft, [file](../contracts/k15-quality.openapi.yaml); telemetry via OTLP |
 | `k15.events.v1` | K15 | K14, K17, K21 | AsyncAPI | draft, [file](../contracts/k15-events.asyncapi.yaml) |
-| `k17.privacy.v1` | K17 | K01 and all holders of personal data | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
+| `k17.privacy.v1` | K17 | K01, all holders of personal data, K13 and K18 (legal hold check) | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
 | `k17.events.v1` | K17 | all holders of personal data | AsyncAPI | draft, [file](../contracts/k17-events.asyncapi.yaml) |
 | `k05.assistant.v1` | K05 | K01, K06, K07 (agents, assistant steps) | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
 | `k05.events.v1` | K05 | K12, K15 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |

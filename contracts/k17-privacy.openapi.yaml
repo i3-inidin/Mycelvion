@@ -1,9 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K17 co-determination and data protection
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Data subject requests with confirmations from every holder and proof packages, AI fact\
-    \ sheet, records of processing and pilot mode (K17 LLD).\n"
+    \ sheet, records of processing, pilot mode and legal holds (K17 LLD).\n"
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -28,6 +28,7 @@ tags:
 - name: Requests
 - name: Transparency
 - name: Pilot
+- name: Legal holds
 paths:
   /v1/requests:
     get:
@@ -241,6 +242,99 @@ paths:
           description: Changed (evidenced)
         "403":
           $ref: "#/components/responses/Forbidden"
+  /v1/legal-holds:
+    post:
+      tags:
+      - Legal holds
+      operationId: proposeLegalHold
+      summary: "Propose a legal hold for persons or a case (K17 LLD 3.1); takes effect on confirmation by a second person"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LegalHoldNew"
+      responses:
+        "201":
+          description: Proposed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalHold"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    get:
+      tags:
+      - Legal holds
+      operationId: checkLegalHolds
+      summary: "Active holds covering a person; called by K18 before a destruction and by K13 before retention ends"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - name: pseudonym
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Active holds (empty list when none); only id, scope and since, never the case text
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LegalHoldRef"
+  "/v1/legal-holds/{hold}/decisions":
+    post:
+      tags:
+      - Legal holds
+      operationId: decideLegalHold
+      summary: "Confirm a proposed hold, or release an active one; always a second person, never the proposer"
+      parameters:
+      - name: hold
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - decision
+              - justification
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - confirm
+                  - reject
+                  - propose_release
+                  - confirm_release
+                justification:
+                  type: string
+                  minLength: 3
+                  maxLength: 2000
+      responses:
+        "200":
+          description: Decided
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalHold"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
   securitySchemes:
     accessToken:
@@ -389,3 +483,83 @@ components:
           $ref: "common.yaml#/$defs/Timestamp"
         end:
           $ref: "common.yaml#/$defs/Timestamp"
+    LegalHoldNew:
+      type: object
+      required:
+      - case_reference
+      - persons
+      - holders
+      properties:
+        case_reference:
+          type: string
+          maxLength: 200
+          description: "The controller's case or matter reference; kept in K17 only, never in K13 plain text"
+        persons:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            description: Pseudonym (K02)
+        holders:
+          type: array
+          minItems: 1
+          description: Holders whose data the hold keeps (K17 LLD 2)
+          items:
+            type: string
+            enum:
+            - k02
+            - k05
+            - k06
+            - k07
+            - k09
+            - k11
+            - k12
+            - k13
+            - k16
+            - k21
+        from:
+          $ref: "common.yaml#/$defs/Timestamp"
+        review_due:
+          $ref: "common.yaml#/$defs/Timestamp"
+    LegalHoldRef:
+      type: object
+      required:
+      - id
+      - holders
+      - since
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        holders:
+          type: array
+          items:
+            type: string
+        since:
+          $ref: "common.yaml#/$defs/Timestamp"
+    LegalHold:
+      allOf:
+      - $ref: "#/components/schemas/LegalHoldNew"
+      - type: object
+        required:
+        - id
+        - state
+        - proposed_by
+        properties:
+          id:
+            $ref: "common.yaml#/$defs/Id"
+          state:
+            type: string
+            enum:
+            - proposed
+            - active
+            - release_proposed
+            - released
+            - rejected
+          proposed_by:
+            type: string
+          confirmed_by:
+            type: string
+          released_by:
+            type: array
+            items:
+              type: string

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (readiness check 5.5 and installation guide) |
+| **Version** | 15 Dec 2026, draft 0.4 (readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
 
@@ -170,7 +170,7 @@ For development and tests there is a `store-test` adapter with keys in memory. T
 
 ### 4.5 Keys per user (I-13)
 
-- Every user with a personal store gets a ring `k12.user/<pseudonym>`. K02 creates the pseudonym; the facade knows no names.
+- Every user with a personal store gets a ring `k12.user/<pseudonym>`. K02 creates the pseudonym; the facade knows no names. **K12 creates the ring** (`POST /v1/keys`, purpose `k12.user`) on the person's first write to the personal store, with the person's token (`sub` = that person); a second create for the same person returns the existing ring (`409` with its reference), so concurrent first writes are safe.
 - Unwrapping a data key from this ring is allowed only if **(a)** the calling component is K12 (or an agent via K06 on behalf of the user) **and (b)** the access token names exactly this user as `sub`. An administrator role never replaces this.
 - An agent acting for the user carries the user's `sub` and itself as `act`; that satisfies (b) if the delegation covers the personal store (checked by K03 before the call; the facade checks only `sub`).
 - **Residual risk:** whoever administers the key store itself could use it without the facade. Countermeasures: store access separated from platform operations; store access logs are taken into the journal where the store supports it; HSM on request. The residual risk is stated in the customer documentation.
@@ -198,6 +198,7 @@ sequenceDiagram
   participant K13 as K13
   A->>F: destroy(ring or key, reason, request)
   F->>F: Check rule (only K17, K12 for own rings, K13 for k13.person)
+  F->>F: Personal ring: no active K17 legal hold (K17 LLD 3.1)
   F->>F: Entry in destruction list (state "requested")
   F->>S: destroy (per version, for rings all keys)
   S-->>F: Confirmation, possibly signed certificate (Sigillarch)
@@ -207,6 +208,7 @@ sequenceDiagram
   F-->>A: Destruction certificate
 ```
 
+- **Legal hold:** before destroying a personal ring (`k12.user/<p>`, `k13.person/<p>/<year>`) for `data_subject_erasure` or `retention_end`, the facade asks K17 for active holds on the person (`GET /v1/legal-holds?pseudonym=`). An active hold refuses the destruction (`409`, reason `legal_hold`); if K17 cannot be reached, the facade refuses too. Destructions for `compromise` or `replacement` are never held.
 - **Grade N1:** the store delivers its own signed certificate (Sigillarch). It is included unchanged.
 - **Grade N2:** the store only confirms (OpenBao, PKCS#11). The facade attests the destruction with its own signature.
 - **Key Vault:** the key is deleted and, if purge protection allows it, purged immediately. Otherwise `backup_free_from` names the end of the retention period. Until then the key is locked in the facade. Whether this is equivalent for the customer is clarified with the first customer at site A (L18-2).
