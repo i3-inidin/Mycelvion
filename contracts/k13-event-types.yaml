@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.25.0
+version: 0.26.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -481,13 +481,14 @@ types:
       change: { type: code, values: [proposed, approved, shadow, active, rollback, rejected] }
       document_hash: { type: hash }
   h.guardian:
-    version: 2
+    version: 3
     writers: [k20]
     fields:
       guardian: { type: short_text }
       protocol: { type: code, values: [graph, smtp, rest, ext_authz] }
+      source: { type: code, values: [k11, k01-code], note: "k01-code: one-time code message from k01-front without an action token (ADR-0030)" }
       result: { type: code, values: [block] }
-      reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, internal] }
+      reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, template_mismatch, internal] }
       jti: { type: id }
       rules: { type: short_text }
   k21.incident:
