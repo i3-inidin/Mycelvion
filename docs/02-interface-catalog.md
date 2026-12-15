@@ -120,6 +120,8 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k01.api.v1` (public REST API, inbound agent requests) | K01 | people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml) |
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | people's MCP clients; external agents only through `request` (ADR-0022) | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |
 | `k01.external.v1` | K01 | Website widget, external agents, registered partners | OpenAPI | draft (stage 3), [file](../contracts/k01-external.openapi.yaml) |
+| `k01.verification.v1` (E1 verification methods and credential bindings, ADR-0031) | K01 | Website widget, external agents | OpenAPI | draft (stage 3), [file](../contracts/k01-verification.openapi.yaml) |
+| `k01.app-confirm.v1` (implemented by the operator's customer app backend) | Operator | K01 (`k01-front`) | OpenAPI | draft (stage 3), [file](../contracts/k01-app-confirm.openapi.yaml) |
 | `k01.voice.v1` (voice adapter protocol, one WebSocket per call) | K01 | Voice adapters per telephony provider family | AsyncAPI | draft (stage 4), [file](../contracts/k01-voice.asyncapi.yaml) |
 | `k01.voice-lines.v1` (voice line administration) | K01 | K01 web BFF (administration views) | OpenAPI | draft (stage 4), [file](../contracts/k01-voice-lines.openapi.yaml) |
 | `k01.events.v1` (`k01.handover` to the K07 hook intake) | K01 | K07 | AsyncAPI | draft (stage 3), [file](../contracts/k01-events.asyncapi.yaml) |

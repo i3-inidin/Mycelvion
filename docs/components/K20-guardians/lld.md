@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.6 (code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 15 Dec 2026, draft 0.7 (magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -54,8 +54,8 @@ One-time codes for the E1 level are sent by `k01-front`, not by an agent, so the
 
 - the client certificate is the `k01-front` K22 certificate of the installation (mTLS);
 - the feature `front.contact-verification` is on in the "public front" area (K18 LLD part 2);
-- exactly one recipient, no attachments, no links, no HTML;
-- the body equals the front area's code template for one of its languages, with only the code (6 to 8 digits) and the expiry filled in; templates and the SMS route live in the guardian's own configuration (5), never in K01;
+- exactly one recipient, no attachments, no HTML, and no links except, for the magic-link template while `front.verify-magic-link` is on, exactly one link of the form `https://<front host>/ext/v1/links/<token>` (ADR-0031);
+- the body equals the front area's code or link template for one of its languages, with only the code (6 to 8 digits) or the link token and the expiry filled in; templates and the SMS route live in the guardian's own configuration (5), never in K01;
 - at most 5 code messages per recipient address in 24 hours, besides the limits of K01.
 
 Halt (step 1), strict parsing (2.1) and the remaining steps apply unchanged. Anything else is blocked with `template_mismatch` (`h.guardian` with `source: k01-code`). Where the SMS provider needs a credential, the guardian holds it through a K18 secret reference; K01 holds none.

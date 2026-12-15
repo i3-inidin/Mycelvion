@@ -1,0 +1,66 @@
+openapi: "3.1.0"
+info:
+  title: Customer app confirmation (implemented by the operator)
+  version: "0.1.0"
+  description: "Interface that an operator's customer app backend implements so that k01-front can\
+    \ ask a customer to confirm a conversation in the operator's own app (ADR-0031, K01 LLD part 2,\
+    \ 3.1). Mycelvion runs no app and sends no push messages. Called by k01-front over the egress\
+    \ proxy, with mTLS or a client credential held through a K18 secret reference. The backend shows\
+    \ the three numbers; the customer picks the one the agent says or shows (number matching).\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k01.app-confirm.v1
+  x-mycelvion-consumers:
+  - k01-front
+servers:
+- url: "https://{app_backend}"
+  variables:
+    app_backend:
+      default: app-backend.example.com
+paths:
+  /confirmations:
+    post:
+      operationId: createConfirmation
+      summary: Show a confirmation request to the customer with this reference, if they use the app
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [request, reference, front, numbers, expires]
+              properties:
+                request: { type: string, description: "Id chosen by k01-front, single use" }
+                reference: { type: string, maxLength: 64 }
+                front: { type: string, description: "Display name of the front agent" }
+                channel: { type: string, enum: [web-chat, voice, agent] }
+                numbers:
+                  type: array
+                  minItems: 3
+                  maxItems: 3
+                  items: { type: string, pattern: "^[0-9]{2}$" }
+                expires: { type: string, format: date-time, description: "At most 2 minutes after the request" }
+              additionalProperties: false
+      responses:
+        "202": { description: Accepted; the backend answers the same whether or not the customer uses the app }
+  /confirmations/{request}:
+    get:
+      operationId: getConfirmation
+      summary: State of a request; k01-front polls until expiry
+      parameters:
+      - name: request
+        in: path
+        required: true
+        schema: { type: string }
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { type: string, enum: [pending, confirmed, declined, expired] }
+                  chosen: { type: string, pattern: "^[0-9]{2}$", description: "Number the customer picked; required when confirmed" }

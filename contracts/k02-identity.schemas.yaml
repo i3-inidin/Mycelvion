@@ -265,6 +265,7 @@ $defs:
       pseudonym: { type: string, pattern: "^x-[0-9a-z]{26}$" }
       channel: { type: string, enum: [web-chat, mail, form, voice, agent] }
       level: { type: string, enum: [E0, E1, E2] }
+      method: { type: string, enum: [code, magic-link, passkey, app, agent-key, partner], description: "How the level was reached (ADR-0031); absent at E0" }
       reference: { type: string, maxLength: 64, description: Customer reference bound at E1 or E2 }
       domain: { type: string, description: Verified domain of a signing external agent }
       partner: { $ref: "common.yaml#/$defs/Id" }

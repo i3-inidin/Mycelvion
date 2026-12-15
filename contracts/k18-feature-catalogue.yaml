@@ -5,7 +5,7 @@
 # Legal points are operator information, not legal advice and not a go-live condition.
 # Licence: AGPL-3.0-only
 contract: k18.feature-catalogue.v1
-version: 0.2.0
+version: 0.3.0
 licence: AGPL-3.0-only
 features:
   - id: people.availability-agents
@@ -55,6 +55,52 @@ features:
       - GDPR Art. 6 legal basis and Art. 13 information duties for sending codes to contacts on file
       - ePrivacy rules for unsolicited messages
     sources: [ADR-0027, G-45]
+  - id: front.verify-magic-link
+    title: E1 by a single-use link to the contact on file
+    stage: 3
+    default: "off"
+    enforced_by: [k01, k20]
+    effect_when_off: >
+      K01 offers no magic link and refuses requestLink with 503; K20 blocks code messages that
+      contain a link. The one-time code stays available if front.contact-verification is on.
+    legal_points:
+      - GDPR Art. 6 and Art. 13 for messages to contacts on file
+      - ePrivacy rules for unsolicited messages
+    sources: [ADR-0031]
+  - id: front.verify-passkey
+    title: E1 by a passkey bound to a customer reference
+    stage: 3
+    default: "off"
+    enforced_by: [k01]
+    effect_when_off: >
+      K01 offers no passkey and enrols none; existing bindings stay stored but are not accepted
+      until the feature is on again.
+    legal_points:
+      - GDPR Art. 6 and Art. 13 for storing a credential binding per customer reference
+      - Accessibility of the sign-in step (European Accessibility Act)
+    sources: [ADR-0031]
+  - id: front.verify-app
+    title: E1 by a confirmation in the operator's own customer app
+    stage: 3
+    default: "off"
+    enforced_by: [k01]
+    effect_when_off: K01 sends no confirmation request to the operator's app backend.
+    legal_points:
+      - Processor or controller roles between the operator's app and the installation
+      - GDPR Art. 13 information in the app
+    sources: [ADR-0031]
+  - id: front.verify-agent-key
+    title: E1 for external agents by a key bound to a customer reference
+    stage: 3
+    default: "off"
+    enforced_by: [k01, k09]
+    effect_when_off: >
+      K01 gives no agent-key challenge and enrols no agent key; K09 refuses credential-lookup;
+      external agents stay at E0 or E2.
+    legal_points:
+      - GDPR Art. 6 for binding an agent's key to a customer reference
+      - Civil-law effect of statements made by a customer's agent (EU and national)
+    sources: [ADR-0031]
   - id: front.consumer-booking
     title: Bookings by agents for consumers and external agents (consultation, callback)
     stage: 3

@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.26.0
+version: 0.27.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -341,13 +341,15 @@ types:
       change: { type: code, values: [created, changed, deleted, exhausted] }
       scope: { type: code, values: [area, group, user, agent] }
   k01.external:
-    version: 1
+    version: 2
     writers: [k01]
     fields:
       conversation: { type: id }
       front: { type: short_text }
       channel: { type: code, values: [web-chat, mail, form, voice, agent] }
-      change: { type: code, values: [started, code_sent, code_failed, level_raised, locked, handed_over, limited, ended] }
+      change: { type: code, values: [started, code_sent, code_failed, link_sent, app_requested, level_raised, locked, credential_enrolled, credential_revoked, handed_over, limited, ended] }
+      method: { type: code, values: [code, magic-link, passkey, app, agent-key, partner], note: "ADR-0031; with level_raised, locked and credential changes" }
+      credential: { type: id, note: "Binding id for credential changes and passkey or agent-key raises; never key material" }
       level: { type: code, values: [E0, E1, E2] }
       domain: { type: short_text }
     persons:

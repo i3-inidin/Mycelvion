@@ -1,0 +1,317 @@
+openapi: "3.1.0"
+info:
+  title: K01 verification methods and credentials
+  version: "0.1.0"
+  description: "Verification methods for level E1 of the external entry, besides the one-time code\
+    \ of k01.external.v1 (ADR-0031, K01 LLD part 2, 3.1): magic link, passkey, app confirmation and\
+    \ agent key, and the management of credentials bound to a customer reference. Every method ends\
+    \ in the same level E1. Each method is a switchable feature; a method that is off answers 503.\
+    \ Responses never reveal whether a reference exists.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k01.verification.v1
+  x-mycelvion-consumers:
+  - website widget
+  - external agents
+servers:
+- url: "https://{front_host}"
+  variables:
+    front_host:
+      default: front.example.com
+security:
+- {}
+tags:
+- name: Methods
+- name: Magic link
+- name: Passkey
+- name: App confirmation
+- name: Agent key
+- name: Credentials
+paths:
+  "/ext/v1/conversations/{conversation}/verification/methods":
+    get:
+      tags: [Methods]
+      operationId: listMethods
+      summary: Methods this front agent offers on this channel, in the operator's order
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      responses:
+        "200":
+          description: Offered methods
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [methods]
+                properties:
+                  methods:
+                    type: array
+                    items: { $ref: "#/components/schemas/Method" }
+  "/ext/v1/conversations/{conversation}/verification/link":
+    post:
+      tags: [Magic link]
+      operationId: requestLink
+      summary: Send a single-use link to the contact on file of a reference (front.verify-magic-link)
+      description: "The widget sends its window nonce; only a confirmation carrying the same nonce raises this conversation. The link goes through K20 like the code (ADR-0030)."
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference, window_nonce]
+              properties:
+                reference: { type: string, maxLength: 64 }
+                window_nonce: { type: string, minLength: 22, maxLength: 64 }
+              additionalProperties: false
+      responses:
+        "202": { description: "If the reference has a contact on file, a link was sent" }
+        "429": { $ref: "#/components/responses/Limited" }
+        "503": { $ref: "#/components/responses/NotOffered" }
+  "/ext/v1/links/{link}":
+    get:
+      tags: [Magic link]
+      operationId: openLink
+      summary: Landing page; shows a confirm button and changes nothing (safe for mail scanners)
+      parameters:
+      - $ref: "#/components/parameters/Link"
+      responses:
+        "200": { description: HTML page with a confirm button, or a neutral page for unknown or used links }
+  "/ext/v1/links/{link}/confirm":
+    post:
+      tags: [Magic link]
+      operationId: confirmLink
+      summary: Confirm in the browser that holds the chat window; raises that conversation to E1
+      parameters:
+      - $ref: "#/components/parameters/Link"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [window_nonce]
+              properties:
+                window_nonce: { type: string }
+              additionalProperties: false
+      responses:
+        "200": { description: The chat window shows level E1 }
+        "403": { description: Link unknown, used, expired or nonce of another window }
+  "/ext/v1/conversations/{conversation}/verification/passkey/options":
+    post:
+      tags: [Passkey]
+      operationId: passkeyOptions
+      summary: WebAuthn request options (discoverable credentials, relying party = front host)
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      responses:
+        "200":
+          description: PublicKeyCredentialRequestOptions as JSON (WebAuthn level 3)
+          content:
+            application/json:
+              schema: { type: object }
+        "503": { $ref: "#/components/responses/NotOffered" }
+  "/ext/v1/conversations/{conversation}/verification/passkey":
+    post:
+      tags: [Passkey]
+      operationId: passkeyAssert
+      summary: Verify a passkey assertion; the bound reference comes from the credential, never from the request
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, description: "AuthenticationResponseJSON (WebAuthn level 3)" }
+      responses:
+        "200": { $ref: "#/components/responses/Raised" }
+        "403": { description: Unknown, revoked or expired credential, or a failed signature check }
+  "/ext/v1/conversations/{conversation}/verification/app":
+    post:
+      tags: [App confirmation]
+      operationId: requestAppConfirmation
+      summary: Ask the operator's customer app to confirm (front.verify-app); returns the number to tell the customer
+      description: "K01 calls k01.app-confirm.v1 with three numbers; the customer picks the returned one in the app. The answer is the same whether or not the reference has the app."
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference]
+              properties:
+                reference: { type: string, maxLength: 64 }
+              additionalProperties: false
+      responses:
+        "202":
+          description: Request sent if possible; poll the conversation for the level
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [number, expires]
+                properties:
+                  number: { type: string, pattern: "^[0-9]{2}$" }
+                  expires: { $ref: "common.yaml#/$defs/Timestamp" }
+        "429": { $ref: "#/components/responses/Limited" }
+        "503": { $ref: "#/components/responses/NotOffered" }
+  "/ext/v1/conversations/{conversation}/verification/agent-key/challenge":
+    post:
+      tags: [Agent key]
+      operationId: agentKeyChallenge
+      summary: Nonce for an external agent to sign (front.verify-agent-key)
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference]
+              properties:
+                reference: { type: string, maxLength: 64 }
+              additionalProperties: false
+      responses:
+        "200":
+          description: Nonce valid for 60 seconds, bound to conversation and reference
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nonce, expires]
+                properties:
+                  nonce: { type: string }
+                  expires: { $ref: "common.yaml#/$defs/Timestamp" }
+        "503": { $ref: "#/components/responses/NotOffered" }
+  "/ext/v1/conversations/{conversation}/verification/agent-key":
+    post:
+      tags: [Agent key]
+      operationId: agentKeyProve
+      summary: Compact JWS over nonce, conversation and reference with a key bound to the reference
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jws]
+              properties:
+                jws: { type: string, description: "alg ML-DSA-65 preferred; EdDSA (Ed25519) or ES256 accepted; kid names the bound key" }
+              additionalProperties: false
+      responses:
+        "200": { $ref: "#/components/responses/Raised" }
+        "403": { description: Signature, nonce or binding invalid }
+  "/ext/v1/conversations/{conversation}/credentials":
+    get:
+      tags: [Credentials]
+      operationId: listCredentials
+      summary: Credentials of the bound reference; only at E1 or E2
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      responses:
+        "200":
+          description: Bindings without key material
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Credential" }
+        "403": { description: Conversation not at E1 }
+    post:
+      tags: [Credentials]
+      operationId: enrolCredential
+      summary: Bind a passkey or an agent key to the reference of this E1 conversation (platform store only)
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CredentialNew" }
+      responses:
+        "201":
+          description: Bound
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Credential" }
+        "403": { description: "Conversation not at E1, store is the CRM, or 5 active credentials already" }
+  "/ext/v1/conversations/{conversation}/credentials/{credential}":
+    delete:
+      tags: [Credentials]
+      operationId: revokeCredential
+      summary: Withdraw a binding of the bound reference
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      - name: credential
+        in: path
+        required: true
+        schema: { $ref: "common.yaml#/$defs/Id" }
+      responses:
+        "204": { description: Revoked }
+        "403": { description: Conversation not at E1 or binding of another reference }
+components:
+  parameters:
+    Conversation:
+      name: conversation
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Link:
+      name: link
+      in: path
+      required: true
+      schema: { type: string, minLength: 32, maxLength: 64 }
+  responses:
+    Raised:
+      description: Level E1, bound to the reference for this conversation
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [level, method]
+            properties:
+              level: { type: string, enum: [E1] }
+              method: { $ref: "#/components/schemas/Method" }
+    Limited:
+      description: Limit per conversation, reference or address reached
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotOffered:
+      description: Method not offered (feature off or not configured for this front and channel)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+  schemas:
+    Method:
+      type: string
+      enum: [code, magic-link, passkey, app, agent-key, partner]
+    CredentialNew:
+      type: object
+      required: [type, name]
+      properties:
+        type: { type: string, enum: [passkey, agent-key] }
+        name: { type: string, maxLength: 64 }
+        expires: { $ref: "common.yaml#/$defs/Timestamp", description: "At most 12 months; default 12 months" }
+        registration: { type: object, description: "passkey: RegistrationResponseJSON (WebAuthn level 3)" }
+        jwk: { type: object, description: "agent-key: public JWK (ML-DSA-65 preferred; Ed25519 or P-256)" }
+      additionalProperties: false
+    Credential:
+      type: object
+      required: [id, type, name, created, expires, enrolled_by, state]
+      properties:
+        id: { $ref: "common.yaml#/$defs/Id" }
+        type: { type: string, enum: [passkey, agent-key] }
+        name: { type: string }
+        created: { $ref: "common.yaml#/$defs/Timestamp" }
+        expires: { $ref: "common.yaml#/$defs/Timestamp" }
+        enrolled_by: { type: string, enum: [code, magic-link, app, domain, crm] }
+        state: { type: string, enum: [active, revoked, expired] }

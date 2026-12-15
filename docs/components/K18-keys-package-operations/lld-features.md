@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (voice and call recording effects, ADR-0029; admin surface in K01; installation and readiness item R-15) |
+| **Version** | 15 Dec 2026, draft 0.4 (E1 verification method features, ADR-0031; voice and call recording effects, ADR-0029; admin surface in K01; installation and readiness item R-15) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0028](../../decisions/ADR-0028.md) (operator feature switches), [ADR-0026](../../decisions/ADR-0026.md), [ADR-0027](../../decisions/ADR-0027.md) |
 | **Contracts** | [`k18-features.openapi.yaml`](../../../contracts/k18-features.openapi.yaml), [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml), event `k18.feature` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.feature` |
@@ -29,6 +29,10 @@ The catalogue [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-cata
 | `people.manager-absence-read` | K03 | Rule `default.team.absence-read` is dropped |
 | `front.agents` | K01, K06 | External entry answers 503 "not offered"; no front sessions |
 | `front.contact-verification` | K01, K09 | No E1 codes; `lookupContact` refused |
+| `front.verify-magic-link` | K01, K20 | No magic links; K20 blocks code messages with a link (ADR-0031) |
+| `front.verify-passkey` | K01 | No passkey sign-in or enrolment; bindings kept but not accepted |
+| `front.verify-app` | K01 | No confirmation requests to the operator's app backend |
+| `front.verify-agent-key` | K01, K09 | No agent-key challenge or enrolment; `lookupCredentials` refused |
 | `front.consumer-booking` | K01, K11 | No bookings by front agents; hand-over to a person |
 | `front.voice` (stage 4) | K01 | Calls refused; running calls handed over to a person |
 | `front.call-recording` (stage 4) | K01 | Nothing kept after a call; speech recognised in memory for the live call only; no consent question |
@@ -87,8 +91,9 @@ A new installation starts with every switchable feature off. The installation gu
 | K03 | Compiles the policy set without rules whose `@feature` is off in that area; recompiles on `k18.feature`; the policy version changes with the switch version |
 | K04 | Admission of a `people_related` manifest |
 | K06 | Session start and every step of agents bound to an off feature |
-| K09 | `lookupContact` |
+| K09 | `lookupContact`; `lookupCredentials` |
 | K11 | Booking action types for front sessions |
+| K20 | Link in code messages (`front.verify-magic-link`) |
 
 A feature that is off is reported to callers as "not offered", never as a legal reason. Every refusal by an owning component is evidenced in its usual entry with reason `feature_off`.
 
