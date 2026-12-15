@@ -39,11 +39,11 @@
 |---|---|
 | `sub`, `act`, `cnf`, `area`, `del` | From the access token K11 forwards (audience `k19`, exchanged from the agent's token); never from the body |
 | `action`, `tool`, `target` | From the K11 declaration that the decisions refer to |
-| `params` (writes) | SHA-256 over the RFC 8785 canonical JSON of the declared parameters |
+| `params` (writes) | SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K11 LLD 2.2) |
 | `frame` (reads, instead of `params`) | Resource pattern and budget (`max_calls`, `max_items`) |
 | `decisions` | IDs of the K03 decision, K16 reservation, K11 rulebook decision, and approval if the rulebook referred |
 | `epoch` | Current ledger epoch; older epochs are invalid |
-| `exp` | Default iat + 300 s; per action type configurable from 10 s to 300 s |
+| `exp` | Default iat + 300 s; per action type configurable from 10 s to 300 s; never later than the expiry of the delegation, of the task grant (if any) or of the runtime |
 
 ## 2. Lifecycle
 
@@ -62,7 +62,8 @@ For reads with a frame, `consumed` is replaced by a counter: each use decrements
 
 1. K11 calls `POST /v1/tokens` with the declaration ID and decision references, and the access token (audience `k19`).
 2. K19 checks: halt state (K14); the access token (K02 verifier); each decision reference: K03 decision `allow` for the same principal, agent, action, resource, not older than 60 s; K16 reservation `open`; K11 rulebook decision `allow` (signed by K11 with key `k11.decision`, K11 LLD 3.3) over the same parameter hash; approval present if the rulebook referred.
-3. K19 writes the token row (`reserved`) and `h.token.issued` to K13 in that order; only after K13 accepts does K18 sign and K19 return the token (seal before issue).
+3. K19 sets `exp` to the earliest of the action type's lifetime, the delegation's `expires`, the task grant's expiry and the runtime's expiry. If that leaves less than 10 s, it refuses with `403`, because the delegation, task grant or runtime is about to end.
+4. K19 writes the token row (`reserved`) and `h.token.issued` to K13 in that order; only after K13 accepts does K18 sign and K19 return the token (seal before issue).
 
 ## 4. Consume
 
@@ -83,7 +84,7 @@ After a restore of K19's database, the restore procedure (K18 LLD) increases the
 | Instances | ≥ 2, PostgreSQL with synchronous replication |
 | Latency | Issue p95 ≤ 50 ms (excluding K13 and K18), consume p95 ≤ 10 ms |
 | K13, K18 or K14 unavailable | Halt (no issue) |
-| Tests | Every decision reference missing or mismatched; parameter change after decision; double consume under concurrency; restore epoch; expiry; revoke by halt |
+| Tests | Every decision reference missing or mismatched; parameter change after decision; `exp` capped by delegation, task grant and runtime; double consume under concurrency; restore epoch; expiry; revoke by halt |
 
 ## 8. Open points
 

@@ -5,7 +5,7 @@ description: >
   Payload of the execution receipt (K11 LLD 4), signed with K18 key k11.receipt twice
   (ES256 and ML-DSA-65) as a JWS JSON serialization (common.yaml SignatureSet) and
   sent base64url-encoded to guardian and target in the header Mycelvion-Receipt.
-  Version 0.2.0. Licence AGPL-3.0-only.
+  Version 0.3.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k11.receipt.v1
 x-mycelvion-consumers: [k20, k21, targets]
 type: object
@@ -16,7 +16,7 @@ properties:
   action: { type: string }
   target: { type: string }
   content_hash:
-    description: SHA-256 over canonical parameters plus content bodies as sent to the target
+    description: "SHA-256 over RFC 8785 JSON of {params: normalised parameters, bodies: [SHA-256 of each content body]} (K11 LLD 2.2)"
     $ref: "common.yaml#/$defs/Hash"
   params: { $ref: "common.yaml#/$defs/Hash" }
   time: { $ref: "common.yaml#/$defs/Timestamp" }

@@ -33,11 +33,20 @@ For every request that reaches a guardian:
 4. **Content hash:** the translator recomputes the canonical parameters and content bodies from the actual request (e.g. MIME message, Graph JSON) and compares with `content_hash` and, for writes, with the token's `params`.
 5. **Prohibitions:** detectors on the content; active prohibition rules (baseline and default tier rule documents whose type is `prohibition`, verified by signature, evaluated in the guardian's own evaluator).
 6. **Limits:** e.g. at most 2 sends per agent and recipient domain in 24 h (Actarius default), configurable.
-7. **Forward** unchanged, or **block** with a reason code.
+7. **Forward** the request as rebuilt in 2.1, or **block**: `403` with a problem body that carries the reason code and the token `jti`, so K11 can record the execution as `blocked` (K11 LLD 4).
 
 Each block writes `h.guardian` to K13 and publishes `k20.blocked`. Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
 
 ---
+
+### 2.1 Strict request parsing
+
+A guardian and its target must never read the same request differently (parser differential, request smuggling). Every translator therefore:
+
+- **Allows only listed routes:** an allow-list of method, route and query parameters per action type. Anything else is blocked with `unsupported_request`, including Microsoft Graph `$batch`, JSON batching and unlisted content types.
+- **Rejects ambiguous framing:** TLS ends at the guardian. Requests with both `Content-Length` and `Transfer-Encoding`, repeated length headers, obsolete line folding, or paths with double encoding or dot segments are blocked.
+- **Rejects ambiguous bodies:** JSON with duplicate keys, invalid UTF-8, numbers outside I-JSON (RFC 7493) or fields not in the action type's schema; multipart only for action types with attachments and only with the declared parts; MIME (SMTP) parsed into a strict structure with a nesting limit.
+- **Forwards what it checked:** the guardian rebuilds the request from its parsed form (canonical headers and body) and sends that upstream, never the original bytes. Parameters and `content_hash` are computed from the same parsed form, with the recipe in K11 LLD 2.2.
 
 ## 3. Detection profile
 
@@ -73,7 +82,7 @@ Every 15 minutes per guardian and protocol, the prober sends an action with vali
 
 ## 6. Tests
 
-All Actarius guardian tests; differential corpus with K11 detectors; bypass attempts (direct target access without guardian), replayed tokens, receipts for other targets, content changed after K11, halt and key outage (fail-closed), probe failure handling.
+All Actarius guardian tests; differential corpus with K11 detectors; parser corpus (request smuggling, `$batch`, duplicate JSON keys, double encoding, nested multipart, mixed MIME) where the guardian must block or forward exactly what it checked; shared hash corpus with the K11 adapters; bypass attempts (direct target access without guardian), replayed tokens, receipts for other targets, content changed after K11, halt and key outage (fail-closed), probe failure handling.
 
 ---
 
