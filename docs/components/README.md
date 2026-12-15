@@ -5,7 +5,7 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | No. | Component | Status |
 |---|---|---|
 | K22 | [Certificate authority](K22-certificate-authority/) (from Catenarch, ADR-0021) | draft 0.1 |
-| K18 | [Keys, package and operations](K18-keys-package-operations/) | draft 0.2 |
+| K18 | [Keys, package and operations](K18-keys-package-operations/) | draft 0.3 |
 | K13 | [Evidence chain](K13-evidence-chain/) | draft 0.2 |
 | K02 | [Identity](K02-identity/) | draft 0.4 |
 | K03 | [Access decision](K03-access-decision/) | draft 0.3 |
@@ -23,6 +23,6 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K20 | [Guardians](K20-guardians/) (stage 2) | draft 0.1 |
 | K21 | [Reporting system](K21-reporting-system/) (stage 2) | draft 0.1 |
 | K04 | [Registry and marketplace](K04-registry-marketplace/) | draft 0.1 |
-| K06 | [Agent runtime](K06-agent-runtime/) (stage 2) | draft 0.6 |
+| K06 | [Agent runtime](K06-agent-runtime/) (stage 2) | draft 0.7 |
 | K07 | [Workflows and standard apps](K07-workflows-apps/) (stage 2) | draft 0.1 |
 | K08 | [Agent builder](K08-agent-builder/) (stage 2) | draft 0.1 |

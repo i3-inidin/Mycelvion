@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.17.0
+version: 0.18.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -307,6 +307,7 @@ types:
       idm: { type: short_text }
       corrections: { type: number }
       result: { type: code, values: [complete, partial, unreachable] }
+      finding: { type: code, values: [none, mapped_group_missing, standing_orders_scope_drift] }
   k10.catalogue:
     version: 1
     writers: [k10]

@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.15.0
+version: 0.16.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -83,6 +83,13 @@ types:
       phase: { type: code, values: [started, completed, rolled_back] }
       from: { type: short_text }
       to: { type: short_text }
+  k18.readiness:
+    version: 1
+    writers: [k18]
+    fields:
+      result: { type: code, values: [pass, fail] }
+      failed: { type: ref_list, note: "IDs of failed checks, e.g. R-08 (installation guide)" }
+      confirmed_by_person: { type: ref_list, note: "IDs a person confirmed, e.g. R-12" }
   k18.restore:
     version: 1
     writers: [k18]

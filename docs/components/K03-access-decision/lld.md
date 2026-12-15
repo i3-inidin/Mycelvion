@@ -117,7 +117,7 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 
 **Agents are not principals.** Policies cannot grant anything to an agent; they can only forbid things when an agent is in the context (e.g. `context has agent && context.autonomy == "unattended"`).
 
-**Relationships (K03-D4):** group membership comes from K02 (SCIM); document readers come from K09's index (source rights taken over in W1) and are passed with each hit. No separate relationship store in stage 1. If customers need relationships that neither the IDM nor the sources hold (e.g. "manager of", "member of project X"), OpenFGA is the candidate (L03-1).
+**Relationships (K03-D4):** group membership comes from K02 (SCIM and reconciler, transitively resolved, so `principal in Group::"…"` also covers nested groups; groups are identified by the IDM's object id, K02 LLD 6.3); document readers come from K09's index (source rights taken over in W1) and are passed with each hit. No separate relationship store in stage 1. If customers need relationships that neither the IDM nor the sources hold (e.g. "manager of", "member of project X"), OpenFGA is the candidate (L03-1).
 
 New action types are added with K11's action catalogue (stage 2); each needs a schema version and is a minor contract change.
 

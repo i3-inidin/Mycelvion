@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.6 (delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
+| **Version** | 15 Dec 2026, draft 0.7 (scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -146,7 +146,8 @@ This is what makes the reference example work: the 8:00 mail summary reads the o
 
 - Each scheduled time fires at most once. The fire record is unique on (trigger, scheduled time), and the session's idempotency key is derived from it.
 - Occurrences are computed only a short time ahead (default 10 min). A change to the trigger takes effect from the next occurrence that is not yet fired.
-- Each fire starts up to `lead_time` (default 2 minutes) before the scheduled time, so that an 8:00 report can be ready at 8:00.
+- Each fire starts up to `lead_time` (default 2 minutes) before the scheduled time, so that an 8:00 report can be ready at 8:00. Fires due at the same minute are **spread with jitter** across `lead_time` (stable per trigger, from a hash of its id), so that thousands of 8:00 orders do not start in the same second.
+- **Throughput targets** [Assumption, to be confirmed by load test]: profile `standard` starts 2,000 scheduled sessions within a 10-minute window per installation, `small` 200. Scheduled sessions have their own pool (default 200 per installation, 50 per area), apart from interactive sessions (2.1), so a morning peak never blocks people. A fire that cannot get a slot waits in a queue ordered by scheduled time and is recorded as `missed` only after `max_lateness`.
 - Checks run when the trigger is created and again at each fire: standing order (K02 part 2, 6.3), delegation, admission, K14 and K16. A failed check pauses or skips that fire with a reason; it never fires without the check.
 - An error in one trigger is recorded on that trigger and never stops the evaluation of other triggers.
 - Resume after a pause never replays missed times, unless `catch_up` is `latest_one`.

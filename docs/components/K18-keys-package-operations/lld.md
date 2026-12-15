@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (callers by certificate, certificates from K22, [ADR-0020](../../decisions/ADR-0020.md), [ADR-0021](../../decisions/ADR-0021.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (readiness check 5.5 and installation guide) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
 
@@ -281,6 +281,11 @@ A signed archive with chart, all images, SBOMs, signatures, the cosign verificat
 - **Variant A2:** for small customers, a template (Bicep) that creates a VM with k3s and installs the chart with profile `small`.
 - Access to Key Vault via Workload Identity, without stored secrets.
 - Whether we operate as a Managed Application or the customer operates themselves is a contractual question; the package supports both.
+
+
+### 5.5 Readiness check
+
+The installer command `mycelvion-installer readiness` checks the prerequisites of the [installation guide](../../operations/installation.md) (R-01 to R-11, evidence chain, question path) and reports pass or fail per item with the reason. It runs read-only with the installer's own enrolment, writes its report as `k18.readiness` to K13 (when K13 runs) and never changes configuration. Items a program cannot see (ceremony, works council) are confirmed by a person in the report. The check is re-run after every IdP or Microsoft 365 change and before each update of a `fast` channel installation.
 
 ---
 

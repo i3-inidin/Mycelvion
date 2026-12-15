@@ -23,6 +23,7 @@
 | K02 | Standing order ended because its signer left or the key was revoked | low (to the agent's responsible person, without personal details) |
 | K02 | Agent orphaned: owner or responsible person inactive (K02 LLD 6.5); obligation to reassign before the grace period ends | medium (to area administrators); high when the grace period ends |
 | K02 | IDM trust anchor changed without an administrator action | critical |
+| K02 reconciler | Mapped IDM group disappeared; standing orders group and Exchange scope differ | high; medium |
 | K15 | Anomaly (z ≥ 4) for an agent or tool | medium |
 | K15 | Quality regression with rights violation | critical |
 | K12 | Recurring tool failure | low (to tool owner) |

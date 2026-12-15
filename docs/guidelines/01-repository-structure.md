@@ -6,7 +6,7 @@
 AGENTS.md            instructions for coding agents (CLAUDE.md only imports it)
 README.md            what Mycelvion is, where to start
 contracts/           language-neutral contracts (I-21), see the interface catalogue
-docs/                project brief, HLD, interface catalogue, components, decisions, guidelines
+docs/                project brief, HLD, interface catalogue, components, decisions, guidelines, operations
 services/            one directory per deployable unit
 libs/                shared libraries used by at least two services
 deploy/              Helm charts, k3s and installation package (K18)
