@@ -13,7 +13,8 @@ $defs:
     description: >
       <mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create
       or send), change (alter what exists), delete, disclose (give information to someone other
-      than the person). Example read:calendar, disclose:calendar/free-busy.
+      than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the
+      scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).
     type: string
     pattern: "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
   Autonomy:

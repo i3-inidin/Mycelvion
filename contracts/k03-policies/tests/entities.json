@@ -128,7 +128,8 @@
    },
    "state": "active",
    "autonomy_ceiling": "supervised",
-   "risk_class": "limited"
+   "risk_class": "limited",
+   "listed": false
   },
   "parents": []
  },
@@ -458,7 +459,106 @@
    },
    "state": "active",
    "autonomy_ceiling": "supervised",
-   "risk_class": "limited"
+   "risk_class": "limited",
+   "listed": false
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "cal-anna"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "calendar",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-anna"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "cal-dora"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "calendar",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "helpdesk"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "internal",
+   "kind": "ticket"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "rooms"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "internal",
+   "kind": "places"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Purpose",
+   "id": "act-on-behalf"
+  },
+  "attrs": {
+   "data_classes": [
+    "public",
+    "internal",
+    "confidential"
+   ],
+   "paths": [
+    "h"
+   ],
+   "agents_allowed": true
   },
   "parents": []
  }

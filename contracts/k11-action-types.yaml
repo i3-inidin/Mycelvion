@@ -4,7 +4,7 @@
 # reported to K16. Parameters are normalised once at declaration (defaults applied, unknown
 # fields rejected, NFC strings) before hashing; see K11 LLD 2.2. Licence: AGPL-3.0-only
 contract: k11.action-types.v1
-version: 0.2.0
+version: 0.2.1
 types:
   mail.send:
     mode: write
@@ -70,6 +70,8 @@ types:
         location: { type: string }
       additionalProperties: false
   ticket.create:
+    # The requester is always the principal; K11 sets it, the parameters cannot name another
+    # person (K03 default.org.ticket-self, scope ticket/self).
     mode: write
     tool_class: B
     token_lifetime_s: 120

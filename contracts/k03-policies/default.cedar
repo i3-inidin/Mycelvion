@@ -59,3 +59,33 @@ when { resource has owner && resource.owner == principal };
 @reason("agent directory: listed agents may be asked by active people of the installation")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"agent.request", resource is Mycelvion::Agent)
 when { resource.listed && resource.state == "active" && principal.state == "active" };
+
+// Own resources (G-01 of the use-case simulation, run 01): a person may create, change and
+// delete in their own mailbox, calendar and files. An agent uses this only when the person's
+// delegation names the scope (e.g. write:calendar/self) and the step is in a signed plan; the
+// baseline still applies (areas, autonomy, rule of two).
+
+@id("default.own.write")
+@reason("own resources")
+permit (principal is Mycelvion::Person, action in Mycelvion::Action::"write", resource is Mycelvion::Target)
+when { resource has owner && resource.owner == principal };
+
+@id("default.own.change")
+@reason("own resources")
+permit (principal is Mycelvion::Person, action in Mycelvion::Action::"change", resource is Mycelvion::Target)
+when { resource has owner && resource.owner == principal };
+
+@id("default.own.delete")
+@reason("own resources")
+permit (principal is Mycelvion::Person, action in Mycelvion::Action::"delete", resource is Mycelvion::Target)
+when { resource has owner && resource.owner == principal };
+
+@id("default.org.ticket-self")
+@reason("organisation-wide: everyone may open a ticket in the area's ticket systems; K11 sets the requester to the principal")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"ticket.create", resource is Mycelvion::Target)
+when { resource.kind == "ticket" && principal.state == "active" };
+
+@id("default.org.places-read")
+@reason("organisation-wide: everyone may see rooms and their availability")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"read", resource is Mycelvion::Target)
+when { resource.kind == "places" && principal.state == "active" };

@@ -23,15 +23,15 @@
 
 Without a mandate no right can be obtained, even under a valid delegation. When the task ends, its grant, plan and tokens end with it.
 
-Every scope names an **access mode** (ADR-0022): `read`, `write` (create or send), `change`, `delete`, `disclose` (give information to someone other than the person), e.g. `read:calendar`, `disclose:calendar/free-busy`. Modes are independent and only shrink from delegation to grant to step.
+Every scope names an **access mode** (ADR-0022): `read`, `write` (create or send), `change`, `delete`, `disclose` (give information to someone other than the person), e.g. `read:calendar/self`, `disclose:calendar/free-busy`; resources come from the closed pattern list of K03 LLD 3.2. Modes are independent and only shrink from delegation to grant to step.
 
 ## 2. Data model
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `task_grant` | id, delegation, mandate_kind `user_request / standing_order / workflow_step`, mandate_ref, scheduled (for orders), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at | Unique on (mandate_kind, mandate_ref, scheduled): one grant per mandate |
+| `task_grant` | id, delegation, mandate_kind `user_request / standing_order / agent_request / workflow_step`, mandate_ref, scheduled (for orders), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at | Unique on (mandate_kind, mandate_ref, scheduled): one grant per mandate |
 | `task_plan` | id, grant, purpose, summary, deadline ≤ grant expiry, plan_hash (RFC 8785 canonical JSON), signature (JWS, K18 `k02.task-plan`), state `signed / closed / failed / expired`, decisions (K03, K04, K16, K11 per step) | Immutable after signing, except `state` |
-| `plan_step` | plan, number, crossing `k05 / k09 / k10 / k11`, kind `read / model_call / write / ask` (`ask` only with `k05`, 4.1), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
+| `plan_step` | plan, number, crossing `k01 / k05 / k09 / k10 / k11`, kind `read / model_call / write / ask / disclose` (`ask` only with `k05`, 4.1; `disclose` only with `k01`, 4.2), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
 | `step_token_issued` | plan, step, attempt, jti, expires | Unique on (plan, step, attempt): one token per attempt |
 | `standing_order` | id, signer, delegation, agent, content (canonical JSON), content_hash, signature_set, state `active / expired / revoked / ended`, ended_reason, last_fired | Content per contract `StandingOrderContent` |
 | `order_key` | id, holder, passkey_credential_id, passkey_public_key, k18_key_ref (ring `k02.order/<pseudonym>`), certificate (optional, K22), state, created, revoked_at | One active key per person |

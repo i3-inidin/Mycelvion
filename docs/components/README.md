@@ -8,7 +8,7 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K18 | [Keys, package and operations](K18-keys-package-operations/) | draft 0.2 |
 | K13 | [Evidence chain](K13-evidence-chain/) | draft 0.2 |
 | K02 | [Identity](K02-identity/) | draft 0.2 |
-| K03 | [Access decision](K03-access-decision/) | draft 0.1 |
+| K03 | [Access decision](K03-access-decision/) | draft 0.3 |
 | K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.1 |
 | K10 | [Model gateway](K10-model-gateway/) | draft 0.1 |
 | K16 | [Costs and limits](K16-costs/) | draft 0.1 |

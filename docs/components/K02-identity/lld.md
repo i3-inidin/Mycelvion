@@ -241,7 +241,7 @@ A holder that is not an agent exchanges its token for one with another audience 
 
 ### 5.5 Delegation lifecycle
 
-- **Create:** only the person who delegates, for themselves and to the agent that acts for them, authenticated directly (not via an agent token) with a sign-in at most 5 minutes old, through K01 or the API. The hash of that sign-in assertion is stored with the delegation and in its K13 entry. Scope ⊆ agent's allowed scopes; autonomy ≤ ceiling; reason mandatory. The person's own confirmation is sufficient; no second person is involved. Other kinds of delegation (on behalf of someone else, by an administrator, agent to agent) do not exist.
+- **Create:** only the person who delegates, for themselves and to the agent that acts for them, authenticated directly (not via an agent token) with a sign-in at most 5 minutes old, through K01 or the API. The hash of that sign-in assertion is stored with the delegation and in its K13 entry. Scope ⊆ agent's allowed scopes, each resource from the closed pattern list of K03 (LLD 3.2, `scope_patterns` in `k03-catalogues.yaml`); autonomy ≤ ceiling; reason mandatory. The person's own confirmation is sufficient; no second person is involved. Other kinds of delegation (on behalf of someone else, by an administrator, agent to agent) do not exist.
 - **Review:** at `review_due` the delegator is asked through K01 to confirm, again with a fresh sign-in; without confirmation the delegation stops working (no silent extension).
 - **Revoke:** by the delegator, the responsible person, an admin of the area, K17 (erasure) or automatically when the delegator is deprovisioned. Revocation is immediate for new exchanges; existing tokens run out within 2 min, or at once via the revocation list (6.4).
 
