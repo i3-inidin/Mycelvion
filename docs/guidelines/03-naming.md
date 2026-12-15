@@ -22,7 +22,7 @@ A name is the cheapest documentation there is. One concept has one name everywhe
 | Functions, variables | idiom of the language | `snake_case` in Rust and Python, `camelCase` in TypeScript and Go |
 | Constants | `SCREAMING_SNAKE_CASE` (Go: `PascalCase` or `camelCase`) | `MAX_TOKEN_TTL` |
 | Contract identifiers | `<kNN>.<interface>.v<major>` | `k18.key-service.v1` |
-| Event types | as listed in `contracts/k13-event-types.yaml` | |
+| Event types | as listed in `contracts/k13-event-types.yaml` and `contracts/k13-event-types.operations.yaml` | |
 | HTTP paths | kebab case, plural nouns | `/v1/action-tokens/{id}` |
 | JSON fields | `snake_case`, as in the existing contracts | `rotation_due` |
 | HTTP headers | `Mycelvion-<Name>` | `Mycelvion-Purpose` |
