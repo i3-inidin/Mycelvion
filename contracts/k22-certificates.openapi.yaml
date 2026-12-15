@@ -1,14 +1,14 @@
 openapi: 3.1.0
 info:
   title: "K22 certificate authority"
-  version: 0.1.0
+  version: 0.1.1
   description: >
     The part of the Catenarch management API that Mycelvion components use (ADR-0020, ADR-0021):
     enrolment of a component's first certificate, renewal, the trust bundle and revocation lists.
     K22 is Catenarch; paths, schemas and error codes follow Catenarch's own contract
     (contracts/openapi.yaml in the Catenarch repository) and are repeated here only as far as
     Mycelvion relies on them. The tenant is the installation. Component certificates use profile
-    `workload` with one URI name `spiffe://<installation>/<component>`, ML-DSA-65, valid 24 hours.
+    `mycelvion-component` (K22 LLD 3) with one URI name `spiffe://<installation>/<component>`, ML-DSA-65, valid 24 hours.
     K22 depends on no other Mycelvion component, so no component checks a credential it issued
     itself (I-23). Until Catenarch serves renewal by the current certificate (its workload interface),
     the development stand-in CA of ADR-0021 provides the same operations.
@@ -155,14 +155,14 @@ components:
         credential: { type: string }
         csr: { type: string, description: "PEM PKCS#10, ML-DSA-65 key; its signature is the proof of possession" }
         issuer: { type: string }
-        profile: { type: string, const: workload }
+        profile: { type: string, const: mycelvion-component }
         validity_seconds: { type: integer, maximum: 86400 }
     IssueRequest:
       type: object
       additionalProperties: false
       required: [profile, csr]
       properties:
-        profile: { type: string, const: workload }
+        profile: { type: string, const: mycelvion-component }
         issuer: { type: string }
         csr: { type: string, description: "PEM PKCS#10 for the caller's own name only" }
         validity_seconds: { type: integer, maximum: 86400 }
