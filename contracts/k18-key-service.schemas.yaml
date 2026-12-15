@@ -1,0 +1,250 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k18-key-service.schemas"
+title: "Data types of k18.key-service.v1"
+description: >
+  Schemas of k18-key-service.openapi.yaml, moved here to keep the contract within the
+  size target (guideline 2.2). Part of k18.key-service.v1; versioned with it.
+x-mycelvion-contract: k18.key-service.v1
+$defs:
+  PurposeName:
+    type: string
+    description: Purpose from the key catalogue (K18 LLD, section 3)
+    pattern: "^k[0-9]{2}\\.[a-z0-9-]+$"
+  SignatureAlgorithm:
+    type: string
+    enum: [ES256, ES384, EdDSA, ML-DSA-65, ML-DSA-87]
+  SignRequest:
+    type: object
+    required: [purpose, algorithm]
+    description: >
+      Classical algorithms sign `hash`; ML-DSA signs `mu`. For dual purposes (K18 LLD 4.11)
+      both are sent and both signatures are returned.
+    properties:
+      purpose: { $ref: "#/$defs/PurposeName" }
+      key:
+        description: Optional; without it, the active version of the purpose
+        $ref: "common.yaml#/$defs/KeyRef"
+      hash: { $ref: "common.yaml#/$defs/Hash" }
+      mu:
+        description: External mu of FIPS 204 (64 bytes), computed by the caller over the message with the ML-DSA public key from the JWKS
+        type: string
+        contentEncoding: base64url
+      algorithm: { $ref: "#/$defs/SignatureAlgorithm" }
+      additional:
+        description: Second algorithm for dual purposes, e.g. ML-DSA-65 (K18 LLD 4.11)
+        $ref: "#/$defs/SignatureAlgorithm"
+    additionalProperties: false
+  SignResult:
+    type: object
+    required: [key, algorithm, signature, journal]
+    properties:
+      key: { $ref: "common.yaml#/$defs/KeyRef" }
+      algorithm: { $ref: "#/$defs/SignatureAlgorithm" }
+      signature:
+        type: string
+        contentEncoding: base64url
+      additional:
+        type: object
+        properties:
+          key: { $ref: "common.yaml#/$defs/KeyRef" }
+          algorithm: { $ref: "#/$defs/SignatureAlgorithm" }
+          signature:
+            type: string
+            contentEncoding: base64url
+      journal:
+        $ref: "#/$defs/JournalRef"
+  WrapRequest:
+    type: object
+    required: [purpose]
+    properties:
+      purpose: { $ref: "#/$defs/PurposeName" }
+      ring:
+        description: Ring for user-bound or personal purposes
+        type: string
+      data_key:
+        description: Existing data key; if missing, a new one is generated
+        type: string
+        contentEncoding: base64
+      context:
+        description: Additional authenticated data (AAD), e.g. object group
+        type: string
+    additionalProperties: false
+  WrapResult:
+    type: object
+    required: [key, wrapped, journal]
+    properties:
+      key: { $ref: "common.yaml#/$defs/KeyRef" }
+      wrapped:
+        type: string
+        contentEncoding: base64
+      plaintext:
+        description: Only for a newly generated data key
+        type: string
+        contentEncoding: base64
+      journal:
+        $ref: "#/$defs/JournalRef"
+  UnwrapRequest:
+    type: object
+    required: [key, wrapped]
+    properties:
+      key: { $ref: "common.yaml#/$defs/KeyRef" }
+      wrapped:
+        type: string
+        contentEncoding: base64
+      context:
+        type: string
+    additionalProperties: false
+  UnwrapResult:
+    type: object
+    required: [plaintext, valid_until, journal]
+    properties:
+      plaintext:
+        type: string
+        contentEncoding: base64
+      valid_until:
+        description: Latest time until which the caller may hold the plaintext
+        $ref: "common.yaml#/$defs/Timestamp"
+      journal:
+        $ref: "#/$defs/JournalRef"
+  CreateRequest:
+    type: object
+    required: [purpose, area]
+    properties:
+      purpose: { $ref: "#/$defs/PurposeName" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      ring:
+        type: object
+        description: Only for rings (k12.user, k13.person)
+        required: [holder]
+        properties:
+          holder:
+            description: Pseudonym from K02, never a name
+            type: string
+    additionalProperties: false
+  Key:
+    type: object
+    required: [ref, purpose, area, algorithm, state, created]
+    properties:
+      ref: { $ref: "common.yaml#/$defs/KeyRef" }
+      purpose: { $ref: "#/$defs/PurposeName" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      algorithm:
+        type: string
+      state:
+        type: string
+        enum: [active, verify_only, locked, destroyed]
+      store:
+        type: string
+        enum: [sigillarch, openbao, azure-keyvault, pkcs11, test]
+      ring:
+        type: string
+      created: { $ref: "common.yaml#/$defs/Timestamp" }
+      rotation_due: { $ref: "common.yaml#/$defs/Timestamp" }
+  DestructionRequest:
+    type: object
+    required: [reason, request]
+    properties:
+      key: { $ref: "common.yaml#/$defs/KeyRef" }
+      ring:
+        type: string
+      reason:
+        type: string
+        enum: [data_subject_erasure, retention_end, compromise, replacement]
+      request:
+        description: Reference to the triggering process (e.g. erasure request in K17)
+        $ref: "common.yaml#/$defs/Id"
+    oneOf:
+      - required: [key]
+      - required: [ring]
+  DestructionCertificate:
+    type: object
+    required: [id, state, requested, grade]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      key: { $ref: "common.yaml#/$defs/KeyRef" }
+      ring:
+        type: string
+      versions:
+        type: array
+        items:
+          type: integer
+      state:
+        type: string
+        enum: [requested, executed, complete, failed]
+      requested: { $ref: "common.yaml#/$defs/Timestamp" }
+      executed: { $ref: "common.yaml#/$defs/Timestamp" }
+      backup_free_from:
+        description: From this time, no backup and no store contains the key any more
+        $ref: "common.yaml#/$defs/Timestamp"
+      grade:
+        type: string
+        enum: [N1, N2]
+        description: N1 signed by the store, N2 attested by the facade
+      store_proof:
+        type: string
+        description: The store's proof, unchanged (e.g. Sigillarch certificate)
+      signature: { $ref: "common.yaml#/$defs/SignatureSet" }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  JournalRef:
+    type: object
+    required: [instance, sequence, hash]
+    properties:
+      instance:
+        type: string
+      sequence:
+        type: integer
+        minimum: 0
+      hash: { $ref: "common.yaml#/$defs/Hash" }
+  Health:
+    type: object
+    required: [state, adapters]
+    properties:
+      state:
+        type: string
+        enum: [ready, halted, degraded]
+      reason:
+        type: string
+      adapters:
+        type: array
+        items:
+          type: object
+          required: [name, state, capabilities]
+          properties:
+            name:
+              type: string
+            state:
+              type: string
+              enum: [ready, degraded]
+            capabilities:
+              description: Only capabilities proven by probe
+              type: array
+              items:
+                type: string
+  JwkSet:
+    type: object
+    required: [keys]
+    properties:
+      keys:
+        type: array
+        items:
+          type: object
+          required: [kty, kid, alg, use]
+          properties:
+            kty: { type: string }
+            kid:
+              description: Key reference with version
+              type: string
+            alg: { type: string }
+            use:
+              type: string
+              const: sig
+            crv: { type: string }
+            x: { type: string }
+            y: { type: string }
+            pub:
+              description: Public key for ML-DSA (kty AKP, RFC 9964)
+              type: string
+            x-mycelvion-state:
+              type: string
+              enum: [active, verify_only]

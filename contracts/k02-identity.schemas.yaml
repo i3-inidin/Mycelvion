@@ -1,0 +1,279 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k02-identity.schemas"
+title: "Data types of k02.identity.v1"
+description: >
+  Schemas of k02-identity.openapi.yaml, moved here to keep the contract within the
+  size target (guideline 2.2). Part of k02.identity.v1; versioned with it.
+x-mycelvion-contract: k02.identity.v1
+$defs:
+  Pseudonym:
+    $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
+  Scope:
+    description: action:resource
+    type: string
+    pattern: "^[a-z0-9_.-]+:[a-z0-9_.*/-]+$"
+  Autonomy:
+    type: string
+    enum: [assist, supervised, unattended]
+  AgentState:
+    type: string
+    enum: [draft, active, suspended, retired]
+  RevocationReason:
+    type: string
+    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed]
+  CodeGrant:
+    type: object
+    required: [grant_type, code, redirect_uri, code_verifier, client_id]
+    properties:
+      grant_type: { const: authorization_code }
+      code: { type: string }
+      redirect_uri: { type: string, format: uri }
+      code_verifier: { type: string }
+      client_id: { type: string }
+  TokenExchangeGrant:
+    type: object
+    required: [grant_type, subject_token, subject_token_type, audience]
+    properties:
+      grant_type: { const: "urn:ietf:params:oauth:grant-type:token-exchange" }
+      subject_token:
+        description: Access token of the person or holder, or a delegation reference (JWT signed by the runtime)
+        type: string
+      subject_token_type:
+        type: string
+        enum:
+          - "urn:ietf:params:oauth:token-type:access_token"
+          - "urn:ietf:params:oauth:token-type:jwt"
+          - "urn:mycelvion:params:oauth:token-type:delegation"
+      actor_token:
+        description: JWT signed with the runtime or intermediary key; mandatory for agents and intermediaries
+        type: string
+      actor_token_type: { const: "urn:ietf:params:oauth:token-type:jwt" }
+      audience:
+        description: Exactly one component
+        type: string
+        pattern: "^k[0-9]{2}$"
+      scope: { type: string }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      task_grant: { $ref: "common.yaml#/$defs/Id" }
+  ClientCredentialsGrant:
+    type: object
+    required: [grant_type, audience]
+    description: Service identities for background jobs; client authentication by mTLS (RFC 8705)
+    properties:
+      grant_type: { const: client_credentials }
+      audience: { type: string, pattern: "^k[0-9]{2}$" }
+      scope: { type: string }
+      area: { $ref: "common.yaml#/$defs/Area" }
+  TokenResponse:
+    type: object
+    required: [access_token, token_type, expires_in, issued_token_type]
+    properties:
+      access_token: { type: string }
+      token_type: { const: DPoP }
+      expires_in: { type: integer, maximum: 300 }
+      issued_token_type: { const: "urn:ietf:params:oauth:token-type:access_token" }
+      scope: { type: string }
+      id_token:
+        description: Only for the code grant; contains the pseudonym, no name
+        type: string
+  OAuthError:
+    type: object
+    required: [error]
+    properties:
+      error:
+        type: string
+        enum: [invalid_request, invalid_client, invalid_grant, unauthorized_client, unsupported_grant_type, invalid_scope, invalid_target, invalid_dpop_proof, use_dpop_nonce, temporarily_unavailable]
+      error_description:
+        description: Generic text only
+        type: string
+  RevocationList:
+    type: object
+    required: [until, entries]
+    properties:
+      until: { $ref: "common.yaml#/$defs/Timestamp" }
+      entries:
+        type: array
+        items:
+          type: object
+          required: [kind, id, revoked_before]
+          properties:
+            kind: { type: string, enum: [principal, agent, runtime, delegation, area] }
+            id: { type: string }
+            revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+  RuntimeStart:
+    type: object
+    required: [deployment, public_key]
+    properties:
+      deployment: { $ref: "common.yaml#/$defs/Id" }
+      public_key:
+        description: Ephemeral public JWK, kty AKP with alg ML-DSA-65 (RFC 9964); the private key never leaves the runtime
+        type: object
+      run: { $ref: "common.yaml#/$defs/Id" }
+  Runtime:
+    type: object
+    required: [id, deployment, agent, jkt, started, expires, state]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      deployment: { $ref: "common.yaml#/$defs/Id" }
+      agent: { $ref: "#/$defs/Pseudonym" }
+      jkt: { type: string }
+      started: { $ref: "common.yaml#/$defs/Timestamp" }
+      expires: { $ref: "common.yaml#/$defs/Timestamp" }
+      state: { type: string, enum: [running, stopped, killed] }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  AgentDefinitionNew:
+    type: object
+    required: [name, owner, responsible, area, autonomy_ceiling, max_runtime, allowed_scopes]
+    properties:
+      name: { type: string, maxLength: 64 }
+      owner: { $ref: "#/$defs/Pseudonym" }
+      responsible: { $ref: "#/$defs/Pseudonym" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      autonomy_ceiling: { $ref: "#/$defs/Autonomy" }
+      max_runtime:
+        description: ISO 8601 duration, at most PT24H
+        type: string
+        format: duration
+      allowed_scopes:
+        type: array
+        minItems: 1
+        items: { $ref: "#/$defs/Scope" }
+      admission_ref:
+        description: Entry in the K04 registry
+        type: string
+  AgentDefinitionChange:
+    type: object
+    properties:
+      owner: { $ref: "#/$defs/Pseudonym" }
+      responsible: { $ref: "#/$defs/Pseudonym" }
+      autonomy_ceiling: { $ref: "#/$defs/Autonomy" }
+      max_runtime: { type: string, format: duration }
+      allowed_scopes:
+        type: array
+        items: { $ref: "#/$defs/Scope" }
+      state: { $ref: "#/$defs/AgentState" }
+  AgentDefinition:
+    allOf:
+      - $ref: "#/$defs/AgentDefinitionNew"
+      - type: object
+        required: [pseudonym, state, version]
+        properties:
+          pseudonym: { $ref: "#/$defs/Pseudonym" }
+          state: { $ref: "#/$defs/AgentState" }
+          qualification_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+          oversight_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+          revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+          version: { type: string, description: ETag value }
+  DeploymentNew:
+    type: object
+    required: [image_digest, environment]
+    properties:
+      image_digest: { $ref: "common.yaml#/$defs/Hash" }
+      environment: { type: string, enum: [test, production] }
+      admission_ref: { type: string }
+  Deployment:
+    allOf:
+      - $ref: "#/$defs/DeploymentNew"
+      - type: object
+        required: [id, agent, state]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          agent: { $ref: "#/$defs/Pseudonym" }
+          state: { type: string, enum: [pending_admission, admitted, withdrawn] }
+  ReviewNew:
+    type: object
+    required: [kind, result]
+    properties:
+      kind: { type: string, enum: [qualification, oversight] }
+      result: { type: string, enum: [passed, conditions, failed] }
+      next_due: { $ref: "common.yaml#/$defs/Timestamp" }
+  Review:
+    allOf:
+      - $ref: "#/$defs/ReviewNew"
+      - type: object
+        required: [id, reviewer, time, evidence]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          reviewer: { $ref: "#/$defs/Pseudonym" }
+          time: { $ref: "common.yaml#/$defs/Timestamp" }
+          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  DelegationNew:
+    type: object
+    required: [agent, scopes, reason, mode, autonomy, expires]
+    properties:
+      agent: { $ref: "#/$defs/Pseudonym" }
+      scopes:
+        type: array
+        minItems: 1
+        items: { $ref: "#/$defs/Scope" }
+      reason:
+        type: object
+        required: [code]
+        properties:
+          code: { type: string }
+          text: { type: string, maxLength: 200 }
+      task_ref: { type: string }
+      mode: { type: string, enum: [interactive, standing] }
+      autonomy: { $ref: "#/$defs/Autonomy" }
+      valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
+      expires:
+        description: Standing delegations at most 90 days ahead
+        $ref: "common.yaml#/$defs/Timestamp"
+  Delegation:
+    allOf:
+      - $ref: "#/$defs/DelegationNew"
+      - type: object
+        required: [id, delegator, area, state, review_due]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          delegator: { $ref: "#/$defs/Pseudonym" }
+          area: { $ref: "common.yaml#/$defs/Area" }
+          state: { type: string, enum: [active, review_overdue, expired, revoked] }
+          review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+          revoked_at: { $ref: "common.yaml#/$defs/Timestamp" }
+          revoked_reason: { $ref: "#/$defs/RevocationReason" }
+          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  TaskGrant:
+    type: object
+    required: [id, delegation, scopes, expires]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      delegation: { $ref: "common.yaml#/$defs/Id" }
+      scopes:
+        type: array
+        items: { $ref: "#/$defs/Scope" }
+      run: { $ref: "common.yaml#/$defs/Id" }
+      expires: { $ref: "common.yaml#/$defs/Timestamp" }
+  Facts:
+    type: object
+    required: [principal, kind, state, areas, groups, as_of]
+    properties:
+      principal: { $ref: "#/$defs/Pseudonym" }
+      kind: { type: string, enum: [person, agent, service] }
+      state: { type: string, enum: [active, suspended, deprovisioned, erased, draft, retired] }
+      areas:
+        type: array
+        items: { $ref: "common.yaml#/$defs/Area" }
+      groups:
+        description: Group ids (no display names)
+        type: array
+        items: { type: string }
+      revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+      delegation:
+        description: Only if requested; the delegation's current state
+        $ref: "#/$defs/Delegation"
+      as_of: { $ref: "common.yaml#/$defs/Timestamp" }
+  Health:
+    type: object
+    required: [token, directory, idm]
+    properties:
+      token: { type: string, enum: [ready, halted] }
+      directory: { type: string, enum: [ready, degraded] }
+      idm:
+        type: object
+        additionalProperties:
+          type: object
+          properties:
+            state: { type: string, enum: [reachable, unreachable] }
+            last_reconcile: { $ref: "common.yaml#/$defs/Timestamp" }

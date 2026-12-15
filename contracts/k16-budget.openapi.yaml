@@ -66,7 +66,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Reservation"
+                $ref: "k16-budget.schemas.yaml#/$defs/Reservation"
         "403":
           $ref: "#/components/responses/Forbidden"
         "503":
@@ -109,7 +109,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Reservation"
+                $ref: "k16-budget.schemas.yaml#/$defs/Reservation"
         "409":
           $ref: "#/components/responses/Conflict"
   "/v1/reservations/{reservation}/release":
@@ -126,7 +126,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Reservation"
+                $ref: "k16-budget.schemas.yaml#/$defs/Reservation"
         "409":
           $ref: "#/components/responses/Conflict"
   /v1/limits/check:
@@ -176,7 +176,7 @@ paths:
                     - allow
                     - deny
                   reservation:
-                    $ref: "#/components/schemas/Reservation"
+                    $ref: "k16-budget.schemas.yaml#/$defs/Reservation"
                   limits:
                     description: "Names of limits that denied (for the crossing's evidence only)"
                     type: array
@@ -208,7 +208,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Budget"
+                  $ref: "k16-budget.schemas.yaml#/$defs/Budget"
     post:
       tags:
       - Administration
@@ -222,7 +222,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Budget"
+              $ref: "k16-budget.schemas.yaml#/$defs/Budget"
       responses:
         "201":
           description: Created
@@ -246,7 +246,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Limit"
+                  $ref: "k16-budget.schemas.yaml#/$defs/Limit"
     post:
       tags:
       - Administration
@@ -260,7 +260,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Limit"
+              $ref: "k16-budget.schemas.yaml#/$defs/Limit"
       responses:
         "201":
           description: Created
@@ -391,119 +391,3 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    Reservation:
-      type: object
-      required:
-      - id
-      - state
-      - expires
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        state:
-          type: string
-          enum:
-          - open
-          - committed
-          - released
-          - expired
-        amount_cents:
-          type: integer
-        expires:
-          $ref: "common.yaml#/$defs/Timestamp"
-    Budget:
-      type: object
-      required:
-      - scope
-      - subject
-      - amount_cents
-      - period
-      - kind
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        scope:
-          type: string
-          enum:
-          - area
-          - group
-          - user
-          - agent
-        subject:
-          type: string
-          description: Area id
-          group id: null
-          "pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>": null
-        amount_cents:
-          type: integer
-          minimum: 0
-        currency:
-          type: string
-          default: EUR
-        period:
-          type: string
-          enum:
-          - day
-          - week
-          - month
-        kind:
-          type: string
-          enum:
-          - hard
-          - soft
-        thresholds:
-          type: array
-          items:
-            type: integer
-            minimum: 1
-            maximum: 100
-        used_cents:
-          type: integer
-          readOnly: true
-        reserved_cents:
-          type: integer
-          readOnly: true
-    Limit:
-      type: object
-      required:
-      - area
-      - name
-      - unit
-      - maximum
-      - period
-      - key
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        area:
-          $ref: "common.yaml#/$defs/Area"
-        name:
-          type: string
-          pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
-        unit:
-          type: string
-          enum:
-          - count
-          - amount_cents
-        maximum:
-          type: integer
-          minimum: 0
-        period:
-          type: string
-          enum:
-          - hour
-          - day
-          - week
-          - month
-        key:
-          type: array
-          items:
-            type: string
-            enum:
-            - agent
-            - principal
-            - recipient
-            - recipient_domain
-            - target
-            - tool

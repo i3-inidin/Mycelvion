@@ -42,7 +42,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Template"
+                  $ref: "k08-builder.schemas.yaml#/$defs/Template"
   /v1/drafts:
     post:
       tags:
@@ -74,7 +74,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Draft"
+                $ref: "k08-builder.schemas.yaml#/$defs/Draft"
         "403":
           $ref: "#/components/responses/Forbidden"
   "/v1/drafts/{draft}":
@@ -96,7 +96,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Draft"
+                $ref: "k08-builder.schemas.yaml#/$defs/Draft"
     put:
       tags:
       - Drafts
@@ -127,7 +127,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Draft"
+                $ref: "k08-builder.schemas.yaml#/$defs/Draft"
         "400":
           $ref: "#/components/responses/Invalid"
   "/v1/drafts/{draft}/suite":
@@ -148,7 +148,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Suite"
+              $ref: "k08-builder.schemas.yaml#/$defs/Suite"
       responses:
         "200":
           description: Stored
@@ -174,7 +174,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TestRun"
+                $ref: "k08-builder.schemas.yaml#/$defs/TestRun"
         "409":
           $ref: "#/components/responses/Conflict"
   "/v1/runs/{testrun}":
@@ -196,7 +196,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TestRun"
+                $ref: "k08-builder.schemas.yaml#/$defs/TestRun"
   "/v1/drafts/{draft}/publish":
     post:
       tags:
@@ -261,7 +261,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Revalidation"
+                  $ref: "k08-builder.schemas.yaml#/$defs/Revalidation"
   "/v1/revalidations/{revalidation}/cases":
     post:
       tags:
@@ -342,174 +342,3 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    Template:
-      type: object
-      required:
-      - id
-      - name
-      - version
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        version:
-          type: string
-        cases:
-          type: integer
-          description: Visible cases; holdout cases are not listed
-    Draft:
-      type: object
-      required:
-      - id
-      - area
-      - owner
-      - state_hash
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        template:
-          type: string
-        area:
-          type: string
-        owner:
-          type: string
-        manifest:
-          type: object
-        state_hash:
-          $ref: "common.yaml#/$defs/Hash"
-        updated:
-          $ref: "common.yaml#/$defs/Timestamp"
-    Suite:
-      type: object
-      required:
-      - cases
-      properties:
-        cases:
-          type: array
-          items:
-            $ref: k08-test-case.schema.yaml
-        should_threshold:
-          type: number
-          minimum: 0
-          maximum: 1
-          default: 0.8
-        repetitions:
-          type: integer
-          minimum: 3
-          default: 3
-    TestRun:
-      type: object
-      required:
-      - id
-      - subject
-      - reason
-      - state
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        subject:
-          type: string
-          description: "Draft state hash or K04 entry@version"
-        reason:
-          type: string
-          enum:
-          - author
-          - publish
-          - revalidation
-        state:
-          type: string
-          enum:
-          - running
-          - review
-          - passed
-          - failed
-        results:
-          type: array
-          items:
-            type: object
-            properties:
-              case:
-                type: string
-              severity:
-                type: string
-                enum:
-                - must
-                - should
-              category:
-                type: string
-                enum:
-                - function
-                - quality
-                - safety
-                - permission
-                - disclosure
-              passed:
-                type: integer
-                description: Repetitions passed
-              inconclusive:
-                type: integer
-                description: "Repetitions without a valid judge verdict; never counted as passed"
-              of:
-                type: integer
-              transcript_hashes:
-                type: array
-                items:
-                  $ref: "common.yaml#/$defs/Hash"
-              checks_failed:
-                type: array
-                items:
-                  type: string
-        coverage:
-          type: object
-          properties:
-            tools:
-              type: number
-            action_types:
-              type: number
-            injection_sources:
-              type: number
-        manifest_hash:
-          $ref: "common.yaml#/$defs/Hash"
-        warnings:
-          type: array
-          description: Coverage rules in their warning period (K08 LLD 5)
-          items:
-            type: string
-        cost_cents:
-          type: integer
-        model_versions:
-          type: object
-          additionalProperties:
-            type: string
-        evidence:
-          $ref: "common.yaml#/$defs/EvidenceRef"
-    Revalidation:
-      type: object
-      required:
-      - id
-      - entry
-      - version
-      - incident
-      - state
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        entry:
-          $ref: "common.yaml#/$defs/Id"
-        version:
-          type: string
-        incident:
-          $ref: "common.yaml#/$defs/Id"
-        state:
-          type: string
-          enum:
-          - cases_pending
-          - running
-          - passed
-          - failed
-        test_run:
-          $ref: "common.yaml#/$defs/Id"

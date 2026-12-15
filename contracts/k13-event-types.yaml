@@ -1,5 +1,7 @@
 # Catalogue of evidence chain event types (contract k13.event-types.v1)
 # K13 LLD, section 2.2. K13 rejects fields not listed here.
+# Types of platform operations (K13, K14, K17, K18, system) are in k13-event-types.operations.yaml;
+# both files together form the catalogue.
 # Types: id, timestamp, hash, ref (component reference with version), code (fixed value),
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
@@ -426,109 +428,3 @@ types:
       result: { type: code, values: [passed, failed] }
       report_hash: { type: hash }
       incident: { type: id }
-  k13.timestamp:
-    version: 1
-    writers: [k13]
-    fields:
-      size: { type: number }
-      provider: { type: short_text }
-      token_hash: { type: hash }
-  k13.audit-package:
-    version: 1
-    writers: [k13]
-    fields:
-      package: { type: id }
-      from: { type: timestamp }
-      to: { type: timestamp }
-      includes_personal_parts: { type: boolean }
-  k14.halt:
-    version: 1
-    writers: [k14]
-    fields:
-      scope: { type: code, values: [agent, tool, action_type, task, token, key, installation] }
-      target: { type: ref }
-      second_person: { type: boolean }
-  k14.release:
-    version: 1
-    writers: [k14]
-    fields:
-      halt: { type: ref }
-      observation_until: { type: timestamp }
-  k17.access-request:
-    version: 1
-    writers: [k17]
-    fields:
-      request: { type: id }
-      scope: { type: code }
-  k17.erasure:
-    version: 1
-    writers: [k17]
-    fields:
-      request: { type: id }
-      destruction_certificates: { type: ref_list }
-  k17.request:
-    version: 1
-    writers: [k17]
-    fields:
-      request: { type: id }
-      kind: { type: code, values: [access, erasure, rectification, objection] }
-      change: { type: code, values: [opened, confirmed, completed, rejected] }
-      holder: { type: code }
-      due: { type: timestamp }
-  k17.configuration:
-    version: 1
-    writers: [k17]
-    fields:
-      object: { type: code, values: [pilot, fact_sheet, review_approval] }
-      change: { type: code }
-      config_hash: { type: hash }
-  k18.journal.section:
-    version: 1
-    writers: [k18]
-    fields:
-      instance: { type: short_text }
-      from: { type: number }
-      to: { type: number }
-      last_hash: { type: hash }
-  k18.key.destroyed:
-    version: 1
-    writers: [k18]
-    fields:
-      certificate: { type: id }
-      grade: { type: code, values: [N1, N2] }
-      backup_free_from: { type: timestamp }
-  k18.update:
-    version: 1
-    writers: [k18]
-    fields:
-      phase: { type: code, values: [started, completed, rolled_back] }
-      from: { type: short_text }
-      to: { type: short_text }
-  k18.restore:
-    version: 1
-    writers: [k18]
-    fields:
-      backup: { type: short_text }
-      step: { type: code }
-  k18.remote-access:
-    version: 1
-    writers: [k18]
-    fields:
-      phase: { type: code, values: [approved, started, ended] }
-      until: { type: timestamp }
-    persons:
-      approval: { type: short_text, personal: true }
-  system.timestamp.gap:
-    version: 1
-    writers: [k13]
-    fields:
-      from: { type: timestamp }
-      to: { type: timestamp }
-      reason: { type: code, values: [offline, provider_outage] }
-  system.restore:
-    version: 1
-    writers: [k13]
-    fields:
-      lost_from: { type: number }
-      lost_to: { type: number }
-      last_witnessed_checkpoint: { type: number }
