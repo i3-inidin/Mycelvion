@@ -6,11 +6,13 @@ Terms used across the Mycelvion documents. The German term is given because the 
 |---|---|---|
 | Access (K01) | Zugang | The one door through which people and agents enter the platform |
 | Access decision (K03) | Zugriffsentscheidung | The single place that decides authorisation |
-| Access token | Zugangstoken | Token issued by K02 that says who acts for whom at which service; reusable until expiry; never authorises an action on its own |
+| Access token | Zugangstoken | Token issued by K02 that says who acts for whom at which service; for agents single use per plan step (step token); never authorises an action on its own |
 | Action token | Aktions-Token | Token issued by K19 for exactly one action, after authorisation, rulebook and approval |
+| Approval | Freigabe | What an agent holds: permission to obtain a right for a mandate, never the right itself; only crossings hold credentials (I-22) |
 | Area | Bereich | A strictly separated partition within one installation (formerly "tenant") |
 | Audit package | Prüfpaket | Signed export of evidence entries with proofs, for auditors and authorities |
 | Authoritative / reviewed / proven / proposal | maßgeblich / geprüft / bewährt / Vorschlag | The four statuses of a knowledge or memory entry |
+| Certificate authority (K22) | Zertifizierungsstelle | Issues the certificates with which components prove who they are; built from Catenarch (ADR-0021) |
 | Checkpoint | Kontrollpunkt | Signed state of the evidence log (size and root hash), witnessed by a time stamp |
 | Co-determination | Mitbestimmung | Participation rights of employee representatives, e.g. works councils |
 | Crossing | Übergang | One of the three guarded routes to the outside world: knowledge (K09), models (K10), actions (K11) |
@@ -24,9 +26,13 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Key ring | Schlüsselring | Group of keys destroyed together, e.g. per user |
 | Key service | Schlüsseldienst | The K18 interface for signing, wrapping and destroying keys |
 | Kill switch (K14) | Notausschalter | Halts agents, tools, tokens or the whole installation |
+| Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire or a workflow step (ADR-0020) |
 | Principal | Auftraggeber | The person on whose behalf something happens |
 | Purpose | Zweck | The declared purpose of a call, checked by K03 |
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |
 | Run | Lauf | One question, action or background job, identified by a run ID |
 | Sequence number | Laufnummer | Position of an entry in the evidence log |
+| Standing order | Dauerauftrag | Recurring task the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020) |
+| Step token | Schritt-Token | Single-use access token for one step of a task plan and one target; lifetime from the estimate, capped at 30 s for reads and 180 s for model calls and writes |
+| Task plan | Arbeitsplan | List of all steps of a mandate (crossing, target, scope, estimated duration), checked by K02 and signed by K18; closed when the task ends |

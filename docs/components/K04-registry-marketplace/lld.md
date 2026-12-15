@@ -93,7 +93,7 @@ K21 consequence `revalidate` → admission state `revalidation`: no new runtimes
 
 ---
 
-## 5. Marketplace (stage 3)
+## 5. Marketplace (stage 4)
 
 Exports a version as a package: manifest, skill text, K08 test suite, signed with the installation's K18 key `k04.package`. Import validates the signature against a trusted publisher list and the schema, creates an entry with `origin=marketplace` and starts the normal admission. No data, admissions, sources or evidence travel.
 
@@ -121,5 +121,5 @@ Two instances, PostgreSQL (CloudNativePG); the check index is rebuilt from the d
 
 | No. | Point | Proposal |
 |---|---|---|
-| L04-1 | Trusted publishers for the marketplace | Stage 3: INIDIN as first publisher; customers add their own |
+| L04-1 | Trusted publishers for the marketplace | Stage 4: INIDIN as first publisher; customers add their own |
 | L04-2 | Mapping of risk class to EU AI Act categories | Risk class `high` when the agent's purpose falls under Annex III; K17 reviews the mapping |

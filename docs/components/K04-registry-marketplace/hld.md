@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 14 Dec 2026, draft 0.1 |
-| **Build stage** | 1 (minimal: agents and models), 2 (tools, skills, knowledge spaces, apps), 3 (marketplace across customers) |
+| **Build stage** | 1 (minimal: agents and models), 2 (tools, skills, knowledge spaces, apps), 3 (internal catalogue), 4 (marketplace across customers) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K04, I-15, I-16, data model "Registry entry"; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0007](../../decisions/ADR-0007.md), [ADR-0014](../../decisions/ADR-0014.md); [K02 LLD](../K02-identity/lld.md), [K03 LLD](../K03-access-decision/lld.md), [K12 LLD](../K12-learning-loop/lld.md), [K21 LLD](../K21-reporting-system/lld.md) |
 | **LLD** | [lld.md](lld.md) |
 
@@ -18,7 +18,7 @@ K04 is the one catalogue of everything that may run: agents, tools, skills, know
 - Answer the admission check for K02 (new runtimes), K03 (step 5), K10 (models) and K11 (tools), fast and cacheable.
 - Keep learned procedures as **versioned skills** (from K12, via a K11 action), with scope, owner, expiry and sources; withdraw them when K12 withdraws the entry.
 - Suspend or put entries into **revalidation** on request of K21 and K08; restore only when K08 reports a pass and the responsible person confirms.
-- Stage 3: a marketplace across customers for signed templates and skills, never data (I-15).
+- Stage 4: a marketplace across customers for signed templates and skills, never data (I-15).
 
 ## 3. Boundaries
 
@@ -37,7 +37,7 @@ K04 is the one catalogue of everything that may run: agents, tools, skills, know
 | Used | Owners, agent definitions | `k02.identity.v1` |
 | Used | Who may manage and admit | `k03.decision.v1` (`registry.manage`, `registry.admit`) |
 | Used | Evidence | `k13.evidence.v1` |
-| Used | Signing of marketplace packages (stage 3) | `k18.key-service.v1` |
+| Used | Signing of marketplace packages (stage 4) | `k18.key-service.v1` |
 
 ## 5. Key design decisions
 
@@ -49,11 +49,11 @@ K04 is the one catalogue of everything that may run: agents, tools, skills, know
 | K04-D4 | **Four-eyes** in K03 baseline: the owner never admits their own entry; risk class `high` needs an explicit area rule (e.g. data protection officer) | ADR-0014 |
 | K04-D5 | **Skills in the open Agent Skills format** (`SKILL.md` with front matter), stored as text with hash, never as executable code | Portable, readable, reviewable |
 | K04-D6 | **Revalidation is a state**, not a flag: no new runtimes, running sessions end at the next step | HLD K21 |
-| K04-D7 | Marketplace (stage 3) exchanges **signed packages** of templates and skills only; never data, never admissions | I-15; each customer admits on their own |
+| K04-D7 | Marketplace (stage 4) exchanges **signed packages** of templates and skills only; never data, never admissions | I-15; each customer admits on their own |
 
 ## 6. Stage 1 scope
 
-Stage 1 ships the minimal registry: entries of kind `agent` and `model`, admissions, the admission check, events and evidence. Tools, skills, knowledge spaces, apps, revalidation via K08 and the marketplace follow in stage 2 and 3. The API is the same; stage 1 rejects the other kinds with `k04.invalid.kind_not_enabled`.
+Stage 1 ships the minimal registry: entries of kind `agent` and `model`, admissions, the admission check, events and evidence. Tools, skills, knowledge spaces, apps, revalidation via K08 and the marketplace follow in stages 2 to 4. The API is the same; stage 1 rejects the other kinds with `k04.invalid.kind_not_enabled`.
 
 ## 7. Risks
 

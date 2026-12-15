@@ -2,11 +2,17 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 |
-| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0017](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
+| **Version** | 15 Dec 2026, draft 0.5 |
+| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0021](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
 Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked with its source. **[Assumption]** marks additions that are not in the sources and must be confirmed in the low-level design.
+
+**Changes in 0.5** (trust model, [ADR-0020](decisions/ADR-0020.md) and [ADR-0021](decisions/ADR-0021.md)):
+- The customer's IDM is the only identity root; no component requires a credential that it or its dependants issue (I-23). Components prove themselves by certificates from the new component K22.
+- Agents hold approvals, never permissions; only the crossings hold credentials (I-22). A right is obtained only for a mandate, through a signed task plan and single-use step tokens.
+- Scheduled work runs only from standing orders the person signs; the platform stores no refresh token of a person.
+- K09 needs K10 for embeddings (5.2).
 
 **Changes in 0.4** (after an external review of 0.3; consistency only, no new decisions):
 - The action path 3.3 names the limit check in K16 between authorisation and rulebook, as decided in O-02.
@@ -97,7 +103,7 @@ The identifiers K01 to K21 are the units for which a separate high-level and low
 | ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
 | K01 | **Access (F1)** | One door for everyone. For people: web app and Teams integration as a chatbot (stage 1), Slack from stage 2. For agents: MCP server, A2A and REST. The same rules apply to both. | 1 | [R1], [E] ADR-0012 |
-| K02 | **Identity (F2)** | *People:* users and groups come from an external IDM via OIDC, SAML and SCIM, independent of the product (e.g. Entra ID, Google Workspace, Keycloak); a separate sign-in with passkeys remains possible. *Directory:* people, services and agents are identities; areas are strictly separated. *Agent identity* (Custos pattern): three tiers of definition, deployment and runtime. Owner, responsible person, autonomy ceiling and maximum duration are **mandatory fields**. The runtime has its own short-lived key, bound to the access token and the action token. *Access token* (Keyportis pattern, token exchange per RFC 8693): issued by K02; it names the user as `sub`, the agent as `act`, exactly one registered audience, and a scope that can only shrink on exchange. Unknown audiences are rejected, agents get no refresh token, and the session is checked on every exchange. Lifetime for agents by default at most 2 minutes, for intermediaries such as the MCP server at most 5 minutes and never longer than the original token. An access token never replaces an action token. A delegation response without reference, timestamp or end is an error, never a permission. If the person goes away, an agent in an interactive session stops; a standing delegation (triggers, workflows) ends at its expiry, at its review date without confirmation, on revocation or when the person is deprovisioned. *Delegation* as a separate, persistently stored record with scope (action and resource), reason, expiry, review date and revocation. Only people delegate; agent-to-agent delegation is forbidden, and received rights are not passed on. An agent **always acts in a user's context and only with delegated rights, never with its own**. Its effective rights are the intersection of three limits (I-16). Oversight by the responsible person is checked at every decision. Revocation takes effect from a cut-off time. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
+| K02 | **Identity (F2)** | *People:* users and groups come from an external IDM via OIDC, SAML and SCIM, independent of the product (e.g. Entra ID, Google Workspace, Keycloak); a separate sign-in with passkeys remains possible. *Directory:* people, services and agents are identities; areas are strictly separated. *Agent identity* (Custos pattern): three tiers of definition, deployment and runtime. Owner, responsible person, autonomy ceiling and maximum duration are **mandatory fields**. The runtime has its own short-lived key, bound to the access token and the action token. *Access token* (Keyportis pattern, token exchange per RFC 8693): issued by K02; it names the user as `sub`, the agent as `act`, exactly one registered audience, and a scope that can only shrink on exchange. Unknown audiences are rejected, agents get no refresh token, and the session is checked on every exchange. Lifetime for agents by default at most 2 minutes, for intermediaries such as the MCP server at most 5 minutes and never longer than the original token. An access token never replaces an action token; tokens an agent uses are single use per step. A delegation response without reference, timestamp or end is an error, never a permission. *Mandates and task plans* (ADR-0020): a delegation only allows the agent to obtain a right for a mandate (the person's request, a standing order the person signed, a workflow step). For each mandate the agent files a task plan listing every step; K02 checks it with K03, K04, K16 and the K11 rulebook and has it signed. The agent then gets one single-use step token per step and target, with a lifetime from its estimate, capped. One retry per failed step with proof of the failure. K02 maps each person by the IDM's immutable subject, records the sign-in that created a delegation, and stores no refresh token of a person. If the person goes away, an agent in an interactive session stops; a standing delegation (triggers, workflows) ends at its expiry, at its review date without confirmation, on revocation or when the person is deprovisioned. *Delegation* as a separate, persistently stored record with scope (action and resource), reason, expiry, review date and revocation. Only people delegate; agent-to-agent delegation is forbidden, and received rights are not passed on. An agent **always acts in a user's context and only with delegated rights, never with its own**. Its effective rights are the intersection of three limits (I-16). Oversight by the responsible person is checked at every decision. Revocation takes effect from a cut-off time. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
 | K03 | **Access decision (F2)** | One place decides who may see what and trigger which action, by role, attribute, relationship and purpose. Deny beats allow. Decisions are made here and enforced at the crossings. It governs **authorisation**, not the content of an action (that belongs to the rulebook in K11). Fixed order of checks; every decision carries rule ID and policy version; change and proof in the same transaction (Custos pattern). | 1 | [R1], [E] ADR-0005, [A] |
 | K19 | **Token service** | Issues an action token only **after** authorisation (K03), rulebook (K11) and, where needed, human approval have agreed (see 3.3). It takes sender, agent and principal from the verified identity, never from the request. *Fields* per the Custos contract `capability.v1`: principal, agent, runtime key, purpose, action type, tool, target. For write actions, the **exact parameters** are bound via a hash. For read actions, a frame with a budget applies. *Lifecycle* per the Actarius grant: signed, sealed in the evidence chain before issue, valid for seconds to a few minutes (default 5 minutes). Single use is the default for writes; the states are reserved, consumed and invalid. After a restore, all open tokens are revoked. *Keys:* K19 holds **no private key**; it has every token signed by the key service in K18. The same applies to access tokens (K02), the execution receipt (K11) and checkpoints (K13). | 2 | [E] ADR-0004, ADR-0014, [A] |
 | K04 | **Registry and marketplace** | One catalogue for people and agents: agents, tools, skills, knowledge spaces, models and apps, each with owner, purpose, risk class and costs. Only registered and approved items run. First an internal catalogue, later a marketplace across customers. Learned procedures are kept here as versioned skills. Stage 1 has a minimal registry for models and agents. | 1 (minimal), 2 | [R1], [R2] |
@@ -140,7 +146,8 @@ Every layer writes here. Nothing takes effect outside without an entry ([R1]).
 | K15 | **Observability and quality** | Tracing per request, measurement of answer quality (targets in 7.1). Usage is evaluated only in aggregate. | 1 | [R1], [E] ADR-0009 |
 | K16 | **Costs** | Attribution per agent, group, user and area. Budgets with a hard stop, tiered per group (e.g. apprentices, business units, research); basis for routing in K10. | 1 | [R1], [E] ADR-0007 |
 | K17 | **Co-determination and data protection** | Review role for employee representatives, AI fact sheet, pilot mode, access and erasure with proof. | 1 | [R1] |
-| K18 | **Keys, package and operations** | One installable package per customer (containers, Kubernetes with Helm; k3s for installations on one or a few VMs) for three deployment sites (see 7.2). Keys per installation, held by the customer on request. *Key service* as a replaceable interface: sign, wrap keys, destroy with signed proof; private keys never leave it. Candidates are Sigillarch, Azure Key Vault, an HSM and OpenBao. For tokens leaving the platform, a classic signature algorithm (e.g. ES256), because external services often do not yet accept post-quantum signatures. A separate key per user for personal storage, grouped in key rings that can be destroyed together. Automatic, frequent updates with rollback. | 1 | [R1], [R2], [E] ADR-0002, ADR-0017, [A] |
+| K18 | **Keys, package and operations** | One installable package per customer (containers, Kubernetes with Helm; k3s for installations on one or a few VMs) for three deployment sites (see 7.2). Keys per installation, held by the customer on request. *Key service* as a replaceable interface: sign, wrap keys, destroy with signed proof; private keys never leave it. Candidates are Sigillarch, Azure Key Vault, an HSM and OpenBao. For tokens leaving the platform, a classic signature algorithm (e.g. ES256), because external services often do not yet accept post-quantum signatures. A separate key per user for personal storage, grouped in key rings that can be destroyed together. K18 recognises callers by their K22 certificate and needs a person's access token only for person-bound keys (ADR-0020). Automatic, frequent updates with rollback. | 1 | [R1], [R2], [E] ADR-0002, ADR-0017, [A] |
+| K22 | **Certificate authority** | Issues the ML-DSA-65 certificates with which components prove which component they are (mTLS, SPIFFE-style IDs, 24 hours) from an installation root, and distributes trust bundles. CA keys stay in a key store. Independent of K18 and K02, so that no component checks credentials it issued itself (I-23). Built from Catenarch; can run on its own but is part of the platform. | 1 | [E] ADR-0020, ADR-0021 |
 
 ---
 
@@ -168,12 +175,13 @@ Deletions propagate.
 
 ### 3.3 H: Action ([R1], [E] ADR-0004, ADR-0005, ADR-0014)
 
-1. **H1 declare:** The agent declares a typed action with parameters, target and purpose, on behalf of its user. It identifies itself with its runtime key.
+0. **Mandate and task plan (K02, ADR-0020):** The agent acts only for a mandate and only within a signed task plan that lists this action as a step. Without it, no step token and no action token are issued.
+1. **H1 declare:** The agent declares a typed action with parameters, target and purpose, on behalf of its user, naming the plan step. It identifies itself with its runtime key and its step token.
 2. **Authorisation (K03):** Does the user have the right? Is there an active delegation from exactly this user to this agent that covers action and resource? Is the agent admitted for it in the registry? Is the responsible person active? Deny beats allow. If anything is missing, the action is denied.
 3. **Limits (K16):** The quantities of the action type (e.g. amount, number of sends) are checked against daily limits and budgets and reserved until execution or withdrawal (O-02). If a limit is exceeded, the action is denied.
 4. **H2 rulebook (K11):** Code of conduct and prohibitions. Result: allow, deny or refer, each with rule ID and catalogue version.
 5. **Referral:** A person who is not the principal confirms with a justification. The agent then declares again and goes through steps 2 to 4 once more; if anything changed, the approval does not apply.
-6. **H3 token (K19):** Only on "allow" is the action token issued and sealed in the evidence chain. For writes it is bound to the exact parameters and usable only once.
+6. **H3 token (K19):** Only on "allow" is the action token issued for the plan step and sealed in the evidence chain. For writes it is bound to the exact parameters and usable only once. If the step fails, one replacement token may be issued against proof of the failure; an unresolved write is first resolved by H5.
 7. **H4 execute (K11):** The gateway checks signature, parameter hash and content, then halt and clock. It consumes the token and checks the halt again. It then executes in the user context or with its own credentials and issues the execution receipt.
 8. **Guardian (K20):** Immediately in front of the target system, it checks token signature, execution receipt and prohibitions. It can only block.
 9. **H5 verify:** An observer reconciles the target system's logs with tokens and receipts.
@@ -268,7 +276,10 @@ At the personal level, an explicit instruction from the user applies immediately
 |---|---|---|
 | Identity | Person (from IDM), service or agent; area; agent in three tiers (definition, deployment, runtime) with mandatory fields owner, responsible person, autonomy ceiling, maximum duration | K02 |
 | Delegation | Delegator, agent, scope (action and resource), reason, expiry, task, review date, revocation with cut-off time; for autonomous agents limited in time and granted in advance | K02 |
-| Access token | User (`sub`), actor (`act`), audience (exactly one service), scope, reference to the delegation, binding to the runtime key, validity (agent ≤ 2 min, intermediary ≤ 5 min); reusable until expiry; never on its own authorises an action | K02 |
+| Access token | User (`sub`), actor (`act`), audience (exactly one service), scope, reference to the delegation, binding to the runtime key, validity (agent ≤ 2 min, intermediary ≤ 5 min); for agents single use per plan step (claim `stp`), otherwise reusable until expiry; never on its own authorises an action | K02 |
+| Mandate | Reason to act now: the person's request, a standing order fire, a workflow step | K02, K06, K07 |
+| Task plan | Principal, agent, delegation, mandate, purpose, deadline, steps (crossing, action type or tool, target, scope, data class, estimated duration); signed; closed with the task | K02 |
+| Standing order | Person, agent, task, scope (own resources only), schedule, expiry; dual-signed by the person (passkey and K18 key) | K02, K06 |
 | Action token | Principal, agent, runtime key, purpose, action type, tool, target, parameter hash (write) or frame with budget (read), validity, state (reserved, consumed, invalid), signature | K19 |
 | Execution receipt | Token ID, target, content hash, timestamp, gateway signature | K11, K20 |
 | Access rule | Rules by role, attribute, relationship, purpose | K03 |
@@ -303,7 +314,7 @@ At the personal level, an explicit instruction from the user applies immediately
 | Component | needs |
 |---|---|
 | K01 Access | K02, K03, K13, K14 |
-| K02 Identity | external IDM, K18, K13 |
+| K02 Identity | external IDM, K22, K18, K13 |
 | K03 Access decision | K02, K13 |
 | K19 Token service | K02 (access token), K03, K14, K16, K18 (signing), K13; verifies the decision K11 signs, without calling K11 |
 | K04 Registry | K02, K03, K13 |
@@ -311,18 +322,21 @@ At the personal level, an explicit instruction from the user applies immediately
 | K06 Agent runtime | K02, K03, K04, K09, K10, K11, K13, K14, K16, K19 |
 | K07 Workflows | K04, K06, K11, K13 |
 | K08 Agent builder | K04, K15 |
-| K09 Knowledge layer | K02, K03, K13, K14, K18 |
+| K09 Knowledge layer | K02, K03, K10 (embeddings), K13, K14, K18 |
 | K10 Model gateway | K03, K04, K13, K14, K16 |
 | K11 Action gateway | K03, K04, K13, K14, K16, K18, K19, K21 |
 | K20 Guardians | Verification keys of K19 and K11, prohibitions from the rulebook, K13, K14, K21 |
 | K12 Learning loop | Stage 1 (L1, personal memory): K05, K09, K13, K18. Later: K04, K03, K11 (H5 signal; L5 publishing as actions), K15, K17 |
-| K13 Evidence chain | K18, eIDAS time-stamping service |
+| K13 Evidence chain | K22, K18, eIDAS time-stamping service |
 | K14 Kill switch | K13 |
 | K21 Reporting system | K08 (revalidation), K11, K13, K14, K15, K20 |
 | K15 Observability | K13 |
 | K16 Costs | K04, K15 |
 | K17 Co-determination, data protection | K09, K12, K13 |
-| K18 Keys, package, operations | (base) |
+| K18 Keys, package, operations | K22 (certificates of its callers) |
+| K22 Certificate authority | (base: installation root, key store) |
+
+Every component that serves or calls over mTLS also needs K22.
 
 ---
 
@@ -353,6 +367,8 @@ These rules apply to every component and are checked in every low-level design.
 | I-19 | The data class decides before routing which models a call may reach. | [E] ADR-0007 |
 | I-20 | No mandatory dependency on services of a particular cloud provider; every component runs as a container at all three deployment sites. | [E] ADR-0002 |
 | I-21 | Every connection between components is described as a language-neutral contract before code (e.g. OpenAPI, Protobuf, AsyncAPI). | [E] ADR-0001 |
+| I-22 | An agent holds approvals, never permissions. Only the crossings hold credentials for sources, models and targets, and use them only for a step of a signed task plan. | [E] ADR-0020 |
+| I-23 | No component requires a credential that it, or a component depending on it, has to issue. | [E] ADR-0020 |
 
 ---
 
@@ -396,7 +412,7 @@ Measured on a demo data set with a test set.
 
 ## 8. Decisions, reviews and open questions
 
-The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0017).
+The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0021).
 
 **Completed reviews** (analysis [A] of 14 Dec 2026, Keyportis and Sigillarch as addenda):
 
@@ -408,26 +424,26 @@ The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0017).
 | P-04 | Keyportis | Does not replace K19 but covers the step before it (access token). Patterns for K02 (token exchange, audiences, strict delegation check), for K01 and K09 (intermediary pattern at the MCP server), for K18 and K19 (separate signing process) and for K13 (no log, no output). Not integrated: no connection to external IDMs, delegation without a real source. The K02 LLD compares Keyportis with Keycloak. |
 | P-05 | Sigillarch | Key management (KMS), not an issuer of action tokens. Candidate for the key service in K18 and signer for K02, K11, K13 and K19; model for O-04 and for consuming the nonce last. Limit: built only for dedicated VMs, no Kubernetes package, no HSM. |
 
-**Resolved points** (14 Dec 2026, [ADR-0017](decisions/ADR-0017.md)):
+**Resolved points** (14 Dec 2026, [ADR-0017](decisions/ADR-0017.md); O-03 on 15 Dec 2026, [ADR-0020](decisions/ADR-0020.md)):
 
 | No. | Question | Result |
 |---|---|---|
 | O-01 | Evaluate the rulebook with an existing rule language? | Yes. Rule documents remain the format, OPA/Rego is the evaluator (K11, K20). |
 | O-02 | Where do authorisation-like parts of the Actarius rulebook go? | Roles such as `payment.approve` → K03; daily limits and read budgets → K16; content rules stay in K11. Check order K03 → K16 → K11 → token (K19). |
 | O-05 | Licence files in Custos, Actarius and Mnemosarch | All four repos (with Keyportis) have a `LICENSE` with AGPL-3.0 (checked in [A]). Still to fix: `Cargo.toml` in Mnemosarch (says Apache-2.0) and `package.json` in Keyportis (says UNLICENSED). |
+| O-03 | Execution in the user context | Interactive runs: On-Behalf-Of with the person's live session token, held by the crossing for the session only. Scheduled runs: person-signed standing orders, executed with an application permission the customer narrows (Exchange RBAC for Applications, `Sites.Selected`), own resources only. No refresh token is stored; the agent never sees a user token. |
 
 **Open points before the low-level designs:**
 
 | No. | Question | Affects |
 |---|---|---|
-| O-03 | Execution in the user context (OAuth On-Behalf-Of via Entra ID) has no model; Keyportis also exchanges only its own tokens. To be designed in the K11 LLD, including how a key-bound user token is exchanged without losing the binding. | K11, K02 |
 | O-04 | Provable erasure through key destruction: **model available** (Sigillarch destroys with a signed certificate and names the date from which no backup contains the key). To be checked in the K18 LLD: whether Key Vault or an HSM at the customer provide equivalent proof; adapt the connection in Mnemosarch (`mn-sigillarch`). | K13, K18, I-09 |
 
 ---
 
 ## 9. Next steps: document structure per component
 
-Each component K01 to K21 gets two documents:
+Each component K01 to K22 gets two documents:
 
 ```
 docs/
@@ -445,6 +461,7 @@ contracts/                           machine-readable contracts (OpenAPI, AsyncA
 
 Proposed order, by build stage 1 and dependencies:
 
+0. K22 Certificate authority (ADR-0021)
 1. K18 Keys, package and operations
 2. K13 Evidence chain
 3. K02 Identity
@@ -455,4 +472,4 @@ Proposed order, by build stage 1 and dependencies:
 8. K01 Access (web, Teams, MCP, REST)
 9. K12 Learning loop (L1 and personal memory)
 10. K14 Kill switch, K15 Observability, K17 Co-determination and data protection
-11. Stage 2: K19 and K11 together (after O-03), K20, K21, K04, K06, K07, K08
+11. Stage 2: K19 and K11 together, K20, K21, K04, K06, K07, K08

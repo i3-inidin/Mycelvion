@@ -1,6 +1,6 @@
 # Architecture decision records (ADRs)
 
-All decisions were made on 14 Dec 2026.
+ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 and ADR-0021 on 15 Dec 2026.
 
 | ADR | Title | Origin |
 |---|---|---|
@@ -23,3 +23,5 @@ All decisions were made on 14 Dec 2026.
 | [ADR-0017](ADR-0017.md) | Rulebook, tokens and key service | O-01, O-02, O-05, P-04 and P-05 in high-level design 0.3 |
 | [ADR-0018](ADR-0018.md) | Coding guideline, coding agents and post-quantum cryptography | Request by Yves on 14 Dec 2026 |
 | [ADR-0019](ADR-0019.md) | Agent sandbox lifecycle and patterns from the GoSec review | Review requested by Yves on 14 Dec 2026 |
+| [ADR-0020](ADR-0020.md) | Trust model: approvals, not permissions | Review of the trust core and of delegation with Yves on 15 Dec 2026 |
+| [ADR-0021](ADR-0021.md) | Catenarch as the platform's certificate authority (K22) | Decision by Yves on 15 Dec 2026 |
