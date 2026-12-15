@@ -74,12 +74,12 @@ Guiding principle from [R1]: **One door for requests, three guarded crossings to
 
 ## 6. Build stages
 
-Each stage requires the previous one ([R1]). The learning loop is distributed across these stages according to [R2]. Unlike [R1], the model gateway already comes in stage 1 (ADR-0013).
+Each stage requires the previous one ([R1]). The learning loop is distributed across these stages according to [R2]. Unlike [R1], the model gateway and a minimal registry already come in stage 1 (ADR-0013); the internal catalogue comes in stage 3 and the marketplace across customers in stage 4.
 
 | Stage | Platform ([R1]) | Learning ([R2]) |
 |---|---|---|
-| 1 | Identity (IDM, agent delegation), knowledge layer with connectors per open standard including Microsoft Graph (ADR-0015), assistant, model gateway with routing, web, Teams and MCP | Record every run in a structured way, capture feedback, evaluate unanswered questions and usage per source; personal, viewable memory |
-| 2 | Registry, action gateway with token service, guardians and reporting system, first agents, Slack, special connectors for legacy systems | Drafts for owners: the system proposes, a person publishes |
+| 1 | Identity (IDM, agent delegation, task plans), certificate authority (K22), minimal registry (agents and models), knowledge layer with connectors per open standard including Microsoft Graph (ADR-0015), assistant, model gateway with routing, web, Teams and MCP | Record every run in a structured way, capture feedback, evaluate unanswered questions and usage per source; personal, viewable memory |
+| 2 | Full registry (tools, skills, knowledge spaces, apps), action gateway with token service, guardians and reporting system, first agents, Slack, special connectors for legacy systems | Drafts for owners: the system proposes, a person publishes |
 | 3 | Internal catalogue | Autonomous learning within narrow limits: low-risk lessons per agent or team, with tests and expiry |
 | 4 | Marketplace across customers | Organisation-wide sharing with impact measurement and recall |
 
