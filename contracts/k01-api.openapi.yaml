@@ -14,7 +14,7 @@ info:
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k01.api.v1
   x-mycelvion-consumers:
-  - external clients
+  - people's clients
 servers:
 - url: "https://k01-api.{namespace}.svc"
   variables:
@@ -35,10 +35,11 @@ paths:
       - Agent requests
       operationId: requestAgent
       summary: Ask a person's agent (inbound request, ADR-0022)
-      description: "Accepted from people, from registered external clients (token audience k01-api) and\
+      description: "Accepted from people and\
         \ from platform agents with a disclose step token (audience k01, target k01:agent/<agent>).\
         \ The request runs under the receiving person's inbound standing order, or waits in that person's\
-        \ inbox. The requester learns only the state and, when released, the answer."
+        \ inbox. The requester learns only the state and, when released, the answer. Outside agents never\
+        \ use this API; registered partners reach agents through k01.external.v1 (ADR-0027)."
       parameters:
       - name: agent
         in: path

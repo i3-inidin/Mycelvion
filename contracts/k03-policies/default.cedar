@@ -60,6 +60,11 @@ when { resource has owner && resource.owner == principal };
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"agent.request", resource is Mycelvion::Agent)
 when { resource.listed && resource.state == "active" && principal.state == "active" };
 
+@id("default.agent.request-external")
+@reason("ADR-0027: agents on the area's external allow-list may be asked by active people of that area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"agent.request", resource is Mycelvion::ExternalAgent)
+when { resource.state == "active" && principal.state == "active" && context.area == resource.area };
+
 // Own resources (G-01 of the use-case simulation, run 01): a person may create, change and
 // delete in their own mailbox, calendar and files. An agent uses this only when the person's
 // delegation names the scope (e.g. write:calendar/self) and the step is in a signed plan; the

@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.9.0 (external requesters of front agents, ADR-0027).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.10.0 (allow-listed external agents, ADR-0027).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -43,6 +43,11 @@ namespace Mycelvion {
     risk_class: String,         // from the K04 registry
     person?: Person,            // the person a deployment acts for (agent directory, K04)
     listed: Bool,               // listed in the agent directory (K04 LLD 4.1)
+  };
+  entity ExternalAgent = {      // allow-listed agent outside the installation (K04, ADR-0027)
+    area: Area,                 // area whose allow-list holds the entry
+    domain: String,             // verified domain of its signing key
+    state: String,              // active, suspended, removed
   };
   entity Purpose = {
     data_classes: Set<String>,  // data classes this purpose may touch
@@ -192,7 +197,7 @@ namespace Mycelvion {
   // Inbound requests to another person's agent (ADR-0022)
   action "agent.request" appliesTo {
     principal: [Person],
-    resource: [Agent],
+    resource: [Agent, ExternalAgent],
     context: RequestContext,
   };
   // Administration

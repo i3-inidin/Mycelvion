@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K01 external front API
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Entry for outward-facing agents (ADR-0027, K01 LLD part 2): web chat, form intake\
     \ and the agent endpoint for external agents. No customer accounts and no login: every\
     \ conversation carries an identity level E0 to E2 set by K01. Everything that comes in is\
@@ -42,7 +42,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/AgentCard"
   "/ext/v1/{front}/conversations":
     post:
       tags:
@@ -233,6 +233,35 @@ components:
           type: boolean
         expires:
           $ref: "common.yaml#/$defs/Timestamp"
+    AgentCard:
+      description: "Card of a front agent, following the A2A agent card; fields Mycelvion fills"
+      type: object
+      required: [name, description, url, version, skills, provider, securitySchemes, x-mycelvion]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        url: { type: string, format: uri }
+        version: { type: string }
+        provider: { type: object, properties: { organization: { type: string }, url: { type: string, format: uri } } }
+        skills:
+          type: array
+          items:
+            type: object
+            required: [id, name, description]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              description: { type: string }
+              levels: { type: array, items: { type: string, enum: [E0, E1, E2] } }
+        securitySchemes: { type: object }
+        signatures: { type: array, items: { type: object }, description: "JWS over the card with the installation's agent key (K22)" }
+        x-mycelvion:
+          type: object
+          required: [ai_notice, levels]
+          properties:
+            ai_notice: { type: string }
+            levels: { type: array, items: { type: string, enum: [E0, E1, E2] } }
+            limits: { type: object, description: "Published rate limits per requester" }
     Answer:
       type: object
       required:

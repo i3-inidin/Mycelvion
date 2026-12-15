@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: retrieval"
-  version: 0.2.0
+  version: 0.3.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -222,6 +222,41 @@ paths:
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
+  /v1/contact-lookup:
+    post:
+      tags: [Sources]
+      operationId: lookupContact
+      summary: Delivery handle for the contact on file of a customer reference (ADR-0027, K09 LLD 3.6); K01 only
+      description: >
+        Reads the CRM or ERP source of the "public front" area live. Returns a handle that K01
+        uses to send a one-time code, and a masked address; never the address itself. Not indexed;
+        the address is not written to the evidence.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference, channel]
+              properties:
+                reference: { type: string, maxLength: 64 }
+                channel: { type: string, enum: [email, sms] }
+      responses:
+        "200":
+          description: Contact found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [handle, masked]
+                properties:
+                  handle: { type: string, description: "Opaque, valid 10 minutes, usable once by K01" }
+                  masked: { type: string, description: "e.g. j***@e***.com" }
+        "404": { description: No contact on file; K01 answers the requester as if a code was sent }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /v1/health:
     get:
       tags: [Operations]

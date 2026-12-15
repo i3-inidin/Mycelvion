@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.22.0
+version: 0.23.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -356,6 +356,16 @@ types:
     fields:
       partner: { type: id }
       change: { type: code, values: [proposed, confirmed, rejected, revoked, expired, key_rotated] }
+  k01.outbound:
+    version: 1
+    writers: [k01]
+    fields:
+      request: { type: id }
+      run: { type: id }
+      entry: { type: id }
+      domain: { type: short_text }
+      result: { type: code, values: [sent, answered, refused, failed, expired] }
+      disclosed_hash: { type: hash }
   k01.session:
     version: 1
     writers: [k01]
