@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.7.0 (notify.broadcast for campaigns).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.8.0 (reporting lines and absences, ADR-0026).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -16,6 +16,7 @@ namespace Mycelvion {
   entity Person in [Group] = {
     areas: Set<Area>,
     state: String,              // active, suspended, deprovisioned, erased
+    manager?: Person,           // from the IDM (ADR-0026)
   };
   entity Service = {
     component: String,          // k09, k12, ...
@@ -66,7 +67,7 @@ namespace Mycelvion {
   entity Target = {             // target of an action or read (mailbox, calendar, directory, system)
     area: Area,
     data_class: String,
-    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, workflow, a package kind (hr.leave), or a system kind
+    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, workflow, absence, a package kind (hr.leave), or a system kind
     owner?: Person,             // for a person's own mailbox, calendar or files
   };
   entity RegistryEntry = {      // K04 registry entry (agent, tool, skill, knowledge space, model, app)

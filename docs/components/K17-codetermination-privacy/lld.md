@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (attestation records 6; holder registry for stage 2, legal hold 3.1) |
+| **Version** | 15 Dec 2026, draft 0.4 (review of people-related agents; attestation records 6; holder registry for stage 2, legal hold 3.1) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -70,6 +70,7 @@ A legal hold keeps a person's data that the controller needs for the establishme
 ## 4. Review role and fact sheet
 
 - **Review role** (`k17.reviewer`): K03 role with `audit.read` on configuration objects only: policy sets, purposes, data classes, model catalogue and routing rules, budgets and limits, retention settings, dashboards (aggregated, minimum 5 people), fact sheet, change history of these objects. Baseline policy forbids access to conversations, personal stores, usage per person and personal parts of evidence.
+- **People-related agents** (ADR-0026): admission waits for the review role's approval (works council, employees' trustee or equivalent) and a completed DPIA from the K17 template; the fact sheet lists the agent, its availability-only purpose and the boundary.
 - **Change notification:** configuration changes flagged `co_determination` (K03 LLD 5.2) notify the review role and can require its approval before activation (installation setting).
 - **AI fact sheet:** generated on every configuration change: purpose of the system, models and providers (with location), data classes per provider, human oversight (delegations, autonomy levels, approvals), limits of the assistant (abstention, status), retention, contacts. Serves transparency duties under the EU AI Act for deployers and information duties under GDPR Art. 13/14 as input; the customer adapts wording.
 - **Records of processing:** one record per purpose from the K03 purpose catalogue, with legal basis, data classes, recipients (providers from K10), retention.

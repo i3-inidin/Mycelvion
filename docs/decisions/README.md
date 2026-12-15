@@ -29,3 +29,4 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0022 on 15 Dec 20
 | [ADR-0023](ADR-0023.md) | Customer action type packages and disclosure about the requester | Use-case simulation run 01, wave 2 approved by Yves on 15 Dec 2026 |
 | [ADR-0024](ADR-0024.md) | Areas are strict partitions; organisation-wide reads may cross them | Decision D1 by Yves on 15 Dec 2026 |
 | [ADR-0025](ADR-0025.md) | Service accounts for organisational agents | Decision D2 by Yves on 15 Dec 2026 |
+| [ADR-0026](ADR-0026.md) | People relations and the boundary for HR and management agents | Decision D4 by Yves on 15 Dec 2026 |

@@ -379,6 +379,9 @@ $defs:
         description: Group ids (no display names)
         type: array
         items: { type: string }
+      manager:
+        description: Pseudonym of the person's manager from the IDM (ADR-0026); persons only
+        allOf: [{ $ref: "#/$defs/Pseudonym" }]
       revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
       delegation:
         description: Only if requested; the delegation's current state

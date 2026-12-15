@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 (service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 15 Dec 2026, draft 0.6 (manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **HLD** | [hld.md](hld.md) |
@@ -97,7 +97,7 @@ erDiagram
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `person` | pseudonym, idm_connection, idm_issuer, idm_subject (immutable claim per IDM type, unique pair), name_enc, email_enc, areas[], state `active / suspended / deprovisioned / erased`, `revoked_before`, created, updated | `revoked_before` is the cut-off: tokens with `auth_time` or `iat` before it are invalid |
+| `person` | pseudonym, idm_connection, idm_issuer, idm_subject (immutable claim per IDM type, unique pair), name_enc, email_enc, areas[], manager (pseudonym, ADR-0026), state `active / suspended / deprovisioned / erased`, `revoked_before`, created, updated | `revoked_before` is the cut-off: tokens with `auth_time` or `iat` before it are invalid |
 | `group` | id, idm_id, display_name, area | Groups only ever belong to one area |
 | `membership` | person, group, source `scim / jit / reconcile` | |
 | `service_identity` | pseudonym, component, spiffe_id, areas[] | Created at installation by K18/K14 |
@@ -273,6 +273,7 @@ Other IDMs and targets (Google Workspace) use the equivalent: domain-wide delega
 - Mapping: `externalId` → `idm_subject`; `active=false` → `suspended`; DELETE → `deprovisioned`.
 - Initial load: SCIM bulk (`/Bulk`, RFC 7644 3.7) is offered from stage 2; in stage 1 the first load of large tenants runs through the reconciler (Graph delta query), which is not rate-limited by SCIM push cycles. Area comes from a group mapping (`group → area`) configured per installation.
 - Extension `urn:mycelvion:params:scim:schemas:extension:1.0:User` is read-only (pseudonym, areas).
+- Reporting line (ADR-0026): the enterprise extension's `manager.value` (SCIM, RFC 7643 4.3) is mapped to the manager's pseudonym; the reconciler also reads Microsoft Graph `manager` or Google `relations`. A manager outside the installation is ignored.
 
 ### 6.2 Just-in-time provisioning
 

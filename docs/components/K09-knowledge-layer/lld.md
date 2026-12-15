@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 (rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 15 Dec 2026, draft 0.6 (absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -139,8 +139,9 @@ Scheduling needs facts, not content. Free/busy and address book reads may cover 
 | Free/busy slots of people and rooms | `calendar/getSchedule` | `Target` kind `calendar.free-busy` (others), `calendar` with owner = principal (own) | Interactive: On-Behalf-Of. Scheduled: application permission narrowed by Exchange RBAC for Applications (`Calendars.ReadBasic`), as in 3.3 |
 | Address book lookup | `users`, `me/people` | `Target` kind `directory` | On-Behalf-Of; scheduled: `User.ReadBasic.All` |
 | Rooms | `places/microsoft.graph.room` | `Target` kind `places` | On-Behalf-Of; scheduled: `Place.Read.All` |
+| Absences (ADR-0026) | HR system through a `row_owner` source, or approved out-of-office in the calendar | `Target` kind `absence` (own, or direct reports' through `default.team.absence-read`) | Source credential of the connector |
 
-Results contain only times, ids, display names, addresses and fixed enums: never the subject, body, location text or attendees of an event. They carry `trust: internal` and data class `internal`, so they do not switch on `untrusted_input` or `sensitive_data` in an agent session (K06 LLD 4). Each call is decided by K03 and evidenced like a retrieval (`f.retrieval.evidence`, operation name instead of query hash). Booking a room is a `calendar.write` on the own calendar with the room's address as attendee; whether the room accepts is the room mailbox's booking policy in Exchange.
+Absence results contain only date ranges and the state `absent`, never the type or reason. Results contain only times, ids, display names, addresses and fixed enums: never the subject, body, location text or attendees of an event. They carry `trust: internal` and data class `internal`, so they do not switch on `untrusted_input` or `sensitive_data` in an agent session (K06 LLD 4). Each call is decided by K03 and evidenced like a retrieval (`f.retrieval.evidence`, operation name instead of query hash). Booking a room is a `calendar.write` on the own calendar with the room's address as attendee; whether the room accepts is the room mailbox's booking policy in Exchange.
 
 ---
 

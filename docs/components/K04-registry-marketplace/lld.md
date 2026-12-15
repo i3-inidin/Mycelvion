@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (personal agents, action type packages in app manifests) |
+| **Version** | 15 Dec 2026, draft 0.4 (people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml); Cedar actions `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence type `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -71,6 +71,7 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 1. Owner registers a version (`registry.manage`).
 2. Owner requests admission for an area with limits. For agents, K08 must report the test suite passed for this version.
 3. Reviewer decides (`registry.admit`). K03 baseline forbids the owner and any agent; risk class `high` needs an explicit area rule.
+   **People-related agents** (manifest `people_related: true`, ADR-0026) get risk class `high`, need the K17 review (K17 LLD 4) and the mandatory K08 cases. K04 refuses any agent manifest whose declared purpose or tools include ranking, scoring or assessing people, allocation by skill, behaviour or performance, per-person history statistics, or emotion inference (`k04.invalid.purpose`).
 4. Decision is evidenced (`k04.admission`) and published (`k04.admission.changed`); caches in K02, K03, K10, K11 invalidate.
 5. Admissions expire (default 12 months; `high` 6 months). K21 tracks the obligation 30 days before.
 
@@ -116,6 +117,7 @@ Exports a version as a package: manifest, skill text, K08 test suite, signed wit
 |---|---|
 | `k04.invalid.kind_not_enabled` | Kind not available in this build stage |
 | `k04.invalid.manifest` | Manifest fails the kind's schema |
+| `k04.invalid.purpose` | Manifest declares a purpose outside the boundary of ADR-0026 |
 | `k04.conflict.version_exists` | Version already registered |
 | `k04.forbidden.self_admission` | Owner tried to admit own entry (also K03 baseline) |
 | `k04.conflict.revalidation_open` | Admission cannot be restored before K08 passes |

@@ -59,7 +59,13 @@
      }
     }
    ],
-   "state": "active"
+   "state": "active",
+   "manager": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
+    }
+   }
   },
   "parents": [
    {
@@ -749,6 +755,52 @@
     "__entity": {
      "type": "Mycelvion::Area",
      "id": "sales"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "absence-anna"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "internal",
+   "kind": "absence",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-anna"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "absence-dora"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "internal",
+   "kind": "absence",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
     }
    }
   },
