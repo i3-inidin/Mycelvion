@@ -8,9 +8,16 @@ forbid (principal, action, resource)
 when { principal has areas && !principal.areas.contains(context.area) };
 
 @id("baseline.area.resource")
-@reason("I-15")
+@reason("I-15; organisation-wide exception of ADR-0024")
 forbid (principal, action, resource)
-when { resource has area && resource.area != context.area };
+when { resource has area && resource.area != context.area }
+// ADR-0024 (D1 = A): within one installation, the address book, free/busy times and inbound
+// agent requests may cross areas. Content (calendar entries, documents, mail) never does.
+unless {
+  (action == Mycelvion::Action::"read" && resource is Mycelvion::Target &&
+   ["directory", "calendar.free-busy"].contains(resource.kind)) ||
+  (action == Mycelvion::Action::"agent.request" && resource is Mycelvion::Agent)
+};
 
 @id("baseline.principal.inactive")
 @reason("K02 state")

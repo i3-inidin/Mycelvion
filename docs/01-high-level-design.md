@@ -360,7 +360,7 @@ These rules apply to every component and are checked in every low-level design.
 | I-12 | No learning about people. Per-person metrics stay in the personal store and move up only aggregated per task type. | [R2] |
 | I-13 | The personal store is technically readable only by the user and agents acting for them, not even by administrators. | [R2] |
 | I-14 | Model weights are not changed from use. | [R2] |
-| I-15 | Areas are strictly separated; each installation has exactly one customer. | [R1], [E] ADR-0002 |
+| I-15 | Areas are strictly separated; each installation has exactly one customer. Only the address book, free/busy times and inbound agent requests may cross areas of one installation; content never does (ADR-0024). | [R1], [E] ADR-0002, ADR-0024 |
 | I-16 | An agent never acts with its own rights. Its effective rights are the intersection of three limits: its user's rights, the delegated scope and the agent's admission in the registry (K04). Admission only restricts and never grants rights. | [E] ADR-0004, ADR-0014 |
 | I-17 | Every action needs a valid action token. The gateway consumes it before execution and issues an execution receipt; the guardian independently checks token signature and receipt. A token is created only after authorisation, rulebook and, where needed, approval. | [E] ADR-0004, ADR-0005, ADR-0014 |
 | I-18 | Authorisation (may the action happen?) and behaviour (may this content go out?) are checked separately and in sequence. | [E] ADR-0005 |

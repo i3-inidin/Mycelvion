@@ -26,7 +26,7 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-06 | Contract with a qualified time-stamping service on the EU Trusted List | all | C | K13 LLD, ADR-0006 |
 | R-07 | Model access: provider contracts with keys in the key store, or GPU nodes for local models | all | C | K10 LLD |
 | R-08 | IdP that speaks OIDC or SAML; SCIM 2.0 where available; AD or LDAP through the bundled Keycloak | all | C | K02 LLD 6.1, 6.2 |
-| R-09 | IdP groups: first administrator group per area, group-to-area mapping by group object id, group "standing orders enabled" (stage 2) | all | C | K02 LLD 6.3, 7.3 |
+| R-09 | IdP groups: departments and teams as groups, areas only for strict partitions such as legal entities (ADR-0024); first administrator group per area, group-to-area mapping by group object id, group "standing orders enabled" (stage 2) | all | C | K02 LLD 6.3, 7.3 |
 | R-10 | Microsoft 365 (if used): app registrations of K09 and K11, admin consent, `Sites.Selected` grants per site | all with M365 | C | K09 LLD, K02 LLD 5.6 |
 | R-11 | Exchange Online RBAC for Applications: management scope built from the group "standing orders enabled" (stage 2, scheduled work) | all with M365 | C | K02 LLD 5.6 |
 | R-12 | Air-gapped machine and two people for the installation root ceremony | A, B (I at C) | S | K22 LLD |

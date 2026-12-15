@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (action type packages and package scope patterns, ADR-0023) |
+| **Version** | 15 Dec 2026, draft 0.5 (action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -130,7 +130,7 @@ New product action types are added with K11's action catalogue (stage 2); each n
 
 | Tier | Content | Who changes it | Can be weakened? |
 |---|---|---|---|
-| **Baseline** | Only `forbid` rules: areas (I-15), inactive principals and agents, agent without delegation (I-16), purpose and data class (I-04, I-19), personal store (I-13), approval only by people (I-06), no `execute` at `assist`, four-eyes for policy approval, no administration by agents | INIDIN, signed with the product release | No; Cedar's `forbid` wins over every `permit` |
+| **Baseline** | Only `forbid` rules: areas (I-15, with the one organisation-wide exception of ADR-0024 for `directory`, `calendar.free-busy` and `agent.request`), inactive principals and agents, agent without delegation (I-16), purpose and data class (I-04, I-19), personal store (I-13), approval only by people (I-06), no `execute` at `assist`, four-eyes for policy approval, no administration by agents | INIDIN, signed with the product release | No; Cedar's `forbid` wins over every `permit` |
 | **Default** | `permit` rules for source rights, own personal store, model use, space writers, own mailbox, calendar and files (read, write, change, delete, disclose), organisation-wide reads and tickets (`default.org.*`) | INIDIN, shipped | A customer can disable single rules per area |
 | **Area** | Customer rules per area: roles (e.g. `payment.approve`, O-02), additional forbids | Area administrators, with a second person | Only by a new version |
 

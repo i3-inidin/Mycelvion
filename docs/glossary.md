@@ -12,13 +12,14 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Approval | Freigabe | What an agent holds: permission to obtain a right for a mandate, never the right itself; only crossings hold credentials (I-22) |
 | Agent directory | Agenten-Adressbuch | K04 list of agents that may be asked, for whom they act and what they answer (ADR-0022) |
 | Action type package | Aktionstyp-Paket | An installation's own action types (e.g. `hr.leave-request`) with parameters, routes and kinds, admitted with a K04 app (ADR-0023) |
-| Area | Bereich | A strictly separated partition within one installation (formerly "tenant") |
+| Area | Bereich | A strictly separated partition within one installation (formerly "tenant"), e.g. a legal entity; departments are groups, not areas (ADR-0024) |
 | Audit package | Prüfpaket | Signed export of evidence entries with proofs, for auditors and authorities |
 | Authoritative / reviewed / proven / proposal | maßgeblich / geprüft / bewährt / Vorschlag | The four statuses of a knowledge or memory entry |
 | Certificate authority (K22) | Zertifizierungsstelle | Issues the certificates with which components prove who they are; built from Catenarch (ADR-0021) |
 | Checkpoint | Kontrollpunkt | Signed state of the evidence log (size and root hash), witnessed by a time stamp |
 | Co-determination | Mitbestimmung | Participation rights of employee representatives, e.g. works councils |
 | Crossing | Übergang | One of the three guarded routes to the outside world: knowledge (K09), models (K10), actions (K11) |
+| Department | Abteilung | An organisational unit; modelled as an IDM group, not as an area (ADR-0024) |
 | Deployment site | Betriebsort | A: customer's Azure tenant, B: customer's data centre, C: our EU cloud |
 | Destruction certificate | Vernichtungsnachweis | Signed proof that a key has been destroyed |
 | Evidence chain (K13) | Nachweiskette | Tamper-evident log of every decision, retrieval and action |

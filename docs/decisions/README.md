@@ -27,3 +27,4 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0022 on 15 Dec 20
 | [ADR-0021](ADR-0021.md) | Catenarch as the platform's certificate authority (K22) | Decision by Yves on 15 Dec 2026 |
 | [ADR-0022](ADR-0022.md) | Outbound and inbound agent requests, and access modes in delegations | Decision by Yves on 15 Dec 2026 |
 | [ADR-0023](ADR-0023.md) | Customer action type packages and disclosure about the requester | Use-case simulation run 01, wave 2 approved by Yves on 15 Dec 2026 |
+| [ADR-0024](ADR-0024.md) | Areas are strict partitions; organisation-wide reads may cross them | Decision D1 by Yves on 15 Dec 2026 |

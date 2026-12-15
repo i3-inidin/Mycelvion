@@ -132,7 +132,7 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 
 ### 3.5 Availability, directory and rooms (ADR-0022)
 
-Scheduling needs facts, not content. `k09.availability.v1` offers three live operations on Microsoft Graph, served by the retrieval service and the Graph connector worker; nothing is indexed.
+Scheduling needs facts, not content. Free/busy and address book reads may cover people of other areas of the installation (ADR-0024); rooms and everything else stay in the caller's area. `k09.availability.v1` offers three live operations on Microsoft Graph, served by the retrieval service and the Graph connector worker; nothing is indexed.
 
 | Operation | Graph | K03 resource | Credential |
 |---|---|---|---|

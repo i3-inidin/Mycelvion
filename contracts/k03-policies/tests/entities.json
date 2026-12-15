@@ -607,5 +607,64 @@
    }
   },
   "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "fb-finance"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "finance"
+    }
+   },
+   "data_class": "internal",
+   "kind": "calendar.free-busy"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "cal-ben"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "finance"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "calendar",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-ben"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Agent",
+   "id": "a-hr"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "finance"
+    }
+   },
+   "state": "active",
+   "autonomy_ceiling": "supervised",
+   "risk_class": "limited",
+   "listed": true
+  },
+  "parents": []
  }
 ]
