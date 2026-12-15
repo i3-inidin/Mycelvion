@@ -1,0 +1,170 @@
+# Path items /v1/task-plans*, /v1/standing-orders* and /v1/order-keys* of k02-identity.openapi.yaml
+# (k02.identity.v1, ADR-0020), kept here to stay within the size target (guideline 2.2).
+# Versioned with k02-identity.openapi.yaml. Schemas in k02-identity.plans.schemas.yaml.
+# Licence: AGPL-3.0-only
+task-plans:
+  post:
+    tags: [Task plans]
+    operationId: fileTaskPlan
+    summary: The agent files the plan for its open task grant; K02 checks every step and has the plan signed
+    description: >
+      Only the agent runtime named in the grant (access token with act = agent, DPoP with the runtime key).
+      K02 checks each step with K03 (purpose, data class, scopes), the agent's K04 admission, reserves the
+      budget in K16, pre-checks write steps against the K11 rulebook, and has the plan signed by K18
+      (purpose k02.task-plan). A signed plan cannot change; a step outside it is refused, and more work
+      needs a new plan under the same grant. A refusal names only the class; the failed check is in K13.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/TaskPlanNew" }
+    responses:
+      "201":
+        description: Signed; step tokens are obtained at /v1/token with plan_step
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/TaskPlan" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+task-plans-plan:
+  parameters:
+    - { name: plan, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  get:
+    tags: [Task plans]
+    operationId: getTaskPlan
+    summary: Plan with step states; for the agent, its person, K01 and the crossings
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Task plan
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/TaskPlan" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+  delete:
+    tags: [Task plans]
+    operationId: closeTaskPlan
+    summary: Close the plan when the task ends; all its step tokens end with it
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "204": { description: Closed; its step tokens are on the revocation list }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+standing-orders:
+  get:
+    tags: [Standing orders]
+    operationId: listStandingOrders
+    summary: The caller's own standing orders; the K06 controller sees those of its triggers
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - { name: state, in: query, required: false, schema: { type: string, enum: [active, expired, revoked, ended] } }
+    responses:
+      "200":
+        description: Standing orders
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder" }
+  post:
+    tags: [Standing orders]
+    operationId: signStandingOrder
+    summary: The person signs a standing order with passkey and order key (dual signature)
+    description: >
+      Only people, for themselves, with a sign-in at the IDM no older than 5 minutes; tokens with an
+      act claim are refused (I-06). K02 verifies the passkey assertion, checks that every resource is
+      the signer's own, and has K18 sign with the person's key in ring k02.order/<pseudonym>.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrderNew" }
+    responses:
+      "201":
+        description: Signed and recorded
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+standing-orders-order:
+  parameters:
+    - { name: order, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  get:
+    tags: [Standing orders]
+    operationId: getStandingOrder
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Standing order
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+  delete:
+    tags: [Standing orders]
+    operationId: revokeStandingOrder
+    summary: Revoke by the signer, an administrator or K14; never transferred to another person
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "204": { description: Revoked; the next fire is refused }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+order-keys:
+  post:
+    tags: [Standing orders]
+    operationId: enrolOrderKey
+    summary: Enrol the person's order key; passkey on the device, ML-DSA-65 key created in K18 ring k02.order/<pseudonym>
+    description: Only the person, with a sign-in at the IDM no older than 5 minutes (MFA where the IDM reports it).
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/OrderKeyNew" }
+    responses:
+      "201":
+        description: Enrolled
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.plans.schemas.yaml#/$defs/OrderKey" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+order-keys-key:
+  parameters:
+    - { name: key, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  delete:
+    tags: [Standing orders]
+    operationId: revokeOrderKey
+    summary: Revoke the order key; every order it signed ends from the cut-off time
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "204": { description: Revoked }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

@@ -9,7 +9,7 @@ x-mycelvion-contract: k18.key-service.v1
 $defs:
   PurposeName:
     type: string
-    description: Purpose from the key catalogue (K18 LLD, section 3)
+    description: Purpose from the key catalogue (K18 LLD, section 3), e.g. k02.access-token, k02.task-plan, k02.order
     pattern: "^k[0-9]{2}\\.[a-z0-9-]+$"
   SignatureAlgorithm:
     type: string
@@ -115,7 +115,7 @@ $defs:
       area: { $ref: "common.yaml#/$defs/Area" }
       ring:
         type: object
-        description: Only for rings (k12.user, k13.person)
+        description: Only for rings (k12.user, k13.person, k02.order)
         required: [holder]
         properties:
           holder:

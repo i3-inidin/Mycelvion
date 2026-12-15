@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (ADR-0020) |
 | **Build stage** | 1 (base of all components) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K18, 7.2, I-03, I-09, I-13, I-15, I-20; [ADR-0002](../../decisions/ADR-0002.md), [ADR-0011](../../decisions/ADR-0011.md), [ADR-0016](../../decisions/ADR-0016.md), [ADR-0017](../../decisions/ADR-0017.md); analysis section 9 (Sigillarch) |
 | **LLD** | [lld.md](lld.md) |
@@ -28,7 +28,7 @@ K18 is the foundation on which every other component runs. It has three parts:
 - Publishes the verification keys (JWKS) and keeps old verification keys as long as proofs signed with them must remain verifiable.
 - Holds the key rings per user for personal storage (I-13) and the keys for personal parts of the evidence chain (K13).
 - Keeps the list of destroyed keys and reapplies it after every restore (I-09).
-- Issues the workload certificates for mTLS between components.
+- Decides on key use by the caller's K22 certificate; component certificates come from K22, not from K18 (ADR-0020, ADR-0021).
 
 **K18.P Package**
 
@@ -86,7 +86,7 @@ K18 is the base and needs no other component to start. There is a mutual depende
 | K18-D1 | A dedicated **facade** in front of replaceable key stores instead of direct connection per component | Uniform rules, one journal, one behaviour on failure; ADR-0017 requires replaceability |
 | K18-D2 | Facade in **Rust** | Cryptography and memory safety; same stack as Sigillarch and Mnemosarch, whose connectors can be adopted (ADR-0016) |
 | K18-D3 | Default store per site: A Key Vault/Managed HSM, B HSM or Sigillarch, C Sigillarch; small (k3s) OpenBao | Sigillarch runs only on dedicated VMs (analysis 9.6); OpenBao is available as a container |
-| K18-D4 | **Post-quantum by default** (ADR-0018): internal tokens and workload certificates with ML-DSA-65; everything verified longer than a year signed twice (Ed25519 or ES256 **and** ML-DSA-65); classical-only only for keys whose verifier is an external system, as a registered exception | Tokens and certificates are internal mechanisms we verify ourselves; proofs must stay verifiable for years (guideline 7) |
+| K18-D4 | **Post-quantum by default** (ADR-0018): internal tokens and component certificates (from K22) with ML-DSA-65; everything verified longer than a year signed twice (Ed25519 or ES256 **and** ML-DSA-65); classical-only only for keys whose verifier is an external system, as a registered exception | Tokens and certificates are internal mechanisms we verify ourselves; proofs must stay verifiable for years (guideline 7) |
 | K18-D7 | If a store cannot sign ML-DSA, the facade signs the ML-DSA part itself (`aws-lc-rs`) with a key wrapped by the store; the classical part stays in the store | Post-quantum wherever technically possible, without waiting for every store; a forger needs both keys (K18 LLD 4.11) |
 | K18-D5 | Updates via **Flux** with signature verification; database changes only in two steps (expand, later contract) | Rollback must always be possible (ADR-0002) |
 | K18-D6 | One Helm chart for all deployment sites, differences only via profiles | One package per customer (ADR-0002) |

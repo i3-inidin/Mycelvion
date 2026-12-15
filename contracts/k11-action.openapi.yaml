@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K11 action gateway
-  version: "0.3.0"
+  version: "0.4.0"
   description: "Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5)\
     \ and rulebook administration (K11 LLD). Agents call with their access token (audience k11, DPoP with\
     \ the runtime key). Action types and parameter schemas: k11-action-types.yaml; receipts: k11-receipt.schema.yaml.\n"
@@ -10,6 +10,7 @@ info:
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k11.action.v1
   x-mycelvion-consumers:
+  - k02
   - k06
   - k07
   - k01
@@ -292,10 +293,12 @@ paths:
       tags:
       - Rulebook
       operationId: evaluateDeclaration
-      summary: "Dry run for K08 test runs and shadow rules; no state, no token, no execution"
+      summary: "Dry run for K08 test runs, shadow rules and the K02 task plan pre-check; no state, no token, no execution"
       description: "Runs schema check, detectors and the rulebook (and optionally a proposed rule document\
-        \ version) on a declaration. Only for callers with the K08 or K11 administration SPIFFE ID. Writes\
-        \ no evidence; K08 evidences the test run as a whole.\n"
+        \ version) on a declaration. Only for callers with the K02, K08 or K11 administration SPIFFE ID.\
+        \ K02 pre-checks each write step of a task plan before it is signed (ADR-0020); parameters may\
+        \ still be empty then, and the full check runs again at H2. Writes no evidence; K08 evidences\
+        \ the test run as a whole, K02 the plan.\n"
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"

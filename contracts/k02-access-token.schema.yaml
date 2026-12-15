@@ -4,7 +4,8 @@ title: "K02 access token claims (contract k02.access-token.v1)"
 description: >
   Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ML-DSA-65 per RFC 9964 via
   K18 key k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match.
-  Version 0.2.0. Licence AGPL-3.0-only.
+  Tokens an agent uses are step tokens: single use for one step of a signed task plan and its
+  target, consumed by the receiving crossing (ADR-0020). Version 0.3.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.access-token.v1
 x-mycelvion-consumers: [all]
 type: object
@@ -30,6 +31,30 @@ properties:
   del:
     description: Delegation id; mandatory when act names an agent.
     $ref: "common.yaml#/$defs/Id"
+  stp:
+    description: >
+      Step binding; mandatory when an agent is in the actor chain. The receiving crossing
+      consumes the jti once and checks that the request matches the step's action and target.
+    type: object
+    required: [pln, n, att]
+    properties:
+      pln:
+        description: Task plan id
+        $ref: "common.yaml#/$defs/Id"
+      n:
+        description: Step number
+        type: integer
+        minimum: 1
+        maximum: 64
+      att:
+        description: Attempt; 2 only for the one retry, which cites the failure entry in K13
+        type: integer
+        enum: [1, 2]
+      tgt:
+        description: The step's target
+        type: string
+        maxLength: 256
+    additionalProperties: false
   aut:
     description: Effective autonomy, min(delegation, agent ceiling).
     type: string
@@ -50,7 +75,9 @@ properties:
   iat:
     type: integer
   exp:
-    description: At most iat + 120 for agents, + 300 for intermediaries, people and services.
+    description: >
+      Step tokens: iat + the step's estimate, at most + 30 for reads and + 180 for model calls
+      and writes, never after the plan's deadline. Intermediaries, people and services: at most + 300.
     type: integer
   jti:
     $ref: "common.yaml#/$defs/Id"
@@ -69,7 +96,7 @@ if:
               properties:
                 sub: { pattern: "^a-" }
 then:
-  required: [del, aut]
+  required: [del, aut, stp]
 $defs:
   Pseudonym:
     description: p- person, a- agent definition, s- service identity.

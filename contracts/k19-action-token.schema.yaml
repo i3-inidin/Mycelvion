@@ -3,12 +3,13 @@ $id: "urn:mycelvion:contracts:k19.action-token:0.1"
 title: "K19 action token claims (contract k19.action-token-claims.v1)"
 description: >
   Claims of the action token (K19 LLD 1). JWS with typ mycelvion-action+jwt, ML-DSA-65 (RFC 9964)
-  via K18 key k19.action-token. Writes carry params, reads carry frame. Version 0.3.0.
+  via K18 key k19.action-token. Writes carry params, reads carry frame. Every token is bound
+  to one step of a signed task plan (stp, ADR-0020). Version 0.4.0.
   Licence AGPL-3.0-only.
 x-mycelvion-contract: k19.action-token-claims.v1
 x-mycelvion-consumers: [k11, k20, targets]
 type: object
-required: [iss, jti, sub, cnf, area, purpose, action, tool, target, mode, decisions, versions, epoch, iat, exp]
+required: [iss, jti, sub, cnf, area, purpose, action, tool, target, mode, stp, decisions, versions, epoch, iat, exp]
 properties:
   iss: { type: string, format: uri }
   jti: { $ref: "common.yaml#/$defs/Id" }
@@ -23,6 +24,12 @@ properties:
   area: { $ref: "common.yaml#/$defs/Area" }
   purpose: { type: string }
   del: { $ref: "common.yaml#/$defs/Id" }
+  stp:
+    description: Plan step this token is for; same form as the step claim of k02.access-token.v1
+    $ref: "k02-access-token.schema.yaml#/properties/stp"
+  retry_of:
+    description: Only on the one retry; the K13 entry that records the failed first attempt
+    $ref: "common.yaml#/$defs/EvidenceRef"
   action: { type: string, pattern: "^[a-z][a-z0-9_.-]{0,62}$" }
   tool: { type: string, description: "Tool id with version, e.g. erp-payments@3.2.0" }
   target: { type: string }
@@ -56,7 +63,7 @@ properties:
       rulebook: { type: string }
   epoch: { type: integer, minimum: 0 }
   iat: { type: integer }
-  exp: { type: integer, description: "At most iat + 300, and never after the expiry of the delegation, task grant or runtime" }
+  exp: { type: integer, description: "At most iat + 180, and never after the expiry of the delegation, task grant, task plan or runtime" }
 additionalProperties: false
 oneOf:
   - properties: { mode: { const: write } }

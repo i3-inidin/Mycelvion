@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.14.0
+version: 0.15.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -189,6 +189,10 @@ types:
       runtime: { type: id }
       jti: { type: id }
       expires: { type: timestamp }
+      plan: { type: id, note: "step tokens only (ADR-0020)" }
+      step: { type: number }
+      attempt: { type: number }
+      retry_of: { type: number, note: "sequence number of the t.step entry of the failed attempt" }
   k02.person:
     version: 1
     writers: [k02]
@@ -208,10 +212,11 @@ types:
     writers: [k02]
     fields:
       delegation: { type: id }
-      change: { type: code, values: [created, confirmed, revoked, expired] }
+      change: { type: code, values: [created, confirmed, revoked, expired, closed] }
       agent: { type: short_text }
       scope_hash: { type: hash }
-      mode: { type: code, values: [interactive, standing] }
+      mode: { type: code, values: [once, interactive, standing] }
+      sign_in_hash: { type: hash, note: "hash of the fresh IDM sign-in assertion (ADR-0020)" }
       autonomy: { type: code, values: [assist, supervised, unattended] }
       expires: { type: timestamp }
       reason: { type: code }
@@ -222,12 +227,68 @@ types:
       runtime: { type: id }
       deployment: { type: id }
       change: { type: code, values: [started, stopped, killed, expired] }
-  k02.upstream-token:
+  k02.user-assertion:
     version: 1
     writers: [k02]
     fields:
-      action: { type: code, values: [stored, released, deleted] }
+      action: { type: code, values: [released, refused] }
       caller: { type: code, values: [k09, k11] }
+      plan: { type: id }
+      step: { type: number }
+      reason: { type: code, values: [no_live_session, step_not_open, not_interactive] }
+  k02.task-grant:
+    version: 1
+    writers: [k02]
+    fields:
+      grant: { type: id }
+      delegation: { type: id }
+      mandate: { type: code, values: [user_request, standing_order, workflow_step] }
+      mandate_ref: { type: id, note: "run, standing order or workflow run" }
+      change: { type: code, values: [issued, refused, closed, expired] }
+      reason: { type: code }
+      scope_hash: { type: hash }
+  k02.standing-order:
+    version: 1
+    writers: [k02]
+    fields:
+      order: { type: id }
+      delegation: { type: id }
+      agent: { type: short_text }
+      change: { type: code, values: [signed, fired, refused, revoked, expired, ended] }
+      content_hash: { type: hash }
+      scheduled_for: { type: timestamp }
+      reason: { type: code }
+      expires: { type: timestamp }
+  k02.order-key:
+    version: 1
+    writers: [k02]
+    fields:
+      key: { type: id }
+      change: { type: code, values: [enrolled, revoked] }
+      reason: { type: code }
+  t.plan:
+    version: 1
+    writers: [k02]
+    fields:
+      plan: { type: id }
+      grant: { type: id }
+      mandate: { type: code, values: [user_request, standing_order, workflow_step] }
+      change: { type: code, values: [signed, refused, closed, failed, expired] }
+      steps: { type: number }
+      plan_hash: { type: hash }
+      reason: { type: code, note: "check that refused the plan, or the step that failed twice" }
+      decisions: { type: ref_list, note: "K03, K04, K16 and K11 decisions per step" }
+  t.step:
+    version: 1
+    writers: [k09, k10, k11, k20]
+    fields:
+      plan: { type: id }
+      step: { type: number }
+      attempt: { type: number }
+      jti: { type: id }
+      result: { type: code, values: [done, failed, unresolved, refused] }
+      reason: { type: code, values: [token_consumed, token_expired, step_mismatch, target_error, timeout, halted, internal] }
+      duration_ms: { type: number, note: "actual duration, compared with the estimate by K15" }
   k02.reconcile:
     version: 1
     writers: [k02]
@@ -305,6 +366,9 @@ types:
       decisions: { type: ref_list }
       epoch: { type: number }
       expires: { type: timestamp }
+      plan: { type: id }
+      step: { type: number }
+      attempt: { type: number }
   h.token.consumed:
     version: 1
     writers: [k19]
@@ -405,6 +469,7 @@ types:
       scheduled_for: { type: timestamp, note: "for missed and skipped: the scheduled time (K06 LLD 5.1)" }
       reason: { type: code }
       delegation: { type: id }
+      standing_order: { type: id }
   k07.run:
     version: 1
     writers: [k07]

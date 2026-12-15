@@ -1,12 +1,16 @@
 openapi: 3.1.0
 info:
   title: "K02 identity"
-  version: 0.2.0
+  version: 0.3.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
-    directory API for agents, deployments, runtimes, delegations, task grants, oversight
-    reviews, facts for K03 and upstream token assertions (contract k02.identity.v1).
+    directory API for agents, deployments, runtimes, delegations, task grants, task plans,
+    standing orders, order keys, oversight reviews, facts for K03 and session-bound user
+    assertions (contract k02.identity.v1). Trust model per ADR-0020: an agent obtains a right
+    only for a mandate, through a signed task plan and single-use step tokens; the platform
+    stores no refresh token of a person. Calling components are recognised by their K22
+    certificate (mTLS).
     The SCIM 2.0 server under /scim/v2 follows RFC 7643 and RFC 7644 unchanged and is not
     repeated here. Calls require the mandatory context from the interface catalogue;
     the OIDC endpoints follow OAuth 2.0 conventions instead (RFC 6749 errors).
@@ -29,7 +33,9 @@ tags:
   - name: Agents
   - name: Delegations
   - name: Facts
-  - name: Upstream tokens
+  - name: Task plans
+  - name: Standing orders
+  - name: User assertions
   - name: Revocation
   - name: Operations
 paths:
@@ -150,7 +156,7 @@ paths:
       tags: [Runtimes]
       operationId: startRuntime
       summary: Register an agent runtime with its ephemeral public key
-      description: Caller authenticates via mTLS as the deployment's workload; no access token needed.
+      description: Caller authenticates via mTLS with the deployment's K22 certificate; no access token needed.
       security: []
       parameters:
         - $ref: "#/components/parameters/Run"
@@ -335,12 +341,26 @@ paths:
     $ref: "k02-identity.delegations.yaml#/delegations-delegation-confirmations"
   /v1/delegations/{delegation}/task-grants:
     $ref: "k02-identity.delegations.yaml#/delegations-delegation-task-grants"
+  /v1/task-grants/{grant}:
+    $ref: "k02-identity.delegations.yaml#/task-grants-grant"
+  /v1/task-plans:
+    $ref: "k02-identity.plans.yaml#/task-plans"
+  /v1/task-plans/{plan}:
+    $ref: "k02-identity.plans.yaml#/task-plans-plan"
+  /v1/standing-orders:
+    $ref: "k02-identity.plans.yaml#/standing-orders"
+  /v1/standing-orders/{order}:
+    $ref: "k02-identity.plans.yaml#/standing-orders-order"
+  /v1/order-keys:
+    $ref: "k02-identity.plans.yaml#/order-keys"
+  /v1/order-keys/{key}:
+    $ref: "k02-identity.plans.yaml#/order-keys-key"
   /v1/facts/{principal}:
     get:
       tags: [Facts]
       operationId: getFacts
       summary: Facts about a principal for K03 decisions (state, groups, areas, delegation)
-      description: Only for K03 and K17 (mTLS identity). Contains pseudonyms only.
+      description: Only for K03 and K17 (K22 certificate). Contains pseudonyms only.
       parameters:
         - { name: principal, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
         - { name: delegation, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Id" } }
@@ -357,16 +377,18 @@ paths:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/Facts" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
-  /v1/upstream-tokens/assertions:
+  /v1/user-assertions:
     post:
-      tags: [Upstream tokens]
-      operationId: releaseUpstreamAssertion
-      summary: Release the person's IDM token as user assertion for On-Behalf-Of (ADR-0015)
+      tags: [User assertions]
+      operationId: releaseUserAssertion
+      summary: Release the person's live session token as user assertion for On-Behalf-Of, for one plan step (ADR-0015, ADR-0020)
       description: >
-        Only for K09 and K11 (mTLS identity). The access token's sub must be the person
-        and audience k02. The assertion is returned once and must not be stored by the caller.
-        If the stored refresh token no longer works, the answer is 403 with code
-        k02.forbidden.reauth_required; the caller must not fall back to its own credentials (K02 LLD 5.6).
+        Only for K09 and K11 (K22 certificate), only for interactive runs. The forwarded step
+        token's sub must be the person, and its plan step must be open. K02 holds the person's
+        IDM session token in memory for the session only and never stores a refresh token. If the
+        session has ended, the answer is 403 with code k02.forbidden.no_live_session; the caller
+        must not fall back to its own credentials. Scheduled runs never use this endpoint: they
+        run on a standing order with the crossing's narrowed application permission.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -376,9 +398,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [idm]
+              required: [idm, plan_step]
               properties:
                 idm: { type: string, description: IDM connection id }
+                plan_step: { $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef" }
       responses:
         "200":
           description: User assertion

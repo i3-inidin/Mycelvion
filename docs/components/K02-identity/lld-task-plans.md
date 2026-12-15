@@ -1,0 +1,134 @@
+# K02 Identity: low-level design, part 2: mandates, task plans and standing orders
+
+| | |
+|---|---|
+| **Version** | 15 Dec 2026, draft 0.1 |
+| **Part 1** | [lld.md](lld.md) |
+| **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
+| **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
+
+---
+
+## 1. Principle
+
+**Agents hold approvals, never permissions** (I-22). Administrators set what may be done at all, in the customer's IDM and target systems and in Mycelvion's policies. The crossings hold the credentials and use them only for an approved step. An agent brings, in this order:
+
+| Approval | Says | Where |
+|---|---|---|
+| Delegation | The person allows this agent to obtain short-lived rights within these scopes | Part 1, 5.5 |
+| Mandate | There is a reason to act now: the person's request, a fire of the person's signed standing order, or a workflow step | 3 |
+| Task grant | The right for exactly this mandate, bound to one run and one runtime | 3 |
+| Task plan | Every step the task will take, checked and signed | 4 |
+| Step token | One step, one target, single use, seconds to minutes | 4 |
+
+Without a mandate no right can be obtained, even under a valid delegation. When the task ends, its grant, plan and tokens end with it.
+
+## 2. Data model
+
+| Table | Main fields | Notes |
+|---|---|---|
+| `task_grant` | id, delegation, mandate_kind `user_request / standing_order / workflow_step`, mandate_ref, scheduled (for orders), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at | Unique on (mandate_kind, mandate_ref, scheduled): one grant per mandate |
+| `task_plan` | id, grant, purpose, summary, deadline ≤ grant expiry, plan_hash (RFC 8785 canonical JSON), signature (JWS, K18 `k02.task-plan`), state `signed / closed / failed / expired`, decisions (K03, K04, K16, K11 per step) | Immutable after signing, except `state` |
+| `plan_step` | plan, number, crossing `k09 / k10 / k11`, kind `read / model_call / write`, action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
+| `step_token_issued` | plan, step, attempt, jti, expires | Unique on (plan, step, attempt): one token per attempt |
+| `standing_order` | id, signer, delegation, agent, content (canonical JSON), content_hash, signature_set, state `active / expired / revoked / ended`, ended_reason, last_fired | Content per contract `StandingOrderContent` |
+| `order_key` | id, holder, passkey_credential_id, passkey_public_key, k18_key_ref (ring `k02.order/<pseudonym>`), certificate (optional, K22), state, created, revoked_at | One active key per person |
+
+The crossings keep their own replicated store of consumed `jti` values, kept until the token's expiry plus skew; K02 does not consume step tokens.
+
+## 3. Mandates and task grants
+
+1. **Who asks.** For a user request: K05 or the K06 controller, with the person's current access token and the request's run. For a standing order fire: the K06 controller. For a workflow step: K07. Callers are recognised by their K22 certificate; agents never create grants.
+2. **Checks.** The mandate exists and belongs to this delegation and its person; a standing order is active and its fire is due (from `lead_time`, default 2 minutes, before the scheduled time until `max_lateness`, 6.3); a workflow step is the current step of its run. The delegation passes checks 5 and 6 of part 1, 5.3.
+3. **Scope.** The grant's scopes are the intersection of what the mandate declares (the trigger's or workflow step's scopes, or for a request what K05 or the K06 planner derived from it), the delegation and the agent's admission in K04.
+4. **Binding and end.** The grant names its run and runtime and lasts at most 1 hour. The K06 controller closes it when the session ends, K07 when the step completes (`DELETE /v1/task-grants/{grant}`); K02 closes it at expiry. A closed grant is never reopened; another run needs another mandate. A delegation of mode `once` closes with its single grant.
+
+## 4. Task plans and step tokens
+
+**Filing.** The agent runtime files its plan for its open grant (`POST /v1/task-plans`): purpose, summary, deadline and each step with crossing, kind, action (action type, tool id with version, retrieval operation or model use), target, scopes, data class and estimated duration.
+
+**Checks per step** (any failure refuses the whole plan; the reason is in K13 only):
+
+1. Step scopes ⊆ grant scopes; crossing and target allowed for the scope.
+2. K03 decision for principal, agent, purpose, data class and target (`k03.decision.v1`, batch).
+3. Tool, model route or source admitted for this agent in K04.
+4. K16 reserves the estimated budget for the plan.
+5. Write steps: K11 rulebook dry run (`/v1/rulebook/evaluate`); the full check runs again at H2.
+6. Estimate within the cap of its kind (reads 30 s; model calls and writes 180 s; installations may set lower caps).
+
+**Signing.** K02 computes the RFC 8785 canonical form, has K18 sign it with purpose `k02.task-plan` (ML-DSA-65), writes `t.plan` with `change: signed` and returns the plan. A signed plan never changes. A step outside it is refused; more work needs a new plan under the same grant.
+
+**Step tokens.** For each step the agent exchanges at `/v1/token` with `plan_step`. K02 runs checks 1 to 10 of part 1, 5.3, issues one access token with audience = the step's crossing, scope = the step's scopes, claim `stp` and lifetime = the estimate (capped), and records it in `step_token_issued`. Writes also get a K19 action token at H3, which names the same step.
+
+**Consumption.** The crossing verifies the token (part 1, 4.3), consumes its `jti` atomically in its replicated store, checks that the request matches the step's action and target, does the work with its own credential, and writes `t.step` with result and actual duration. A second presentation of the same `jti` is refused (`step_mismatch` or `token_consumed`).
+
+**End.** The agent closes the plan when the task ends (`DELETE /v1/task-plans/{plan}`); K02 also closes it with its grant, at its deadline, or after a second failure. Closing revokes outstanding step tokens through the revocation list and publishes `k02.task-plan.closed`.
+
+## 5. Failure and retry
+
+- A step whose token expired before use, whose target answered with an error, or that timed out is `failed` (entry `t.step` by the crossing).
+- The agent may obtain **one** replacement token for that step (attempt 2), citing the sequence number of the failure entry in `retry_of`. K02 checks that the entry is a `t.step` of this plan, step and attempt 1 with result `failed`.
+- A write whose outcome is `unresolved` is first resolved by the H5 observer (K11). Until then K02 and K19 refuse the retry, so no action is executed twice.
+- A second failure of the same step closes the plan with state `failed`. The agent reports to the person what was done and what failed; a new attempt needs a new mandate (for a request: the person asks again).
+
+## 6. Standing orders
+
+### 6.1 Signing
+
+The person opens the order view in K01 and signs in afresh (at most 5 minutes, MFA where reported). K01 shows the order content: agent, task in the person's words, scopes, own resources, schedule with time zone, expiry (at most 90 days) and delivery channel. The passkey signs the SHA-256 of the canonical content as WebAuthn challenge. K02 verifies the assertion, checks that every resource is the signer's own (own mailbox, own files, own calendar) or a source whose rights K09 holds, and has K18 add the ML-DSA-65 signature with the person's key in ring `k02.order/<pseudonym>`; K18 signs only on a request that carries the person's fresh access token (I-13 style: no administrator can sign for the person). The order is valid only with both signatures.
+
+### 6.2 Firing
+
+The K06 controller fires the order's trigger and asks for a grant with mandate `standing_order` (order, scheduled time). The agent then files its plan as usual. Scheduled runs reach Microsoft 365 only through the crossing's narrowed application permission (part 1, 5.6).
+
+### 6.3 Checks at every fire
+
+Before a grant is issued: signer `active`, order key not revoked, order `active` and not expired, delegation valid, agent admitted, fire within `lead_time` before and `max_lateness` after the scheduled time, and for class B IDMs the 7-day fresh sign-in review not missed. Any failure refuses the fire (`k02.standing-order` with `change: refused`).
+
+### 6.4 End
+
+An order ends when the signer revokes it, at expiry, when the order key is revoked, on deprovisioning, suspension or erasure of the signer (K17 destroys the ring with certificate), when the delegation ends or the agent is withdrawn, and through K14. It is never transferred to another person. K02 publishes `k02.standing-order.ended`; K06 stops the trigger and informs the agent's responsible person without personal details beyond what K21 allows.
+
+## 7. Order keys
+
+| Aspect | Design |
+|---|---|
+| Form | Dual signature (guideline 7.3): a passkey on the person's device (classical, device-bound) and an ML-DSA-65 key in K18 ring `k02.order/<pseudonym>` (user-bound, like `k12.user`) |
+| Enrolment | At the first standing order, after a fresh sign-in (`POST /v1/order-keys`); optionally a K22 certificate binds both public keys to the IDM's immutable subject |
+| Protection | The passkey never leaves the device; the K18 key never leaves the key store and is used only with the person's fresh sign-in |
+| Revocation | By the person in K01, on deprovisioning, suspension or erasure, or by K14 on suspected compromise; every order it signed ends from the cut-off time |
+
+## 8. Example: the 8:00 mail summary
+
+1. The person signs in afresh, creates a standing delegation `mail:read` for the summary agent, and signs a standing order "daily 08:00 Europe/Tallinn, own mailbox, summary by Teams, 90 days".
+2. At 07:58 the K06 controller fires the trigger and gets a grant for (order, 08:00). K02 runs the checks of 6.3.
+3. The agent files a plan: step 1 read the own mailbox through K09 (estimate 20 s), step 2 summarise through K10 (90 s), step 3 deliver through K11 (30 s). K02 checks and signs it.
+4. For each step the agent gets one step token; K09 reads only the signer's mailbox through the narrowed application permission; K10 and K11 do their steps.
+5. The summary is delivered; the session ends; grant and plan close. At 09:00 the agent has no way to read the mailbox, because no mandate exists.
+6. If the person leaves the organisation, deprovisioning (class A) or the missed review (class B) ends the order, and the next fire is refused.
+
+## 9. Failure cases
+
+| Failure | Behaviour |
+|---|---|
+| K18 unavailable at plan signing | Plan refused `503 k02.unavailable.signing`; nothing runs unsigned |
+| K03, K04, K16 or K11 unavailable during plan checks | Plan refused as halted (`retryable: true`); never allowed by default |
+| Crossing's consumed-`jti` store unavailable | The crossing refuses step tokens (halt), it never accepts them unchecked |
+| Fire too late (beyond `max_lateness`) | Recorded as missed by K06; no grant |
+| Order key or passkey lost | The person revokes it in K01 and enrols a new key; existing orders must be signed again |
+
+## 10. Tests
+
+| Level | Content |
+|---|---|
+| Unit | Canonical plan hash, step caps per kind, retry rules, lead time and lateness window, own-resource check |
+| Contract | `k02-identity.plans.yaml` against the implementation; `stp` claim schema |
+| Integration | 8:00 example end to end with K06, K09, K10, K11 and K13; interactive plan with session-bound OBO; RBAC for Applications scope in the Entra test tenant |
+| Negative | Plan with a step outside the grant; changed plan after signing; second token for one attempt; retry without failure entry; retry of an unresolved write; third attempt; order for another person's mailbox; order with one signature only; fire after key revocation; fire for a deprovisioned signer |
+
+## 11. Open points
+
+| No. | Point | Proposal |
+|---|---|---|
+| L02-8 | Estimates that are systematically too low | K15 compares estimate and actual duration per agent and tool; K21 reports outliers; caps stay fixed |
+| L02-9 | Plans with many small read steps | Allow a read step to cover a bounded set of resources (frame as in K19) instead of one step per item; decide with the K06 LLD |

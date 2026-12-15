@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (plan step check, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -28,14 +28,14 @@
 For every request that reaches a guardian:
 
 1. **Halt:** K14 state (stream, fail-closed after 30 s) → block `halted`.
-2. **Token:** header `Mycelvion-Action-Token`; signature (ML-DSA-65) with K19's published keys; `exp`; `epoch` ≥ current; not on the revocation list (K19 events); `action`, `tool`, `target` match what the translator derived from the request.
+2. **Token:** header `Mycelvion-Action-Token`; signature (ML-DSA-65) with K19's published keys; `exp`; `epoch` ≥ current; not on the revocation list (K19 events); `action`, `tool`, `target` match what the translator derived from the request; the token's `stp` names a plan step and the step's target equals the request's (ADR-0020).
 3. **Receipt:** header `Mycelvion-Receipt`; both signatures (ES256 and ML-DSA-65) with K11's receipt keys; `token` = token `jti`; `target` matches.
 4. **Content hash:** the translator recomputes the canonical parameters and content bodies from the actual request (e.g. MIME message, Graph JSON) and compares with `content_hash` and, for writes, with the token's `params`.
 5. **Prohibitions:** detectors on the content; active prohibition rules (baseline and default tier rule documents whose type is `prohibition`, verified by signature, evaluated in the guardian's own evaluator).
 6. **Limits:** e.g. at most 2 sends per agent and recipient domain in 24 h (Actarius default), configurable.
 7. **Forward** the request as rebuilt in 2.1, or **block**: `403` with a problem body that carries the reason code and the token `jti`, so K11 can record the execution as `blocked` (K11 LLD 4).
 
-Each block writes `h.guardian` to K13 and publishes `k20.blocked`. Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
+Each block writes `h.guardian` to K13 and publishes `k20.blocked`. Where the guardian holds the target credential (L20-1), it also writes `t.step` for the step, because it is then the crossing that uses the permission (I-22). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
 
 ---
 
@@ -72,7 +72,7 @@ Every 15 minutes per guardian and protocol, the prober sends an action with vali
 | Aspect | Rule |
 |---|---|
 | Namespace | `mycelvion-guardians`, separate from `mycelvion` |
-| Keys | Own keys in K18 under purpose `k20.*`; K11 cannot use them |
+| Keys | Own keys in K18 under purpose `k20.*`; K11 cannot use them. Its mTLS certificate comes from K22 |
 | Configuration | Own GitOps path with its own approvers |
 | Network | Targets accept traffic only from guardian egress (SMTP relay restrictions, Graph conditional access by IP, firewall rules) |
 | Instances | ≥ 2 per translator |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (plans, standing orders, order keys, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -43,7 +43,7 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 2. K02 federates to the customer's IDM; the BFF receives the code and exchanges it (K02 LLD 5.1).
 3. The BFF creates a session (random 256-bit ID in an HTTP-only, Secure, SameSite=Strict cookie, idle 30 min, absolute 8 h) and stores the person's access token reference encrypted.
 4. For each frontend call, the channel core exchanges the session's token for one with the needed audience (`k05`, `k09`, …), adds `Mycelvion-Purpose` (from the view: `answer-question`, `personal-memory`, `audit`, …) and a new `Mycelvion-Run`.
-5. Sign-out deletes the session and its tokens.
+5. Sign-out deletes the session and its tokens and tells K02, which drops the person's session token from its session store; interactive plans of that person can then no longer use On-Behalf-Of (K02 LLD 5.6).
 
 **Security headers:** CSP `default-src 'self'` without inline scripts, HSTS, `frame-ancestors 'none'` (the Teams tab is a separate origin allow-list), CSRF token on state-changing requests.
 
@@ -84,7 +84,10 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 
 | View | Function | Backend |
 |---|---|---|
-| Delegations | Create, review, revoke own delegations to agents (only for oneself, K02 LLD 5.5) | K02 |
+| Delegations | Create, review, revoke own delegations to agents (only for oneself, K02 LLD 5.5); each change asks for a fresh sign-in at the IDM (at most 5 minutes); shows the IDM's capability class | K02 |
+| Task plans | Shows the agent's plan in interactive sessions before a step that writes or leaves the person's own data, the state of each step, and what failed after a second failure | K02, K06 |
+| Standing orders | Create, sign, list and revoke own standing orders: content in plain words, own resources only, schedule, expiry (at most 90 days), delivery; signing with the passkey after a fresh sign-in (K02 LLD part 2, 6) | K02, K06 |
+| Order key | Enrol and revoke the person's order key: WebAuthn registration of a passkey on the device; the K18 half is created by K02 | K02 |
 | My agents | Agents the person owns or is responsible for; reviews | K02 |
 | My budget | Own consumption against budgets | K16 |
 | My data | Request access or erasure; see personal memory | K17, K12 |
@@ -135,7 +138,7 @@ If the installation is in pilot mode, K01 shows a banner, limits access to pilot
 
 ## 8. Tests
 
-End-to-end tests per channel (web, Teams test tenant, MCP conformance against the reference client, REST contract tests); accessibility checks; security tests (CSRF, CSP, session fixation, token leakage); the same question through all channels gives the same answer and the same evidence.
+End-to-end tests per channel (web, Teams test tenant, MCP conformance against the reference client, REST contract tests); accessibility checks; security tests (CSRF, CSP, session fixation, token leakage, WebAuthn challenge bound to the order content, signing refused with a stale sign-in); the same question through all channels gives the same answer and the same evidence.
 
 ---
 
@@ -145,4 +148,4 @@ End-to-end tests per channel (web, Teams test tenant, MCP conformance against th
 |---|---|---|
 | L01-1 | Teams SDK choice (Teams SDK or Microsoft 365 Agents SDK) | Check at implementation; adapter interface stays the same |
 | L01-2 | MCP dynamic client registration | Off by default; enable per installation only with K03 policy for registered client types |
-| L01-3 | Passkeys for separate sign-in (HLD K02) | Via the bundled IDM (Keycloak) only; K01 itself does not manage credentials |
+| L01-3 | Passkeys | Sign-in passkeys only via the IDM (Keycloak or the customer's). The order key passkey is a separate WebAuthn credential that only signs standing orders; K01 runs the browser ceremony, K02 stores the public key; it never authenticates a session |

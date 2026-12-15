@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (step tokens, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence type `f.model` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -82,10 +82,11 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 
 ### 3.3 Budget and fallback
 
+0. **Step token** (agent calls, ADR-0020): verify the token (audience `k10`, `stp`), consume its `jti` once in the replicated store, and check that the call's task type, model route and data class match the plan step; a mismatch ends the call with `k10.forbidden.step` and writes `t.step` with `refused`.
 1. Reserve the estimated cost in K16 for all applicable budgets. If refused, try the next cheaper candidate that meets the quality floor; if none, fail with `k10.forbidden.budget`.
 2. Call the provider. On error (timeout, 5xx, rate limit) the circuit breaker counts the failure and the router takes the next candidate from the phase 2 order (fallback), re-reserving if needed. At most 2 fallbacks per call.
 3. Commit the actual cost to K16; release the rest.
-4. Write `f.model` to K13 (model, provider, data class, routing rule, tokens, cost) before returning the final part of the answer. For streaming, the evidence entry is written when the stream ends; if K13 fails then, the stream ends with an error event and the caller must discard the answer (I-03).
+4. Write `f.model` to K13 (model, provider, data class, routing rule, tokens, cost), and for agent calls `t.step` with result and actual duration, before returning the final part of the answer. For streaming, the evidence entry is written when the stream ends; if K13 fails then, the stream ends with an error event and the caller must discard the answer (I-03).
 
 ---
 
@@ -143,7 +144,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 ## 8. Security
 
 - No prompts or answers in logs; evidence holds hashes only.
-- Provider credentials never leave K10; callers cannot pass their own keys.
+- Provider credentials never leave K10; callers cannot pass their own keys. Agents hold approvals only, never a provider key (I-22).
 - Tool calls proposed by models are returned to the caller as proposals; K10 never executes tools (that is K11).
 - Response size and token limits per call protect budgets and downstream components.
 

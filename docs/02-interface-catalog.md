@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 1.0 (contracts for all components K01–K21) |
-| **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md) |
+| **Version** | 15 Dec 2026, draft 1.1 (trust model of ADR-0020; K22 added) |
+| **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
 Every connection between components is described here as a contract before code is written (I-21). The catalogue defines *how* contracts are written (sections 1 to 6) and lists *which* contracts exist (section 7). The content of a contract is in the LLD of the providing component and as a machine-readable file in `contracts/`.
@@ -34,13 +34,13 @@ One contract is one file per component and interface: `contracts/<kNN>-<name>.<o
 
 | Element | Transport | Content |
 |---|---|---|
-| Calling component | mTLS (TLS 1.3, key exchange `X25519MLKEM768` only) with an ML-DSA-65 workload certificate from K18 | SPIFFE-style ID `spiffe://<installation>/<component>` |
-| Identity and principal | `Authorization: Bearer <access token>` (K02), bound to the caller's key (DPoP) | `sub` = person, `act` = agent or service, audience exactly this component |
+| Calling component | mTLS (TLS 1.3, key exchange `X25519MLKEM768` only) with an ML-DSA-65 certificate from K22 | SPIFFE-style ID `spiffe://<installation>/<component>` |
+| Identity and principal | `Authorization: Bearer <access token>` (K02), bound to the caller's key (DPoP); only when a person or agent is behind the call | `sub` = person, `act` = agent or service, audience exactly this component; for agents a single-use step token with claim `stp` (ADR-0020) |
 | Purpose | Header `Mycelvion-Purpose` | Value from the K03 purpose catalogue ([`k03-catalogues.yaml`](../contracts/k03-catalogues.yaml)) |
 | Run | Header `Mycelvion-Run` | UUIDv7 of the run (question, action or background job) |
 | Tracing | `traceparent` (W3C Trace Context) | For K15; contains no content |
 
-Background jobs without a person (e.g. indexing) carry the service's identity instead of `sub`, and a purpose from the `system.*` class. A component rejects calls without this context.
+Component calls without a person or agent behind them (e.g. K13 writing to K18, indexing) carry only the certificate identity and a purpose from the `system.*` class; the callee decides by the certificate. No component requires a credential that it, or a component depending on it, issues (I-23). An agent never holds a credential for a source, model or target: it brings its step token, and the crossing (K09, K10, K11) consumes it once and acts with its own credential (I-22). A component rejects calls without this context.
 
 Post-quantum rules (coding guideline 7, ADR-0018): there is no classical fallback between components; a handshake with another group fails. Tokens and DPoP proofs are signed with ML-DSA-65 and are several kilobytes each, so every component and proxy accepts request headers of at least **64 KB** in total and **16 KB** per header.
 
@@ -80,6 +80,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 
 | Identifier | Provider | Consumers | Format | Status |
 |---|---|---|---|---|
+| `k22.certificates.v1` (enrolment, renewal, trust bundle, revocation lists; subset of the Catenarch API) | K22 | all | OpenAPI | draft, [file](../contracts/k22-certificates.openapi.yaml) |
 | `k18.key-service.v1` | K18 | K02, K09, K11, K12, K13, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k18-key-service.openapi.yaml) |
 | `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |
 | `k18.events.v1` | K18 | K13, K14, K15, K17 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
@@ -88,7 +89,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
 | `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml), [part 2](../contracts/k13-event-types.operations.yaml) |
 | `k02.access-token.v1` (OIDC provider, token exchange, token claims) | K02 | all | OIDC, OpenAPI, JSON Schema | draft, [endpoints](../contracts/k02-identity.openapi.yaml), [claims](../contracts/k02-access-token.schema.yaml) |
-| `k02.identity.v1` (agents, delegations, runtimes, facts, upstream tokens) | K02 | K01, K03, K04, K05, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml) |
+| `k02.identity.v1` (agents, delegations, task grants, task plans, standing orders, order keys, runtimes, facts, session-bound user assertions) | K02 | K01, K03, K04, K05, K06, K07, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml), [plans](../contracts/k02-identity.plans.yaml) |
 | `k02.events.v1` | K02 | K01, K03, K09, K11, K12, K14, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |
 | SCIM 2.0 (users, groups) | K02 | customer IDM | RFC 7643, RFC 7644 | draft, K02 LLD 6.1 |
 | `k04.registry.v1` (entries, admissions, check, skills) | K04 | K01, K02, K03, K06, K07, K08, K10, K11, K12, K16, K21 | OpenAPI | draft (minimal in stage 1), [file](../contracts/k04-registry.openapi.yaml) |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (writers by K22 certificate, task plan types, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -64,7 +64,7 @@ flowchart LR
 |---|---|
 | `type`, `version` | Event type from the `k13.event-types.v1` catalogue; determines the allowed `fields` |
 | `time` | Time of acceptance by K13 (not the caller's; the caller's time may appear as a field) |
-| `source` | Component from the mTLS certificate, never from the request |
+| `source` | Component from the mTLS certificate (issued by K22), never from the request. Writers need no K02 token (I-23); when a person or agent is behind the entry, their pseudonyms come from the forwarded token |
 | `area`, `run`, `purpose` | From the mandatory context |
 | `principal`, `actor` | Pseudonyms from K02 (`sub`, `act`); never real names |
 | `fields` | Only the fields allowed for the type: references, hashes, results, rule and version information |
@@ -80,7 +80,7 @@ The catalogue `contracts/k13-event-types.yaml` (with platform operation types in
 - Fields not listed in the catalogue lead to rejection (`k13.invalid.field`).
 - Free text is allowed only in fields marked `personal` or explicitly `free_text_allowed`; the default is no.
 - New types come with the LLD of the writing component and raise the catalogue's minor version.
-- Prefixes: `f.` question, `w.` knowledge, `h.` action, `l.` learning, `k02.` to `k21.` component-specific, `system.` operations.
+- Prefixes: `f.` question, `w.` knowledge, `h.` action, `t.` task plan (ADR-0020), `l.` learning, `k02.` to `k22.` component-specific, `system.` operations.
 
 Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 
@@ -93,10 +93,14 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `f.answer` | K05 | Answer hash, evidence references, status, abstention yes/no, memory entries used (references only) |
 | `w.ingest`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, kind of derivative |
 | `h.declared`, `h.decided`, `h.token`, `h.executed`, `h.receipt` | K11, K19 | Stage 2; fields with the LLDs of K11 and K19 |
+| `t.plan` | K02 | Plan, grant, mandate kind, change (signed, refused, closed, failed, expired), plan hash, decisions per step |
+| `t.step` | K09, K10, K11, K20 | Plan, step, attempt, token `jti`, result (done, failed, unresolved, refused), reason, actual duration; the entry a retry cites |
+| `k02.task-grant`, `k02.standing-order`, `k02.order-key`, `k02.user-assertion` | K02 | Mandate and grant; order signed, fired, refused or ended, with content hash; key enrolled or revoked; assertion released or refused for a plan step |
 | `l.recorded`, `l.feedback` | K12 | Run, tool version, outcome code, feedback (class only) |
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k14.halt`, `k14.release` | K14 | Scope, trigger, second person |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
+| `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
 | `system.timestamp.gap` | K13 | Period without time stamp and reason |
 
 ### 2.3 Personal parts and erasure
@@ -155,7 +159,7 @@ sequenceDiagram
 
 - Every 15 minutes (configurable from 5 to 60 minutes) and on demand for audit packages, the service fetches a **qualified time stamp** per RFC 3161 for the latest checkpoint. The SHA-256 of the signed note is stamped; only hashes leave the platform.
 - The time stamp is verified (signature, provider certificate against the EU trusted list, hash) and written to the log as a `k13.timestamp` entry.
-- The default is a qualified provider from Estonia (e.g. SK ID Solutions), replaceable by any qualified provider on the EU trusted list. A second provider can be configured as a fallback.
+- The primary provider is a qualified time-stamping service on the EU trusted list, chosen per installation; the fallback is SK ID Solutions (Estonia). A Swiss provider qualifies only if its service is on the EU trusted list; ZertES recognition alone is not enough (decided 15 Dec 2026).
 - **Offline or on failure:** checkpoints continue. As soon as the service is reachable, the latest checkpoint is stamped; a consistency proof links it to all unstamped ones. The time in between is evidenced only by our own signatures. K13 writes `system.timestamp.gap` for this, and every audit package states the gap.
 - **Post-quantum:** qualified time stamps are still signed classically by the providers. Their evidence therefore rests on the dual checkpoint signature underneath; as soon as qualified providers on the EU trusted list offer post-quantum time stamps, existing stamps are renewed with them (re-time-stamping, as in RFC 4998), and the provider setting prefers them (guideline 7.7, PQ-7).
 
@@ -243,7 +247,7 @@ The result is a verification report that the tool can sign itself.
 |---|---|
 | Later change or removal | Merkle tree, signed checkpoints, external time stamps, optional witness |
 | Rollback of the whole log | Time stamps and witness bind the state externally; check after every restore |
-| Forged entries by a component | `source` only from mTLS; field lists; rules on which component may write which type |
+| Forged entries by a component | `source` only from the K22 certificate; field lists; rules on which component may write which type |
 | Personal data in the evidence chain | Field lists, personal parts only encrypted, canary tests |
 | Evaluation of people | Index by pseudonym only for K17; queries are themselves recorded |
 
@@ -258,6 +262,7 @@ The result is a verification report that the tool can sign itself.
 | Canary values | Test data with IBANs, email addresses and names in all fields; expected: rejection, or only as a personal part |
 | Failure | Switch off log, K18 and time-stamping service one at a time; expected per section 7 |
 | Tampering | Change or delete an entry in storage; expected: consistency check fires, halt |
+| Trust | Writer with a revoked or foreign certificate refused; writer type rules for `t.step` (only crossings) and `t.plan` (only K02) |
 | Restore | Backup, more entries, restore; expected: gap stated, chain consistent from there |
 | Verifier | Packages from CI are verified by the tool; additionally with a third-party tool for C2SP formats |
 | Performance | 2,000 entries per second, 95th percentile ≤ 50 ms |
@@ -270,5 +275,5 @@ The result is a verification report that the tool can sign itself.
 |---|---|---|
 | L13-1 | Which S3-compatible object storage in the `standard` profile? | Choose together with the K09 LLD (originals need it too) |
 | L13-2 | Retention periods per event type | Default 3 years; configurable per customer and legal situation; check with the first customer |
-| L13-3 | Time-stamping service: contract and costs | Fix provider and quota before the pilot |
+| L13-3 | Time-stamping service: contract and costs | Provider rule decided (EU trusted list, SK ID Solutions as fallback); fix contract and quota before the pilot |
 | L13-4 | Witness at the customer as a product feature | Build only on demand |

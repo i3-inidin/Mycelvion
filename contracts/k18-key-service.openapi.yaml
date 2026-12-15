@@ -1,11 +1,14 @@
 openapi: 3.1.0
 info:
   title: "K18 key service"
-  version: 0.2.0
+  version: 0.3.0
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.
-    All operations except JWKS require the mandatory context from the interface catalogue
-    (mTLS, access token, Mycelvion-Purpose, Mycelvion-Run).
+    All operations except JWKS require mTLS with the caller's K22 certificate, Mycelvion-Purpose
+    and Mycelvion-Run. K18 decides by the certificate and the key catalogue (ADR-0020). A person's
+    access token is needed only for person-bound rings (k12.user, k13.person, k02.order): its sub
+    must be the ring's holder, and for k02.order its auth_time at most 5 minutes old. K18 holds no
+    workload CA; component certificates come from K22.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -17,7 +20,7 @@ servers:
       namespace:
         default: mycelvion
 security:
-  - accessToken: []
+  - mtls: []
 tags:
   - name: Use
   - name: Administration
@@ -28,6 +31,10 @@ paths:
       tags: [Use]
       operationId: sign
       summary: Signature over a hash
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -77,6 +84,10 @@ paths:
       tags: [Use]
       operationId: unwrap
       summary: Unwrap a data key (for user-bound rings only with a matching sub)
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -101,6 +112,10 @@ paths:
       tags: [Administration]
       operationId: createKey
       summary: Create a key or ring for a purpose from the catalogue
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -242,11 +257,14 @@ paths:
                 $ref: "k18-key-service.schemas.yaml#/$defs/JwkSet"
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID).
     accessToken:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token from K02, audience k18, bound to the calling component's key (DPoP); plus mTLS.
+      description: Only for person-bound rings. The person's access token from K02, audience k18, forwarded by the calling component.
   parameters:
     Purpose:
       name: Mycelvion-Purpose

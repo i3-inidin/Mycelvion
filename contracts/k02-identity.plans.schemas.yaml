@@ -1,0 +1,205 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k02-identity.plans.schemas"
+title: "Data types of k02.identity.v1: mandates, task plans, standing orders, order keys"
+description: >
+  Schemas of k02-identity.plans.yaml (ADR-0020). Part of k02.identity.v1; versioned with
+  k02-identity.openapi.yaml. A delegation only allows an agent to obtain a right for a mandate;
+  the right is a single-use step token for one step of a signed task plan.
+x-mycelvion-contract: k02.identity.v1
+$defs:
+  PlanStepRef:
+    description: One step of a task plan, form <plan id>/<step number>.
+    type: string
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-9][0-9]{0,1}$"
+  Mandate:
+    description: The reason to act now. Without a mandate no right can be obtained, even under a valid delegation.
+    oneOf:
+      - type: object
+        title: User request
+        required: [kind, run]
+        properties:
+          kind: { const: user_request }
+          run: { $ref: "common.yaml#/$defs/Id", description: "Run of the person's request; the person's current access token is forwarded" }
+        additionalProperties: false
+      - type: object
+        title: Standing order fire
+        required: [kind, order, scheduled]
+        properties:
+          kind: { const: standing_order }
+          order: { $ref: "common.yaml#/$defs/Id" }
+          scheduled: { $ref: "common.yaml#/$defs/Timestamp", description: "Scheduled time of this fire" }
+        additionalProperties: false
+      - type: object
+        title: Workflow step
+        required: [kind, workflow_run, step]
+        properties:
+          kind: { const: workflow_step }
+          workflow_run: { $ref: "common.yaml#/$defs/Id" }
+          step: { type: string, maxLength: 64 }
+        additionalProperties: false
+  PlanStep:
+    type: object
+    required: [number, crossing, kind, action, target, scopes, data_class, estimate]
+    properties:
+      number: { type: integer, minimum: 1, maximum: 64 }
+      crossing:
+        description: Component that receives and consumes the step token
+        type: string
+        enum: [k09, k10, k11]
+      kind:
+        description: Determines the lifetime cap of the step token (reads 30 s; model calls and writes 180 s)
+        type: string
+        enum: [read, model_call, write]
+      action:
+        description: Action type from k11.action-types.v1, tool id with version, retrieval operation or model use
+        type: string
+        maxLength: 128
+      target:
+        description: Source, model route or target system with resource, e.g. graph:mailbox/self
+        type: string
+        maxLength: 256
+      scopes:
+        type: array
+        minItems: 1
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
+      data_class: { type: string, description: "From the K03 data class catalogue" }
+      estimate:
+        description: Estimated duration in seconds; the step token's lifetime, capped by kind
+        type: integer
+        minimum: 1
+        maximum: 180
+    additionalProperties: false
+  TaskPlanNew:
+    description: Filed by the agent runtime for its open task grant. Principal, agent, delegation and mandate come from the grant.
+    type: object
+    required: [task_grant, purpose, deadline, steps]
+    properties:
+      task_grant: { $ref: "common.yaml#/$defs/Id" }
+      purpose: { type: string, description: "From the K03 purpose catalogue" }
+      summary: { type: string, maxLength: 200, description: "What the task does, shown to the person" }
+      deadline: { $ref: "common.yaml#/$defs/Timestamp", description: "Not after the grant's expiry" }
+      steps:
+        type: array
+        minItems: 1
+        maxItems: 64
+        items: { $ref: "#/$defs/PlanStep" }
+    additionalProperties: false
+  StepState:
+    type: object
+    required: [number, state, attempts]
+    properties:
+      number: { type: integer, minimum: 1 }
+      state: { type: string, enum: [pending, token_issued, done, failed, unresolved] }
+      attempts: { type: integer, minimum: 0, maximum: 2 }
+      last: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  TaskPlan:
+    allOf:
+      - $ref: "#/$defs/TaskPlanNew"
+      - type: object
+        required: [id, principal, agent, delegation, mandate, state, signature, step_states, evidence]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          principal: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          delegation: { $ref: "common.yaml#/$defs/Id" }
+          mandate: { $ref: "#/$defs/Mandate" }
+          state:
+            description: failed means a step failed twice; the plan is closed and the agent reports to the person
+            type: string
+            enum: [signed, closed, failed, expired]
+          signature:
+            description: JWS over the RFC 8785 canonical plan, ML-DSA-65, K18 purpose k02.task-plan
+            $ref: "common.yaml#/$defs/Signature"
+          step_states:
+            type: array
+            items: { $ref: "#/$defs/StepState" }
+          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  Schedule:
+    type: object
+    required: [cron, time_zone]
+    properties:
+      cron: { type: string, description: "Five fields; weekday 0 is Sunday (K06 LLD 5.1)" }
+      time_zone: { type: string, description: "IANA time zone" }
+      lead_time: { type: string, format: duration, default: PT2M, description: "How early a fire may obtain its grant" }
+      max_lateness: { type: string, format: duration, default: PT1H }
+  StandingOrderContent:
+    description: What the person signs. Its RFC 8785 canonical form is the signed payload.
+    type: object
+    required: [agent, delegation, task, scopes, resources, schedule, expires, delivery]
+    properties:
+      agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      delegation: { $ref: "common.yaml#/$defs/Id" }
+      task: { type: string, maxLength: 2000, description: "The task in the person's words" }
+      scopes:
+        type: array
+        minItems: 1
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
+      resources:
+        description: Only resources the signer owns (own mailbox, own files, own calendar) or sources whose rights K09 holds
+        type: array
+        minItems: 1
+        items: { type: string, maxLength: 256 }
+      schedule: { $ref: "#/$defs/Schedule" }
+      expires: { $ref: "common.yaml#/$defs/Timestamp", description: "At most 90 days after signing" }
+      delivery: { type: string, enum: [web, teams, mail, slack] }
+    additionalProperties: false
+  StandingOrderNew:
+    type: object
+    required: [content, passkey_assertion]
+    properties:
+      content: { $ref: "#/$defs/StandingOrderContent" }
+      passkey_assertion:
+        description: WebAuthn assertion whose challenge is the SHA-256 of the canonical content; K02 then has K18 add the ML-DSA-65 signature with the person's order key
+        type: object
+        required: [credential_id, authenticator_data, client_data_json, signature]
+        properties:
+          credential_id: { type: string, contentEncoding: base64url }
+          authenticator_data: { type: string, contentEncoding: base64url }
+          client_data_json: { type: string, contentEncoding: base64url }
+          signature: { type: string, contentEncoding: base64url }
+  StandingOrder:
+    type: object
+    required: [id, signer, content, content_hash, signatures, state, evidence]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      signer: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      content: { $ref: "#/$defs/StandingOrderContent" }
+      content_hash: { $ref: "common.yaml#/$defs/Hash" }
+      signatures:
+        description: Passkey signature (classical) and ML-DSA-65 signature from K18 ring k02.order/<pseudonym>; valid only with both
+        $ref: "common.yaml#/$defs/SignatureSet"
+      state: { type: string, enum: [active, expired, revoked, ended] }
+      ended_reason:
+        type: string
+        enum: [signer, key_revoked, deprovisioned, suspended, erasure, delegation_ended, agent_withdrawn, kill_switch, review_missed]
+      last_fired: { $ref: "common.yaml#/$defs/Timestamp" }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  OrderKeyNew:
+    description: Enrolment of the person's order key, after a fresh IDM sign-in (at most 5 minutes old)
+    type: object
+    required: [passkey]
+    properties:
+      passkey:
+        description: WebAuthn registration response (attestation none or self)
+        type: object
+        required: [credential_id, public_key, client_data_json, attestation_object]
+        properties:
+          credential_id: { type: string, contentEncoding: base64url }
+          public_key: { type: string, contentEncoding: base64url, description: "COSE key" }
+          client_data_json: { type: string, contentEncoding: base64url }
+          attestation_object: { type: string, contentEncoding: base64url }
+  OrderKey:
+    type: object
+    required: [id, holder, passkey_credential, k18_key, state, created]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      holder: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      passkey_credential: { type: string, contentEncoding: base64url }
+      k18_key: { $ref: "common.yaml#/$defs/KeyRef", description: "In ring k02.order/<holder>" }
+      certificate:
+        description: Optional K22 certificate binding both public keys to the IDM's immutable subject
+        type: string
+      state: { type: string, enum: [active, revoked] }
+      created: { $ref: "common.yaml#/$defs/Timestamp" }
+      revoked_at: { $ref: "common.yaml#/$defs/Timestamp" }

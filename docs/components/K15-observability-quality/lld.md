@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (plan estimates, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -42,7 +42,8 @@
 | Crossing latency | K05 p95 > 8 s for 15 min; K09 p95 > 2.5 s |
 | Error budget | 5xx rate > 1 % for 10 min per component |
 | Clock skew | > 1 s against NTP on any node |
-| Certificate and key expiry | < 7 days |
+| Certificate and key expiry | < 7 days for keys and external certificates; for K22 component certificates (24 h): renewal missed or revocation list older than the K22 LLD allows |
+| Step token refusals | Crossings refuse step tokens (`t.step` with `refused`) above the baseline |
 | Telemetry drops | Allow-list drops rising |
 | Budget | Area budget at 90 % |
 
@@ -60,6 +61,8 @@
 ## 5. Anomaly detection
 
 Rates per agent, tool and action type (rejections at K03, K11 and K20, halts, errors) compared with a rolling baseline (7 days, same hour). Deviations above a threshold (default z ≥ 4 and at least 20 events) produce `k15.anomaly`, consumed by K21 (stage 2) and shown in operations dashboards. People are never a dimension.
+
+**Plan estimates (ADR-0020).** From `t.step` entries K15 compares each step's estimate with its actual duration per agent version, tool and crossing, and the rate of failed steps, retries and plans closed after a second failure. Systematic underestimation (steps that run into their cap) and rising retry rates produce `k15.anomaly` for K21; the caps themselves are never raised by K15.
 
 ---
 

@@ -1,0 +1,212 @@
+openapi: 3.1.0
+info:
+  title: "K22 certificate authority"
+  version: 0.1.1
+  description: >
+    The part of the Catenarch management API that Mycelvion components use (ADR-0020, ADR-0021):
+    enrolment of a component's first certificate, renewal, the trust bundle and revocation lists.
+    K22 is Catenarch; paths, schemas and error codes follow Catenarch's own contract
+    (contracts/openapi.yaml in the Catenarch repository) and are repeated here only as far as
+    Mycelvion relies on them. The tenant is the installation. Component certificates use profile
+    `mycelvion-component` (K22 LLD 3) with one URI name `spiffe://<installation>/<component>`, ML-DSA-65, valid 24 hours.
+    K22 depends on no other Mycelvion component, so no component checks a credential it issued
+    itself (I-23). Until Catenarch serves renewal by the current certificate (its workload interface),
+    the development stand-in CA of ADR-0021 provides the same operations.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k22.certificates.v1
+  x-mycelvion-consumers: [all]
+servers:
+  - url: https://k22-ca.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - mtls: []
+tags:
+  - name: Enrolment
+  - name: Trust
+paths:
+  /v1/tenants/{tenant}/credential-enrolments:
+    parameters:
+      - $ref: "#/components/parameters/Tenant"
+    post:
+      tags: [Enrolment]
+      operationId: enrolWithCredential
+      summary: First certificate of a component, with the single-use enrolment credential the installer made for its name
+      description: >
+        No client certificate yet, so no mTLS. The credential is bound to one name, issuer and
+        profile, valid once and for at most one week (Catenarch). Sent again with the same request,
+        the same certificate.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CredentialEnrolment" }
+      responses:
+        "201":
+          description: Issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Certificate" }
+        "403": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/tenants/{tenant}/certificates:
+    parameters:
+      - $ref: "#/components/parameters/Tenant"
+    post:
+      tags: [Enrolment]
+      operationId: issueCertificate
+      summary: Renewal; the component authenticates with its current certificate and may renew only for its own name
+      description: >
+        Components renew at two thirds of the lifetime. A component whose certificate has expired
+        or was revoked must enrol again with a new credential, which needs an administrator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IssueRequest" }
+      responses:
+        "201":
+          description: Issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Certificate" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/tenants/{tenant}/certificates/{issuer}/{serial}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/Tenant"
+      - { name: issuer, in: path, required: true, schema: { type: string } }
+      - { name: serial, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [Enrolment]
+      operationId: revokeCertificate
+      summary: Revoke a component certificate (K14 kill switch, decommissioning, suspected compromise)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RevokeRequest" }
+      responses:
+        "200":
+          description: Revoked, or already revoked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Certificate" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/tenants/{tenant}/bundles/{hierarchy}:
+    parameters:
+      - $ref: "#/components/parameters/Tenant"
+      - { name: hierarchy, in: path, required: true, schema: { type: string, enum: [post-quantum, classical] } }
+    get:
+      tags: [Trust]
+      operationId: getBundle
+      summary: Newest trust bundle; components use the post-quantum hierarchy and verify the manifest with the bundle key installed out of band
+      responses:
+        "200":
+          description: Bundle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bundle" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/tenants/{tenant}/authorities/{id}/lists/{partition}:
+    parameters:
+      - $ref: "#/components/parameters/Tenant"
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: partition, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 255 } }
+    get:
+      tags: [Trust]
+      operationId: getRevocationList
+      summary: Newest signed revocation list of one partition; refresh interval and behaviour without a fresh list in the K22 LLD
+      responses:
+        "200":
+          description: Revocation list
+          content:
+            application/json:
+              schema: { type: object, description: "Catenarch RevocationList" }
+        "404": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's current K22 certificate.
+  parameters:
+    Tenant:
+      name: tenant
+      in: path
+      required: true
+      description: The installation
+      schema: { type: string }
+  schemas:
+    CredentialEnrolment:
+      type: object
+      additionalProperties: false
+      required: [credential, csr]
+      properties:
+        credential: { type: string }
+        csr: { type: string, description: "PEM PKCS#10, ML-DSA-65 key; its signature is the proof of possession" }
+        issuer: { type: string }
+        profile: { type: string, const: mycelvion-component }
+        validity_seconds: { type: integer, maximum: 86400 }
+    IssueRequest:
+      type: object
+      additionalProperties: false
+      required: [profile, csr]
+      properties:
+        profile: { type: string, const: mycelvion-component }
+        issuer: { type: string }
+        csr: { type: string, description: "PEM PKCS#10 for the caller's own name only" }
+        validity_seconds: { type: integer, maximum: 86400 }
+    Certificate:
+      type: object
+      required: [issuer, serial, certificate, chain, profile, profile_version, not_before, not_after]
+      properties:
+        issuer: { type: string }
+        serial: { type: string, description: Hexadecimal }
+        certificate: { type: string, description: PEM }
+        chain:
+          type: array
+          items: { type: string }
+          description: PEM, the issuer first, the root last
+        profile: { type: string }
+        profile_version: { type: integer }
+        not_before: { type: string, format: date-time }
+        not_after: { type: string, format: date-time }
+    RevokeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, enum: [unspecified, keyCompromise, affiliationChanged, superseded, cessationOfOperation, privilegeWithdrawn] }
+    Bundle:
+      type: object
+      required: [hierarchy, version, bundle, manifest, signature, key, published_at]
+      properties:
+        hierarchy: { type: string }
+        version: { type: integer }
+        bundle: { type: string, description: PEM }
+        manifest: { type: string, description: "Exactly as signed (catenarch/trust-bundle/v1)" }
+        signature: { type: string, description: "Detached envelope, DER in base64" }
+        key: { type: string, description: "Bundle key, PEM; installed out of band" }
+        published_at: { type: string, format: date-time }
+    Error:
+      type: object
+      required: [code]
+      description: Catenarch error; the code is from Catenarch's error catalogue (contracts/errors.json)
+      properties:
+        code: { type: string }
+        message: { type: string }
+  responses:
+    Error:
+      description: Error per the Catenarch error catalogue
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (plan steps, retry, user context, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -73,7 +73,7 @@ For each action type and protocol, one shared corpus checks that the K11 adapter
 
 ### 3.1 Order (ADR-0017)
 
-1. **Declaration valid:** schema, target known, tool admitted (K04), purpose in catalogue.
+1. **Declaration valid:** schema, target known, tool admitted (K04), purpose in catalogue; the declaration's `plan_step` names an open step of the agent's signed plan whose action, tool and target equal the declaration (ADR-0020). A retry (`retry_of`) is accepted only for the step's second attempt and only if the first one is `failed`, not `unresolved`.
 2. **K03** `Decide` with the action type as Cedar action and the target as resource → deny ends.
 3. **K16** `limits/check` with the quantities of the action type → deny ends (reservation kept until execution or withdrawal).
 4. **Rulebook:** detectors compute facts; OPA evaluates the active catalogue → `allow`, `deny` or `refer`, with rule IDs and catalogue version.
@@ -128,10 +128,10 @@ sequenceDiagram
 ```
 
 - The token is consumed only after all other checks have passed (Sigillarch pattern).
-- **Access token at call time:** the execute call needs a currently valid access token (audience `k11`, section 7); the agent exchanges a fresh one if needed. The action token's lifetime does not depend on it, and K19 never lets the action token outlive the delegation, task grant or runtime (K19 LLD 1).
-- **User context:** for Graph mail, files and calendar, the adapter obtains the person's user assertion from K02 and performs On-Behalf-Of; otherwise the tool's own credentials (K18 secrets). The agent never sees either.
+- **Step token at call time:** the execute call needs the step token for this plan step (audience `k11`, section 7), which K11 consumes once and records in `t.step`. The action token's lifetime is at most 180 s, and K19 never lets it outlive the delegation, task grant, plan or runtime (K19 LLD 1).
+- **User context:** K11 holds the credentials, the agent never does (I-22). For Graph mail, files and calendar in **interactive** runs the adapter obtains the person's user assertion for this plan step from K02 (`/v1/user-assertions`) and performs On-Behalf-Of; in **scheduled** runs (standing orders) it uses its application permission narrowed by Exchange RBAC for Applications or `Sites.Selected`, and only on the signer's own resources. Otherwise the tool's own credentials (K18 secrets).
 - **Receipt** ([`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml)): token ID, target, content hash (canonical parameters plus content bodies), time, gateway instance; signed with `k11.receipt` twice (ES256 **and** ML-DSA-65, K18 LLD 4.11) as a JWS JSON serialization (`SignatureSet`); verifiers require both signatures. Sent with the call to the guardian and target (header `Mycelvion-Receipt`).
-- **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. It is never retried automatically; the observer resolves it (found in target → `done`; not found after the reconciliation window → `not_executed`, agent may declare again). Event to K21.
+- **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. It is never retried automatically; the observer resolves it (found in target → `done`; not found after the reconciliation window → `not_executed`). Only then may the agent use the step's one retry, citing the `t.step` failure entry; a second failure closes the plan and the agent reports to the person (K02 LLD part 2, 5). Event to K21.
 - **Guardian block:** a guardian answers a block with `403` and a problem body that carries the reason code and the token `jti` (K20 LLD 2). The execution becomes `blocked` with `block_reason`; the token stays consumed and is never retried; the K16 reservation is released. K11 trusts the block only when K20's `k20.blocked` event or `h.guardian` entry for that `jti` arrives within the reconciliation window; otherwise the execution is treated as `unresolved`. The agent may declare again; the rulebook sees the earlier block as a history fact.
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
 
@@ -168,7 +168,7 @@ The outcome signals feed K12 (L2) as `target_reconciliation`.
 ## 7. Security
 
 - Credentials only inside K11 adapters, per tool, from K18; egress allow-list per tool.
-- Agents authenticate with their access token (audience `k11`) and runtime key (DPoP); the token's `cnf` must match.
+- Agents authenticate with their step token (audience `k11`, `stp`) and runtime key (DPoP); the token's `cnf` must match. K11 calls K19, K03, K16 and K02 with its K22 certificate.
 - All content checked twice: K11 rulebook and K20 guardian (independent process and keys).
 - Detection profile published (what detectors find and what not: paraphrases, images, references are not detected).
 
@@ -176,7 +176,7 @@ The outcome signals feed K12 (L2) as `target_reconciliation`.
 
 ## 8. Tests
 
-The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 integration; every order step failing; parameter change after decision; replay of a consumed token; crash between consume and acknowledgement; referral by the principal (refused); re-declaration with changed parameters; approval expiry and mismatch of each bound value; normalisation (defaults, unknown fields, key order, Unicode forms) gives one hash; adapter and translator agree on the shared corpus; guardian block after consumption, including a forged block answer; observer findings.
+The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 integration; every order step failing; declaration outside the signed plan; retry of an unresolved write before H5; third attempt; scheduled run on another person's mailbox; parameter change after decision; replay of a consumed token; crash between consume and acknowledgement; referral by the principal (refused); re-declaration with changed parameters; approval expiry and mismatch of each bound value; normalisation (defaults, unknown fields, key order, Unicode forms) gives one hash; adapter and translator agree on the shared corpus; guardian block after consumption, including a forged block answer; observer findings.
 
 ---
 
