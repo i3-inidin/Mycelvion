@@ -1,7 +1,7 @@
 asyncapi: "3.1.0"
 info:
   title: K11 events
-  version: "0.1.0"
+  version: "0.2.0"
   description: "K11 findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain references\
     \ and codes, never content.\n"
   license:
@@ -167,4 +167,7 @@ components:
                   enum:
                   - done
                   - not_executed
+                  - blocked
                   - failed
+                block_reason:
+                  type: string

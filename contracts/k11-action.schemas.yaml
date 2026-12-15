@@ -85,6 +85,16 @@ $defs:
         - expired
       approver:
         type: string
+      params_hash:
+        description: "Parameter hash of the normalised parameters the approval is bound to (K11 LLD 2.2, 3.4)"
+        $ref: "common.yaml#/$defs/Hash"
+      target:
+        type: string
+      purpose:
+        type: string
+      expires:
+        description: "End of the approval's validity for a new declaration (default 15 min, at most 24 h)"
+        $ref: "common.yaml#/$defs/Timestamp"
   Execution:
     type: object
     required:
@@ -101,8 +111,12 @@ $defs:
         enum:
         - done
         - not_executed
+        - blocked
         - unresolved
         - failed
+      block_reason:
+        type: string
+        description: "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
       receipt:
         $ref: "common.yaml#/$defs/SignatureSet"
       target_ref:

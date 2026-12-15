@@ -54,6 +54,19 @@ The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml
 | **B** | Target keeps logs that the observer can reconcile (message ID, audit log) | Microsoft Graph mail and files, ticket systems, ERP with audit log | up to `supervised` without guardian, `unattended` with guardian |
 | **C** | Nothing reconcilable | Plain SMTP relay, legacy systems | only `assist` or with a guardian proxy (K20) in front |
 
+### 2.2 Normalised parameters and hashes
+
+Parameters are normalised **once**, at declaration, so that K11, K19, K20 and the approver all see the same values:
+
+1. The declaration API validates the parameters against the action type's schema. Every write type has `additionalProperties: false`; unknown fields are rejected, never dropped.
+2. It applies the schema defaults and the derived defaults the action type names (e.g. `from` = the principal's mailbox for `mail.send`). Strings are converted to Unicode NFC; numbers must lie in the I-JSON range (RFC 7493).
+3. The normalised parameters are stored with the declaration. From then on only they are used: by the rulebook, shown to the approver, hashed and executed.
+4. `params` = SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K19 LLD 1).
+5. `content_hash` = SHA-256 over the RFC 8785 canonical JSON of `{"params": <normalised parameters>, "bodies": [<SHA-256 of each content body>]}`. Bodies are the payloads K11 adds and the agent never passes (e.g. attachments fetched from K09), in the order of the action type's `content` list and, within it, array order.
+6. Tool adapters build the request only from the normalised parameters, the bodies and fixed constants of the action type; they never add or change a field that carries meaning. They never use batching endpoints (e.g. Microsoft Graph `$batch`): one request per action.
+
+For each action type and protocol, one shared corpus checks that the K11 adapter's request, read back by the K20 translator, yields the same `params` and `content_hash` (K20 LLD 2.1).
+
 ---
 
 ## 3. H2: decision
@@ -85,8 +98,9 @@ The rulebook result is signed with `k11.decision` (K18) over declaration ID, par
 ### 3.4 Referral
 
 1. The decision is `refer`; K11 notifies eligible approvers (role from the rule, never the principal and never an agent; I-06).
-2. The approver sees the declaration (parameters, detector facts, rule) in K01 and confirms or rejects with a justification.
-3. The agent must **declare again**; the new declaration runs steps 1–6 and the rulebook sees the approval as a fact. If anything changed, the approval does not apply.
+2. The approver sees the declaration (normalised parameters, detector facts, rule) in K01 and confirms or rejects with a justification. The approval is bound to the declaration ID, the parameter hash, action type, target, purpose, principal and agent.
+3. The agent must **declare again**; the new declaration runs steps 1–6. The rulebook sees the approval as a fact only if every bound value equals the new declaration's; if anything changed, the approval does not apply.
+4. An approval is usable until its `expires` time: default 15 minutes after confirmation, configurable per rule document up to 24 hours. After that it is `expired` and a new referral is needed. An approval is used for at most one token.
 
 ---
 
@@ -114,9 +128,11 @@ sequenceDiagram
 ```
 
 - The token is consumed only after all other checks have passed (Sigillarch pattern).
+- **Access token at call time:** the execute call needs a currently valid access token (audience `k11`, section 7); the agent exchanges a fresh one if needed. The action token's lifetime does not depend on it, and K19 never lets the action token outlive the delegation, task grant or runtime (K19 LLD 1).
 - **User context:** for Graph mail, files and calendar, the adapter obtains the person's user assertion from K02 and performs On-Behalf-Of; otherwise the tool's own credentials (K18 secrets). The agent never sees either.
 - **Receipt** ([`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml)): token ID, target, content hash (canonical parameters plus content bodies), time, gateway instance; signed with `k11.receipt` twice (ES256 **and** ML-DSA-65, K18 LLD 4.11) as a JWS JSON serialization (`SignatureSet`); verifiers require both signatures. Sent with the call to the guardian and target (header `Mycelvion-Receipt`).
 - **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. It is never retried automatically; the observer resolves it (found in target → `done`; not found after the reconciliation window → `not_executed`, agent may declare again). Event to K21.
+- **Guardian block:** a guardian answers a block with `403` and a problem body that carries the reason code and the token `jti` (K20 LLD 2). The execution becomes `blocked` with `block_reason`; the token stays consumed and is never retried; the K16 reservation is released. K11 trusts the block only when K20's `k20.blocked` event or `h.guardian` entry for that `jti` arrives within the reconciliation window; otherwise the execution is treated as `unresolved`. The agent may declare again; the rulebook sees the earlier block as a history fact.
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
 
 ---
@@ -130,6 +146,8 @@ Per tool, the observer reads the target's log (Graph message trace or sent items
 | Target action without receipt | Something acted outside the crossing | K21 incident, high |
 | Receipt without target action after window | Not executed or lost | Resolve unresolved; K21 if repeated |
 | Content hash mismatch | Content changed after the gateway | K21 incident, high |
+| Receipt of a `blocked` execution, no target action | Expected: the guardian stopped it | None; counted for K15 |
+| Target action for a `blocked` execution | Guardian bypassed, or a forged block answer | K21 incident, high |
 
 The outcome signals feed K12 (L2) as `target_reconciliation`.
 
@@ -158,7 +176,7 @@ The outcome signals feed K12 (L2) as `target_reconciliation`.
 
 ## 8. Tests
 
-The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 integration; every order step failing; parameter change after decision; replay of a consumed token; crash between consume and acknowledgement; referral by the principal (refused); re-declaration with changed parameters; observer findings.
+The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 integration; every order step failing; parameter change after decision; replay of a consumed token; crash between consume and acknowledgement; referral by the principal (refused); re-declaration with changed parameters; approval expiry and mismatch of each bound value; normalisation (defaults, unknown fields, key order, Unicode forms) gives one hash; adapter and translator agree on the shared corpus; guardian block after consumption, including a forged block answer; observer findings.
 
 ---
 

@@ -1,7 +1,8 @@
 # K11 action type catalogue (contract k11.action-types.v1), K11 LLD 2.
 # Each action type is also a Cedar action in k03-policy.cedarschema (under execute or
 # approve). content: parameters checked by detectors and guardians. limits: quantities
-# reported to K16. Licence: AGPL-3.0-only
+# reported to K16. Parameters are normalised once at declaration (defaults applied, unknown
+# fields rejected, NFC strings) before hashing; see K11 LLD 2.2. Licence: AGPL-3.0-only
 contract: k11.action-types.v1
 version: 0.2.0
 types:
