@@ -1,10 +1,12 @@
 openapi: "3.1.0"
 info:
   title: K01 public API
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Public REST API of Mycelvion (K01 LLD 2.4). Same functions as the web app; every call\
-    \ is translated into the internal calls of K05, K09, K02, K16 and K17 with a token exchanged per audience.\
-    \ Purpose and run are set by K01 if the client does not send them. Schemas are those of the internal\
+    \ is translated into the internal calls of K02, K04, K05, K06, K09, K11, K16 and K17 with a token exchanged per audience.\
+    \ Purpose and run are set by K01 if the client does not send them. Agent functions (personal\
+    \ instance, tasks, plans, referrals, standing orders, order keys, inbox, activity) serve the person\
+    \ only; tokens with an agent in the actor chain are refused there. Schemas are those of the internal\
     \ contracts. Inbound agent requests (ADR-0022) are the way another agent, inside or outside the\
     \ platform, asks a person's agent; they carry no rights of the requester.\n"
   license:
@@ -25,6 +27,7 @@ tags:
 - name: Knowledge
 - name: Self-service
 - name: Agent requests
+- name: Agents
 paths:
   "/api/v1/agents/{agent}/requests":
     post:
@@ -283,6 +286,397 @@ paths:
                 properties:
                   request:
                     $ref: "common.yaml#/$defs/Id"
+  /api/v1/me/assistant:
+    get:
+      tags:
+      - Agents
+      operationId: myAssistant
+      summary: "The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7)"
+      responses:
+        "200":
+          description: Personal instance
+          content:
+            application/json:
+              schema:
+                $ref: "k02-identity.schemas.yaml#/$defs/Deployment"
+        "404":
+          $ref: "#/components/responses/Invalid"
+    put:
+      tags:
+      - Agents
+      operationId: activateMyAssistant
+      summary: "Activate the personal instance of the admitted personal assistant for oneself; no new admission"
+      parameters:
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                listed:
+                  type: boolean
+                  default: false
+                  description: List the instance in the agent directory (K04 LLD 3.3)
+      responses:
+        "200":
+          description: Active personal instance
+          content:
+            application/json:
+              schema:
+                $ref: "k02-identity.schemas.yaml#/$defs/Deployment"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/me/tasks:
+    post:
+      tags:
+      - Agents
+      operationId: startTask
+      summary: "Give an own agent a task; starts an interactive K06 session under the caller's delegation"
+      parameters:
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - agent
+              - message
+              properties:
+                agent:
+                  type: string
+                  maxLength: 128
+                  description: Handle of the caller's personal instance or of an agent the caller has delegated to
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 8000
+      responses:
+        "201":
+          description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: "k06-runtime.schemas.yaml#/$defs/Session"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/api/v1/me/tasks/{session}":
+    get:
+      tags:
+      - Agents
+      operationId: getTask
+      summary: "State of an own agent session with its task plan (steps and their states)"
+      parameters:
+      - $ref: "#/components/parameters/Session"
+      responses:
+        "200":
+          description: Session and plan
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - session
+                properties:
+                  session:
+                    $ref: "k06-runtime.schemas.yaml#/$defs/Session"
+                  plan:
+                    $ref: "k02-identity.plans.schemas.yaml#/$defs/TaskPlan"
+        "404":
+          $ref: "#/components/responses/Invalid"
+  "/api/v1/me/tasks/{session}/messages":
+    post:
+      tags:
+      - Agents
+      operationId: continueTask
+      summary: "Answer the agent's question or continue the task in the same session"
+      parameters:
+      - $ref: "#/components/parameters/Session"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - message
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 8000
+      responses:
+        "202":
+          description: Accepted
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/me/referrals:
+    get:
+      tags:
+      - Agents
+      operationId: myReferrals
+      summary: "Referrals (K11 3.4) the caller may decide; never the caller's own declarations"
+      responses:
+        "200":
+          description: Pending referrals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "k11-action.schemas.yaml#/$defs/Referral"
+  "/api/v1/me/referrals/{referral}":
+    post:
+      tags:
+      - Agents
+      operationId: decideMyReferral
+      summary: "Confirm or reject a referral with a justification; forwarded to K11 (I-06)"
+      parameters:
+      - name: referral
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - decision
+              - justification
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - confirm
+                  - reject
+                justification:
+                  type: string
+                  minLength: 3
+                  maxLength: 2000
+      responses:
+        "204":
+          description: Recorded
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/me/standing-orders:
+    get:
+      tags:
+      - Agents
+      operationId: myStandingOrders
+      responses:
+        "200":
+          description: Own standing orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder"
+    post:
+      tags:
+      - Agents
+      operationId: signStandingOrder
+      summary: "Sign a standing order with the order key after a fresh sign-in (K02 LLD part 2, 6.1)"
+      parameters:
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrderNew"
+      responses:
+        "201":
+          description: Active
+          content:
+            application/json:
+              schema:
+                $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/api/v1/me/standing-orders/{order}":
+    delete:
+      tags:
+      - Agents
+      operationId: revokeStandingOrder
+      parameters:
+      - name: order
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      responses:
+        "204":
+          description: Revoked
+  /api/v1/me/order-keys:
+    post:
+      tags:
+      - Agents
+      operationId: enrolOrderKey
+      summary: "Enrol the order key: WebAuthn registration result; K02 creates the K18 half"
+      parameters:
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k02-identity.plans.schemas.yaml#/$defs/OrderKeyNew"
+      responses:
+        "201":
+          description: Enrolled
+          content:
+            application/json:
+              schema:
+                $ref: "k02-identity.plans.schemas.yaml#/$defs/OrderKey"
+    delete:
+      tags:
+      - Agents
+      operationId: revokeOrderKey
+      summary: Revoke the own order key; all standing orders signed with it end
+      responses:
+        "204":
+          description: Revoked
+  /api/v1/me/inbox:
+    get:
+      tags:
+      - Agent requests
+      operationId: myInbox
+      summary: "Inbound requests to the caller's agents that no inbound order covers"
+      responses:
+        "200":
+          description: Waiting requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InboundRequest"
+  "/api/v1/me/inbox/{request}":
+    post:
+      tags:
+      - Agent requests
+      operationId: decideInboundRequest
+      summary: "Accept (the agent runs it as a user request of the caller) or decline"
+      parameters:
+      - name: request
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - decision
+              properties:
+                decision:
+                  type: string
+                  enum:
+                  - accept
+                  - decline
+      responses:
+        "204":
+          description: Recorded
+  /api/v1/me/activity:
+    get:
+      tags:
+      - Agents
+      operationId: myAgentActivity
+      summary: "What the caller's agents did: plans, steps and answered requests where the caller is principal (purpose personal-memory)"
+      parameters:
+      - name: since
+        in: query
+        required: false
+        schema:
+          $ref: "common.yaml#/$defs/Timestamp"
+      responses:
+        "200":
+          description: Activity, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+  /api/v1/me/delegations/reviews:
+    post:
+      tags:
+      - Self-service
+      operationId: reviewMyDelegations
+      summary: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)"
+      parameters:
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - decisions
+              properties:
+                decisions:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required:
+                    - delegation
+                    - decision
+                    properties:
+                      delegation:
+                        $ref: "common.yaml#/$defs/Id"
+                      decision:
+                        type: string
+                        enum:
+                        - confirm
+                        - end
+      responses:
+        "200":
+          description: Updated delegations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "k02-identity.schemas.yaml#/$defs/Delegation"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/directory:
+    get:
+      tags:
+      - Agent requests
+      operationId: agentDirectory
+      summary: "Agents the caller may ask (K04 LLD 3.3)"
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+      responses:
+        "200":
+          description: Directory entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry"
 components:
   securitySchemes:
     accessToken:
@@ -300,6 +694,12 @@ components:
     Run:
       name: Mycelvion-Run
       in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Session:
+      name: session
+      in: path
       required: true
       schema:
         $ref: "common.yaml#/$defs/Id"
@@ -359,3 +759,61 @@ components:
           description: "Only the part released by the receiving agent's disclose step"
         answered:
           $ref: "common.yaml#/$defs/Timestamp"
+    InboundRequest:
+      type: object
+      required:
+      - id
+      - agent
+      - requester
+      - request
+      - received
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        agent:
+          type: string
+          description: Handle of the caller's agent that was asked
+        requester:
+          type: object
+          required:
+          - kind
+          - display
+          properties:
+            kind:
+              type: string
+              enum:
+              - person
+              - agent
+              - client
+            display:
+              type: string
+        request:
+          type: string
+        received:
+          $ref: "common.yaml#/$defs/Timestamp"
+    ActivityItem:
+      type: object
+      required:
+      - time
+      - agent
+      - kind
+      - summary
+      properties:
+        time:
+          $ref: "common.yaml#/$defs/Timestamp"
+        agent:
+          type: string
+        kind:
+          type: string
+          enum:
+          - plan
+          - step
+          - request_answered
+          - standing_order_fire
+        state:
+          type: string
+        summary:
+          type: string
+          description: "Plan summary or step action and target; never content of other people"
+        evidence:
+          $ref: "common.yaml#/$defs/EvidenceRef"

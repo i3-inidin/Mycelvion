@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.3.0 (default rules for typed actions on own targets).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.4.0 (action type workflow.start).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person or service from the access token's sub (never the agent).
@@ -57,7 +57,7 @@ namespace Mycelvion {
   entity Target = {             // target of an action or read (mailbox, calendar, directory, system)
     area: Area,
     data_class: String,
-    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, or a system kind
+    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, workflow, or a system kind
     owner?: Person,             // for a person's own mailbox, calendar or files
   };
   entity RegistryEntry = {      // K04 registry entry (agent, tool, skill, knowledge space, model, app)
@@ -136,7 +136,7 @@ namespace Mycelvion {
   // Typed actions (crossing 3); each action type is a member of "execute" or "approve"
   action "execute";
   action "approve";
-  action "mail.send", "file.write", "calendar.write", "ticket.create", "payment.create", "skill.publish" in [Action::"execute", Action::"write"] appliesTo {
+  action "mail.send", "file.write", "calendar.write", "ticket.create", "workflow.start", "payment.create", "skill.publish" in [Action::"execute", Action::"write"] appliesTo {
     principal: [Person],
     resource: [Target],
     context: RequestContext,

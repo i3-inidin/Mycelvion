@@ -190,6 +190,15 @@ $defs:
       image_digest: { $ref: "common.yaml#/$defs/Hash" }
       environment: { type: string, enum: [test, production] }
       admission_ref: { type: string }
+      person:
+        description: >
+          Personal instance (K01 LLD 2.7): the person this deployment acts for. Only for a
+          definition admitted with personal true; one production deployment per person.
+        allOf: [{ $ref: "#/$defs/Pseudonym" }]
+      handle:
+        description: Address in the agent directory and for inbound requests (K04 LLD 3.3)
+        type: string
+        pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
   Deployment:
     allOf:
       - $ref: "#/$defs/DeploymentNew"

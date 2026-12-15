@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (plans, standing orders, order keys, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.4 (personal assistant instance and agent tasks 2.7, API for agent functions, client classes, activity view) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -18,6 +18,7 @@ flowchart LR
   R[REST clients] -- OAuth, DPoP --> API[REST gateway<br/>Go]
   BFF & TA & MCP & API --> CORE[Channel core<br/>token exchange, purpose, run]
   CORE --> K02[K02] & K05[K05] & K09[K09] & K16[K16] & K03[K03] & K17[K17]
+  CORE --> K04[K04 directory] & K06[K06 sessions] & K11[K11 referrals]
   BFF --> S[(Sessions<br/>PostgreSQL)]
 ```
 
@@ -58,7 +59,7 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 ### 2.3 MCP
 
 - Endpoint `/mcp` with Streamable HTTP transport (MCP 2025-11-25).
-- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01-mcp` via code flow with PKCE. The MCP server serves people's own clients; tokens with an agent in the actor chain are refused, because agents use single-use step tokens addressed to the crossing itself (agents ask K05 through an assistant step, K02 LLD part 2, 4.1). Dynamic client registration is off by default; clients are registered by an administrator.
+- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01-mcp` via code flow with PKCE. The MCP server serves people's own clients; tokens with an agent in the actor chain are refused, because agents use single-use step tokens addressed to the crossing itself (agents ask K05 through an assistant step, K02 LLD part 2, 4.1). Dynamic client registration is off by default; clients are registered by an administrator with a **client class**: `person_client` (a program the person drives, e.g. a script or an IDE) or `ai_client` (an AI application that plans and calls tools itself, e.g. a desktop assistant). Tokens of an `ai_client` carry an `act` claim with the client's agent identity, get read-only tools only (`ask`, `search`, `cite`), and the client is listed in K04 like an agent (kind `agent`, origin `external`), so that it is visible, reviewable and can be stopped by K14.
 - **Tools** ([`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json)):
 
 | Tool | Calls | Scope needed |
@@ -73,7 +74,7 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 
 ### 2.4 REST
 
-`k01.api.v1` exposes the same functions as the web app for programs: ask, conversations, search, cite, own delegations, own budget, own data requests. OAuth with DPoP; tokens with audience `k01-api`.
+`k01.api.v1` exposes the same functions as the web app for programs: ask, conversations, search, cite, own delegations and their reviews, own budget, own data requests, and the agent functions of 2.7 (personal instance, tasks with their plans, referrals, standing orders, order keys, inbox, activity, agent directory). OAuth with DPoP; tokens with audience `k01-api`.
 
 ### 2.5 Slack and A2A (stage 2)
 
@@ -88,18 +89,28 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 - External agents are requesters only; they never receive step tokens or act inside the platform.
 - **Delivery to the principal:** results of an agent for its own person (e.g. the 8:00 summary) arrive with a `deliver` step token, target `k01:principal` (K02 LLD part 2, 4.3). K01 consumes it once, posts the content as plain text with links shown in full into the principal's own conversation, Teams chat or web inbox, never to anyone else, and writes `t.step`.
 
+
+### 2.7 Personal assistant and agent tasks
+
+- **Personal assistant.** One agent definition, admitted once in K04 with `personal: true`, serves everyone of the area through a **personal instance** per person: a K02 deployment with `person` and a `handle` (K02 LLD 3.2). A person activates their instance in K01 (`PUT /api/v1/me/assistant`) without a new admission; delegations of that person to the definition apply to their instance only. The person decides whether the instance is listed in the agent directory; inbound requests address it by its handle.
+- **Questions and tasks.** In the chat, questions go to K05 as before. When the person gives a task ("find a slot with Anna", "summarise my mail every morning"), K01 starts an interactive K06 session of the person's instance (`POST /api/v1/me/tasks`) under the person's delegation; the plan, the agent's questions and approvals appear in the same conversation. Standing orders are signed in K01 and fire in K06 without K01.
+- **Results** come back as the session's answer, or for scheduled runs through a `deliver` step (2.6). Drafts the person must approve (e.g. a reply to a customer) are delivered, approved in K01, and sent by a new session that holds only the approved text (K06 LLD 2.2).
+- **Referrals** (K11 3.4) for which the person is an eligible approver appear in K01; the decision goes to K11 with a justification. A person never decides a referral of their own declaration (I-06).
+
 ---
 
 ## 3. Self-service views
 
 | View | Function | Backend |
 |---|---|---|
-| Delegations | Create, review, revoke own delegations to agents (only for oneself, K02 LLD 5.5); each change asks for a fresh sign-in at the IDM (at most 5 minutes); shows the IDM's capability class | K02 |
+| Delegations | Create, review, revoke own delegations to agents (only for oneself, K02 LLD 5.5); each change asks for a fresh sign-in at the IDM (at most 5 minutes); all due reviews are confirmed or ended together in one fresh sign-in; shows the IDM's capability class | K02 |
 | Task plans | Shows the agent's plan in interactive sessions before a step that writes or leaves the person's own data, the state of each step, and what failed after a second failure | K02, K06 |
 | Standing orders | Create, sign, list and revoke own standing orders: content in plain words, own resources only, schedule or inbound rule (requesters, disclosure scopes, daily limit), expiry (at most 90 days), delivery; signing with the passkey after a fresh sign-in (K02 LLD part 2, 6) | K02, K06 |
 | Order key | Enrol and revoke the person's order key: WebAuthn registration of a passkey on the device; the K18 half is created by K02 | K02 |
 | Inbound requests | Inbox of requests to the person's agents that no inbound order covers (accept or decline); log of every answered request with what was disclosed to whom | K01, K02, K06 |
-| My agents | Agents the person owns or is responsible for; reviews | K02 |
+| My agents | Agents the person owns or is responsible for; reviews; the personal instance (2.7) | K02 |
+| My agents' activity | What the person's agents did: plans, steps, standing order fires and answered inbound requests where the person is principal, from K02 plans and K13 entries, under purpose `personal-memory`; no administrator sees this view | K02, K13 |
+| Referrals | Declarations referred to the person as approver; confirm or reject with a justification | K11 |
 | My budget | Own consumption against budgets | K16 |
 | My data | Request access or erasure; see personal memory | K17, K12 |
 | Explanations | Why was something denied? Only via K17 (own case) or for reviewers | K03 |
@@ -142,7 +153,7 @@ If the installation is in pilot mode, K01 shows a banner, limits access to pilot
 
 - No tokens or session IDs in logs; no content in logs.
 - Uniform error pages; denial reasons are never shown (only abstention classes and halts).
-- File uploads are not accepted in stage 1 (knowledge enters only through K09 sources).
+- File uploads are not accepted in stage 1 (knowledge enters only through K09 sources). From stage 2 a person may hand a file to one agent session: it is a single-use input of that session only, marked untrusted (it sets `untrusted_input`, K06 LLD 4), scanned like mail attachments, never indexed or stored after the session.
 - Dependency allow-list for the frontend; SBOM; no CDN.
 
 ---

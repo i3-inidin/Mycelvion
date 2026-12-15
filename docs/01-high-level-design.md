@@ -313,7 +313,7 @@ At the personal level, an explicit instruction from the user applies immediately
 
 | Component | needs |
 |---|---|
-| K01 Access | K02, K03, K13, K14 |
+| K01 Access | K02, K03, K13, K14; for agent functions K04 (directory), K06 (sessions), K11 (referrals); K05, K09, K16, K17 for the self-service views |
 | K02 Identity | external IDM, K22, K18, K13 |
 | K03 Access decision | K02, K13 |
 | K19 Token service | K02 (access token), K03, K14, K16, K18 (signing), K13; verifies the decision K11 signs, without calling K11 |

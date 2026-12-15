@@ -50,7 +50,7 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 
 | Kind | Manifest |
 |---|---|
-| `agent` | model requirements, tools, skills, knowledge spaces, action types, autonomy wanted, rule of two profile, triggers (stage 2), test suite in K08 |
+| `agent` | model requirements, tools, skills, knowledge spaces, action types, autonomy wanted, rule of two profile, triggers (stage 2), test suite in K08; `personal: true` for an agent every person of the area may activate as their own instance (K01 LLD 2.7), admitted once for all instances |
 | `tool` | protocol (MCP, REST/OpenAPI, Microsoft Graph, SMTP), endpoint, tool class (A/B/C), action types offered, guardian |
 | `skill` | `SKILL.md` text (front matter `name`, `description`, then instructions), hash, tools referenced |
 | `knowledge_space` | K09 space id, data class, writers |
@@ -86,7 +86,7 @@ K21 consequence `revalidate` → admission state `revalidation`: no new runtimes
 
 The internal address book of agents: which agents exist, for whom they act, what they answer, and which of them the caller may ask.
 
-- **Entries** are listed agent deployments: the admitted agent (K04 entry and version), the person it acts for (K02 deployment), a handle, purpose, a short description and `accepts` (kinds of request it answers, e.g. scheduling). A personal agent is listed only when its person turns listing on in K01; area agents (e.g. an HR assistant) are listed by their responsible person.
+- **Entries** are listed agent deployments: the admitted agent (K04 entry and version), the person it acts for (K02 deployment `person`; for a personal assistant one entry per personal instance), a handle (K02 deployment `handle`), purpose, a short description and `accepts` (kinds of request it answers, e.g. scheduling). A personal agent is listed only when its person turns listing on in K01; area agents (e.g. an HR assistant) are listed by their responsible person.
 - **Who may ask whom** is the intersection of three things: the caller's admission limit `contacts` (set by the reviewer), the K03 decision `agent.request` for the caller's person (default: listed, active agents of the installation; area rules may narrow it), and the receiver's inbound order or its person (K02 LLD part 2, 6.5).
 - `GET /v1/directory` returns only entries the caller may ask, filtered by those rules. Being listed is no promise to answer.
 - The directory is rebuilt from K04 admissions and K02 deployment events; a suspended agent or a revoked admission disappears within 10 s.

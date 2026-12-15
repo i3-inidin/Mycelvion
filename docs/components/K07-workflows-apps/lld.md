@@ -81,7 +81,7 @@ Limits: at most 50 steps, no loops except `retry` per step (max 5), run duration
 - A run belongs to exactly one person: the starter in K01, or the owner of the trigger. Trigger-started runs need that person's standing delegation for the workflow's agents and action types and a standing order the person signed for the workflow's trigger. **Each step is a mandate** (`workflow_step`, ADR-0020): K07 asks K02 for the task grant of that step (≤ 1 h), declaring the scopes the step definition names; the agent or K07 files the step's task plan and obtains single-use step tokens; K07 closes the grant when the step completes.
 - Action steps run under the step's signed plan; where K07 itself calls a crossing, it does so as intermediary (outer `act`, K02 5.4) with the step token, and K03 sees the run's person as principal.
 - A `task` for another person is that person's own decision in their own session; it is not a delegation. If it approves a K11 action, it is a K11 approval (`approve` in K03).
-- Every start path (K01 start, "run now", K06 trigger, inbound hook) passes the same checks: definition admitted (K04), no K14 halt in scope, valid delegation. Each `action` step is checked again by K03 and K11 when it runs, not only when the run started.
+- Every start path (K01 start, "run now", K06 trigger, inbound hook, and an agent session declaring the K11 action type `workflow.start`, K06 LLD 2.2) passes the same checks: definition admitted (K04), no K14 halt in scope, valid delegation. Each `action` step is checked again by K03 and K11 when it runs, not only when the run started.
 
 ### 3.1 Decision tasks (ADR-0019)
 

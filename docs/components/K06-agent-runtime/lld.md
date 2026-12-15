@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 (delivery to the principal and structured availability under the rule of two) |
+| **Version** | 15 Dec 2026, draft 0.6 (delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -77,6 +77,11 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 | Parallel sessions per agent | 5; per area 50 |
 | Model tokens | from the K16 reservation |
 
+
+### 2.2 Approved drafts and workflow starts
+
+- **Approved draft.** A session that read untrusted content and sensitive data (e.g. a customer mail and the order history) cannot send. It delivers its draft to the principal (`deliver` step, 4.2). When the person approves the draft in K01, possibly edited, K01 starts a new session of the same agent with mode `interactive` whose only input is the approved text, marked `person_approved`. That input does not set `untrusted_input`: the person has read and adopted it. The new session may read sensitive data and declare the send; K11 and the guardians check the content as usual.
+- **Workflow start.** An agent hands work to people (e.g. an escalation to the HR helpdesk) by declaring the K11 action type `workflow.start` (target kind `workflow`, the admitted K07 definition, inputs that validate against the definition's input schema). It is an external effect; the run belongs to the session's principal (K07 LLD 3).
 ---
 
 ## 3. Modes and delegation
