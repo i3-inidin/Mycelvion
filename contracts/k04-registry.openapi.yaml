@@ -486,8 +486,7 @@ components:
           maxLength: 100
         area:
           type: string
-          description: Area
-          or installation for models: null
+          description: "Area, or installation for models"
         owner:
           type: string
           description: Person pseudonym (K02)
@@ -522,8 +521,7 @@ components:
           pattern: ^\d+\.\d+\.\d+$
         manifest:
           type: object
-          description: Per kind
-          see K04 LLD 2.1: null
+          description: "Per kind, see K04 LLD 2.1"
         manifest_hash:
           $ref: "common.yaml#/$defs/Hash"
         change_note:

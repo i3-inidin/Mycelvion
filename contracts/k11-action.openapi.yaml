@@ -497,8 +497,7 @@ components:
           $ref: "common.yaml#/$defs/SignatureSet"
         target_ref:
           type: string
-          description: Id in the target (message id
-          ticket id): null
+          description: "Id in the target (message id, ticket id)"
         evidence:
           $ref: "common.yaml#/$defs/EvidenceRef"
     RuleDocument:
@@ -538,8 +537,7 @@ components:
             type: string
         relaxes:
           type: string
-          description: For exceptions
-          the default rule they relax: null
+          description: "For exceptions, the default rule they relax"
         rego:
           type: string
         tests:

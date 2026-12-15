@@ -432,9 +432,7 @@ components:
           - agent
         subject:
           type: string
-          description: Area id
-          group id: null
-          "pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>": null
+          description: "Area id, group id, pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>"
         amount_cents:
           type: integer
           minimum: 0
