@@ -342,7 +342,7 @@ components:
         start: { type: integer, description: Character offset in the extracted text }
         end: { type: integer }
         page: { type: integer }
-        path: { type: string, description: Element path (e.g. sheet, slide, heading), if any }
+        path: { type: string, description: "Element path (e.g. sheet, slide, heading), if any" }
     Evidence:
       type: object
       required: [passage, text, anchor, source, route, data_class, evidence]
@@ -356,7 +356,7 @@ components:
           required: [standard]
           properties:
             standard: { type: string, enum: [graph, webdav, imap, git, s3, odata, rest, mcp] }
-            link: { type: string, format: uri, description: Link to the item in the source, if it has one }
+            link: { type: string, format: uri, description: "Link to the item in the source, if it has one" }
             trust:
               type: string
               enum: [internal, external]

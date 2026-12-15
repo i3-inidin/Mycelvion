@@ -72,7 +72,12 @@ K10 receives: a fixed system instruction (answer only from the context, cite pas
 
 1. **Citation check:** every passage ID must be one K09 released in this run. Claims with unknown IDs are dropped.
 2. **Support check:** for each claim, a small model judges `supported`, `partial` or `unsupported` against its cited passages only. `unsupported` claims are dropped; `partial` claims are kept only if the area allows it (default: dropped).
-3. **Contradiction check:** if two released passages or statements with relation `contradicts` are both used, or the composer reports a contradiction, the answer abstains with reason `contradictory` and shows both sources.
+3. **Contradiction check:** a contradiction exists if two released passages or statements with relation `contradicts` are both used, or the composer reports one. The sources on each side are ranked, in this order:
+   1. A statement that `replaces` another beats the replaced one.
+   2. Evidence within its validity beats evidence past it.
+   3. Status: `authoritative` and `reviewed` (same rank) beat `proven`, which beats `proposal`.
+
+   If one side ranks higher, the claims from the lower side are dropped, the answer is built from the higher side and lists the lower side under `differing` with status and date. If both sides rank the same, the answer abstains with reason `contradictory` and shows both sources under `conflicting`. Two originals that contradict each other always rank the same: the assistant never decides between source systems.
 4. **Coverage:** if more than half of the claims are dropped, or nothing remains, the answer abstains with reason `insufficient`.
 
 ### 2.4 Status

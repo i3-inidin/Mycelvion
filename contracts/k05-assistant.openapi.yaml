@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K05 assistant
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Conversations, questions and answers with verified citations and status, and feedback\
     \ (K05 LLD). Called by K01 for people (web, Teams) and agents (MCP, REST).\n"
   license:
@@ -367,6 +367,11 @@ components:
           - not_allowed_model
         conflicting:
           description: "With contradictory, the sources that contradict each other"
+          type: array
+          items:
+            $ref: "#/components/schemas/Citation"
+        differing:
+          description: "Sources that contradict the answer but rank lower (K05 LLD 2.3); shown with status and date"
           type: array
           items:
             $ref: "#/components/schemas/Citation"

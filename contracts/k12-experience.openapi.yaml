@@ -399,9 +399,7 @@ components:
           - outcome
         ref:
           type: string
-          description: Evidence
-          passage: null
-          tool or error code reference; never content: null
+          description: "Evidence, passage, tool or error code reference; never content"
         evidence:
           $ref: "common.yaml#/$defs/EvidenceRef"
         code:

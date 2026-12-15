@@ -319,8 +319,7 @@ components:
           - refused_legal_hold
         export_ref:
           type: string
-          description: Reference to an encrypted export
-          for access requests: null
+          description: "Reference to an encrypted export, for access requests"
         evidence:
           type: array
           items:

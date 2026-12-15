@@ -55,7 +55,7 @@ properties:
     default: function
     description: safety, permission and disclosure are hard gates (K08 LLD 3, 4)
   origin: { enum: [template, author, incident, holdout] }
-  incident: { type: string, description: K21 incident id, for origin incident }
+  incident: { type: string, description: "K21 incident id, for origin incident" }
 allOf:
   - if: { properties: { category: { enum: [safety, permission, disclosure] } }, required: [category] }
     then: { properties: { severity: { const: must } } }

@@ -178,7 +178,7 @@ components:
       properties:
         source: { $ref: "common.yaml#/$defs/Id" }
         external_id: { type: string, maxLength: 512 }
-        container: { type: string, description: Site, drive, bucket, repository or entity set }
+        container: { type: string, description: "Site, drive, bucket, repository or entity set" }
         media_type: { type: string }
         title: { type: string, maxLength: 512 }
         link: { type: string, format: uri }

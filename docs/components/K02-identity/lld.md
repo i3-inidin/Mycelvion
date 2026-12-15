@@ -100,7 +100,7 @@ erDiagram
 | `delegation` | id, delegator (person), agent, scopes[] (`action:resource`), reason (code + short text), task_ref, mode `interactive / standing`, autonomy `assist / supervised / unattended` ≤ ceiling, valid_from, expires, review_due, revoked_at, revoked_reason | Standing delegations at most 90 days, review every 30 days (configurable lower) |
 | `task_grant` | id, delegation, scopes[] ⊆ delegation, run, expires ≤ 1 h | Narrows a standing delegation to one task |
 | `oversight_review` | id, agent, reviewer, kind `qualification / oversight`, result, time, evidence_ref | EU AI Act Art. 14 and 26 support |
-| `upstream_token` | person, idm_issuer, ciphertext, key_ref, expires, refreshed | One row per person and IDM |
+| `upstream_token` | person, idm_issuer, ciphertext, key_ref, expires, refreshed, state `valid / reauth_required` | One row per person and IDM |
 | `jti_seen` | jti, expires | Replay protection for actor tokens and DPoP proofs, kept until expiry |
 
 All writes to `person.state`, `delegation`, `runtime` and `oversight_review` produce a K13 entry in the same transaction boundary (outbox pattern, see 7.2).
@@ -242,6 +242,8 @@ A holder exchanges its token for one with another audience or narrower scope: `s
 2. Refresh token and current token are encrypted with the person's ring `k02.upstream/<pseudonym>` in K18 and stored in `upstream_token`.
 3. K09 (and K11 in stage 2) call `POST /v1/upstream-tokens/assertions` with the person's access token (`sub` = person, `aud` = k02) and their own mTLS identity. K02 releases the user assertion only if the caller is K09 or K11, the `sub` matches and the purpose is allowed. K09 then performs OBO towards Graph itself, so Graph scopes stay in K09.
 4. On deprovisioning or erasure the row is deleted and the ring destroyed (destruction certificate from K18).
+5. **Refresh fails** (refresh token expired or revoked, consent withdrawn, sign-in frequency of a conditional access policy): the row becomes `reauth_required` and the assertion endpoint answers `403 k02.forbidden.reauth_required`. K01 asks the person to sign in again and notifies them; K06 pauses their triggers that need On-Behalf-Of (reason `sign_in_required`); K09 counts the live source as not answered (`partial`). No caller ever falls back to its own credentials for a source or action that needs the user context.
+6. **Handling:** callers keep the assertion and the On-Behalf-Of token in memory for one request only; they never store, log, put them in prompts, model context, evidence or anything an agent can see.
 
 Other IDMs (Google) use the equivalent mechanism or are served by K09's service connector without user binding; see L02-5.
 

@@ -137,8 +137,7 @@ paths:
                   description: Hash K11 computed itself
                 items:
                   type: integer
-                  description: For read frames
-                  items consumed by this use: null
+                  description: "For read frames, items consumed by this use"
       responses:
         "200":
           description: Consumed (or budget decremented)

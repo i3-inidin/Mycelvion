@@ -20,6 +20,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Execution receipt | Ausführungsbeleg | Signed receipt from the action gateway, bound to token, target and content hash |
 | Experience store | Erfahrungsspeicher | Pseudonymised store of the learning loop (K12) |
 | Guardian (K20) | Guardian | Last barrier in front of a target system; can only block |
+| Installation | Installation | One customer's platform: one package at one deployment site, with its own keys; exactly one customer per installation (I-15) |
 | Key ring | Schlüsselring | Group of keys destroyed together, e.g. per user |
 | Key service | Schlüsseldienst | The K18 interface for signing, wrapping and destroying keys |
 | Kill switch (K14) | Notausschalter | Halts agents, tools, tokens or the whole installation |

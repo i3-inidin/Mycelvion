@@ -63,8 +63,7 @@ $defs:
         type: integer
       question:
         type: string
-        description: Open question to the person
-        in state waiting: null
+        description: "Open question to the person, in state waiting"
       pending_actions:
         type: array
         items:

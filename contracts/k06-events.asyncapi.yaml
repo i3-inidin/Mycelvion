@@ -1,7 +1,7 @@
 asyncapi: "3.1.0"
 info:
   title: K06 events
-  version: "0.1.0"
+  version: "0.2.0"
   description: "K06 events (K06 LLD, sections 2, 4 and 5), as CloudEvents 1.0. No content, only references.\n"
   license:
     name: AGPL-3.0-only
@@ -205,3 +205,5 @@ components:
                   - halt
                   - owner
                   - expired
+                  - sign_in_required
+                  - loop

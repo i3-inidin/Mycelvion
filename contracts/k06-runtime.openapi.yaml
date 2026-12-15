@@ -58,12 +58,10 @@ paths:
                   $ref: "common.yaml#/$defs/Id"
                 workflow_step:
                   type: string
-                  description: K07 step reference
-                  for mode workflow: null
+                  description: "K07 step reference, for mode workflow"
                 test_run:
                   $ref: "common.yaml#/$defs/Id"
-                  description: K08 test run
-                  for mode test: null
+                  description: "K08 test run, for mode test"
                 inherited_flags:
                   $ref: "k06-runtime.schemas.yaml#/$defs/Flags"
                   description: "Mode workflow only, set by K07: flags of the outputs passed in (K07 LLD\

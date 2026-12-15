@@ -31,7 +31,7 @@ types:
             required: [name, passage_or_object]
             properties:
               name: { type: string }
-              passage_or_object: { type: string, description: K09 reference; content is fetched by K11, never passed by the agent }
+              passage_or_object: { type: string, description: "K09 reference; content is fetched by K11, never passed by the agent" }
       additionalProperties: false
   file.write:
     mode: write
@@ -100,7 +100,7 @@ types:
         invoice: { type: string, description: Open invoice id in the ERP }
         amount_cents: { type: integer, minimum: 1 }
         currency: { type: string, pattern: "^[A-Z]{3}$" }
-        creditor: { type: string, description: Creditor id in the ERP, never a free IBAN }
+        creditor: { type: string, description: "Creditor id in the ERP, never a free IBAN" }
         reference: { type: string, maxLength: 140 }
         execution_date: { type: string, format: date }
       additionalProperties: false
