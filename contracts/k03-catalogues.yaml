@@ -3,7 +3,7 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.5.0
+version: 0.6.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   - id: public
@@ -77,6 +77,15 @@ purposes:
     agents_allowed: true
     legal_basis: gdpr-6-1-c
     retention_days: 0
+  - id: customer-service
+    description: >
+      Front agents answer external requesters (ADR-0027): public information at E0, records of
+      the bound customer reference at E1 and E2, low-risk bookings and tickets
+    paths: [h]
+    data_classes: [public, internal, confidential]
+    agents_allowed: true
+    legal_basis: gdpr-6-1-b
+    retention_days: 90
   - id: operations
     description: Running the platform; no content
     paths: [f, w, h, l]

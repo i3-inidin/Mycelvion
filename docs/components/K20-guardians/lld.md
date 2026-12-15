@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (routes of action type packages; internal and external send limits) |
+| **Version** | 15 Dec 2026, draft 0.5 (outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -32,7 +32,7 @@ For every request that reaches a guardian:
 3. **Receipt:** header `Mycelvion-Receipt`; both signatures (ES256 and ML-DSA-65) with K11's receipt keys; `token` = token `jti`; `target` matches.
 4. **Content hash:** the translator recomputes the canonical parameters and content bodies from the actual request (e.g. MIME message, Graph JSON) and compares with `content_hash` and, for writes, with the token's `params`.
 5. **Prohibitions:** detectors on the content; active prohibition rules (baseline and default tier rule documents whose type is `prohibition`, verified by signature, evaluated in the guardian's own evaluator).
-6. **Limits:** separate for internal and external recipients. **External domains:** at most 2 sends per agent and recipient domain in 24 h (Actarius default). **Internal domains** (the installation's accepted domains): at most 2 sends per agent and **recipient address** in 24 h, so invitations to many colleagues are not blocked; mass messages go through K07 campaigns, never `mail.send`. All values configurable.
+6. **Limits:** separate for internal and external recipients. **External domains:** at most 2 sends per agent and recipient domain in 24 h (Actarius default). **Internal domains** (the installation's accepted domains): at most 2 sends per agent and **recipient address** in 24 h, so invitations to many colleagues are not blocked; mass messages go through K07 campaigns, never `mail.send`. All values configurable. Outbound requests to external agents (ADR-0027) pass the guardian of the A2A route like any send: allow-listed agent, content detectors, limits per external domain.
 7. **Forward** the request as rebuilt in 2.1, or **block**: `403` with a problem body that carries the reason code and the token `jti`, so K11 can record the execution as `blocked` (K11 LLD 4).
 
 Each block writes `h.guardian` to K13 and publishes `k20.blocked`. Where the guardian holds the target credential (L20-1), it also writes `t.step` for the step, because it is then the crossing that uses the permission (I-22). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.

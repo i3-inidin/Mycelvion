@@ -117,5 +117,27 @@ unless { context has agent && context has delegation };
 @id("baseline.service-account.instructor")
 @reason("ADR-0025: user list")
 forbid (principal is Mycelvion::ServiceAccount, action, resource)
-unless { context has instructed_by && context.instructed_by in principal.users &&
-         context.instructed_by.state == "active" };
+unless { (context has instructed_by && context.instructed_by in principal.users &&
+          context.instructed_by.state == "active") ||
+         (context has requester && principal has external && principal.external) };
+
+// External requesters of front agents (ADR-0027). Unknown requesters (E0) get public data
+// only; verified requesters (E1, E2) only records of their bound customer reference; nobody
+// from outside changes, deletes or pays.
+@id("baseline.external.e0-public-only")
+@reason("ADR-0027: level E0")
+forbid (principal, action in [Mycelvion::Action::"read", Mycelvion::Action::"disclose"], resource)
+when { context has requester && context.requester.level == "E0" &&
+       resource has data_class && resource.data_class != "public" &&
+       !(resource is Mycelvion::Target && ["calendar.free-busy", "places"].contains(resource.kind)) };
+
+@id("baseline.external.own-reference")
+@reason("ADR-0027: requester-self")
+forbid (principal, action in [Mycelvion::Action::"read", Mycelvion::Action::"disclose"], resource)
+when { context has requester && resource is Mycelvion::Target && resource has reference &&
+       !(context.requester has reference && context.requester.reference == resource.reference) };
+
+@id("baseline.external.no-change")
+@reason("ADR-0027: contract changes, cancellations and payments go to a person")
+forbid (principal, action in [Mycelvion::Action::"change", Mycelvion::Action::"delete", Mycelvion::Action::"payment.create", Mycelvion::Action::"approve"], resource)
+when { context has requester && context.requester.level != "E2" };

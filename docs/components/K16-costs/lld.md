@@ -43,6 +43,10 @@
 
 K11 asks `POST /v1/limits/check` with limit names and the quantities of the declared action (e.g. amount 12,000 EUR, 1 mail to recipient X). K16 checks and **reserves** them like a budget; K11 commits after execution or releases when the action is not executed. Order: K03 → **K16** → K11 rulebook → approval → K19 token (ADR-0017). Each check writes `k16.limit` to K13.
 
+### 3.2a External channels (ADR-0027)
+
+Front agents get cost caps per conversation, per verified domain or partner, per channel and per day, checked like model budgets; when a cap is reached, K01 answers with `429` and K21 gets a signal. Caps are set per front agent in the area "public front".
+
 ### 3.3 Periods
 
 Periods are calendar-based in the installation's time zone. At period start, new counter rows are created lazily; event `k16.period.reset`.

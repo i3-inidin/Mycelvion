@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.8.0 (reporting lines and absences, ADR-0026).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.9.0 (external requesters of front agents, ADR-0027).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -28,6 +28,13 @@ namespace Mycelvion {
     owner: Person,              // accountable department or team lead
     deputy?: Person,
     users: Group,               // who may use and instruct the agent (K02-managed group)
+    external?: Bool,            // front agent account of the "public front" area (ADR-0027)
+  };
+  entity ExternalParty = {      // external requester of one conversation (ADR-0027); never a principal
+    level: String,              // E0 unknown, E1 contact-verified, E2 registered partner
+    channel: String,            // web-chat, mail, form, voice, agent
+    reference?: String,         // customer reference bound at E1 or E2
+    domain?: String,            // verified domain of a signing external agent
   };
   entity Agent = {
     area: Area,
@@ -69,6 +76,7 @@ namespace Mycelvion {
     data_class: String,
     kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, workflow, absence, a package kind (hr.leave), or a system kind
     owner?: Person,             // for a person's own mailbox, calendar or files
+    reference?: String,         // customer reference of a record (order, contract), ADR-0027
   };
   entity RegistryEntry = {      // K04 registry entry (agent, tool, skill, knowledge space, model, app)
     area: Area,
@@ -102,6 +110,7 @@ namespace Mycelvion {
     amount_cents?: Long,        // for typed actions with an amount
     second_person?: Bool,       // set when the request is the approval by a second person
     instructed_by?: Person,     // service account sessions: the person who instructed the agent
+    requester?: ExternalParty,  // front agent sessions: the external requester (ADR-0027)
     action_type?: String,       // for package.* actions: the package type, e.g. hr.leave-request (ADR-0023)
     session?: SessionFlags,     // agent sessions only: set by the K06 session proxy (I-07)
   };

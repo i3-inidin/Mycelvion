@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.6 (manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 15 Dec 2026, draft 0.7 (external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **HLD** | [hld.md](hld.md) |
@@ -74,6 +74,7 @@ Every identity has a **pseudonym** that is the only name used outside K02:
 | Agent definition | `a-` + same | `a-…` |
 | Service identity (component, connector) | `s-` + component or service name | `s-k09`, `s-k09-sharepoint` |
 | Service account (organisational agent, [part 3](lld-service-accounts.md)) | `sa-` + 26 characters | `sa-…` |
+| External party (one conversation with a front agent, ADR-0027) | `x-` + 26 characters | `x-…` |
 
 Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names (display name, e-mail, IDM object ID) lives only in K02's directory, with the name fields encrypted by `k02.data` (K18 data key, envelope encryption per row). Erasure of a person (K17) destroys the row's data key; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
 
@@ -102,6 +103,8 @@ erDiagram
 | `membership` | person, group, source `scim / jit / reconcile` | |
 | `service_identity` | pseudonym, component, spiffe_id, areas[] | Created at installation by K18/K14 |
 | `service_account`, `service_account_user` | see [part 3](lld-service-accounts.md) | Organisational agents (ADR-0025) |
+| `external_party` | pseudonym, conversation, channel, level `E0 / E1 / E2`, reference_enc, domain, partner, expires | One conversation only, deleted at expiry ([K01 part 2](../K01-access/lld-external.md)) |
+| `registered_partner` | id, name, area, reference, domain, key (certificate thumbprint or JWK), scope[], contact_owner, approved_by[2], state, expires | Registered with four eyes; key rotation and revocation like clients |
 | `agent_definition` | pseudonym, name, owner (person), responsible (person), area, autonomy_ceiling `assist / supervised / unattended`, max_runtime, allowed_scopes[], admission_ref (K04), qualification_review_due, oversight_review_due, state `draft / active / suspended / retired`, `revoked_before` | Owner and responsible person are mandatory and may be the same person |
 | `deployment` | id, agent, manifest_hash (K04 version), sandbox_class (K06 template, which pins the image), environment, admission_ref, person (personal instance), handle, state | One definition, several deployments (e.g. test and production); a definition admitted as `personal` has one production deployment per person who activated it (K01 LLD 2.7) |
 | `runtime` | id, deployment, public_jwk_thumbprint, started, expires, state `running / stopped / killed` | Ephemeral key per runtime; at most `max_runtime` |

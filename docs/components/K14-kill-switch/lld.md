@@ -33,7 +33,7 @@
 | state | `active`, `observation`, `released` |
 | times | created, released, observation until |
 
-A request is halted if any active halt matches it: installation; its area; its agent (`act`); the tool or action type it uses; its run; its token; the key it needs. Matching is done in the client library from the state snapshot, so crossings do not call K14 per request.
+A front agent (ADR-0027) is halted with scope `agent`; the whole external entry with scope `area` on the "public front" area. A request is halted if any active halt matches it: installation; its area; its agent (`act`); the tool or action type it uses; its run; its token; the key it needs. Matching is done in the client library from the state snapshot, so crossings do not call K14 per request.
 
 ---
 

@@ -25,6 +25,8 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Evidence chain (K13) | Nachweiskette | Tamper-evident log of every decision, retrieval and action |
 | Execution receipt | Ausführungsbeleg | Signed receipt from the action gateway, bound to token, target and content hash |
 | Experience store | Erfahrungsspeicher | Pseudonymised store of the learning loop (K12) |
+| External party | Externe Partei | Someone outside the installation who asks a front agent in one conversation, at identity level E0, E1 or E2; never an account (ADR-0027) |
+| Front agent | Frontagent | An organisational agent that answers outside parties (website visitors, customers' and partners' agents) in the area "public front" (ADR-0027) |
 | Guardian (K20) | Guardian | Last barrier in front of a target system; can only block |
 | Inbound request | Eingehende Anfrage | A request from another agent or client to a person's agent; it carries no rights and runs under the receiving person's delegation and inbound order (ADR-0022) |
 | Installation | Installation | One customer's platform: one package at one deployment site, with its own keys; exactly one customer per installation (I-15) |

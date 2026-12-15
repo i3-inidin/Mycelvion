@@ -2,8 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 (organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 15 Dec 2026, draft 0.6 (external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
+| **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
@@ -89,7 +90,7 @@ Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM
 - **Group requests:** a person may send one request to several listed agents at once (e.g. "who of the team can take a shift on Friday?"). K01 fans it out as one inbound request per agent; the sending agent needs one `disclose` step per fan-out (target `k01:group/<group>`), and each receiving agent answers under its own inbound order. Answers are collected for the sender only.
 - **AI notice:** every message an agent sends to a person through K01 is labelled as coming from an AI agent, with the agent's name and its responsible person (EU AI Act Art. 50(1), ADR-0026).
 - **Organisational agents** (ADR-0025): K01 accepts a person's task or request for one only if the person is on its service account's user list, and releases its answers about people only under `<kind>/requester` scopes.
-- External agents are requesters only; they never receive step tokens or act inside the platform.
+- External agents are requesters only; they never receive step tokens or act inside the platform. Website visitors, callers, consumers' and partners' agents reach front agents through the separate external entry ([part 2](lld-external.md)).
 - **Delivery to the principal:** results of an agent for its own person (e.g. the 8:00 summary) arrive with a `deliver` step token, target `k01:principal` (K02 LLD part 2, 4.3). K01 consumes it once, posts the content as plain text with links shown in full into the principal's own conversation, Teams chat or web inbox, never to anyone else, and writes `t.step`.
 
 
