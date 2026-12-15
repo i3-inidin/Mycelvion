@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K02 identity"
-  version: 0.6.0
+  version: 0.7.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -309,6 +309,57 @@ paths:
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
+  /v1/agents/{agent}/reassignments:
+    parameters:
+      - $ref: "#/components/parameters/Agent"
+    post:
+      tags: [Agents]
+      operationId: proposeReassignment
+      summary: Propose a new owner or responsible person (area administrator; K02 LLD 6.5)
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/ReassignmentNew" }
+      responses:
+        "201":
+          description: Proposed; takes effect when a second area administrator confirms
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Reassignment" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/agents/{agent}/reassignments/{reassignment}/confirmation:
+    parameters:
+      - $ref: "#/components/parameters/Agent"
+      - { name: reassignment, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    post:
+      tags: [Agents]
+      operationId: confirmReassignment
+      summary: Confirm or reject; never by the proposer, never with an agent token
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [confirm, reject] }
+      responses:
+        "200":
+          description: Decided
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/Reassignment" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /v1/agents/{agent}/reviews:
     parameters:
       - $ref: "#/components/parameters/Agent"

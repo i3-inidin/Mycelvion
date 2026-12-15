@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.16.0
+version: 0.17.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -203,7 +203,7 @@ types:
     version: 1
     writers: [k02]
     fields:
-      change: { type: code, values: [created, changed, activated, suspended, retired, review] }
+      change: { type: code, values: [created, changed, activated, suspended, retired, review, orphaned, reassignment_proposed, reassigned] }
       review_kind: { type: code, values: [qualification, oversight] }
       review_result: { type: code, values: [passed, conditions, failed] }
       autonomy_ceiling: { type: code, values: [assist, supervised, unattended] }

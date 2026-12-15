@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (trust model of [ADR-0020](../../decisions/ADR-0020.md); assistant steps; access modes of [ADR-0022](../../decisions/ADR-0022.md)) |
+| **Version** | 15 Dec 2026, draft 0.4 (personal instances, owner reassignment 6.5, area moves 3.3, deployments by manifest hash) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
@@ -100,7 +100,7 @@ erDiagram
 | `membership` | person, group, source `scim / jit / reconcile` | |
 | `service_identity` | pseudonym, component, spiffe_id, areas[] | Created at installation by K18/K14 |
 | `agent_definition` | pseudonym, name, owner (person), responsible (person), area, autonomy_ceiling `assist / supervised / unattended`, max_runtime, allowed_scopes[], admission_ref (K04), qualification_review_due, oversight_review_due, state `draft / active / suspended / retired`, `revoked_before` | Owner and responsible person are mandatory and may be the same person |
-| `deployment` | id, agent, version_ref (image digest), environment, admission_ref, person (personal instance), handle, state | One definition, several deployments (e.g. test and production); a definition admitted as `personal` has one production deployment per person who activated it (K01 LLD 2.7) |
+| `deployment` | id, agent, manifest_hash (K04 version), sandbox_class (K06 template, which pins the image), environment, admission_ref, person (personal instance), handle, state | One definition, several deployments (e.g. test and production); a definition admitted as `personal` has one production deployment per person who activated it (K01 LLD 2.7) |
 | `runtime` | id, deployment, public_jwk_thumbprint, started, expires, state `running / stopped / killed` | Ephemeral key per runtime; at most `max_runtime` |
 | `delegation` | id, delegator (person), agent, scopes[] (`<mode>:<resource>`, modes `read / write / change / delete / disclose`, ADR-0022), reason (code + short text), task_ref, mode `once / interactive / standing`, autonomy `assist / supervised / unattended` ≤ ceiling, valid_from, expires, review_due, sign_in_hash, sign_in_time, acr, revoked_at, revoked_reason | Standing delegations at most 90 days, review every 30 days (configurable lower; class B IDMs at most 7 days, 6.3). `once` closes with its single task grant. `sign_in_hash` is the hash of the fresh IDM sign-in that created, widened or last confirmed it |
 | `task_grant` | id, delegation, mandate (kind + reference, unique), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired` | The right for exactly one mandate ([part 2](lld-task-plans.md)); closed with its session or workflow step |
@@ -113,6 +113,8 @@ All writes to `person.state`, `delegation`, `task_grant`, `task_plan`, `standing
 ### 3.3 Areas
 
 Every person, group, agent and service has one or more **areas** (I-15). A token carries **exactly one** area. A person in two areas gets two tokens when needed; a delegation is always in the agent's single area. Agent definitions belong to exactly one area.
+
+**Moving between areas.** When the group-to-area mapping removes a person from an area (a mover), K02 treats it like a cut-off for that area only: delegations, standing orders and inbound orders of the person in the left area are revoked (`revoked_before` for the area, reason `area_change`), running sessions there end within the token lifetime, and K01 tells the person what ended. Conversations stay readable for the person only as long as K17's retention for the area allows; personal memory (K12) belongs to the person and moves with them. Agents the person owns or is responsible for in the left area go through 6.5.
 
 ---
 
@@ -225,7 +227,7 @@ sequenceDiagram
 1. Actor token signed by a known, running runtime's key; `jti` not seen; `iat` ≤ 60 s.
 2. Runtime not expired, deployment admitted (K04, cached ≤ 60 s).
 3. Agent definition `active`; `revoked_before` not after token time.
-4. Owner and responsible person `active`; qualification and oversight reviews not overdue.
+4. Owner and responsible person `active`, or one of them inactive for less than the area's grace period while the other is active (6.5); qualification and oversight reviews not overdue.
 5. Delegation exists, not revoked, `valid_from ≤ now < expires`, not past `review_due` by more than the grace period (default 0).
 6. Delegator `active`, `revoked_before` respected.
 7. Requested scope ⊆ task grant ⊆ delegation scope ⊆ agent's allowed scopes. The task grant is **mandatory**: a delegation alone never yields a token.
@@ -286,6 +288,16 @@ Every 15 minutes (configurable 5–60) the reconciler lists users and group memb
 - K02 publishes a **revocation list** (`GET /v1/revocations?since=`) and the event `k02.revocation`. Verifiers poll every 10 s or consume the event; entries live as long as the longest token (5 min) plus skew, then drop out.
 - The K14 kill switch for an agent or an area revokes all its runtimes at once.
 - On K18 emergency rotation of `k02.access-token`, all tokens signed with the old key become invalid with the JWKS update.
+
+
+### 6.5 Owner or responsible person leaves
+
+An agent must never depend on one person's employment to stop safely, nor run on without anyone answerable for it.
+
+1. When the owner or the responsible person of an agent definition becomes `suspended`, `deprovisioned`, or leaves the agent's area, K02 sets `orphaned_since` on the definition (evidence `k02.agent`, change `orphaned`) and raises a K21 obligation to the area administrators and to the other of the two.
+2. **Grace period** per area (default 7 days, at most 30): the agent keeps working while the other of the two is active. If both are inactive, or the grace period ends without reassignment, check 4 of 5.3 fails and the agent stops; its delegations stay, so it resumes after reassignment.
+3. **Reassignment:** an area administrator proposes a new owner and/or responsible person (`POST /v1/agents/{agent}/reassignments`, with a reason); a second area administrator confirms (four eyes, never the proposer, never with an agent token). The new person must be active in the agent's area. Evidence `reassignment_proposed` and `reassigned`. While the owner is active, the owner may hand over directly with `PATCH /v1/agents/{agent}`.
+4. Personal instances (K01 LLD 2.7) end with their person; they are never reassigned.
 
 ---
 

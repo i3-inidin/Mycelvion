@@ -25,7 +25,7 @@ $defs:
     enum: [draft, active, suspended, retired]
   RevocationReason:
     type: string
-    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed]
+    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, area_change]
   CodeGrant:
     type: object
     required: [grant_type, code, redirect_uri, code_verifier, client_id]
@@ -182,12 +182,22 @@ $defs:
           qualification_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
           oversight_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
           revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+          orphaned_since:
+            description: Set while the owner or responsible person is inactive (K02 LLD 6.5)
+            allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
           version: { type: string, description: ETag value }
   DeploymentNew:
     type: object
-    required: [image_digest, environment]
+    required: [manifest_hash, environment]
     properties:
-      image_digest: { $ref: "common.yaml#/$defs/Hash" }
+      manifest_hash:
+        description: Hash of the admitted K04 version's manifest; an agent is configuration, not an image
+        allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+      sandbox_class:
+        description: K06 sandbox template the deployment runs in (K06 LLD 1.1); the image digest is the template's
+        type: string
+        enum: [session, extraction]
+        default: session
       environment: { type: string, enum: [test, production] }
       admission_ref: { type: string }
       person:
@@ -208,6 +218,28 @@ $defs:
           id: { $ref: "common.yaml#/$defs/Id" }
           agent: { $ref: "#/$defs/Pseudonym" }
           state: { type: string, enum: [pending_admission, admitted, withdrawn] }
+  ReassignmentNew:
+    description: >
+      New owner and/or responsible person of an agent definition, proposed by an area
+      administrator when the current one left or is suspended (K02 LLD 6.5).
+    type: object
+    required: [reason]
+    properties:
+      owner: { $ref: "#/$defs/Pseudonym" }
+      responsible: { $ref: "#/$defs/Pseudonym" }
+      reason: { type: string, maxLength: 500 }
+  Reassignment:
+    allOf:
+      - $ref: "#/$defs/ReassignmentNew"
+      - type: object
+        required: [id, agent, proposed_by, state, proposed]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          agent: { $ref: "#/$defs/Pseudonym" }
+          proposed_by: { $ref: "#/$defs/Pseudonym" }
+          confirmed_by: { $ref: "#/$defs/Pseudonym" }
+          state: { type: string, enum: [proposed, confirmed, rejected, expired] }
+          proposed: { $ref: "common.yaml#/$defs/Timestamp" }
   ReviewNew:
     type: object
     required: [kind, result]
