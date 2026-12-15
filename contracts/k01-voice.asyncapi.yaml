@@ -1,0 +1,214 @@
+asyncapi: "3.1.0"
+info:
+  title: K01 voice adapter protocol
+  version: "0.1.0"
+  description: "Provider-neutral protocol between a voice adapter and the K01 call controller\
+    \ (K01 LLD part 3, ADR-0029). One WebSocket per call, opened by the adapter when the\
+    \ provider offers a call. Text frames carry the JSON messages below; binary frames carry\
+    \ audio in the format agreed in call.offered and call.accept (20 ms frames). Mycelvion\
+    \ places no calls: the only outgoing leg is a transfer to a target on the line's transfer\
+    \ list, which the controller names and the adapter never chooses.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k01.voice.v1
+  x-mycelvion-consumers:
+  - voice adapters (one per provider family)
+defaultContentType: application/json
+servers:
+  callController:
+    host: "k01-voice.{namespace}.svc"
+    pathname: /voice/v1/calls
+    protocol: wss
+    description: "TLS 1.3 with X25519MLKEM768; the adapter authenticates with its K22 certificate\
+      \ (SPIFFE ID spiffe://<installation>/k01-voice-adapter/<family>)."
+    variables:
+      namespace:
+        default: mycelvion
+channels:
+  call:
+    address: /voice/v1/calls
+    description: One connection per call; closed by either side when the call ends.
+    messages:
+      callOffered: { $ref: "#/components/messages/CallOffered" }
+      dtmf: { $ref: "#/components/messages/Dtmf" }
+      playbackDone: { $ref: "#/components/messages/PlaybackDone" }
+      transferResult: { $ref: "#/components/messages/TransferResult" }
+      callEnded: { $ref: "#/components/messages/CallEnded" }
+      audioIn: { $ref: "#/components/messages/Audio" }
+      callAccept: { $ref: "#/components/messages/CallAccept" }
+      callRefuse: { $ref: "#/components/messages/CallRefuse" }
+      playbackClear: { $ref: "#/components/messages/PlaybackClear" }
+      transfer: { $ref: "#/components/messages/Transfer" }
+      hangup: { $ref: "#/components/messages/Hangup" }
+      audioOut: { $ref: "#/components/messages/Audio" }
+operations:
+  adapterSends:
+    action: send
+    channel: { $ref: "#/channels/call" }
+    summary: Adapter to call controller
+    messages:
+    - $ref: "#/channels/call/messages/callOffered"
+    - $ref: "#/channels/call/messages/audioIn"
+    - $ref: "#/channels/call/messages/dtmf"
+    - $ref: "#/channels/call/messages/playbackDone"
+    - $ref: "#/channels/call/messages/transferResult"
+    - $ref: "#/channels/call/messages/callEnded"
+  controllerSends:
+    action: receive
+    channel: { $ref: "#/channels/call" }
+    summary: Call controller to adapter
+    messages:
+    - $ref: "#/channels/call/messages/callAccept"
+    - $ref: "#/channels/call/messages/callRefuse"
+    - $ref: "#/channels/call/messages/audioOut"
+    - $ref: "#/channels/call/messages/playbackClear"
+    - $ref: "#/channels/call/messages/transfer"
+    - $ref: "#/channels/call/messages/hangup"
+components:
+  schemas:
+    Base:
+      type: object
+      required: [type, call, seq]
+      properties:
+        type: { type: string }
+        call:
+          $ref: "common.yaml#/$defs/Id"
+          description: Call id, set by the adapter in call.offered and used in every message
+        seq:
+          type: integer
+          minimum: 0
+          description: Per sender, increasing by one; gaps end the call
+    AudioFormat:
+      type: string
+      enum: [pcmu-8000, l16-16000]
+      description: "G.711 mu-law 8 kHz or linear PCM 16 bit 16 kHz, mono"
+  messages:
+    CallOffered:
+      name: call.offered
+      summary: The provider offers an incoming call
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [dialled, formats, provider_call]
+          properties:
+            type: { const: call.offered }
+            dialled: { type: string, pattern: "^\\+[1-9][0-9]{6,14}$", description: "E.164 number the caller dialled; selects the line" }
+            caller_number:
+              type: string
+              pattern: "^\\+[1-9][0-9]{6,14}$"
+              description: "Absent if the number is withheld. The controller keeps it in memory only and derives the keyed caller hash for limits (K01 LLD part 3, 7); it is never logged or evidenced"
+            formats: { type: array, minItems: 1, items: { $ref: "#/components/schemas/AudioFormat" } }
+            provider_call: { type: string, maxLength: 128, description: "Provider's call id, for support cases" }
+    Audio:
+      name: audio
+      summary: "Binary frame: 20 ms of audio in the accepted format; inbound is the caller, outbound is played to the caller"
+      contentType: application/octet-stream
+      payload:
+        type: string
+        format: binary
+    Dtmf:
+      name: dtmf
+      summary: A keypad tone (RFC 4733 events or in-band, detected by the provider)
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [digit]
+          properties:
+            type: { const: dtmf }
+            digit: { type: string, pattern: "^[0-9*#]$" }
+    PlaybackDone:
+      name: playback.done
+      summary: All outbound audio up to the marked frame has been played
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [mark]
+          properties:
+            type: { const: playback.done }
+            mark: { type: string, maxLength: 64 }
+    TransferResult:
+      name: transfer.result
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [result]
+          properties:
+            type: { const: transfer.result }
+            result: { type: string, enum: [connected, busy, no_answer, failed] }
+    CallEnded:
+      name: call.ended
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [cause]
+          properties:
+            type: { const: call.ended }
+            cause: { type: string, enum: [caller_hangup, controller_hangup, transferred, lost, provider_error] }
+            billed_seconds: { type: integer, minimum: 0, description: "Telephony minutes for the K16 cost cap" }
+            cost_cents: { type: number, minimum: 0, description: "Provider cost, if the provider reports it" }
+    CallAccept:
+      name: call.accept
+      summary: Answer the call; the controller plays the AI notice first
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [format]
+          properties:
+            type: { const: call.accept }
+            format: { $ref: "#/components/schemas/AudioFormat" }
+    CallRefuse:
+      name: call.refuse
+      summary: "Do not answer; the provider plays its fixed message or forwards to the line's fallback"
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [action]
+          properties:
+            type: { const: call.refuse }
+            action: { type: string, enum: [message, fallback] }
+            fallback: { type: string, pattern: "^\\+[1-9][0-9]{6,14}$" }
+    PlaybackClear:
+      name: playback.clear
+      summary: Stop playing and drop queued outbound audio (barge-in)
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          properties:
+            type: { const: playback.clear }
+            mark: { type: string, maxLength: 64, description: "Mark to report in playback.done for the last queued frame" }
+    Transfer:
+      name: transfer
+      summary: Transfer the call to a target of the line's transfer list
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [target]
+          properties:
+            type: { const: transfer }
+            target: { type: string, maxLength: 256, description: "E.164 number or SIP URI, always from the line's transfer list; operators also restrict outbound destinations in the provider account to that list" }
+            call_data:
+              type: object
+              description: "Passed to the target where the provider supports it (e.g. SIP header X-Mycelvion-Task)"
+              properties:
+                task: { $ref: "common.yaml#/$defs/Id" }
+                level: { type: string, enum: [E0, E1, E2] }
+            ring_timeout_s: { type: integer, minimum: 10, maximum: 120, default: 60 }
+    Hangup:
+      name: hangup
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/Base"
+        - type: object
+          required: [reason]
+          properties:
+            type: { const: hangup }
+            reason: { type: string, enum: [completed, silence, max_length, halted, feature_off, limit] }

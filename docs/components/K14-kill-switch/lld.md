@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (halts of front agents during calls, ADR-0029) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml); evidence types `k14.halt`, `k14.release` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -33,7 +33,7 @@
 | state | `active`, `observation`, `released` |
 | times | created, released, observation until |
 
-A front agent (ADR-0027) is halted with scope `agent`; the whole external entry with scope `area` on the "public front" area. A request is halted if any active halt matches it: installation; its area; its agent (`act`); the tool or action type it uses; its run; its token; the key it needs. Matching is done in the client library from the state snapshot, so crossings do not call K14 per request.
+A front agent (ADR-0027) is halted with scope `agent`; the whole external entry with scope `area` on the "public front" area. A halt ends running calls of the front agent: `k01-voice` plays a fixed message and hands the caller to a person; hand-over runs in K07 are not halted with the agent (ADR-0029). A request is halted if any active halt matches it: installation; its area; its agent (`act`); the tool or action type it uses; its run; its token; the key it needs. Matching is done in the client library from the state snapshot, so crossings do not call K14 per request.
 
 ---
 

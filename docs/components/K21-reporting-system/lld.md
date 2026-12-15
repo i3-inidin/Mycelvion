@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml); evidence type `k21.incident` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -25,7 +25,7 @@
 | K02 | IDM trust anchor changed without an administrator action | critical |
 | K02 reconciler | Mapped IDM group disappeared; standing orders group and Exchange scope differ | high; medium |
 | K15 | Anomaly (z ≥ 4) for an agent or tool | medium |
-| K01 front | Request spike per domain or channel, repeated code lockouts, cost cap reached, partner key failures (ADR-0027) | medium; high if a front agent is affected for more than 15 min |
+| K01 front | Request spike per domain or channel, repeated code lockouts, cost cap reached, partner key failures (ADR-0027); call spikes per line or caller hash, voice line transfer list or fallback changed (ADR-0029) | medium; high if a front agent is affected for more than 15 min |
 | K15 | Quality regression with rights violation | critical |
 | K12 | Recurring tool failure | low (to tool owner) |
 | K21 itself | Obligation past deadline (e.g. delegation review overdue, unresolved older than 24 h, incident not acknowledged) | medium |

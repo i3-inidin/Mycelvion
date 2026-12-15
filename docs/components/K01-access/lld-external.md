@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
-| **Part 1** | [lld.md](lld.md) |
+| **Version** | 15 Dec 2026, draft 0.4 (hand-over as a K01 function and voice in part 3, ADR-0029; operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
+| **Part 1, part 3** | [lld.md](lld.md), [lld-voice.md](lld-voice.md) (phone agent) |
 | **Decisions** | [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester), [ADR-0022](../../decisions/ADR-0022.md) (inbound requests) |
 | **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |
 
@@ -26,7 +26,7 @@
 | Mail and form intake | 3 | Support mailbox read through K09 (source `trust: external`) or form posts with `channel: form`; each message is one conversation |
 | Agent endpoint | 3 | A2A and MCP per front agent, described by its card at `/.well-known/agent-cards/{front}.json`; plain HTTPS API of `k01.external.v1` |
 | Registered partners | 3 | Agent endpoint with partner mTLS or `private_key_jwt` (S5) |
-| Voice | 4 | A connected telephony and speech provider forwards calls and transcripts as `channel: voice`; Mycelvion does not run telephony |
+| Voice | 4 | A connected telephony provider forwards calls through a voice adapter (`k01.voice.v1`); speech goes through K10; `channel: voice`; Mycelvion does not run telephony ([part 3](lld-voice.md), ADR-0029) |
 
 The external entry runs as its own deployment (`k01-front`) on its own host name, separate from the employee entry; it never accepts employee tokens.
 
@@ -47,9 +47,9 @@ K01 creates an `ExternalParty` (pseudonym `x-…`, channel, level, reference, do
 1. K01 checks limits (per channel, domain, partner, reference; K16 cost caps) and records `k01.external`.
 2. K01 hands the message to the front agent as an inbound request (ADR-0022) with mandate `agent_request`; the session runs under the front agent's service account, with the external party as requester and the agent's inbound order deciding which actions are allowed at which level.
 3. K03 baseline applies the level: E0 reads and discloses only `public` data, E1 and E2 only records whose `reference` equals the bound one, and no one below E2 changes, deletes or pays (`baseline.external.*`).
-4. Answers leave through the `disclose` step (ADR-0022) with the AI notice.
+4. Answers leave through the `disclose` step (ADR-0022) with the AI notice. The session's `signals` (`k06.runtime.v1`) tell K01 that the question needs E1 (`verification_needed`, shown to the requester as the verification step) or that a person should take over (`handover`); K01 never passes the signals on.
 5. **Bookings at E0** (S3) are tentative until the contact the requester gave confirms them (double opt-in); unconfirmed bookings expire after 24 h.
-6. **Hand-over:** anything the front agent may not do (contract changes, cancellations, payments, complaints) becomes a K07 task for the front agent's users via `workflow.start`; the requester is told that a person will answer.
+6. **Hand-over** (ADR-0029, 7): anything the front agent may not do (contract changes, cancellations, payments, complaints), a requester asking for a person, a lockout, a halt or a feature switched off hands the conversation to a person. Hand-over is a **K01 function, not an agent action**: K01 ends the front session and posts the event `k01.handover` (`k01.events.v1`) to the K07 hook intake (mTLS, its K22 certificate). The event starts the front agent's admitted hand-over workflow, which has only person tasks for the account's users and therefore acts for nobody (K07 LLD 3.2). Fields: conversation, channel, front, level, bound reference, reason, the agent's note (marked untrusted), contact for the answer if the requester gave one. The requester is told that a person will answer. Because no agent acts, the rule of two of the front session (untrusted input and sensitive data after an E1 read) cannot block a hand-over. Hooks are queued for 15 minutes if K07 is unreachable.
 
 ## 5. Outbound to external agents
 
@@ -61,8 +61,8 @@ Per channel and front agent: request rate per IP prefix, per verified domain and
 
 ## 7. Data protection
 
-Conversations, transcripts and recordings are personal data of the external party: purpose `customer-service`, retention 90 days by default (configurable shorter), holder row in K17 LLD 2. Codes are sent under the contract or legitimate interest of the company. Whether codes, call recording and agent bookings may be used in its jurisdictions is the operator's decision: each is a switchable feature whose catalogue entry names the legal points to consider (Art. 50, information duties, legal basis for codes, call recording consent, consumer protection for agent bookings); they are operator information, not a go-live condition (ADR-0028).
+Conversations, transcripts and recordings are personal data of the external party: purpose `customer-service`, retention 90 days by default (configurable shorter; call audio 30 days, kept only with consent, part 3, 6.2), holder row in K17 LLD 2. Codes are sent under the contract or legitimate interest of the company. Whether codes, call recording and agent bookings may be used in its jurisdictions is the operator's decision: each is a switchable feature whose catalogue entry names the legal points to consider (Art. 50, information duties, legal basis for codes, call recording consent, consumer protection for agent bookings); they are operator information, not a go-live condition (ADR-0028).
 
 ## 8. Tests
 
-E0 sees no order; E1 sees only the bound reference; wrong code five times locks; same answer for unknown and known references; partner key of another partner refused; booking without confirmation expires; hand-over for a cancellation; outbound request to an agent not on the allow-list refused; answer from an external agent sets `untrusted_input`; each front feature switched off refuses its channel or step within 60 seconds.
+E0 sees no order; E1 sees only the bound reference; wrong code five times locks; same answer for unknown and known references; partner key of another partner refused; booking without confirmation expires; hand-over for a cancellation, also after an E1 read (no agent action, hook to K07); signals never reach the requester; outbound request to an agent not on the allow-list refused; answer from an external agent sets `untrusted_input`; each front feature switched off refuses its channel or step within 60 seconds.

@@ -1,0 +1,260 @@
+openapi: "3.1.0"
+info:
+  title: K01 voice lines
+  version: "0.1.0"
+  description: "Administration of voice lines (K01 LLD part 3, section 3; ADR-0029): which phone\
+    \ numbers reach which front agent, with notice, recording, transfer list and limits. Area\
+    \ administrators of the \"public front\" area propose; a second one confirms (four eyes).\
+    \ Deactivation takes one step. Used by the K01 web frontend's administration views.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k01.voice-lines.v1
+  x-mycelvion-consumers:
+  - k01 web BFF (administration views)
+servers:
+- url: "https://k01-voice.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+security:
+- accessToken: []
+tags:
+- name: Voice lines
+paths:
+  /v1/voice/lines:
+    get:
+      tags: [Voice lines]
+      operationId: listVoiceLines
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Lines of areas the caller administers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VoiceLine"
+    post:
+      tags: [Voice lines]
+      operationId: proposeVoiceLine
+      summary: "Propose a new line; active after a second area administrator confirms"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceLine"
+      responses:
+        "201":
+          description: Proposed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceLine"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  "/v1/voice/lines/{line}":
+    parameters:
+    - $ref: "#/components/parameters/Line"
+    get:
+      tags: [Voice lines]
+      operationId: getVoiceLine
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The line, with a pending change if any
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceLine"
+    put:
+      tags: [Voice lines]
+      operationId: proposeVoiceLineChange
+      summary: "Propose a change; the active version stays until a second administrator confirms"
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceLine"
+      responses:
+        "202":
+          description: Change proposed
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  "/v1/voice/lines/{line}/confirmation":
+    post:
+      tags: [Voice lines]
+      operationId: confirmVoiceLine
+      summary: "Second area administrator confirms the pending proposal; never the proposer"
+      parameters:
+      - $ref: "#/components/parameters/Line"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version_hash]
+              properties:
+                version_hash:
+                  $ref: "common.yaml#/$defs/Hash"
+                  description: Hash of the proposal the confirming person saw
+      responses:
+        "200":
+          description: Active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceLine"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  "/v1/voice/lines/{line}/deactivation":
+    post:
+      tags: [Voice lines]
+      operationId: deactivateVoiceLine
+      summary: "Deactivate in one step with a reason; new calls are refused, running calls are handed over"
+      parameters:
+      - $ref: "#/components/parameters/Line"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Inactive
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token from K02 of a person (no agent in the actor chain), DPoP-bound; plus mTLS"
+  parameters:
+    Line:
+      name: line
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    Invalid:
+      description: "Invalid line, e.g. no AI notice for a language, a recording mode without the feature, an unknown front agent"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Forbidden:
+      description: "Not allowed; only the class, reason in the evidence chain"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: "A proposal is pending, the proposer tries to confirm, or the version hash differs"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    E164:
+      type: string
+      pattern: "^\\+[1-9][0-9]{6,14}$"
+    VoiceLine:
+      type: object
+      required: [name, numbers, front, adapter, languages, notice]
+      properties:
+        id: { $ref: "common.yaml#/$defs/Id" }
+        name: { type: string, maxLength: 128 }
+        area: { $ref: "common.yaml#/$defs/Area" }
+        numbers: { type: array, minItems: 1, items: { $ref: "#/components/schemas/E164" } }
+        front: { type: string, description: "Handle of the front agent (K02)" }
+        adapter:
+          type: object
+          required: [family, credentials]
+          properties:
+            family: { type: string, maxLength: 64 }
+            credentials: { $ref: "common.yaml#/$defs/KeyRef", description: "K18 secret with the provider credentials; never the secret itself" }
+        languages: { type: array, minItems: 1, items: { type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$" } }
+        notice:
+          type: object
+          description: "AI notice text per language (hard limit H-04); every language of the line needs one"
+          minProperties: 1
+          additionalProperties: { type: string, minLength: 20, maxLength: 400 }
+        recording: { type: string, enum: ["off", transcript, audio-and-transcript], default: "off" }
+        retention_days:
+          type: object
+          properties:
+            transcript: { type: integer, minimum: 1, maximum: 90, default: 90 }
+            audio: { type: integer, minimum: 1, maximum: 30, default: 30 }
+        code_by_speech: { type: boolean, default: false }
+        data_class: { type: string, enum: [confidential, restricted], default: confidential }
+        transfer_targets:
+          type: array
+          items:
+            type: object
+            required: [target, hours, time_zone]
+            properties:
+              target: { type: string, maxLength: 256, description: "E.164 number or SIP URI of the service team" }
+              hours: { type: string, maxLength: 256, description: "Service hours, e.g. Mon-Fri 08:00-18:00" }
+              time_zone: { type: string, description: "IANA time zone" }
+        fallback: { $ref: "#/components/schemas/E164" }
+        limits:
+          type: object
+          properties:
+            concurrent_calls: { type: integer, minimum: 1, maximum: 500, default: 20 }
+            calls_per_caller_day: { type: integer, minimum: 1, maximum: 100, default: 10 }
+            max_minutes: { type: integer, minimum: 1, maximum: 30, default: 15 }
+            cost_cap_cents: { type: integer, minimum: 0 }
+        state: { type: string, enum: [proposed, active, inactive], readOnly: true }
+        approved_by: { type: array, maxItems: 2, items: { type: string }, readOnly: true }

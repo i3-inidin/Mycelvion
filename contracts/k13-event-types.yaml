@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.24.0
+version: 0.25.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -83,6 +83,8 @@ types:
       fallbacks: { type: number }
       prompt_hash: { type: hash }
       output_hash: { type: hash }
+      audio_seconds: { type: number, note: "transcribe: seconds of audio in; speak: seconds of audio out" }
+      characters: { type: number, note: "speak: characters synthesised" }
   f.answer:
     version: 1
     writers: [k05]
@@ -348,6 +350,24 @@ types:
       change: { type: code, values: [started, code_sent, code_failed, level_raised, locked, handed_over, limited, ended] }
       level: { type: code, values: [E0, E1, E2] }
       domain: { type: short_text }
+    persons:
+      requester: { type: short_text, personal: true, note: "x- pseudonym of the external party" }
+  k01.call:
+    version: 1
+    writers: [k01]
+    fields:
+      call: { type: id }
+      conversation: { type: id }
+      line: { type: id }
+      front: { type: short_text }
+      change: { type: code, values: [refused, accepted, notice_played, consent, recording_stopped, verification, handed_over, limited, ended] }
+      reason: { type: code, note: "refused: feature_off, halted, limit, no_line; ended: completed, caller_hangup, silence, max_length, lost; handed_over: caller, agent, verification, halted, feature_off, limit, failure" }
+      consent: { type: code, values: [granted, refused, withdrawn] }
+      handover: { type: code, values: [transfer, callback, task-only] }
+      level: { type: code, values: [E0, E1, E2] }
+      duration_s: { type: number }
+      turns: { type: number }
+      notice_hash: { type: hash, note: "hash of the notice text that was played" }
     persons:
       requester: { type: short_text, personal: true, note: "x- pseudonym of the external party" }
   k02.partner:

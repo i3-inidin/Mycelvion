@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K01 external front API
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Entry for outward-facing agents (ADR-0027, K01 LLD part 2): web chat, form intake\
     \ and the agent endpoint for external agents. No customer accounts and no login: every\
     \ conversation carries an identity level E0 to E2 set by K01. Everything that comes in is\
@@ -276,6 +276,9 @@ components:
         handed_over:
           type: boolean
           description: The request went to a person (K07 task); a person will answer
+        verification_needed:
+          type: boolean
+          description: "The question needs level E1; the channel offers the verification step (web chat: form; voice: K01 LLD part 3, 6.3)"
         pending_confirmation:
           type: boolean
           description: A booking or change waits for the confirmation sent to the contact

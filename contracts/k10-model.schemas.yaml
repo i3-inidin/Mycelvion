@@ -18,6 +18,8 @@ $defs:
     - reasoning
     - image
     - research
+    - transcribe
+    - speak
   Message:
     type: object
     required:
@@ -303,3 +305,40 @@ $defs:
         type: number
         minimum: 0
         maximum: 1
+  TranscriptionRequest:
+    description: "One caller turn of a call (K01 LLD part 3, 8); only from the k01-voice SPIFFE ID"
+    type: object
+    required: [data_class, language, format, audio]
+    properties:
+      data_class: { type: string, description: "Data class of the call; audio is never masked, so only models cleared for it are candidates" }
+      language: { type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$", description: "Expected language; the result reports the detected one" }
+      format: { type: string, enum: [pcmu-8000, l16-16000] }
+      audio: { type: string, contentEncoding: base64, description: "At most 60 s of audio" }
+      hints: { type: array, maxItems: 50, items: { type: string, maxLength: 64 }, description: "Expected words, e.g. the line's product names; never caller data" }
+      digits_only: { type: boolean, default: false, description: "Return only the recognised digits (spoken codes and customer numbers)" }
+      routing: { type: string, pattern: "^(best|cheapest|fixed:[A-Za-z0-9._:/-]+)$" }
+  TranscriptionResult:
+    type: object
+    required: [model, text, usage, evidence]
+    properties:
+      model: { type: string }
+      text: { type: string }
+      language: { type: string }
+      confidence: { type: number, minimum: 0, maximum: 1 }
+      usage:
+        type: object
+        properties:
+          audio_seconds: { type: number }
+          cost_cents: { type: number }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  SpeechRequest:
+    description: "One sentence to speak to a caller (K01 LLD part 3, 8); only from the k01-voice SPIFFE ID"
+    type: object
+    required: [data_class, language, format, text]
+    properties:
+      data_class: { type: string }
+      language: { type: string, pattern: "^[a-z]{2}(-[A-Z]{2})?$" }
+      format: { type: string, enum: [pcmu-8000, l16-16000] }
+      text: { type: string, maxLength: 2000 }
+      voice: { type: string, maxLength: 64, description: "Voice of the line; never a clone of a real person's voice" }
+      routing: { type: string, pattern: "^(best|cheapest|fixed:[A-Za-z0-9._:/-]+)$" }

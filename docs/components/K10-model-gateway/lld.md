@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.4 (speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence type `f.model` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -12,7 +12,7 @@
 
 ```mermaid
 flowchart LR
-  C[K05, K06, K09, K12] -- k10.model.v1 --> G[Gateway<br/>Go, ≥ 3 instances]
+  C[K05, K06, K09, K12, k01-voice] -- k10.model.v1 --> G[Gateway<br/>Go, ≥ 3 instances]
   G --> RT[Router]
   RT --> K03[K03 model.use]
   RT --> K04[K04 admission]
@@ -48,10 +48,23 @@ flowchart LR
 | `POST /v1/generations` | Text and multimodal generation, optional tool definitions, optional streaming (Server-Sent Events) |
 | `POST /v1/embeddings` | Embeddings for K09 |
 | `POST /v1/rerankings` | Reranking for K09 |
+| `POST /v1/transcriptions` | Speech to text for one caller turn (2.1) |
+| `POST /v1/speech` | Text to speech for one sentence, streamed (2.1) |
 | `GET /v1/models` | Models the caller may use for a data class (filtered view) |
 | Admin | Providers, models, routing rules, quality results |
 
-Every request names a **task type** (`answer`, `summarise`, `extract`, `classify`, `code`, `reasoning`, `image`, `research`, `embed`, `rerank`), the **data class** of its inputs (the highest, from K09's evidence or the caller's own classification), and optionally a **routing hint** (`best`, `cheapest`, `fixed:<model>`). Evidence passages are sent in a separate `context` array marked as untrusted, never mixed into the instructions.
+Every request names a **task type** (`answer`, `summarise`, `extract`, `classify`, `code`, `reasoning`, `image`, `research`, `embed`, `rerank`, `transcribe`, `speak`), the **data class** of its inputs (the highest, from K09's evidence or the caller's own classification), and optionally a **routing hint** (`best`, `cheapest`, `fixed:<model>`). Evidence passages are sent in a separate `context` array marked as untrusted, never mixed into the instructions.
+
+### 2.1 Speech (stage 4, ADR-0029)
+
+`transcribe` and `speak` serve only the phone agent (K01 LLD part 3, 8). K10 accepts them only from the SPIFFE ID of `k01-voice`, without an access token, with purpose `customer-service`, the conversation's run and the header `Mycelvion-Requester` (the `x-` pseudonym, for evidence only). Phase 1 of the routing runs unchanged with principal `Service::"k01-voice"`, the call's data class (default `confidential`) and a model capability `speech-in` or `speech-out`; there is no step token and no `t.step`, because no agent calls.
+
+- **No masking for audio.** Audio cannot be pseudonymised, and a spoken answer with placeholders is useless. Only models cleared for the call's data class are candidates; if none is healthy, the call fails with `k10.forbidden.no_model` and K01 hands the caller to a person. There is no masked fallback (section 4).
+- **Latency.** Speech models are scored by quality and p95 latency; `best` takes latency into account for these two task types, because a caller waits. Timeouts: 3 s for a turn of up to 15 s audio, first audio of `speak` within 800 ms.
+- **Cost.** Prices per audio second (`transcribe`) and per 1,000 characters (`speak`); reserved and committed in K16 against the line's cost cap like token costs.
+- **Evidence.** `f.model` per call with `audio_seconds` or `characters`, the hash of the audio or text in and of the result out; no content is stored.
+- **Voices.** `speak` uses synthetic voices from the catalogue only; a clone of a real person's voice is not admitted.
+- The telephony provider's own speech engine may be registered as a provider like any other (location, contract flags, data classes) and then competes under the same rules.
 
 ---
 
@@ -98,6 +111,8 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 | `confidential` or lower | Only lower classes | Mask persons, e-mail, phone, IBAN, addresses, IDs before the call; restore in the answer |
 | `personal-special` | Only local models | Never leaves the installation (K03 baseline + catalogue) |
 
+Speech (`transcribe`, `speak`) is never masked: only models cleared for the call's data class are candidates (2.1).
+
 Masking replaces each detected value with a stable placeholder per call (`<PERSON_1>`), keeps the mapping only in memory for the call, and restores placeholders in the answer. Detection: Presidio recognisers for German and English plus area-specific patterns (customer numbers). Measured on a labelled test set; recall target ≥ 95 % for names and IDs. If masking is required and the masking service is down, the call is refused (no unmasked fallback).
 
 ---
@@ -106,8 +121,8 @@ Masking replaces each detected value with a stable placeholder per call (`<PERSO
 
 | Entity | Fields |
 |---|---|
-| `provider` | id, family, endpoint, location (`eu`, `eea`, `adequate`, `other`, `local`), contract flags (no training, data retention), credential ref (K18), egress host list |
-| `model` | id, provider, version, capabilities, context window, prices (input, output, per image), data classes allowed (proposal; K03 policy decides), state |
+| `provider` | id, family, endpoint, location (`eu`, `eea`, `adequate`, `other`, `local`), contract flags (no training, data retention), credential ref (K18), egress host list; families include speech APIs (stage 4) |
+| `model` | id, provider, version, capabilities (including `speech-in`, `speech-out`, languages), context window, prices (input, output, per image, per audio second, per 1,000 characters), data classes allowed (proposal; K03 policy decides), state |
 | `routing_rule` | area, group or user, task type, mode, allow and deny lists, quality floor |
 | `quality_score` | model, task type, test set version, score, measured at |
 

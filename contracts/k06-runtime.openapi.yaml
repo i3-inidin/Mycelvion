@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K06 agent runtime
-  version: "0.3.0"
+  version: "0.4.0"
   description: "Agent sessions, messages, steps and triggers (K06 LLD). Every session runs isolated, on\
     \ behalf of one person, with a delegation that person granted, and with at most two of untrusted input,\
     \ sensitive data and external effect (I-07).\n"
@@ -138,7 +138,7 @@ paths:
       tags:
       - Sessions
       operationId: sendMessage
-      summary: The person answers a question of the agent or adds an instruction (interactive only)
+      summary: "The person answers a question of the agent or adds an instruction (interactive only); for a front session of a call, K01 passes the caller's next turn (untrusted input)"
       parameters:
       - name: session
         in: path

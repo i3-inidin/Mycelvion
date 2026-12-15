@@ -70,6 +70,20 @@ $defs:
           $ref: "common.yaml#/$defs/Id"
       answer:
         type: string
+      signals:
+        type: object
+        description: "Front sessions only (ADR-0027, ADR-0029): structured signals for K01, never shown to the external party"
+        properties:
+          verification_needed:
+            type: boolean
+            description: The question needs level E1; K01 offers the verification step of its channel
+          handover:
+            type: object
+            description: "The agent asks K01 to hand the conversation to a person; K01 sends the hand-over hook to K07 (K01 LLD part 2, 4 step 6). Not an action"
+            required: [reason]
+            properties:
+              reason: { type: string, enum: [not-allowed, complaint, caller-request, unclear, other] }
+              note: { type: string, maxLength: 1000, description: "Summary for the person; passed on marked as untrusted" }
       started:
         $ref: "common.yaml#/$defs/Timestamp"
       ended:
