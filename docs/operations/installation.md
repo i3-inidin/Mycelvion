@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (operator feature switches: R-15, step 9) |
 | **Scope** | Stage 1 installation at sites A (Azure), B (customer data centre) and C (operated by INIDIN OÜ) |
 | **Checked by** | Readiness check of K18 ([K18 LLD 5.5](../components/K18-keys-package-operations/lld.md)) |
 
@@ -32,6 +32,7 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-12 | Air-gapped machine and two people for the installation root ceremony | A, B (I at C) | S | K22 LLD |
 | R-13 | GitOps repository for configuration and policy sets, with protected main branch and review | all | C | ADR-0017 |
 | R-14 | Works council or employee representatives informed; DPIA started (K17 templates) | all | C | K17 LLD |
+| R-15 | IdP group for `feature-admins` per area (operator feature switches, ADR-0028); the operator knows that every switchable feature starts off and who decides on it | all | C | K18 LLD part 2 |
 
 ## 2. Steps
 
@@ -45,6 +46,7 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | 6 | Configure sources (K09), models and routing (K10), budgets (K16), the time-stamping provider (K13) | C | commits in the GitOps repository; `k10.catalogue` |
 | 7 | Run the readiness check (section 3) | C | `k18.readiness` |
 | 8 | First administrator signs in through the IdP; a test person asks a test question | C | `k02.sign-in`, `f.question` |
+| 9 | A member of `feature-admins` opens the administration view "Features" per area, reads the catalogue with its legal points and hard limits, and either leaves the features off or activates the ones the operator has decided on (K18 LLD part 2, 4.3) | C | `k18.feature` (`activated`) for each activation; `k18.readiness` records the review |
 
 **First administrator.** There is no built-in super-admin. Administrator roles come only from IdP groups mapped per area (K02 LLD 7.3). Until a mapping exists, nobody can administer the installation; a mistaken mapping is fixed in the GitOps repository, never in the running system. Break-glass is K14 with four eyes.
 
@@ -61,11 +63,13 @@ Each line is one item of the readiness check (`R-xx`). "Site" says where it appl
 | R-10, R-11 | Each app registration has the consent it needs and no more (Graph permissions compared with the expected list); the RBAC scope exists (stage 2) |
 | Chain | K13 writes, the last checkpoint is younger than its interval, no gap |
 | Question path | A test person signs in and a test question is answered with citations and evidence |
+| R-15 | The `feature-admins` group object id exists and has a member in every area; the feature list was opened per area after installation (review recorded). Passes whether features stay off or are on |
 
 R-12 to R-14 are confirmed by a person in the check's report; the check cannot see them.
 
 ## 4. After installation
 
 - Delegations and standing orders are off until the area's autonomy policy allows them (K02 LLD 7.3).
+- Switchable features (people-related agents, manager absence view, outward-facing agents and their parts) are off until a member of `feature-admins` activates them per area (ADR-0028). A new area starts with all of them off.
 - Updates follow K18 LLD 6.1; backups K18 LLD 6.2.
 - Re-run the readiness check after every IdP or Microsoft 365 change.

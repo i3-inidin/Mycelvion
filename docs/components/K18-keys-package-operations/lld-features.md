@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.1 (ADR-0028) |
+| **Version** | 15 Dec 2026, draft 0.2 (admin surface in K01; installation and readiness item R-15) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0028](../../decisions/ADR-0028.md) (operator feature switches), [ADR-0026](../../decisions/ADR-0026.md), [ADR-0027](../../decisions/ADR-0027.md) |
 | **Contracts** | [`k18-features.openapi.yaml`](../../../contracts/k18-features.openapi.yaml), [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml), event `k18.feature` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.feature` |
@@ -69,7 +69,11 @@ Two calls, by the same person, within 10 minutes:
 3. **Second person** (only if `activation_second_person` is true): another member of `feature-admins`, never the preparer, confirms with `POST /v1/features/{feature}/activation/{challenge}/second` after their own fresh sign-in and the same warning hash, within 24 hours.
 4. K18 writes the state `on`, the evidence (change `activated`) and the event.
 
-**Admin surface (K05):** the warning is a full page, not a dialog; the phrase field is never prefilled and does not accept paste; the confirm button stays disabled until all fields are filled. These are user interface rules; the server checks in step 2 do not rely on them.
+**Admin surface (K01 web frontend, administration view "Features", K01 LLD 2.1):** the warning is a full page, not a dialog; the phrase field is never prefilled and does not accept paste; the confirm button stays disabled until all fields are filled. These are user interface rules; the server checks in step 2 do not rely on them.
+
+### 4.3a After installation
+
+A new installation starts with every switchable feature off. The installation guide (step 9) and the readiness item R-15 make the operator map the IDM group for `feature-admins` and review the feature list per area once; the check passes when the review is recorded, whether features stay off or not. **Which agents are people-related:** an agent is `people_related` when it computes or shows information about people other than the requester (availability, absences, planning). An agent that only answers a person about that person's own records (e.g. an HR desk disclosing remaining leave to the requester, ADR-0023) is not.
 
 ### 4.4 Reading
 
