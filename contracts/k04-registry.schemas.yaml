@@ -124,6 +124,12 @@ $defs:
       max_runtime:
         type: string
         format: duration
+      contacts:
+        type: array
+        description: "Agents (entry ids) or agent kinds (purpose ids) this agent may send inbound requests\
+          \ to (ADR-0022); empty means none. K03 and the receiver's inbound order still decide."
+        items:
+          type: string
       rule_of_two:
         type: array
         description: The properties an agent session may combine (I-07); at most two
@@ -200,3 +206,37 @@ $defs:
           type: string
       state:
         $ref: "#/$defs/AdmissionState"
+  DirectoryEntry:
+    description: "One listed agent deployment in the agent directory (K04 LLD 3.3, ADR-0022)"
+    type: object
+    required:
+      - handle
+      - entry
+      - purpose
+      - accepts
+      - state
+    properties:
+      handle:
+        type: string
+        description: "Address for inbound requests, e.g. hr-assistant or agent of a person's pseudonym"
+      entry:
+        $ref: "common.yaml#/$defs/Id"
+      person:
+        type: string
+        description: "Display name of the person the agent acts for, shown only where K03 allows"
+      purpose:
+        type: string
+      description:
+        type: string
+        maxLength: 500
+      accepts:
+        type: array
+        description: "Kinds of request the agent answers, e.g. scheduling, leave balance"
+        items:
+          type: string
+          maxLength: 64
+      state:
+        type: string
+        enum:
+          - active
+          - paused

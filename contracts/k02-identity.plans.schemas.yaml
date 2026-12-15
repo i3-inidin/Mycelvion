@@ -31,6 +31,14 @@ $defs:
           scheduled: { $ref: "common.yaml#/$defs/Timestamp", description: "Scheduled time of this fire" }
         additionalProperties: false
       - type: object
+        title: Inbound agent request (ADR-0022)
+        required: [kind, request, order]
+        properties:
+          kind: { const: agent_request }
+          request: { $ref: "common.yaml#/$defs/Id", description: "Inbound request recorded by K01 (t.request)" }
+          order: { $ref: "common.yaml#/$defs/Id", description: "The receiving person's inbound standing order that covers the request" }
+        additionalProperties: false
+      - type: object
         title: Workflow step
         required: [kind, workflow_run, step]
         properties:
@@ -47,14 +55,17 @@ $defs:
         description: >
           Component that receives and consumes the step token. k05 takes assistant steps (kind ask):
           it holds no credential and reaches K09 and K10 only with derived step tokens (K02 LLD part 2, 4.1).
+          k01 takes disclosure steps (kind disclose): it releases an answer to a requester (ADR-0022).
         type: string
-        enum: [k05, k09, k10, k11]
+        enum: [k01, k05, k09, k10, k11]
       kind:
         description: >
-          Determines the lifetime cap of the step token (reads 30 s; model calls, writes and ask 180 s).
-          ask is allowed only with crossing k05, and k05 only with ask.
+          Determines the lifetime cap of the step token (reads and disclose 30 s; model calls, writes
+          and ask 180 s). ask only with crossing k05 and disclose only with k01, and vice versa.
+          Step scopes must use a matching mode: read for read, model_call and ask; write, change or
+          delete for write; disclose for disclose.
         type: string
-        enum: [read, model_call, write, ask]
+        enum: [read, model_call, write, ask, disclose]
       action:
         description: Action type from k11.action-types.v1, tool id with version, retrieval operation or model use
         type: string
@@ -62,7 +73,7 @@ $defs:
       target:
         description: >
           Source, model route or target system with resource, e.g. graph:mailbox/self; for ask
-          k05:conversation/new or k05:conversation/<id>
+          k05:conversation/new or k05:conversation/<id>; for disclose k01:request/<id>
         type: string
         maxLength: 256
       scopes:
@@ -129,10 +140,33 @@ $defs:
       time_zone: { type: string, description: "IANA time zone" }
       lead_time: { type: string, format: duration, default: PT2M, description: "How early a fire may obtain its grant" }
       max_lateness: { type: string, format: duration, default: PT1H }
-  StandingOrderContent:
-    description: What the person signs. Its RFC 8785 canonical form is the signed payload.
+  InboundRule:
+    description: Which requests the person's agent may answer without asking the person (ADR-0022)
     type: object
-    required: [agent, delegation, task, scopes, resources, schedule, expires, delivery]
+    required: [requesters, max_per_day]
+    properties:
+      requesters:
+        description: People, groups, agents or registered external clients whose requests the order covers
+        type: array
+        minItems: 1
+        items:
+          type: object
+          required: [kind, ref]
+          properties:
+            kind: { type: string, enum: [person, group, agent, client] }
+            ref: { type: string, maxLength: 256, description: "Pseudonym, group id, agent pseudonym or K01 client id" }
+          additionalProperties: false
+      max_per_day: { type: integer, minimum: 1, maximum: 500 }
+    additionalProperties: false
+  StandingOrderContent:
+    description: >
+      What the person signs. Its RFC 8785 canonical form is the signed payload. Exactly one of
+      schedule (recurring task) or inbound (requests from other agents, ADR-0022).
+    type: object
+    required: [agent, delegation, task, scopes, resources, expires, delivery]
+    oneOf:
+      - required: [schedule]
+      - required: [inbound]
     properties:
       agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       delegation: { $ref: "common.yaml#/$defs/Id" }
@@ -147,6 +181,7 @@ $defs:
         minItems: 1
         items: { type: string, maxLength: 256 }
       schedule: { $ref: "#/$defs/Schedule" }
+      inbound: { $ref: "#/$defs/InboundRule" }
       expires: { $ref: "common.yaml#/$defs/Timestamp", description: "At most 90 days after signing" }
       delivery: { type: string, enum: [web, teams, mail, slack] }
     additionalProperties: false

@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.1.0.
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.2.0 (access modes, ADR-0022).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person or service from the access token's sub (never the agent).
@@ -24,6 +24,8 @@ namespace Mycelvion {
     state: String,              // active, suspended, ...
     autonomy_ceiling: String,   // assist, supervised, unattended
     risk_class: String,         // from the K04 registry
+    person?: Person,            // the person a deployment acts for (agent directory, K04)
+    listed: Bool,               // listed in the agent directory (K04 LLD 4.1)
   };
   entity Purpose = {
     data_classes: Set<String>,  // data classes this purpose may touch
@@ -52,10 +54,11 @@ namespace Mycelvion {
     data_classes: Set<String>,  // data classes the model may receive (I-19)
     location: String,           // eu, eea, adequate, other, local
   };
-  entity Target = {             // target of an action (mailbox, system, account)
+  entity Target = {             // target of an action or read (mailbox, calendar, directory, system)
     area: Area,
     data_class: String,
-    kind: String,
+    kind: String,               // e.g. mailbox, calendar, calendar.free-busy, directory
+    owner?: Person,             // for a person's own mailbox or calendar
   };
   entity RegistryEntry = {      // K04 registry entry (agent, tool, skill, knowledge space, model, app)
     area: Area,
@@ -97,9 +100,17 @@ namespace Mycelvion {
   };
 
   // Read and write knowledge (crossing 1)
+  // Access modes (ADR-0022): read, write, change, delete, disclose are parents of the typed actions
   action "read" appliesTo {
     principal: [Person, Service],
-    resource: [Document, KnowledgeSpace],
+    resource: [Document, KnowledgeSpace, Target],
+    context: RequestContext,
+  };
+  action "change";
+  action "delete";
+  action "disclose" appliesTo {
+    principal: [Person],
+    resource: [Document, KnowledgeSpace, Target],
     context: RequestContext,
   };
   action "write" appliesTo {
@@ -122,7 +133,7 @@ namespace Mycelvion {
   // Typed actions (crossing 3); each action type is a member of "execute" or "approve"
   action "execute";
   action "approve";
-  action "mail.send", "file.write", "calendar.write", "ticket.create", "payment.create", "skill.publish" in [Action::"execute"] appliesTo {
+  action "mail.send", "file.write", "calendar.write", "ticket.create", "payment.create", "skill.publish" in [Action::"execute", Action::"write"] appliesTo {
     principal: [Person],
     resource: [Target],
     context: RequestContext,
@@ -130,6 +141,12 @@ namespace Mycelvion {
   action "payment.approve" in [Action::"approve"] appliesTo {
     principal: [Person],
     resource: [Target],
+    context: RequestContext,
+  };
+  // Inbound requests to another person's agent (ADR-0022)
+  action "agent.request" appliesTo {
+    principal: [Person],
+    resource: [Agent],
     context: RequestContext,
   };
   // Administration

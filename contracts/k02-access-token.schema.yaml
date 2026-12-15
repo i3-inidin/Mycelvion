@@ -5,7 +5,7 @@ description: >
   Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ML-DSA-65 per RFC 9964 via
   K18 key k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match.
   Tokens an agent uses are step tokens: single use for one step of a signed task plan and its
-  target, consumed by the receiving crossing (ADR-0020). Version 0.3.1. Licence AGPL-3.0-only.
+  target, consumed by the receiving crossing (ADR-0020). Version 0.3.2. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.access-token.v1
 x-mycelvion-consumers: [all]
 type: object

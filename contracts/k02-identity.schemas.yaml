@@ -10,9 +10,12 @@ $defs:
   Pseudonym:
     $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
   Scope:
-    description: action:resource
+    description: >
+      <mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create
+      or send), change (alter what exists), delete, disclose (give information to someone other
+      than the person). Example read:calendar, disclose:calendar/free-busy.
     type: string
-    pattern: "^[a-z0-9_.-]+:[a-z0-9_.*/-]+$"
+    pattern: "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
   Autonomy:
     type: string
     enum: [assist, supervised, unattended]

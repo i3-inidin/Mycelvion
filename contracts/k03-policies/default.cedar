@@ -35,3 +35,27 @@ when { resource.owner == principal };
 @reason("K04 registry admins of the area")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.admit", resource is Mycelvion::RegistryEntry)
 when { principal in Mycelvion::Group::"registry-admins" && resource.risk_class != "high" };
+
+// Organisation-wide rights (ADR-0022). They are rights of people, mirrored from what the
+// customer's IDM and target systems allow everyone; an agent uses them only when the
+// person's delegation names the scope. A customer disables them per area if not wanted.
+
+@id("default.org.directory-read")
+@reason("organisation-wide: everyone may read the address book")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"read", resource is Mycelvion::Target)
+when { resource.kind == "directory" && principal.state == "active" };
+
+@id("default.org.free-busy-read")
+@reason("organisation-wide: everyone may see other people's free/busy times")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"read", resource is Mycelvion::Target)
+when { resource.kind == "calendar.free-busy" && principal.state == "active" };
+
+@id("default.own.calendar-mailbox")
+@reason("own resources")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"read", Mycelvion::Action::"disclose"], resource is Mycelvion::Target)
+when { resource has owner && resource.owner == principal };
+
+@id("default.agent.request-listed")
+@reason("agent directory: listed agents may be asked by active people of the installation")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"agent.request", resource is Mycelvion::Agent)
+when { resource.listed && resource.state == "active" && principal.state == "active" };

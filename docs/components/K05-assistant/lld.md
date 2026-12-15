@@ -123,6 +123,8 @@ Agents (K06, and K07 steps) ask through an **assistant step** of their signed ta
 4. K05 writes `t.step` with the outcome: `answered` and `abstained` count as `done`, `unavailable` as `failed` (one retry allowed).
 5. Conversations started by an agent belong to the run's person and end with the run's task grant.
 
+External agents and other people's agents do not call K05. They send an inbound request to a person's agent through K01, which may ask K05 in an `ask` step and release the answer only through a `disclose` step (ADR-0022).
+
 ---
 
 ## 6. Operations

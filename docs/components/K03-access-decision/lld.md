@@ -78,9 +78,9 @@ Steps 1–5 are code, not policy: they cannot be switched off by a policy set. S
 
 ### 3.2 Delegation scope
 
-A delegation scope (K02) has the form `action:resource`. It covers a request if:
+A delegation scope (K02) has the form `<mode>:<resource>` with the modes `read`, `write`, `change`, `delete` and `disclose` (ADR-0022). It covers a request if:
 
-- the action matches exactly, or the scope names a parent action (`execute` covers `mail.send`, as in the Cedar action hierarchy), and
+- the request's mode matches exactly; modes are Cedar parent actions, and every action type of `k11.action-types.v1` declares one (`mail.send` and `file.create` under `write`, `event.update` under `change`, `file.delete` under `delete`); `read` never covers `disclose`, and `write` never covers `change` or `delete`, and
 - the resource pattern matches: `knowledge` covers every `Document` and `KnowledgeSpace` in the area, `space/<id>` one knowledge space, `model` every `Model`, `target/<kind>` targets of that kind, `mailbox/self` the principal's own mailbox, `personal/self` the principal's own personal store.
 
 Patterns are a closed list defined in this LLD; new patterns need a schema change. Free wildcards (`*:*`) are refused when a delegation is created (K02 validates against this list via `GET /v1/catalogues`).
@@ -99,8 +99,10 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 |---|---|
 | Principals | `Person` (member of `Group`s), `Service` |
 | Context entities | `Agent`, `Purpose`, `Area` |
-| Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `Target`, `PolicySet`, `AuditScope` |
-| Actions | `read`, `write`, `personal.read`, `personal.write`, `model.use`, the typed action types of K11 as members of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `policy.manage`, `policy.approve`, `audit.read` |
+| Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `Target` (with `kind` and optional `owner`, e.g. `calendar.free-busy`, `directory`), `Agent` (for `agent.request`), `PolicySet`, `AuditScope` |
+| Actions | the access modes `read`, `write`, `change`, `delete`, `disclose` (ADR-0022), `agent.request`, `personal.read`, `personal.write`, `model.use`, the typed action types of K11 as members of their mode and of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `policy.manage`, `policy.approve`, `audit.read` |
+
+**Organisation-wide rights** (ADR-0022) are rights of people that the customer's IDM and target systems give everyone, such as reading the address book or other people's free/busy times. They are `permit` rules of the default tier (`default.org.*`), which an area administrator can disable. An agent uses them only when the person's delegation names the scope (e.g. `read:calendar/free-busy`); the crossing reads with its own credential, narrowed to that purpose.
 
 **Agents are not principals.** Policies cannot grant anything to an agent; they can only forbid things when an agent is in the context (e.g. `context has agent && context.autonomy == "unattended"`).
 
@@ -229,4 +231,4 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 | L03-3 | Approval role for co-determination (customer side) | Optional role per installation; content of the agreement is the customer's |
 | L03-4 | ~~Two policy languages~~ | Decided 14 Dec 2026: keep both; Cedar for access decisions in K03, OPA/Rego for content rules in the K11 rulebook (ADR-0017, O-01) |
 | L03-5 | Label mapping for sources other than Microsoft Purview (Google Drive labels, others) | Add per connector in the K09 LLD |
-| L03-6 | Action catalogue for stage 2 | Grows with K11; each action type becomes a Cedar action under `execute` or `approve` |
+| L03-6 | Action catalogue for stage 2 | Grows with K11; each action type becomes a Cedar action under its mode (`write`, `change`, `delete`) or `approve` |
