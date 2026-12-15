@@ -1,0 +1,74 @@
+asyncapi: "3.1.0"
+info:
+  title: K01 events
+  version: "0.1.0"
+  description: "K01 events, as CloudEvents 1.0. k01.handover hands a front conversation (any\
+    \ channel, including calls) to a person (K01 LLD part 2, 4 step 6; part 3, 6.4; ADR-0029\
+    \ point 7). K01 posts it to the K07 hook intake (/v1/hooks/k01-front) over mTLS with the\
+    \ k01-front or k01-voice certificate; it is a channel function of K01, never an agent action.\n"
+  license:
+    name: AGPL-3.0-only
+  x-mycelvion-contract: k01.events.v1
+  x-mycelvion-consumers:
+  - k07
+defaultContentType: application/cloudevents+json
+channels:
+  handover:
+    address: /v1/hooks/k01-front
+    description: K07 hook intake; de-duplicated by conversation and reason
+    messages:
+      handover:
+        $ref: "#/components/messages/Handover"
+operations:
+  sendHandover:
+    action: send
+    channel:
+      $ref: "#/channels/handover"
+components:
+  schemas:
+    CloudEvent:
+      type: object
+      required: [specversion, id, source, type, time, data]
+      properties:
+        specversion: { const: "1.0" }
+        id: { $ref: "common.yaml#/$defs/Id" }
+        source: { type: string, enum: [k01-front, k01-voice] }
+        type: { type: string, pattern: "^k01\\." }
+        time: { $ref: "common.yaml#/$defs/Timestamp" }
+        data: { type: object }
+  messages:
+    Handover:
+      name: k01.handover
+      summary: Hand a front conversation to the people of the front agent's hand-over workflow
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            type: { const: k01.handover }
+            data:
+              type: object
+              required: [conversation, channel, front, level, reason]
+              properties:
+                conversation: { $ref: "common.yaml#/$defs/Id" }
+                channel: { type: string, enum: [web-chat, mail, form, voice, agent] }
+                front: { type: string, description: "Handle of the front agent; selects the hand-over definition" }
+                level: { type: string, enum: [E0, E1, E2] }
+                reference: { type: string, maxLength: 64, description: "Customer reference bound at E1 or E2; absent at E0" }
+                reason:
+                  type: string
+                  enum: [requester-asked, not-allowed, complaint, unclear, verification-failed, halted, feature-off, limit, failure]
+                agent_note:
+                  type: string
+                  maxLength: 1000
+                  description: "The front agent's summary; untrusted input, shown marked (K07 LLD 4)"
+                contact:
+                  type: string
+                  maxLength: 254
+                  description: "Where the person answers: the contact the requester gave, or for a call the caller number when the caller agreed to a callback"
+                call:
+                  type: object
+                  description: Calls only
+                  properties:
+                    call: { $ref: "common.yaml#/$defs/Id" }
+                    handover: { type: string, enum: [transfer, callback, task-only] }
+                    transcript: { type: string, description: "Reference of the stored transcript; only with recording consent" }

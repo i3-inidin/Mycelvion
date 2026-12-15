@@ -1,6 +1,6 @@
 # Architecture decision records (ADRs)
 
-ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0028 on 15 Dec 2026.
+ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0029 on 15 Dec 2026.
 
 | ADR | Title | Origin |
 |---|---|---|
@@ -32,3 +32,4 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0028 on 15 Dec 20
 | [ADR-0026](ADR-0026.md) | People relations and the boundary for HR and management agents | Decision D4 by Yves on 15 Dec 2026 |
 | [ADR-0027](ADR-0027.md) | Outward-facing agents and the external agent interface | Decision D5 (revision 2, S1 to S5) by Yves on 15 Dec 2026 |
 | [ADR-0028](ADR-0028.md) | Operator feature switches instead of legal sign-off as a go-live gate | Decision by Yves on 15 Dec 2026 |
+| [ADR-0029](ADR-0029.md) | Phone agent through a connected telephony provider | Request by Yves on 15 Dec 2026 (UC-EXT-03, voice channel of ADR-0027) |

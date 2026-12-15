@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (admin surface in K01; installation and readiness item R-15) |
+| **Version** | 15 Dec 2026, draft 0.3 (voice and call recording effects, ADR-0029; admin surface in K01; installation and readiness item R-15) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0028](../../decisions/ADR-0028.md) (operator feature switches), [ADR-0026](../../decisions/ADR-0026.md), [ADR-0027](../../decisions/ADR-0027.md) |
 | **Contracts** | [`k18-features.openapi.yaml`](../../../contracts/k18-features.openapi.yaml), [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml), event `k18.feature` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.feature` |
@@ -30,8 +30,8 @@ The catalogue [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-cata
 | `front.agents` | K01, K06 | External entry answers 503 "not offered"; no front sessions |
 | `front.contact-verification` | K01, K09 | No E1 codes; `lookupContact` refused |
 | `front.consumer-booking` | K01, K11 | No bookings by front agents; hand-over to a person |
-| `front.voice` (stage 4) | K01 | No voice channel |
-| `front.call-recording` (stage 4) | K01 | No recording or transcript of calls |
+| `front.voice` (stage 4) | K01 | Calls refused; running calls handed over to a person |
+| `front.call-recording` (stage 4) | K01 | Nothing kept after a call; speech recognised in memory for the live call only; no consent question |
 
 A new release may add entries, always in the off state (ADR-0028 point 5). Removing an entry or turning it into a hard limit needs an ADR; the update then sets the state to off before it removes the entry.
 
@@ -83,7 +83,7 @@ A new installation starts with every switchable feature off. The installation gu
 
 | Component | Check |
 |---|---|
-| K01 | Before accepting a front channel, a verification or a voice call; 503 "not offered" for a feature that is off |
+| K01 | Before accepting a front channel, a verification or a voice call; 503 "not offered" for a feature that is off; `k01-voice` refuses calls (`call.refuse`) and hands over running ones (K01 LLD part 3) |
 | K03 | Compiles the policy set without rules whose `@feature` is off in that area; recompiles on `k18.feature`; the policy version changes with the switch version |
 | K04 | Admission of a `people_related` manifest |
 | K06 | Session start and every step of agents bound to an off feature |

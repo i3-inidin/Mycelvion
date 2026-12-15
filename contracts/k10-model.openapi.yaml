@@ -1,8 +1,8 @@
 openapi: "3.1.0"
 info:
   title: K10 model gateway
-  version: "0.1.0"
-  description: "Provider-neutral generation, embeddings and reranking, and catalogue administration (K10\
+  version: "0.2.0"
+  description: "Provider-neutral generation, embeddings, reranking and speech, and catalogue administration (K10\
     \ LLD). Every call is filtered by data class (K03 model.use), admission (K04) and budget (K16) before\
     \ any model is chosen, and evidenced (f.model) before the answer is final. Prompts and answers are\
     \ not stored.\n"
@@ -17,6 +17,7 @@ info:
   - k12
   - k15
   - k16
+  - k01 (k01-voice, speech only)
 servers:
 - url: "https://k10-model.{namespace}.svc"
   variables:
@@ -26,6 +27,7 @@ security:
 - accessToken: []
 tags:
 - name: Generation
+- name: Speech
 - name: Catalogue
 - name: Operations
 paths:
@@ -163,6 +165,72 @@ paths:
                       type: number
                   evidence:
                     $ref: "common.yaml#/$defs/EvidenceRef"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  /v1/transcriptions:
+    post:
+      tags:
+      - Speech
+      operationId: transcribe
+      summary: "Speech to text for one caller turn (task transcribe); only from the k01-voice SPIFFE ID, no token"
+      description: "K10 decides model.use for principal Service k01-voice with the call's data class.\
+        \ Audio is never masked: only models cleared for the data class are candidates (K10 LLD 4).\
+        \ Audio and text are not stored; f.model carries hashes and audio seconds.\n"
+      security:
+      - {}
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Requester"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k10-model.schemas.yaml#/$defs/TranscriptionRequest"
+      responses:
+        "200":
+          description: Recognised text
+          content:
+            application/json:
+              schema:
+                $ref: "k10-model.schemas.yaml#/$defs/TranscriptionResult"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  /v1/speech:
+    post:
+      tags:
+      - Speech
+      operationId: speak
+      summary: "Text to speech for one sentence of an answer (task speak); only from the k01-voice SPIFFE ID, no token"
+      security:
+      - {}
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Requester"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k10-model.schemas.yaml#/$defs/SpeechRequest"
+      responses:
+        "200":
+          description: "Audio in the requested format, streamed as it is produced; the K13 evidence reference is in the trailer Mycelvion-Evidence"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
         "503":
@@ -371,6 +439,14 @@ components:
       schema:
         type: string
         maxLength: 128
+    Requester:
+      name: Mycelvion-Requester
+      in: header
+      required: true
+      description: "x- pseudonym of the external party of the call (ADR-0027); for evidence only, never a principal"
+      schema:
+        type: string
+        pattern: "^x-[0-9a-z]{26}$"
   responses:
     Invalid:
       description: Invalid request or not found

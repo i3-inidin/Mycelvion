@@ -29,6 +29,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Feature switch | Funktionsschalter | The operator's on or off state of a switchable feature in one area; off takes one step, on a deliberate step; every change is evidenced (K18, ADR-0028) |
 | Front agent | Frontagent | An organisational agent that answers outside parties (website visitors, customers' and partners' agents) in the area "public front" (ADR-0027) |
 | Guardian (K20) | Guardian | Last barrier in front of a target system; can only block |
+| Hand-over | Übergabe | K01 passes a front conversation to people of the front agent's service team: a live call transfer or a K07 person task; a channel function of K01, never an agent action (ADR-0029) |
 | Hard limit | Harte Grenze | A limit that applies everywhere or bounds the product, e.g. no emotion inference at work (AI Act Art. 5); never a switchable feature (ADR-0028) |
 | Inbound request | Eingehende Anfrage | A request from another agent or client to a person's agent; it carries no rights and runs under the receiving person's delegation and inbound order (ADR-0022) |
 | Installation | Installation | One customer's platform: one package at one deployment site, with its own keys; exactly one customer per installation (I-15) |
@@ -51,3 +52,5 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Step token | Schritt-Token | Single-use access token for one step of a task plan and one target; lifetime from the estimate, capped at 30 s for reads and 180 s for model calls and writes |
 | Switchable feature | Abschaltbare Funktion | A feature whose use may be legally restricted depending on country, jurisdiction or time; listed in the K18 feature catalogue and off in a new installation (ADR-0028) |
 | Task plan | Arbeitsplan | List of all steps of a mandate (crossing, target, scope, estimated duration), checked by K02 and signed by K18; closed when the task ends |
+| Voice adapter | Sprachadapter | Small process per telephony provider family that translates the provider's calls and audio into `k01.voice.v1`; runs inside the installation (ADR-0029) |
+| Voice line | Sprachleitung | Phone numbers bound to one front agent, with AI notice, recording mode, transfer list and limits; set with four eyes (K01 LLD part 3) |

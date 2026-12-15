@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 1.1 (trust model of ADR-0020; K22 added) |
+| **Version** | 15 Dec 2026, draft 1.2 (voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -40,7 +40,7 @@ One contract is one file per component and interface: `contracts/<kNN>-<name>.<o
 | Run | Header `Mycelvion-Run` | UUIDv7 of the run (question, action or background job) |
 | Tracing | `traceparent` (W3C Trace Context) | For K15; contains no content |
 
-Component calls without a person or agent behind them (e.g. K13 writing to K18, indexing) carry only the certificate identity and a purpose from the `system.*` class; the callee decides by the certificate. No component requires a credential that it, or a component depending on it, issues (I-23). An agent never holds a credential for a source, model or target: it brings its step token, and the crossing (K09, K10, K11) consumes it once and acts with its own credential (I-22). A component rejects calls without this context.
+Component calls without a person or agent behind them (e.g. K13 writing to K18, indexing) carry only the certificate identity and a purpose from the `system.*` class; the callee decides by the certificate. The one exception with another purpose is speech for the phone agent: `k01-voice` calls K10 `transcribe` and `speak` with its certificate, purpose `customer-service` and the header `Mycelvion-Requester` (the external party's `x-` pseudonym, for evidence only); K10 accepts these task types from no other caller (ADR-0029). No component requires a credential that it, or a component depending on it, issues (I-23). An agent never holds a credential for a source, model or target: it brings its step token, and the crossing (K09, K10, K11) consumes it once and acts with its own credential (I-22). A component rejects calls without this context.
 
 Post-quantum rules (coding guideline 7, ADR-0018): there is no classical fallback between components; a handshake with another group fails. Tokens and DPoP proofs are signed with ML-DSA-65 and are several kilobytes each, so every component and proxy accepts request headers of at least **64 KB** in total and **16 KB** per header.
 
@@ -86,7 +86,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k18.events.v1` | K18 | K13, K14, K15, K17 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
 | `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
 | `k18.features.v1` (operator feature switches, ADR-0028) | K18 | K01, K03, K04, K05, K06, K09, K11 | OpenAPI | draft, [file](../contracts/k18-features.openapi.yaml) |
-| `k18.feature-catalogue.v1` (switchable features and hard limits) | K18 | K05 admin surface, all enforcing components | YAML catalogue | draft, [file](../contracts/k18-feature-catalogue.yaml) |
+| `k18.feature-catalogue.v1` (switchable features and hard limits) | K18 | K01 admin views, all enforcing components | YAML catalogue | draft, [file](../contracts/k18-feature-catalogue.yaml) |
 | `k13.evidence.v1` | K13 | all | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k13-evidence.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k13/v1/evidence.proto) |
 | `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
 | `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml), [part 2](../contracts/k13-event-types.operations.yaml) |
@@ -105,7 +105,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k09.ingest.v1` | K09 | K09 connector workers | OpenAPI | draft, [file](../contracts/k09-ingest.openapi.yaml) |
 | `k09.connector.v1` (implemented by each connector worker) | connector workers | K09 | OpenAPI | draft, [file](../contracts/k09-connector.openapi.yaml) |
 | `k09.events.v1` | K09 | K05, K12, K15, K17 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
-| `k10.model.v1` | K10 | K05, K06, K09, K12, K15, K16 | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml) |
+| `k10.model.v1` | K10 | K05, K06, K09, K12, K15, K16; K01 (`k01-voice`, speech only) | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml) |
 | `k10.events.v1` | K10 | K05, K09, K14, K15, K16 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
 | `k16.budget.v1` | K16 | K01, K10, K11, K15, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
 | `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
@@ -120,6 +120,9 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k01.api.v1` (public REST API, inbound agent requests) | K01 | people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml) |
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | people's MCP clients; external agents only through `request` (ADR-0022) | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |
 | `k01.external.v1` | K01 | Website widget, external agents, registered partners | OpenAPI | draft (stage 3), [file](../contracts/k01-external.openapi.yaml) |
+| `k01.voice.v1` (voice adapter protocol, one WebSocket per call) | K01 | Voice adapters per telephony provider family | AsyncAPI | draft (stage 4), [file](../contracts/k01-voice.asyncapi.yaml) |
+| `k01.voice-lines.v1` (voice line administration) | K01 | K01 web BFF (administration views) | OpenAPI | draft (stage 4), [file](../contracts/k01-voice-lines.openapi.yaml) |
+| `k01.events.v1` (`k01.handover` to the K07 hook intake) | K01 | K07 | AsyncAPI | draft (stage 3), [file](../contracts/k01-events.asyncapi.yaml) |
 | `k12.experience.v1` | K12 | K01, K05, K06, K09, K10, K11, K17 | OpenAPI | draft, [file](../contracts/k12-experience.openapi.yaml) |
 | `k12.events.v1` | K12 | K04, K05, K09, K15, K21 | AsyncAPI | draft, [file](../contracts/k12-events.asyncapi.yaml) |
 | `k06.runtime.v1` | K06 | K01, K07, K15 | OpenAPI | draft (stage 2), [file](../contracts/k06-runtime.openapi.yaml) |

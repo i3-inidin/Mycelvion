@@ -5,7 +5,7 @@
 # Legal points are operator information, not legal advice and not a go-live condition.
 # Licence: AGPL-3.0-only
 contract: k18.feature-catalogue.v1
-version: 0.1.0
+version: 0.2.0
 licence: AGPL-3.0-only
 features:
   - id: people.availability-agents
@@ -72,21 +72,27 @@ features:
     stage: 4
     default: "off"
     enforced_by: [k01]
-    effect_when_off: K01 accepts no voice channel.
+    effect_when_off: >
+      k01-voice refuses every call (the provider plays its fixed message or forwards to the line's
+      fallback number); running calls hear a fixed message and are handed over to a person.
     legal_points:
-      - EU AI Act Art. 50 for voice
-      - National telecommunications rules
-    sources: [ADR-0027]
+      - EU AI Act Art. 50 for voice (the spoken AI notice itself is hard limit H-04)
+      - National telecommunications rules (numbers, call transfer, caller identification)
+      - Processor agreement with the telephony and speech providers; transfers outside the EU
+    sources: [ADR-0027, ADR-0029]
   - id: front.call-recording
-    title: Recording and transcribing phone calls
+    title: Keeping transcripts and recordings of phone calls
     stage: 4
     default: "off"
     enforced_by: [k01]
-    effect_when_off: K01 neither records nor transcribes calls; the voice channel still works.
+    effect_when_off: >
+      K01 keeps neither audio nor a transcript after a call and asks for no consent; speech is
+      recognised in memory for the live call only. The voice channel still works.
     legal_points:
-      - Consent to call recording under national and EU law (ePrivacy, GDPR)
-      - Retention of recordings
-    sources: [ADR-0027, G-45]
+      - Consent to call recording under national and EU law (ePrivacy, GDPR Art. 6 and 7)
+      - Information duties (GDPR Art. 13) before recording
+      - Retention of recordings and transcripts
+    sources: [ADR-0027, ADR-0029, G-45]
 hard_limits:
   # Never switchable. Changing a product boundary needs a new ADR, never a switch.
   - id: H-01
@@ -106,9 +112,11 @@ hard_limits:
     sources: [ADR-0026 C6, ADR-0023]
   - id: H-04
     kind: law
-    rule: Every answer to a person carries the AI notice (EU AI Act Art. 50(1))
+    rule: >
+      Every answer to a person carries the AI notice (EU AI Act Art. 50(1)); on a call the notice
+      is the first audio, cannot be talked over, and is repeated after hold
     enforced_by: [k01, k05]
-    sources: [ADR-0027 point 9]
+    sources: [ADR-0027 point 9, ADR-0029 point 5]
   - id: H-05
     kind: product-boundary
     rule: No ranking, scoring or assessing of people, no per-person history statistics, no allocation by skill, behaviour or performance

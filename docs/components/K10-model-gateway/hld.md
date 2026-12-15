@@ -33,6 +33,7 @@ K10 is **crossing 2**: the only route from the platform to any model. It is prov
 | Direction | Interface | Contract |
 |---|---|---|
 | Provided | Generation, embeddings, reranking, model list | `k10.model.v1` (OpenAPI) |
+| Provided | Speech to text and text to speech for the phone agent (stage 4, ADR-0029) | `k10.model.v1` (`/v1/transcriptions`, `/v1/speech`) |
 | Provided | Catalogue and routing administration | `k10.model.v1` (admin part) |
 | Provided | Events: provider state, model added or withdrawn | `k10.events.v1` (AsyncAPI) |
 | Used | `model.use` decisions | `k03.decision.v1` |

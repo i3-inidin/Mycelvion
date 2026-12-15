@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Version** | 14 Dec 2026, draft 0.1 |
-| **Build stage** | 1 (web, Teams, MCP, REST); Slack and A2A from stage 2 |
+| **Build stage** | 1 (web, Teams, MCP, REST); Slack and A2A from stage 2; external entry stage 3; phone agent stage 4 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K01, 3.1 (F1, F2), I-01, I-07; [ADR-0012](../../decisions/ADR-0012.md), [ADR-0015](../../decisions/ADR-0015.md); analysis 8 (Keyportis, intermediary pattern); [K02 LLD](../K02-identity/lld.md), [K05 LLD](../K05-assistant/lld.md) |
-| **LLD** | [lld.md](lld.md) |
+| **LLD** | [lld.md](lld.md); part 2 [lld-external.md](lld-external.md) (outward-facing agents); part 3 [lld-voice.md](lld-voice.md) (phone agent, [ADR-0029](../../decisions/ADR-0029.md)) |
 
 ## 1. Purpose
 
@@ -18,6 +18,7 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 - **MCP server** for agents and MCP-capable clients (tools `ask`, `search`, `cite`).
 - **REST API** as the programming interface.
 - **Slack** (stage 2) and **A2A** (stage 2) through the same internal path.
+- **External entry** for front agents (stage 3, ADR-0027) and the **phone agent** through a connected telephony provider (stage 4, ADR-0029): call control, speech through K10, deterministic AI notice, consent, verification and hand-over dialogues.
 - Sign-in through K02, token exchange per downstream component, purpose and run on every call (I-01).
 - Accessibility (WCAG 2.2 AA, European Accessibility Act) and German/English UI.
 
@@ -26,6 +27,8 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 - K01 holds no business logic: answers come from K05, knowledge from K09, decisions from K03.
 - K01 stores sessions only; no content beyond what is needed to render the current view.
 - K01 does not issue tokens; it holds a session and exchanges tokens at K02.
+- Exception to "sessions only": front conversations, and with the caller's consent call transcripts and recordings, are kept under purpose `customer-service` ([part 2](lld-external.md), 7; [part 3](lld-voice.md), 9).
+- K01 runs no telephony: numbers, the phone network and SIP belong to the operator's telephony provider.
 
 ## 4. Interfaces
 
@@ -41,7 +44,12 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 | Used | Own budget | `k16.budget.v1` |
 | Used | Explanations, catalogues | `k03.decision.v1` |
 | Used | Access and erasure requests | `k17.privacy.v1` |
-| Used | Evidence for sign-in sessions | `k13.evidence.v1` |
+| Used | Evidence for sign-in sessions, front conversations and calls | `k13.evidence.v1` |
+| Provided | External front API (stage 3) | `k01.external.v1` |
+| Provided | Voice adapter protocol (stage 4) | `k01.voice.v1` (AsyncAPI, WebSocket) |
+| Provided | Voice line administration (stage 4) | `k01.voice-lines.v1` |
+| Used | Speech to text and text to speech (stage 4) | `k10.model.v1` |
+| Used | Hand-over hooks to the front agent's hand-over workflow | K07 hook intake |
 
 ## 5. Key design decisions
 
@@ -52,6 +60,7 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 | K01-D3 | **Teams adapter** as a separate TypeScript service on Microsoft's current Teams SDK (successor of the Bot Framework SDK; version to be checked at implementation) | The SDK exists for TypeScript, .NET and Python, not Go |
 | K01-D4 | **MCP server** per MCP specification 2025-11-25, Streamable HTTP; K01 is the resource server, K02 the authorization server (RFC 9728 protected resource metadata) | For people's own MCP clients; intermediary tokens ≤ 5 min (K02). Agents of the platform ask K05 directly through an assistant step (ADR-0020) |
 | K01-D5 | **One internal path** for all channels: channel adapters translate to the same calls to K05 and K09 | Same rules everywhere (HLD K01) |
+| K01-D6 | **Phone agent through voice adapters** (ADR-0029): one adapter per telephony provider family speaks the provider-neutral `k01.voice.v1`; the front agent works in text, speech goes through K10; notice, consent, verification and hand-over are deterministic | No telephony of our own; provider choice stays open; the same rules and evidence as chat |
 
 ## 6. Risks
 
@@ -61,3 +70,4 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 | Cross-site attacks | Strict CSP, CSRF tokens, no third-party scripts |
 | MCP clients with weak security | Only registered clients (dynamic registration off by default), PKCE, short tokens, scopes per tool |
 | Teams tenant misconfiguration | Tenant ID pinned per installation; only the customer's tenant accepted |
+| Toll fraud and call floods on the phone agent | No outgoing calls; transfers only to the line's four-eyes transfer list; limits per line and caller hash; K21 signals (part 3, 7) |

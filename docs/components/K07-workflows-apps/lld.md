@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (campaigns, surveys and attestation 5.1; workflow starts by agents) |
+| **Version** | 15 Dec 2026, draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence type `k07.run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -106,6 +106,15 @@ A `task` step may contain a `decision` block ([`k07-definition.schema.yaml`](../
 - **Four eyes:** with `four_eyes: true`, the run's person and every person who completed an earlier decision task of the same run cannot complete the task (`k07.forbidden.four_eyes`).
 - **Reason:** with `reason_required: true`, completion needs a `reason` (≤ 2,000 characters). K07 stores the reason with the task; `k07.run` records its hash and the binding hash.
 - **Expiry:** an undecided task ends at `timeout` as `timed_out`; the run takes the `else` path or ends. It never counts as approved.
+
+### 3.2 Hand-over hooks from K01 front (ADR-0027, ADR-0029)
+
+Front conversations (chat, mail, form, agent endpoint, calls) are handed to people by K01, not by the front agent (K01 LLD part 2, 4 step 6). K01 posts event `k01.handover` ([`k01-events.asyncapi.yaml`](../../../contracts/k01-events.asyncapi.yaml)) to the hook intake `/v1/hooks/k01-front` over mTLS with the `k01-front` or `k01-voice` certificate; no other sender is accepted for this event type. Each front agent has one admitted hand-over definition with trigger `k01.handover` and its front's handle as filter.
+
+- The definition may contain only `task` steps for groups of the service account's user list, and `wait` steps. Such a run acts for nobody: it shows a case to people. It therefore needs no standing delegation and no standing order, and belongs to the service account's owner (accountable, ADR-0025). K07 refuses to bind the trigger `k01.handover` to a definition with an `agent` or `action` step.
+- Inputs: the event's data (conversation, channel, front, level, bound reference, reason, agent note with flag `untrusted_input`, contact for the answer, and for calls the hand-over kind and the transcript reference with consent only).
+- What the person then does (answer the customer, change a contract) runs in their own session under their own rights.
+- Hooks are de-duplicated by conversation and reason; K14 halts of the front agent do not stop hand-over runs, because they are the way out of a halted agent.
 
 ---
 

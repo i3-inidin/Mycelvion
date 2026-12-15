@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (cost caps for calls, ADR-0029) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k16-budget.openapi.yaml`](../../../contracts/k16-budget.openapi.yaml), [`k16-events.asyncapi.yaml`](../../../contracts/k16-events.asyncapi.yaml); evidence type `k16.limit` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -45,7 +45,7 @@ K11 asks `POST /v1/limits/check` with limit names and the quantities of the decl
 
 ### 3.2a External channels (ADR-0027)
 
-Front agents get cost caps per conversation, per verified domain or partner, per channel and per day, checked like model budgets; when a cap is reached, K01 answers with `429` and K21 gets a signal. Caps are set per front agent in the area "public front".
+Front agents get cost caps per conversation, per verified domain or partner, per channel and per day, checked like model budgets; when a cap is reached, K01 answers with `429` and K21 gets a signal. Caps are set per front agent in the area "public front". For calls (ADR-0029) the cap per call also counts speech (K10 `transcribe`, `speak`) and the telephony minutes that the voice adapter reports at call end; when it is reached, K01 hands the caller to a person (K01 LLD part 3, 7).
 
 ### 3.3 Periods
 

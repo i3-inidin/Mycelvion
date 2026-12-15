@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.9 (feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
+| **Version** | 15 Dec 2026, draft 0.10 (front sessions of calls and session signals, ADR-0029; feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -99,7 +99,7 @@ Only the person the agent acts for creates the delegation and signs the standing
 
 ## 4. Rule of two (I-07)
 
-The proxy keeps three flags per session. They only ever switch on. Sessions of front agents (ADR-0027) start with `untrusted_input` on, because every request comes from outside. In mode `workflow` the session starts with the `inherited_flags` that K07 passes for the outputs it hands in (K07 LLD 4).
+The proxy keeps three flags per session. They only ever switch on. Sessions of front agents (ADR-0027) start with `untrusted_input` on, because every request comes from outside. A front session of a phone call lives for the whole call (at most the line's maximum length, within the 30 min interactive wall time): K01 starts it with the first caller turn and passes each later turn as a message; it waits between turns and ends when K01 stops it (K01 LLD part 3, 4). A front session reports `verification_needed` and `handover` to K01 as session `signals`, never as actions (ADR-0029, 7). In mode `workflow` the session starts with the `inherited_flags` that K07 passes for the outputs it hands in (K07 LLD 4).
 
 | Flag | Switched on by |
 |---|---|
