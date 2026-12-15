@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.2.0 (access modes, ADR-0022).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.3.0 (default rules for typed actions on own targets).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person or service from the access token's sub (never the agent).
@@ -57,8 +57,8 @@ namespace Mycelvion {
   entity Target = {             // target of an action or read (mailbox, calendar, directory, system)
     area: Area,
     data_class: String,
-    kind: String,               // e.g. mailbox, calendar, calendar.free-busy, directory
-    owner?: Person,             // for a person's own mailbox or calendar
+    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, or a system kind
+    owner?: Person,             // for a person's own mailbox, calendar or files
   };
   entity RegistryEntry = {      // K04 registry entry (agent, tool, skill, knowledge space, model, app)
     area: Area,
@@ -106,8 +106,11 @@ namespace Mycelvion {
     resource: [Document, KnowledgeSpace, Target],
     context: RequestContext,
   };
-  action "change";
-  action "delete";
+  action "change", "delete" appliesTo {
+    principal: [Person],
+    resource: [Target],
+    context: RequestContext,
+  };
   action "disclose" appliesTo {
     principal: [Person],
     resource: [Document, KnowledgeSpace, Target],
@@ -115,7 +118,7 @@ namespace Mycelvion {
   };
   action "write" appliesTo {
     principal: [Person, Service],
-    resource: [KnowledgeSpace],
+    resource: [KnowledgeSpace, Target],
     context: RequestContext,
   };
   // Personal store (K12)

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (task plans, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (default rules for typed actions on own targets, scope pattern catalogue) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -80,10 +80,21 @@ Steps 1–5 are code, not policy: they cannot be switched off by a policy set. S
 
 A delegation scope (K02) has the form `<mode>:<resource>` with the modes `read`, `write`, `change`, `delete` and `disclose` (ADR-0022). It covers a request if:
 
-- the request's mode matches exactly; modes are Cedar parent actions, and every action type of `k11.action-types.v1` declares one (`mail.send` and `file.create` under `write`, `event.update` under `change`, `file.delete` under `delete`); `read` never covers `disclose`, and `write` never covers `change` or `delete`, and
-- the resource pattern matches: `knowledge` covers every `Document` and `KnowledgeSpace` in the area, `space/<id>` one knowledge space, `model` every `Model`, `target/<kind>` targets of that kind, `mailbox/self` the principal's own mailbox, `personal/self` the principal's own personal store.
+- the request's mode matches exactly; modes are Cedar parent actions, and every action type of `k11.action-types.v1` declares one (stage 1: all typed actions are under `write`; change and delete types come with the stage 2 catalogue); `read` never covers `disclose`, and `write` never covers `change` or `delete`, and
+- the resource pattern matches one of the closed list below.
 
-Patterns are a closed list defined in this LLD; new patterns need a schema change. Free wildcards (`*:*`) are refused when a delegation is created (K02 validates against this list via `GET /v1/catalogues`).
+| Pattern | Covers |
+|---|---|
+| `knowledge` | every `Document` and `KnowledgeSpace` in the area |
+| `space/<id>` | one knowledge space |
+| `model` | every `Model` |
+| `personal/self` | the principal's own personal store |
+| `target/<kind>` | every target of that kind in the area, also other people's |
+| `mailbox/self`, `calendar/self`, `files/self` | the principal's own mailbox, calendar or files (`Target` of that kind with `owner` = principal) |
+| `calendar/free-busy`, `directory`, `places` | the organisation-wide reads of free/busy times, the address book and rooms (`Target` kinds `calendar.free-busy`, `directory`, `places`) |
+| `ticket/self` | ticket systems of the area (`Target` kind `ticket`); K11 always sets the principal as requester |
+
+Patterns are a closed list, published in the `scope_patterns` section of [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml); a new pattern is a minor change of that catalogue. Free wildcards (`*:*`) are refused when a delegation is created (K02 validates against this list via `GET /v1/catalogues`).
 
 ### 3.3 Autonomy
 
@@ -99,10 +110,10 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 |---|---|
 | Principals | `Person` (member of `Group`s), `Service` |
 | Context entities | `Agent`, `Purpose`, `Area` |
-| Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `Target` (with `kind` and optional `owner`, e.g. `calendar.free-busy`, `directory`), `Agent` (for `agent.request`), `PolicySet`, `AuditScope` |
+| Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `Target` (with `kind` and optional `owner`; kinds `mailbox`, `calendar`, `files`, `calendar.free-busy`, `directory`, `places`, `ticket` or a system kind), `Agent` (for `agent.request`), `PolicySet`, `AuditScope` |
 | Actions | the access modes `read`, `write`, `change`, `delete`, `disclose` (ADR-0022), `agent.request`, `personal.read`, `personal.write`, `model.use`, the typed action types of K11 as members of their mode and of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `policy.manage`, `policy.approve`, `audit.read` |
 
-**Organisation-wide rights** (ADR-0022) are rights of people that the customer's IDM and target systems give everyone, such as reading the address book or other people's free/busy times. They are `permit` rules of the default tier (`default.org.*`), which an area administrator can disable. An agent uses them only when the person's delegation names the scope (e.g. `read:calendar/free-busy`); the crossing reads with its own credential, narrowed to that purpose.
+**Organisation-wide rights** (ADR-0022) are rights of people that the customer's IDM and target systems give everyone, such as reading the address book or other people's free/busy times. They are `permit` rules of the default tier (`default.org.*`: address book, free/busy, rooms, opening a ticket as requester), which an area administrator can disable. **Own resources** work the same way: `default.own.write`, `default.own.change` and `default.own.delete` let a person create, change and delete in their own mailbox, calendar and files, and so an agent under a delegation for `calendar/self` and the like. An agent uses them only when the person's delegation names the scope (e.g. `read:calendar/free-busy`); the crossing reads with its own credential, narrowed to that purpose.
 
 **Agents are not principals.** Policies cannot grant anything to an agent; they can only forbid things when an agent is in the context (e.g. `context has agent && context.autonomy == "unattended"`).
 
@@ -119,7 +130,7 @@ New action types are added with K11's action catalogue (stage 2); each needs a s
 | Tier | Content | Who changes it | Can be weakened? |
 |---|---|---|---|
 | **Baseline** | Only `forbid` rules: areas (I-15), inactive principals and agents, agent without delegation (I-16), purpose and data class (I-04, I-19), personal store (I-13), approval only by people (I-06), no `execute` at `assist`, four-eyes for policy approval, no administration by agents | INIDIN, signed with the product release | No; Cedar's `forbid` wins over every `permit` |
-| **Default** | `permit` rules for source rights, own personal store, model use, space writers | INIDIN, shipped | A customer can disable single rules per area |
+| **Default** | `permit` rules for source rights, own personal store, model use, space writers, own mailbox, calendar and files (read, write, change, delete, disclose), organisation-wide reads and tickets (`default.org.*`) | INIDIN, shipped | A customer can disable single rules per area |
 | **Area** | Customer rules per area: roles (e.g. `payment.approve`, O-02), additional forbids | Area administrators, with a second person | Only by a new version |
 
 Files: [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar), [`default.cedar`](../../../contracts/k03-policies/default.cedar), and an example area set [`example-area-finance.cedar`](../../../contracts/k03-policies/example-area-finance.cedar) that shows how the role `payment.approve` from the Actarius rulebook moves to K03 (O-02). Every policy carries `@id` and `@reason`; the ID is what appears in decisions and evidence.
@@ -212,7 +223,7 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 
 | Level | Content |
 |---|---|
-| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 22 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
+| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 31 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two, own calendar and another person's, autonomy `assist`, tickets, rooms); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
 | Differential | Same cases against `cedar-go` and the Rust reference; any difference fails the build |
 | Unit | Order of steps, scope patterns (3.2), autonomy minimum, version switch |
 | Contract | OpenAPI and gRPC against the implementation |

@@ -176,7 +176,7 @@ On the customer's request, a witness outside our administration countersigns eve
 | Reader | What | Check |
 |---|---|---|
 | Components | Their own entries of a run (e.g. K11 for "unresolved") | mTLS, purpose |
-| Internal audit, security | All entries of their areas without personal parts | K03, role `audit.evidence` |
+| Internal audit, security | All entries of their areas without personal parts | K03, action `audit.read` on the area's `AuditScope` |
 | Employee representatives | Summaries and entries without personal parts | K03, role from K17 |
 | K17 | Personal parts for access requests and erasure | K03, request from K17 |
 | External verifiers | Checkpoints, tiles, audit packages | no rights needed for tiles without content; packages only with approval |

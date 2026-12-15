@@ -1,9 +1,9 @@
-# K03 catalogues (contract k03.catalogues.v1): purposes and data classes.
+# K03 catalogues (contract k03.catalogues.v1): purposes, data classes and delegation scope patterns.
 # K03 LLD, section 6. Defaults shipped with the product; an installation may add
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.1.0
+version: 0.2.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   - id: public
@@ -73,3 +73,33 @@ purposes:
     data_classes: [public, internal]
     agents_allowed: false
     legal_basis: gdpr-6-1-f
+scope_patterns:
+  # Resource part of a delegation scope <mode>:<resource> (K03 LLD 3.2). Closed list: K02
+  # refuses other patterns when a delegation is created. covers: what a request's resource
+  # must be for the pattern to match; owner self = the principal's own resource.
+  - pattern: knowledge
+    covers: { entity: [Document, KnowledgeSpace] }
+  - pattern: space/<id>
+    covers: { entity: [KnowledgeSpace], id: "<id>" }
+  - pattern: model
+    covers: { entity: [Model] }
+  - pattern: personal/self
+    covers: { entity: [PersonalStore], owner: self }
+  - pattern: target/<kind>
+    covers: { entity: [Target], kind: "<kind>" }
+    note: Every target of that kind in the area, also other people's; use the self patterns for own resources
+  - pattern: mailbox/self
+    covers: { entity: [Target], kind: mailbox, owner: self }
+  - pattern: calendar/self
+    covers: { entity: [Target], kind: calendar, owner: self }
+  - pattern: files/self
+    covers: { entity: [Target], kind: files, owner: self }
+  - pattern: calendar/free-busy
+    covers: { entity: [Target], kind: calendar.free-busy }
+  - pattern: directory
+    covers: { entity: [Target], kind: directory }
+  - pattern: places
+    covers: { entity: [Target], kind: places }
+  - pattern: ticket/self
+    covers: { entity: [Target], kind: ticket }
+    note: Tickets are always created with the principal as requester (K11)
