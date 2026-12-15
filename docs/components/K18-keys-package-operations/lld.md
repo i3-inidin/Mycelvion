@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 15 Dec 2026, draft 0.5 (readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
@@ -289,7 +289,7 @@ A signed archive with chart, all images, SBOMs, signatures, the cosign verificat
 
 ### 5.5 Readiness check
 
-The installer command `mycelvion-installer readiness` checks the prerequisites of the [installation guide](../../operations/installation.md) (R-01 to R-11, evidence chain, question path) and reports pass or fail per item with the reason. It runs read-only with the installer's own enrolment, writes its report as `k18.readiness` to K13 (when K13 runs) and never changes configuration. Items a program cannot see (ceremony, works council) are confirmed by a person in the report. The check is re-run after every IdP or Microsoft 365 change and before each update of a `fast` channel installation.
+The installer command `mycelvion-installer readiness` checks the prerequisites of the [installation guide](../../operations/installation.md) (R-01 to R-11, R-15 feature review, evidence chain, question path) and reports pass or fail per item with the reason. It runs read-only with the installer's own enrolment, writes its report as `k18.readiness` to K13 (when K13 runs) and never changes configuration. Items a program cannot see (ceremony, works council) are confirmed by a person in the report. The check is re-run after every IdP or Microsoft 365 change and before each update of a `fast` channel installation.
 
 ---
 

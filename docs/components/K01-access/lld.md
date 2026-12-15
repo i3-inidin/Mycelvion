@@ -47,6 +47,8 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 4. For each frontend call, the channel core exchanges the session's token for one with the needed audience (`k05`, `k09`, …), adds `Mycelvion-Purpose` (from the view: `answer-question`, `personal-memory`, `audit`, …) and a new `Mycelvion-Run`.
 5. Sign-out deletes the session and its tokens and tells K02, which drops the person's session token from its session store; interactive plans of that person can then no longer use On-Behalf-Of (K02 LLD 5.6).
 
+**Administration views** (role-dependent): areas and mappings, policies, registry and admissions, budgets, legal holds, and **Features** for members of `feature-admins` (operator feature switches, ADR-0028, K18 LLD part 2, 4.3): the activation warning as a full page, the phrase field without prefill or paste, the confirm button disabled until every field is filled.
+
 **Security headers:** CSP `default-src 'self'` without inline scripts, HSTS, `frame-ancestors 'none'` (the Teams tab is a separate origin allow-list), CSRF token on state-changing requests.
 
 ### 2.2 Teams
