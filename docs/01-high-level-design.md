@@ -2,11 +2,18 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.3 |
+| **Version** | 15 Dec 2026, draft 0.4 |
 | **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0017](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
 Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked with its source. **[Assumption]** marks additions that are not in the sources and must be confirmed in the low-level design.
+
+**Changes in 0.4** (after an external review of 0.3; consistency only, no new decisions):
+- The action path 3.3 names the limit check in K16 between authorisation and rulebook, as decided in O-02.
+- The dependency table 5.2 lists K14 for every crossing, K16 for K11, K11 for publishing in K12, and says that K19 verifies K11's signed decision instead of calling K11.
+- "If the person goes away, the agent stops" applies to interactive sessions; standing delegations have their own end.
+- One sentence on agent-to-agent calls in K06.
+- "Installation" and "area" are separate terms (see glossary).
 
 **Changes in 0.3** (after the analysis [A] of the reference projects):
 - The action token is created only after authorisation, rulebook and, where needed, approval (3.3).
@@ -17,7 +24,7 @@ Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked wit
 - K02, K11, K13, K14 and K19 adopt concrete patterns from Custos and Actarius, K09 and K12 from Mnemosarch.
 - Microsoft Graph is one of the stage 1 interfaces.
 - Code from Custos, Actarius and Mnemosarch may be adopted.
-- "Tenant" is now called "area" or "installation".
+- The former term "tenant" is replaced by two terms: an **installation** is one customer's platform; an **area** is a strictly separated partition within one installation.
 
 **Changes in 0.2:**
 - Decisions E-01 to E-13 are incorporated.
@@ -89,7 +96,7 @@ The identifiers K01 to K21 are the units for which a separate high-level and low
 | ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
 | K01 | **Access (F1)** | One door for everyone. For people: web app and Teams integration as a chatbot (stage 1), Slack from stage 2. For agents: MCP server, A2A and REST. The same rules apply to both. | 1 | [R1], [E] ADR-0012 |
-| K02 | **Identity (F2)** | *People:* users and groups come from an external IDM via OIDC, SAML and SCIM, independent of the product (e.g. Entra ID, Google Workspace, Keycloak); a separate sign-in with passkeys remains possible. *Directory:* people, services and agents are identities; areas are strictly separated. *Agent identity* (Custos pattern): three tiers of definition, deployment and runtime. Owner, responsible person, autonomy ceiling and maximum duration are **mandatory fields**. The runtime has its own short-lived key, bound to the access token and the action token. *Access token* (Keyportis pattern, token exchange per RFC 8693): issued by K02; it names the user as `sub`, the agent as `act`, exactly one registered audience, and a scope that can only shrink on exchange. Unknown audiences are rejected, agents get no refresh token, and the session is checked on every exchange. Lifetime for agents by default at most 2 minutes, for intermediaries such as the MCP server at most 5 minutes and never longer than the original token. An access token never replaces an action token. A delegation response without reference, timestamp or end is an error, never a permission. If the person goes away, the agent stops. *Delegation* as a separate, persistently stored record with scope (action and resource), reason, expiry, review date and revocation. Only people delegate; agent-to-agent delegation is forbidden, and received rights are not passed on. An agent **always acts in a user's context and only with delegated rights, never with its own**. Its effective rights are the intersection of three limits (I-16). Oversight by the responsible person is checked at every decision. Revocation takes effect from a cut-off time. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
+| K02 | **Identity (F2)** | *People:* users and groups come from an external IDM via OIDC, SAML and SCIM, independent of the product (e.g. Entra ID, Google Workspace, Keycloak); a separate sign-in with passkeys remains possible. *Directory:* people, services and agents are identities; areas are strictly separated. *Agent identity* (Custos pattern): three tiers of definition, deployment and runtime. Owner, responsible person, autonomy ceiling and maximum duration are **mandatory fields**. The runtime has its own short-lived key, bound to the access token and the action token. *Access token* (Keyportis pattern, token exchange per RFC 8693): issued by K02; it names the user as `sub`, the agent as `act`, exactly one registered audience, and a scope that can only shrink on exchange. Unknown audiences are rejected, agents get no refresh token, and the session is checked on every exchange. Lifetime for agents by default at most 2 minutes, for intermediaries such as the MCP server at most 5 minutes and never longer than the original token. An access token never replaces an action token. A delegation response without reference, timestamp or end is an error, never a permission. If the person goes away, an agent in an interactive session stops; a standing delegation (triggers, workflows) ends at its expiry, at its review date without confirmation, on revocation or when the person is deprovisioned. *Delegation* as a separate, persistently stored record with scope (action and resource), reason, expiry, review date and revocation. Only people delegate; agent-to-agent delegation is forbidden, and received rights are not passed on. An agent **always acts in a user's context and only with delegated rights, never with its own**. Its effective rights are the intersection of three limits (I-16). Oversight by the responsible person is checked at every decision. Revocation takes effect from a cut-off time. | 1 | [R1], [E] ADR-0004, ADR-0014, [A] |
 | K03 | **Access decision (F2)** | One place decides who may see what and trigger which action, by role, attribute, relationship and purpose. Deny beats allow. Decisions are made here and enforced at the crossings. It governs **authorisation**, not the content of an action (that belongs to the rulebook in K11). Fixed order of checks; every decision carries rule ID and policy version; change and proof in the same transaction (Custos pattern). | 1 | [R1], [E] ADR-0005, [A] |
 | K19 | **Token service** | Issues an action token only **after** authorisation (K03), rulebook (K11) and, where needed, human approval have agreed (see 3.3). It takes sender, agent and principal from the verified identity, never from the request. *Fields* per the Custos contract `capability.v1`: principal, agent, runtime key, purpose, action type, tool, target. For write actions, the **exact parameters** are bound via a hash. For read actions, a frame with a budget applies. *Lifecycle* per the Actarius grant: signed, sealed in the evidence chain before issue, valid for seconds to a few minutes (default 5 minutes). Single use is the default for writes; the states are reserved, consumed and invalid. After a restore, all open tokens are revoked. *Keys:* K19 holds **no private key**; it has every token signed by the key service in K18. The same applies to access tokens (K02), the execution receipt (K11) and checkpoints (K13). | 2 | [E] ADR-0004, ADR-0014, [A] |
 | K04 | **Registry and marketplace** | One catalogue for people and agents: agents, tools, skills, knowledge spaces, models and apps, each with owner, purpose, risk class and costs. Only registered and approved items run. First an internal catalogue, later a marketplace across customers. Learned procedures are kept here as versioned skills. Stage 1 has a minimal registry for models and agents. | 1 (minimal), 2 | [R1], [R2] |
@@ -99,7 +106,7 @@ The identifiers K01 to K21 are the units for which a separate high-level and low
 | ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
 | K05 | **Assistant (F3)** | Answers questions only from approved evidence, names source and status, and abstains when evidence is missing or contradictory. | 1 | [R1], [R2] |
-| K06 | **Agent runtime** | Every session runs isolated, delegated or autonomous. At most two of three at once: untrusted input, sensitive data, external effect. Autonomous sessions and those started by triggers also run on behalf of their user, with a delegation granted in advance and limited in time. | 2 | [R1], [E] ADR-0004 |
+| K06 | **Agent runtime** | Every session runs isolated, delegated or autonomous. At most two of three at once: untrusted input, sensitive data, external effect. Autonomous sessions and those started by triggers also run on behalf of their user, with a delegation granted in advance and limited in time. An agent calls another agent only as a tool, in its own session and under its own delegation from the same person (stage 3); rights are never passed on. | 2 | [R1], [E] ADR-0004 |
 | K07 | **Workflows and standard apps** | Triggers, steps and approvals by people. Standard apps are connected, not rebuilt. | 2 | [R1] |
 | K08 | **Agent builder** | Templates, tests and quality measurement. Publishing goes into the registry, never directly into operation. | 2 | [R1] |
 
@@ -162,12 +169,13 @@ Deletions propagate.
 
 1. **H1 declare:** The agent declares a typed action with parameters, target and purpose, on behalf of its user. It identifies itself with its runtime key.
 2. **Authorisation (K03):** Does the user have the right? Is there an active delegation from exactly this user to this agent that covers action and resource? Is the agent admitted for it in the registry? Is the responsible person active? Deny beats allow. If anything is missing, the action is denied.
-3. **H2 rulebook (K11):** Code of conduct and prohibitions. Result: allow, deny or refer, each with rule ID and catalogue version.
-4. **Referral:** A person who is not the principal confirms with a justification. The agent then declares again and goes through steps 2 and 3 once more.
-5. **H3 token (K19):** Only on "allow" is the action token issued and sealed in the evidence chain. For writes it is bound to the exact parameters and usable only once.
-6. **H4 execute (K11):** The gateway checks signature, parameter hash and content, then halt and clock. It consumes the token and checks the halt again. It then executes in the user context or with its own credentials and issues the execution receipt.
-7. **Guardian (K20):** Immediately in front of the target system, it checks token signature, execution receipt and prohibitions. It can only block.
-8. **H5 verify:** An observer reconciles the target system's logs with tokens and receipts.
+3. **Limits (K16):** The quantities of the action type (e.g. amount, number of sends) are checked against daily limits and budgets and reserved until execution or withdrawal (O-02). If a limit is exceeded, the action is denied.
+4. **H2 rulebook (K11):** Code of conduct and prohibitions. Result: allow, deny or refer, each with rule ID and catalogue version.
+5. **Referral:** A person who is not the principal confirms with a justification. The agent then declares again and goes through steps 2 to 4 once more; if anything changed, the approval does not apply.
+6. **H3 token (K19):** Only on "allow" is the action token issued and sealed in the evidence chain. For writes it is bound to the exact parameters and usable only once.
+7. **H4 execute (K11):** The gateway checks signature, parameter hash and content, then halt and clock. It consumes the token and checks the halt again. It then executes in the user context or with its own credentials and issues the execution receipt.
+8. **Guardian (K20):** Immediately in front of the target system, it checks token signature, execution receipt and prohibitions. It can only block.
+9. **H5 verify:** An observer reconciles the target system's logs with tokens and receipts.
 
 H5 also delivers the outcome signal for the learning loop ([R2]). Denials, blocks and deviations go to the reporting system (K21).
 
@@ -176,12 +184,15 @@ sequenceDiagram
   participant Ag as Agent
   participant G as K11 Action gateway
   participant Z as K03 Access decision
+  participant L as K16 Costs
   participant T as K19 Token service
   participant Gu as K20 Guardian
   participant Tgt as Target system
   Ag->>G: H1 declaration (type, parameters, target, purpose)
   G->>Z: User right, delegation, admission?
   Z-->>G: yes / no
+  G->>L: Limits and budget (reserve)
+  L-->>G: yes / no
   G->>G: H2 rulebook: allow / deny / refer
   G->>T: Request token (only on allow)
   T-->>G: Action token (signed, sealed)
@@ -290,20 +301,20 @@ At the personal level, an explicit instruction from the user applies immediately
 
 | Component | needs |
 |---|---|
-| K01 Access | K02, K03, K13 |
+| K01 Access | K02, K03, K13, K14 |
 | K02 Identity | external IDM, K18, K13 |
 | K03 Access decision | K02, K13 |
-| K19 Token service | K02 (access token), K03, K16, K11 (decision), K18 (signing), K13 |
+| K19 Token service | K02 (access token), K03, K14, K16, K18 (signing), K13; verifies the decision K11 signs, without calling K11 |
 | K04 Registry | K02, K03, K13 |
-| K05 Assistant | K01, K03, K09, K10, K13 |
+| K05 Assistant | K01, K03, K09, K10, K13, K14 |
 | K06 Agent runtime | K02, K03, K04, K09, K10, K11, K13, K14, K16, K19 |
 | K07 Workflows | K04, K06, K11, K13 |
 | K08 Agent builder | K04, K15 |
-| K09 Knowledge layer | K02, K03, K13, K18 |
-| K10 Model gateway | K03, K04, K13, K16 |
-| K11 Action gateway | K03, K04, K13, K14, K18, K19, K21 |
-| K20 Guardians | Verification keys of K19 and K11, prohibitions from the rulebook, K13, K21 |
-| K12 Learning loop | K09, K04, K11 (H5), K15, K03, K17 |
+| K09 Knowledge layer | K02, K03, K13, K14, K18 |
+| K10 Model gateway | K03, K04, K13, K14, K16 |
+| K11 Action gateway | K03, K04, K13, K14, K16, K18, K19, K21 |
+| K20 Guardians | Verification keys of K19 and K11, prohibitions from the rulebook, K13, K14, K21 |
+| K12 Learning loop | Stage 1 (L1, personal memory): K05, K09, K13, K18. Later: K04, K03, K11 (H5 signal; L5 publishing as actions), K15, K17 |
 | K13 Evidence chain | K18, eIDAS time-stamping service |
 | K14 Kill switch | K13 |
 | K21 Reporting system | K08 (revalidation), K11, K13, K14, K15, K20 |
