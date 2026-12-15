@@ -113,7 +113,7 @@ An order ends when the signer revokes it, at expiry, when the order key is revok
 
 ### 6.5 Inbound standing orders (ADR-0022)
 
-A standing order may carry an `inbound` rule instead of a schedule: requesters (people, groups, agents, registered external clients), scopes including the `disclose` scopes for the answer, own resources and a daily limit. Signing, checks and end are those of 6.1, 6.3 and 6.4.
+A standing order may carry an `inbound` rule instead of a schedule: requesters (people, groups, agents, registered partners (ADR-0027)), scopes including the `disclose` scopes for the answer, own resources and a daily limit. Signing, checks and end are those of 6.1, 6.3 and 6.4.
 
 1. K01 receives a request for the agent, records `t.request` (`received`) and asks K02 for a matching active inbound order of the agent's person.
 2. **Covered:** K06 starts a session with mandate `agent_request` (request, order). The agent files a plan within the order's scopes (reads, ask steps, one `disclose` step to the request), and K02 checks it as any plan. The requester's own rights play no part; no delegation passes from agent to agent (I-06).

@@ -23,6 +23,13 @@ properties:
       Instructing person (ADR-0025): mandatory when sub is a service account. The person on the
       account's user list who gave the task, or the owner or deputy who signed the standing order.
     $ref: "#/$defs/Pseudonym"
+  req:
+    description: >
+      External requester of a front agent session (ADR-0027): the x- pseudonym of the K02
+      ExternalParty. Set by K02 at token exchange from the K01 conversation, copied into every step
+      token of the session; allowed only when sub is a service account marked external.
+    type: string
+    pattern: "^x-[0-9a-z]{26}$"
   aud:
     description: Exactly one component; arrays are not allowed.
     type: string
@@ -118,6 +125,12 @@ allOf:
         sub: { pattern: "^sa-" }
     then:
       required: [act, ins, del, aut, stp]
+  - if:
+      description: A front agent session names its external requester.
+      required: [req]
+    then:
+      properties:
+        sub: { pattern: "^sa-" }
 $defs:
   Pseudonym:
     description: p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).

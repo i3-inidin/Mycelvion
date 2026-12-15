@@ -206,6 +206,19 @@ $defs:
           type: string
       state:
         $ref: "#/$defs/AdmissionState"
+  ExternalAgentEntry:
+    description: Outside agent on an area's allow-list (ADR-0027); K03 entity ExternalAgent
+    type: object
+    required: [name, card_url, domain, key]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      name: { type: string, maxLength: 128 }
+      card_url: { type: string, format: uri, description: "Its published agent card" }
+      domain: { type: string }
+      key: { type: object, description: "Public JWK that signs its answers (RFC 9421)" }
+      disclose_max: { type: string, enum: [public, internal, confidential], description: "Highest data class a disclose step to it may carry" }
+      state: { type: string, enum: [proposed, active, suspended, removed] }
+      approved_by: { type: array, maxItems: 2, items: { type: string } }
   DirectoryEntry:
     description: "One listed agent deployment in the agent directory (K04 LLD 3.3, ADR-0022)"
     type: object

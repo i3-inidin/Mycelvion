@@ -74,7 +74,7 @@
         "type": "object",
         "required": ["agent", "request"],
         "properties": {
-          "agent": { "type": "string", "maxLength": 128, "description": "Handle from the agent directory (K04 LLD 3.3)" },
+          "agent": { "type": "string", "maxLength": 128, "description": "Handle from the agent directory (K04 LLD 3.3), or ext:<entry> for an agent on the area's external allow-list (ADR-0027); K01 signs outbound requests with the installation's agent identity and returns the answer as untrusted input" },
           "request": { "type": "string", "maxLength": 8000 },
           "wait_seconds": { "type": "integer", "minimum": 0, "maximum": 30, "default": 10 }
         },

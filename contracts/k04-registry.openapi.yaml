@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K04 registry
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Entries, versions, admissions, the admission check and skills (K04 LLD). Admission only\
     \ restricts (I-16); the owner never admits their own entry (K03 baseline). Stage 1 accepts only the\
     \ kinds agent and model.\n"
@@ -34,6 +34,7 @@ tags:
 - name: Check
 - name: Skills
 - name: Directory
+- name: External agents
 paths:
   /v1/entries:
     get:
@@ -345,6 +346,49 @@ paths:
                   $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry"
         "503":
           $ref: "#/components/responses/Halted"
+  /v1/areas/{area}/external-agents:
+    parameters:
+    - name: area
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Area"
+    get:
+      tags:
+      - External agents
+      operationId: listExternalAgents
+      summary: "The area's allow-list of outside agents its agents may ask (ADR-0027)"
+      parameters:
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Allow-list entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry"
+    post:
+      tags:
+      - External agents
+      operationId: addExternalAgent
+      summary: "Add an outside agent; active after a second area administrator confirms (four eyes)"
+      parameters:
+      - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry"
+      responses:
+        "201":
+          description: Proposed
+          content:
+            application/json:
+              schema:
+                $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry"
   /v1/check:
     get:
       tags:

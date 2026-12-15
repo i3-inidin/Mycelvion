@@ -141,3 +141,9 @@ when { context has requester && resource is Mycelvion::Target && resource has re
 @reason("ADR-0027: contract changes, cancellations and payments go to a person")
 forbid (principal, action in [Mycelvion::Action::"change", Mycelvion::Action::"delete", Mycelvion::Action::"payment.create", Mycelvion::Action::"approve"], resource)
 when { context has requester && context.requester.level != "E2" };
+
+@id("baseline.external.front-only")
+@reason("ADR-0027: an external requester appears only in sessions of a front service account")
+forbid (principal, action, resource)
+when { context has requester &&
+       !(principal is Mycelvion::ServiceAccount && principal has external && principal.external) };

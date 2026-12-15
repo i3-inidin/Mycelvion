@@ -75,7 +75,8 @@ $defs:
       target:
         description: >
           Source, model route or target system with resource, e.g. graph:mailbox/self; for ask
-          k05:conversation/new or k05:conversation/<id>; for disclose k01:request/<id>
+          k05:conversation/new or k05:conversation/<id>; for disclose k01:request/<id>; for an
+          agent request k01:agent/<handle> or, to an allow-listed outside agent, k01:external/<entry>
         type: string
         maxLength: 256
       scopes:
@@ -148,15 +149,15 @@ $defs:
     required: [requesters, max_per_day]
     properties:
       requesters:
-        description: People, groups, agents or registered external clients whose requests the order covers
+        description: People, groups, agents or registered partners (ADR-0027) whose requests the order covers
         type: array
         minItems: 1
         items:
           type: object
           required: [kind, ref]
           properties:
-            kind: { type: string, enum: [person, group, agent, client] }
-            ref: { type: string, maxLength: 256, description: "Pseudonym, group id, agent pseudonym or K01 client id" }
+            kind: { type: string, enum: [person, group, agent, partner] }
+            ref: { type: string, maxLength: 256, description: "Pseudonym, group id, agent pseudonym or K02 registered partner id" }
           additionalProperties: false
       max_per_day: { type: integer, minimum: 1, maximum: 500 }
     additionalProperties: false

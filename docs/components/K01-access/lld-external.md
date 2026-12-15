@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester), [ADR-0022](../../decisions/ADR-0022.md) (inbound requests) |
 | **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |
@@ -39,7 +39,7 @@ The external entry runs as its own deployment (`k01-front`) on its own host name
 
 **One-time code (S2).** 6 to 8 digits, valid 10 minutes, single use, bound to the conversation and reference. The response to "send a code" is the same whether the reference exists or not. After 5 wrong codes the reference path is locked for 1 hour for that conversation, domain and reference (`k01.external` `locked`). Caller ID or a domain signature never raises the level.
 
-K01 creates an `ExternalParty` (pseudonym `x-…`, channel, level, reference, domain, partner) in K02 for the conversation only; it expires with the conversation (default 24 h idle). K03 sees it as `context.requester`.
+K01 creates an `ExternalParty` (pseudonym `x-…`, channel, level, reference, domain, partner) in K02 for the conversation only; it expires with the conversation (default 24 h idle). When the front agent's session exchanges tokens, K02 writes the pseudonym into the claim `req` of the access token and of every step token; K03 loads the party's facts from K02 and puts them into `context.requester` (K03 LLD 2). A level change (E0 to E1) is a new fact version; K03 facts are invalidated like any K02 change (≤ 10 s), so the next decision sees the new level and reference.
 
 ## 4. From a message to an answer
 
@@ -52,11 +52,11 @@ K01 creates an `ExternalParty` (pseudonym `x-…`, channel, level, reference, do
 
 ## 5. Outbound to external agents
 
-An internal agent asks an external agent (UC-EXT-07) only with an `agent_request` step whose target is on the area's **external agent allow-list** (K04 LLD 3.3), through a `disclose` step for what leaves. K01 signs the request with the installation's agent identity (certificate from K22, RFC 9421 signature), sends it, and returns the answer to the asking session as **untrusted input**. K20 checks what leaves like any outbound content.
+An internal agent asks an external agent (UC-EXT-07) only with an `agent_request` step whose target `k01:external/<entry>` is on the area's **external agent allow-list** (K04 LLD 3.3, `/v1/areas/{area}/external-agents`; K03 entity `ExternalAgent`, `default.agent.request-external`), sent through MCP `request` with `agent: ext:<entry>` and recorded as `k01.outbound`, through a `disclose` step for what leaves. K01 signs the request with the installation's agent identity (certificate from K22, RFC 9421 signature), sends it, and returns the answer to the asking session as **untrusted input**. K20 checks what leaves like any outbound content.
 
 ## 6. Abuse protection (G-40)
 
-Per channel and front agent: request rate per IP prefix, per verified domain and per partner; cost cap per conversation and per day (K16); message size limits; code request and failure limits (3); prompt injection treated as content (rule of two, no tools beyond the inbound order). K21 signals: spikes per domain, repeated lockouts, cost cap reached. K14 can stop one front agent or the whole front area.
+Per channel and front agent: request rate per IP prefix, per verified domain and per partner; concurrent conversations per front agent (default 200) and per IP prefix (default 5); duplicate detection per sender (same contact or domain and the same message hash within 24 h is attached to the existing ticket, not a new one); cost cap per conversation and per day (K16); message size limits; code request and failure limits (3); prompt injection treated as content (rule of two, no tools beyond the inbound order). K21 signals: spikes per domain, repeated lockouts, cost cap reached. K14 can stop one front agent or the whole front area.
 
 ## 7. Data protection
 
