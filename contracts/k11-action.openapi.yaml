@@ -44,14 +44,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/Declaration"
+              $ref: "k11-action.schemas.yaml#/$defs/Declaration"
       responses:
         "200":
           description: Decision; on allow with the action token
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DeclarationResult"
+                $ref: "k11-action.schemas.yaml#/$defs/DeclarationResult"
         "400":
           $ref: "#/components/responses/Invalid"
         "503":
@@ -71,7 +71,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/DeclarationResult"
+                $ref: "k11-action.schemas.yaml#/$defs/DeclarationResult"
         "404":
           $ref: "#/components/responses/Invalid"
     delete:
@@ -102,7 +102,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Referral"
+                  $ref: "k11-action.schemas.yaml#/$defs/Referral"
   "/v1/approvals/{referral}":
     post:
       tags:
@@ -142,7 +142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Referral"
+                $ref: "k11-action.schemas.yaml#/$defs/Referral"
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
@@ -182,7 +182,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Execution"
+                $ref: "k11-action.schemas.yaml#/$defs/Execution"
         "409":
           $ref: "#/components/responses/Conflict"
         "503":
@@ -206,7 +206,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Execution"
+                $ref: "k11-action.schemas.yaml#/$defs/Execution"
   /v1/rulebook/documents:
     get:
       tags:
@@ -223,7 +223,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/RuleDocument"
+                  $ref: "k11-action.schemas.yaml#/$defs/RuleDocument"
     post:
       tags:
       - Rulebook
@@ -238,7 +238,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RuleDocument"
+              $ref: "k11-action.schemas.yaml#/$defs/RuleDocument"
       responses:
         "201":
           description: Proposed
@@ -309,7 +309,7 @@ paths:
               - declaration
               properties:
                 declaration:
-                  $ref: "#/components/schemas/Declaration"
+                  $ref: "k11-action.schemas.yaml#/$defs/Declaration"
                 rule_document_version:
                   type: integer
                   description: Evaluate against this version instead of the active one
@@ -396,162 +396,3 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
-  schemas:
-    Declaration:
-      type: object
-      required:
-      - action
-      - tool
-      - target
-      - parameters
-      properties:
-        action:
-          type: string
-          description: Action type from k11.action-types.v1
-        tool:
-          type: string
-        target:
-          type: string
-        parameters:
-          type: object
-          description: "Validated against the action type's schema"
-        task:
-          type: string
-        memory_entries:
-          description: K12 entries the agent wants to use for this call
-          type: array
-          items:
-            $ref: "common.yaml#/$defs/Id"
-    DeclarationResult:
-      type: object
-      required:
-      - id
-      - result
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        result:
-          type: string
-          enum:
-          - allow
-          - deny
-          - refer
-        referral:
-          $ref: "common.yaml#/$defs/Id"
-        token:
-          $ref: "common.yaml#/$defs/Signature"
-        token_expires:
-          $ref: "common.yaml#/$defs/Timestamp"
-        evidence:
-          $ref: "common.yaml#/$defs/EvidenceRef"
-    Referral:
-      type: object
-      required:
-      - id
-      - declaration
-      - state
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        declaration:
-          $ref: "common.yaml#/$defs/Id"
-        action:
-          type: string
-        parameters:
-          type: object
-        facts:
-          type: object
-          description: Detector facts shown to the approver
-        rules:
-          type: array
-          items:
-            type: string
-        state:
-          type: string
-          enum:
-          - pending
-          - confirmed
-          - rejected
-          - expired
-        approver:
-          type: string
-    Execution:
-      type: object
-      required:
-      - id
-      - declaration
-      - state
-      properties:
-        id:
-          $ref: "common.yaml#/$defs/Id"
-        declaration:
-          $ref: "common.yaml#/$defs/Id"
-        state:
-          type: string
-          enum:
-          - done
-          - not_executed
-          - unresolved
-          - failed
-        receipt:
-          $ref: "common.yaml#/$defs/SignatureSet"
-        target_ref:
-          type: string
-          description: "Id in the target (message id, ticket id)"
-        evidence:
-          $ref: "common.yaml#/$defs/EvidenceRef"
-    RuleDocument:
-      type: object
-      required:
-      - id
-      - tier
-      - reason_code
-      - owner
-      - action_types
-      - rego
-      properties:
-        id:
-          type: string
-          pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
-        version:
-          type: integer
-        tier:
-          type: string
-          enum:
-          - baseline
-          - default
-          - exception
-        reason_code:
-          type: string
-        owner:
-          type: string
-        source:
-          type: string
-        action_types:
-          type: array
-          items:
-            type: string
-        data_classes:
-          type: array
-          items:
-            type: string
-        relaxes:
-          type: string
-          description: "For exceptions, the default rule they relax"
-        rego:
-          type: string
-        tests:
-          type: array
-          items:
-            type: object
-        state:
-          type: string
-          enum:
-          - proposed
-          - approved
-          - shadow
-          - active
-          - superseded
-          - rejected
-        signature:
-          $ref: "common.yaml#/$defs/SignatureSet"

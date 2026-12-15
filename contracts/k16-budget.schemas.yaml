@@ -1,0 +1,122 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k16-budget.schemas"
+title: "Data types of k16.budget.v1"
+description: >
+  Schemas of k16-budget.openapi.yaml, moved here to keep the contract within the
+  size target (guideline 2.2). Part of k16.budget.v1; versioned with it.
+x-mycelvion-contract: k16.budget.v1
+$defs:
+  Reservation:
+    type: object
+    required:
+    - id
+    - state
+    - expires
+    properties:
+      id:
+        $ref: "common.yaml#/$defs/Id"
+      state:
+        type: string
+        enum:
+        - open
+        - committed
+        - released
+        - expired
+      amount_cents:
+        type: integer
+      expires:
+        $ref: "common.yaml#/$defs/Timestamp"
+  Budget:
+    type: object
+    required:
+    - scope
+    - subject
+    - amount_cents
+    - period
+    - kind
+    properties:
+      id:
+        $ref: "common.yaml#/$defs/Id"
+      scope:
+        type: string
+        enum:
+        - area
+        - group
+        - user
+        - agent
+      subject:
+        type: string
+        description: "Area id, group id, pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>"
+      amount_cents:
+        type: integer
+        minimum: 0
+      currency:
+        type: string
+        default: EUR
+      period:
+        type: string
+        enum:
+        - day
+        - week
+        - month
+      kind:
+        type: string
+        enum:
+        - hard
+        - soft
+      thresholds:
+        type: array
+        items:
+          type: integer
+          minimum: 1
+          maximum: 100
+      used_cents:
+        type: integer
+        readOnly: true
+      reserved_cents:
+        type: integer
+        readOnly: true
+  Limit:
+    type: object
+    required:
+    - area
+    - name
+    - unit
+    - maximum
+    - period
+    - key
+    properties:
+      id:
+        $ref: "common.yaml#/$defs/Id"
+      area:
+        $ref: "common.yaml#/$defs/Area"
+      name:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+      unit:
+        type: string
+        enum:
+        - count
+        - amount_cents
+      maximum:
+        type: integer
+        minimum: 0
+      period:
+        type: string
+        enum:
+        - hour
+        - day
+        - week
+        - month
+      key:
+        type: array
+        items:
+          type: string
+          enum:
+          - agent
+          - principal
+          - recipient
+          - recipient_domain
+          - target
+          - tool

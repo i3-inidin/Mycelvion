@@ -1,0 +1,134 @@
+# Path items /v1/delegations* of k02-identity.openapi.yaml (k02.identity.v1), moved here to keep the
+# contract within the size target (guideline 2.2). Versioned with k02-identity.openapi.yaml.
+# Licence: AGPL-3.0-only
+delegations:
+  get:
+    tags: [Delegations]
+    operationId: listDelegations
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - { name: delegator, in: query, required: false, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
+      - { name: agent, in: query, required: false, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
+      - { name: active, in: query, required: false, schema: { type: boolean, default: true } }
+    responses:
+      "200":
+        description: Delegations visible to the caller
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+  post:
+    tags: [Delegations]
+    operationId: createDelegation
+    summary: A person delegates for themselves to one agent; only that person confirms, no second person; tokens with an act claim are refused (I-06)
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.schemas.yaml#/$defs/DelegationNew" }
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+delegations-delegation:
+  parameters:
+    - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  get:
+    tags: [Delegations]
+    operationId: getDelegation
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Delegation
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+  delete:
+    tags: [Delegations]
+    operationId: revokeDelegation
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - name: reason
+        in: query
+        required: true
+        schema: { $ref: "k02-identity.schemas.yaml#/$defs/RevocationReason" }
+    responses:
+      "204": { description: Revoked; on the revocation list at once }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+delegations-delegation-confirmations:
+  parameters:
+    - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  post:
+    tags: [Delegations]
+    operationId: confirmDelegation
+    summary: Periodic review by the delegator
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [kind]
+            properties:
+              kind: { type: string, enum: [review] }
+    responses:
+      "200":
+        description: Confirmed; new review date
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/Delegation" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+delegations-delegation-task-grants:
+  parameters:
+    - { name: delegation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  post:
+    tags: [Delegations]
+    operationId: createTaskGrant
+    summary: Narrow a standing delegation to one task (at most 1 hour)
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [scopes, expires]
+            properties:
+              scopes:
+                type: array
+                minItems: 1
+                items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
+              expires: { $ref: "common.yaml#/$defs/Timestamp" }
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/TaskGrant" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

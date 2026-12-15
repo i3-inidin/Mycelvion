@@ -1,0 +1,195 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k06-runtime.schemas"
+title: "Data types of k06.runtime.v1"
+description: >
+  Schemas of k06-runtime.openapi.yaml, moved here to keep the contract within the
+  size target (guideline 2.2). Part of k06.runtime.v1; versioned with it.
+x-mycelvion-contract: k06.runtime.v1
+$defs:
+  SessionState:
+    type: string
+    enum:
+    - starting
+    - running
+    - waiting
+    - blocked
+    - ended
+  Flags:
+    type: object
+    description: Rule of two flags (I-07); only ever switch on within a session
+    required:
+    - untrusted_input
+    - sensitive_data
+    - external_effect
+    properties:
+      untrusted_input:
+        type: boolean
+      sensitive_data:
+        type: boolean
+      external_effect:
+        type: boolean
+  Session:
+    type: object
+    required:
+    - id
+    - run
+    - agent
+    - mode
+    - state
+    - flags
+    - started
+    properties:
+      id:
+        $ref: "common.yaml#/$defs/Id"
+      run:
+        $ref: "common.yaml#/$defs/Id"
+      agent:
+        type: string
+      version:
+        type: string
+      mode:
+        type: string
+        enum:
+        - interactive
+        - trigger
+        - workflow
+        - test
+      state:
+        $ref: "#/$defs/SessionState"
+      flags:
+        $ref: "#/$defs/Flags"
+      steps:
+        type: integer
+      question:
+        type: string
+        description: "Open question to the person, in state waiting"
+      pending_actions:
+        type: array
+        items:
+          $ref: "common.yaml#/$defs/Id"
+      answer:
+        type: string
+      started:
+        $ref: "common.yaml#/$defs/Timestamp"
+      ended:
+        $ref: "common.yaml#/$defs/Timestamp"
+      end_reason:
+        type: string
+        enum:
+        - done
+        - failed
+        - stopped
+        - killed
+        - limit
+        - timeout
+        - revoked
+  Step:
+    type: object
+    required:
+    - session
+    - number
+    - kind
+    - result
+    properties:
+      session:
+        $ref: "common.yaml#/$defs/Id"
+      number:
+        type: integer
+      kind:
+        type: string
+        enum:
+        - model
+        - knowledge
+        - memory
+        - action
+        - extraction
+        - message
+      target:
+        type: string
+      result:
+        type: string
+        enum:
+        - ok
+        - refused
+        - failed
+        - waiting
+      reason:
+        type: string
+      flags:
+        $ref: "#/$defs/Flags"
+  Trigger:
+    type: object
+    required:
+    - agent
+    - kind
+    - spec
+    - purpose
+    - delegation
+    - input_template
+    properties:
+      id:
+        $ref: "common.yaml#/$defs/Id"
+      agent:
+        type: string
+      kind:
+        type: string
+        enum:
+        - schedule
+        - event
+        - manual
+      spec:
+        type: object
+        description: "schedule: {cron, time_zone, dst_gap, dst_overlap, catch_up, max_lateness}\
+          ; event: {type, filter}. Schedule semantics in K06 LLD 5.1; time_zone is required for\
+          \ schedules."
+        properties:
+          cron:
+            type: string
+            description: Five fields; weekday 0 is Sunday
+          time_zone:
+            type: string
+            description: IANA time zone
+          dst_gap:
+            type: string
+            enum:
+            - next_valid
+            - skip
+            default: next_valid
+          dst_overlap:
+            type: string
+            enum:
+            - first
+            - both
+            default: first
+          catch_up:
+            type: string
+            enum:
+            - skip
+            - latest_one
+            default: skip
+          max_lateness:
+            type: string
+            description: ISO 8601 duration; later runs are recorded as missed
+            default: PT1H
+          type:
+            type: string
+          filter:
+            type: object
+      purpose:
+        type: string
+      delegation:
+        $ref: "common.yaml#/$defs/Id"
+      input_template:
+        type: string
+        maxLength: 20000
+      expires:
+        $ref: "common.yaml#/$defs/Timestamp"
+      state:
+        type: string
+        enum:
+        - active
+        - paused
+        - expired
+      last_fired:
+        $ref: "common.yaml#/$defs/Timestamp"

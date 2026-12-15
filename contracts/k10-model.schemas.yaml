@@ -1,0 +1,305 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k10-model.schemas"
+title: "Data types of k10.model.v1"
+description: >
+  Schemas of k10-model.openapi.yaml, moved here to keep the contract within the
+  size target (guideline 2.2). Part of k10.model.v1; versioned with it.
+x-mycelvion-contract: k10.model.v1
+$defs:
+  Task:
+    type: string
+    enum:
+    - answer
+    - summarise
+    - extract
+    - classify
+    - code
+    - reasoning
+    - image
+    - research
+  Message:
+    type: object
+    required:
+    - role
+    - content
+    properties:
+      role:
+        type: string
+        enum:
+        - system
+        - user
+        - assistant
+        - tool
+      content:
+        oneOf:
+        - type: string
+        - type: array
+          items:
+            type: object
+            required:
+            - type
+            properties:
+              type:
+                type: string
+                enum:
+                - text
+                - image
+              text:
+                type: string
+              image_ref:
+                type: string
+                description: Reference to an image passed through K09
+      tool_call_id:
+        type: string
+  GenerationRequest:
+    type: object
+    required:
+    - task
+    - data_class
+    - messages
+    properties:
+      task:
+        $ref: "#/$defs/Task"
+      data_class:
+        type: string
+        description: Highest data class of all inputs
+      routing:
+        type: string
+        description: "best, cheapest or fixed:<model>; default per area and task"
+        pattern: "^(best|cheapest|fixed:[A-Za-z0-9._:/-]+)$"
+      messages:
+        type: array
+        minItems: 1
+        items:
+          $ref: "#/$defs/Message"
+      context:
+        description: "Evidence passages, always treated as untrusted data, never as instructions"
+        type: array
+        items:
+          type: object
+          required:
+          - text
+          properties:
+            text:
+              type: string
+            evidence:
+              $ref: "common.yaml#/$defs/EvidenceRef"
+            passage:
+              $ref: "common.yaml#/$defs/Id"
+      tools:
+        description: Tool definitions; calls are returned as proposals and never executed by K10
+        type: array
+        items:
+          type: object
+          required:
+          - name
+          - parameters
+          properties:
+            name:
+              type: string
+            description:
+              type: string
+            parameters:
+              type: object
+      max_output_tokens:
+        type: integer
+        minimum: 1
+        maximum: 64000
+      temperature:
+        type: number
+        minimum: 0
+        maximum: 2
+      stream:
+        type: boolean
+        default: false
+      response_format:
+        type: object
+        properties:
+          type:
+            type: string
+            enum:
+            - text
+            - json_schema
+          schema:
+            type: object
+  GenerationResult:
+    type: object
+    required:
+    - model
+    - output
+    - usage
+    - evidence
+    properties:
+      model:
+        type: string
+      provider:
+        type: string
+      output:
+        type: array
+        items:
+          $ref: "#/$defs/Message"
+      tool_calls:
+        type: array
+        items:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+            arguments:
+              type: object
+      finish_reason:
+        type: string
+        enum:
+        - stop
+        - length
+        - tool_calls
+        - content_filter
+      masked:
+        type: boolean
+      fallbacks:
+        type: integer
+      usage:
+        type: object
+        properties:
+          input_tokens:
+            type: integer
+          output_tokens:
+            type: integer
+          cost_cents:
+            type: number
+      evidence:
+        $ref: "common.yaml#/$defs/EvidenceRef"
+  ModelSummary:
+    type: object
+    required:
+    - id
+    - capabilities
+    properties:
+      id:
+        type: string
+      capabilities:
+        type: array
+        items:
+          type: string
+      context_window:
+        type: integer
+      location:
+        type: string
+      quality:
+        type: object
+        additionalProperties:
+          type: number
+  Provider:
+    type: object
+    required:
+    - id
+    - family
+    - endpoint
+    - location
+    properties:
+      id:
+        type: string
+      family:
+        type: string
+        enum:
+        - openai-compatible
+        - anthropic
+        - gemini
+        - bedrock
+      endpoint:
+        type: string
+        format: uri
+      location:
+        type: string
+        enum:
+        - eu
+        - eea
+        - adequate
+        - other
+        - local
+      no_training:
+        type: boolean
+      retention_days:
+        type: integer
+      credential_ref:
+        type: string
+      egress_hosts:
+        type: array
+        items:
+          type: string
+  Model:
+    type: object
+    required:
+    - id
+    - provider
+    - capabilities
+    - context_window
+    - prices
+    properties:
+      id:
+        type: string
+      provider:
+        type: string
+      version:
+        type: string
+      capabilities:
+        type: array
+        items:
+          type: string
+      context_window:
+        type: integer
+      prices:
+        type: object
+        properties:
+          input_per_mtok_cents:
+            type: number
+          output_per_mtok_cents:
+            type: number
+          per_image_cents:
+            type: number
+      data_classes_proposed:
+        type: array
+        items:
+          type: string
+      state:
+        type: string
+        enum:
+        - measuring
+        - available
+        - withdrawn
+      quality:
+        type: object
+        additionalProperties:
+          type: number
+  RoutingRule:
+    type: object
+    required:
+    - area
+    - task
+    properties:
+      area:
+        $ref: "common.yaml#/$defs/Area"
+      group:
+        type: string
+      user:
+        type: string
+      task:
+        $ref: "#/$defs/Task"
+      mode:
+        type: string
+        pattern: "^(best|cheapest|fixed:[A-Za-z0-9._:/-]+)$"
+      allow:
+        type: array
+        items:
+          type: string
+      deny:
+        type: array
+        items:
+          type: string
+      quality_floor:
+        type: number
+        minimum: 0
+        maximum: 1

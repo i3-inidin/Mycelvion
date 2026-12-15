@@ -1,0 +1,202 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k04-registry.schemas"
+title: "Data types of k04.registry.v1"
+description: >
+  Schemas of k04-registry.openapi.yaml, moved here to keep the contract within the
+  size target (guideline 2.2). Part of k04.registry.v1; versioned with it.
+x-mycelvion-contract: k04.registry.v1
+$defs:
+  Kind:
+    type: string
+    enum:
+    - agent
+    - tool
+    - skill
+    - knowledge_space
+    - model
+    - app
+    - workflow
+  AdmissionState:
+    type: string
+    enum:
+    - proposed
+    - admitted
+    - suspended
+    - revalidation
+    - expired
+    - revoked
+    - rejected
+  Entry:
+    type: object
+    required:
+    - kind
+    - name
+    - area
+    - owner
+    - responsible
+    - purpose
+    - risk_class
+    properties:
+      id:
+        $ref: "common.yaml#/$defs/Id"
+      kind:
+        $ref: "#/$defs/Kind"
+      name:
+        type: string
+        maxLength: 100
+      area:
+        type: string
+        description: "Area, or installation for models"
+      owner:
+        type: string
+        description: Person pseudonym (K02)
+      responsible:
+        type: string
+        description: Person pseudonym (K02)
+      purpose:
+        type: string
+        description: K03 purpose catalogue id
+      risk_class:
+        type: string
+        enum:
+        - minimal
+        - limited
+        - high
+      cost_ref:
+        type: string
+        description: K16 cost centre or budget
+      state:
+        type: string
+        enum:
+        - active
+        - retired
+  Version:
+    type: object
+    required:
+    - version
+    - manifest
+    properties:
+      version:
+        type: string
+        pattern: ^\d+\.\d+\.\d+$
+      manifest:
+        type: object
+        description: "Per kind, see K04 LLD 2.1"
+      manifest_hash:
+        $ref: "common.yaml#/$defs/Hash"
+      change_note:
+        type: string
+        maxLength: 2000
+      origin:
+        type: string
+        enum:
+        - human
+        - generated
+        - marketplace
+      created:
+        $ref: "common.yaml#/$defs/Timestamp"
+  Limits:
+    type: object
+    properties:
+      action_types:
+        type: array
+        items:
+          type: string
+      tools:
+        type: array
+        items:
+          type: string
+      models:
+        type: array
+        items:
+          type: string
+      data_classes:
+        type: array
+        items:
+          type: string
+      autonomy_ceiling:
+        type: string
+        enum:
+        - assist
+        - supervised
+        - unattended
+      max_runtime:
+        type: string
+        format: duration
+      rule_of_two:
+        type: array
+        description: The properties an agent session may combine (I-07); at most two
+        maxItems: 2
+        uniqueItems: true
+        items:
+          type: string
+          enum:
+          - untrusted_input
+          - sensitive_data
+          - external_effect
+  Admission:
+    type: object
+    required:
+    - id
+    - entry
+    - version
+    - area
+    - state
+    properties:
+      id:
+        $ref: "common.yaml#/$defs/Id"
+      entry:
+        $ref: "common.yaml#/$defs/Id"
+      version:
+        type: string
+      area:
+        type: string
+      state:
+        $ref: "#/$defs/AdmissionState"
+      limits:
+        $ref: "#/$defs/Limits"
+      valid_until:
+        type: string
+        format: date
+      reviewer:
+        type: string
+      decided:
+        $ref: "common.yaml#/$defs/Timestamp"
+      reason:
+        type: string
+      evidence:
+        $ref: "common.yaml#/$defs/EvidenceRef"
+  Skill:
+    type: object
+    required:
+    - name
+    - version
+    - body
+    - hash
+    - scope
+    properties:
+      name:
+        type: string
+      version:
+        type: string
+      body:
+        type: string
+        description: SKILL.md text
+      hash:
+        $ref: "common.yaml#/$defs/Hash"
+      scope:
+        type: string
+        enum:
+        - personal
+        - team
+        - area
+      expires:
+        type: string
+        format: date
+      sources:
+        type: array
+        items:
+          type: string
+      state:
+        $ref: "#/$defs/AdmissionState"
