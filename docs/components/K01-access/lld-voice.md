@@ -126,7 +126,7 @@ Starts when the session signals `verification_needed`, or when the caller asks f
 3. "Please key in the code." While a code is expected, keypad tones go to `k01-front` only; audio is not transcribed. With `code_by_speech`, the audio of that turn is transcribed and the digits go straight from the K10 result to the confirmation, never into the session or the turn texts.
 4. On success the level is E1 (new fact version, part 2, 3) and the agent continues with the caller's original question. After 5 wrong codes the reference path is locked (part 2, 3) and the caller is offered a hand-over.
 
-Caller ID never raises the level, also when it equals the number on file.
+Where the operator offers `app` on the line (ADR-0031), step 2 may instead send a confirmation request to the operator's customer app; the caller hears the number to pick and the call continues at E1 when the app confirms it. Caller ID never raises the level, also when it equals the number on file.
 
 ### 6.4 Hand-over
 

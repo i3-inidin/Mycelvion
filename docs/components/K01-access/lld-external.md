@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 (code delivery 3, ADR-0030; hand-over as a K01 function and voice in part 3, ADR-0029; operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
+| **Version** | 15 Dec 2026, draft 0.6 (verification methods 3.1, deviations 9, ADR-0031; code delivery 3, ADR-0030; hand-over as a K01 function and voice in part 3, ADR-0029; operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
 | **Part 1, part 3** | [lld.md](lld.md), [lld-voice.md](lld-voice.md) (phone agent) |
 | **Decisions** | [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester), [ADR-0022](../../decisions/ADR-0022.md) (inbound requests) |
-| **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |
+| **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml), [`k01-verification.openapi.yaml`](../../../contracts/k01-verification.openapi.yaml), [`k01-app-confirm.openapi.yaml`](../../../contracts/k01-app-confirm.openapi.yaml) (implemented by the operator); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |
 
 ---
 
@@ -44,6 +44,20 @@ The external entry runs as its own deployment (`k01-front`) on its own host name
 
 K01 creates an `ExternalParty` (pseudonym `x-…`, channel, level, reference, domain, partner) in K02 for the conversation only; it expires with the conversation (default 24 h idle). When the front agent's session exchanges tokens, K02 writes the pseudonym into the claim `req` of the access token and of every step token; K03 loads the party's facts from K02 and puts them into `context.requester` (K03 LLD 2). A level change (E0 to E1) is a new fact version; K03 facts are invalidated like any K02 change (≤ 10 s), so the next decision sees the new level and reference.
 
+### 3.1 Verification methods (ADR-0031)
+
+Besides the code, the operator may offer further methods per front agent and channel (`k01.verification.v1`). Each ends in the same level E1 for the bound reference, each is a switchable feature, and `listMethods` returns only those that are on and configured. `ExternalParty.method` and `k01.external` record which one was used.
+
+| Method | Channel | How it works |
+|---|---|---|
+| `code` | web, voice | As above (ADR-0030) |
+| `magic-link` | web | `requestLink` with the reference and the widget's window nonce; a single-use link to `/ext/v1/links/{link}` on the front host goes to the contact on file through K20 like the code, valid 10 minutes. Opening the link changes nothing; `confirmLink` with the same window nonce raises that conversation only |
+| `passkey` | web | WebAuthn with the front host as relying party and discoverable credentials; the reference comes from the binding, never from the request. Enrolled with `enrolCredential` in a conversation already at E1 |
+| `app` | web, voice | K01 calls the operator's app backend (`k01.app-confirm.v1`) with three two-digit numbers and tells the requester one of them; E1 only when the app reports `confirmed` with that number within 2 minutes. Same answer whether or not the reference uses the app |
+| `agent-key` | agent | `agentKeyChallenge` gives a nonce (60 s) bound to conversation and reference; the agent returns a compact JWS over nonce, conversation and reference with a key bound to the reference. Bound by the customer at E1 in a web conversation (`enrolCredential`) or by domain: the CRM keeps the customer's domain and K01 fetches `https://<domain>/.well-known/mycelvion-agent-keys.json` through the egress proxy (cached 1 hour) |
+
+**Credential bindings.** One entry per credential: reference, type, public key, name, created, expires (at most 12 months), enrolled-by method, state; at most 5 active per reference. Per front area the operator chooses the store: `platform` (table in `k01-front`, encrypted with `k01.data`) or `crm` (a field the operator maintains; K09 `lookupCredentials`; `enrolCredential` then answers 403 and the operator enrols in its CRM). Bindings end at expiry, by `revokeCredential` at E1, by the operator, and in the platform store when K09 reports a changed `contact_hash` for the reference. A binding is not an account: no password, no profile, nothing beyond the conversation. Caller ID, a sender domain alone or a browser fingerprint never raise the level.
+
 ## 4. From a message to an answer
 
 1. K01 checks limits (per channel, domain, partner, reference; K16 cost caps) and records `k01.external`.
@@ -67,4 +81,14 @@ Conversations, transcripts and recordings are personal data of the external part
 
 ## 8. Tests
 
+Verification methods: a scanner opening a magic link changes nothing; a link confirmed from another window is refused; a passkey of a revoked or expired binding is refused; a passkey never binds a reference named in the request; an app confirmation with the wrong number is refused; an agent-key JWS for another conversation or an old nonce is refused; a changed contact on file revokes platform bindings; with each method's feature off it answers 503; every method gives the same answers for unknown references.
+
+
 E0 sees no order; E1 sees only the bound reference; the code never appears in the session, K10, K11 or the evidence; a code message with any text besides the template is blocked by K20; a handle cannot be redeemed twice; wrong code five times locks; same answer for unknown and known references; partner key of another partner refused; booking without confirmation expires; hand-over for a cancellation, also after an E1 read (no agent action, hook to K07); signals never reach the requester; outbound request to an agent not on the allow-list refused; answer from an external agent sets `untrusted_input`; each front feature switched off refuses its channel or step within 60 seconds.
+
+## 9. Deviations
+
+| Exception | Why | Metric | Review |
+|---|---|---|---|
+| `k01.passkey`: passkeys use classical signatures (ES256, EdDSA) | WebAuthn in browsers offers no post-quantum algorithm yet (guideline 7, ADR-0031) | `mycelvion.k01.passkey.assertions` by algorithm | When a major browser supports ML-DSA in WebAuthn; at the latest 15 Dec 2027 |
+| Agent keys may be Ed25519 or P-256 | External parties without ML-DSA (ADR-0018: preferred externally, classical fallback) | `mycelvion.k01.agent_key.proofs` by algorithm | Yearly |

@@ -18,6 +18,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Certificate authority (K22) | Zertifizierungsstelle | Issues the certificates with which components prove who they are; built from Catenarch (ADR-0021) |
 | Checkpoint | Kontrollpunkt | Signed state of the evidence log (size and root hash), witnessed by a time stamp |
 | Co-determination | Mitbestimmung | Participation rights of employee representatives, e.g. works councils |
+| Credential binding | Schlüsselbindung | One entry that binds a passkey or an agent's public key to a customer reference for E1 verification, kept in the platform or in the operator's CRM; not an account (ADR-0031) |
 | Crossing | Übergang | One of the three guarded routes to the outside world: knowledge (K09), models (K10), actions (K11) |
 | Department | Abteilung | An organisational unit; modelled as an IDM group, not as an area (ADR-0024) |
 | Deployment site | Betriebsort | A: customer's Azure tenant, B: customer's data centre, C: our EU cloud |

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.9 (handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 15 Dec 2026, draft 0.10 (credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -148,7 +148,9 @@ Absence results contain only date ranges and the state `absent`, never the type 
 
 For the E1 level of an external requester, K01 asks K09 for the contact on file of a customer reference (`POST /v1/contact-lookup` on the CRM or ERP source of the "public front" area). K09 returns only a delivery handle (masked address and a channel id), never the address itself to the agent; `k01-front` redeems the handle once (`POST /v1/contact-lookup/redeem`, its K22 certificate only, within 10 minutes) and gets the address for one code message through a K20 translator (ADR-0030). Lookups and redemptions are not indexed, not logged with the address, and limited per conversation and reference.
 
-The lookup is offered only while the switchable feature `front.contact-verification` is on in the area; otherwise K09 answers `k09.feature-off` (K18 LLD part 2, ADR-0028).
+The lookup also returns a keyed hash of the contact; K01 revokes platform credential bindings of the reference when it changes. Where the operator keeps credential bindings in the CRM (ADR-0031), `k01-front` reads them with `POST /v1/credential-lookup`: public keys, expiry and the customer's domain only, the same empty answer for unknown references, offered only while `front.verify-passkey` or `front.verify-agent-key` is on.
+
+The contact lookup is offered only while the switchable feature `front.contact-verification` is on in the area; otherwise K09 answers `k09.feature-off` (K18 LLD part 2, ADR-0028).
 
 ---
 
