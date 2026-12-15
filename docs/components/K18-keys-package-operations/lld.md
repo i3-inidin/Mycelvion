@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 (readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 15 Dec 2026, draft 0.6 (egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
@@ -324,7 +324,7 @@ The installer command `mycelvion-installer readiness` checks the prerequisites o
 
 - Default in every namespace: all traffic denied (NetworkPolicy). Only what is listed in `network.yaml` is allowed.
 - Ingress from outside only to K01 (and to the JWKS endpoint for target systems and guardians).
-- Egress to the outside only for: K09 (sources), K10 (model providers), K11 (targets, stage 2), K13 (time-stamping service), K02 (IDM), Flux (registry). Per target as a list of host names via an egress proxy.
+- Egress to the outside only for: K09 (sources), K10 (model providers), K11 (targets, stage 2), K13 (time-stamping service), K02 (IDM), K01 `k01-front` (external agents on an area's allow-list, K01 LLD part 2, 5; stage 3), K01 `k01-voice` (call control API of the telephony provider of each configured voice line, K01 LLD part 3, 2; stage 4), K20 (the operator's smarthost and SMS provider for one-time codes, ADR-0030; stage 3), Flux (registry). Per target as a list of host names via an egress proxy. The `k01-front` list is generated from the allow-list entries and the `k01-voice` list from the line's adapter; neither accepts a host from an agent or a requester.
 - Internally: only mTLS with K22 certificates (4.9).
 
 ### 6.4 Observability

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: retrieval"
-  version: 0.3.0
+  version: 0.4.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -229,7 +229,8 @@ paths:
       summary: Delivery handle for the contact on file of a customer reference (ADR-0027, K09 LLD 3.6); K01 only
       description: >
         Reads the CRM or ERP source of the "public front" area live. Returns a handle that K01
-        uses to send a one-time code, and a masked address; never the address itself. Not indexed;
+        redeems once to send a one-time code (redeemContact, ADR-0030), and a masked address;
+        never the address itself. Not indexed;
         the address is not written to the evidence.
       parameters:
         - $ref: "#/components/parameters/Purpose"
@@ -257,6 +258,42 @@ paths:
                   masked: { type: string, description: "e.g. j***@e***.com" }
         "404": { description: No contact on file; K01 answers the requester as if a code was sent }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /v1/contact-lookup/redeem:
+    post:
+      tags: [Sources]
+      operationId: redeemContact
+      summary: Address behind a contact handle, once, for sending one one-time code (ADR-0030); k01-front only
+      description: >
+        Accepted only from the k01-front K22 certificate, only while front.contact-verification is
+        on, once per handle and within its 10 minutes. K01 holds the address in memory for one code
+        message through a K20 translator and never logs, stores or shows it. Not evidenced with the
+        address; K09 records only that the handle was redeemed.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [handle]
+              properties:
+                handle: { type: string }
+              additionalProperties: false
+      responses:
+        "200":
+          description: Address for one message
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channel, address]
+                properties:
+                  channel: { type: string, enum: [email, sms] }
+                  address: { type: string, description: "E-mail address or E.164 number" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "410": { description: Handle unknown, expired or already redeemed }
   /v1/health:
     get:
       tags: [Operations]

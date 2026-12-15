@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.25.0
+version: 0.26.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:

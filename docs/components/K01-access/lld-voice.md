@@ -122,7 +122,7 @@ Withdrawal ("stop recording", key 9) stops storing at once; what was stored stay
 Starts when the session signals `verification_needed`, or when the caller asks for it. Needs `front.contact-verification`; without it the agent stays at E0 and offers a hand-over.
 
 1. "Please say or key in your customer number." A spoken number is read back for confirmation; keyed digits end with `#`.
-2. `k01-front` runs part 2, 3: contact lookup in K09 and the code by SMS or e-mail to the contact on file. The caller hears the same sentence whether or not the reference exists.
+2. `k01-front` runs part 2, 3: contact lookup in K09 and the code by SMS or e-mail to the contact on file, sent by `k01-front` through a K20 translator (ADR-0030). The caller hears the same sentence whether or not the reference exists.
 3. "Please key in the code." While a code is expected, keypad tones go to `k01-front` only; audio is not transcribed. With `code_by_speech`, the audio of that turn is transcribed and the digits go straight from the K10 result to the confirmation, never into the session or the turn texts.
 4. On success the level is E1 (new fact version, part 2, 3) and the agent continues with the caller's original question. After 5 wrong codes the reference path is locked (part 2, 3) and the caller is offered a hand-over.
 

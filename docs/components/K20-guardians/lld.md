@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 (outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 15 Dec 2026, draft 0.6 (code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -48,6 +48,18 @@ A guardian and its target must never read the same request differently (parser d
 - **Rejects ambiguous bodies:** JSON with duplicate keys, invalid UTF-8, numbers outside I-JSON (RFC 7493) or fields not in the action type's schema; multipart only for action types with attachments and only with the declared parts; MIME (SMTP) parsed into a strict structure with a nesting limit.
 - **Forwards what it checked:** the guardian rebuilds the request from its parsed form (canonical headers and body) and sends that upstream, never the original bytes. Parameters and `content_hash` are computed from the same parsed form, with the recipe in K11 LLD 2.2.
 
+### 2.2 Code messages from K01 (ADR-0030)
+
+One-time codes for the E1 level are sent by `k01-front`, not by an agent, so they carry no action token. The SMTP translator and one REST route per SMS provider accept such a message instead of steps 2 and 3 only when all of these hold:
+
+- the client certificate is the `k01-front` K22 certificate of the installation (mTLS);
+- the feature `front.contact-verification` is on in the "public front" area (K18 LLD part 2);
+- exactly one recipient, no attachments, no links, no HTML;
+- the body equals the front area's code template for one of its languages, with only the code (6 to 8 digits) and the expiry filled in; templates and the SMS route live in the guardian's own configuration (5), never in K01;
+- at most 5 code messages per recipient address in 24 hours, besides the limits of K01.
+
+Halt (step 1), strict parsing (2.1) and the remaining steps apply unchanged. Anything else is blocked with `template_mismatch` (`h.guardian` with `source: k01-code`). Where the SMS provider needs a credential, the guardian holds it through a K18 secret reference; K01 holds none.
+
 ## 3. Detection profile
 
 Published per version (API `GET /v1/profile` and in the documentation):
@@ -85,6 +97,8 @@ Every 15 minutes per guardian and protocol, the prober sends an action with vali
 All Actarius guardian tests; differential corpus with K11 detectors; parser corpus (request smuggling, `$batch`, duplicate JSON keys, double encoding, nested multipart, mixed MIME) where the guardian must block or forward exactly what it checked; shared hash corpus with the K11 adapters; bypass attempts (direct target access without guardian), replayed tokens, receipts for other targets, content changed after K11, halt and key outage (fail-closed), probe failure handling.
 
 ---
+
+Code messages: certificate of another component, a second recipient, a link or changed text, and the sixth message to one address in 24 hours are blocked.
 
 ## 7. Open points
 
