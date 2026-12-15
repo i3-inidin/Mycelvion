@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (assistant steps, 4.1) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
@@ -29,7 +29,7 @@ Without a mandate no right can be obtained, even under a valid delegation. When 
 |---|---|---|
 | `task_grant` | id, delegation, mandate_kind `user_request / standing_order / workflow_step`, mandate_ref, scheduled (for orders), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at | Unique on (mandate_kind, mandate_ref, scheduled): one grant per mandate |
 | `task_plan` | id, grant, purpose, summary, deadline ≤ grant expiry, plan_hash (RFC 8785 canonical JSON), signature (JWS, K18 `k02.task-plan`), state `signed / closed / failed / expired`, decisions (K03, K04, K16, K11 per step) | Immutable after signing, except `state` |
-| `plan_step` | plan, number, crossing `k09 / k10 / k11`, kind `read / model_call / write`, action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
+| `plan_step` | plan, number, crossing `k05 / k09 / k10 / k11`, kind `read / model_call / write / ask` (`ask` only with `k05`, 4.1), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
 | `step_token_issued` | plan, step, attempt, jti, expires | Unique on (plan, step, attempt): one token per attempt |
 | `standing_order` | id, signer, delegation, agent, content (canonical JSON), content_hash, signature_set, state `active / expired / revoked / ended`, ended_reason, last_fired | Content per contract `StandingOrderContent` |
 | `order_key` | id, holder, passkey_credential_id, passkey_public_key, k18_key_ref (ring `k02.order/<pseudonym>`), certificate (optional, K22), state, created, revoked_at | One active key per person |
@@ -54,7 +54,7 @@ The crossings keep their own replicated store of consumed `jti` values, kept unt
 3. Tool, model route or source admitted for this agent in K04.
 4. K16 reserves the estimated budget for the plan.
 5. Write steps: K11 rulebook dry run (`/v1/rulebook/evaluate`); the full check runs again at H2.
-6. Estimate within the cap of its kind (reads 30 s; model calls and writes 180 s; installations may set lower caps).
+6. Estimate within the cap of its kind (reads 30 s; model calls, writes and ask 180 s; installations may set lower caps).
 
 **Signing.** K02 computes the RFC 8785 canonical form, has K18 sign it with purpose `k02.task-plan` (ML-DSA-65), writes `t.plan` with `change: signed` and returns the plan. A signed plan never changes. A step outside it is refused; more work needs a new plan under the same grant.
 
@@ -63,6 +63,15 @@ The crossings keep their own replicated store of consumed `jti` values, kept unt
 **Consumption.** The crossing verifies the token (part 1, 4.3), consumes its `jti` atomically in its replicated store, checks that the request matches the step's action and target, does the work with its own credential, and writes `t.step` with result and actual duration. A second presentation of the same `jti` is refused (`step_mismatch` or `token_consumed`).
 
 **End.** The agent closes the plan when the task ends (`DELETE /v1/task-plans/{plan}`); K02 also closes it with its grant, at its deadline, or after a second failure. Closing revokes outstanding step tokens through the revocation list and publishes `k02.task-plan.closed`.
+
+### 4.1 Assistant steps
+
+An agent asks the assistant (K05) for a grounded answer through a step of its own: crossing `k05`, kind `ask`, action `k05.ask`, target `k05:conversation/new` or `k05:conversation/<id>` of a conversation the same run started, scope `read:knowledge` or narrower, cap 180 s. K05 holds no credential (I-22): it consumes the step token like a crossing and reaches K09 and K10 only through **derived step tokens**.
+
+- **Derivation.** For each of its calls to K09 or K10 under the step, K05 exchanges at `/v1/token` with `subject_token` = the step token it consumed, its own intermediary `actor_token` and `plan_step`. K02 accepts this only from K05 (by its K22 certificate), only for a step with crossing `k05` whose token K05 has consumed, and issues a token with audience `k09` or `k10`, K05 as outer `act` over the agent, scope ⊆ the step's scopes, the same `stp` plus `drv` (1 to 16), and a lifetime ending at the step's own cap.
+- **Limits.** At most 16 derived tokens per attempt (an answer usually needs 4 to 6: planner, retrieval, composer, verifier). The budget K16 reserved for the plan at filing includes the step and covers K05's model calls; K10 charges them to that reservation.
+- **Consumption.** K09 and K10 consume each derived token once, check that the outer actor is K05 and the step's crossing is `k05`, and evidence the call as usual (`f.retrieval.evidence`, `f.model`). Only K05 writes `t.step` for the step, with the answer's outcome. An abstention is `done`; `unavailable` is `failed` and can be retried once.
+- **Channels.** Agents call K05's API directly through the session proxy (`k05.assistant.v1`, `askNew` or `ask`). The MCP and REST tools of K01 serve people's own clients; K01 refuses tokens with an agent in the actor chain, because a step token's audience is always the crossing.
 
 ## 5. Failure and retry
 
@@ -121,10 +130,10 @@ An order ends when the signer revokes it, at expiry, when the order key is revok
 
 | Level | Content |
 |---|---|
-| Unit | Canonical plan hash, step caps per kind, retry rules, lead time and lateness window, own-resource check |
+| Unit | Canonical plan hash, step caps per kind, derived token count per assistant step, retry rules, lead time and lateness window, own-resource check |
 | Contract | `k02-identity.plans.yaml` against the implementation; `stp` claim schema |
 | Integration | 8:00 example end to end with K06, K09, K10, K11 and K13; interactive plan with session-bound OBO; RBAC for Applications scope in the Entra test tenant |
-| Negative | Plan with a step outside the grant; changed plan after signing; second token for one attempt; retry without failure entry; retry of an unresolved write; third attempt; order for another person's mailbox; order with one signature only; fire after key revocation; fire for a deprovisioned signer |
+| Negative | Plan with a step outside the grant; changed plan after signing; second token for one attempt; retry without failure entry; retry of an unresolved write; third attempt; order for another person's mailbox; derivation requested by a component other than K05, for a step that is not `k05`, before K05 consumed the step token, or a 17th time; agent token presented at K01 MCP; order with one signature only; fire after key revocation; fire for a deprovisioned signer |
 
 ## 11. Open points
 

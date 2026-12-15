@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (step tokens, session-bound On-Behalf-Of, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (step tokens, session-bound On-Behalf-Of, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -182,7 +182,7 @@ No counts of total hits, denied hits or hidden documents are returned (Mnemosarc
 
 ## 5. Agents and MCP
 
-Agents (K06) use the same API with a **step token** (audience `k09`, `act` = agent, `del` = delegation, `stp` = plan step). K09 consumes the token's `jti` once in its replicated store, checks that the request matches the step's target, and writes `t.step` with result and duration (ADR-0020). The scope must contain `read:knowledge` or a narrower `read:space/<id>`. K01 offers retrieval as an MCP tool (`search`, `cite`) that calls this API; K09 itself does not speak MCP towards agents.
+Agents (K06) use the same API with a **step token** (audience `k09`, `act` = agent, `del` = delegation, `stp` = plan step). K09 consumes the token's `jti` once in its replicated store, checks that the request matches the step's target, and writes `t.step` with result and duration (ADR-0020). The scope must contain `read:knowledge` or a narrower `read:space/<id>`. Under an assistant step K05 calls with **derived** step tokens (`stp.drv`, K05 as outer actor): K09 consumes each once, checks that the step's crossing is `k05`, and writes no `t.step` for them (K02 LLD part 2, 4.1). K01 offers retrieval as an MCP tool (`search`, `cite`) to people's own clients; K09 itself does not speak MCP towards agents.
 
 ---
 

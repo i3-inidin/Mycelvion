@@ -112,7 +112,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k15.events.v1` | K15 | K14, K17, K21 | AsyncAPI | draft, [file](../contracts/k15-events.asyncapi.yaml) |
 | `k17.privacy.v1` | K17 | K01 and all holders of personal data | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
 | `k17.events.v1` | K17 | all holders of personal data | AsyncAPI | draft, [file](../contracts/k17-events.asyncapi.yaml) |
-| `k05.assistant.v1` | K05 | K01 | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
+| `k05.assistant.v1` | K05 | K01, K06, K07 (agents, assistant steps) | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
 | `k05.events.v1` | K05 | K12, K15 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
 | `k01.api.v1` (public REST API) | K01 | external clients | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml) |
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | MCP clients, agents | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |

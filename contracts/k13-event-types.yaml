@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.15.0
+version: 0.16.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -280,7 +280,7 @@ types:
       decisions: { type: ref_list, note: "K03, K04, K16 and K11 decisions per step" }
   t.step:
     version: 1
-    writers: [k09, k10, k11, k20]
+    writers: [k05, k09, k10, k11, k20]
     fields:
       plan: { type: id }
       step: { type: number }

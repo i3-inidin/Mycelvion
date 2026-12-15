@@ -59,6 +59,9 @@ $defs:
         description: >
           Mandatory when the actor is an agent: the step of a signed task plan this token is for
           (form <plan id>/<step number>). The token is single use for that step and its target (ADR-0020).
+          Also set by K05 when it derives a step token for its own call to K09 or K10 under an
+          assistant step: subject_token is then the step token K05 consumed, actor_token is K05's
+          intermediary token, and the result carries stp.drv (K02 LLD part 2, 4.1).
         $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
       retry_of:
         description: >

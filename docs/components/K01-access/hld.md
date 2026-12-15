@@ -50,7 +50,7 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 | K01-D1 | **Backend for frontend** in Go: tokens stay on the server; the browser holds an HTTP-only session cookie | No tokens in the browser; DPoP keys stay server-side |
 | K01-D2 | **Web frontend** in TypeScript with React | Common skills, accessible component libraries |
 | K01-D3 | **Teams adapter** as a separate TypeScript service on Microsoft's current Teams SDK (successor of the Bot Framework SDK; version to be checked at implementation) | The SDK exists for TypeScript, .NET and Python, not Go |
-| K01-D4 | **MCP server** per MCP specification 2025-11-25, Streamable HTTP; K01 is the resource server, K02 the authorization server (RFC 9728 protected resource metadata) | Agents sign in like any OAuth client; intermediary tokens ≤ 5 min (K02) |
+| K01-D4 | **MCP server** per MCP specification 2025-11-25, Streamable HTTP; K01 is the resource server, K02 the authorization server (RFC 9728 protected resource metadata) | For people's own MCP clients; intermediary tokens ≤ 5 min (K02). Agents of the platform ask K05 directly through an assistant step (ADR-0020) |
 | K01-D5 | **One internal path** for all channels: channel adapters translate to the same calls to K05 and K09 | Same rules everywhere (HLD K01) |
 
 ## 6. Risks

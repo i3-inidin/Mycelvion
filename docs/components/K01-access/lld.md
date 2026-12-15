@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (plans, standing orders, order keys, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (plans, standing orders, order keys, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -58,7 +58,7 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 ### 2.3 MCP
 
 - Endpoint `/mcp` with Streamable HTTP transport (MCP 2025-11-25).
-- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01-mcp` via code flow with PKCE (people's clients) or via token exchange (agents, K02 LLD 5.3). Dynamic client registration is off by default; clients are registered by an administrator.
+- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01-mcp` via code flow with PKCE. The MCP server serves people's own clients; tokens with an agent in the actor chain are refused, because agents use single-use step tokens addressed to the crossing itself (agents ask K05 through an assistant step, K02 LLD part 2, 4.1). Dynamic client registration is off by default; clients are registered by an administrator.
 - **Tools** ([`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json)):
 
 | Tool | Calls | Scope needed |

@@ -319,7 +319,7 @@ At the personal level, an explicit instruction from the user applies immediately
 | K19 Token service | K02 (access token), K03, K14, K16, K18 (signing), K13; verifies the decision K11 signs, without calling K11 |
 | K04 Registry | K02, K03, K13 |
 | K05 Assistant | K01, K03, K09, K10, K13, K14 |
-| K06 Agent runtime | K02, K03, K04, K09, K10, K11, K13, K14, K16, K19 |
+| K06 Agent runtime | K02, K03, K04, K05, K09, K10, K11, K13, K14, K16, K19 |
 | K07 Workflows | K04, K06, K11, K13 |
 | K08 Agent builder | K04, K15 |
 | K09 Knowledge layer | K02, K03, K10 (embeddings), K13, K14, K18 |

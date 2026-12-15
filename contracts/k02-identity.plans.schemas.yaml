@@ -44,19 +44,25 @@ $defs:
     properties:
       number: { type: integer, minimum: 1, maximum: 64 }
       crossing:
-        description: Component that receives and consumes the step token
+        description: >
+          Component that receives and consumes the step token. k05 takes assistant steps (kind ask):
+          it holds no credential and reaches K09 and K10 only with derived step tokens (K02 LLD part 2, 4.1).
         type: string
-        enum: [k09, k10, k11]
+        enum: [k05, k09, k10, k11]
       kind:
-        description: Determines the lifetime cap of the step token (reads 30 s; model calls and writes 180 s)
+        description: >
+          Determines the lifetime cap of the step token (reads 30 s; model calls, writes and ask 180 s).
+          ask is allowed only with crossing k05, and k05 only with ask.
         type: string
-        enum: [read, model_call, write]
+        enum: [read, model_call, write, ask]
       action:
         description: Action type from k11.action-types.v1, tool id with version, retrieval operation or model use
         type: string
         maxLength: 128
       target:
-        description: Source, model route or target system with resource, e.g. graph:mailbox/self
+        description: >
+          Source, model route or target system with resource, e.g. graph:mailbox/self; for ask
+          k05:conversation/new or k05:conversation/<id>
         type: string
         maxLength: 256
       scopes:

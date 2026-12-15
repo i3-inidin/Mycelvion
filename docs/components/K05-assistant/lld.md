@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); evidence types `f.question`, `f.answer` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -113,7 +113,15 @@ The user can rate an answer (`helpful`, `wrong`, `incomplete`, `outdated`) and c
 
 ## 5. Agents and MCP
 
-K01 exposes the assistant as an MCP tool `ask` (question → answer with citations and status) and retrieval as `search`/`cite` (K09). Agents get the same grounding and abstention; their delegation must cover `read:knowledge`.
+K01 exposes the assistant to people's own MCP and REST clients as the tool `ask` (question → answer with citations and status) and retrieval as `search`/`cite` (K09).
+
+Agents (K06, and K07 steps) ask through an **assistant step** of their signed task plan (K02 LLD part 2, 4.1): crossing `k05`, kind `ask`, target `k05:conversation/new` or a conversation of the same run. They call K05 directly through the session proxy with the step token (`askNew` or `ask`); K01 refuses agent tokens.
+
+1. K05 verifies the token (audience `k05`, `stp`), consumes its `jti` once in its replicated store and checks that the request matches the step's target; otherwise `409` and `t.step` with `refused`.
+2. For each of its calls to K09 and K10 K05 obtains a derived step token from K02 (same step, `drv` 1 to 16, K05 as outer actor). K05 never calls K09 or K10 with the agent's own token and never with its own service identity for agent questions.
+3. Grounding, verification and abstention are the same as for people; the delegation must cover `read:knowledge`.
+4. K05 writes `t.step` with the outcome: `answered` and `abstained` count as `done`, `unavailable` as `failed` (one retry allowed).
+5. Conversations started by an agent belong to the run's person and end with the run's task grant.
 
 ---
 
@@ -137,6 +145,7 @@ K01 exposes the assistant as an MCP tool `ask` (question → answer with citatio
 | Verification model unavailable | No unverified answers: `unavailable` |
 | K13 unavailable | Halt (I-03) |
 | Retrieval `partial` | Answer allowed; the answer says that some sources did not respond |
+| Consumed-`jti` store unavailable, or K02 refuses a derived token | Agent questions refused (halt); never answered with K05's own identity |
 
 ---
 
