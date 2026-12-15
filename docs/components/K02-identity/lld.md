@@ -2,9 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (trust model of [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -12,21 +13,21 @@
 
 ```mermaid
 flowchart LR
-  IDM[Customer IDM<br/>Entra ID, Google, Keycloak, ...] -- OIDC / SAML sign-in --> F[Federation<br/>OIDC/SAML client]
+  IDM[Customer IDM<br/>Entra ID, Google, Keycloak, ...<br/>AD/LDAP via Keycloak] -- OIDC / SAML sign-in, pinned channel --> F[Federation<br/>OIDC/SAML client]
   IDM -- SCIM 2.0 push --> S[SCIM server]
   K01[K01 access] -- authorization code + PKCE --> P[OIDC provider<br/>and token service]
   R[Agent runtimes] -- token exchange, DPoP --> P
   F --> D[(Directory<br/>PostgreSQL)]
   S --> D
-  A[Agent and delegation API] --> D
+  A[Agent, delegation, plan<br/>and order API] --> D
   P --> D
   P -->|sign| K18[K18 key service]
-  V[Upstream token vault] -->|encrypt user-bound| K18
-  P --> V
+  SS[Session store<br/>in memory] --> P
   P & S & A -->|entries| K13[K13 evidence chain]
   REC[Reconciler<br/>every 15 min] --> IDM
   REC --> D
   D --> EV[Events<br/>k02.events.v1]
+  K22[K22 certificates] -.->|mTLS identity of every caller| P
 ```
 
 | Building block | Task | Technology |
@@ -34,12 +35,14 @@ flowchart LR
 | OIDC provider and token service | Sign-in for K01, discovery, JWKS proxy, token endpoint with token exchange (RFC 8693), DPoP checks | Go; `zitadel/oidc` (Apache-2.0) for the protocol layer, `go-jose` for JOSE |
 | Federation | OIDC and SAML client to the customer's IDM; just-in-time provisioning | Go; `zitadel/oidc` RP, `crewjam/saml` (BSD-2-Clause) |
 | SCIM server | Users and groups from the IDM (RFC 7643/7644) | Go; `elimity-com/scim` (MIT) or own thin layer (L02-4) |
-| Agent and delegation API | Definitions, deployments, runtimes, delegations, task grants, oversight reviews | Go; OpenAPI `k02.identity.v1` |
+| Agent, delegation, plan and order API | Definitions, deployments, runtimes, delegations, task grants, task plans, standing orders, order keys, oversight reviews ([part 2](lld-task-plans.md)) | Go; OpenAPI `k02.identity.v1` |
 | Directory | Persistent state | PostgreSQL 16+ (CloudNativePG), shared cluster with its own database |
-| Upstream token vault | Stores the user's IDM tokens encrypted for Graph On-Behalf-Of | Go; encryption via K18 ring `k02.upstream/<pseudonym>` |
+| Session store | Holds the person's IDM session token **in memory, for the session only**, to release a user assertion for one plan step of an interactive run (5.6); never written to disk, never a refresh token | Go; per `k02-token` instance, replicated only by re-sign-in |
 | Reconciler | Compares the directory with the IDM, catches missed SCIM calls | Go; Microsoft Graph, Google Admin SDK, SCIM GET |
 
 All building blocks ship as **one Go binary** with three deployments (`k02-token`, `k02-directory`, `k02-reconciler`), so the hot path (token exchange) scales independently. Library versions are fixed at implementation and checked against current releases; the names above are candidates.
+
+**Callers** are recognised by their K22 certificate (ADR-0021). K02 checks the IDM's sign-in and records; it has K18 sign tokens for other components and never needs a token of its own to reach K18 or K13 (I-23).
 
 **Language (ADR-0001):** Go. The mature OIDC, SAML, SCIM and JOSE libraries under permissive licences are in Go, and K13 already uses Go. Custos (Python) and Keyportis are sources of patterns, not of code (K02-D3).
 
@@ -70,7 +73,7 @@ Every identity has a **pseudonym** that is the only name used outside K02:
 | Agent definition | `a-` + same | `a-…` |
 | Service identity (component, connector) | `s-` + component or service name | `s-k09`, `s-k09-sharepoint` |
 
-Pseudonyms are random, never derived from names or IDM IDs, and never reused. The mapping to real names (display name, e-mail, IDM object ID) lives only in K02's directory, with the name fields encrypted by `k02.data` (K18 data key, envelope encryption per row). Erasure of a person (K17) destroys the row's data key; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
+Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names (display name, e-mail, IDM object ID) lives only in K02's directory, with the name fields encrypted by `k02.data` (K18 data key, envelope encryption per row). Erasure of a person (K17) destroys the row's data key; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
 
 ### 3.2 Tables
 
@@ -83,27 +86,29 @@ erDiagram
   DEPLOYMENT ||--o{ RUNTIME : starts
   PERSON ||--o{ DELEGATION : grants
   AGENT_DEFINITION ||--o{ DELEGATION : receives
-  DELEGATION ||--o{ TASK_GRANT : narrows
-  PERSON ||--o| UPSTREAM_TOKEN : has
+  DELEGATION ||--o{ TASK_GRANT : "one per mandate"
+  TASK_GRANT ||--o{ TASK_PLAN : has
+  PERSON ||--o{ STANDING_ORDER : signs
+  PERSON ||--o| ORDER_KEY : has
   AGENT_DEFINITION ||--o{ OVERSIGHT_REVIEW : has
 ```
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `person` | pseudonym, idm_issuer, idm_subject (unique pair), name_enc, email_enc, areas[], state `active / suspended / deprovisioned / erased`, `revoked_before`, created, updated | `revoked_before` is the cut-off: tokens with `auth_time` or `iat` before it are invalid |
+| `person` | pseudonym, idm_connection, idm_issuer, idm_subject (immutable claim per IDM type, unique pair), name_enc, email_enc, areas[], state `active / suspended / deprovisioned / erased`, `revoked_before`, created, updated | `revoked_before` is the cut-off: tokens with `auth_time` or `iat` before it are invalid |
 | `group` | id, idm_id, display_name, area | Groups only ever belong to one area |
 | `membership` | person, group, source `scim / jit / reconcile` | |
 | `service_identity` | pseudonym, component, spiffe_id, areas[] | Created at installation by K18/K14 |
 | `agent_definition` | pseudonym, name, owner (person), responsible (person), area, autonomy_ceiling `assist / supervised / unattended`, max_runtime, allowed_scopes[], admission_ref (K04), qualification_review_due, oversight_review_due, state `draft / active / suspended / retired`, `revoked_before` | Owner and responsible person are mandatory and may be the same person |
 | `deployment` | id, agent, version_ref (image digest), environment, admission_ref, state | One definition, several deployments (e.g. test and production) |
 | `runtime` | id, deployment, public_jwk_thumbprint, started, expires, state `running / stopped / killed` | Ephemeral key per runtime; at most `max_runtime` |
-| `delegation` | id, delegator (person), agent, scopes[] (`action:resource`), reason (code + short text), task_ref, mode `interactive / standing`, autonomy `assist / supervised / unattended` ≤ ceiling, valid_from, expires, review_due, revoked_at, revoked_reason | Standing delegations at most 90 days, review every 30 days (configurable lower) |
-| `task_grant` | id, delegation, scopes[] ⊆ delegation, run, expires ≤ 1 h | Narrows a standing delegation to one task |
+| `delegation` | id, delegator (person), agent, scopes[] (`action:resource`), reason (code + short text), task_ref, mode `once / interactive / standing`, autonomy `assist / supervised / unattended` ≤ ceiling, valid_from, expires, review_due, sign_in_hash, sign_in_time, acr, revoked_at, revoked_reason | Standing delegations at most 90 days, review every 30 days (configurable lower; class B IDMs at most 7 days, 6.3). `once` closes with its single task grant. `sign_in_hash` is the hash of the fresh IDM sign-in that created, widened or last confirmed it |
+| `task_grant` | id, delegation, mandate (kind + reference, unique), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired` | The right for exactly one mandate ([part 2](lld-task-plans.md)); closed with its session or workflow step |
+| `task_plan`, `plan_step`, `step_token_used`, `standing_order`, `order_key` | see [part 2](lld-task-plans.md), section 2 | ADR-0020 |
 | `oversight_review` | id, agent, reviewer, kind `qualification / oversight`, result, time, evidence_ref | EU AI Act Art. 14 and 26 support |
-| `upstream_token` | person, idm_issuer, ciphertext, key_ref, expires, refreshed, state `valid / reauth_required` | One row per person and IDM |
 | `jti_seen` | jti, expires | Replay protection for actor tokens and DPoP proofs, kept until expiry |
 
-All writes to `person.state`, `delegation`, `runtime` and `oversight_review` produce a K13 entry in the same transaction boundary (outbox pattern, see 7.2).
+All writes to `person.state`, `delegation`, `task_grant`, `task_plan`, `standing_order`, `order_key`, `runtime` and `oversight_review` produce a K13 entry in the same transaction boundary (outbox pattern, see 7.2).
 
 ### 3.3 Areas
 
@@ -127,11 +132,12 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
   "area": "sales",
   "del": "0193c9a1-…",
   "aut": "supervised",
+  "stp": { "pln": "0193c9a4-…", "n": 2, "att": 1, "tgt": "k09:sharepoint/site-17" },
   "cnf": { "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I" },
   "client_id": "s-k01",
   "auth_time": 1797253200,
   "iat": 1797253262,
-  "exp": 1797253382,
+  "exp": 1797253292,
   "jti": "0193c9a3-…"
 }
 ```
@@ -145,6 +151,7 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 | `area` | One area | Must be in the person's and the agent's areas |
 | `del` | Delegation id | Mandatory whenever an agent appears in the `act` chain |
 | `aut` | Effective autonomy: min(delegation, ceiling) | K03 and K11 read it |
+| `stp` | Plan step: plan id, step number, attempt (1, or 2 for the one retry), target | Mandatory whenever an agent appears in the `act` chain; the receiving crossing consumes the `jti` once ([part 2](lld-task-plans.md), 4) |
 | `cnf.jkt` | DPoP key thumbprint (RFC 9449, RFC 7638) | Mandatory for agents and intermediaries; for K01 sessions the K01 instance key |
 | `auth_time` | Time of the person's sign-in | Compared with `revoked_before` |
 
@@ -153,13 +160,13 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 | Token holder | Lifetime | Refresh |
 |---|---|---|
 | Person via K01 (internal) | 5 min | K01 exchanges again with its session; session up to 8 h, idle 30 min (configurable) |
-| Agent runtime | ≤ 2 min, never beyond delegation or task grant expiry | None; new exchange with a fresh actor token |
+| Agent runtime (step token) | The step's estimate, at most 30 s for reads and 180 s for model calls and writes; never beyond the plan's deadline, the task grant or the delegation; **single use** | None; the next step needs its own token |
 | Intermediary (MCP, tool) | ≤ 5 min and ≤ remaining lifetime of the input token | None |
 | Service (component) for background jobs | 5 min | Via client credentials with mTLS (RFC 8705) |
 
 ### 4.3 Verification by components
 
-Components verify **offline**: signature against the JWKS (`/v1/jwks`, cached ≤ 5 min, served from K18's `k18.verification-keys.v1`), `aud` equals the own component, `exp` with ≤ 30 s clock skew, DPoP proof (method, URL, `ath`, `jti`, `iat` ≤ 60 s), and `iat ≥ revoked_before` from the revocation list (see 6.4). A shared Go and Rust verifier library is part of the K02 deliverable (`mycelvion/tokencheck`).
+Components verify **offline**: caller's K22 certificate (mTLS), signature against the JWKS (`/v1/jwks`, cached ≤ 5 min, served from K18's `k18.verification-keys.v1`), `aud` equals the own component, `exp` with ≤ 30 s clock skew, DPoP proof (method, URL, `ath`, `jti`, `iat` ≤ 60 s), and `iat ≥ revoked_before` from the revocation list (see 6.4). Crossings also consume a step token's `jti` once and check that the request matches the step ([part 2](lld-task-plans.md), 4). A shared Go and Rust verifier library is part of the K02 deliverable (`mycelvion/tokencheck`).
 
 ---
 
@@ -177,14 +184,14 @@ sequenceDiagram
   K01->>K02: /authorize (code + PKCE, DPoP key of K01)
   K02->>IDM: OIDC or SAML redirect
   IDM-->>K02: id_token / assertion
-  K02->>K02: map to person (idm_issuer, idm_subject), check state, JIT if new and allowed
+  K02->>K02: check issuer against the pinned connection, map immutable subject to person, check state, JIT if new and allowed
   K02->>K13: k02.sign-in
   K02-->>K01: code
   K01->>K02: /token (code, PKCE, DPoP)
   K02-->>K01: access token (aud k01) + id_token (pseudonym only)
 ```
 
-K01 then exchanges its own token for audience-specific tokens (`aud=k05`, …) via token exchange (5.4). If the IDM delivers the Entra ID access token with a refresh token, K02 stores it in the upstream vault (5.6).
+K01 then exchanges its own token for audience-specific tokens (`aud=k05`, …) via token exchange (5.4). K02 keeps the person's IDM session token in its session store in memory for the session only (5.6) and stores no refresh token (ADR-0020). Steps that change a delegation or sign a standing order need a sign-in at most 5 minutes old (`max_age=300`, `prompt=login`), with MFA where the IDM reports it (`acr`, `amr`).
 
 ### 5.2 Teams
 
@@ -200,16 +207,17 @@ sequenceDiagram
   participant K13 as K13
   participant K18 as K18
   R->>R: generate key pair (ML-DSA-65) in memory
-  R->>K02: POST /v1/runtimes (deployment, public JWK), mTLS as deployment workload
+  R->>K02: POST /v1/runtimes (deployment, public JWK), mTLS with the deployment's K22 certificate
   K02->>K02: definition active, owner and responsible active, reviews not overdue
   K02->>K04: deployment admitted?
   K02->>K13: k02.runtime.started
   K02-->>R: runtime id, expires
-  R->>K02: /token: token exchange, subject_token = delegation reference, actor_token = JWT signed by runtime key, DPoP
-  K02->>K02: checks 1-9 (below)
+  Note over R,K02: task grant for a mandate, then POST /v1/task-plans (part 2)
+  R->>K02: /token: token exchange, subject_token = delegation reference, actor_token = JWT signed by runtime key, plan_step, DPoP
+  K02->>K02: checks 1-10 (below)
   K02->>K13: k02.token.exchange
   K02->>K18: sign
-  K02-->>R: access token (≤ 2 min, aud, scope, del, cnf)
+  K02-->>R: step token (single use, ≤ 30 s or 180 s, aud, scope, del, stp, cnf)
 ```
 
 **Checks at every agent exchange** (any failure → uniform `invalid_grant`, reason only in K13):
@@ -220,32 +228,34 @@ sequenceDiagram
 4. Owner and responsible person `active`; qualification and oversight reviews not overdue.
 5. Delegation exists, not revoked, `valid_from ≤ now < expires`, not past `review_due` by more than the grace period (default 0).
 6. Delegator `active`, `revoked_before` respected.
-7. Requested scope ⊆ delegation scope (and ⊆ task grant, if given) ⊆ agent's allowed scopes.
+7. Requested scope ⊆ task grant ⊆ delegation scope ⊆ agent's allowed scopes. The task grant is **mandatory**: a delegation alone never yields a token.
 8. Requested audience allowed for the scope; area in delegator's and agent's areas.
 9. K13 accepts the entry (I-03); otherwise `503` halted.
+10. `plan_step` names a step of a signed, open plan of this grant and runtime; audience, scope and target equal the step's; no token was issued for this attempt yet; for attempt 2, `retry_of` names a `t.step` entry with `failed` for attempt 1, and a write step is not `unresolved` ([part 2](lld-task-plans.md), 5).
 
-For `interactive` delegations the `subject_token` is the person's current access token (from K01) instead of a delegation reference; the delegation is still required and named in `del`. This ensures an agent never acts for a person who has signed out or was deprovisioned within the last 2 minutes.
+For `interactive` and `once` delegations the `subject_token` is the person's current access token (from K01) instead of a delegation reference; the delegation and the grant for this request are still required. An agent therefore never acts for a person who has signed out. For scheduled runs the mandate is a fire of the person's signed standing order ([part 2](lld-task-plans.md), 6).
 
 ### 5.4 Narrowing and intermediaries (MCP, tools)
 
-A holder exchanges its token for one with another audience or narrower scope: `subject_token` = own token, `audience` = target, `scope` ⊆ current. If the requester is an intermediary (e.g. an MCP server in front of tools), it adds its own `actor_token`; K02 makes the intermediary the outer `act`, moves the previous actor into the nested `act`, and refuses a third level. The lifetime is the minimum of 5 min and the input's remaining lifetime. The `del` claim is carried unchanged; a new delegation is never created by exchange (I-06).
+A holder that is not an agent exchanges its token for one with another audience or narrower scope (an agent's step token is never exchanged; it is consumed): `subject_token` = own token, `audience` = target, `scope` ⊆ current. If the requester is an intermediary (e.g. an MCP server in front of tools), it adds its own `actor_token`; K02 makes the intermediary the outer `act`, moves the previous actor into the nested `act`, and refuses a third level. The lifetime is the minimum of 5 min and the input's remaining lifetime. The `del` claim is carried unchanged; a new delegation is never created by exchange (I-06).
 
 ### 5.5 Delegation lifecycle
 
-- **Create:** only the person who delegates, for themselves and to the agent that acts for them, authenticated directly (not via an agent token), through K01 or the API. Scope ⊆ agent's allowed scopes; autonomy ≤ ceiling; reason mandatory. The person's own confirmation is sufficient; no second person is involved. Other kinds of delegation (on behalf of someone else, by an administrator, agent to agent) do not exist.
-- **Review:** at `review_due` the delegator is asked through K01 to confirm; without confirmation the delegation stops working (no silent extension).
+- **Create:** only the person who delegates, for themselves and to the agent that acts for them, authenticated directly (not via an agent token) with a sign-in at most 5 minutes old, through K01 or the API. The hash of that sign-in assertion is stored with the delegation and in its K13 entry. Scope ⊆ agent's allowed scopes; autonomy ≤ ceiling; reason mandatory. The person's own confirmation is sufficient; no second person is involved. Other kinds of delegation (on behalf of someone else, by an administrator, agent to agent) do not exist.
+- **Review:** at `review_due` the delegator is asked through K01 to confirm, again with a fresh sign-in; without confirmation the delegation stops working (no silent extension).
 - **Revoke:** by the delegator, the responsible person, an admin of the area, K17 (erasure) or automatically when the delegator is deprovisioned. Revocation is immediate for new exchanges; existing tokens run out within 2 min, or at once via the revocation list (6.4).
 
-### 5.6 Upstream tokens for Graph On-Behalf-Of (ADR-0015)
+### 5.6 User context: session-bound On-Behalf-Of, no stored refresh token (ADR-0015, ADR-0020)
 
-1. At sign-in, K02 requests from Entra ID an access token for its own API (scope `api://<k02-app>/user_impersonation`) plus refresh token.
-2. Refresh token and current token are encrypted with the person's ring `k02.upstream/<pseudonym>` in K18 and stored in `upstream_token`.
-3. K09 (and K11 in stage 2) call `POST /v1/upstream-tokens/assertions` with the person's access token (`sub` = person, `aud` = k02) and their own mTLS identity. K02 releases the user assertion only if the caller is K09 or K11, the `sub` matches and the purpose is allowed. K09 then performs OBO towards Graph itself, so Graph scopes stay in K09.
-4. On deprovisioning or erasure the row is deleted and the ring destroyed (destruction certificate from K18).
-5. **Refresh fails** (refresh token expired or revoked, consent withdrawn, sign-in frequency of a conditional access policy): the row becomes `reauth_required` and the assertion endpoint answers `403 k02.forbidden.reauth_required`. K01 asks the person to sign in again and notifies them; K06 pauses their triggers that need On-Behalf-Of (reason `sign_in_required`); K09 counts the live source as not answered (`partial`). No caller ever falls back to its own credentials for a source or action that needs the user context.
-6. **Handling:** callers keep the assertion and the On-Behalf-Of token in memory for one request only; they never store, log, put them in prompts, model context, evidence or anything an agent can see.
+Agents hold approvals, never permissions; only the crossings (K09, K10, K11, and K20 where a guardian holds the target credential) hold credentials (I-22). The agent never sees a user token, an On-Behalf-Of token or a credential.
 
-Other IDMs (Google) use the equivalent mechanism or are served by K09's service connector without user binding; see L02-5.
+1. **Interactive runs.** At sign-in K02 obtains from Entra ID an access token for its own API (scope `api://<k02-app>/user_impersonation`) and keeps it in the session store, in memory, for the session only. No refresh token is requested for storage.
+2. For one step of a signed plan, K09 or K11 calls `POST /v1/user-assertions` with the step token (`sub` = person) and its own K22 certificate. K02 releases the assertion only if the caller is K09 or K11, the step is open and its target needs the user context, and the person's session is live. The crossing performs OBO towards Graph itself and keeps assertion and OBO token in memory for that request only.
+3. **Session ended** (sign-out, idle timeout, deprovisioning): `403 k02.forbidden.no_live_session`; the step fails and the agent reports to the person. No caller ever falls back to its own credentials for a step that needs the user context.
+4. **Scheduled runs** never use On-Behalf-Of. They run on the person's signed standing order ([part 2](lld-task-plans.md), 6) and reach Microsoft 365 through the crossing's **application permission**, narrowed by the customer's administrator: Exchange Online RBAC for Applications with a management scope that contains only the mailboxes of people enrolled for standing orders, and `Sites.Selected` for SharePoint and OneDrive. Microsoft checks only that coarse scope; Mycelvion checks the person, the order, the plan step and the own-resources rule. Microsoft's audit shows the application, the person appears in K13.
+5. Assertions and tokens are never stored, logged, put in prompts, model context, evidence or anything an agent can see.
+
+Other IDMs and targets (Google Workspace) use the equivalent: domain-wide delegation narrowed per scope, or the target's own application permission; see L02-5.
 
 ---
 
@@ -260,9 +270,13 @@ Other IDMs (Google) use the equivalent mechanism or are served by K09's service 
 
 ### 6.2 Just-in-time provisioning
 
+**IDM types.** K02 speaks OIDC and SAML only. Active Directory and plain LDAP connect through the **bundled Keycloak as broker** (LDAP user federation), which speaks OIDC to K02 and passes `objectGUID` or `entryUUID` as the immutable subject; K02 has no LDAP client of its own.
+
 If an IDM does not support SCIM (or as a supplement), a person who signs in and is in an allowed group is created on the fly. Groups are taken from the token's `groups` claim or read via the IDM's API. JIT never re-activates a `deprovisioned` person; that requires SCIM or an admin.
 
 ### 6.3 Reconciler
+
+**Capability classes per IDM connection.** Class **A** offers SCIM or a user listing (Entra ID, Google, Keycloak): K02 sees a leaver and the rules below apply. Class **B** offers sign-in only: standing delegations and standing orders are allowed only with a review that needs a fresh sign-in at most every 7 days, or are disabled per installation. The class is shown to the person when they delegate.
 
 Every 15 minutes (configurable 5–60) the reconciler lists users and group memberships at the IDM (Microsoft Graph delta query, Google Admin SDK, SCIM GET at the IDM if offered) and corrects differences. Each correction is a K13 entry `k02.reconcile` and an event. If the IDM is unreachable for more than 1 h, K02 reports `degraded` to K15; tokens keep working (the IDM stays authoritative, but outages must not stop the platform). An admin can switch the installation to "strict", in which case unreachable reconciliation for more than 4 h suspends new agent exchanges.
 
@@ -293,7 +307,7 @@ Every change and every token exchange writes its K13 entry **before** the respon
 
 ### 7.3 Configuration
 
-Per installation (GitOps, ADR-0017): IDM connections, group → area mapping, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope.
+Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, a CA or key pin, set by an administrator; TLS 1.3, post-quantum key exchange where the IDM offers it, ADR-0018; a changed anchor needs an administrator action and is evidenced) and its capability class, group → area mapping, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope.
 
 ---
 
@@ -301,7 +315,9 @@ Per installation (GitOps, ADR-0017): IDM connections, group → area mapping, au
 
 | Failure | Effect | Behaviour |
 |---|---|---|
-| IDM down | No new sign-ins | Existing sessions run until expiry; agents with standing delegations continue; K15 alert |
+| IDM down | No new sign-ins, no new delegations or orders | Existing sessions run until expiry; standing orders keep firing (their signatures exist already); class B reviews that fall due are refused; K15 alert |
+| IDM trust anchor changed unexpectedly | Possible interception | Sign-ins on that connection refused until an administrator confirms the new anchor; K21 finding |
+| Person's session ends during an interactive plan | No user assertion | Step fails with `no_live_session`; the agent reports to the person (5.6) |
 | SCIM push lost | Revocation late | Reconciler within 15 min; IDM-side alert on failed push |
 | K18 unreachable | No signing | Exchanges fail `503 k02.unavailable.signing`; no local fallback key |
 | K13 unreachable | No proof | Exchanges and sign-ins halt (I-03); SCIM queued ≤ 5 min |
@@ -313,7 +329,7 @@ Per installation (GitOps, ADR-0017): IDM connections, group → area mapping, au
 
 ## 9. Security
 
-- **Threats addressed:** stolen agent token (DPoP + 2 min), replay (jti store), confused deputy (one audience, `act` chain, scope only narrows), privilege escalation via delegation (only people delegate, scope subset of agent's allowed scopes), long-lived access after leaving (cut-off, reconciliation), token forgery (no key in K02, K18 HSM).
+- **Threats addressed:** stolen agent token (DPoP, single use per step, ≤ 30 s or 180 s), agent acting without a task (mandatory mandate, signed plan), standing access to a person's data (no stored refresh token; standing orders only for own resources), inherited delegations after an address is reassigned (immutable subject), delegation without real sign-in (fresh sign-in hash), rogue IDM endpoint (pinned channel), replay (jti store), confused deputy (one audience, `act` chain, scope only narrows), privilege escalation via delegation (only people delegate, scope subset of agent's allowed scopes), long-lived access after leaving (cut-off, reconciliation), token forgery (no key in K02, K18 HSM).
 - **Uniform errors:** token endpoint returns RFC 6749 errors without reason detail; API returns `k02.forbidden.denied`; reason in K13 (I-21 style).
 - **Personal data:** names and e-mails only in K02, encrypted; tokens and events carry pseudonyms only; logs never contain tokens (only `jti`).
 - **Admin access:** admin roles come from IDM groups per area; no global super-admin; break-glass via K14 with four eyes and K13 entry.
@@ -325,10 +341,10 @@ Per installation (GitOps, ADR-0017): IDM connections, group → area mapping, au
 
 | Level | Content |
 |---|---|
-| Unit | Scope subset, `act` nesting limit, lifetime minimum, cut-off comparison, pseudonym generation |
+| Unit | Scope subset, `act` nesting limit, lifetime minimum and caps per step kind, cut-off comparison, pseudonym generation, immutable subject per IDM type |
 | Contract | OpenAPI and token schema against the implementation; SCIM compliance suite; OpenID conformance suite for the provider (basic, PKCE) |
-| Integration | Entra ID test tenant, Keycloak as bundled IDM, Google Workspace; token exchange with DPoP end to end; K18 and K13 in the loop |
-| Negative | Each check 1–9 in 5.3 individually; agent-to-agent delegation; third `act` level; two audiences; revoked delegator; overdue review |
+| Integration | Entra ID test tenant (RBAC for Applications scope, `Sites.Selected`), Keycloak as bundled IDM and as LDAP broker, Google Workspace; token exchange with DPoP end to end; K18 and K13 in the loop |
+| Negative | Each check 1–10 in 5.3 individually; exchange without task grant; second token for the same attempt; retry without failure entry; third attempt; agent-to-agent delegation; third `act` level; two audiences; revoked delegator; overdue review; delegation with a stale sign-in; reassigned e-mail with a new subject; user assertion after sign-out |
 | Load | 500 exchanges/s per instance, p95 targets |
 | Chaos | K13, K18, IDM and database failures per section 8 |
 
@@ -342,5 +358,6 @@ Per installation (GitOps, ADR-0017): IDM connections, group → area mapping, au
 | L02-2 | Keycloak facts (standard token exchange since 26.2, DPoP since 26.4, native SCIM) | Check against current Keycloak docs before the bundled-IDM package is built |
 | L02-3 | ~~Four-eyes rule for standing delegations~~ | Decided 14 Dec 2026: no second person; only the delegating person confirms for themselves and their agent |
 | L02-4 | SCIM library or own layer | Evaluate `elimity-com/scim` against the compliance suite; fall back to own layer |
-| L02-5 | Upstream tokens for IDMs other than Entra ID | Stage 1: Entra ID only; Google via domain-wide service account in K09, reviewed separately |
+| L02-5 | User context for targets other than Microsoft 365 | Stage 1: Microsoft 365 only (session-bound OBO, narrowed application permission); Google via domain-wide delegation narrowed per scope in K09, reviewed separately |
+| L02-7 | Passkeys cannot sign ML-DSA yet | Dual signature on standing orders (passkey and K18 order key, [part 2](lld-task-plans.md), 7); drop the K18 half when authenticators support ML-DSA |
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |

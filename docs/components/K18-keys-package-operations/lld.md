@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (callers by certificate, certificates from K22, [ADR-0020](../../decisions/ADR-0020.md), [ADR-0021](../../decisions/ADR-0021.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
 
@@ -13,7 +13,7 @@
 ```mermaid
 flowchart LR
   subgraph Installation
-    K[Components K01 … K21] -- mTLS + access token --> F[K18.S facade<br/>Rust, ≥ 2 instances]
+    K[Components K01 … K21] -- mTLS with K22 certificate --> F[K18.S facade<br/>Rust, ≥ 2 instances]
     F --> J[(Journal<br/>chained, durable)]
     J -. taken over .-> K13[K13 evidence chain]
     F --> A{Adapters}
@@ -22,7 +22,8 @@ flowchart LR
     A --> S3[Azure Key Vault / Managed HSM]
     A --> S4[HSM via PKCS#11]
     F --> JW[JWKS endpoint]
-    CM[cert-manager + K18.S issuer] --> K
+  K22[K22 certificate authority] -.->|certificates, trust bundle| K
+  K22 -.-> F
     FL[Flux] -->|verifies signatures, helm upgrade| K
     V[Velero + native backups] --> K
   end
@@ -34,7 +35,6 @@ flowchart LR
 | Facade `k18-keys` | Single interface to keys; key rules; journal; JWKS | Rust, `axum`, `rustls`; cryptography for verification via `aws-lc-rs` |
 | Journal | Every use and change, chained, durably written before the response | Append-only PostgreSQL table (CloudNativePG), hash chain per instance |
 | Adapters | Translation to the respective key store | One Rust module per store behind a shared interface (`trait KeyStore`) |
-| Workload certificates | mTLS between components | cert-manager with an issuer whose key lives in K18.S; 24-hour lifetime |
 | Package | Helm chart, images, offline package | Helm 3, OCI registry, cosign, CycloneDX |
 | Updates | Automatic and reversible | Flux (`OCIRepository` with cosign verification, `HelmRelease` with rollback) |
 | Backup | Kubernetes objects and data stores | Velero, plus native backups per data store |
@@ -64,7 +64,8 @@ Every key has a fixed purpose. A purpose belongs to exactly one component.
 |---|---|---|---|---|---|
 | `k02.access-token` | K02 | sign | ML-DSA-65 | 30 days | Maximum token lifetime + 1 day |
 | `k02.external-token` | K02 (only created if an external system must verify a Mycelvion token; registered exception, guideline 7.6) | sign | ES256 | 30 days | Maximum token lifetime + 1 day |
-| `k02.upstream` | ring per person (K02 LLD 5.6) | wrap, unwrap, **user-bound** | AES-256-GCM | 365 days | Until destruction |
+| `k02.task-plan` | K02 (signed task plans, ADR-0020) | sign | ML-DSA-65 | 30 days | 1 year |
+| `k02.order` | ring per person (K02 LLD part 2, 7): the person's half of the standing order signature | sign, **user-bound, fresh sign-in ≤ 5 min** | ML-DSA-65 | 365 days | Until destruction (orders stay verifiable through K13) |
 | `k03.policy` | K03 (policy administration) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
 | `k19.action-token` | K19 | sign | ML-DSA-65 | 30 days | Permanently (receipts stay verifiable) |
 | `k11.receipt` | K11 | sign | ES256 **and** ML-DSA-65 | 30 days | Permanently |
@@ -72,10 +73,9 @@ Every key has a fixed purpose. A purpose belongs to exactly one component.
 | `k11.decision` | K11 (rulebook decisions for K19) | sign | ML-DSA-65 | 30 days | 1 year |
 | `k14.release` | K14 (releases of halts) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
 | `k17.proof` | K17 (proof packages) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
-| `k04.package` | K04 (marketplace packages, stage 3) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
+| `k04.package` | K04 (marketplace packages, stage 4) | sign | Ed25519 **and** ML-DSA-65 | 365 days | Permanently |
 | `k13.checkpoint` | K13 | sign | Ed25519 **and** ML-DSA-65 | 90 days | Permanently |
 | `k18.journal` | K18 | sign | Ed25519 **and** ML-DSA-65 | 90 days | Permanently |
-| `k18.workload-ca` | K18 | sign | ML-DSA-65 | 365 days, certificates 24 hours | Until all certificates have expired |
 | `k01.edge-tls` | K01 (TLS endpoints reached by browsers and external clients; registered exception) | sign | ES256 certificate from a public or the customer's CA; ML-DSA-65 as soon as clients accept it. Key exchange stays `X25519MLKEM768` first | per CA | Until the certificate has expired |
 | `<component>.data` | per data store | wrap, unwrap | AES-256-GCM (KEK), data key per object group | 365 days, old material only for unwrapping | Until all data is rewrapped |
 | `k12.user` | ring per user | wrap, unwrap, **user-bound** | AES-256-GCM | 365 days | Until destruction |
@@ -132,12 +132,13 @@ sequenceDiagram
 
 The facade checks in a fixed order and stops at the first failure:
 
-1. mTLS certificate valid and issued by `k18.workload-ca`; component ID from the certificate.
-2. Access token valid (signature via K02's JWKS, audience `k18`, bound to the calling component's key).
-3. The key's purpose belongs to the component according to the key rule; the operation is allowed.
-4. If `user_bound`: the access token's `sub` is the ring's holder (4.5).
-5. No halt from K14 for key, component or installation.
-6. Rate within `max_rate`.
+1. mTLS certificate valid, chaining to the K22 trust bundle and not on its revocation list; component ID from the certificate. K18 decides by the certificate and needs no K02 token for this (I-23).
+2. The key's purpose belongs to the component according to the key rule; the operation is allowed.
+3. If `user_bound`: the call carries the person's access token (signature via K02's JWKS, audience `k18`), forwarded by the calling component, and its `sub` is the ring's holder (4.5). For `k02.order` its `auth_time` is at most 5 minutes old.
+4. No halt from K14 for key, component or installation.
+5. Rate within `max_rate`.
+
+**Start without a cycle.** K18 needs from the rest of the platform only its own K22 certificate and the K22 trust bundle. K02 needs K18 to sign tokens, and K13 needs K18 for checkpoints, but K18 needs neither of them to answer: component calls are decided by certificate, and only person-bound rings need a K02 token, which K02 can issue once K18 runs. The start order is K22, K18, K13, K02.
 
 The key rules are part of the package (file `key-rules.yaml` in the chart) and are verified against their signature at start-up. Denials follow the catalogue's error model: to the outside only the class, the reason in the journal.
 
@@ -211,11 +212,11 @@ sequenceDiagram
 - **Key Vault:** the key is deleted and, if purge protection allows it, purged immediately. Otherwise `backup_free_from` names the end of the retention period. Until then the key is locked in the facade. Whether this is equivalent for the customer is clarified with the first customer at site A (L18-2).
 - A certificate is never reported as "complete" while `backup_free_from` lies in the future. K17 shows both times.
 
-### 4.9 Workload certificates
+### 4.9 Component certificates (from K22)
 
-- cert-manager issues each component a certificate with the ID `spiffe://<installation>/<component>`. Lifetime 24 hours, renewal after 16 hours.
-- The issuer's key lives in K18.S (`k18.workload-ca`, ML-DSA-65); cert-manager calls the facade through its own issuer adapter. Certificates carry ML-DSA-65 keys and signatures (RFC 9881); TLS between components uses `X25519MLKEM768` only (interface catalogue, section 3).
-- If the facade fails, existing certificates keep working for up to 8 hours. This is the only function that briefly bridges a key service outage.
+- Component certificates no longer come from K18. K22, the platform's certificate authority built from Catenarch (ADR-0021), issues each component a certificate with the ID `spiffe://<installation>/<component>`, ML-DSA-65 keys and signatures (RFC 9881), lifetime 24 hours, renewal after 16 hours. TLS between components uses `X25519MLKEM768` only (interface catalogue, section 3).
+- K18 is a consumer of K22 like every other component; its CA keys are in K22's own key store, not in K18.S. This removes the cycle in which K18 issued the certificates it then checked.
+- K18 still provides the package and operations around K22 (Helm chart, backup, updates).
 
 ### 4.10 Failure cases
 
@@ -315,7 +316,7 @@ A signed archive with chart, all images, SBOMs, signatures, the cosign verificat
 - Default in every namespace: all traffic denied (NetworkPolicy). Only what is listed in `network.yaml` is allowed.
 - Ingress from outside only to K01 (and to the JWKS endpoint for target systems and guardians).
 - Egress to the outside only for: K09 (sources), K10 (model providers), K11 (targets, stage 2), K13 (time-stamping service), K02 (IDM), Flux (registry). Per target as a list of host names via an egress proxy.
-- Internally: only mTLS with workload certificates (4.9).
+- Internally: only mTLS with K22 certificates (4.9).
 
 ### 6.4 Observability
 
@@ -351,7 +352,8 @@ A signed archive with chart, all images, SBOMs, signatures, the cosign verificat
 |---|---|
 | Contract tests | `k18.key-service.v1` against every adapter combination, with the same cases |
 | Adapter tests | Sigillarch and OpenBao as containers in CI; Key Vault against an Azure test environment (nightly); PKCS#11 against SoftHSM |
-| Properties | No signature without a journal entry; user-bound rings never without a matching `sub`; hash chain without gaps |
+| Properties | No signature without a journal entry; user-bound rings never without a matching `sub`; `k02.order` never without a sign-in at most 5 minutes old; hash chain without gaps |
+| Trust | Callers decided by K22 certificate alone; revoked or foreign certificate refused; cold start in the order K22, K18, K13, K02 without any token |
 | Failure | Switch off store, journal and K13 one at a time; expected: halt, no fallback key |
 | Updates | Each version: installation n-1 → n → rollback → n on k3s and AKS in CI |
 | Restore | Backup, destroy a ring, restore; expected: ring stays destroyed |
