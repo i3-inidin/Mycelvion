@@ -55,17 +55,19 @@ $defs:
         description: >
           Component that receives and consumes the step token. k05 takes assistant steps (kind ask):
           it holds no credential and reaches K09 and K10 only with derived step tokens (K02 LLD part 2, 4.1).
-          k01 takes disclosure steps (kind disclose): it releases an answer to a requester (ADR-0022).
+          k01 takes disclosure steps (kind disclose): it releases an answer to a requester (ADR-0022);
+          and delivery steps (kind deliver): it posts a result to the plan's principal only (K06 LLD 4.2).
         type: string
         enum: [k01, k05, k09, k10, k11]
       kind:
         description: >
-          Determines the lifetime cap of the step token (reads and disclose 30 s; model calls, writes
-          and ask 180 s). ask only with crossing k05 and disclose only with k01, and vice versa.
-          Step scopes must use a matching mode: read for read, model_call and ask; write, change or
-          delete for write; disclose for disclose.
+          Determines the lifetime cap of the step token (reads, disclose and deliver 30 s; model
+          calls, writes and ask 180 s). ask only with crossing k05, disclose and deliver only with
+          k01, and vice versa. Step scopes must use a matching mode: read for read, model_call, ask
+          and deliver; write, change or delete for write; disclose for disclose. A deliver step has
+          target k01:principal and is not an external effect (K06 LLD 4.2).
         type: string
-        enum: [read, model_call, write, ask, disclose]
+        enum: [read, model_call, write, ask, disclose, deliver]
       action:
         description: Action type from k11.action-types.v1, tool id with version, retrieval operation or model use
         type: string

@@ -352,7 +352,7 @@ These rules apply to every component and are checked in every low-level design.
 | I-04 | Rights and purpose are checked per hit immediately before release. | [R1] |
 | I-05 | Deny beats allow. | [R1] |
 | I-06 | Only people delegate. Whoever gave a task does not approve it themselves. | [R1] |
-| I-07 | An agent session has at most two of three: untrusted input, sensitive data, external effect. | [R1] |
+| I-07 | An agent session has at most two of three: untrusted input, sensitive data, external effect. Returning a result to the principal through K01 is not an external effect; structured availability (free/busy, rooms) is not untrusted input. | [R1] |
 | I-08 | The original is authoritative; everything else is a versioned, reproducible derivative. | [R1] |
 | I-09 | Deletion propagates to all derivatives, including learned entries. | [R1], [R2] |
 | I-10 | Learning happens only from actions, tool responses and user feedback, never from content read. | [R2] |

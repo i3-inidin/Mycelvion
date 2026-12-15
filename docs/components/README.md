@@ -9,7 +9,7 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K13 | [Evidence chain](K13-evidence-chain/) | draft 0.2 |
 | K02 | [Identity](K02-identity/) | draft 0.2 |
 | K03 | [Access decision](K03-access-decision/) | draft 0.3 |
-| K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.1 |
+| K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.4 |
 | K10 | [Model gateway](K10-model-gateway/) | draft 0.1 |
 | K16 | [Costs and limits](K16-costs/) | draft 0.1 |
 | K05 | [Assistant](K05-assistant/) | draft 0.1 |
@@ -23,6 +23,6 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K20 | [Guardians](K20-guardians/) (stage 2) | draft 0.1 |
 | K21 | [Reporting system](K21-reporting-system/) (stage 2) | draft 0.1 |
 | K04 | [Registry and marketplace](K04-registry-marketplace/) | draft 0.1 |
-| K06 | [Agent runtime](K06-agent-runtime/) (stage 2) | draft 0.1 |
+| K06 | [Agent runtime](K06-agent-runtime/) (stage 2) | draft 0.5 |
 | K07 | [Workflows and standard apps](K07-workflows-apps/) (stage 2) | draft 0.1 |
 | K08 | [Agent builder](K08-agent-builder/) (stage 2) | draft 0.1 |

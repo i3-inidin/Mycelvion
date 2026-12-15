@@ -31,7 +31,7 @@ Every scope names an **access mode** (ADR-0022): `read`, `write` (create or send
 |---|---|---|
 | `task_grant` | id, delegation, mandate_kind `user_request / standing_order / agent_request / workflow_step`, mandate_ref, scheduled (for orders), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at | Unique on (mandate_kind, mandate_ref, scheduled): one grant per mandate |
 | `task_plan` | id, grant, purpose, summary, deadline ≤ grant expiry, plan_hash (RFC 8785 canonical JSON), signature (JWS, K18 `k02.task-plan`), state `signed / closed / failed / expired`, decisions (K03, K04, K16, K11 per step) | Immutable after signing, except `state` |
-| `plan_step` | plan, number, crossing `k01 / k05 / k09 / k10 / k11`, kind `read / model_call / write / ask / disclose` (`ask` only with `k05`, 4.1; `disclose` only with `k01`, 4.2), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
+| `plan_step` | plan, number, crossing `k01 / k05 / k09 / k10 / k11`, kind `read / model_call / write / ask / disclose / deliver` (`ask` only with `k05`, 4.1; `disclose` and `deliver` only with `k01`, 4.2 and 4.3), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
 | `step_token_issued` | plan, step, attempt, jti, expires | Unique on (plan, step, attempt): one token per attempt |
 | `standing_order` | id, signer, delegation, agent, content (canonical JSON), content_hash, signature_set, state `active / expired / revoked / ended`, ended_reason, last_fired | Content per contract `StandingOrderContent` |
 | `order_key` | id, holder, passkey_credential_id, passkey_public_key, k18_key_ref (ring `k02.order/<pseudonym>`), certificate (optional, K22), state, created, revoked_at | One active key per person |
@@ -79,6 +79,10 @@ An agent asks the assistant (K05) for a grounded answer through a step of its ow
 
 Information leaves the person only through a step of kind `disclose` with crossing `k01` (ADR-0022): when an agent answers an inbound request, and when an agent sends a request to another agent (the request text discloses the person's data too). Scope `disclose:<resource>`, target `k01:request/<id>` or `k01:agent/<agent>`, cap 30 s. K01 consumes the token, checks that the released content's data classes and sources are covered by the step's `disclose` scopes (from the evidence of the run: K09 sources, K05 claims, connector reads), releases it to that target only, and writes `t.step` and `t.request` with what was disclosed. Uncovered parts are withheld, never summarised.
 
+### 4.3 Delivery steps
+
+A result for the principal goes back through a step of kind `deliver` with crossing `k01`, target `k01:principal`, cap 30 s, scope `read:<resource>` of what it summarises. K01 consumes the token, posts the content to the principal of the plan only (own conversation, Teams chat or web inbox, as the mandate names), and writes `t.step`. A deliver step is not an external effect under the rule of two (K06 LLD 4.2); a mail to the person is a `mail.send` through K11 and is one.
+
 ## 5. Failure and retry
 
 - A step whose token expired before use, whose target answered with an error, or that timed out is `failed` (entry `t.step` by the crossing).
@@ -124,10 +128,10 @@ A standing order may carry an `inbound` rule instead of a schedule: requesters (
 
 ## 8. Example: the 8:00 mail summary
 
-1. The person signs in afresh, creates a standing delegation `mail:read` for the summary agent, and signs a standing order "daily 08:00 Europe/Tallinn, own mailbox, summary by Teams, 90 days".
+1. The person signs in afresh, creates a standing delegation `read:mailbox/self` for the summary agent, and signs a standing order "daily 08:00 Europe/Tallinn, own mailbox, summary to my Teams chat, 90 days".
 2. At 07:58 the K06 controller fires the trigger and gets a grant for (order, 08:00). K02 runs the checks of 6.3.
-3. The agent files a plan: step 1 read the own mailbox through K09 (estimate 20 s), step 2 summarise through K10 (90 s), step 3 deliver through K11 (30 s). K02 checks and signs it.
-4. For each step the agent gets one step token; K09 reads only the signer's mailbox through the narrowed application permission; K10 and K11 do their steps.
+3. The agent files a plan: step 1 read the own mailbox through K09 (estimate 20 s), step 2 summarise through K10 (90 s), step 3 deliver to the principal through K01 (kind `deliver`, 30 s; 4.3). K02 checks and signs it.
+4. For each step the agent gets one step token; K09 reads only the signer's mailbox through the narrowed application permission; K10 summarises; K01 posts the summary into the person's Teams chat. The session holds `untrusted_input` and `sensitive_data` but never `external_effect`, so the rule of two is kept (K06 LLD 4.2).
 5. The summary is delivered; the session ends; grant and plan close. At 09:00 the agent has no way to read the mailbox, because no mandate exists.
 6. If the person leaves the organisation, deprovisioning (class A) or the missed review (class B) ends the order, and the next fire is refused.
 

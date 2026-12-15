@@ -1,0 +1,200 @@
+openapi: 3.1.0
+info:
+  title: "K09 knowledge layer: availability, directory and rooms"
+  version: 0.1.0
+  description: >
+    Structured live reads for scheduling (K09 LLD 3.5, ADR-0022): free/busy slots of people and
+    rooms, address book lookups and the room list. Results contain only times, ids, names and
+    fixed enums, never free text from events (no subject, body, location text or attendee
+    list). They carry trust internal and data class internal, so they never switch on
+    untrusted_input in an agent session (K06 LLD 4). Every call is decided by K03 (Target kinds
+    calendar.free-busy, directory, places, or calendar with owner = principal for the own
+    calendar) and evidenced in K13 like a retrieval.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k09.availability.v1
+  x-mycelvion-consumers: [k05, k06, k07]
+servers:
+  - url: https://k09-retrieval.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - accessToken: []
+tags:
+  - name: Availability
+paths:
+  /v1/availability:
+    post:
+      tags: [Availability]
+      operationId: getAvailability
+      summary: Free/busy slots of people and rooms in a time window (Graph getSchedule)
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AvailabilityRequest" }
+      responses:
+        "200":
+          description: Slots per participant; participants the caller may not see are omitted without a count
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AvailabilityResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/directory:
+    get:
+      tags: [Availability]
+      operationId: lookupDirectory
+      summary: Address book lookup by name or address (Graph users and people)
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2, maxLength: 200 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 25, default: 10 } }
+      responses:
+        "200":
+          description: Matching entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DirectoryEntry" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/places:
+    get:
+      tags: [Availability]
+      operationId: listPlaces
+      summary: Rooms and workspaces of the area (Graph places)
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: building, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: min_capacity, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Rooms
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Place" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Access token from K02 (audience k09, DPoP-bound) or a step token of a plan step with
+        crossing k09, kind read; plus mTLS.
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { type: string }
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+  responses:
+    Invalid:
+      description: Invalid request (window too long, too many participants)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Forbidden:
+      description: Operation not allowed; reason in the evidence chain
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: K03, K13 or K14 unavailable or halted; nothing released
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+  schemas:
+    Participant:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [self, person, place] }
+        id: { type: string, maxLength: 320, description: "Directory id or address; ignored for self" }
+    AvailabilityRequest:
+      type: object
+      required: [participants, start, end]
+      properties:
+        participants:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/Participant" }
+        start: { $ref: "common.yaml#/$defs/Timestamp" }
+        end:
+          $ref: "common.yaml#/$defs/Timestamp"
+          description: At most 31 days after start
+        slot_minutes: { type: integer, enum: [15, 30, 60], default: 30 }
+      additionalProperties: false
+    Slot:
+      type: object
+      required: [start, end, status]
+      properties:
+        start: { $ref: "common.yaml#/$defs/Timestamp" }
+        end: { $ref: "common.yaml#/$defs/Timestamp" }
+        status: { type: string, enum: [free, tentative, busy, out_of_office, working_elsewhere, unknown] }
+      additionalProperties: false
+    AvailabilityResult:
+      type: object
+      required: [participants, trust, data_class]
+      properties:
+        participants:
+          type: array
+          items:
+            type: object
+            required: [participant, slots]
+            properties:
+              participant: { $ref: "#/components/schemas/Participant" }
+              slots: { type: array, items: { $ref: "#/components/schemas/Slot" } }
+              working_hours:
+                type: object
+                properties:
+                  time_zone: { type: string, maxLength: 64 }
+                  days: { type: array, items: { type: string, enum: [mon, tue, wed, thu, fri, sat, sun] } }
+                  start: { type: string, pattern: "^[0-2][0-9]:[0-5][0-9]$" }
+                  end: { type: string, pattern: "^[0-2][0-9]:[0-5][0-9]$" }
+        trust: { const: internal }
+        data_class: { const: internal }
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+      additionalProperties: false
+    DirectoryEntry:
+      type: object
+      required: [id, display_name]
+      properties:
+        id: { type: string, maxLength: 128 }
+        display_name: { type: string, maxLength: 256 }
+        mail: { type: string, format: email }
+        department: { type: string, maxLength: 128 }
+        job_title: { type: string, maxLength: 128 }
+      additionalProperties: false
+    Place:
+      type: object
+      required: [id, display_name, mail]
+      properties:
+        id: { type: string, maxLength: 128 }
+        display_name: { type: string, maxLength: 256 }
+        mail: { type: string, format: email, description: Room mailbox; booking goes through calendar.write with the room as attendee }
+        building: { type: string, maxLength: 100 }
+        floor: { type: string, maxLength: 20 }
+        capacity: { type: integer, minimum: 0 }
+        features: { type: array, items: { type: string, enum: [display, video_conference, whiteboard, wheelchair_access] } }
+      additionalProperties: false
