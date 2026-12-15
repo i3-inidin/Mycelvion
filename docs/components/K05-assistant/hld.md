@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-K05 answers people's questions **only from approved evidence**. Every answer names its sources and their status; when evidence is missing or contradictory, the assistant abstains instead of guessing.
+K05 answers people's questions **only from approved evidence**. Every answer names its sources and their status; when evidence is missing, or when contradicting sources rank the same, the assistant abstains instead of guessing. When one contradicting source clearly ranks higher, it answers from that source and names the differing one.
 
 ## 2. Responsibility
 
@@ -18,7 +18,8 @@ K05 answers people's questions **only from approved evidence**. Every answer nam
 - Retrieval through K09 and generation through K10, nothing else (I-02).
 - **Grounding:** every statement in the answer cites at least one passage; citations are verified before the answer is released.
 - **Status** of the answer from the status of the evidence used (authoritative, reviewed, proven, proposal).
-- **Abstention** when evidence is missing, insufficient or contradictory, with a short reason class.
+- **Abstention** when evidence is missing or insufficient, or contradicts at the same rank, with a short reason class.
+- **Ranking of contradictions** before abstaining (LLD 2.3), so that old drafts next to current rules do not silence the assistant.
 - Personal memory and preferences from K12 (only the user's own, I-13).
 - Feedback to K12 (L1 record).
 

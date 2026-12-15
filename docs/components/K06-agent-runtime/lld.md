@@ -138,7 +138,15 @@ An agent definition may contain an extraction step: a sub-session with its own s
 - An error in one trigger is recorded on that trigger and never stops the evaluation of other triggers.
 - Resume after a pause never replays missed times, unless `catch_up` is `latest_one`.
 
-A trigger names agent, purpose, input template, delegation, and expiry (≤ delegation expiry). It pauses when the delegation is revoked or past review, when the admission is not `admitted`, or when K14 halts the agent.
+A trigger names agent, purpose, input template, delegation, and expiry (≤ delegation expiry). It pauses when the delegation is revoked or past review, when the admission is not `admitted`, when K14 halts the agent, when K02 reports that the person must sign in again for On-Behalf-Of (`sign_in_required`, K02 LLD 5.6), or on a loop (5.2).
+
+### 5.2 Loop protection
+
+Rate limits and K16 budgets stop a loop only late. Each session therefore carries a **causation chain**: the ordered list of (trigger, agent) pairs that led to it.
+
+- An event counts as caused by a session if it names that session's run (e.g. `k11.execution.done`), or if it names an object that a K11 execution of that session wrote (`target_ref`, looked back 24 h), e.g. a K09 change event for a file the agent wrote or an inbound ticket webhook for a ticket it created.
+- A trigger does not fire on an event caused by a session of the **same trigger**, and not when the chain would exceed **3** hops (configurable up to 10). The fire is skipped with reason `loop`.
+- After 3 loop skips within one hour, the trigger pauses with reason `loop`, and a finding goes to K21 for the agent's responsible person.
 
 ---
 
@@ -176,7 +184,7 @@ Step content is not stored by K06; content lives in the run record (K12, pseudon
 
 ## 9. Operations and tests
 
-Controller with 2 instances (leader election for triggers), proxy as DaemonSet, sandboxes on a dedicated node pool with `runsc`. Tests: each flag and each combination; warm sandboxes hold no keys before a claim; answer withheld when the seal write fails; schedule semantics (daylight saving gap and overlap, catch-up, lateness, one fire per time under concurrent controllers, manual start passes all checks, one failing trigger does not stop others); filter downgrade for K09; header spoofing from a sandbox (refused, no direct egress); K03 baseline cases; kill within 5 s; trigger pause on revocation; structured extraction schema checks; sandbox hardening checks (no service account token, no host paths, egress only to proxy).
+Controller with 2 instances (leader election for triggers), proxy as DaemonSet, sandboxes on a dedicated node pool with `runsc`. Tests: each flag and each combination; warm sandboxes hold no keys before a claim; answer withheld when the seal write fails; schedule semantics (daylight saving gap and overlap, catch-up, lateness, one fire per time under concurrent controllers, manual start passes all checks, one failing trigger does not stop others); filter downgrade for K09; header spoofing from a sandbox (refused, no direct egress); K03 baseline cases; kill within 5 s; trigger pause on revocation; self-trigger and chain-length loops through K11 events, K09 change events and inbound hooks; pause on `sign_in_required`; structured extraction schema checks; sandbox hardening checks (no service account token, no host paths, egress only to proxy).
 
 ---
 
