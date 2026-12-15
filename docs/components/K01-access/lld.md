@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.6 (external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 15 Dec 2026, draft 0.7 (A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -80,15 +80,15 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 
 `k01.api.v1` exposes the same functions as the web app for programs: ask, conversations, search, cite, own delegations and their reviews, own budget, own data requests, and the agent functions of 2.7 (personal instance, tasks with their plans, referrals, standing orders, order keys, inbox, activity, agent directory). OAuth with DPoP; tokens with audience `k01-api`.
 
-### 2.5 Slack and A2A (stage 2)
+### 2.5 Slack (stage 2) and A2A (stage 3)
 
-Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM, tokens through K02). A2A exposes the assistant as an A2A agent card with the same tools as MCP. Both are adapters on the channel core; no new rules.
+Slack follows the Teams adapter pattern (Slack app, sign-in via the customer IDM, tokens through K02). A2A comes in stage 3, together with agent-to-agent calls between platform agents (K06 L06-2) and the agent endpoint of the external entry (part 2, 2); until then agents reach other agents through MCP `request` and REST (2.6). A2A exposes the assistant as an A2A agent card with the same tools as MCP. Both are adapters on the channel core; no new rules.
 
 ---
 
 ### 2.6 Inbound agent requests and disclosure (ADR-0022)
 
-- **Inbound:** people and platform agents ask a person's agent through MCP `request`, A2A or `POST /api/v1/agents/{agent}/requests`. K01 records `t.request`, asks K02 for the person's inbound order and hands a covered request to K06 (mandate `agent_request`); otherwise it puts it into the person's inbox (3). The caller's token gives the request no rights; platform agents send it with a `disclose` step token (target `k01:agent/<agent>`), because the request text leaves their person. Registered partners (ADR-0027) are the only outside agents; they use the external entry ([part 2](lld-external.md)) and appear in inbound rules as kind `partner`.
+- **Inbound:** people and platform agents ask a person's agent through MCP `request`, `POST /api/v1/agents/{agent}/requests` or, from stage 3, A2A. K01 records `t.request`, asks K02 for the person's inbound order and hands a covered request to K06 (mandate `agent_request`); otherwise it puts it into the person's inbox (3). The caller's token gives the request no rights; platform agents send it with a `disclose` step token (target `k01:agent/<agent>`), because the request text leaves their person. Registered partners (ADR-0027) are the only outside agents; they use the external entry ([part 2](lld-external.md)) and appear in inbound rules as kind `partner`.
 - **Disclosure crossing:** answers to inbound requests leave only through K01 with a `disclose` step token of the receiving agent's plan. K01 consumes it once, compares the answer's data classes and sources with the step's `disclose` scopes, releases the covered part to the requester only, and writes `t.step` and `t.request` (`answered`, what was disclosed). For `<kind>/requester` scopes it also checks that each item's subject is the requester (ADR-0023, K02 LLD part 2, 4.2).
 - **Group requests:** a person may send one request to several listed agents at once (e.g. "who of the team can take a shift on Friday?"). K01 fans it out as one inbound request per agent; the sending agent needs one `disclose` step per fan-out (target `k01:group/<group>`), and each receiving agent answers under its own inbound order. Answers are collected for the sender only.
 - **AI notice:** every message an agent sends to a person through K01 is labelled as coming from an AI agent, with the agent's name and its responsible person (EU AI Act Art. 50(1), ADR-0026).

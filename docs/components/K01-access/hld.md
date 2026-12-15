@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
-| **Build stage** | 1 (web, Teams, MCP, REST); Slack and A2A from stage 2; external entry stage 3; phone agent stage 4 |
+| **Version** | 15 Dec 2026, draft 0.2 (A2A in stage 3) |
+| **Build stage** | 1 (web, Teams, MCP, REST); Slack from stage 2; A2A and external entry stage 3; phone agent stage 4 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K01, 3.1 (F1, F2), I-01, I-07; [ADR-0012](../../decisions/ADR-0012.md), [ADR-0015](../../decisions/ADR-0015.md); analysis 8 (Keyportis, intermediary pattern); [K02 LLD](../K02-identity/lld.md), [K05 LLD](../K05-assistant/lld.md) |
 | **LLD** | [lld.md](lld.md); part 2 [lld-external.md](lld-external.md) (outward-facing agents); part 3 [lld-voice.md](lld-voice.md) (phone agent, [ADR-0029](../../decisions/ADR-0029.md)) |
 
@@ -17,7 +17,7 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 - **Teams integration** as a chatbot with single sign-on via Entra ID.
 - **MCP server** for agents and MCP-capable clients (tools `ask`, `search`, `cite`).
 - **REST API** as the programming interface.
-- **Slack** (stage 2) and **A2A** (stage 2) through the same internal path.
+- **Slack** (stage 2) and **A2A** (stage 3, with agent-to-agent calls, K06 L06-2) through the same internal path.
 - **External entry** for front agents (stage 3, ADR-0027) and the **phone agent** through a connected telephony provider (stage 4, ADR-0029): call control, speech through K10, deterministic AI notice, consent, verification and hand-over dialogues.
 - Sign-in through K02, token exchange per downstream component, purpose and run on every call (I-01).
 - Accessibility (WCAG 2.2 AA, European Accessibility Act) and German/English UI.
