@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (structured availability, directory and rooms, 3.5) |
+| **Version** | 15 Dec 2026, draft 0.5 (rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -107,6 +107,8 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 | OData | Not standardised | If the service accepts the user's token | `live_only`, or `mapped` per entity set |
 | REST with OpenAPI | Not standardised | If the service accepts the user's token (OAuth) | `live_only` |
 | MCP | Not standardised | MCP server called with an exchanged token (intermediary pattern) | `live_only` |
+
+**`row_owner`** (ADR-0023) is for systems of per-employee records (HR, payroll, contracts) that have no rights a connector could take over: one field of each record (e.g. `employee_id`) is mapped to a K02 person through an IdP attribute (e.g. Entra `employeeId`); only that person is a reader, and agents acting for that person within their delegation. Records whose field maps to no active person are readable by no one through Mycelvion. Fields of GDPR Art. 9 (e.g. sick-leave reasons) get the data class `personal-special` and are never indexed; the connector reads them live only. Each hit carries its subject (the mapped person) for the disclosure check in K01.
 
 `mapped` means an administrator assigns groups per source, bucket, repository or entity set. Every mapping is a K03-checked administration action and appears in the evidence entry of each ingest (`rights_mode`). If neither `taken_over` nor `mapped` is configured, the source is `live_only`.
 

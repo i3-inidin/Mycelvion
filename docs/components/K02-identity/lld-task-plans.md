@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (assistant steps 4.1, disclosure steps 4.2, inbound requests 6.5, [ADR-0022](../../decisions/ADR-0022.md)) |
+| **Version** | 15 Dec 2026, draft 0.4 (delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
@@ -78,6 +78,8 @@ An agent asks the assistant (K05) for a grounded answer through a step of its ow
 ### 4.2 Disclosure steps
 
 Information leaves the person only through a step of kind `disclose` with crossing `k01` (ADR-0022): when an agent answers an inbound request, and when an agent sends a request to another agent (the request text discloses the person's data too). Scope `disclose:<resource>`, target `k01:request/<id>` or `k01:agent/<agent>`, cap 30 s. K01 consumes the token, checks that the released content's data classes and sources are covered by the step's `disclose` scopes (from the evidence of the run: K09 sources, K05 claims, connector reads), releases it to that target only, and writes `t.step` and `t.request` with what was disclosed. Uncovered parts are withheld, never summarised.
+
+**About the requester only.** A scope `disclose:<kind>/requester` (ADR-0023) covers only items whose subject is the requester: the person who sent the request, or the account an external requester is bound to (ADR-0027). The subject comes from the read's evidence (K09 `row_owner` hit, connector record owner), never from the agent's text. K01 withholds every item with another subject or none.
 
 ### 4.3 Delivery steps
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (agent directory, contacts limit, [ADR-0022](../../decisions/ADR-0022.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml); Cedar actions `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence type `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -55,7 +55,7 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 | `skill` | `SKILL.md` text (front matter `name`, `description`, then instructions), hash, tools referenced |
 | `knowledge_space` | K09 space id, data class, writers |
 | `model` | K10 catalogue id, provider, location, data classes, model card link |
-| `app` | standard app connected via K07: system, K09 connectors, action types, inbound event types, workflow templates |
+| `app` | standard app connected via K07: system, K09 connectors, action types (product types, or an action type package of the installation, ADR-0023, admitted with the app), inbound event types, workflow templates |
 | `workflow` | K07 workflow definition (steps, approvals, triggers), see [K07 LLD](../K07-workflows-apps/lld.md) |
 
 ### 2.2 Version rules

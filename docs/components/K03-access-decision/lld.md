@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (default rules for typed actions on own targets, scope pattern catalogue) |
+| **Version** | 15 Dec 2026, draft 0.4 (action type packages and package scope patterns, ADR-0023) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -93,6 +93,7 @@ A delegation scope (K02) has the form `<mode>:<resource>` with the modes `read`,
 | `mailbox/self`, `calendar/self`, `files/self` | the principal's own mailbox, calendar or files (`Target` of that kind with `owner` = principal) |
 | `calendar/free-busy`, `directory`, `places` | the organisation-wide reads of free/busy times, the address book and rooms (`Target` kinds `calendar.free-busy`, `directory`, `places`) |
 | `ticket/self` | ticket systems of the area (`Target` kind `ticket`); K11 always sets the principal as requester |
+| `<kind>/self`, `<kind>/team`, `<kind>/requester` | registered by an admitted action type package for its own kinds (ADR-0023): own records, the team's records (ADR-0026 facts), and `disclose` only about the requester |
 
 Patterns are a closed list, published in the `scope_patterns` section of [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml); a new pattern is a minor change of that catalogue. Free wildcards (`*:*`) are refused when a delegation is created (K02 validates against this list via `GET /v1/catalogues`).
 
@@ -119,7 +120,7 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 
 **Relationships (K03-D4):** group membership comes from K02 (SCIM and reconciler, transitively resolved, so `principal in Group::"…"` also covers nested groups; groups are identified by the IDM's object id, K02 LLD 6.3); document readers come from K09's index (source rights taken over in W1) and are passed with each hit. No separate relationship store in stage 1. If customers need relationships that neither the IDM nor the sources hold (e.g. "manager of", "member of project X"), OpenFGA is the candidate (L03-1).
 
-New action types are added with K11's action catalogue (stage 2); each needs a schema version and is a minor contract change.
+New product action types are added with K11's action catalogue (stage 2); each needs a schema version and is a minor contract change. Installation types from action type packages (ADR-0023) use the fixed actions `package.write`, `package.change` and `package.delete` with `context.action_type`; policies may name the type, e.g. `context has action_type && context.action_type == "hr.leave-request"`.
 
 ---
 

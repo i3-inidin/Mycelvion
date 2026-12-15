@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.18.0
+version: 0.19.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -142,7 +142,7 @@ types:
       source: { type: id }
       change: { type: code, values: [configured, mapping_changed, stopped] }
       standard: { type: code }
-      rights_mode: { type: code, values: [taken_over, mapped, live_only] }
+      rights_mode: { type: code, values: [taken_over, mapped, live_only, row_owner] }
       mapping_hash: { type: hash }
   l.recorded:
     version: 1

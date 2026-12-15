@@ -561,5 +561,51 @@
    "agents_allowed": true
   },
   "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "hr-leave-anna"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "hr.leave",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-anna"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "hr-leave-dora"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "hr.leave",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
+    }
+   }
+  },
+  "parents": []
  }
 ]

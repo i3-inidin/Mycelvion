@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (plan step check, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (routes of action type packages) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -43,7 +43,7 @@ Each block writes `h.guardian` to K13 and publishes `k20.blocked`. Where the gua
 
 A guardian and its target must never read the same request differently (parser differential, request smuggling). Every translator therefore:
 
-- **Allows only listed routes:** an allow-list of method, route and query parameters per action type. Anything else is blocked with `unsupported_request`, including Microsoft Graph `$batch`, JSON batching and unlisted content types.
+- **Allows only listed routes:** an allow-list of method, route and query parameters per action type; for package types the routes come from the admitted package (K11 LLD 2.3), reloaded when its admission changes. Anything else is blocked with `unsupported_request`, including Microsoft Graph `$batch`, JSON batching and unlisted content types.
 - **Rejects ambiguous framing:** TLS ends at the guardian. Requests with both `Content-Length` and `Transfer-Encoding`, repeated length headers, obsolete line folding, or paths with double encoding or dot segments are blocked.
 - **Rejects ambiguous bodies:** JSON with duplicate keys, invalid UTF-8, numbers outside I-JSON (RFC 7493) or fields not in the action type's schema; multipart only for action types with attachments and only with the declared parts; MIME (SMTP) parsed into a strict structure with a nesting limit.
 - **Forwards what it checked:** the guardian rebuilds the request from its parsed form (canonical headers and body) and sends that upstream, never the original bytes. Parameters and `content_hash` are computed from the same parsed form, with the recipe in K11 LLD 2.2.

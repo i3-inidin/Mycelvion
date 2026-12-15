@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (plan steps, retry, user context, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.3 (action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -44,7 +44,7 @@ flowchart LR
 
 ## 2. Action types
 
-The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml) defines per action type: parameter JSON Schema, mode (`read`, `write`, `change` or `delete`, ADR-0022), tool class, which parameters are content (checked by detectors), default token lifetime, and the K16 limit quantities it produces. Each action type is also a Cedar action in K03's schema (under `execute` or `approve`). Stage 2 starts with `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`, and the internal `skill.publish` (class A, target K04, used by the K12 publisher) and `workflow.start` (class A, target K07: an agent hands work to people through an admitted workflow, K06 LLD 2.2). A dry run (`POST /v1/rulebook/evaluate`) runs schema, detectors and rulebook without state, token or execution, for K08 test runs and for testing proposed rule document versions.
+The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml) defines per action type: parameter JSON Schema, mode (`read`, `write`, `change` or `delete`, ADR-0022), tool class, which parameters are content (checked by detectors), default token lifetime, and the K16 limit quantities it produces. Each product action type is also a Cedar action in K03's schema (under `execute` or `approve`); installation types come from packages (2.3). Stage 2 starts with `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`, and the internal `skill.publish` (class A, target K04, used by the K12 publisher) and `workflow.start` (class A, target K07: an agent hands work to people through an admitted workflow, K06 LLD 2.2). A dry run (`POST /v1/rulebook/evaluate`) runs schema, detectors and rulebook without state, token or execution, for K08 test runs and for testing proposed rule document versions.
 
 ### 2.1 Tool classes
 
@@ -67,6 +67,15 @@ Parameters are normalised **once**, at declaration, so that K11, K19, K20 and th
 
 For each action type and protocol, one shared corpus checks that the K11 adapter's request, read back by the K20 translator, yields the same `params` and `content_hash` (K20 LLD 2.1).
 
+
+### 2.3 Action type packages (ADR-0023)
+
+An installation adds its own action types as a package ([`k11-action-package.schema.yaml`](../../../contracts/k11-action-package.schema.yaml)) in the manifest of a K04 `app` entry. When the entry is admitted, K11 loads the package into its catalogue next to the product types; when the admission ends, the types disappear and open declarations of them are refused.
+
+- A package type is declared like a product type, with its full name (`hr.leave-request`) as `action`. K11 asks K03 with the fixed Cedar action of its mode (`package.write`, `package.change`, `package.delete`) and the type name in the context (`action_type`), so the K03 schema never changes per customer.
+- Parameters are normalised and hashed as in 2.2; the package's `additionalProperties: false` is enforced at admission.
+- The tool adapter sends only the package's `routes`; the K20 translator for that tool gets the same routes as its allow-list (K20 LLD 2.1). A package cannot add a route to a product type or to another package.
+- Namespaces are unique per installation and never equal a product prefix.
 ---
 
 ## 3. H2: decision

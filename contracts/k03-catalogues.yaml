@@ -3,7 +3,7 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.2.0
+version: 0.3.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   - id: public
@@ -103,3 +103,15 @@ scope_patterns:
   - pattern: ticket/self
     covers: { entity: [Target], kind: ticket }
     note: Tickets are always created with the principal as requester (K11)
+package_scope_patterns:
+  # Forms an admitted action type package may register for its own kinds (ADR-0023). K02
+  # accepts them only after the package's K04 app entry is admitted, and only for the
+  # package's kinds.
+  - form: <kind>/self
+    covers: { entity: [Target], kind: "<kind>", owner: self }
+  - form: <kind>/team
+    covers: { entity: [Target], kind: "<kind>", owner: team }
+    note: Team from K02 facts (manager and team groups, ADR-0026)
+  - form: <kind>/requester
+    covers: { entity: [Target], kind: "<kind>", owner: requester }
+    note: Only with mode disclose; K01 releases only items whose subject is the requester

@@ -11,6 +11,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Action token | Aktions-Token | Token issued by K19 for exactly one action, after authorisation, rulebook and approval |
 | Approval | Freigabe | What an agent holds: permission to obtain a right for a mandate, never the right itself; only crossings hold credentials (I-22) |
 | Agent directory | Agenten-Adressbuch | K04 list of agents that may be asked, for whom they act and what they answer (ADR-0022) |
+| Action type package | Aktionstyp-Paket | An installation's own action types (e.g. `hr.leave-request`) with parameters, routes and kinds, admitted with a K04 app (ADR-0023) |
 | Area | Bereich | A strictly separated partition within one installation (formerly "tenant") |
 | Audit package | Prüfpaket | Signed export of evidence entries with proofs, for auditors and authorities |
 | Authoritative / reviewed / proven / proposal | maßgeblich / geprüft / bewährt / Vorschlag | The four statuses of a knowledge or memory entry |

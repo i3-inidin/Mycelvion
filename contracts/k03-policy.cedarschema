@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.4.0 (action type workflow.start).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.5.0 (action type packages, ADR-0023).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person or service from the access token's sub (never the agent).
@@ -57,7 +57,7 @@ namespace Mycelvion {
   entity Target = {             // target of an action or read (mailbox, calendar, directory, system)
     area: Area,
     data_class: String,
-    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, workflow, or a system kind
+    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, workflow, a package kind (hr.leave), or a system kind
     owner?: Person,             // for a person's own mailbox, calendar or files
   };
   entity RegistryEntry = {      // K04 registry entry (agent, tool, skill, knowledge space, model, app)
@@ -91,6 +91,7 @@ namespace Mycelvion {
     intermediary?: String,      // pseudonym of an intermediary, if any
     amount_cents?: Long,        // for typed actions with an amount
     second_person?: Bool,       // set when the request is the approval by a second person
+    action_type?: String,       // for package.* actions: the package type, e.g. hr.leave-request (ADR-0023)
     session?: SessionFlags,     // agent sessions only: set by the K06 session proxy (I-07)
   };
   type SessionFlags = {         // monotonic within one agent session (K06 LLD 4)
@@ -137,6 +138,22 @@ namespace Mycelvion {
   action "execute";
   action "approve";
   action "mail.send", "file.write", "calendar.write", "ticket.create", "workflow.start", "payment.create", "skill.publish" in [Action::"execute", Action::"write"] appliesTo {
+    principal: [Person],
+    resource: [Target],
+    context: RequestContext,
+  };
+  // Installation action type packages (ADR-0023); the concrete type is context.action_type
+  action "package.write" in [Action::"execute", Action::"write"] appliesTo {
+    principal: [Person],
+    resource: [Target],
+    context: RequestContext,
+  };
+  action "package.change" in [Action::"execute", Action::"change"] appliesTo {
+    principal: [Person],
+    resource: [Target],
+    context: RequestContext,
+  };
+  action "package.delete" in [Action::"execute", Action::"delete"] appliesTo {
     principal: [Person],
     resource: [Target],
     context: RequestContext,

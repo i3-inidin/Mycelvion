@@ -8,8 +8,8 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K18 | [Keys, package and operations](K18-keys-package-operations/) | draft 0.4 |
 | K13 | [Evidence chain](K13-evidence-chain/) | draft 0.3 |
 | K02 | [Identity](K02-identity/) | draft 0.4 |
-| K03 | [Access decision](K03-access-decision/) | draft 0.3 |
-| K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.4 |
+| K03 | [Access decision](K03-access-decision/) | draft 0.4 |
+| K09 | [Knowledge layer](K09-knowledge-layer/) | draft 0.5 |
 | K10 | [Model gateway](K10-model-gateway/) | draft 0.1 |
 | K16 | [Costs and limits](K16-costs/) | draft 0.1 |
 | K05 | [Assistant](K05-assistant/) | draft 0.1 |
@@ -19,10 +19,10 @@ One high-level design (`hld.md`) and one low-level design (`lld.md`) per compone
 | K15 | [Observability and quality](K15-observability-quality/) | draft 0.1 |
 | K17 | [Co-determination and data protection](K17-codetermination-privacy/) | draft 0.2 |
 | K19 | [Token service](K19-token-service/) (stage 2) | draft 0.1 |
-| K11 | [Action gateway](K11-action-gateway/) (stage 2) | draft 0.1 |
-| K20 | [Guardians](K20-guardians/) (stage 2) | draft 0.1 |
+| K11 | [Action gateway](K11-action-gateway/) (stage 2) | draft 0.3 |
+| K20 | [Guardians](K20-guardians/) (stage 2) | draft 0.3 |
 | K21 | [Reporting system](K21-reporting-system/) (stage 2) | draft 0.1 |
-| K04 | [Registry and marketplace](K04-registry-marketplace/) | draft 0.1 |
+| K04 | [Registry and marketplace](K04-registry-marketplace/) | draft 0.3 |
 | K06 | [Agent runtime](K06-agent-runtime/) (stage 2) | draft 0.7 |
 | K07 | [Workflows and standard apps](K07-workflows-apps/) (stage 2) | draft 0.1 |
 | K08 | [Agent builder](K08-agent-builder/) (stage 2) | draft 0.1 |
