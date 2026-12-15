@@ -49,8 +49,8 @@ features:
     default: "off"
     enforced_by: [k01, k09]
     effect_when_off: >
-      K01 offers no E1 verification and K09 refuses lookupContact; front conversations stay at E0
-      or E2.
+      K01 offers no E1 code and K20 refuses code messages; K09 refuses lookupContact unless
+      front.verify-magic-link is on. Without any other method front conversations stay at E0 or E2.
     legal_points:
       - GDPR Art. 6 legal basis and Art. 13 information duties for sending codes to contacts on file
       - ePrivacy rules for unsolicited messages
@@ -61,8 +61,10 @@ features:
     default: "off"
     enforced_by: [k01, k20]
     effect_when_off: >
-      K01 offers no magic link and refuses requestLink with 503; K20 blocks code messages that
-      contain a link. The one-time code stays available if front.contact-verification is on.
+      K01 offers no magic link and refuses requestLink with 503; K20 blocks messages that contain a
+      link. The one-time code stays available if front.contact-verification is on. With this
+      feature on, the magic link works on its own: K09 offers the contact lookup and K20 the link
+      template without front.contact-verification (G-49).
     legal_points:
       - GDPR Art. 6 and Art. 13 for messages to contacts on file
       - ePrivacy rules for unsolicited messages
