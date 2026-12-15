@@ -14,7 +14,14 @@ $defs:
     - tool
     - target
     - parameters
+    - plan_step
     properties:
+      plan_step:
+        description: "Step of the agent's signed task plan; action, tool and target must match the step (ADR-0020)"
+        $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
+      retry_of:
+        description: "Only for the one retry of a failed step: the K13 entry t.step of the failed attempt"
+        $ref: "common.yaml#/$defs/EvidenceRef"
       action:
         type: string
         description: Action type from k11.action-types.v1

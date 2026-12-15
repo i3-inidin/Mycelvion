@@ -105,7 +105,13 @@ delegations-delegation-task-grants:
   post:
     tags: [Delegations]
     operationId: createTaskGrant
-    summary: Narrow a standing delegation to one task (at most 1 hour)
+    summary: Issue the task grant for exactly one mandate (at most 1 hour, closed with the task)
+    description: >
+      Only the K06 controller, K07 and K05 may create grants, recognised by their K22 certificate.
+      K02 checks that the mandate exists, belongs to this delegation and its person, and is due now
+      (a standing order fire from its lead time, default 2 minutes, up to max_lateness). One grant per
+      mandate. The grant's scopes are the intersection of the requested scopes, the delegation and
+      the agent's admission. A delegation alone never yields a token (ADR-0020).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -116,8 +122,10 @@ delegations-delegation-task-grants:
         application/json:
           schema:
             type: object
-            required: [scopes, expires]
+            required: [mandate, runtime, scopes, expires]
             properties:
+              mandate: { $ref: "k02-identity.plans.schemas.yaml#/$defs/Mandate" }
+              runtime: { $ref: "common.yaml#/$defs/Id" }
               scopes:
                 type: array
                 minItems: 1
@@ -130,5 +138,33 @@ delegations-delegation-task-grants:
           application/json:
             schema: { $ref: "k02-identity.schemas.yaml#/$defs/TaskGrant" }
       "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+task-grants-grant:
+  parameters:
+    - { name: grant, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  get:
+    tags: [Delegations]
+    operationId: getTaskGrant
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Task grant
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/TaskGrant" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+  delete:
+    tags: [Delegations]
+    operationId: closeTaskGrant
+    summary: Close the grant when its session ends or its workflow step completes; its plans and tokens end with it
+    description: Called by the K06 controller or K07. A closed grant can never be used again; a new run needs a new mandate.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "204": { description: Closed; its tokens are on the revocation list }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
       "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

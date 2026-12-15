@@ -1,10 +1,11 @@
 openapi: "3.1.0"
 info:
   title: K19 token service
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Issue, consume and revoke action tokens (K19 LLD). Issue and consume only for K11 (mTLS\
     \ identity). Principal, agent and runtime key come from the forwarded access token (audience k19),\
-    \ never from the body. Token claims: k19-action-token.schema.yaml.\n"
+    \ never from the body. Each token is bound to one step of a signed task plan (ADR-0020); one\
+    \ replacement per step, against the failure entry in K13. Token claims: k19-action-token.schema.yaml.\n"
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -41,11 +42,19 @@ paths:
               type: object
               required:
               - declaration
+              - plan_step
               - params
               - decisions
               properties:
                 declaration:
                   $ref: "common.yaml#/$defs/Id"
+                plan_step:
+                  $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
+                retry_of:
+                  description: "Only for the one retry of the step: the K13 entry t.step of the failed\
+                    \ attempt. For a write whose outcome is unresolved, K19 answers 409 until the H5\
+                    \ observer has resolved it; a second failure closes the plan."
+                  $ref: "common.yaml#/$defs/EvidenceRef"
                 params:
                   $ref: "common.yaml#/$defs/Hash"
                 frame:
@@ -96,6 +105,8 @@ paths:
                     $ref: "common.yaml#/$defs/EvidenceRef"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "503":
           $ref: "#/components/responses/Halted"
   "/v1/tokens/{jti}":

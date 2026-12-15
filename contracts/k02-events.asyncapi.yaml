@@ -1,7 +1,7 @@
 asyncapi: 3.1.0
 info:
   title: "K02 events"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     K02 events (K02 LLD, sections 5 and 6), as CloudEvents 1.0. Contain pseudonyms only,
     never names or e-mail addresses. Each event is published after its K13 entry exists
@@ -9,7 +9,7 @@ info:
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k02.events.v1
-  x-mycelvion-consumers: [k01, k03, k09, k11, k12, k14, k15, k17, k19]
+  x-mycelvion-consumers: [k01, k03, k06, k07, k09, k10, k11, k12, k14, k15, k17, k19, k20]
 defaultContentType: application/cloudevents+json
 channels:
   persons:
@@ -24,6 +24,15 @@ channels:
       created: { $ref: "#/components/messages/DelegationCreated" }
       revoked: { $ref: "#/components/messages/DelegationRevoked" }
       reviewDue: { $ref: "#/components/messages/DelegationReviewDue" }
+  standingOrders:
+    address: mycelvion.k02.standing-orders
+    messages:
+      signed: { $ref: "#/components/messages/StandingOrderSigned" }
+      ended: { $ref: "#/components/messages/StandingOrderEnded" }
+  taskPlans:
+    address: mycelvion.k02.task-plans
+    messages:
+      closed: { $ref: "#/components/messages/TaskPlanClosed" }
   runtimes:
     address: mycelvion.k02.runtimes
     messages:
@@ -40,6 +49,12 @@ operations:
   publishDelegations:
     action: send
     channel: { $ref: "#/channels/delegations" }
+  publishStandingOrders:
+    action: send
+    channel: { $ref: "#/channels/standingOrders" }
+  publishTaskPlans:
+    action: send
+    channel: { $ref: "#/channels/taskPlans" }
   publishRuntimes:
     action: send
     channel: { $ref: "#/channels/runtimes" }
@@ -61,6 +76,50 @@ components:
     Pseudonym:
       $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
   messages:
+    StandingOrderSigned:
+      name: k02.standing-order.signed
+      summary: For the K06 controller, which creates or resumes the order's trigger
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [order, signer, agent, expires, evidence]
+                properties:
+                  order: { $ref: "common.yaml#/$defs/Id" }
+                  signer: { $ref: "#/components/schemas/Pseudonym" }
+                  agent: { $ref: "#/components/schemas/Pseudonym" }
+                  expires: { $ref: "common.yaml#/$defs/Timestamp" }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    StandingOrderEnded:
+      name: k02.standing-order.ended
+      summary: The order's trigger stops; the agent's responsible person is informed without personal details
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [order, reason, evidence]
+                properties:
+                  order: { $ref: "common.yaml#/$defs/Id" }
+                  reason: { type: string, enum: [signer, key_revoked, deprovisioned, suspended, erasure, delegation_ended, agent_withdrawn, kill_switch, review_missed, expired] }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    TaskPlanClosed:
+      name: k02.task-plan.closed
+      summary: For the crossings, which drop the plan's consumed-token entries, and for K15 (estimate against actual)
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [plan, state, evidence]
+                properties:
+                  plan: { $ref: "common.yaml#/$defs/Id" }
+                  state: { type: string, enum: [closed, failed, expired] }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     PersonProvisioned:
       name: k02.person.provisioned
       payload:

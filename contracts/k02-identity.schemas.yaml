@@ -55,7 +55,18 @@ $defs:
         pattern: "^k[0-9]{2}$"
       scope: { type: string }
       area: { $ref: "common.yaml#/$defs/Area" }
-      task_grant: { $ref: "common.yaml#/$defs/Id" }
+      plan_step:
+        description: >
+          Mandatory when the actor is an agent: the step of a signed task plan this token is for
+          (form <plan id>/<step number>). The token is single use for that step and its target (ADR-0020).
+        $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
+      retry_of:
+        description: >
+          Only for the one retry of a failed step: sequence number of the K13 entry t.step that
+          records the failure. For a write with an unresolved outcome, K02 refuses until the H5
+          observer has resolved it.
+        type: integer
+        minimum: 0
   ClientCredentialsGrant:
     type: object
     required: [grant_type, audience]
@@ -98,7 +109,7 @@ $defs:
           type: object
           required: [kind, id, revoked_before]
           properties:
-            kind: { type: string, enum: [principal, agent, runtime, delegation, area] }
+            kind: { type: string, enum: [principal, agent, runtime, delegation, area, task_grant, task_plan, standing_order, order_key] }
             id: { type: string }
             revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
   RuntimeStart:
@@ -214,7 +225,10 @@ $defs:
           code: { type: string }
           text: { type: string, maxLength: 200 }
       task_ref: { type: string }
-      mode: { type: string, enum: [interactive, standing] }
+      mode:
+        description: once closes the delegation when its single task grant closes (ADR-0020)
+        type: string
+        enum: [once, interactive, standing]
       autonomy: { $ref: "#/$defs/Autonomy" }
       valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
       expires:
@@ -229,17 +243,38 @@ $defs:
           id: { $ref: "common.yaml#/$defs/Id" }
           delegator: { $ref: "#/$defs/Pseudonym" }
           area: { $ref: "common.yaml#/$defs/Area" }
-          state: { type: string, enum: [active, review_overdue, expired, revoked] }
+          state: { type: string, enum: [active, review_overdue, expired, revoked, closed] }
+          sign_in:
+            description: >
+              Proof of the fresh IDM sign-in (at most 5 minutes old) that created, widened or last
+              confirmed the delegation; never the assertion itself.
+            type: object
+            required: [assertion_hash, auth_time]
+            properties:
+              assertion_hash: { $ref: "common.yaml#/$defs/Hash" }
+              auth_time: { $ref: "common.yaml#/$defs/Timestamp" }
+              acr: { type: string }
+              amr:
+                type: array
+                items: { type: string }
+          idm_class:
+            description: Capability class of the person's IDM connection; B allows standing delegations only with a fresh sign-in review at most every 7 days
+            type: string
+            enum: [A, B]
           review_due: { $ref: "common.yaml#/$defs/Timestamp" }
           revoked_at: { $ref: "common.yaml#/$defs/Timestamp" }
           revoked_reason: { $ref: "#/$defs/RevocationReason" }
           evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   TaskGrant:
     type: object
-    required: [id, delegation, scopes, expires]
+    required: [id, delegation, mandate, runtime, scopes, expires, state]
     properties:
       id: { $ref: "common.yaml#/$defs/Id" }
       delegation: { $ref: "common.yaml#/$defs/Id" }
+      mandate: { $ref: "k02-identity.plans.schemas.yaml#/$defs/Mandate" }
+      runtime: { $ref: "common.yaml#/$defs/Id" }
+      state: { type: string, enum: [open, closed, expired] }
+      closed_at: { $ref: "common.yaml#/$defs/Timestamp" }
       scopes:
         type: array
         items: { $ref: "#/$defs/Scope" }

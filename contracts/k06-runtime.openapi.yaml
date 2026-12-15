@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K06 agent runtime
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Agent sessions, messages, steps and triggers (K06 LLD). Every session runs isolated, on\
     \ behalf of one person, with a delegation that person granted, and with at most two of untrusted input,\
     \ sensitive data and external effect (I-07).\n"
