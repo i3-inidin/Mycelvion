@@ -99,6 +99,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k03.catalogues.v1` (purposes, data classes) | K03 | all | YAML, served by the API | draft, [file](../contracts/k03-catalogues.yaml) |
 | `k03.events.v1` | K03 | K01, K05, K09, K10, K11, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k03-events.asyncapi.yaml) |
 | `k09.retrieval.v1` | K09 | K05, K06, K12, K17 | OpenAPI | draft, [file](../contracts/k09-retrieval.openapi.yaml) |
+| `k09.availability.v1` (free/busy slots, address book, rooms) | K09 | K05, K06, K07 | OpenAPI | draft, [file](../contracts/k09-availability.openapi.yaml) |
 | `k09.ingest.v1` | K09 | K09 connector workers | OpenAPI | draft, [file](../contracts/k09-ingest.openapi.yaml) |
 | `k09.connector.v1` (implemented by each connector worker) | connector workers | K09 | OpenAPI | draft, [file](../contracts/k09-connector.openapi.yaml) |
 | `k09.events.v1` | K09 | K05, K12, K15, K17 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
@@ -110,12 +111,13 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k14.events.v1` | K14 | K02, K15, K17, K19, K21 | AsyncAPI | draft, [file](../contracts/k14-events.asyncapi.yaml) |
 | `k15.quality.v1` | K15 | K01, K17, K21 | OpenAPI | draft, [file](../contracts/k15-quality.openapi.yaml); telemetry via OTLP |
 | `k15.events.v1` | K15 | K14, K17, K21 | AsyncAPI | draft, [file](../contracts/k15-events.asyncapi.yaml) |
-| `k17.privacy.v1` | K17 | K01 and all holders of personal data | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
+| `k17.privacy.v1` | K17 | K01, all holders of personal data, K13 and K18 (legal hold check) | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
 | `k17.events.v1` | K17 | all holders of personal data | AsyncAPI | draft, [file](../contracts/k17-events.asyncapi.yaml) |
 | `k05.assistant.v1` | K05 | K01, K06, K07 (agents, assistant steps) | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
 | `k05.events.v1` | K05 | K12, K15 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
 | `k01.api.v1` (public REST API, inbound agent requests) | K01 | external clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml) |
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | people's MCP clients; external agents only through `request` (ADR-0022) | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |
+| `k01.external.v1` | K01 | Website widget, external agents, registered partners | OpenAPI | draft (stage 3), [file](../contracts/k01-external.openapi.yaml) |
 | `k12.experience.v1` | K12 | K01, K05, K06, K09, K10, K11, K17 | OpenAPI | draft, [file](../contracts/k12-experience.openapi.yaml) |
 | `k12.events.v1` | K12 | K04, K05, K09, K15, K21 | AsyncAPI | draft, [file](../contracts/k12-events.asyncapi.yaml) |
 | `k06.runtime.v1` | K06 | K01, K07, K15 | OpenAPI | draft (stage 2), [file](../contracts/k06-runtime.openapi.yaml) |
@@ -131,6 +133,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k19.events.v1` | K19 | K11, K15, K20, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k19-events.asyncapi.yaml) |
 | `k11.action.v1` | K11 | K01, K06, K07, K12, K20, K21 | OpenAPI | draft (stage 2), [file](../contracts/k11-action.openapi.yaml) |
 | `k11.action-types.v1` | K11 | K03 (Cedar actions), K06, K16, K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-action-types.yaml) |
+| `k11.action-package.v1` | K11 | K03, K04, K08, K20 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k11-action-package.schema.yaml) |
 | `k11.receipt.v1` | K11 | K20, K21, targets | JSON Schema (JWS payload) | draft (stage 2), [file](../contracts/k11-receipt.schema.yaml) |
 | `k11.events.v1` | K11 | K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
 | `k20.guardian.v1` (status, rules, probes) | K20 | K11, K15, K17 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |

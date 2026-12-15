@@ -3,7 +3,7 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.2.0
+version: 0.6.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   - id: public
@@ -67,6 +67,25 @@ purposes:
     data_classes: [public, internal, confidential, restricted, personal-special]
     agents_allowed: false
     legal_basis: gdpr-6-1-c
+  - id: compliance-attestation
+    description: >
+      Distribute mandatory information and training (e.g. EU AI Act Art. 4 literacy, policies)
+      and record confirmations; records go to the customer's LMS or HR system through an
+      action, never into K15 or K16 (K07 LLD 5.1)
+    paths: [h]
+    data_classes: [public, internal]
+    agents_allowed: true
+    legal_basis: gdpr-6-1-c
+    retention_days: 0
+  - id: customer-service
+    description: >
+      Front agents answer external requesters (ADR-0027): public information at E0, records of
+      the bound customer reference at E1 and E2, low-risk bookings and tickets
+    paths: [h]
+    data_classes: [public, internal, confidential]
+    agents_allowed: true
+    legal_basis: gdpr-6-1-b
+    retention_days: 90
   - id: operations
     description: Running the platform; no content
     paths: [f, w, h, l]
@@ -103,3 +122,20 @@ scope_patterns:
   - pattern: ticket/self
     covers: { entity: [Target], kind: ticket }
     note: Tickets are always created with the principal as requester (K11)
+  - pattern: absence/self
+    covers: { entity: [Target], kind: absence, owner: self }
+  - pattern: absence/team
+    covers: { entity: [Target], kind: absence, owner: team }
+    note: Direct reports of the principal (K02 manager fact, ADR-0026); state absent only
+package_scope_patterns:
+  # Forms an admitted action type package may register for its own kinds (ADR-0023). K02
+  # accepts them only after the package's K04 app entry is admitted, and only for the
+  # package's kinds.
+  - form: <kind>/self
+    covers: { entity: [Target], kind: "<kind>", owner: self }
+  - form: <kind>/team
+    covers: { entity: [Target], kind: "<kind>", owner: team }
+    note: Team from K02 facts (manager and team groups, ADR-0026)
+  - form: <kind>/requester
+    covers: { entity: [Target], kind: "<kind>", owner: requester }
+    note: Only with mode disclose; K01 releases only items whose subject is the requester

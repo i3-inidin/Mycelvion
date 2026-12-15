@@ -8,9 +8,16 @@ forbid (principal, action, resource)
 when { principal has areas && !principal.areas.contains(context.area) };
 
 @id("baseline.area.resource")
-@reason("I-15")
+@reason("I-15; organisation-wide exception of ADR-0024")
 forbid (principal, action, resource)
-when { resource has area && resource.area != context.area };
+when { resource has area && resource.area != context.area }
+// ADR-0024 (D1 = A): within one installation, the address book, free/busy times and inbound
+// agent requests may cross areas. Content (calendar entries, documents, mail) never does.
+unless {
+  (action == Mycelvion::Action::"read" && resource is Mycelvion::Target &&
+   ["directory", "calendar.free-busy"].contains(resource.kind)) ||
+  (action == Mycelvion::Action::"agent.request" && resource is Mycelvion::Agent)
+};
 
 @id("baseline.principal.inactive")
 @reason("K02 state")
@@ -99,3 +106,38 @@ when {
   context has session && context.session.untrusted_input && context.session.external_effect &&
   resource has data_class && ["confidential", "restricted", "personal-special"].contains(resource.data_class)
 };
+
+// Service accounts of organisational agents (ADR-0025): they act only through their agent,
+// only when a person on the account's user list instructed it, and never approve.
+@id("baseline.service-account.agent-only")
+@reason("ADR-0025, I-22")
+forbid (principal is Mycelvion::ServiceAccount, action, resource)
+unless { context has agent && context has delegation };
+
+@id("baseline.service-account.instructor")
+@reason("ADR-0025: user list")
+forbid (principal is Mycelvion::ServiceAccount, action, resource)
+unless { (context has instructed_by && context.instructed_by in principal.users &&
+          context.instructed_by.state == "active") ||
+         (context has requester && principal has external && principal.external) };
+
+// External requesters of front agents (ADR-0027). Unknown requesters (E0) get public data
+// only; verified requesters (E1, E2) only records of their bound customer reference; nobody
+// from outside changes, deletes or pays.
+@id("baseline.external.e0-public-only")
+@reason("ADR-0027: level E0")
+forbid (principal, action in [Mycelvion::Action::"read", Mycelvion::Action::"disclose"], resource)
+when { context has requester && context.requester.level == "E0" &&
+       resource has data_class && resource.data_class != "public" &&
+       !(resource is Mycelvion::Target && ["calendar.free-busy", "places"].contains(resource.kind)) };
+
+@id("baseline.external.own-reference")
+@reason("ADR-0027: requester-self")
+forbid (principal, action in [Mycelvion::Action::"read", Mycelvion::Action::"disclose"], resource)
+when { context has requester && resource is Mycelvion::Target && resource has reference &&
+       !(context.requester has reference && context.requester.reference == resource.reference) };
+
+@id("baseline.external.no-change")
+@reason("ADR-0027: contract changes, cancellations and payments go to a person")
+forbid (principal, action in [Mycelvion::Action::"change", Mycelvion::Action::"delete", Mycelvion::Action::"payment.create", Mycelvion::Action::"approve"], resource)
+when { context has requester && context.requester.level != "E2" };

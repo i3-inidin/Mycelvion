@@ -59,12 +59,22 @@
      }
     }
    ],
-   "state": "active"
+   "state": "active",
+   "manager": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
+    }
+   }
   },
   "parents": [
    {
     "type": "Mycelvion::Group",
     "id": "sales-team"
+   },
+   {
+    "type": "Mycelvion::Group",
+    "id": "sa-hr-users"
    }
   ]
  },
@@ -315,6 +325,10 @@
    {
     "type": "Mycelvion::Group",
     "id": "registry-admins"
+   },
+   {
+    "type": "Mycelvion::Group",
+    "id": "internal-comms"
    }
   ]
  },
@@ -559,6 +573,420 @@
     "h"
    ],
    "agents_allowed": true
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "hr-leave-anna"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "hr.leave",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-anna"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "hr-leave-dora"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "hr.leave",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "fb-finance"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "finance"
+    }
+   },
+   "data_class": "internal",
+   "kind": "calendar.free-busy"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "cal-ben"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "finance"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "calendar",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-ben"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Agent",
+   "id": "a-hr"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "finance"
+    }
+   },
+   "state": "active",
+   "autonomy_ceiling": "supervised",
+   "risk_class": "limited",
+   "listed": true
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Group",
+   "id": "sa-hr-users"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::ServiceAccount",
+   "id": "sa-hr"
+  },
+  "attrs": {
+   "areas": [
+    {
+     "__entity": {
+      "type": "Mycelvion::Area",
+      "id": "sales"
+     }
+    }
+   ],
+   "state": "active",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
+    }
+   },
+   "users": {
+    "__entity": {
+     "type": "Mycelvion::Group",
+     "id": "sa-hr-users"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Agent",
+   "id": "a-hr-desk"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "state": "active",
+   "autonomy_ceiling": "supervised",
+   "risk_class": "limited",
+   "listed": true
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Group",
+   "id": "internal-comms"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "absence-anna"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "internal",
+   "kind": "absence",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-anna"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "absence-dora"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "sales"
+    }
+   },
+   "data_class": "internal",
+   "kind": "absence",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Area",
+   "id": "front"
+  },
+  "attrs": {},
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Group",
+   "id": "sa-front-users"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "front"
+    }
+   }
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::ServiceAccount",
+   "id": "sa-front"
+  },
+  "attrs": {
+   "areas": [
+    {
+     "__entity": {
+      "type": "Mycelvion::Area",
+      "id": "front"
+     }
+    }
+   ],
+   "state": "active",
+   "owner": {
+    "__entity": {
+     "type": "Mycelvion::Person",
+     "id": "p-dora"
+    }
+   },
+   "users": {
+    "__entity": {
+     "type": "Mycelvion::Group",
+     "id": "sa-front-users"
+    }
+   },
+   "external": true
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Agent",
+   "id": "a-front"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "front"
+    }
+   },
+   "state": "active",
+   "autonomy_ceiling": "supervised",
+   "risk_class": "limited",
+   "listed": false
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Purpose",
+   "id": "customer-service"
+  },
+  "attrs": {
+   "data_classes": [
+    "public",
+    "internal",
+    "confidential"
+   ],
+   "paths": [
+    "h"
+   ],
+   "agents_allowed": true
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::ExternalParty",
+   "id": "x-visitor"
+  },
+  "attrs": {
+   "level": "E0",
+   "channel": "web-chat"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::ExternalParty",
+   "id": "x-cust"
+  },
+  "attrs": {
+   "level": "E1",
+   "channel": "agent",
+   "reference": "C-100"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "order-c100"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "front"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "order",
+   "reference": "C-100"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "order-c200"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "front"
+    }
+   },
+   "data_class": "confidential",
+   "kind": "order",
+   "reference": "C-200"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "faq"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "front"
+    }
+   },
+   "data_class": "public",
+   "kind": "public-info"
+  },
+  "parents": []
+ },
+ {
+  "uid": {
+   "type": "Mycelvion::Target",
+   "id": "consult-slots"
+  },
+  "attrs": {
+   "area": {
+    "__entity": {
+     "type": "Mycelvion::Area",
+     "id": "front"
+    }
+   },
+   "data_class": "internal",
+   "kind": "booking"
   },
   "parents": []
  }

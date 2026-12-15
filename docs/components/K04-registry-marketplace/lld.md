@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (agent directory, contacts limit, [ADR-0022](../../decisions/ADR-0022.md)) |
+| **Version** | 15 Dec 2026, draft 0.5 (front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml); Cedar actions `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence type `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -50,12 +50,12 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 
 | Kind | Manifest |
 |---|---|
-| `agent` | model requirements, tools, skills, knowledge spaces, action types, autonomy wanted, rule of two profile, triggers (stage 2), test suite in K08 |
+| `agent` | model requirements, tools, skills, knowledge spaces, action types, autonomy wanted, rule of two profile, triggers (stage 2), test suite in K08; `personal: true` for an agent every person of the area may activate as their own instance (K01 LLD 2.7), admitted once for all instances; `organisational: true` for an agent bound to a K02 service account (ADR-0025), mutually exclusive with `personal`; `exposure: external` for a front agent (ADR-0027), which also publishes an agent card |
 | `tool` | protocol (MCP, REST/OpenAPI, Microsoft Graph, SMTP), endpoint, tool class (A/B/C), action types offered, guardian |
 | `skill` | `SKILL.md` text (front matter `name`, `description`, then instructions), hash, tools referenced |
 | `knowledge_space` | K09 space id, data class, writers |
 | `model` | K10 catalogue id, provider, location, data classes, model card link |
-| `app` | standard app connected via K07: system, K09 connectors, action types, inbound event types, workflow templates |
+| `app` | standard app connected via K07: system, K09 connectors, action types (product types, or an action type package of the installation, ADR-0023, admitted with the app), inbound event types, workflow templates |
 | `workflow` | K07 workflow definition (steps, approvals, triggers), see [K07 LLD](../K07-workflows-apps/lld.md) |
 
 ### 2.2 Version rules
@@ -71,6 +71,7 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 1. Owner registers a version (`registry.manage`).
 2. Owner requests admission for an area with limits. For agents, K08 must report the test suite passed for this version.
 3. Reviewer decides (`registry.admit`). K03 baseline forbids the owner and any agent; risk class `high` needs an explicit area rule.
+   **People-related agents** (manifest `people_related: true`, ADR-0026) get risk class `high`, need the K17 review (K17 LLD 4) and the mandatory K08 cases. K04 refuses any agent manifest whose declared purpose or tools include ranking, scoring or assessing people, allocation by skill, behaviour or performance, per-person history statistics, or emotion inference (`k04.invalid.purpose`).
 4. Decision is evidenced (`k04.admission`) and published (`k04.admission.changed`); caches in K02, K03, K10, K11 invalidate.
 5. Admissions expire (default 12 months; `high` 6 months). K21 tracks the obligation 30 days before.
 
@@ -86,9 +87,11 @@ K21 consequence `revalidate` → admission state `revalidation`: no new runtimes
 
 The internal address book of agents: which agents exist, for whom they act, what they answer, and which of them the caller may ask.
 
-- **Entries** are listed agent deployments: the admitted agent (K04 entry and version), the person it acts for (K02 deployment), a handle, purpose, a short description and `accepts` (kinds of request it answers, e.g. scheduling). A personal agent is listed only when its person turns listing on in K01; area agents (e.g. an HR assistant) are listed by their responsible person.
+- **Entries** are listed agent deployments: the admitted agent (K04 entry and version), the person it acts for (K02 deployment `person`; for a personal assistant one entry per personal instance), a handle (K02 deployment `handle`), purpose, a short description and `accepts` (kinds of request it answers, e.g. scheduling). A personal agent is listed only when its person turns listing on in K01; area agents (e.g. an HR assistant) are listed by their responsible person. **Organisational agents** (agent manifest `organisational: true`, bound to a K02 service account, ADR-0025) are shown only to people on the account's user list and to agents whose person is on it.
 - **Who may ask whom** is the intersection of three things: the caller's admission limit `contacts` (set by the reviewer), the K03 decision `agent.request` for the caller's person (default: listed, active agents of the installation; area rules may narrow it), and the receiver's inbound order or its person (K02 LLD part 2, 6.5).
 - `GET /v1/directory` returns only entries the caller may ask, filtered by those rules. Being listed is no promise to answer.
+- **External agents** (ADR-0027): each area keeps an allow-list of external agents (agent card URL, domain, signing key) that its agents may ask; the reviewer sets `contacts` to entries of that list. Front agents with `exposure: external` are not in the internal directory; their cards are published by K01.
+- **Across areas** (ADR-0024): the directory covers listed agents of all areas of the installation; asking an agent of another area is allowed by the baseline exception, unless that area's rules switch it off. The request gives no rights in the other area.
 - The directory is rebuilt from K04 admissions and K02 deployment events; a suspended agent or a revoked admission disappears within 10 s.
 
 ---
@@ -97,6 +100,7 @@ The internal address book of agents: which agents exist, for whom they act, what
 
 - Published by the K12 publisher as action `skill.publish` through K11: K03, rulebook (skill text is content), token, evidence.
 - `personal` skills are admitted for their owner immediately; `team` and `area` skills need review like any version.
+- **Area skills** (e.g. the company's writing rules or the new AI policy) are admitted **once** for all admitted agents of the area that declare the skill slot `area`; agents load the admitted version at session start. Because a skill is text only and never widens limits, this does not re-admit the agents; K08 runs a suite refresh in shadow (K08 LLD 6.1) and K04 withdraws the skill version if the refresh shows regressions.
 - A skill is text only. Tools it mentions must be admitted for the agent separately; a skill never widens limits.
 - K12 `entry.withdrawn` → all skill versions from that entry are `revoked`; agents load the previous admitted version or none.
 
@@ -114,6 +118,7 @@ Exports a version as a package: manifest, skill text, K08 test suite, signed wit
 |---|---|
 | `k04.invalid.kind_not_enabled` | Kind not available in this build stage |
 | `k04.invalid.manifest` | Manifest fails the kind's schema |
+| `k04.invalid.purpose` | Manifest declares a purpose outside the boundary of ADR-0026 |
 | `k04.conflict.version_exists` | Version already registered |
 | `k04.forbidden.self_admission` | Owner tried to admit own entry (also K03 baseline) |
 | `k04.conflict.revalidation_open` | Admission cannot be restored before K08 passes |

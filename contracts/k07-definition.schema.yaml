@@ -67,7 +67,7 @@ $defs:
     required: [id, kind]
     properties:
       id: { type: string, pattern: "^[a-z0-9_]+$" }
-      kind: { enum: [agent, action, task, condition, wait, notify] }
+      kind: { enum: [agent, action, task, condition, wait, notify, campaign] }
       next: { type: string, description: Next step id; default is the following step }
       retry: { type: integer, minimum: 0, maximum: 5 }
       timeout: { $ref: "#/$defs/Duration" }
@@ -136,3 +136,35 @@ $defs:
                 group: { type: string }
                 run_person: { const: true }
             template: { type: string, description: Template id; values only from structured outputs }
+      - if: { properties: { kind: { const: campaign } } }
+        then:
+          description: >
+            Company-wide message to every member of a group, with optional per-member task,
+            reminders and aggregated progress (K07 LLD 5.1). Needs notify.broadcast on the group.
+          required: [audience, template, channel]
+          properties:
+            audience:
+              type: object
+              required: [group]
+              properties:
+                group: { type: string, description: IDM group object id; resolved transitively by K02 }
+            template: { type: string, description: Template id; no free text from agents }
+            channel: { type: string, enum: [teams, mail, web] }
+            link:
+              type: string
+              format: uri
+              description: "Optional link, e.g. to the connected survey tool (D3) or the LMS course; never carries a personal token"
+            member_task:
+              type: object
+              description: Optional per-member confirmation (e.g. "read and understood")
+              properties:
+                form: { $ref: "#/$defs/Ref" }
+                record_to:
+                  type: object
+                  description: Where confirmations go, as one action per batch, never into K15 or K16
+                  properties:
+                    action_type: { type: string }
+                    target: { type: string }
+            reminders: { type: array, maxItems: 5, items: { $ref: "#/$defs/Duration" } }
+            deadline: { $ref: "#/$defs/Duration" }
+            rate_per_minute: { type: integer, minimum: 10, maximum: 2000, default: 300 }

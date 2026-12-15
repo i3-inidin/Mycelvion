@@ -113,7 +113,7 @@ The user can rate an answer (`helpful`, `wrong`, `incomplete`, `outdated`) and c
 
 ## 5. Agents and MCP
 
-K01 exposes the assistant to people's own MCP and REST clients as the tool `ask` (question → answer with citations and status) and retrieval as `search`/`cite` (K09).
+K01 exposes the assistant to people's own MCP and REST clients as the tool `ask` (question → answer with citations and status) and retrieval as `search`/`cite` (K09). In the chat K05 answers questions; tasks ("do something for me") go to the person's personal instance in K06 (K01 LLD 2.7), which may in turn ask K05 through an assistant step.
 
 Agents (K06, and K07 steps) ask through an **assistant step** of their signed task plan (K02 LLD part 2, 4.1): crossing `k05`, kind `ask`, target `k05:conversation/new` or a conversation of the same run. They call K05 directly through the session proxy with the step token (`askNew` or `ask`); K01 refuses agent tokens.
 

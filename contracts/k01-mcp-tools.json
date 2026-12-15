@@ -74,7 +74,7 @@
         "type": "object",
         "required": ["agent", "request"],
         "properties": {
-          "agent": { "type": "string", "maxLength": 128 },
+          "agent": { "type": "string", "maxLength": 128, "description": "Handle from the agent directory (K04 LLD 3.3)" },
           "request": { "type": "string", "maxLength": 8000 },
           "wait_seconds": { "type": "integer", "minimum": 0, "maximum": 30, "default": 10 }
         },

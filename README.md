@@ -61,9 +61,10 @@ Details are in the [high-level design](docs/01-high-level-design.md).
 |---|---|
 | [Project brief](docs/00-project-brief.md) | Goal, scope, audiences, constraints, risks, approach |
 | [High-level design](docs/01-high-level-design.md) | System context, components K01 to K21, paths through the platform, knowledge and memory model, dependencies, invariants, targets, operations |
-| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0017 |
+| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0027 |
 | [Interface catalogue](docs/02-interface-catalog.md) | Rules for contracts, common types, list of all contracts ([`contracts/`](contracts/)) |
 | [Components](docs/components/) | High- and low-level design per component; all components K01–K21 (stage 1 and stage 2) |
+| [Installation guide](docs/operations/installation.md) | Prerequisites per site, steps and owners, readiness check |
 | [Glossary](docs/glossary.md) | Terms used in the documents |
 
 The component designs are written in the order given in section 9 of the high-level design.

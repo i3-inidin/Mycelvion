@@ -1,8 +1,10 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.3.0 (default rules for typed actions on own targets).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.9.0 (external requesters of front agents, ADR-0027).
 // Licence: AGPL-3.0-only
 //
-// Principal is the person or service from the access token's sub (never the agent).
+// Principal is the person, service or service account from the access token's sub (never
+// the agent). A service account (ADR-0025) is the principal of an organisational agent; the
+// person who instructs it travels in the context as instructed_by.
 // The acting agent and the delegation travel in the context; agents never hold rights
 // of their own (I-16). Resources carry area and data class.
 
@@ -14,10 +16,25 @@ namespace Mycelvion {
   entity Person in [Group] = {
     areas: Set<Area>,
     state: String,              // active, suspended, deprovisioned, erased
+    manager?: Person,           // from the IDM (ADR-0026)
   };
   entity Service = {
     component: String,          // k09, k12, ...
     areas: Set<Area>,
+  };
+  entity ServiceAccount = {     // organisational agents (ADR-0025)
+    areas: Set<Area>,           // exactly one
+    state: String,              // requested, active, suspended, retired
+    owner: Person,              // accountable department or team lead
+    deputy?: Person,
+    users: Group,               // who may use and instruct the agent (K02-managed group)
+    external?: Bool,            // front agent account of the "public front" area (ADR-0027)
+  };
+  entity ExternalParty = {      // external requester of one conversation (ADR-0027); never a principal
+    level: String,              // E0 unknown, E1 contact-verified, E2 registered partner
+    channel: String,            // web-chat, mail, form, voice, agent
+    reference?: String,         // customer reference bound at E1 or E2
+    domain?: String,            // verified domain of a signing external agent
   };
   entity Agent = {
     area: Area,
@@ -57,8 +74,9 @@ namespace Mycelvion {
   entity Target = {             // target of an action or read (mailbox, calendar, directory, system)
     area: Area,
     data_class: String,
-    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, or a system kind
+    kind: String,               // mailbox, calendar, files, calendar.free-busy, directory, places, ticket, workflow, absence, a package kind (hr.leave), or a system kind
     owner?: Person,             // for a person's own mailbox, calendar or files
+    reference?: String,         // customer reference of a record (order, contract), ADR-0027
   };
   entity RegistryEntry = {      // K04 registry entry (agent, tool, skill, knowledge space, model, app)
     area: Area,
@@ -91,6 +109,9 @@ namespace Mycelvion {
     intermediary?: String,      // pseudonym of an intermediary, if any
     amount_cents?: Long,        // for typed actions with an amount
     second_person?: Bool,       // set when the request is the approval by a second person
+    instructed_by?: Person,     // service account sessions: the person who instructed the agent
+    requester?: ExternalParty,  // front agent sessions: the external requester (ADR-0027)
+    action_type?: String,       // for package.* actions: the package type, e.g. hr.leave-request (ADR-0023)
     session?: SessionFlags,     // agent sessions only: set by the K06 session proxy (I-07)
   };
   type SessionFlags = {         // monotonic within one agent session (K06 LLD 4)
@@ -102,22 +123,22 @@ namespace Mycelvion {
   // Read and write knowledge (crossing 1)
   // Access modes (ADR-0022): read, write, change, delete, disclose are parents of the typed actions
   action "read" appliesTo {
-    principal: [Person, Service],
+    principal: [Person, Service, ServiceAccount],
     resource: [Document, KnowledgeSpace, Target],
     context: RequestContext,
   };
   action "change", "delete" appliesTo {
-    principal: [Person],
+    principal: [Person, ServiceAccount],
     resource: [Target],
     context: RequestContext,
   };
   action "disclose" appliesTo {
-    principal: [Person],
+    principal: [Person, ServiceAccount],
     resource: [Document, KnowledgeSpace, Target],
     context: RequestContext,
   };
   action "write" appliesTo {
-    principal: [Person, Service],
+    principal: [Person, Service, ServiceAccount],
     resource: [KnowledgeSpace, Target],
     context: RequestContext,
   };
@@ -129,21 +150,43 @@ namespace Mycelvion {
   };
   // Models (crossing 2)
   action "model.use" appliesTo {
-    principal: [Person, Service],
+    principal: [Person, Service, ServiceAccount],
     resource: [Model],
     context: RequestContext,
   };
   // Typed actions (crossing 3); each action type is a member of "execute" or "approve"
   action "execute";
   action "approve";
-  action "mail.send", "file.write", "calendar.write", "ticket.create", "payment.create", "skill.publish" in [Action::"execute", Action::"write"] appliesTo {
-    principal: [Person],
+  action "mail.send", "file.write", "calendar.write", "ticket.create", "workflow.start", "payment.create", "skill.publish" in [Action::"execute", Action::"write"] appliesTo {
+    principal: [Person, ServiceAccount],
+    resource: [Target],
+    context: RequestContext,
+  };
+  // Installation action type packages (ADR-0023); the concrete type is context.action_type
+  action "package.write" in [Action::"execute", Action::"write"] appliesTo {
+    principal: [Person, ServiceAccount],
+    resource: [Target],
+    context: RequestContext,
+  };
+  action "package.change" in [Action::"execute", Action::"change"] appliesTo {
+    principal: [Person, ServiceAccount],
+    resource: [Target],
+    context: RequestContext,
+  };
+  action "package.delete" in [Action::"execute", Action::"delete"] appliesTo {
+    principal: [Person, ServiceAccount],
     resource: [Target],
     context: RequestContext,
   };
   action "payment.approve" in [Action::"approve"] appliesTo {
     principal: [Person],
     resource: [Target],
+    context: RequestContext,
+  };
+  // Company-wide messages to a group (K07 campaigns); granted to a role in the area tier
+  action "notify.broadcast" appliesTo {
+    principal: [Person],
+    resource: [Group],
     context: RequestContext,
   };
   // Inbound requests to another person's agent (ADR-0022)

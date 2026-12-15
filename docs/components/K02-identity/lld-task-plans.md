@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (assistant steps 4.1, disclosure steps 4.2, inbound requests 6.5, [ADR-0022](../../decisions/ADR-0022.md)) |
-| **Part 1** | [lld.md](lld.md) |
+| **Version** | 15 Dec 2026, draft 0.4 (delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
 
@@ -31,7 +31,7 @@ Every scope names an **access mode** (ADR-0022): `read`, `write` (create or send
 |---|---|---|
 | `task_grant` | id, delegation, mandate_kind `user_request / standing_order / agent_request / workflow_step`, mandate_ref, scheduled (for orders), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at | Unique on (mandate_kind, mandate_ref, scheduled): one grant per mandate |
 | `task_plan` | id, grant, purpose, summary, deadline ≤ grant expiry, plan_hash (RFC 8785 canonical JSON), signature (JWS, K18 `k02.task-plan`), state `signed / closed / failed / expired`, decisions (K03, K04, K16, K11 per step) | Immutable after signing, except `state` |
-| `plan_step` | plan, number, crossing `k01 / k05 / k09 / k10 / k11`, kind `read / model_call / write / ask / disclose` (`ask` only with `k05`, 4.1; `disclose` only with `k01`, 4.2), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
+| `plan_step` | plan, number, crossing `k01 / k05 / k09 / k10 / k11`, kind `read / model_call / write / ask / disclose / deliver` (`ask` only with `k05`, 4.1; `disclose` and `deliver` only with `k01`, 4.2 and 4.3), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
 | `step_token_issued` | plan, step, attempt, jti, expires | Unique on (plan, step, attempt): one token per attempt |
 | `standing_order` | id, signer, delegation, agent, content (canonical JSON), content_hash, signature_set, state `active / expired / revoked / ended`, ended_reason, last_fired | Content per contract `StandingOrderContent` |
 | `order_key` | id, holder, passkey_credential_id, passkey_public_key, k18_key_ref (ring `k02.order/<pseudonym>`), certificate (optional, K22), state, created, revoked_at | One active key per person |
@@ -43,7 +43,8 @@ The crossings keep their own replicated store of consumed `jti` values, kept unt
 1. **Who asks.** For a user request: K05 or the K06 controller, with the person's current access token and the request's run. For a standing order fire: the K06 controller. For a workflow step: K07. Callers are recognised by their K22 certificate; agents never create grants.
 2. **Checks.** The mandate exists and belongs to this delegation and its person; a standing order is active and its fire is due (from `lead_time`, default 2 minutes, before the scheduled time until `max_lateness`, 6.3); a workflow step is the current step of its run. The delegation passes checks 5 and 6 of part 1, 5.3.
 3. **Scope.** The grant's scopes are the intersection of what the mandate declares (the trigger's or workflow step's scopes, or for a request what K05 or the K06 planner derived from it), the delegation and the agent's admission in K04.
-4. **Binding and end.** The grant names its run and runtime and lasts at most 1 hour. The K06 controller closes it when the session ends, K07 when the step completes (`DELETE /v1/task-grants/{grant}`); K02 closes it at expiry. A closed grant is never reopened; another run needs another mandate. A delegation of mode `once` closes with its single grant.
+4. **Service accounts.** For an organisational agent the grant is issued under its service account; the instructing person (user list member, or owner or deputy for standing orders) is recorded in the grant and carried as `ins` in every step token ([part 3](lld-service-accounts.md), 4).
+5. **Binding and end.** The grant names its run and runtime and lasts at most 1 hour. The K06 controller closes it when the session ends, K07 when the step completes (`DELETE /v1/task-grants/{grant}`); K02 closes it at expiry. A closed grant is never reopened; another run needs another mandate. A delegation of mode `once` closes with its single grant.
 
 ## 4. Task plans and step tokens
 
@@ -78,6 +79,12 @@ An agent asks the assistant (K05) for a grounded answer through a step of its ow
 ### 4.2 Disclosure steps
 
 Information leaves the person only through a step of kind `disclose` with crossing `k01` (ADR-0022): when an agent answers an inbound request, and when an agent sends a request to another agent (the request text discloses the person's data too). Scope `disclose:<resource>`, target `k01:request/<id>` or `k01:agent/<agent>`, cap 30 s. K01 consumes the token, checks that the released content's data classes and sources are covered by the step's `disclose` scopes (from the evidence of the run: K09 sources, K05 claims, connector reads), releases it to that target only, and writes `t.step` and `t.request` with what was disclosed. Uncovered parts are withheld, never summarised.
+
+**About the requester only.** A scope `disclose:<kind>/requester` (ADR-0023) covers only items whose subject is the requester: the person who sent the request, or the account an external requester is bound to (ADR-0027). The subject comes from the read's evidence (K09 `row_owner` hit, connector record owner), never from the agent's text. K01 withholds every item with another subject or none.
+
+### 4.3 Delivery steps
+
+A result for the principal goes back through a step of kind `deliver` with crossing `k01`, target `k01:principal`, cap 30 s, scope `read:<resource>` of what it summarises. K01 consumes the token, posts the content to the principal of the plan only (own conversation, Teams chat or web inbox, as the mandate names), and writes `t.step`. A deliver step is not an external effect under the rule of two (K06 LLD 4.2); a mail to the person is a `mail.send` through K11 and is one.
 
 ## 5. Failure and retry
 
@@ -124,10 +131,10 @@ A standing order may carry an `inbound` rule instead of a schedule: requesters (
 
 ## 8. Example: the 8:00 mail summary
 
-1. The person signs in afresh, creates a standing delegation `mail:read` for the summary agent, and signs a standing order "daily 08:00 Europe/Tallinn, own mailbox, summary by Teams, 90 days".
+1. The person signs in afresh, creates a standing delegation `read:mailbox/self` for the summary agent, and signs a standing order "daily 08:00 Europe/Tallinn, own mailbox, summary to my Teams chat, 90 days".
 2. At 07:58 the K06 controller fires the trigger and gets a grant for (order, 08:00). K02 runs the checks of 6.3.
-3. The agent files a plan: step 1 read the own mailbox through K09 (estimate 20 s), step 2 summarise through K10 (90 s), step 3 deliver through K11 (30 s). K02 checks and signs it.
-4. For each step the agent gets one step token; K09 reads only the signer's mailbox through the narrowed application permission; K10 and K11 do their steps.
+3. The agent files a plan: step 1 read the own mailbox through K09 (estimate 20 s), step 2 summarise through K10 (90 s), step 3 deliver to the principal through K01 (kind `deliver`, 30 s; 4.3). K02 checks and signs it.
+4. For each step the agent gets one step token; K09 reads only the signer's mailbox through the narrowed application permission; K10 summarises; K01 posts the summary into the person's Teams chat. The session holds `untrusted_input` and `sensitive_data` but never `external_effect`, so the rule of two is kept (K06 LLD 4.2).
 5. The summary is delivered; the session ends; grant and plan close. At 09:00 the agent has no way to read the mailbox, because no mandate exists.
 6. If the person leaves the organisation, deprovisioning (class A) or the missed review (class B) ends the order, and the next fire is refused.
 

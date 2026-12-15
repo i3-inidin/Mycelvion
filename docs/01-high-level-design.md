@@ -45,13 +45,14 @@ Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked wit
 
 ## 1. System context
 
-The platform touches the outside world at three crossings: knowledge, models and actions. People and agents come through the same door ([R1]). In front of the target systems there is an additional last barrier, the guardians ([E] ADR-0005).
+The platform touches the outside world at three crossings: knowledge, models and actions. People and agents come through the same door ([R1]). From stage 3, outside parties (website visitors, consumers' and partners' agents) reach front agents through a separate external entry of K01; they ask and never act (ADR-0027). In front of the target systems there is an additional last barrier, the guardians ([E] ADR-0005).
 
 ```mermaid
 flowchart TB
   subgraph Users["Input 1"]
     M[People<br/>Web, Teams, later Slack]
     A[AI agents<br/>MCP, A2A, REST]
+    X[Outside parties, stage 3<br/>Website visitors, customers' and partners' agents]
     T[Triggers<br/>Schedules, webhooks, events]
   end
   AV[Oversight and administration<br/>Admins, audit, co-determination, data protection]
@@ -313,7 +314,7 @@ At the personal level, an explicit instruction from the user applies immediately
 
 | Component | needs |
 |---|---|
-| K01 Access | K02, K03, K13, K14 |
+| K01 Access | K02, K03, K13, K14; for agent functions K04 (directory), K06 (sessions), K11 (referrals); K05, K09, K16, K17 for the self-service views |
 | K02 Identity | external IDM, K22, K18, K13 |
 | K03 Access decision | K02, K13 |
 | K19 Token service | K02 (access token), K03, K14, K16, K18 (signing), K13; verifies the decision K11 signs, without calling K11 |
@@ -351,8 +352,8 @@ These rules apply to every component and are checked in every low-level design.
 | I-03 | Nothing takes effect outside without an evidence entry; if the chain fails, the crossings halt. | [R1] |
 | I-04 | Rights and purpose are checked per hit immediately before release. | [R1] |
 | I-05 | Deny beats allow. | [R1] |
-| I-06 | Only people delegate. Whoever gave a task does not approve it themselves. | [R1] |
-| I-07 | An agent session has at most two of three: untrusted input, sensitive data, external effect. | [R1] |
+| I-06 | Only people delegate. Whoever gave a task does not approve it themselves. A service account's rights are requested by its accountable owner and approved by two area administrators; it never delegates or approves (ADR-0025). | [R1], ADR-0025 |
+| I-07 | An agent session has at most two of three: untrusted input, sensitive data, external effect. Returning a result to the principal through K01 is not an external effect; structured availability (free/busy, rooms) is not untrusted input. | [R1] |
 | I-08 | The original is authoritative; everything else is a versioned, reproducible derivative. | [R1] |
 | I-09 | Deletion propagates to all derivatives, including learned entries. | [R1], [R2] |
 | I-10 | Learning happens only from actions, tool responses and user feedback, never from content read. | [R2] |
@@ -360,14 +361,14 @@ These rules apply to every component and are checked in every low-level design.
 | I-12 | No learning about people. Per-person metrics stay in the personal store and move up only aggregated per task type. | [R2] |
 | I-13 | The personal store is technically readable only by the user and agents acting for them, not even by administrators. | [R2] |
 | I-14 | Model weights are not changed from use. | [R2] |
-| I-15 | Areas are strictly separated; each installation has exactly one customer. | [R1], [E] ADR-0002 |
+| I-15 | Areas are strictly separated; each installation has exactly one customer. Only the address book, free/busy times and inbound agent requests may cross areas of one installation; content never does (ADR-0024). | [R1], [E] ADR-0002, ADR-0024 |
 | I-16 | An agent never acts with its own rights. Its effective rights are the intersection of three limits: its user's rights, the delegated scope and the agent's admission in the registry (K04). Admission only restricts and never grants rights. | [E] ADR-0004, ADR-0014 |
 | I-17 | Every action needs a valid action token. The gateway consumes it before execution and issues an execution receipt; the guardian independently checks token signature and receipt. A token is created only after authorisation, rulebook and, where needed, approval. | [E] ADR-0004, ADR-0005, ADR-0014 |
 | I-18 | Authorisation (may the action happen?) and behaviour (may this content go out?) are checked separately and in sequence. | [E] ADR-0005 |
 | I-19 | The data class decides before routing which models a call may reach. | [E] ADR-0007 |
 | I-20 | No mandatory dependency on services of a particular cloud provider; every component runs as a container at all three deployment sites. | [E] ADR-0002 |
 | I-21 | Every connection between components is described as a language-neutral contract before code (e.g. OpenAPI, Protobuf, AsyncAPI). | [E] ADR-0001 |
-| I-22 | An agent holds approvals, never permissions. Only the crossings hold credentials for sources, models and targets, and use them only for a step of a signed task plan. | [E] ADR-0020 |
+| I-22 | An agent holds approvals, never permissions. Only the crossings hold credentials for sources, models and targets, and use them only for a step of a signed task plan. An organisational agent acts under a service account's rights, never with its credentials (ADR-0025). | [E] ADR-0020, ADR-0025 |
 | I-23 | No component requires a credential that it, or a component depending on it, has to issue. | [E] ADR-0020 |
 
 ---

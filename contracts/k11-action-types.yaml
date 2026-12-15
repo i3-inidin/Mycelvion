@@ -1,10 +1,10 @@
 # K11 action type catalogue (contract k11.action-types.v1), K11 LLD 2.
 # Each action type is also a Cedar action in k03-policy.cedarschema (under execute or
-# approve). content: parameters checked by detectors and guardians. limits: quantities
+# approve). Installation types come from packages (k11-action-package.schema.yaml, ADR-0023). content: parameters checked by detectors and guardians. limits: quantities
 # reported to K16. Parameters are normalised once at declaration (defaults applied, unknown
 # fields rejected, NFC strings) before hashing; see K11 LLD 2.2. Licence: AGPL-3.0-only
 contract: k11.action-types.v1
-version: 0.2.1
+version: 0.3.0
 types:
   mail.send:
     mode: write
@@ -87,6 +87,24 @@ types:
         title: { type: string, maxLength: 255 }
         description: { type: string, maxLength: 50000 }
         priority: { type: string, enum: [low, normal, high] }
+      additionalProperties: false
+  workflow.start:
+    # An agent hands work to people through an admitted K07 workflow (K06 LLD 2.2). Target kind
+    # workflow; the run belongs to the session's principal; inputs validate against the
+    # definition's input schema before the declaration is accepted.
+    mode: write
+    tool_class: A
+    token_lifetime_s: 120
+    content: [note]
+    limits:
+      workflow.starts-per-agent-day: 1
+    parameters:
+      type: object
+      required: [definition, inputs]
+      properties:
+        definition: { type: string, description: "Admitted K07 definition name@version" }
+        inputs: { type: object, description: Validated against the definition's inputs }
+        note: { type: string, maxLength: 4000, description: Text for the people who take over }
       additionalProperties: false
   payment.create:
     mode: write

@@ -1,0 +1,252 @@
+openapi: "3.1.0"
+info:
+  title: K01 external front API
+  version: "0.1.0"
+  description: "Entry for outward-facing agents (ADR-0027, K01 LLD part 2): web chat, form intake\
+    \ and the agent endpoint for external agents. No customer accounts and no login: every\
+    \ conversation carries an identity level E0 to E2 set by K01. Everything that comes in is\
+    \ untrusted input. Requests are answered by a front agent under its service account.\n"
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k01.external.v1
+  x-mycelvion-consumers:
+  - website widget
+  - external agents
+  - registered partners
+servers:
+- url: "https://{front_host}"
+  variables:
+    front_host:
+      default: front.example.com
+security:
+- {}
+- partnerMtls: []
+- signedRequest: []
+tags:
+- name: Conversations
+- name: Verification
+- name: Agent cards
+paths:
+  "/.well-known/agent-cards/{front}.json":
+    get:
+      tags:
+      - Agent cards
+      operationId: getAgentCard
+      summary: "Published card of a front agent: name, purpose, skills, endpoint, levels, AI notice"
+      parameters:
+      - $ref: "#/components/parameters/Front"
+      responses:
+        "200":
+          description: Agent card (A2A format)
+          content:
+            application/json:
+              schema:
+                type: object
+  "/ext/v1/{front}/conversations":
+    post:
+      tags:
+      - Conversations
+      operationId: startConversation
+      summary: "Start a conversation with a front agent; level E0, or E2 when a registered partner key is presented"
+      parameters:
+      - $ref: "#/components/parameters/Front"
+      - $ref: "#/components/parameters/Signature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - channel
+              - message
+              properties:
+                channel:
+                  type: string
+                  enum:
+                  - web-chat
+                  - form
+                  - agent
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+                contact:
+                  type: string
+                  maxLength: 254
+                  description: "Contact the requester gives for confirmations at E0 (double opt-in, S3); never used to verify identity"
+      responses:
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+        "429":
+          $ref: "#/components/responses/Limited"
+  "/ext/v1/conversations/{conversation}/messages":
+    post:
+      tags:
+      - Conversations
+      operationId: sendMessage
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      - $ref: "#/components/parameters/Signature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - message
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 4000
+      responses:
+        "200":
+          description: The front agent's answer, labelled as AI
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Answer"
+        "429":
+          $ref: "#/components/responses/Limited"
+  "/ext/v1/conversations/{conversation}/verification":
+    post:
+      tags:
+      - Verification
+      operationId: requestCode
+      summary: "Name a customer reference; K01 sends a one-time code to the contact on file for it (E1, S2)"
+      description: "The answer is the same whether or not the reference exists (no enumeration)."
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - reference
+              properties:
+                reference:
+                  type: string
+                  maxLength: 64
+                channel:
+                  type: string
+                  enum:
+                  - email
+                  - sms
+                  default: email
+      responses:
+        "202":
+          description: "If the reference has a contact on file, a code was sent"
+        "429":
+          $ref: "#/components/responses/Limited"
+  "/ext/v1/conversations/{conversation}/verification/confirm":
+    post:
+      tags:
+      - Verification
+      operationId: confirmCode
+      parameters:
+      - $ref: "#/components/parameters/Conversation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - code
+              properties:
+                code:
+                  type: string
+                  pattern: "^[0-9]{6,8}$"
+      responses:
+        "200":
+          description: Level E1, bound to the reference for this conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+        "403":
+          description: Wrong or expired code; after 5 failures the reference path is locked for 1 hour
+components:
+  securitySchemes:
+    partnerMtls:
+      type: mutualTLS
+      description: Registered partner certificate (S5); binds the conversation to the partner's reference and scope
+    signedRequest:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "private_key_jwt of a registered partner (E2), or a domain-signed request of any external agent (E0 with verified domain, for limits only)"
+  parameters:
+    Front:
+      name: front
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9-]{1,62}$"
+    Conversation:
+      name: conversation
+      in: path
+      required: true
+      schema:
+        $ref: "common.yaml#/$defs/Id"
+    Signature:
+      name: Signature
+      in: header
+      required: false
+      description: "HTTP message signature (RFC 9421) of an external agent; its key is published under its domain"
+      schema:
+        type: string
+  responses:
+    Limited:
+      description: Rate or cost limit per channel, domain, partner or reference reached
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+  schemas:
+    Conversation:
+      type: object
+      required:
+      - id
+      - level
+      - expires
+      properties:
+        id:
+          $ref: "common.yaml#/$defs/Id"
+        level:
+          type: string
+          enum:
+          - E0
+          - E1
+          - E2
+        reference_bound:
+          type: boolean
+        expires:
+          $ref: "common.yaml#/$defs/Timestamp"
+    Answer:
+      type: object
+      required:
+      - text
+      - ai_notice
+      properties:
+        text:
+          type: string
+        ai_notice:
+          type: string
+          description: "Fixed text that the requester is talking to an AI agent (EU AI Act Art. 50(1))"
+        handed_over:
+          type: boolean
+          description: The request went to a person (K07 task); a person will answer
+        pending_confirmation:
+          type: boolean
+          description: A booking or change waits for the confirmation sent to the contact

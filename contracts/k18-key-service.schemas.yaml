@@ -154,6 +154,11 @@ $defs:
       request:
         description: Reference to the triggering process (e.g. erasure request in K17)
         $ref: "common.yaml#/$defs/Id"
+      hold_checked:
+        description: >
+          Time the requester checked K17 legal holds for the ring's person (K17 LLD 3.1);
+          required for reasons data_subject_erasure and retention_end. The facade checks again.
+        $ref: "common.yaml#/$defs/Timestamp"
     oneOf:
       - required: [key]
       - required: [ring]

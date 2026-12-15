@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (step tokens, session-bound On-Behalf-Of, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.7 (contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -108,6 +108,8 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 | REST with OpenAPI | Not standardised | If the service accepts the user's token (OAuth) | `live_only` |
 | MCP | Not standardised | MCP server called with an exchanged token (intermediary pattern) | `live_only` |
 
+**`row_owner`** (ADR-0023) is for systems of per-employee records (HR, payroll, contracts) that have no rights a connector could take over: one field of each record (e.g. `employee_id`) is mapped to a K02 person through an IdP attribute (e.g. Entra `employeeId`); only that person is a reader, and agents acting for that person within their delegation. Records whose field maps to no active person are readable by no one through Mycelvion. Fields of GDPR Art. 9 (e.g. sick-leave reasons) get the data class `personal-special` and are never indexed; the connector reads them live only. Each hit carries its subject (the mapped person) for the disclosure check in K01.
+
 `mapped` means an administrator assigns groups per source, bucket, repository or entity set. Every mapping is a K03-checked administration action and appears in the evidence entry of each ingest (`rights_mode`). If neither `taken_over` nor `mapped` is configured, the source is `live_only`.
 
 **Rights freshness:** each source has a maximum rights age (default 24 h for `taken_over`, 7 d for `mapped`). Objects whose rights are older are treated as not indexed: the retrieval service either fetches them live (where possible) or drops them.
@@ -128,6 +130,23 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 5. Index entries and vectors are removed asynchronously; the originals' data keys are destroyed (crypto-shredding via K18, destruction certificate) when no revision of the object remains.
 6. **After a restore**, the deletion log from K13 (`w.deletion` entries after the backup time) is replayed before the retrieval service opens.
 
+### 3.5 Availability, directory and rooms (ADR-0022)
+
+Scheduling needs facts, not content. Free/busy and address book reads may cover people of other areas of the installation (ADR-0024); rooms and everything else stay in the caller's area. `k09.availability.v1` offers three live operations on Microsoft Graph, served by the retrieval service and the Graph connector worker; nothing is indexed.
+
+| Operation | Graph | K03 resource | Credential |
+|---|---|---|---|
+| Free/busy slots of people and rooms | `calendar/getSchedule` | `Target` kind `calendar.free-busy` (others), `calendar` with owner = principal (own) | Interactive: On-Behalf-Of. Scheduled: application permission narrowed by Exchange RBAC for Applications (`Calendars.ReadBasic`), as in 3.3 |
+| Address book lookup | `users`, `me/people` | `Target` kind `directory` | On-Behalf-Of; scheduled: `User.ReadBasic.All` |
+| Rooms | `places/microsoft.graph.room` | `Target` kind `places` | On-Behalf-Of; scheduled: `Place.Read.All` |
+| Absences (ADR-0026) | HR system through a `row_owner` source, or approved out-of-office in the calendar | `Target` kind `absence` (own, or direct reports' through `default.team.absence-read`) | Source credential of the connector |
+
+Absence results contain only date ranges and the state `absent`, never the type or reason. Results contain only times, ids, display names, addresses and fixed enums: never the subject, body, location text or attendees of an event. They carry `trust: internal` and data class `internal`, so they do not switch on `untrusted_input` or `sensitive_data` in an agent session (K06 LLD 4). Each call is decided by K03 and evidenced like a retrieval (`f.retrieval.evidence`, operation name instead of query hash). Booking a room is a `calendar.write` on the own calendar with the room's address as attendee; whether the room accepts is the room mailbox's booking policy in Exchange.
+
+
+### 3.6 Contact on file for one-time codes (ADR-0027)
+
+For the E1 level of an external requester, K01 asks K09 for the contact on file of a customer reference (`POST /v1/contact-lookup` on the CRM or ERP source of the "public front" area). K09 returns only a delivery handle (masked address and a channel id), never the address itself to the agent; K01 sends the code through that handle. Lookups are not indexed, not logged with the address, and limited per conversation and reference.
 ---
 
 ## 4. F4: Retrieval

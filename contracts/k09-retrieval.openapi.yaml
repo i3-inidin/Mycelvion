@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: retrieval"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -422,7 +422,18 @@ components:
         name: { type: string, maxLength: 64 }
         standard: { type: string, enum: [graph, webdav, imap, git, s3, odata, rest, mcp] }
         area: { $ref: "common.yaml#/$defs/Area" }
-        rights_mode: { type: string, enum: [taken_over, mapped, live_only] }
+        rights_mode: { type: string, enum: [taken_over, mapped, live_only, row_owner] }
+        row_owner:
+          description: For rights_mode row_owner (ADR-0023); the record field and the IdP attribute it matches
+          type: object
+          required: [field, idp_attribute]
+          properties:
+            field: { type: string }
+            idp_attribute: { type: string }
+            special_fields:
+              description: Fields with data class personal-special, never indexed
+              type: array
+              items: { type: string }
         live: { type: boolean, default: true }
         mapping:
           description: For rights_mode mapped; container (site, bucket, prefix, repository, entity set) to group ids

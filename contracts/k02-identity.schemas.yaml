@@ -25,7 +25,7 @@ $defs:
     enum: [draft, active, suspended, retired]
   RevocationReason:
     type: string
-    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed]
+    enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, area_change]
   CodeGrant:
     type: object
     required: [grant_type, code, redirect_uri, code_verifier, client_id]
@@ -148,6 +148,9 @@ $defs:
       owner: { $ref: "#/$defs/Pseudonym" }
       responsible: { $ref: "#/$defs/Pseudonym" }
       area: { $ref: "common.yaml#/$defs/Area" }
+      service_account:
+        description: For an organisational agent (ADR-0025); the agent then acts only under this account
+        allOf: [{ $ref: "#/$defs/Pseudonym" }]
       autonomy_ceiling: { $ref: "#/$defs/Autonomy" }
       max_runtime:
         description: ISO 8601 duration, at most PT24H
@@ -182,14 +185,33 @@ $defs:
           qualification_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
           oversight_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
           revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+          orphaned_since:
+            description: Set while the owner or responsible person is inactive (K02 LLD 6.5)
+            allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
           version: { type: string, description: ETag value }
   DeploymentNew:
     type: object
-    required: [image_digest, environment]
+    required: [manifest_hash, environment]
     properties:
-      image_digest: { $ref: "common.yaml#/$defs/Hash" }
+      manifest_hash:
+        description: Hash of the admitted K04 version's manifest; an agent is configuration, not an image
+        allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+      sandbox_class:
+        description: K06 sandbox template the deployment runs in (K06 LLD 1.1); the image digest is the template's
+        type: string
+        enum: [session, extraction]
+        default: session
       environment: { type: string, enum: [test, production] }
       admission_ref: { type: string }
+      person:
+        description: >
+          Personal instance (K01 LLD 2.7): the person this deployment acts for. Only for a
+          definition admitted with personal true; one production deployment per person.
+        allOf: [{ $ref: "#/$defs/Pseudonym" }]
+      handle:
+        description: Address in the agent directory and for inbound requests (K04 LLD 3.3)
+        type: string
+        pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
   Deployment:
     allOf:
       - $ref: "#/$defs/DeploymentNew"
@@ -199,6 +221,107 @@ $defs:
           id: { $ref: "common.yaml#/$defs/Id" }
           agent: { $ref: "#/$defs/Pseudonym" }
           state: { type: string, enum: [pending_admission, admitted, withdrawn] }
+  ServiceAccountNew:
+    description: >
+      Request for a service account of an organisational agent (ADR-0025, K02 LLD part 3).
+      Requested by the owner; active after two area administrators approved it.
+    type: object
+    required: [name, area, owner, deputy, purpose, users, rights_ref, review_interval]
+    properties:
+      name: { type: string, maxLength: 64 }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      owner: { $ref: "#/$defs/Pseudonym" }
+      deputy: { $ref: "#/$defs/Pseudonym" }
+      purpose: { type: string, description: Purpose id from k03.catalogues.v1 }
+      users:
+        description: Who may use and instruct the agent; IDM groups and persons (like a restricted distribution list)
+        type: object
+        properties:
+          groups: { type: array, items: { type: string, description: IDM group object id } }
+          persons: { type: array, items: { $ref: "#/$defs/Pseudonym" } }
+      rights_ref:
+        description: Area policy set version that grants the account its function rights (K03)
+        type: string
+      review_interval: { type: string, format: duration, description: At most P180D }
+  ServiceAccount:
+    allOf:
+      - $ref: "#/$defs/ServiceAccountNew"
+      - type: object
+        required: [pseudonym, state, version]
+        properties:
+          pseudonym: { $ref: "#/$defs/Pseudonym" }
+          state: { type: string, enum: [requested, active, suspended, retired, rejected] }
+          approved_by: { type: array, maxItems: 2, items: { $ref: "#/$defs/Pseudonym" } }
+          agents: { type: array, items: { $ref: "#/$defs/Pseudonym" }, description: Organisational agent definitions bound to the account }
+          review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+          version: { type: string, description: ETag value }
+  ExternalParty:
+    description: >
+      External requester of one conversation with a front agent (ADR-0027). Kept for the
+      conversation only; never a principal, never an account.
+    type: object
+    required: [pseudonym, channel, level, expires]
+    properties:
+      pseudonym: { type: string, pattern: "^x-[0-9a-z]{26}$" }
+      channel: { type: string, enum: [web-chat, mail, form, voice, agent] }
+      level: { type: string, enum: [E0, E1, E2] }
+      reference: { type: string, maxLength: 64, description: Customer reference bound at E1 or E2 }
+      domain: { type: string, description: Verified domain of a signing external agent }
+      partner: { $ref: "common.yaml#/$defs/Id" }
+      expires: { $ref: "common.yaml#/$defs/Timestamp" }
+  RegisteredPartnerNew:
+    description: A business partner's agent registered by the company (S5); four eyes
+    type: object
+    required: [name, area, reference, domain, key, scope, contact_owner]
+    properties:
+      name: { type: string, maxLength: 128 }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      reference: { type: string, maxLength: 64, description: The partner's customer reference in the company's systems }
+      domain: { type: string }
+      key:
+        description: Client certificate thumbprint (mTLS) or public JWK for private_key_jwt
+        type: object
+        properties:
+          x5t_s256: { type: string }
+          jwk: { type: object }
+      scope:
+        description: Agreed front agents and actions, e.g. order status read, consultation booking
+        type: array
+        minItems: 1
+        items: { type: string }
+      contact_owner: { $ref: "#/$defs/Pseudonym" }
+      expires: { $ref: "common.yaml#/$defs/Timestamp" }
+  RegisteredPartner:
+    allOf:
+      - $ref: "#/$defs/RegisteredPartnerNew"
+      - type: object
+        required: [id, state]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          state: { type: string, enum: [proposed, active, revoked, expired] }
+          approved_by: { type: array, maxItems: 2, items: { $ref: "#/$defs/Pseudonym" } }
+  ReassignmentNew:
+    description: >
+      New owner and/or responsible person of an agent definition, proposed by an area
+      administrator when the current one left or is suspended (K02 LLD 6.5).
+    type: object
+    required: [reason]
+    properties:
+      owner: { $ref: "#/$defs/Pseudonym" }
+      responsible: { $ref: "#/$defs/Pseudonym" }
+      reason: { type: string, maxLength: 500 }
+  Reassignment:
+    allOf:
+      - $ref: "#/$defs/ReassignmentNew"
+      - type: object
+        required: [id, agent, proposed_by, state, proposed]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          agent: { $ref: "#/$defs/Pseudonym" }
+          proposed_by: { $ref: "#/$defs/Pseudonym" }
+          confirmed_by: { $ref: "#/$defs/Pseudonym" }
+          state: { type: string, enum: [proposed, confirmed, rejected, expired] }
+          proposed: { $ref: "common.yaml#/$defs/Timestamp" }
   ReviewNew:
     type: object
     required: [kind, result]
@@ -301,6 +424,9 @@ $defs:
         description: Group ids (no display names)
         type: array
         items: { type: string }
+      manager:
+        description: Pseudonym of the person's manager from the IDM (ADR-0026); persons only
+        allOf: [{ $ref: "#/$defs/Pseudonym" }]
       revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
       delegation:
         description: Only if requested; the delegation's current state

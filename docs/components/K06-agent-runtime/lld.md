@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (mandates, task plans, standing orders, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 15 Dec 2026, draft 0.8 (front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -77,6 +77,11 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 | Parallel sessions per agent | 5; per area 50 |
 | Model tokens | from the K16 reservation |
 
+
+### 2.2 Approved drafts and workflow starts
+
+- **Approved draft.** A session that read untrusted content and sensitive data (e.g. a customer mail and the order history) cannot send. It delivers its draft to the principal (`deliver` step, 4.2). When the person approves the draft in K01, possibly edited, K01 starts a new session of the same agent with mode `interactive` whose only input is the approved text, marked `person_approved`. That input does not set `untrusted_input`: the person has read and adopted it. The new session may read sensitive data and declare the send; K11 and the guardians check the content as usual.
+- **Workflow start.** An agent hands work to people (e.g. an escalation to the HR helpdesk) by declaring the K11 action type `workflow.start` (target kind `workflow`, the admitted K07 definition, inputs that validate against the definition's input schema). It is an external effect; the run belongs to the session's principal (K07 LLD 3).
 ---
 
 ## 3. Modes and delegation
@@ -94,13 +99,13 @@ Only the person the agent acts for creates the delegation and signs the standing
 
 ## 4. Rule of two (I-07)
 
-The proxy keeps three flags per session. They only ever switch on. In mode `workflow` the session starts with the `inherited_flags` that K07 passes for the outputs it hands in (K07 LLD 4).
+The proxy keeps three flags per session. They only ever switch on. Sessions of front agents (ADR-0027) start with `untrusted_input` on, because every request comes from outside. In mode `workflow` the session starts with the `inherited_flags` that K07 passes for the outputs it hands in (K07 LLD 4).
 
 | Flag | Switched on by |
 |---|---|
-| `untrusted_input` | A K09 passage whose source has `trust: external`; a tool result from a read action on an external target; a trigger payload from outside (e.g. inbound mail); content fetched from the web (stage 3) |
+| `untrusted_input` | A K09 passage whose source has `trust: external`; a tool result from a read action on an external target; a trigger payload from outside (e.g. inbound mail); content fetched from the web (stage 3). Never by results of `k09.availability.v1` (free/busy slots, directory entries, rooms: times, ids and enums only, `trust: internal`) |
 | `sensitive_data` | Any passage, memory entry or tool result with data class `confidential`, `restricted` or `personal-special` |
-| `external_effect` | Any action declared to K11 |
+| `external_effect` | Any action declared to K11; not a delivery step to the principal (4.2) |
 
 The K04 admission names which two the agent may combine (`rule_of_two`). Before forwarding a call, the proxy computes the flags after the call:
 
@@ -111,6 +116,12 @@ The K04 admission names which two the agent may combine (`rule_of_two`). Before 
 ### 4.1 Structured extraction
 
 An agent definition may contain an extraction step: a sub-session with its own sandbox reads untrusted content and returns only a JSON object that validates against a schema from the K04 manifest. The schema may contain only enums, numbers, booleans, dates and ids matching a pattern; strings without pattern are refused at admission. The result does not set `untrusted_input` in the parent session. The sub-session itself has no external effect and no sensitive data.
+
+### 4.2 Delivery to the principal
+
+A result that goes back to the person the agent acts for is not an external effect: it does not leave the person, and the person already has the data the agent read for them. Such a result is delivered through a plan step of kind `deliver` with crossing `k01`, target `k01:principal` (K02 LLD part 2, 4.3): K01 posts it into the person's own conversation, Teams chat or web inbox and to nobody else. Delivery by mail, to a group, or to another person is an action through K11 and sets `external_effect`. K01 renders delivered text as plain text with links shown in full, so that injected content in a summary cannot hide a link.
+
+This is what makes the reference example work: the 8:00 mail summary reads the own mailbox (`untrusted_input`, `sensitive_data`) and delivers to the principal without a third flag (K02 LLD part 2, 8). A meeting planner reads availability as structured slots (no flag), then writes to the own calendar (`external_effect`) without ever holding untrusted input.
 
 ---
 
@@ -135,7 +146,8 @@ An agent definition may contain an extraction step: a sub-session with its own s
 
 - Each scheduled time fires at most once. The fire record is unique on (trigger, scheduled time), and the session's idempotency key is derived from it.
 - Occurrences are computed only a short time ahead (default 10 min). A change to the trigger takes effect from the next occurrence that is not yet fired.
-- Each fire starts up to `lead_time` (default 2 minutes) before the scheduled time, so that an 8:00 report can be ready at 8:00.
+- Each fire starts up to `lead_time` (default 2 minutes) before the scheduled time, so that an 8:00 report can be ready at 8:00. Fires due at the same minute are **spread with jitter** across `lead_time` (stable per trigger, from a hash of its id), so that thousands of 8:00 orders do not start in the same second.
+- **Throughput targets** [Assumption, to be confirmed by load test]: profile `standard` starts 2,000 scheduled sessions within a 10-minute window per installation, `small` 200. Scheduled sessions have their own pool (default 200 per installation, 50 per area), apart from interactive sessions (2.1), so a morning peak never blocks people. A fire that cannot get a slot waits in a queue ordered by scheduled time and is recorded as `missed` only after `max_lateness`.
 - Checks run when the trigger is created and again at each fire: standing order (K02 part 2, 6.3), delegation, admission, K14 and K16. A failed check pauses or skips that fire with a reason; it never fires without the check.
 - An error in one trigger is recorded on that trigger and never stops the evaluation of other triggers.
 - Resume after a pause never replays missed times, unless `catch_up` is `latest_one`.

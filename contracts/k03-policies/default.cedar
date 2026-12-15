@@ -89,3 +89,11 @@ when { resource.kind == "ticket" && principal.state == "active" };
 @reason("organisation-wide: everyone may see rooms and their availability")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"read", resource is Mycelvion::Target)
 when { resource.kind == "places" && principal.state == "active" };
+
+// Reporting lines (ADR-0026): a manager sees whether a direct report is absent, never why.
+// Target kind "absence" carries only date ranges and the state absent (K09 LLD 3.5).
+@id("default.team.absence-read")
+@reason("ADR-0026: availability only")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"read", resource is Mycelvion::Target)
+when { resource.kind == "absence" && resource has owner && resource.owner has manager &&
+       resource.owner.manager == principal && principal.state == "active" };

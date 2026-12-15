@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 15 Dec 2026, draft 0.2 (personal key ring created on first write, 2.3) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -64,6 +64,7 @@ Content read is stored only as a reference (`content_read` part with passage ID)
 - **User-bound unwrap:** K18 unwraps only when the request carries an access token whose `sub` is that person (directly or via an agent with a delegation covering `personal.read`/`personal.write`), K18 LLD 4. Administrators and K12 itself cannot unwrap without such a token.
 - Content: explicit instructions ("answer briefly"), preferences per customer or general, the person's own metrics per task type.
 - The person can list, change and delete every entry (K01 "My data").
+- **Ring creation:** on the person's first write K12 creates the ring `k12.user/<pseudonym>` in K18 with the person's token (K18 LLD 4.5); until then the person has no personal store and recall returns nothing.
 - Erasure of the person: K18 destroys the ring (destruction certificate); rows become unreadable.
 
 ---

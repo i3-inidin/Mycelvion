@@ -11,18 +11,22 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Action token | Aktions-Token | Token issued by K19 for exactly one action, after authorisation, rulebook and approval |
 | Approval | Freigabe | What an agent holds: permission to obtain a right for a mandate, never the right itself; only crossings hold credentials (I-22) |
 | Agent directory | Agenten-Adressbuch | K04 list of agents that may be asked, for whom they act and what they answer (ADR-0022) |
-| Area | Bereich | A strictly separated partition within one installation (formerly "tenant") |
+| Action type package | Aktionstyp-Paket | An installation's own action types (e.g. `hr.leave-request`) with parameters, routes and kinds, admitted with a K04 app (ADR-0023) |
+| Area | Bereich | A strictly separated partition within one installation (formerly "tenant"), e.g. a legal entity; departments are groups, not areas (ADR-0024) |
 | Audit package | Prüfpaket | Signed export of evidence entries with proofs, for auditors and authorities |
 | Authoritative / reviewed / proven / proposal | maßgeblich / geprüft / bewährt / Vorschlag | The four statuses of a knowledge or memory entry |
 | Certificate authority (K22) | Zertifizierungsstelle | Issues the certificates with which components prove who they are; built from Catenarch (ADR-0021) |
 | Checkpoint | Kontrollpunkt | Signed state of the evidence log (size and root hash), witnessed by a time stamp |
 | Co-determination | Mitbestimmung | Participation rights of employee representatives, e.g. works councils |
 | Crossing | Übergang | One of the three guarded routes to the outside world: knowledge (K09), models (K10), actions (K11) |
+| Department | Abteilung | An organisational unit; modelled as an IDM group, not as an area (ADR-0024) |
 | Deployment site | Betriebsort | A: customer's Azure tenant, B: customer's data centre, C: our EU cloud |
 | Destruction certificate | Vernichtungsnachweis | Signed proof that a key has been destroyed |
 | Evidence chain (K13) | Nachweiskette | Tamper-evident log of every decision, retrieval and action |
 | Execution receipt | Ausführungsbeleg | Signed receipt from the action gateway, bound to token, target and content hash |
 | Experience store | Erfahrungsspeicher | Pseudonymised store of the learning loop (K12) |
+| External party | Externe Partei | Someone outside the installation who asks a front agent in one conversation, at identity level E0, E1 or E2; never an account (ADR-0027) |
+| Front agent | Frontagent | An organisational agent that answers outside parties (website visitors, customers' and partners' agents) in the area "public front" (ADR-0027) |
 | Guardian (K20) | Guardian | Last barrier in front of a target system; can only block |
 | Inbound request | Eingehende Anfrage | A request from another agent or client to a person's agent; it carries no rights and runs under the receiving person's delegation and inbound order (ADR-0022) |
 | Installation | Installation | One customer's platform: one package at one deployment site, with its own keys; exactly one customer per installation (I-15) |
@@ -31,12 +35,15 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Kill switch (K14) | Notausschalter | Halts agents, tools, tokens or the whole installation |
 | Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire, an inbound request covered by an inbound order, or a workflow step (ADR-0020, ADR-0022) |
 | Organisation-wide right | Unternehmensrecht | Right every person has, such as reading the address book or free/busy times; a default K03 rule, used by an agent only when the delegation names it (ADR-0022) |
+| People-related agent | Personenbezogener Agent | An agent that plans with people's availability (leave, shifts, resources); availability only, never ranking or assessment (ADR-0026) |
+| Personal instance | Persönliche Instanz | The deployment of an agent admitted as `personal` (e.g. the personal assistant) for one person, with its own handle; one admission serves all instances (K01 LLD 2.7) |
 | Principal | Auftraggeber | The person on whose behalf something happens |
 | Purpose | Zweck | The declared purpose of a call, checked by K03 |
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |
 | Run | Lauf | One question, action or background job, identified by a run ID |
 | Sequence number | Laufnummer | Position of an entry in the evidence log |
+| Service account | Dienstkonto | Non-person principal of one area that holds a function's rights for an organisational agent; owned by an accountable lead with a deputy, used by a list of people (ADR-0025) |
 | Standing order | Dauerauftrag | Recurring task, or rule for answering inbound requests, that the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020, ADR-0022) |
 | Step token | Schritt-Token | Single-use access token for one step of a task plan and one target; lifetime from the estimate, capped at 30 s for reads and 180 s for model calls and writes |
 | Task plan | Arbeitsplan | List of all steps of a mandate (crossing, target, scope, estimated duration), checked by K02 and signed by K18; closed when the task ends |

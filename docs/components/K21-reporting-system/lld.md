@@ -21,8 +21,11 @@
 | K02 | Task plan closed after a second failure of a step | low; medium if repeated ≥ 3 in 24 h for one agent |
 | K02, crossings | Plan refused, or step token refused for a step outside the plan (`t.step` with `refused`, `step_mismatch`) | medium; high if repeated for one agent version |
 | K02 | Standing order ended because its signer left or the key was revoked | low (to the agent's responsible person, without personal details) |
+| K02 | Agent orphaned: owner or responsible person inactive (K02 LLD 6.5); obligation to reassign before the grace period ends | medium (to area administrators); high when the grace period ends |
 | K02 | IDM trust anchor changed without an administrator action | critical |
+| K02 reconciler | Mapped IDM group disappeared; standing orders group and Exchange scope differ | high; medium |
 | K15 | Anomaly (z ≥ 4) for an agent or tool | medium |
+| K01 front | Request spike per domain or channel, repeated code lockouts, cost cap reached, partner key failures (ADR-0027) | medium; high if a front agent is affected for more than 15 min |
 | K15 | Quality regression with rights violation | critical |
 | K12 | Recurring tool failure | low (to tool owner) |
 | K21 itself | Obligation past deadline (e.g. delegation review overdue, unresolved older than 24 h, incident not acknowledged) | medium |
