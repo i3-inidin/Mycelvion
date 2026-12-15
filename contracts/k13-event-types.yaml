@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.23.0
+version: 0.24.0
 licence: AGPL-3.0-only
 types:
   f.question:

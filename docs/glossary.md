@@ -26,14 +26,17 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Execution receipt | Ausführungsbeleg | Signed receipt from the action gateway, bound to token, target and content hash |
 | Experience store | Erfahrungsspeicher | Pseudonymised store of the learning loop (K12) |
 | External party | Externe Partei | Someone outside the installation who asks a front agent in one conversation, at identity level E0, E1 or E2; never an account (ADR-0027) |
+| Feature switch | Funktionsschalter | The operator's on or off state of a switchable feature in one area; off takes one step, on a deliberate step; every change is evidenced (K18, ADR-0028) |
 | Front agent | Frontagent | An organisational agent that answers outside parties (website visitors, customers' and partners' agents) in the area "public front" (ADR-0027) |
 | Guardian (K20) | Guardian | Last barrier in front of a target system; can only block |
+| Hard limit | Harte Grenze | A limit that applies everywhere or bounds the product, e.g. no emotion inference at work (AI Act Art. 5); never a switchable feature (ADR-0028) |
 | Inbound request | Eingehende Anfrage | A request from another agent or client to a person's agent; it carries no rights and runs under the receiving person's delegation and inbound order (ADR-0022) |
 | Installation | Installation | One customer's platform: one package at one deployment site, with its own keys; exactly one customer per installation (I-15) |
 | Key ring | Schlüsselring | Group of keys destroyed together, e.g. per user |
 | Key service | Schlüsseldienst | The K18 interface for signing, wrapping and destroying keys |
 | Kill switch (K14) | Notausschalter | Halts agents, tools, tokens or the whole installation |
 | Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire, an inbound request covered by an inbound order, or a workflow step (ADR-0020, ADR-0022) |
+| Operator | Betreiber | The organisation that runs an installation and decides on and is responsible for its use, normally the customer; at deployment site C we operate only technically (ADR-0028) |
 | Organisation-wide right | Unternehmensrecht | Right every person has, such as reading the address book or free/busy times; a default K03 rule, used by an agent only when the delegation names it (ADR-0022) |
 | People-related agent | Personenbezogener Agent | An agent that plans with people's availability (leave, shifts, resources); availability only, never ranking or assessment (ADR-0026) |
 | Personal instance | Persönliche Instanz | The deployment of an agent admitted as `personal` (e.g. the personal assistant) for one person, with its own handle; one admission serves all instances (K01 LLD 2.7) |
@@ -46,4 +49,5 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Service account | Dienstkonto | Non-person principal of one area that holds a function's rights for an organisational agent; owned by an accountable lead with a deputy, used by a list of people (ADR-0025) |
 | Standing order | Dauerauftrag | Recurring task, or rule for answering inbound requests, that the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020, ADR-0022) |
 | Step token | Schritt-Token | Single-use access token for one step of a task plan and one target; lifetime from the estimate, capped at 30 s for reads and 180 s for model calls and writes |
+| Switchable feature | Abschaltbare Funktion | A feature whose use may be legally restricted depending on country, jurisdiction or time; listed in the K18 feature catalogue and off in a new installation (ADR-0028) |
 | Task plan | Arbeitsplan | List of all steps of a mandate (crossing, target, scope, estimated duration), checked by K02 and signed by K18; closed when the task ends |

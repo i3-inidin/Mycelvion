@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
+| **Version** | 15 Dec 2026, draft 0.3 (operator feature switches, ADR-0028; requester claim `req`, outbound contracts, duplicates and concurrency; run 02 gaps G-41 to G-44) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0027](../../decisions/ADR-0027.md) (outward-facing agents), [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester), [ADR-0022](../../decisions/ADR-0022.md) (inbound requests) |
 | **Contracts** | [`k01-external.openapi.yaml`](../../../contracts/k01-external.openapi.yaml); `ExternalParty`, `RegisteredPartner*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml); evidence `k01.external`, `k02.partner` |
@@ -15,7 +15,8 @@
 - **No customer accounts and no login.** K01 only establishes, per conversation, how sure it is who is asking (identity level), and binds a **customer reference** from the company's own systems.
 - Front agents are **organisational agents** (ADR-0025) whose service account has `external: true` and lives in the area "public front" (S4). Their rights come from that account and its inbound order, never from the conversation.
 - Everything from outside is **untrusted input**: front sessions start with `untrusted_input` on (K06 LLD 4).
-- Every answer to a person carries the **AI notice** (EU AI Act Art. 50(1)).
+- Every answer to a person carries the **AI notice** (EU AI Act Art. 50(1)). This is a hard limit and has no switch.
+- **Operator feature switches** (ADR-0028, K18 LLD part 2): the external entry as a whole (`front.agents`), E1 codes (`front.contact-verification`), bookings (`front.consumer-booking`), voice (`front.voice`) and call recording (`front.call-recording`) are switchable features, off in a new installation. A channel or step whose feature is off answers "not offered" (503 for the whole entry); the front agent then hands over to a person where it can.
 
 ## 2. Channels (S1)
 
@@ -60,8 +61,8 @@ Per channel and front agent: request rate per IP prefix, per verified domain and
 
 ## 7. Data protection
 
-Conversations, transcripts and recordings are personal data of the external party: purpose `customer-service`, retention 90 days by default (configurable shorter), holder row in K17 LLD 2. Codes are sent under the contract or legitimate interest of the company; the legal points of the D5 proposal (Art. 50, information duties, call recording, consumer protection for agent bookings) are checked before stage 3.
+Conversations, transcripts and recordings are personal data of the external party: purpose `customer-service`, retention 90 days by default (configurable shorter), holder row in K17 LLD 2. Codes are sent under the contract or legitimate interest of the company. Whether codes, call recording and agent bookings may be used in its jurisdictions is the operator's decision: each is a switchable feature whose catalogue entry names the legal points to consider (Art. 50, information duties, legal basis for codes, call recording consent, consumer protection for agent bookings); they are operator information, not a go-live condition (ADR-0028).
 
 ## 8. Tests
 
-E0 sees no order; E1 sees only the bound reference; wrong code five times locks; same answer for unknown and known references; partner key of another partner refused; booking without confirmation expires; hand-over for a cancellation; outbound request to an agent not on the allow-list refused; answer from an external agent sets `untrusted_input`.
+E0 sees no order; E1 sees only the bound reference; wrong code five times locks; same answer for unknown and known references; partner key of another partner refused; booking without confirmation expires; hand-over for a cancellation; outbound request to an agent not on the allow-list refused; answer from an external agent sets `untrusted_input`; each front feature switched off refuses its channel or step within 60 seconds.

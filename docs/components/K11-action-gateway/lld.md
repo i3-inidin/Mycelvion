@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 15 Dec 2026, draft 0.4 (feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -82,7 +82,7 @@ An installation adds its own action types as a package ([`k11-action-package.sch
 
 ### 3.1 Order (ADR-0017)
 
-1. **Declaration valid:** schema, target known, tool admitted (K04), purpose in catalogue; the declaration's `plan_step` names an open step of the agent's signed plan whose action, tool and target equal the declaration (ADR-0020). A retry (`retry_of`) is accepted only for the step's second attempt and only if the first one is `failed`, not `unresolved`.
+1. **Declaration valid:** schema, target known, tool admitted (K04), purpose in catalogue, booking action types from front sessions only while the switchable feature `front.consumer-booking` is on (ADR-0028); the declaration's `plan_step` names an open step of the agent's signed plan whose action, tool and target equal the declaration (ADR-0020). A retry (`retry_of`) is accepted only for the step's second attempt and only if the first one is `failed`, not `unresolved`.
 2. **K03** `Decide` with the action type as Cedar action and the target as resource → deny ends.
 3. **K16** `limits/check` with the quantities of the action type → deny ends (reservation kept until execution or withdrawal).
 4. **Rulebook:** detectors compute facts; OPA evaluates the active catalogue → `allow`, `deny` or `refer`, with rule IDs and catalogue version.

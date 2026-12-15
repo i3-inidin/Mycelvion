@@ -1,14 +1,14 @@
 asyncapi: 3.1.0
 info:
   title: "K18 events"
-  version: 0.2.0
+  version: 0.3.0
   description: >
-    K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2), as CloudEvents 1.0
+    K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2; part 2, feature switches), as CloudEvents 1.0
     (structured mode, JSON). Never contain key material, content or real names.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k18.events.v1
-  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02]
+  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k11]
 defaultContentType: application/cloudevents+json
 channels:
   keys:
@@ -28,6 +28,7 @@ channels:
       update: { $ref: "#/components/messages/Update" }
       restore: { $ref: "#/components/messages/Restore" }
       remoteAccess: { $ref: "#/components/messages/RemoteAccess" }
+      feature: { $ref: "#/components/messages/Feature" }
 operations:
   publishKeys:
     action: send
@@ -181,3 +182,25 @@ components:
                     description: Pseudonym of the approving person at the customer
                     type: string
                   until: { $ref: "common.yaml#/$defs/Timestamp" }
+    Feature:
+      name: k18.feature
+      description: >
+        A switchable feature changed state in one or more areas (K18 LLD part 2, ADR-0028).
+        Enforcing components apply it at once; reason text stays in K18.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [feature, areas, change, state_version]
+                properties:
+                  feature: { type: string }
+                  areas:
+                    type: array
+                    items: { $ref: "common.yaml#/$defs/Area" }
+                  change:
+                    type: string
+                    enum: [activated, deactivated, added]
+                  state_version: { type: integer }
+                  catalogue_version: { type: string }

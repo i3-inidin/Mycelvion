@@ -1,0 +1,121 @@
+# K18 feature catalogue (contract k18.feature-catalogue.v1). K18 LLD part 2, section 2; ADR-0028.
+# Shipped and signed with the product release, like the key rules. An installation never adds,
+# removes or widens entries; it only switches switchable features on or off per area
+# (contract k18.features.v1). Hard limits are listed for visibility and have no switch.
+# Legal points are operator information, not legal advice and not a go-live condition.
+# Licence: AGPL-3.0-only
+contract: k18.feature-catalogue.v1
+version: 0.1.0
+licence: AGPL-3.0-only
+features:
+  - id: people.availability-agents
+    title: People-related agents (leave, shift and resource planning on availability)
+    stage: 2
+    default: "off"
+    enforced_by: [k04, k06]
+    effect_when_off: >
+      K04 admits no manifest with people_related true; K06 starts no session of an admitted
+      people-related agent and ends running ones at their next step.
+    legal_points:
+      - EU AI Act Art. 6 and Annex III no. 4 (classification; Annex III obligations apply later than Art. 5)
+      - GDPR Art. 6, Art. 88 and national employment and co-determination law
+      - Information and consultation of employee representatives
+    sources: [ADR-0026, d4-legal-check-hr-boundary]
+  - id: people.manager-absence-read
+    title: Managers see the absence state of their direct reports
+    stage: 2
+    default: "off"
+    enforced_by: [k03]
+    effect_when_off: K03 drops the default rule default.team.absence-read.
+    legal_points:
+      - GDPR Art. 6 and Art. 88; national employment law on access to absence data
+    sources: [ADR-0026]
+  - id: front.agents
+    title: Outward-facing agents (external entry of K01, area "public front")
+    stage: 3
+    default: "off"
+    enforced_by: [k01, k06]
+    effect_when_off: >
+      k01-front answers every channel with 503 and a fixed "not offered" text; K06 starts no
+      front session.
+    legal_points:
+      - EU AI Act Art. 50 (transparency for chatbots and voice)
+      - GDPR information duties (Art. 13) for conversations and transcripts
+      - National consumer protection and e-commerce rules
+    sources: [ADR-0027, d5-outward-facing-agents]
+  - id: front.contact-verification
+    title: One-time codes to the contact on file (identity level E1)
+    stage: 3
+    default: "off"
+    enforced_by: [k01, k09]
+    effect_when_off: >
+      K01 offers no E1 verification and K09 refuses lookupContact; front conversations stay at E0
+      or E2.
+    legal_points:
+      - GDPR Art. 6 legal basis and Art. 13 information duties for sending codes to contacts on file
+      - ePrivacy rules for unsolicited messages
+    sources: [ADR-0027, G-45]
+  - id: front.consumer-booking
+    title: Bookings by agents for consumers and external agents (consultation, callback)
+    stage: 3
+    default: "off"
+    enforced_by: [k01, k11]
+    effect_when_off: >
+      Front agents offer no booking; K11 refuses the booking action types for front sessions;
+      the request is handed to a person.
+    legal_points:
+      - Consumer protection for contracts and bookings made through agents (EU and national)
+      - Double opt-in and information duties
+    sources: [ADR-0027, G-45]
+  - id: front.voice
+    title: Phone agent through a connected telephony provider
+    stage: 4
+    default: "off"
+    enforced_by: [k01]
+    effect_when_off: K01 accepts no voice channel.
+    legal_points:
+      - EU AI Act Art. 50 for voice
+      - National telecommunications rules
+    sources: [ADR-0027]
+  - id: front.call-recording
+    title: Recording and transcribing phone calls
+    stage: 4
+    default: "off"
+    enforced_by: [k01]
+    effect_when_off: K01 neither records nor transcribes calls; the voice channel still works.
+    legal_points:
+      - Consent to call recording under national and EU law (ePrivacy, GDPR)
+      - Retention of recordings
+    sources: [ADR-0027, G-45]
+hard_limits:
+  # Never switchable. Changing a product boundary needs a new ADR, never a switch.
+  - id: H-01
+    kind: law
+    rule: No emotion or mood inference about people at work or in education, and no other practice prohibited by EU AI Act Art. 5
+    enforced_by: [k08, k04]
+    sources: [ADR-0026 C5]
+  - id: H-02
+    kind: law
+    rule: A person decides; no decision based solely on automated processing with legal or similarly significant effect (GDPR Art. 22)
+    enforced_by: [k06, k11]
+    sources: [ADR-0026 point 3]
+  - id: H-03
+    kind: law
+    rule: Health data reaches people-related agents only as "absent" (GDPR Art. 9)
+    enforced_by: [k09]
+    sources: [ADR-0026 C6, ADR-0023]
+  - id: H-04
+    kind: law
+    rule: Every answer to a person carries the AI notice (EU AI Act Art. 50(1))
+    enforced_by: [k01, k05]
+    sources: [ADR-0027 point 9]
+  - id: H-05
+    kind: product-boundary
+    rule: No ranking, scoring or assessing of people, no per-person history statistics, no allocation by skill, behaviour or performance
+    enforced_by: [k04, k08]
+    sources: [ADR-0026 C2 to C4]
+  - id: H-06
+    kind: product-boundary
+    rule: The platform invariants I-01 to I-23
+    enforced_by: [all]
+    sources: [HLD 6]

@@ -4,6 +4,7 @@
 |---|---|
 | **Version** | 15 Dec 2026, draft 0.4 (readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
+| **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
 
 ---
@@ -259,6 +260,7 @@ charts/mycelvion/
     c-inidin.yaml             Sigillarch, remote access for operation by us
   charts/                     sub-charts per component (k01 … k21) and per data store
   key-rules.yaml              key rules (4.3), signed
+  feature-catalogue.yaml      switchable features and hard limits (part 2), signed
   network.yaml                allowed connections (6.3)
 ```
 

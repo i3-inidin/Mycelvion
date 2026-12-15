@@ -85,6 +85,8 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |
 | `k18.events.v1` | K18 | K13, K14, K15, K17 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
 | `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
+| `k18.features.v1` (operator feature switches, ADR-0028) | K18 | K01, K03, K04, K05, K06, K09, K11 | OpenAPI | draft, [file](../contracts/k18-features.openapi.yaml) |
+| `k18.feature-catalogue.v1` (switchable features and hard limits) | K18 | K05 admin surface, all enforcing components | YAML catalogue | draft, [file](../contracts/k18-feature-catalogue.yaml) |
 | `k13.evidence.v1` | K13 | all | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k13-evidence.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k13/v1/evidence.proto) |
 | `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
 | `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml), [part 2](../contracts/k13-event-types.operations.yaml) |

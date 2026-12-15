@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.6 (external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 15 Dec 2026, draft 0.7 (feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml); Cedar actions `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence type `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -71,7 +71,7 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 1. Owner registers a version (`registry.manage`).
 2. Owner requests admission for an area with limits. For agents, K08 must report the test suite passed for this version.
 3. Reviewer decides (`registry.admit`). K03 baseline forbids the owner and any agent; risk class `high` needs an explicit area rule.
-   **People-related agents** (manifest `people_related: true`, ADR-0026) get risk class `high`, need the K17 review (K17 LLD 4) and the mandatory K08 cases. K04 refuses any agent manifest whose declared purpose or tools include ranking, scoring or assessing people, allocation by skill, behaviour or performance, per-person history statistics, or emotion inference (`k04.invalid.purpose`).
+   **People-related agents** (manifest `people_related: true`, ADR-0026) get risk class `high`, need the K17 review (K17 LLD 4) and the mandatory K08 cases. K04 refuses any agent manifest whose declared purpose or tools include ranking, scoring or assessing people, allocation by skill, behaviour or performance, per-person history statistics, or emotion inference (`k04.invalid.purpose`). These refusals are hard limits (H-01, H-05 of the K18 feature catalogue) and have no switch. Admitting a people-related agent at all additionally needs the switchable feature `people.availability-agents` to be on in the area (`k04.feature-off` otherwise; ADR-0028); when it is switched off, admitted entries stay admitted but K06 starts no sessions.
 4. Decision is evidenced (`k04.admission`) and published (`k04.admission.changed`); caches in K02, K03, K10, K11 invalidate.
 5. Admissions expire (default 12 months; `high` 6 months). K21 tracks the obligation 30 days before.
 

@@ -1,0 +1,102 @@
+# K18 Keys, package and operations: low-level design, part 2: feature switches
+
+| | |
+|---|---|
+| **Version** | 15 Dec 2026, draft 0.1 (ADR-0028) |
+| **Part 1** | [lld.md](lld.md) |
+| **Decisions** | [ADR-0028](../../decisions/ADR-0028.md) (operator feature switches), [ADR-0026](../../decisions/ADR-0026.md), [ADR-0027](../../decisions/ADR-0027.md) |
+| **Contracts** | [`k18-features.openapi.yaml`](../../../contracts/k18-features.openapi.yaml), [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml), event `k18.feature` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.feature` |
+
+---
+
+## 1. Principles
+
+- Mycelvion ships the full feature list. Features whose use may be legally restricted, depending on country, jurisdiction or time, are **switchable features**. The **operator** (the organisation that runs the installation, normally the customer) decides whether to use them (ADR-0028).
+- **Off is easy, on is deliberate.** Deactivating takes one step. Activating and reactivating take a deliberate step that cannot happen by accident (4).
+- **Fail closed.** A component that cannot learn the state treats a switchable feature as off.
+- **Hard limits have no switch.** The catalogue lists them so that operators see the difference (2.2).
+- K18 does not judge the law. The legal points in the catalogue are information for the operator, not legal advice and not a gate.
+
+## 2. Catalogue
+
+### 2.1 Switchable features
+
+The catalogue [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml) is part of the package, signed with the release like the key rules (part 1, 5.1). An installation cannot add, remove or change entries. Each entry has: `id`, `title`, build `stage`, `default` (always `off` for the initial entries), `enforced_by` (components), `effect_when_off`, `legal_points` and `sources`.
+
+| Feature | Enforced by | Effect when off |
+|---|---|---|
+| `people.availability-agents` | K04, K06 | No admission of `people_related` agents; their sessions do not start and end at the next step |
+| `people.manager-absence-read` | K03 | Rule `default.team.absence-read` is dropped |
+| `front.agents` | K01, K06 | External entry answers 503 "not offered"; no front sessions |
+| `front.contact-verification` | K01, K09 | No E1 codes; `lookupContact` refused |
+| `front.consumer-booking` | K01, K11 | No bookings by front agents; hand-over to a person |
+| `front.voice` (stage 4) | K01 | No voice channel |
+| `front.call-recording` (stage 4) | K01 | No recording or transcript of calls |
+
+A new release may add entries, always in the off state (ADR-0028 point 5). Removing an entry or turning it into a hard limit needs an ADR; the update then sets the state to off before it removes the entry.
+
+### 2.2 Hard limits
+
+`hard_limits` in the catalogue lists what is never switchable: EU AI Act Art. 5 practices such as emotion inference at work (H-01), solely automated decisions with significant effect (H-02), health data beyond "absent" (H-03), the AI notice (H-04), the product boundary against ranking or assessing people (H-05) and the platform invariants (H-06). The admin surface shows them read-only next to the switches.
+
+## 3. Data model
+
+| Object | Fields | Note |
+|---|---|---|
+| **Switch state** | `feature`, `area`, `state` (on, off), `version` (rises with every change), `changed`, `changed_by` (pseudonym), `reason`, `jurisdictions` (ISO 3166-1 alpha-2 list), `warning_hash` (for on) | One row per feature and area; a new area starts with every feature off |
+| **Challenge** | `id`, `feature`, `areas`, `warning` (text and hash), `phrase`, `prepared_by` (pseudonym), `auth_time`, `expires` (prepare + 10 minutes), `second_person_required`, `state` (open, waiting_second, confirmed, expired, refused) | Single use; never reused after confirm, expiry or refusal |
+| **Installation setting** | `activation_second_person` (default false) | Changing it is itself a switch change with the same deliberate step |
+| **History** | Every state change with its reason | Kept for the life of the installation; reason text stays in K18, K13 holds its hash |
+
+Stored in K18.O's PostgreSQL database (CloudNativePG), encrypted with `k18.data`, backed up per part 1, 6.2. After a restore, K18 republishes the current state before K14 lifts the halt.
+
+## 4. Switching
+
+### 4.1 Who
+
+Only people in the group `feature-admins` of the area (K03 action `feature.manage` on `Feature::"<feature>@<area>"`, rule `default.feature.admins-manage`). Agents never switch features (`baseline.admin.no-agent`). The operator names the members in its IDM.
+
+### 4.2 Deactivation
+
+`POST /v1/features/{feature}/deactivation` with the areas and a reason (20 to 2,000 characters). It needs no challenge and takes effect at once: K18 writes the state, the evidence entry `k18.feature` (change `deactivated`) and the event `k18.feature`. Components drop the feature at once on the event and at the latest after their cache time (60 seconds). Running sessions that use the feature end at their next step; nothing is undone in target systems. To stop a feature faster or without a reason, K14 halts remain available.
+
+### 4.3 Activation and reactivation
+
+Two calls, by the same person, within 10 minutes:
+
+1. **Prepare** `POST /v1/features/{feature}/activation` with the areas. K18 checks K03 (`feature.manage`) and a sign-in at the IDM at most 5 minutes old (`auth_time` of the access token). It returns a challenge: the warning (title, legal points, effect, the operator's responsibility; on reactivation also the date and reason of the last deactivation), its hash, the confirmation phrase `activate <feature> in <n> areas` and the expiry. Evidence: change `prepared`.
+2. **Confirm** `POST /v1/features/{feature}/activation/{challenge}` with: the phrase typed by hand, the warning hash, a reason (20 to 2,000 characters), the jurisdictions considered, and `operator_responsibility: true`. K18 refuses (422) a wrong phrase, a different warning hash, a missing field, another person, an expired challenge or an `auth_time` older than 5 minutes; evidence: change `refused` with the reason code. Three refusals end the challenge.
+3. **Second person** (only if `activation_second_person` is true): another member of `feature-admins`, never the preparer, confirms with `POST /v1/features/{feature}/activation/{challenge}/second` after their own fresh sign-in and the same warning hash, within 24 hours.
+4. K18 writes the state `on`, the evidence (change `activated`) and the event.
+
+**Admin surface (K05):** the warning is a full page, not a dialog; the phrase field is never prefilled and does not accept paste; the confirm button stays disabled until all fields are filled. These are user interface rules; the server checks in step 2 do not rely on them.
+
+### 4.4 Reading
+
+`GET /v1/features` returns the catalogue with the state per area and the hard limits; `GET /v1/features/{feature}` adds the history. Components read `GET /v1/features/state?component=<id>` over mTLS (K22 certificate), get only the entries they enforce, and subscribe to `k18.feature`.
+
+## 5. Enforcement
+
+| Component | Check |
+|---|---|
+| K01 | Before accepting a front channel, a verification or a voice call; 503 "not offered" for a feature that is off |
+| K03 | Compiles the policy set without rules whose `@feature` is off in that area; recompiles on `k18.feature`; the policy version changes with the switch version |
+| K04 | Admission of a `people_related` manifest |
+| K06 | Session start and every step of agents bound to an off feature |
+| K09 | `lookupContact` |
+| K11 | Booking action types for front sessions |
+
+A feature that is off is reported to callers as "not offered", never as a legal reason. Every refusal by an owning component is evidenced in its usual entry with reason `feature_off`.
+
+## 6. Failure cases
+
+| Failure | Behaviour |
+|---|---|
+| K18 feature state unreachable | Components keep their cache for 60 seconds, then treat switchable features as off |
+| K13 unreachable | No switch change (I-03); the call returns 503 |
+| Update adds a feature | Added off in every area; event `k18.feature` with change `added` |
+| Restore to an older backup | The newest state from K13 wins: K18 replays `k18.feature` entries after the backup before reopening |
+
+## 7. Tests
+
+Deactivation takes effect in every enforcing component within 60 seconds; activation with a missing or wrong phrase or warning hash fails; old sign-in refused; challenge of another person refused; expired challenge refused; second person equal to the preparer refused; agent token refused; unreachable state means off; restore replays switches; every change has exactly one `k18.feature` entry; hard limits have no endpoint that changes them.

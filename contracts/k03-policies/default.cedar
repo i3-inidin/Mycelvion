@@ -26,6 +26,11 @@ permit (principal, action == Mycelvion::Action::"model.use", resource is Mycelvi
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"write", resource is Mycelvion::KnowledgeSpace)
 when { principal in resource.writers };
 
+@id("default.feature.admins-manage")
+@reason("ADR-0028: operator feature administrators of the area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"feature.manage", resource is Mycelvion::Feature)
+when { principal in Mycelvion::Group::"feature-admins" };
+
 @id("default.registry.owner-manages")
 @reason("K04 owner")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.manage", resource is Mycelvion::RegistryEntry)
@@ -97,8 +102,10 @@ when { resource.kind == "places" && principal.state == "active" };
 
 // Reporting lines (ADR-0026): a manager sees whether a direct report is absent, never why.
 // Target kind "absence" carries only date ranges and the state absent (K09 LLD 3.5).
+// Switchable (ADR-0028): K03 drops this rule in areas where the feature is off.
 @id("default.team.absence-read")
 @reason("ADR-0026: availability only")
+@feature("people.manager-absence-read")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"read", resource is Mycelvion::Target)
 when { resource.kind == "absence" && resource has owner && resource.owner has manager &&
        resource.owner.manager == principal && principal.state == "active" };
