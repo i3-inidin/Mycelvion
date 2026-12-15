@@ -488,6 +488,8 @@ paths:
       description: >
         Only for K09 and K11 (mTLS identity). The access token's sub must be the person
         and audience k02. The assertion is returned once and must not be stored by the caller.
+        If the stored refresh token no longer works, the answer is 403 with code
+        k02.forbidden.reauth_required; the caller must not fall back to its own credentials (K02 LLD 5.6).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

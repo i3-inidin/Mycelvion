@@ -14,6 +14,7 @@ Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked wit
 - "If the person goes away, the agent stops" applies to interactive sessions; standing delegations have their own end.
 - One sentence on agent-to-agent calls in K06.
 - "Installation" and "area" are separate terms (see glossary).
+- K05 ranks contradicting sources before it abstains (decision of 15 Dec 2026).
 
 **Changes in 0.3** (after the analysis [A] of the reference projects):
 - The action token is created only after authorisation, rulebook and, where needed, approval (3.3).
@@ -105,7 +106,7 @@ The identifiers K01 to K21 are the units for which a separate high-level and low
 
 | ID | Component | Responsibility | Stage | Source |
 |---|---|---|---|---|
-| K05 | **Assistant (F3)** | Answers questions only from approved evidence, names source and status, and abstains when evidence is missing or contradictory. | 1 | [R1], [R2] |
+| K05 | **Assistant (F3)** | Answers questions only from approved evidence, names source and status, and abstains when evidence is missing. When sources contradict each other, it ranks them first (a replacing source beats the replaced one, valid beats expired, authoritative or reviewed beats proven beats proposal); it answers from the higher-ranked source and names the differing one, and abstains only when the contradicting sources rank the same. | 1 | [R1], [R2] |
 | K06 | **Agent runtime** | Every session runs isolated, delegated or autonomous. At most two of three at once: untrusted input, sensitive data, external effect. Autonomous sessions and those started by triggers also run on behalf of their user, with a delegation granted in advance and limited in time. An agent calls another agent only as a tool, in its own session and under its own delegation from the same person (stage 3); rights are never passed on. | 2 | [R1], [E] ADR-0004 |
 | K07 | **Workflows and standard apps** | Triggers, steps and approvals by people. Standard apps are connected, not rebuilt. | 2 | [R1] |
 | K08 | **Agent builder** | Templates, tests and quality measurement. Publishing goes into the registry, never directly into operation. | 2 | [R1] |

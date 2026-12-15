@@ -55,7 +55,7 @@ Content read is stored only as a reference (`content_read` part with passage ID)
 | origin | Always `generated` for system-made entries; `instruction` for explicit user instructions |
 | tool_version | Version the entry is bound to |
 | counters | successes, failures, distinct principals, distinct days, helpful, harmful |
-| runs, evidence | References (for provenance and deletion) |
+| runs, evidence | References (for provenance, deletion and the reader frame) |
 | expires | Last confirmation + 90 days (ADR-0010) |
 
 ### 2.3 Personal store
@@ -81,7 +81,7 @@ Content read is stored only as a reference (`content_read` part with passage ID)
 `POST /v1/recall` with task type and context references (tool, customer reference) returns:
 
 1. The person's own entries (requires a token that can unwrap their ring), filtered by scope.
-2. From stage 2, shared entries with status `proven` or `reviewed` whose scope matches and that K03 allows for the principal (`read` on the entry's scope).
+2. From stage 2, shared entries with status `proven` or `reviewed` whose scope matches and that K03 allows for the principal (`read` on the entry's scope). In addition, an entry that carries evidence references is returned only if the principal may read **every** referenced K09 object now (K03 `DecideBatch`, as in K09 LLD 4.1). So a shared entry is never readable by more people than its sources; an entry is withheld silently, as hidden hits are in K09. Process patterns without content carry no evidence references and need only the scope check.
 3. Conflicts resolved per HLD 4.2: binding requirements beat preferences, preferences beat recommendations, specific beats general.
 
 Recalled entries are references in K13 evidence of the caller (which entry was used, not its content, HLD K13).
@@ -128,7 +128,7 @@ On `k09.original.deleted` and `k09.derivative.invalidated`, K12 removes evidence
 
 ## 6. Tests
 
-Origin enforcement (content read never counts), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), deletion propagation, no per-person data in shared tables or reports.
+Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), deletion propagation, no per-person data in shared tables or reports.
 
 ---
 
