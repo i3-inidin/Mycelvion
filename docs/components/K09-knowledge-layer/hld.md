@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 16 Dec 2026, draft 0.2 (rights freshness by data class, ADR-0035) |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K09, 3.1, 3.2, I-02, I-04, I-08, I-09, I-10, I-13, I-15; [ADR-0003](../../decisions/ADR-0003.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0016](../../decisions/ADR-0016.md); analysis 4 (Mnemosarch), 8 (Keyportis, intermediary pattern); [K02 LLD](../K02-identity/lld.md), [K03 LLD](../K03-access-decision/lld.md), [K13 LLD](../K13-evidence-chain/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -74,7 +74,7 @@ K02, K03, K13, K18, and K10 for embeddings. Consumers: K05 (assistant), K06 (age
 | Risk | Countermeasure |
 |---|---|
 | Over-sharing through incomplete rights take-over | K09-D4; rights freshness check; per-hit K03 decision; live retrieval preferred for sources with complex rights |
-| Stale rights in the index | Delta sync and change notifications; rights version per object; maximum rights age per source, older hits go live or are dropped |
+| Stale rights in the index | Delta sync and change notifications; rights version per object; pending revocations mark rights stale at once; maximum rights age per data class (24 h down to 15 min) with live checks for `confidential` and `restricted`; older or stale hits go live or are dropped (ADR-0035) |
 | Deletion missed in a derivative | Provenance graph, invalidation by original, nightly consistency check, replay after restore |
 | Source throttling (Microsoft Graph) | Respect `Retry-After`, per-tenant concurrency limits, delta queries, back-off |
 | Index size and cost | Per-area partitions, tiered storage, embeddings only for allowed data classes |

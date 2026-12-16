@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.30.0
+version: 0.31.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -56,7 +56,7 @@ types:
       catalogue: { type: code, values: [purposes, data_classes, label_mapping] }
       catalogue_hash: { type: hash }
   f.retrieval.evidence:
-    version: 1
+    version: 2
     writers: [k09]
     fields:
       evidence: { type: ref, note: "passage released (object, revision, anchor)" }
@@ -66,6 +66,8 @@ types:
       query_hash: { type: hash }
       batch: { type: id, note: "k03.decision.batch that decided this hit" }
       rights_version: { type: number }
+      rights_check: { type: code, values: [index, live_check, live_search], note: "ADR-0035" }
+      rights_age_s: { type: number, note: "age of the indexed rights at release; only with rights_check index" }
       index_generation: { type: number }
   f.model:
     version: 1

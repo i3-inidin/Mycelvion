@@ -3,24 +3,34 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.6.0
+version: 0.7.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
+  # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
   - id: public
     rank: 0
     description: Published or meant for publication
+    max_rights_age: PT24H
+    live_check: never
   - id: internal
     rank: 1
     description: For everyone in the installation's area
+    max_rights_age: PT4H
+    live_check: never
   - id: confidential
     rank: 2
     description: For a defined group; default for documents without a label
+    max_rights_age: PT1H
+    live_check: when_available
   - id: restricted
     rank: 3
     description: Need-to-know; e.g. HR, legal, board, health
+    max_rights_age: PT15M
+    live_check: required
   - id: personal-special
     rank: 4
     description: Special categories of personal data (GDPR Art. 9 and 10); never to models outside the installation's own location
+    live_check: live_only
 label_mapping:
   # Sensitivity labels of sources mapped to data classes (example Microsoft Purview)
   microsoft-purview:

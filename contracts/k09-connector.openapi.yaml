@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K09 connector worker"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     API that every connector worker implements (K09 LLD, sections 3 and 4.1). The
     retrieval service calls it for live search and fetch; the operator calls it to start
@@ -91,6 +91,36 @@ paths:
             application/octet-stream:
               schema: { type: string, contentMediaType: application/octet-stream }
         "404": { description: Not found or not visible to the user (indistinguishable) }
+  /v1/live/check:
+    post:
+      operationId: liveCheck
+      summary: "Check in the user's context whether the user may read these items now (ADR-0035); for confidential and restricted hits from the index"
+      parameters:
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [external_ids, user_context]
+              properties:
+                external_ids: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+                user_context: { type: object }
+      responses:
+        "200":
+          description: Items the user may read; any item not listed counts as denied
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [readable]
+                properties:
+                  readable: { type: array, items: { type: string } }
+        "504":
+          description: Source did not answer within the deadline; all items count as denied
+        "503":
+          description: Source unavailable or throttled; all items count as denied
   /v1/sync:
     post:
       operationId: startSync

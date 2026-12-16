@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: retrieval"
-  version: 0.6.0
+  version: 0.7.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -491,6 +491,10 @@ components:
         route: { type: string, enum: [index, live] }
         data_class: { type: string }
         rights_version: { type: integer }
+        rights_check:
+          type: string
+          enum: [index, live_check, live_search]
+          description: "How the person's right to read was established: indexed rights within the data class's maximum age, a live check in the person's context, or a live search (ADR-0035)"
         statement:
           type: object
           properties:
@@ -574,7 +578,7 @@ components:
           enum: [internal, external]
           default: external
           description: Whether content from this source is written by the organisation (internal) or may come from outside, such as inbound mail or shared external folders (external). Used for the rule of two in K06 (I-07)
-        max_rights_age: { type: string, format: duration }
+        max_rights_age: { type: string, format: duration, description: "May only be shorter than the data class limit in k03.catalogues.v1 (ADR-0035)" }
         config_ref:
           description: Reference to the connector configuration in GitOps; secrets in K18
           type: string

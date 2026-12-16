@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.11 (contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 16 Dec 2026, draft 0.12 (rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -112,12 +112,14 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 
 `mapped` means an administrator assigns groups per source, bucket, repository or entity set. Every mapping is a K03-checked administration action and appears in the evidence entry of each ingest (`rights_mode`). If neither `taken_over` nor `mapped` is configured, the source is `live_only`.
 
-**Rights freshness:** each source has a maximum rights age (default 24 h for `taken_over`, 7 d for `mapped`). Objects whose rights are older are treated as not indexed: the retrieval service either fetches them live (where possible) or drops them.
+**Rights freshness (ADR-0035):** for `taken_over` sources the data class sets the maximum rights age and the live check rule (`k03.catalogues.v1`): `public` 24 h, `internal` 4 h, `confidential` 1 h with a live check where the source supports it, `restricted` 15 min and always a live check; `personal-special` is never indexed. A source's `max_rights_age` may only be shorter. `mapped` sources keep their own age (default 7 d), because their readers are resolved through K02 groups at decision time. Objects whose rights are older than the limit are treated as not indexed: the retrieval service checks or fetches them live (where possible) or drops them.
+
+**Pending revocations:** when a connector learns that an item's rights changed (change notification, or a delta entry about sharing) and has not yet read them, it calls `updateRights` with `stale: true` at once. K09 stores a rights version without readers; until the new rights arrive, the item is released only after a live check, or not at all, whatever its data class.
 
 ### 3.3 Microsoft Graph specifics (ADR-0015)
 
 - **Scope in stage 1:** SharePoint and OneDrive files, Teams channel messages and files, mail and calendar live only.
-- **Change tracking:** change notifications (webhooks) where available, plus delta queries every 15 minutes as a safety net; full re-sync weekly.
+- **Change tracking:** change notifications (webhooks) where available, plus delta queries every 15 minutes as a safety net; full re-sync weekly. Delta queries request sharing changes, so that permission changes arrive with them; a notification or delta entry about permissions marks the item's rights stale before they are re-read (3.2).
 - **Throttling:** honour `Retry-After`; at most 4 concurrent requests per tenant and resource type (configurable); exponential back-off; JSON batching for permission reads.
 - **Credentials:** K09 holds them; agents never do (I-22). Application permissions for indexing (`Sites.Selected` where possible, so the customer grants site by site). Live retrieval in **interactive** runs uses delegated permissions via On-Behalf-Of with the person's live session (K02 LLD 5.6). Live retrieval in **scheduled** runs (standing orders) uses an application permission the customer narrows: Exchange Online RBAC for Applications with a management scope containing only the mailboxes of people enrolled for standing orders, `Sites.Selected` for files. K09 then reads only resources the order's signer owns, so the person-level check is Mycelvion's (K03 with K09's rights mapping), not Microsoft's.
 
@@ -183,8 +185,8 @@ sequenceDiagram
 1. **Snapshot:** the request fixes index generation, rights versions and deletion watermark. Every later step uses only this snapshot (Mnemosarch `QueryEpoch`).
 2. **Search:** BM25 and vector search in the area's partitions, each returning up to 4 × `top_k` passages. A **pre-filter** on the principal's groups reduces work but is only an optimisation: the authoritative check is step 4.
 3. **Live search** for sources in `live_only` or `taken_over` with live enabled, in parallel, with a deadline (default 2 s). For On-Behalf-Of (interactive runs only), K09 obtains the user assertion for the plan step from K02 (`/v1/user-assertions`) and the connector performs OBO; for scheduled runs it uses the narrowed application permission on the signer's own resources; for MCP and REST it exchanges the token (K02 LLD 5.4). If the person's session has ended, the live source counts as not answered (`partial`).
-4. **Decision:** K03 `DecideBatch` with action `read`; each item carries area, data class, readers, reader persons and source of the snapshot's rights version. Live hits carry the source's own check as `source` and are still decided by K03 for area, purpose and data class.
-5. **Release:** denied hits are dropped without trace in the response; the deletion log is checked once more; `f.retrieval.evidence` is written per released hit; then the response is returned.
+4. **Freshness and decision:** each index hit from a `taken_over` source whose rights are stale, older than its data class allows, or whose data class requires a live check, is checked through the connector's `liveCheck` in the person's context within the deadline; items the source does not confirm are dropped (3.2, ADR-0035). Then K03 `DecideBatch` with action `read`; each item carries area, data class, readers, reader persons and source of the snapshot's rights version. Live hits carry the source's own check as `source` and are still decided by K03 for area, purpose and data class.
+5. **Release:** denied hits are dropped without trace in the response; the deletion log is checked once more; `f.retrieval.evidence` (version 2, with `rights_check` and, for index rights, `rights_age_s`) is written per released hit; then the response is returned.
 
 ### 4.2 Result
 
@@ -267,7 +269,8 @@ Agents (K06) use the same API with a **step token** (audience `k09`, `act` = age
 
 | Level | Content |
 |---|---|
-| Unit | Snapshot, rank fusion, rights freshness, completeness values |
+| Unit | Snapshot, rank fusion, rights freshness per data class, stale rights, completeness values |
+| Revocation | Remove a reader in the source; expected: after the notification the item is no longer released from the index; `restricted` and stale items without a live answer are dropped; the response reveals nothing about dropped hits (ADR-0035) |
 | Contract | The three OpenAPI contracts and the events against the implementation; every connector against `k09.connector.v1` |
 | Rights | Per standard: a document visible to group A is never released to a person outside A (pre-filter disabled, K03 only); sharing links; changed rights after delta |
 | Deletion | Delete original → gone from retrieval at once, derivatives invalid, statement invalid, K12 event; replay after restore |
