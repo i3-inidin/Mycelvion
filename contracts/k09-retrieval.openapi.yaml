@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: retrieval"
-  version: 0.7.0
+  version: 0.7.1
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -10,7 +10,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k09.retrieval.v1
-  x-mycelvion-consumers: [k05, k06, k12, k17]
+  x-mycelvion-consumers: [k01, k05, k06, k12, k17]
 servers:
   - url: https://k09-retrieval.{namespace}.svc
     variables:

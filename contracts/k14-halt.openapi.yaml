@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K14 kill switch
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings\
     \ use the state stream or poll; without a fresh state for 30 seconds they halt (fail-closed). Halting\
     \ is not denying.\n"
@@ -12,6 +12,7 @@ info:
   x-mycelvion-consumers:
   - k01
   - k05
+  - k06
   - k09
   - k10
   - k11

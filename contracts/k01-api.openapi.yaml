@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K01 public API
-  version: "0.3.0"
+  version: "0.3.1"
   description: "Public REST API of Mycelvion (K01 LLD 2.4). Same functions as the web app; every call\
     \ is translated into the internal calls of K02, K04, K05, K06, K09, K11, K16 and K17 with a token exchanged per audience.\
     \ Purpose and run are set by K01 if the client does not send them. Agent functions (personal\
@@ -15,6 +15,7 @@ info:
   x-mycelvion-contract: k01.api.v1
   x-mycelvion-consumers:
   - people's clients
+  - k06
 servers:
 - url: "https://k01-api.{namespace}.svc"
   variables:

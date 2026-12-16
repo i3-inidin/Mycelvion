@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K02 identity"
-  version: 0.11.0
+  version: 0.11.1
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -18,7 +18,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k02.identity.v1
-  x-mycelvion-consumers: [k01, k03, k04, k05, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20]
+  x-mycelvion-consumers: [k01, k03, k04, k05, k06, k07, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20]
 servers:
   - url: https://k02-identity.{namespace}.svc
     variables:

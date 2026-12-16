@@ -1,7 +1,7 @@
 openapi: "3.1.0"
 info:
   title: K16 costs and limits
-  version: "0.1.0"
+  version: "0.1.1"
   description: "Reservations, commits and releases for model budgets and action limits, budget and limit\
     \ administration, and aggregated reports (K16 LLD). The subject (principal, agent, area) comes from\
     \ the access token; groups from K02.\n"
@@ -11,6 +11,7 @@ info:
   x-mycelvion-contract: k16.budget.v1
   x-mycelvion-consumers:
   - k01
+  - k06
   - k10
   - k11
   - k15

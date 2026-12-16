@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 1.2 (voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
+| **Version** | 16 Dec 2026, draft 1.3 (consumer lists aligned with the contract files and the LLDs; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -83,16 +83,16 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k22.certificates.v1` (enrolment, renewal, trust bundle, revocation lists; subset of the Catenarch API) | K22 | all | OpenAPI | draft, [file](../contracts/k22-certificates.openapi.yaml) |
 | `k18.key-service.v1` | K18 | K02, K09, K11, K12, K13, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k18-key-service.openapi.yaml) |
 | `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |
-| `k18.events.v1` | K18 | K13, K14, K15, K17 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
+| `k18.events.v1` | K18 | K01, K02, K03, K04, K06, K09, K11, K13, K14, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
 | `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
 | `k18.features.v1` (operator feature switches, ADR-0028) | K18 | K01, K03, K04, K05, K06, K09, K11 | OpenAPI | draft, [file](../contracts/k18-features.openapi.yaml) |
 | `k18.feature-catalogue.v1` (switchable features and hard limits) | K18 | K01 admin views, all enforcing components | YAML catalogue | draft, [file](../contracts/k18-feature-catalogue.yaml) |
-| `k13.evidence.v1` | K13 | all | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k13-evidence.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k13/v1/evidence.proto) |
+| `k13.evidence.v1` | K13 | all (writers per `k13.event-types.v1`) | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k13-evidence.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k13/v1/evidence.proto) |
 | `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
 | `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml), [part 2](../contracts/k13-event-types.operations.yaml) |
 | `k02.access-token.v1` (OIDC provider, token exchange, token claims) | K02 | all | OIDC, OpenAPI, JSON Schema | draft, [endpoints](../contracts/k02-identity.openapi.yaml), [claims](../contracts/k02-access-token.schema.yaml) |
 | `k02.identity.v1` (agents, delegations, task grants, task plans, standing orders, order keys, runtimes, facts, session-bound user assertions) | K02 | K01, K03, K04, K05, K06, K07, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml), [plans](../contracts/k02-identity.plans.yaml) |
-| `k02.events.v1` | K02 | K01, K03, K09, K11, K12, K14, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |
+| `k02.events.v1` | K02 | K01, K03, K06, K07, K09, K10, K11, K12, K14, K15, K17, K19, K20 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |
 | SCIM 2.0 (users, groups) | K02 | customer IDM | RFC 7643, RFC 7644 | draft, K02 LLD 6.1 |
 | `k04.registry.v1` (entries, admissions, check, skills) | K04 | K01, K02, K03, K06, K07, K08, K10, K11, K12, K16, K21 | OpenAPI | draft (minimal in stage 1), [file](../contracts/k04-registry.openapi.yaml) |
 | `k04.events.v1` | K04 | K02, K03, K06, K08, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k04-events.asyncapi.yaml) |
@@ -107,10 +107,10 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k09.events.v1` | K09 | K05, K12, K15, K17 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
 | `k10.model.v1` | K10 | K05, K06, K09, K12, K15, K16; K01 (`k01-voice`, speech only) | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml) |
 | `k10.events.v1` | K10 | K05, K09, K14, K15, K16 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
-| `k16.budget.v1` | K16 | K01, K10, K11, K15, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
+| `k16.budget.v1` | K16 | K01, K06, K10, K11, K15, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
 | `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
-| `k14.halt.v1` | K14 | all crossings, K15, K19, K20, K21 | OpenAPI | draft, [file](../contracts/k14-halt.openapi.yaml) |
-| `k14.events.v1` | K14 | K02, K15, K17, K19, K21 | AsyncAPI | draft, [file](../contracts/k14-events.asyncapi.yaml) |
+| `k14.halt.v1` | K14 | all crossings, K01, K05, K06, K15, K19, K20, K21 | OpenAPI | draft, [file](../contracts/k14-halt.openapi.yaml) |
+| `k14.events.v1` | K14 | K02, K06, K15, K17, K19, K21 | AsyncAPI | draft, [file](../contracts/k14-events.asyncapi.yaml) |
 | `k15.quality.v1` | K15 | K01, K17, K21 | OpenAPI | draft, [file](../contracts/k15-quality.openapi.yaml); telemetry via OTLP |
 | `k15.events.v1` | K15 | K14, K17, K21 | AsyncAPI | draft, [file](../contracts/k15-events.asyncapi.yaml) |
 | `k17.privacy.v1` | K17 | K01, all holders of personal data, K13 and K18 (legal hold check) | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
@@ -138,14 +138,14 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k19.action-token.v1` (from `capability.v1`) | K19 | K02, K11, K14, K20 | OpenAPI | draft (stage 2), [file](../contracts/k19-action-token.openapi.yaml) |
 | `k19.action-token-claims.v1` | K19 | K11, K20, targets | JSON Schema | draft (stage 2), [file](../contracts/k19-action-token.schema.yaml) |
 | `k19.events.v1` | K19 | K11, K15, K20, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k19-events.asyncapi.yaml) |
-| `k11.action.v1` | K11 | K01, K06, K07, K12, K20, K21 | OpenAPI | draft (stage 2), [file](../contracts/k11-action.openapi.yaml) |
+| `k11.action.v1` | K11 | K01, K02, K06, K07, K12, K20, K21 | OpenAPI | draft (stage 2), [file](../contracts/k11-action.openapi.yaml) |
 | `k11.action-types.v1` | K11 | K03 (Cedar actions), K06, K16, K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-action-types.yaml) |
 | `k11.action-package.v1` | K11 | K03, K04, K08, K20 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k11-action-package.schema.yaml) |
 | `k11.receipt.v1` | K11 | K20, K21, targets | JSON Schema (JWS payload) | draft (stage 2), [file](../contracts/k11-receipt.schema.yaml) |
-| `k11.events.v1` | K11 | K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
-| `k20.guardian.v1` (status, rules, probes) | K20 | K11, K15, K17 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |
-| `k20.events.v1` | K20 | K14, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
-| `k21.incidents.v1` | K21 | K01, K08, K15 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
+| `k11.events.v1` | K11 | K06, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
+| `k20.guardian.v1` (status, rules, probes) | K20 | K11, K15, K17, K21 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |
+| `k20.events.v1` | K20 | K11, K14, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
+| `k21.incidents.v1` | K21 | K01, K08, K15, K17 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
 | `k21.report.v1` | K21 | K01, K04, K08, K11, K14, K15, K20 | AsyncAPI | draft (stage 2), [file](../contracts/k21-report.asyncapi.yaml) |
 
 Every LLD change that touches an interface updates this catalogue. `k18.operations.v1` is still planned; it follows with the K18 operations runbook.

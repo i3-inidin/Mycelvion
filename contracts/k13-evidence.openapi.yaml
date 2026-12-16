@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K13 evidence chain"
-  version: 0.1.0
+  version: 0.1.1
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Writing requires the
     mandatory context from the interface catalogue. The tree tiles (C2SP tlog-tiles) are
@@ -11,7 +11,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k13.evidence.v1
-  x-mycelvion-consumers: [k01, k02, k03, k05, k09, k10, k11, k12, k14, k15, k16, k17, k18, k19, k20, k21]
+  x-mycelvion-consumers: [k01, k02, k03, k04, k05, k06, k07, k08, k09, k10, k11, k12, k14, k15, k16, k17, k18, k19, k20, k21, k22]
 servers:
   - url: https://k13-evidence.{namespace}.svc
     variables:
