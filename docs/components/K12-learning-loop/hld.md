@@ -47,7 +47,7 @@ K12 lets the platform get better from use **without learning about people and wi
 |---|---|---|
 | K12-D1 | **Own service in Go**, PostgreSQL with pseudonymised tables; personal store as separate schema with per-user envelope encryption (`k12.user` ring, user-bound) | ADR-0008, I-13: even administrators cannot read it |
 | K12-D2 | **Origin tag on every recorded part**; only `agent_action`, `tool_response`, `user_feedback`, `target_reconciliation` count as signals | I-10 is enforced by data model, not convention |
-| K12-D3 | **Promotion by counters** (ADR-0010): proven after 5 successes from 3 principals on 3 days; demoted after 2 failures or a new tool version; expiry after 90 days | Starting values, configurable per area |
+| K12-D3 | **Promotion by counters, by effect class** (ADR-0010, ADR-0039): an entry that only shapes answers is proven after 5 successes from 3 principals on 3 days, demoted after 2 failures or a new tool version, expired after 90 days; entries that steer internal writes or external effects need higher counts, a review (four eyes for external effects), demote after 1 failure and expire after 60 or 30 days (LLD 3.3.1) | Values may only be raised per area, never lowered |
 | K12-D4 | **Entries are references, not copies**: an entry names its runs and evidence, so deletions propagate | I-09 |
 | K12-D5 | Stage 1 implements only L1 and personal memory; the rest is designed now but built later | Build order |
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (personal key ring created on first write, 2.3) |
+| **Version** | 16 Dec 2026, draft 0.3 (thresholds by effect class, ADR-0039; personal key ring created on first write, 2.3) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -82,7 +82,7 @@ Content read is stored only as a reference (`content_read` part with passage ID)
 `POST /v1/recall` with task type and context references (tool, customer reference) returns:
 
 1. The person's own entries (requires a token that can unwrap their ring), filtered by scope.
-2. From stage 2, shared entries with status `proven` or `reviewed` whose scope matches and that K03 allows for the principal (`read` on the entry's scope). In addition, an entry that carries evidence references is returned only if the principal may read **every** referenced K09 object now (K03 `DecideBatch`, as in K09 LLD 4.1). So a shared entry is never readable by more people than its sources; an entry is withheld silently, as hidden hits are in K09. Process patterns without content carry no evidence references and need only the scope check.
+2. From stage 2, shared entries with status `proven` or `reviewed` (only `reviewed` for effect classes `internal_write` and `external_effect`, 3.3.1) whose scope matches and that K03 allows for the principal (`read` on the entry's scope). In addition, an entry that carries evidence references is returned only if the principal may read **every** referenced K09 object now (K03 `DecideBatch`, as in K09 LLD 4.1). So a shared entry is never readable by more people than its sources; an entry is withheld silently, as hidden hits are in K09. Process patterns without content carry no evidence references and need only the scope check.
 3. Conflicts resolved per HLD 4.2: binding requirements beat preferences, preferences beat recommendations, specific beats general.
 
 Recalled entries are references in K13 evidence of the caller (which entry was used, not its content, HLD K13).
@@ -91,8 +91,24 @@ Recalled entries are references in K13 evidence of the caller (which entry was u
 
 - **L2:** after a run, the evaluator waits for external signals (tool response, corrections, user decision, H5 reconciliation) up to 7 days and sets the outcome.
 - **L3:** a model call (via K10, data class of the run) proposes lessons from the run's signal parts only; each lesson is matched to existing entries (confirm, contradict) or becomes a new `proposal` with the run as reference.
-- **L4:** counters per entry; `proven` when ≥ 5 successes from ≥ 3 distinct principals on ≥ 3 distinct days and success rate above the comparison without the entry where measurable; back to `proposal` after 2 failures or a new tool version; `expired` after 90 days without confirmation. Shared entries that control writes or external effects need `reviewed` by the tool or knowledge owner.
+- **L4:** counters per entry; `proven` when the thresholds of its effect class are met and the success rate is above the comparison without the entry where measurable; back to `proposal` after the failures of its class or a new tool version; `expired` after its class's period without confirmation (3.3.1).
 - **Moving up levels:** user entries never move up by themselves; patterns without content move up automatically; content moves up only with the user's consent (HLD 4.2). Private stores are never compared with each other.
+
+#### 3.3.1 Thresholds by effect class
+
+A shared entry's thresholds depend on what it can steer, not on how often it is right. K12 sets the **effect class** when the entry is created and raises it, never lowers it, when its scope or the tool's manifest changes:
+
+- `answer`: the entry has no tool in its scope, or its tool offers only action types of mode `read` (K11 LLD 2.1). It shapes answers, retrieval or formatting.
+- `internal_write`: the tool offers an action type of mode `write`, `change` or `delete` whose target is inside the organisation.
+- `external_effect`: the tool offers an action type whose target is outside the organisation (such as `mail.send` to external recipients or `payment.create`), its outcome guarantee is `unverifiable` (ADR-0034), or its K04 risk class is `high`.
+
+| Effect class | `proven` when | Review before use | Back to `proposal` after | `expired` after |
+|---|---|---|---|---|
+| `answer` | ≥ 5 successes, ≥ 3 distinct principals, ≥ 3 distinct days | none | 2 failures | 90 days |
+| `internal_write` | ≥ 10 successes, ≥ 5 distinct principals, ≥ 7 distinct days | `reviewed` by the tool or knowledge owner | 1 failure | 60 days |
+| `external_effect` | ≥ 20 successes, ≥ 8 distinct principals, ≥ 14 distinct days | `reviewed` by the tool owner and a second reviewer who is not the owner (four eyes) | 1 failure | 30 days |
+
+An installation may raise these values, never lower them. Entries of class `internal_write` and `external_effect` are recalled for a run only in status `reviewed`. A failure is any outcome the evaluator marks as failed, a harmful vote, or an `unknown` execution that a person resolves as wrong (K11 LLD 2.4).
 
 ### 3.4 Publish, measure, recall (stage 3–4)
 

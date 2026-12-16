@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 16 Dec 2026, draft 0.7 (stage 0 and build order in 9, dependency matrix in 5.2, ADR-0032; consistency: K22 in the component count and overview, contradiction handling in F6 as in K05, the K18-D7 exception for keys) |
-| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0037](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
+| **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0039](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
 Marking: whatever comes directly from [R1], [R2] or a decision [E] is marked with its source. **[Assumption]** marks additions that are not in the sources and must be confirmed in the low-level design.
@@ -265,7 +265,7 @@ In case of contradictions: binding requirements beat personal preferences, these
 - Shared entries that control writes or external effects need the status "reviewed".
 - Counters for "helpful" and "harmful" per entry; entries are extended step by step.
 - **Starting values (configurable per installation):**
-  - "proven" after 5 successes from 3 principals on 3 days
+  - "proven" after 5 successes from 3 principals on 3 days for entries that only shape answers; entries that steer writes or external effects need more successes, principals and days, a review (four eyes for external effects) and expire sooner (ADR-0039)
   - back to "proposal" after 2 failures or a new tool version
   - expiry after 90 days without confirmation
 
@@ -416,7 +416,7 @@ Measured on a demo data set with a test set.
 
 ## 8. Decisions, reviews and open questions
 
-The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0037).
+The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0039).
 
 **Completed reviews** (analysis [A] of 14 Dec 2026, Keyportis and Sigillarch as addenda):
 
