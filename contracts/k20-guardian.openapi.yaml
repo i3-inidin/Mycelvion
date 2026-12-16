@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
+  version: "0.4.0"
   description: "Check API, detection profile and probe results of a guardian (K20 LLD). The protocol translators\
     \ (Microsoft Graph proxy, SMTP relay, REST proxy) and the Envoy ext_authz service follow their own\
     \ standards; every request through them carries the headers Mycelvion-Action-Token and Mycelvion-Receipt.\n"
@@ -24,7 +24,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Check
 - name: Profile
@@ -153,6 +154,9 @@ paths:
                       - error
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

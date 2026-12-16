@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 1.4 (consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
+| **Version** | 16 Dec 2026, draft 1.5 (caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -42,6 +42,8 @@ One contract is one file per component and interface: `contracts/<kNN>-<name>.<o
 
 Component calls without a person or agent behind them (e.g. K13 writing to K18, indexing) carry only the certificate identity and a purpose from the `system.*` class; the callee decides by the certificate. The one exception with another purpose is speech for the phone agent: `k01-voice` calls K10 `transcribe` and `speak` with its certificate, purpose `customer-service` and the header `Mycelvion-Requester` (the external party's `x-` pseudonym, for evidence only); K10 accepts these task types from no other caller (ADR-0029). No component requires a credential that it, or a component depending on it, issues (I-23). An agent never holds a credential for a source, model or target: it brings its step token, and the crossing (K09, K10, K11) consumes it once and acts with its own credential (I-22). A component rejects calls without this context.
 
+Every OpenAPI contract declares both schemes, `mtls` and `accessToken`, and states per operation which it needs (ADR-0038): *person or agent* `[{mtls, accessToken}]` (the default), *component* `[{mtls}]`, or *either* `[{mtls}, {mtls, accessToken}]` where a component acts on its own account and forwards a token only when a person or agent is behind the call. The trust kernel never needs a K02 token for a component call: K13 writes and the K14 halt state are *either*; K18 and K22 decide by certificate.
+
 Post-quantum rules (coding guideline 7, ADR-0018): there is no classical fallback between components; a handshake with another group fails. Tokens and DPoP proofs are signed with ML-DSA-65 and are several kilobytes each, so every component and proxy accepts request headers of at least **64 KB** in total and **16 KB** per header.
 
 ## 4. Common types
@@ -58,6 +60,7 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 | `KeyRef` | `<purpose>/<key>@<version>`, never the key itself |
 | `Area` | ID of an area within the installation (I-15) |
 | `EvidenceRef` | Sequence number and hash of the entry in K13 |
+| `EvidenceRefForm` | The same as one string `<sequence>@<hash>`, for form fields and headers (ADR-0038) |
 | `Problem` | Errors per RFC 9457 (see 5) |
 
 ## 5. Errors and denials
@@ -83,8 +86,9 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k22.certificates.v1` (enrolment, renewal, trust bundle, revocation lists; subset of the Catenarch API) | K22 | all | OpenAPI | draft, [file](../contracts/k22-certificates.openapi.yaml) |
 | `k18.key-service.v1` | K18 | K02, K09, K11, K12, K13, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k18-key-service.openapi.yaml) |
 | `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |
-| `k18.events.v1` | K18 | K01, K02, K03, K04, K06, K09, K11, K13, K14, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
+| `k18.events.v1` | K18 | K01, K02, K03, K04, K06, K09, K10, K11, K13, K14, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |
 | `k18.operations.v1` (health, version, maintenance) | K18 | K14, K15 | OpenAPI | planned |
+| `k18.secrets.v1` (credentials held by components, ADR-0038) | K18 | K01 (`k01-front`, voice adapters, administration view), K09 connector workers, K10, K11 adapters | OpenAPI | draft, [file](../contracts/k18-secrets.openapi.yaml) |
 | `k18.features.v1` (operator feature switches, ADR-0028) | K18 | K01, K03, K04, K05, K06, K09, K11 | OpenAPI | draft, [file](../contracts/k18-features.openapi.yaml) |
 | `k18.feature-catalogue.v1` (switchable features and hard limits) | K18 | K01 admin views, all enforcing components | YAML catalogue | draft, [file](../contracts/k18-feature-catalogue.yaml) |
 | `k13.evidence.v1` | K13 | all (writers per `k13.event-types.v1`) | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k13-evidence.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k13/v1/evidence.proto) |

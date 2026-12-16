@@ -3,7 +3,7 @@ $id: "urn:mycelvion:contracts:common:0.1"
 title: "Mycelvion: common types"
 description: >
   Common data types of all contracts (interface catalogue, section 4).
-  Version 0.2.0.
+  Version 0.3.0.
 $defs:
   Id:
     description: UUIDv7 per RFC 9562.
@@ -66,6 +66,12 @@ $defs:
       hash:
         $ref: "#/$defs/Hash"
     additionalProperties: false
+  EvidenceRefForm:
+    description: >
+      EvidenceRef as one string, <sequence>@<hash>, for form fields and headers where an
+      object does not fit (e.g. retry_of in the K02 token exchange, ADR-0038).
+    type: string
+    pattern: "^[0-9]+@(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
   Problem:
     description: Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).
     type: object

@@ -110,7 +110,7 @@ $defs:
     required: [number, state, attempts]
     properties:
       number: { type: integer, minimum: 1 }
-      state: { type: string, enum: [pending, token_issued, done, failed, unresolved] }
+      state: { type: string, enum: [pending, token_issued, done, failed, unresolved, blocked, unknown] }
       attempts: { type: integer, minimum: 0, maximum: 2 }
       last: { $ref: "common.yaml#/$defs/EvidenceRef" }
   TaskPlan:

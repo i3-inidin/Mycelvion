@@ -8,14 +8,14 @@ info:
   tags:
   - name: k18
     description: "K18 Keys package operations"
-  version: 0.3.0
+  version: 0.4.0
   description: >
-    K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2; part 2, feature switches), as CloudEvents 1.0
+    K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2; part 2, feature switches; part 3, secrets), as CloudEvents 1.0
     (structured mode, JSON). Never contain key material, content or real names.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k18.events.v1
-  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k11]
+  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k10, k11]
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -44,6 +44,10 @@ channels:
       restore: { $ref: "#/components/messages/Restore" }
       remoteAccess: { $ref: "#/components/messages/RemoteAccess" }
       feature: { $ref: "#/components/messages/Feature" }
+  secrets:
+    address: mycelvion.k18.secrets
+    messages:
+      changed: { $ref: "#/components/messages/SecretChanged" }
 operations:
   publishKeys:
     action: send
@@ -57,6 +61,10 @@ operations:
     action: send
     description: "K18 publishes these events on mycelvion.k18.operations: update, restore, remote access and feature."
     channel: { $ref: "#/channels/operations" }
+  publishSecrets:
+    action: send
+    description: "K18 publishes these events on mycelvion.k18.secrets: changed. Only the secret's owner subscribes to its subject."
+    channel: { $ref: "#/channels/secrets" }
 components:
   schemas:
     CloudEvent:
@@ -222,3 +230,23 @@ components:
                     enum: [activated, deactivated, added]
                   state_version: { type: integer }
                   catalogue_version: { type: string }
+    SecretChanged:
+      name: k18.secret.changed
+      description: >
+        A secret gained a new version or lost versions (K18 LLD part 3, ADR-0038). The owner
+        reads the new value through k18.secrets.v1; the event never carries a value.
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [owner, name, version, change]
+                properties:
+                  owner: { type: string }
+                  name: { type: string }
+                  version: { type: integer, minimum: 1 }
+                  change:
+                    type: string
+                    enum: [created, rotated, destroyed]
+                  previous_readable_until: { $ref: "common.yaml#/$defs/Timestamp" }

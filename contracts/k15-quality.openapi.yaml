@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.1.0"
+  version: "0.2.0"
   description: 'Quality runs against the test sets and the status of the pilot targets (K15 LLD 4). Telemetry
     itself uses OTLP and is not part of this contract.
 
@@ -24,7 +24,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Quality
 paths:
@@ -126,6 +127,9 @@ paths:
                       $ref: "common.yaml#/$defs/Timestamp"
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

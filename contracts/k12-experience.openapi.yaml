@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Run records, recall, personal memory, feedback and review of experience entries (K12 LLD).\
     \ The personal store is readable only with a token of the person or of an agent acting for them (I-13).\
     \ Content read is accepted only as a reference and never counts as a learning signal (I-10).\n"
@@ -27,7 +27,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Record
 - name: Recall
@@ -314,6 +315,9 @@ paths:
           $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

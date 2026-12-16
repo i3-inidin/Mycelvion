@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.1.1
+  version: 0.2.0
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Writing requires the
     mandatory context from the interface catalogue. The tree tiles (C2SP tlog-tiles) are
@@ -22,7 +22,8 @@ servers:
       namespace:
         default: mycelvion
 security:
-  - accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
   - name: Write
   - name: Read
@@ -33,6 +34,10 @@ paths:
     post:
       tags: [Write]
       operationId: writeEntry
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
       summary: Write one entry; the response comes only after a durable sequence number
       description: "Write one entry; the response comes only after a durable sequence number."
       parameters:
@@ -103,6 +108,10 @@ paths:
     post:
       tags: [Write]
       operationId: writeBatch
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
       summary: Up to 500 entries in one call
       description: "Up to 500 entries in one call."
       parameters:
@@ -274,6 +283,8 @@ paths:
     get:
       tags: [Read]
       operationId: health
+      security:
+        - mtls: []
       description: "Health. Returns: health of acceptor, log, checkpoints and time stamps."
       responses:
         "200":
@@ -283,11 +294,14 @@ paths:
               schema: { $ref: "#/components/schemas/Health" }
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access token from K02, audience k13; plus mTLS. An entry's source comes only from the mTLS certificate.
+      description: "Access token from K02, audience k13, forwarded only when a person or agent is behind the entry; their pseudonyms come from it. Writers need no token of their own (I-23, ADR-0038): an entry's source comes only from the mTLS certificate."
   parameters:
     Purpose:
       name: Mycelvion-Purpose

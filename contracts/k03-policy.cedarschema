@@ -92,6 +92,9 @@ namespace Mycelvion {
   entity Feature = {           // switchable feature in one area, id "<feature>@<area>" (ADR-0028)
     area: Area,
   };
+  entity Secret = {            // credential held by one workload, id "<owner>/<name>" (ADR-0038)
+    owner: String,             // workload name of the holder's K22 certificate, e.g. k10, k01-front
+  };
   entity PolicySet = {
     area: Area,
   };
@@ -217,6 +220,11 @@ namespace Mycelvion {
   action "feature.manage" appliesTo {   // switch operator features (K18 LLD part 2)
     principal: [Person],
     resource: [Feature],
+    context: RequestContext,
+  };
+  action "secret.manage" appliesTo {    // create or rotate a component secret, never read it (K18 LLD part 3)
+    principal: [Person],
+    resource: [Secret],
     context: RequestContext,
   };
   action "audit.read" appliesTo {

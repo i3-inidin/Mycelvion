@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.1"
+  version: "0.4.0"
   description: "Public REST API of Mycelvion (K01 LLD 2.4). Same functions as the web app; every call\
     \ is translated into the internal calls of K02, K04, K05, K06, K09, K11, K16 and K17 with a token exchanged per audience.\
     \ Purpose and run are set by K01 if the client does not send them. Agent functions (personal\
@@ -26,7 +26,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Assistant
 - name: Knowledge
@@ -712,6 +713,9 @@ paths:
                   $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry"
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

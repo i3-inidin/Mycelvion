@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Workflow definitions, runs, person tasks and inbound app hooks (K07 LLD). A run belongs\
     \ to one person; approvals are the approver's own decisions (I-06).\n"
   license:
@@ -23,7 +23,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Definitions
 - name: Runs
@@ -288,6 +289,9 @@ paths:
           description: Duplicate event
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

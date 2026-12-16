@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
+  version: "0.4.0"
   description: "Entries, versions, admissions, the admission check and skills (K04 LLD). Admission only\
     \ restricts (I-16); the owner never admits their own entry (K03 baseline). Stage 1 accepts only the\
     \ kinds agent and model.\n"
@@ -31,7 +31,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Entries
 - name: Admissions
@@ -489,6 +490,9 @@ paths:
           description: No admitted version
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

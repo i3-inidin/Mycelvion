@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.3 (ADR-0020; feature switches, ADR-0028) |
+| **Version** | 16 Dec 2026, draft 0.4 (ADR-0020; feature switches, ADR-0028; secrets held by components, ADR-0038) |
 | **Build stage** | 1 (base of all components) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K18, 7.2, I-03, I-09, I-13, I-15, I-20; [ADR-0002](../../decisions/ADR-0002.md), [ADR-0011](../../decisions/ADR-0011.md), [ADR-0016](../../decisions/ADR-0016.md), [ADR-0017](../../decisions/ADR-0017.md); analysis section 9 (Sigillarch) |
-| **LLD** | [lld.md](lld.md), part 2 [lld-features.md](lld-features.md) (feature switches) |
+| **LLD** | [lld.md](lld.md), part 2 [lld-features.md](lld-features.md) (feature switches), part 3 [lld-secrets.md](lld-secrets.md) (secrets, ADR-0038) |
 
 ## 1. Purpose
 

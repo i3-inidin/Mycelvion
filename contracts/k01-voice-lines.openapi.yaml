@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Administration of voice lines (K01 LLD part 3, section 3; ADR-0029): which phone\
     \ numbers reach which front agent, with notice, recording, transfer list and limits. Area\
     \ administrators of the \"public front\" area propose; a second one confirms (four eyes).\
@@ -22,7 +22,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Voice lines
 paths:
@@ -166,6 +167,9 @@ paths:
           description: Inactive
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer
