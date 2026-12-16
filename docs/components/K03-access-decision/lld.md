@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.9 (operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 16 Dec 2026, draft 0.10 (rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -167,7 +167,7 @@ Policy sets are also kept in the installation's GitOps repository (ADR-0017); th
 
 [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml) holds:
 
-- **Data classes:** `public`, `internal`, `confidential`, `restricted`, `personal-special`, ordered by rank. A request's data class is the highest of its inputs; K10 asks `model.use` with it before routing (I-19). Sources' sensitivity labels are mapped (example: Microsoft Purview); content without a label is `confidential`.
+- **Data classes:** `public`, `internal`, `confidential`, `restricted`, `personal-special`, ordered by rank. A request's data class is the highest of its inputs; K10 asks `model.use` with it before routing (I-19). Sources' sensitivity labels are mapped (example: Microsoft Purview); content without a label is `confidential`. Each data class also carries the maximum rights age and the live check rule that K09 applies to `taken_over` sources (ADR-0035).
 - **Purposes:** `answer-question`, `ingest`, `act-on-behalf`, `learn`, `personal-memory`, `audit`, `operations`, each with allowed paths, data classes, whether agents may use it, and a GDPR legal basis reference. The installation may add purposes and narrow existing ones, never widen the shipped defaults.
 
 Catalogue changes follow the same lifecycle as policy sets (second person, K13 entry `k03.catalogue`, event `k03.catalogue.changed`).

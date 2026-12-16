@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: ingest"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     Ingest API for connector workers (K09 LLD, section 3). A connector worker
     authenticates with mTLS as its own service identity (s-k09-<source>) and a service
@@ -172,6 +172,10 @@ components:
         owner: { type: string }
         organisation_wide: { type: boolean, default: false }
         taken_at: { $ref: "common.yaml#/$defs/Timestamp" }
+        stale:
+          type: boolean
+          default: false
+          description: "The source reported a rights change that is not read yet; K09 stores a rights version without readers until the new rights arrive (ADR-0035). Groups and persons are ignored when true"
     ItemMetadata:
       type: object
       required: [source, external_id, media_type, modified, rights]
