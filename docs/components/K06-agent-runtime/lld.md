@@ -103,7 +103,7 @@ The proxy keeps three flags per session. They only ever switch on. Sessions of f
 
 | Flag | Switched on by |
 |---|---|
-| `untrusted_input` | A K09 passage whose source has `trust: external`; a tool result from a read action on an external target; a trigger payload from outside (e.g. inbound mail); content fetched from the web (stage 3). Never by results of `k09.availability.v1` (free/busy slots, directory entries, rooms: times, ids and enums only, `trust: internal`) |
+| `untrusted_input` | A K09 passage with `trust: external`: its source has external writers, or the item has an external author (K09 LLD 9, ADR-0037); a tool result from a read action on an external target; a trigger payload from outside (e.g. inbound mail); content fetched from the web (stage 3). Never by results of `k09.availability.v1` (free/busy slots, directory entries, rooms: times, ids and enums only, `trust: internal`) |
 | `sensitive_data` | Any passage, memory entry or tool result with data class `confidential`, `restricted` or `personal-special` |
 | `external_effect` | Any action declared to K11; not a delivery step to the principal (4.2) |
 

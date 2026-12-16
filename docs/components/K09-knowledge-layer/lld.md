@@ -261,7 +261,11 @@ Agents (K06) use the same API with a **step token** (audience `k09`, `act` = age
 - Originals encrypted at rest with per-object data keys; crypto-shredding on deletion.
 - Area partitions in every store; queries never span areas (I-15).
 - No content in logs or metrics; queries are stored only as hashes in evidence.
-- Prompt injection from content is out of scope for K09 but every passage carries its origin so that K05/K06 can treat it as untrusted (I-07). Each source has a `trust` setting (`internal` or `external`, default `external`), returned with every passage; K06 counts external passages as untrusted input.
+- Prompt injection from content is out of scope for K09 but every passage carries its origin so that K05/K06 can treat it as untrusted (I-07). Trust follows who can write, not where content is stored (ADR-0037):
+  - Each source declares `writers`: `curated` (a named group of editors), `organisation` (any account of the customer) or `external` (people outside can write: mail, ticket portals, forms, guest or anonymous sharing). Default `external`.
+  - The source's `trust` is derived: `internal` only for `curated` or `organisation`. A configuration asking for `internal` with `external` writers is refused. Mailboxes (`imap`, Graph mail and calendar item content) and containers for which the connector reports guest or anonymous sharing at a sync are `external` regardless.
+  - Per item, the connector reports `external_author` (sender from another domain, guest account, portal user). Such a passage is returned with `trust: external` even from an `internal` source. If the connector cannot tell, K09 treats the item as external unless the source is `curated`.
+  - K06 counts every passage with `trust: external` as untrusted input. Content written by the organisation's own accounts stays `internal`; an insider who plants instructions is covered by the untrusted `context` channel of K10, the user's own rights (I-16) and the token and guardian checks (I-17).
 
 ---
 
