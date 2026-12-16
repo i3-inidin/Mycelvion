@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 16 Dec 2026, draft 0.2 (restore with evidence epochs, ADR-0032) |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K13, 3.1–3.4, 4.4, I-03, I-09, I-12; [ADR-0006](../../decisions/ADR-0006.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0017](../../decisions/ADR-0017.md); analysis 3.7 (Actarius), 8.6 (Keyportis), 9.5 (Sigillarch); [K18 LLD](../K18-keys-package-operations/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -75,4 +75,4 @@ K18 (keys, storage, package) and a qualified time-stamping service. The mutual d
 | Content gets into the evidence chain | Fixed field lists, schema validation, tests with canary values |
 | Operator rewrites history | Consistency proofs, external time stamps, optionally a witness at the customer |
 | Time-stamping service fails or installation is offline | Stamps added later; audit package states the gap in the time proof |
-| Loss of log data | Backup per K18; after restore, consistency check against the last witnessed checkpoint |
+| Loss of log data | Backup per K18; after restore, consistency check against the last witnessed checkpoint; if entries were lost, a new epoch confirmed by two people (LLD 6.1, ADR-0032) |

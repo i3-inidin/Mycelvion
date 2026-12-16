@@ -50,6 +50,7 @@ Details are in the [high-level design](docs/01-high-level-design.md).
 
 | Stage | Platform | Learning |
 |---|---|---|
+| 0 | Trust kernel: certificates, keys, evidence chain, kill switch, identity, access decision as one tested path; not released to customers (ADR-0032) | None |
 | 1 | Identity, knowledge layer, assistant, model gateway; web, Teams, MCP | Record every run, personal memory |
 | 2 | Registry, action gateway, first agents | Drafts that a person publishes |
 | 3 | Internal catalogue | Learning within narrow limits, with tests and expiry |
@@ -61,7 +62,7 @@ Details are in the [high-level design](docs/01-high-level-design.md).
 |---|---|
 | [Project brief](docs/00-project-brief.md) | Goal, scope, audiences, constraints, risks, approach |
 | [High-level design](docs/01-high-level-design.md) | System context, components K01 to K22, paths through the platform, knowledge and memory model, dependencies, invariants, targets, operations |
-| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0031 |
+| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0032 |
 | [Interface catalogue](docs/02-interface-catalog.md) | Rules for contracts, common types, list of all contracts ([`contracts/`](contracts/)) |
 | [Components](docs/components/) | High- and low-level design per component; all components K01–K22 (stage 1 and stage 2) |
 | [Installation guide](docs/operations/installation.md) | Prerequisites per site, steps and owners, readiness check |

@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.27.0
+version: 0.28.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -152,10 +152,17 @@ types:
       from: { type: timestamp }
       to: { type: timestamp }
       reason: { type: code, values: [offline, provider_outage] }
+  # First entry of a new epoch after a restore that lost entries (K13 LLD 6.1, ADR-0032).
   system.restore:
-    version: 1
+    version: 2
     writers: [k13]
     fields:
+      epoch: { type: number, note: "epoch this entry starts; 1 is the first tree of the installation" }
       lost_from: { type: number }
       lost_to: { type: number }
-      last_witnessed_checkpoint: { type: number }
+      last_witnessed_checkpoint: { type: number, note: "size of the last witnessed checkpoint of the previous epoch" }
+      last_witnessed_root: { type: hash }
+      restored_size: { type: number }
+      restored_root: { type: hash }
+      reason: { type: code, values: [backup_restore, storage_loss] }
+      second_person: { type: boolean }
