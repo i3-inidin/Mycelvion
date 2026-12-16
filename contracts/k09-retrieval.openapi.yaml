@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.8.0
+  version: 0.10.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -505,7 +505,7 @@ components:
             trust:
               type: string
               enum: [internal, external]
-              description: From the source setting; external content counts as untrusted input in agent sessions (K06, I-07)
+              description: "External when the source's trust is external or the item has an external author (ADR-0037); external content counts as untrusted input in agent sessions (K06, I-07)"
         route: { type: string, enum: [index, live] }
         data_class: { type: string }
         rights_version: { type: integer }
@@ -591,11 +591,16 @@ components:
             type: array
             items: { type: string }
         data_class_default: { type: string }
+        writers:
+          type: string
+          enum: [curated, organisation, external]
+          default: external
+          description: "Who can write into the source: a named group of editors (curated), any account of the organisation (organisation), or also people outside it, such as mail, ticket portals, guest or anonymous sharing (external). Mailboxes and containers with guest or anonymous sharing are always external (ADR-0037)"
         trust:
           type: string
           enum: [internal, external]
           default: external
-          description: Whether content from this source is written by the organisation (internal) or may come from outside, such as inbound mail or shared external folders (external). Used for the rule of two in K06 (I-07)
+          description: "Derived from writers for the rule of two in K06 (I-07): internal only when writers is curated or organisation. A configuration asking for internal with writers external is refused with 400 (ADR-0037)"
         max_rights_age: { type: string, format: duration, description: "May only be shorter than the data class limit in k03.catalogues.v1 (ADR-0035)" }
         config_ref:
           description: Reference to the connector configuration in GitOps; secrets in K18

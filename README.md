@@ -62,10 +62,12 @@ Details are in the [high-level design](docs/01-high-level-design.md).
 |---|---|
 | [Project brief](docs/00-project-brief.md) | Goal, scope, audiences, constraints, risks, approach |
 | [High-level design](docs/01-high-level-design.md) | System context, components K01 to K22, paths through the platform, knowledge and memory model, dependencies, invariants, targets, operations |
-| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0036 |
+| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0040 |
 | [Interface catalogue](docs/02-interface-catalog.md) | Rules for contracts, common types, list of all contracts ([`contracts/`](contracts/)) |
 | [Components](docs/components/) | High- and low-level design per component; all components K01–K22 (stage 1 and stage 2) |
 | [Installation guide](docs/operations/installation.md) | Prerequisites per site, steps and owners, readiness check |
+| [Threat model: privileged administrators](docs/operations/threat-model-administrators.md) | What cluster, key store, database and platform administrators, INIDIN OÜ and the hosting provider can do; what is prevented, detected and left |
+| [Roles under the GDPR and the EU AI Act](docs/operations/legal-roles.md) | Controller, processor, provider and deployer per party; duties and the product functions that support them |
 | [Glossary](docs/glossary.md) | Terms used in the documents |
 
 The component designs are written in the order given in section 9 of the high-level design.

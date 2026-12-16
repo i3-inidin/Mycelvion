@@ -39,7 +39,7 @@
 |---|---|
 | Evidence gap | K13 heartbeat missing or `system.timestamp.gap` |
 | Halt active | Any K14 halt, with scope |
-| Crossing latency | K05 p95 > 8 s for 15 min; K09 p95 > 2.5 s |
+| Crossing latency | K05 p95 above its target per question class (K05 LLD 6) for 15 min; K09 p95 > 2.5 s |
 | Error budget | 5xx rate > 1 % for 10 min per component |
 | Clock skew | > 1 s against NTP on any node |
 | Certificate and key expiry | < 7 days for keys and external certificates; for K22 component certificates (24 h): renewal missed or revocation list older than the K22 LLD allows |
@@ -53,7 +53,7 @@
 
 - **Test sets** per installation: questions with expected claims (and their sources), expected abstentions, and rights cases (users who must not see certain answers). Versioned in the installation's GitOps repository; the demo data set ships with the product.
 - **Runs:** nightly and after every update; the runner uses dedicated test identities (service persons in a test group) so that rights cases are real.
-- **Metrics:** share of answers with evidence and status (target 100 %), correct abstentions (≥ 90 %), correct evidenced answers (≥ 80 % → ≥ 90 %), rights violations (0), evidence gaps (0), p95 latency (≤ 8 s).
+- **Metrics:** share of answers with evidence and status (target 100 %), correct abstentions (≥ 90 %), correct evidenced answers (≥ 80 % → ≥ 90 %), rights violations (0), evidence gaps (0), p95 latency per question class (first verified claim and complete answer, ADR-0040).
 - **Regression:** a drop of more than 3 points or any rights violation raises `k15.quality.regression`; a rights violation also raises an incident for K21 and can trigger a K14 halt by rule.
 
 ---

@@ -57,5 +57,5 @@ K05 answers people's questions **only from approved evidence**. Every answer nam
 |---|---|
 | Hallucinated content passes | Claim-level verification; claims without support are dropped; if too much is dropped, abstain |
 | Prompt injection from documents | Evidence only in the untrusted `context` channel of K10; instructions inside evidence are ignored by the prompt contract and by verification |
-| Latency above 8 s (p95) | Parallel retrieval, streaming of verified claims, small model for verification |
+| Latency above the targets per question class (p95, ADR-0040) | Parallel retrieval, streaming of verified claims, small model for verification |
 | Over-abstention | Thresholds tuned on the test set per area; measured in K15 |

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
+  version: "0.4.0"
   description: "Run records, recall, personal memory, feedback and review of experience entries (K12 LLD).\
     \ The personal store is readable only with a token of the person or of an agent acting for them (I-13).\
     \ Content read is accepted only as a reference and never counts as a learning signal (I-10).\n"
@@ -281,8 +281,10 @@ paths:
       tags:
       - Review
       operationId: reviewEntry
-      summary: Owner review (L4); required for shared entries that control writes or external effects
-      description: "Owner review (L4); required for shared entries that control writes or external effects."
+      summary: Owner review (L4); required for shared entries of effect class internal_write or external_effect
+      description: "Owner review (L4); required for shared entries of effect class internal_write or external_effect\
+        \ (K12 LLD 3.3.1). An entry of class external_effect becomes reviewed only after a second reviewer who\
+        \ is not the owner; the first review leaves it proven."
       parameters:
       - $ref: "#/components/parameters/Entry"
       - $ref: "#/components/parameters/Purpose"
@@ -484,6 +486,17 @@ components:
               type: string
         tool_version:
           type: string
+        effect_class:
+          type: string
+          enum:
+          - answer
+          - internal_write
+          - external_effect
+          description: "What the entry can steer; sets its thresholds, review and expiry (K12 LLD 3.3.1). Only ever\
+            \ raised"
+        reviewers:
+          type: integer
+          description: Number of distinct reviewers so far
         counters:
           type: object
           properties:
