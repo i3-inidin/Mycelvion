@@ -416,7 +416,7 @@ Measured on a demo data set with a test set.
 
 ## 8. Decisions, reviews and open questions
 
-The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0022).
+The decisions are recorded as [ADRs](decisions/) (ADR-0001 to ADR-0033).
 
 **Completed reviews** (analysis [A] of 14 Dec 2026, Keyportis and Sigillarch as addenda):
 
