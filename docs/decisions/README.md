@@ -1,6 +1,6 @@
 # Architecture decision records (ADRs)
 
-ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 2026.
+ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 2026. ADR-0032 is proposed (16 Dec 2026).
 
 | ADR | Title | Origin |
 |---|---|---|
@@ -35,3 +35,4 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 20
 | [ADR-0029](ADR-0029.md) | Phone agent through a connected telephony provider | Request by Yves on 15 Dec 2026 (UC-EXT-03, voice channel of ADR-0027) |
 | [ADR-0030](ADR-0030.md) | One-time codes for E1 are a K01 channel function | Gap OI-24 of the development plan; route chosen by Yves on 15 Dec 2026 |
 | [ADR-0031](ADR-0031.md) | Verification methods for E1, and credentials bound to a customer reference | Proposal by Yves on 15 Dec 2026 |
+| [ADR-0032](ADR-0032.md) | Stage 0, a technical validation of the trust kernel before stage 1 (proposed) | External architecture review of 16 Dec 2026; option chosen by Yves on 16 Dec 2026 |
