@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.5 |
+| **Version** | 16 Dec 2026, draft 0.6 (consistency: K22 in the component count and overview, contradiction handling in F6 as in K05, the K18-D7 exception for keys) |
 | **Sources** | [R1] Architecture diagram A4 (14 Dec 2026)<br>[R2] Report "Knowledge acquisition and the learning system" (14 Dec 2026)<br>[E] Decisions [ADR-0001 to ADR-0031](decisions/)<br>[A] Analysis of Custos, Actarius and Mnemosarch (14 Dec 2026; reviews P-01 to P-03; addenda Keyportis P-04 and Sigillarch P-05) |
 | **Purpose** | Overall picture of the platform: components, boundaries, data flows, dependencies and rules. Basis for a separate high-level and low-level design per component. |
 
@@ -66,7 +66,7 @@ flowchart TB
     AR --> U2[Crossing 2<br/>K10 Model gateway]
     AR --> U3[Crossing 3<br/>K11 Action gateway]
     AR -.-> LS[K12 Learning loop]
-    NS[Proof and control<br/>K13–K18, K21]
+    NS[Proof and control<br/>K13–K18, K21, K22]
   end
 
   M & A & T --> Z
@@ -97,7 +97,7 @@ flowchart TB
 
 ## 2. Building blocks
 
-The identifiers K01 to K21 are the units for which a separate high-level and low-level design is written. The "Stage" column gives the build stage in which the component is first needed.
+The identifiers K01 to K22 are the units for which a separate high-level and low-level design is written. The "Stage" column gives the build stage in which the component is first needed.
 
 ### 2.1 Access and trust
 
@@ -147,7 +147,7 @@ Every layer writes here. Nothing takes effect outside without an entry ([R1]).
 | K15 | **Observability and quality** | Tracing per request, measurement of answer quality (targets in 7.1). Usage is evaluated only in aggregate. | 1 | [R1], [E] ADR-0009 |
 | K16 | **Costs** | Attribution per agent, group, user and area. Budgets with a hard stop, tiered per group (e.g. apprentices, business units, research); basis for routing in K10. | 1 | [R1], [E] ADR-0007 |
 | K17 | **Co-determination and data protection** | Review role for employee representatives, AI fact sheet, pilot mode, access and erasure with proof. | 1 | [R1] |
-| K18 | **Keys, package and operations** | One installable package per customer (containers, Kubernetes with Helm; k3s for installations on one or a few VMs) for three deployment sites (see 7.2). Keys per installation, held by the customer on request. *Key service* as a replaceable interface: sign, wrap keys, destroy with signed proof; private keys never leave it. Candidates are Sigillarch, Azure Key Vault, an HSM and OpenBao. For tokens leaving the platform, a classic signature algorithm (e.g. ES256), because external services often do not yet accept post-quantum signatures. A separate key per user for personal storage, grouped in key rings that can be destroyed together. K18 recognises callers by their K22 certificate and needs a person's access token only for person-bound keys (ADR-0020). Automatic, frequent updates with rollback. | 1 | [R1], [R2], [E] ADR-0002, ADR-0017, [A] |
+| K18 | **Keys, package and operations** | One installable package per customer (containers, Kubernetes with Helm; k3s for installations on one or a few VMs) for three deployment sites (see 7.2). Keys per installation, held by the customer on request. *Key service* as a replaceable interface: sign, wrap keys, destroy with signed proof; private keys never leave it, except ML-DSA keys in a store without ML-DSA, which the facade unwraps into locked memory for at most 5 minutes (K18-D7). Candidates are Sigillarch, Azure Key Vault, an HSM and OpenBao. For tokens leaving the platform, a classic signature algorithm (e.g. ES256), because external services often do not yet accept post-quantum signatures. A separate key per user for personal storage, grouped in key rings that can be destroyed together. K18 recognises callers by their K22 certificate and needs a person's access token only for person-bound keys (ADR-0020). Automatic, frequent updates with rollback. | 1 | [R1], [R2], [E] ADR-0002, ADR-0017, [A] |
 | K22 | **Certificate authority** | Issues the ML-DSA-65 certificates with which components prove which component they are (mTLS, SPIFFE-style IDs, 24 hours) from an installation root, and distributes trust bundles. CA keys stay in a key store. Independent of K18 and K02, so that no component checks credentials it issued itself (I-23). Built from Catenarch; can run on its own but is part of the platform. | 1 | [E] ADR-0020, ADR-0021 |
 
 ---
@@ -161,7 +161,7 @@ Every layer writes here. Nothing takes effect outside without an entry ([R1]).
 3. **F3 Assistant:** accepts the question.
 4. **F4 Retrieval:** The knowledge layer returns only evidence for which rights and purpose have been checked per hit. With live retrieval, the source additionally checks on the user's behalf.
 5. **F5 Model:** The model gateway selects a model by data class, rule, budget and task, and the model writes the answer.
-6. **F6 Answer:** The answer names source and status. If evidence is missing or contradictory, the assistant abstains.
+6. **F6 Answer:** The answer names source and status. If evidence is missing, the assistant abstains. If sources contradict, the higher-ranked side is used and the other is shown as differing; if both sides rank the same, the assistant abstains (K05 LLD 2.3).
 
 Every step writes an entry to the evidence chain.
 

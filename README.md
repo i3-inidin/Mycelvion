@@ -41,7 +41,7 @@ Mycelvion connects these systems like a mycelium instead of replacing them. Peop
 - **No proof, no crossing:** If the evidence chain fails, the platform halts.
 - **Connect, don't rebuild:** ERP, CRM, mail and tickets stay where they are, with their own access rights.
 - **One package per customer:** in the customer's own Azure tenant, in their own data centre, or operated by us in a European cloud.
-- **Agents act only on behalf of a person:** with delegated rights and a short-lived token for each action.
+- **Agents act only for a person or an accountable function:** through a person's delegation, or as an organisational agent under a service account that a named lead owns (ADR-0025); always with a short-lived token for each action.
 - **Free choice of models:** any provider and local models, routed by task, cost and data class.
 
 Details are in the [high-level design](docs/01-high-level-design.md).
@@ -60,10 +60,10 @@ Details are in the [high-level design](docs/01-high-level-design.md).
 | Document | Content |
 |---|---|
 | [Project brief](docs/00-project-brief.md) | Goal, scope, audiences, constraints, risks, approach |
-| [High-level design](docs/01-high-level-design.md) | System context, components K01 to K21, paths through the platform, knowledge and memory model, dependencies, invariants, targets, operations |
-| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0029 |
+| [High-level design](docs/01-high-level-design.md) | System context, components K01 to K22, paths through the platform, knowledge and memory model, dependencies, invariants, targets, operations |
+| [Architecture decisions](docs/decisions/) | ADR-0001 to ADR-0031 |
 | [Interface catalogue](docs/02-interface-catalog.md) | Rules for contracts, common types, list of all contracts ([`contracts/`](contracts/)) |
-| [Components](docs/components/) | High- and low-level design per component; all components K01–K21 (stage 1 and stage 2) |
+| [Components](docs/components/) | High- and low-level design per component; all components K01–K22 (stage 1 and stage 2) |
 | [Installation guide](docs/operations/installation.md) | Prerequisites per site, steps and owners, readiness check |
 | [Glossary](docs/glossary.md) | Terms used in the documents |
 

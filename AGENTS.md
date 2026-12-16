@@ -5,7 +5,7 @@ This file is the single source of instructions for every coding agent working in
 ## Read first
 
 1. [Coding guideline](docs/guidelines/README.md): the binding rules. Read the chapters that touch your change before you write anything.
-2. [High-level design](docs/01-high-level-design.md), section 6 (invariants I-01 to I-21).
+2. [High-level design](docs/01-high-level-design.md), section 6 (invariants I-01 to I-23).
 3. The HLD and LLD of the component you change, in [`docs/components/`](docs/components/), and its contracts in [`contracts/`](contracts/).
 4. [Glossary](docs/glossary.md): use its terms, never synonyms.
 
