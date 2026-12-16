@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Project** | Mycelvion: enterprise knowledge and agent platform |
-| **Version** | 14 Dec 2026, draft 0.3 (decisions E-01 to E-13 and ADR-0014 to ADR-0017 incorporated) |
+| **Version** | 16 Dec 2026, draft 0.4 (stage 0, ADR-0032; earlier: decisions E-01 to E-13 and ADR-0014 to ADR-0017 incorporated) |
 | **Phase** | Planning. There is no code yet. |
 | **Owner** | INIDIN OÜ (Estonia) |
 | **Responsible** | Yves (i3-inidin) |
@@ -75,10 +75,11 @@ Guiding principle from [R1]: **One door for requests, three guarded crossings to
 
 ## 6. Build stages
 
-Each stage requires the previous one ([R1]). The learning loop is distributed across these stages according to [R2]. Unlike [R1], the model gateway and a minimal registry already come in stage 1 (ADR-0013); the internal catalogue comes in stage 3 and the marketplace across customers in stage 4.
+Each stage requires the previous one ([R1]). Stage 0 tests the trust kernel before stage 1; from stage 0 on, every stage is built as complete paths through the platform, not component by component (ADR-0032). The learning loop is distributed across these stages according to [R2]. Unlike [R1], the model gateway and a minimal registry already come in stage 1 (ADR-0013); the internal catalogue comes in stage 3 and the marketplace across customers in stage 4.
 
 | Stage | Platform ([R1]) | Learning ([R2]) |
 |---|---|---|
+| 0 | Trust kernel (ADR-0032): certificate authority (K22), keys (K18), evidence chain (K13), kill switch (K14), identity (K02) and access decision (K03) as one vertical path with one IDM; exit criteria E0-1 to E0-9 (post-quantum interoperability, workload enrolment, bootstrap, dependency matrix, failure behaviour, revocation, evidence recovery, key custody, baseline measurements); not released to customers | None |
 | 1 | Identity (IDM, agent delegation, task plans), certificate authority (K22), minimal registry (agents and models), knowledge layer with connectors per open standard including Microsoft Graph (ADR-0015), assistant, model gateway with routing, web, Teams and MCP | Record every run in a structured way, capture feedback, evaluate unanswered questions and usage per source; personal, viewable memory |
 | 2 | Full registry (tools, skills, knowledge spaces, apps), action gateway with token service, guardians and reporting system, first agents, Slack, special connectors for legacy systems | Drafts for owners: the system proposes, a person publishes |
 | 3 | Internal catalogue | Autonomous learning within narrow limits: low-risk lessons per agent or team, with tests and expiry |

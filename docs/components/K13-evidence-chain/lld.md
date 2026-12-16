@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 16 Dec 2026, draft 0.5 (restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -151,7 +151,7 @@ sequenceDiagram
 
 ### 4.1 Checkpoint
 
-- Format per C2SP `tlog-checkpoint` (signed note): origin `mycelvion/<installation>`, size, root hash, signatures.
+- Format per C2SP `tlog-checkpoint` (signed note): origin `mycelvion/<installation>` in epoch 1 and `mycelvion/<installation>/epoch-<n>` from epoch 2 (6.1), size, root hash, signatures.
 - Every minute (or after 10,000 entries), the checkpoint service signs via K18 with `k13.checkpoint`: Ed25519 **and** ML-DSA-65, both as lines of the signed note (K18 LLD 4.11). A checkpoint with only one signature is invalid.
 - Before signing, the service checks the consistency proof to the previous checkpoint. If it fails, nothing is signed; K13 halts and reports to K14 and K21.
 - K18's journal sections are taken in as entries of type `k18.journal.section`. Checkpoint signatures appear there and therefore in the next checkpoint (no loop, K18 LLD 4.6).
@@ -195,6 +195,7 @@ An audit package is a signed archive with:
 - the time stamps and the providers' certificate chains;
 - the K18 verification keys for all versions involved;
 - a list of time-stamp gaps;
+- the epoch transitions in the period, each with its `system.restore` entry (6.1);
 - instructions for the verifier.
 
 Creating a package is itself an entry (`k13.audit-package`).
@@ -208,7 +209,8 @@ A standalone program (Go, AGPL-3.0, published with Mycelvion). It verifies witho
 3. Inclusion of every entry.
 4. Time stamps against the EU trusted list.
 5. The chain via `previous` within gap-free ranges.
-6. Field lists against the event type catalogue.
+6. Every epoch transition: the first entry of the new epoch is `system.restore`, its `last_witnessed_checkpoint` and `last_witnessed_root` match a witnessed or time-stamped checkpoint of the previous epoch, and its `restored_size` and `restored_root` match a checkpoint of that epoch. Proofs never span two epochs in any other way.
+7. Field lists against the event type catalogue.
 
 The result is a verification report that the tool can sign itself.
 
@@ -224,8 +226,21 @@ The result is a verification report that the tool can sign itself.
 | Checkpoint service | 1 instance | 2 instances, one active (leader election) |
 
 - Tessera's data is encrypted with `k13.data` from K18, in addition to the personal parts.
-- **Backup:** per K18.O. After a restore, K13 checks whether the restored state is consistent with the last **witnessed** checkpoint. Entries after the backup are missing; K13 writes `system.restore` with the range of lost sequence numbers and the last known checkpoint. A gap is never hidden.
+- **Backup:** per K18.O. A restore follows 6.1.
 - **Growth:** about 1 KB per entry without personal parts. At 2 million entries a day, that is about 0.7 TB a year. Older tiles can move to cheaper storage.
+
+### 6.1 Restore and epochs (ADR-0032)
+
+A restore can lose entries that were already in a signed checkpoint, possibly a witnessed or time-stamped one. Such a tree cannot be continued: new entries at the lost sequence numbers would contradict checkpoints that others hold. K13 therefore never extends or rewrites the tree after a loss and starts a new **epoch** instead.
+
+1. After a restore, K13 compares the restored tree with the last checkpoint it can find outside the backup: the latest time stamp, the witness's latest cosignature, and the latest checkpoint in the K18 journal. If the restored tree contains that checkpoint, nothing was lost and the tree continues.
+2. Otherwise K13 stays in the system halt `evidence_missing` (K14 LLD), and so does the platform. It accepts no entries.
+3. Two people with the role `halt.installation` confirm the epoch start, the second within 10 minutes, as for an installation halt (K14 LLD 3.3).
+4. K13 starts a new tree with origin `mycelvion/<installation>/epoch-<n>`. Its first entry is `system.restore` (version 2): epoch, lost sequence range, size and root of the last witnessed (or time-stamped) checkpoint of the previous epoch, size and root of the restored state, reason, and `second_person`.
+5. The first checkpoint of the new epoch is signed at once, time-stamped at once and, where a witness is configured, witnessed at once. Then the halt is released with the usual observation phase.
+6. The previous epoch stays readable and verifiable up to its restored size. Every audit package lists all epoch transitions (5.2), and the verifier checks them (5.3).
+
+What happened in the lost range cannot be shown from the evidence chain. Effects in target systems in that period are reconciled from the targets' logs where possible (K11 observer, stage 2); the incident is reported to the operator and, from stage 2, to K21.
 
 ---
 
@@ -239,6 +254,7 @@ The result is a verification report that the tool can sign itself.
 | K18 unreachable | Keep accepting entries without personal parts; with personal parts `k13.halted.keys` (503) |
 | Consistency proof fails | Immediate halt, report to K14 and K21, no further checkpoints |
 | Time-stamping service unreachable | Keep working, add stamps later, `system.timestamp.gap` |
+| Restore lost entries | System halt until two people confirm a new epoch (6.1) |
 | Duplicate submission with different content | `k13.conflict.idempotency` (409) |
 
 ---
@@ -248,7 +264,7 @@ The result is a verification report that the tool can sign itself.
 | Threat | Countermeasure |
 |---|---|
 | Later change or removal | Merkle tree, signed checkpoints, external time stamps, optional witness |
-| Rollback of the whole log | Time stamps and witness bind the state externally; check after every restore |
+| Rollback of the whole log | Time stamps and witness bind the state externally; check after every restore; a new epoch needs two people and is visible in every audit package (6.1) |
 | Forged entries by a component | `source` only from the K22 certificate; field lists; rules on which component may write which type |
 | Personal data in the evidence chain | Field lists, personal parts only encrypted, canary tests |
 | Evaluation of people | Index by pseudonym only for K17; queries are themselves recorded |
@@ -265,7 +281,7 @@ The result is a verification report that the tool can sign itself.
 | Failure | Switch off log, K18 and time-stamping service one at a time; expected per section 7 |
 | Tampering | Change or delete an entry in storage; expected: consistency check fires, halt |
 | Trust | Writer with a revoked or foreign certificate refused; writer type rules for `t.step` (only crossings) and `t.plan` (only K02) |
-| Restore | Backup, more entries, restore; expected: gap stated, chain consistent from there |
+| Restore | Backup, more entries, checkpoint time-stamped, restore; expected: halt, new epoch only after two confirmations, `system.restore` version 2 with the lost range, the verifier accepts the transition and rejects a forged one; restore without loss continues the tree (E0-7 of ADR-0032) |
 | Verifier | Packages from CI are verified by the tool; additionally with a third-party tool for C2SP formats |
 | Performance | 2,000 entries per second, 95th percentile ≤ 50 ms |
 
