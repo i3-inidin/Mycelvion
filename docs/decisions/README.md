@@ -1,6 +1,6 @@
 # Architecture decision records (ADRs)
 
-ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 2026. ADR-0032 and ADR-0033 on 16 Dec 2026.
+ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 2026. ADR-0032 to ADR-0034 on 16 Dec 2026.
 
 | ADR | Title | Origin |
 |---|---|---|
@@ -37,3 +37,4 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 20
 | [ADR-0031](ADR-0031.md) | Verification methods for E1, and credentials bound to a customer reference | Proposal by Yves on 15 Dec 2026 |
 | [ADR-0032](ADR-0032.md) | Stage 0, a technical validation of the trust kernel before stage 1 | External architecture review of 16 Dec 2026; option chosen by Yves on 16 Dec 2026 |
 | [ADR-0033](ADR-0033.md) | Guardians are transparent proxies and hold no credentials | Clarification by Yves on 16 Dec 2026 |
+| [ADR-0034](ADR-0034.md) | Outcome guarantees per tool, and unknown outcomes of actions | External architecture review of 16 Dec 2026; continued by Yves on 16 Dec 2026 |

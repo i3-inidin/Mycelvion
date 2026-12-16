@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.7 (feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 16 Dec 2026, draft 0.8 (tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml); Cedar actions `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence type `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -51,7 +51,7 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 | Kind | Manifest |
 |---|---|
 | `agent` | model requirements, tools, skills, knowledge spaces, action types, autonomy wanted, rule of two profile, triggers (stage 2), test suite in K08; `personal: true` for an agent every person of the area may activate as their own instance (K01 LLD 2.7), admitted once for all instances; `organisational: true` for an agent bound to a K02 service account (ADR-0025), mutually exclusive with `personal`; `exposure: external` for a front agent (ADR-0027), which also publishes an agent card |
-| `tool` | protocol (MCP, REST/OpenAPI, Microsoft Graph, SMTP), endpoint, tool class (A/B/C), action types offered, guardian |
+| `tool` | protocol (MCP, REST/OpenAPI, Microsoft Graph, SMTP), endpoint, tool class (A/B/C), action types offered, guardian, `outcome` (guarantee `idempotent`, `verifiable` or `unverifiable`, with `idempotency_header`, or `correlation_field` and `log_max_lag_s`; shown by K08 tests; `unverifiable` admits autonomy up to `supervised`, ADR-0034, K11 LLD 2.4) |
 | `skill` | `SKILL.md` text (front matter `name`, `description`, then instructions), hash, tools referenced |
 | `knowledge_space` | K09 space id, data class, writers |
 | `model` | K10 catalogue id, provider, location, data classes, model card link |
