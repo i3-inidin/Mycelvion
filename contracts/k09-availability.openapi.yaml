@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.1.0
   description: >
     Structured live reads for scheduling (K09 LLD 3.5, ADR-0022): free/busy slots of people and

@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.2.0"
   description: "Issue, consume and revoke action tokens (K19 LLD). Issue and consume only for K11 (mTLS\
     \ identity). Principal, agent and runtime key come from the forwarded access token (audience k19),\

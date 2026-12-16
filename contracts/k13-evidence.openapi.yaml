@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.1.0
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Writing requires the

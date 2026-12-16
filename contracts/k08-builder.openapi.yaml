@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.2.0"
   description: "Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD).\
     \ Publishing goes into the registry, never directly into operation.\n"

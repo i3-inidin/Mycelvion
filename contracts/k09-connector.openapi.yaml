@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.2.0
   description: >
     API that every connector worker implements (K09 LLD, sections 3 and 4.1). The

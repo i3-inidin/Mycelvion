@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.1.0"
   description: 'Quality runs against the test sets and the status of the pilot targets (K15 LLD 4). Telemetry
     itself uses OTLP and is not part of this contract.

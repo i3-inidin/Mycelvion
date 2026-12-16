@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.3.0"
   description: "Entry for outward-facing agents (ADR-0027, K01 LLD part 2): web chat, form intake\
     \ and the agent endpoint for external agents. No customer accounts and no login: every\

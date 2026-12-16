@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.2.0"
   description: "Data subject requests with confirmations from every holder and proof packages, AI fact\
     \ sheet, records of processing, pilot mode and legal holds (K17 LLD).\n"

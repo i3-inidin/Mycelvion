@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.4.0
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.

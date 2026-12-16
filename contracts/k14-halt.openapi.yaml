@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.1.0"
   description: "Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings\
     \ use the state stream or poll; without a fresh state for 30 seconds they halt (fail-closed). Halting\
