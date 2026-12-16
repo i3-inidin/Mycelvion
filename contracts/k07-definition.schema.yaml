@@ -34,7 +34,7 @@ $defs:
       type: { enum: [string, integer, number, boolean] }
       format: { enum: [date, date-time, email] }
       pattern: { type: string }
-      enum: { type: array }
+      enum: { type: array, minItems: 1, items: { type: [string, integer, number, boolean] } }
       minimum: { type: number }
       maximum: { type: number }
       maxLength: { type: integer }
