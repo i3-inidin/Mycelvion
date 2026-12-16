@@ -1,6 +1,12 @@
 asyncapi: 3.1.0
 info:
   title: "K03 events"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k03
+    description: "K03 Access decision"
   version: 0.1.0
   description: >
     K03 events (K03 LLD, sections 5 and 6), as CloudEvents 1.0. Crossings and K01 use
@@ -23,9 +29,11 @@ channels:
 operations:
   publishPolicies:
     action: send
+    description: "K03 publishes these events on mycelvion.k03.policies: changed."
     channel: { $ref: "#/channels/policies" }
   publishCatalogues:
     action: send
+    description: "K03 publishes these events on mycelvion.k03.catalogues: changed."
     channel: { $ref: "#/channels/catalogues" }
 components:
   schemas:

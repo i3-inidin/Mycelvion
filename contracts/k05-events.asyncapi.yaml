@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K05 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k05
+    description: "K05 Assistant"
   version: "0.1.0"
   description: "K05 events (K05 LLD, sections 2 and 4), as CloudEvents 1.0. Contain references and classes\
     \ only, never question or answer text. Used by K12 (L1 record) and K15 (quality).\n"
@@ -22,6 +28,7 @@ channels:
 operations:
   publishAnswers:
     action: send
+    description: "K05 publishes these events on mycelvion.k05.answers: delivered and feedback."
     channel:
       $ref: "#/channels/answers"
 components:

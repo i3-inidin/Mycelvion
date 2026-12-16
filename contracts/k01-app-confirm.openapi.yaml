@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: Customer app confirmation (implemented by the operator)
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.1.0"
   description: "Interface that an operator's customer app backend implements so that k01-front can\
     \ ask a customer to confirm a conversation in the operator's own app (ADR-0031, K01 LLD part 2,\
@@ -18,11 +21,15 @@ servers:
   variables:
     app_backend:
       default: app-backend.example.com
+tags:
+- name: Confirmations
 paths:
   /confirmations:
     post:
+      tags: [Confirmations]
       operationId: createConfirmation
       summary: Show a confirmation request to the customer with this reference, if they use the app
+      description: "Show a confirmation request to the customer with this reference, if they use the app."
       requestBody:
         required: true
         content:
@@ -46,8 +53,10 @@ paths:
         "202": { description: Accepted; the backend answers the same whether or not the customer uses the app }
   /confirmations/{request}:
     get:
+      tags: [Confirmations]
       operationId: getConfirmation
       summary: State of a request; k01-front polls until expiry
+      description: "State of a request; k01-front polls until expiry."
       parameters:
       - name: request
         in: path

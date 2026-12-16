@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K08 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k08
+    description: "K08 Agent builder"
   version: "0.1.0"
   description: "K08 events (K08 LLD, sections 4 to 6), as CloudEvents 1.0.\n"
   license:
@@ -32,14 +38,17 @@ channels:
 operations:
   publishRuns:
     action: send
+    description: "K08 publishes these events on mycelvion.k08.runs: completed."
     channel:
       $ref: "#/channels/runs"
   publishRevalidations:
     action: send
+    description: "K08 publishes these events on mycelvion.k08.revalidations: passed and failed."
     channel:
       $ref: "#/channels/revalidations"
   publishPublishing:
     action: send
+    description: "K08 publishes these events on mycelvion.k08.publishing: published."
     channel:
       $ref: "#/channels/publishing"
 components:

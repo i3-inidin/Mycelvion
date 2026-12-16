@@ -1,6 +1,12 @@
 asyncapi: 3.1.0
 info:
   title: "K02 events"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k02
+    description: "K02 Identity"
   version: 0.2.0
   description: >
     K02 events (K02 LLD, sections 5 and 6), as CloudEvents 1.0. Contain pseudonyms only,
@@ -45,21 +51,27 @@ channels:
 operations:
   publishPersons:
     action: send
+    description: "K02 publishes these events on mycelvion.k02.persons: provisioned, changed and deprovisioned."
     channel: { $ref: "#/channels/persons" }
   publishDelegations:
     action: send
+    description: "K02 publishes these events on mycelvion.k02.delegations: created, revoked and review due."
     channel: { $ref: "#/channels/delegations" }
   publishStandingOrders:
     action: send
+    description: "K02 publishes these events on mycelvion.k02.standing-orders: signed and ended."
     channel: { $ref: "#/channels/standingOrders" }
   publishTaskPlans:
     action: send
+    description: "K02 publishes these events on mycelvion.k02.task-plans: closed."
     channel: { $ref: "#/channels/taskPlans" }
   publishRuntimes:
     action: send
+    description: "K02 publishes these events on mycelvion.k02.runtimes: started and stopped."
     channel: { $ref: "#/channels/runtimes" }
   publishRevocations:
     action: send
+    description: "K02 publishes these events on mycelvion.k02.revocations: revocation."
     channel: { $ref: "#/channels/revocations" }
 components:
   schemas:

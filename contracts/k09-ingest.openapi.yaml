@@ -1,6 +1,9 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: ingest"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: 0.2.0
   description: >
     Ingest API for connector workers (K09 LLD, section 3). A connector worker
@@ -18,11 +21,16 @@ servers:
         default: mycelvion
 security:
   - accessToken: []
+tags:
+- name: Items
+- name: Sync state
 paths:
   /v1/items:
     post:
+      tags: [Items]
       operationId: ingestItem
       summary: Ingest a new item or a new revision with its rights
+      description: "Ingest a new item or a new revision with its rights."
       parameters:
         - $ref: "#/components/parameters/Run"
         - $ref: "#/components/parameters/Idempotency"
@@ -60,8 +68,10 @@ paths:
       - { name: source, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
       - { name: external_id, in: path, required: true, schema: { type: string, maxLength: 512 } }
     delete:
+      tags: [Items]
       operationId: deleteItem
       summary: The item was deleted in the source
+      description: "The item was deleted in the source."
       parameters:
         - $ref: "#/components/parameters/Run"
       responses:
@@ -80,8 +90,10 @@ paths:
       - { name: source, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
       - { name: external_id, in: path, required: true, schema: { type: string, maxLength: 512 } }
     put:
+      tags: [Items]
       operationId: updateRights
       summary: Rights changed in the source without a content change
+      description: "Rights changed in the source without a content change."
       parameters:
         - $ref: "#/components/parameters/Run"
       requestBody:
@@ -104,8 +116,10 @@ paths:
     parameters:
       - { name: source, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
     get:
+      tags: ["Sync state"]
       operationId: getSyncState
       summary: Delta token and last full sync, kept by K09 for the connector
+      description: "Delta token and last full sync, kept by K09 for the connector."
       responses:
         "200":
           description: Sync state
@@ -113,7 +127,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SyncState" }
     put:
+      tags: ["Sync state"]
       operationId: putSyncState
+      description: "Put sync state. Returns: stored."
       requestBody:
         required: true
         content:

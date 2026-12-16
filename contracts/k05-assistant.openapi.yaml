@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K05 assistant
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.3.0"
   description: "Conversations, questions and answers with verified citations and status, and feedback\
     \ (K05 LLD). Called by K01 for people (web, Teams, MCP, REST) and by agents (K06, K07) directly\
@@ -31,6 +34,7 @@ paths:
       - Conversations
       operationId: listConversations
       summary: "The caller's own conversations"
+      description: "The caller's own conversations."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -47,6 +51,7 @@ paths:
       tags:
       - Conversations
       operationId: startConversation
+      description: "Start conversation. Returns: started."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -80,6 +85,7 @@ paths:
       tags:
       - Conversations
       operationId: getConversation
+      description: "Get conversation. Returns: conversation with turns."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -103,6 +109,7 @@ paths:
       tags:
       - Conversations
       operationId: deleteConversation
+      description: "Delete conversation. Returns: deleted (data key destroyed)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -117,6 +124,7 @@ paths:
       - Conversations
       operationId: ask
       summary: Ask a question; JSON answer or a stream of verified claims (Server-Sent Events)
+      description: "Ask a question; JSON answer or a stream of verified claims (Server-Sent Events)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -164,6 +172,7 @@ paths:
       - Conversations
       operationId: askNew
       summary: "Ask in a new conversation; the form agents use for an ask step with target k05:conversation/new"
+      description: "Ask in a new conversation; the form agents use for an ask step with target k05:conversation/new."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -210,6 +219,7 @@ paths:
       tags:
       - Feedback
       operationId: giveFeedback
+      description: "Give feedback. Returns: forwarded to K12."
       parameters:
       - name: answer
         in: path
@@ -247,6 +257,7 @@ paths:
       tags:
       - Operations
       operationId: health
+      description: "Health. Returns: state."
       security: []
       responses:
         "200":
@@ -282,13 +293,6 @@ components:
       required: true
       schema:
         $ref: "common.yaml#/$defs/Id"
-    Idempotency:
-      name: Idempotency-Key
-      in: header
-      required: true
-      schema:
-        type: string
-        maxLength: 128
     Conversation:
       name: conversation
       in: path
@@ -304,12 +308,6 @@ components:
             $ref: "common.yaml#/$defs/Problem"
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-    Conflict:
-      description: Conflict with the current state or idempotency key
       content:
         application/problem+json:
           schema:

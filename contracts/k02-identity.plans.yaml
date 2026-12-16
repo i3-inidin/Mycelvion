@@ -39,6 +39,7 @@ task-plans-plan:
     tags: [Task plans]
     operationId: getTaskPlan
     summary: Plan with step states; for the agent, its person, K01 and the crossings
+    description: "Plan with step states; for the agent, its person, K01 and the crossings."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -53,6 +54,7 @@ task-plans-plan:
     tags: [Task plans]
     operationId: closeTaskPlan
     summary: Close the plan when the task ends; all its step tokens end with it
+    description: "Close the plan when the task ends; all its step tokens end with it."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -65,6 +67,7 @@ standing-orders:
     tags: [Standing orders]
     operationId: listStandingOrders
     summary: The caller's own standing orders; the K06 controller sees those of its triggers
+    description: "The caller's own standing orders; the K06 controller sees those of its triggers."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -109,6 +112,7 @@ standing-orders-order:
   get:
     tags: [Standing orders]
     operationId: getStandingOrder
+    description: "Get standing order. Returns: standing order."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -123,6 +127,7 @@ standing-orders-order:
     tags: [Standing orders]
     operationId: revokeStandingOrder
     summary: Revoke by the signer, an administrator or K14; never transferred to another person
+    description: "Revoke by the signer, an administrator or K14; never transferred to another person."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -161,6 +166,7 @@ order-keys-key:
     tags: [Standing orders]
     operationId: revokeOrderKey
     summary: Revoke the order key; every order it signed ends from the cut-off time
+    description: "Revoke the order key; every order it signed ends from the cut-off time."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"

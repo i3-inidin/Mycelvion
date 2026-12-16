@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K10 model gateway
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.2.0"
   description: "Provider-neutral generation, embeddings, reranking and speech, and catalogue administration (K10\
     \ LLD). Every call is filtered by data class (K03 model.use), admission (K04) and budget (K16) before\
@@ -37,6 +40,7 @@ paths:
       - Generation
       operationId: generate
       summary: Generate text or multimodal output; streaming via Server-Sent Events if requested
+      description: "Generate text or multimodal output; streaming via Server-Sent Events if requested."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -68,6 +72,7 @@ paths:
       tags:
       - Generation
       operationId: embed
+      description: "Embed. Returns: vectors in input order."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -125,6 +130,7 @@ paths:
       tags:
       - Generation
       operationId: rerank
+      description: "Rerank. Returns: scores in input order."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -209,6 +215,7 @@ paths:
       - Speech
       operationId: speak
       summary: "Text to speech for one sentence of an answer (task speak); only from the k01-voice SPIFFE ID, no token"
+      description: "Text to speech for one sentence of an answer (task speak); only from the k01-voice SPIFFE ID, no token."
       security:
       - {}
       parameters:
@@ -241,6 +248,7 @@ paths:
       - Catalogue
       operationId: listUsableModels
       summary: Models the caller may use for a data class and task type (filtered view)
+      description: "Models the caller may use for a data class and task type (filtered view)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -268,6 +276,7 @@ paths:
       tags:
       - Catalogue
       operationId: listProviders
+      description: "List providers. Returns: providers."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -284,6 +293,7 @@ paths:
       tags:
       - Catalogue
       operationId: addProvider
+      description: "Add provider. Returns: added."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -306,6 +316,7 @@ paths:
       tags:
       - Catalogue
       operationId: listModels
+      description: "List models. Returns: all catalogue models with scores."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -322,6 +333,7 @@ paths:
       tags:
       - Catalogue
       operationId: addModel
+      description: "Add model. Returns: added; quality measurement scheduled."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -344,6 +356,7 @@ paths:
       tags:
       - Catalogue
       operationId: listRoutingRules
+      description: "List routing rules. Returns: rules."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -361,6 +374,7 @@ paths:
       - Catalogue
       operationId: replaceRoutingRules
       summary: Replace the rules of one area (evidenced)
+      description: "Replace the rules of one area (evidenced)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -389,6 +403,7 @@ paths:
       tags:
       - Operations
       operationId: health
+      description: "Health. Returns: state per provider."
       security: []
       responses:
         "200":
@@ -456,12 +471,6 @@ components:
             $ref: "common.yaml#/$defs/Problem"
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-    Conflict:
-      description: Conflict with the current state or idempotency key
       content:
         application/problem+json:
           schema:

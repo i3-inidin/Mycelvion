@@ -5,6 +5,7 @@ delegations:
   get:
     tags: [Delegations]
     operationId: listDelegations
+    description: "List delegations. Returns: delegations visible to the caller."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -23,6 +24,7 @@ delegations:
     tags: [Delegations]
     operationId: createDelegation
     summary: A person delegates for themselves to one agent; only that person confirms, no second person; tokens with an act claim are refused (I-06)
+    description: "A person delegates for themselves to one agent; only that person confirms, no second person; tokens with an act claim are refused (I-06)."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -48,6 +50,7 @@ delegations-delegation:
   get:
     tags: [Delegations]
     operationId: getDelegation
+    description: "Get delegation. Returns: delegation."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -61,6 +64,7 @@ delegations-delegation:
   delete:
     tags: [Delegations]
     operationId: revokeDelegation
+    description: "Revoke delegation. Returns: revoked; on the revocation list at once."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -79,6 +83,7 @@ delegations-delegation-confirmations:
     tags: [Delegations]
     operationId: confirmDelegation
     summary: Periodic review by the delegator
+    description: "Periodic review by the delegator."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -146,6 +151,7 @@ task-grants-grant:
   get:
     tags: [Delegations]
     operationId: getTaskGrant
+    description: "Get task grant. Returns: task grant."
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"

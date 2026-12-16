@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K15 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k15
+    description: "K15 Observability quality"
   version: "0.1.0"
   description: "K15 events (K15 LLD, sections 4 and 5), as CloudEvents 1.0. Agents, tools and action types\
     \ are dimensions; people never are.\n"
@@ -23,6 +29,7 @@ channels:
 operations:
   publishFindings:
     action: send
+    description: "K15 publishes these events on mycelvion.k15.findings: anomaly and regression."
     channel:
       $ref: "#/channels/findings"
 components:

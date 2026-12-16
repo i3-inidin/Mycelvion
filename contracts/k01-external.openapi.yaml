@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K01 external front API
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.3.0"
   description: "Entry for outward-facing agents (ADR-0027, K01 LLD part 2): web chat, form intake\
     \ and the agent endpoint for external agents. No customer accounts and no login: every\
@@ -34,6 +37,7 @@ paths:
       - Agent cards
       operationId: getAgentCard
       summary: "Published card of a front agent: name, purpose, skills, endpoint, levels, AI notice"
+      description: "Published card of a front agent: name, purpose, skills, endpoint, levels, AI notice."
       parameters:
       - $ref: "#/components/parameters/Front"
       responses:
@@ -49,6 +53,7 @@ paths:
       - Conversations
       operationId: startConversation
       summary: "Start a conversation with a front agent; level E0, or E2 when a registered partner key is presented"
+      description: "Start a conversation with a front agent; level E0, or E2 when a registered partner key is presented."
       parameters:
       - $ref: "#/components/parameters/Front"
       - $ref: "#/components/parameters/Signature"
@@ -90,6 +95,7 @@ paths:
       tags:
       - Conversations
       operationId: sendMessage
+      description: "Send message. Returns: the front agent's answer, labelled as AI."
       parameters:
       - $ref: "#/components/parameters/Conversation"
       - $ref: "#/components/parameters/Signature"
@@ -152,6 +158,7 @@ paths:
       tags:
       - Verification
       operationId: confirmCode
+      description: "Confirm code. Returns: level E1, bound to the reference for this conversation."
       parameters:
       - $ref: "#/components/parameters/Conversation"
       requestBody:

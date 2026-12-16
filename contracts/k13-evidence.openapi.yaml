@@ -1,6 +1,9 @@
 openapi: 3.1.0
 info:
   title: "K13 evidence chain"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: 0.1.0
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Writing requires the
@@ -30,6 +33,7 @@ paths:
       tags: [Write]
       operationId: writeEntry
       summary: Write one entry; the response comes only after a durable sequence number
+      description: "Write one entry; the response comes only after a durable sequence number."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -55,6 +59,7 @@ paths:
       tags: [Read]
       operationId: searchEntries
       summary: Search entries by run, type, time or area (without personal parts)
+      description: "Search entries by run, type, time or area (without personal parts)."
       parameters:
         - name: run
           in: query
@@ -98,6 +103,7 @@ paths:
       tags: [Write]
       operationId: writeBatch
       summary: Up to 500 entries in one call
+      description: "Up to 500 entries in one call."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -138,6 +144,7 @@ paths:
     get:
       tags: [Read]
       operationId: getEntry
+      description: "Get entry. Returns: entry without personal parts."
       parameters:
         - $ref: "#/components/parameters/Sequence"
       responses:
@@ -152,6 +159,7 @@ paths:
     get:
       tags: [Proofs]
       operationId: latestCheckpoint
+      description: "Latest checkpoint. Returns: latest signed checkpoint with time stamp, if any."
       security: []
       responses:
         "200":
@@ -163,6 +171,7 @@ paths:
     get:
       tags: [Proofs]
       operationId: getCheckpoint
+      description: "Get checkpoint. Returns: checkpoint for this tree size."
       security: []
       parameters:
         - name: size
@@ -180,6 +189,7 @@ paths:
     get:
       tags: [Proofs]
       operationId: inclusionProof
+      description: "Inclusion proof. Returns: inclusion proof per RFC 9162, section 2.1.3."
       parameters:
         - $ref: "#/components/parameters/SequenceQuery"
         - name: size
@@ -196,6 +206,7 @@ paths:
     get:
       tags: [Proofs]
       operationId: consistencyProof
+      description: "Consistency proof. Returns: consistency proof per RFC 9162, section 2.1.4."
       security: []
       parameters:
         - name: from
@@ -216,6 +227,7 @@ paths:
     post:
       tags: [Audit packages]
       operationId: createAuditPackage
+      description: "Create audit package. Returns: request accepted."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -235,6 +247,7 @@ paths:
     get:
       tags: [Audit packages]
       operationId: getAuditPackage
+      description: "Get audit package. Returns: finished package (signed archive) or state."
       parameters:
         - name: id
           in: path
@@ -260,6 +273,7 @@ paths:
     get:
       tags: [Read]
       operationId: health
+      description: "Health. Returns: health of acceptor, log, checkpoints and time stamps."
       responses:
         "200":
           description: Health of acceptor, log, checkpoints and time stamps

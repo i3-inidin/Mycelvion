@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K04 registry
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.3.0"
   description: "Entries, versions, admissions, the admission check and skills (K04 LLD). Admission only\
     \ restricts (I-16); the owner never admits their own entry (K03 baseline). Stage 1 accepts only the\
@@ -41,6 +44,7 @@ paths:
       tags:
       - Entries
       operationId: listEntries
+      description: "List entries. Returns: entries visible to the caller."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -72,6 +76,7 @@ paths:
       tags:
       - Entries
       operationId: registerEntry
+      description: "Register entry. Returns: registered."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -98,6 +103,7 @@ paths:
       tags:
       - Entries
       operationId: listVersions
+      description: "List versions. Returns: versions, newest first."
       parameters:
       - name: entry
         in: path
@@ -119,6 +125,7 @@ paths:
       tags:
       - Entries
       operationId: registerVersion
+      description: "Register version. Returns: registered; a patch version inherits the previous admission."
       parameters:
       - name: entry
         in: path
@@ -152,6 +159,7 @@ paths:
       tags:
       - Admissions
       operationId: listAdmissions
+      description: "List admissions. Returns: admissions."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -179,6 +187,7 @@ paths:
       - Admissions
       operationId: requestAdmission
       summary: Owner requests admission of a version for an area
+      description: "Owner requests admission of a version for an area."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -221,6 +230,7 @@ paths:
       - Admissions
       operationId: decideAdmission
       summary: Reviewer admits or rejects; never the owner (K03 registry.admit)
+      description: "Reviewer admits or rejects; never the owner (K03 registry.admit)."
       parameters:
       - name: admission
         in: path
@@ -267,6 +277,7 @@ paths:
       - Admissions
       operationId: changeAdmissionState
       summary: "Suspend, revalidate (K21), restore after K08 pass and confirmation, or revoke"
+      description: "Suspend, revalidate (K21), restore after K08 pass and confirmation, or revoke."
       parameters:
       - name: admission
         in: path
@@ -358,6 +369,7 @@ paths:
       - External agents
       operationId: listExternalAgents
       summary: "The area's allow-list of outside agents its agents may ask (ADR-0027)"
+      description: "The area's allow-list of outside agents its agents may ask (ADR-0027)."
       parameters:
       - $ref: "#/components/parameters/Run"
       responses:
@@ -374,6 +386,7 @@ paths:
       - External agents
       operationId: addExternalAgent
       summary: "Add an outside agent; active after a second area administrator confirms (four eyes)"
+      description: "Add an outside agent; active after a second area administrator confirms (four eyes)."
       parameters:
       - $ref: "#/components/parameters/Run"
       requestBody:
@@ -395,6 +408,7 @@ paths:
       - Check
       operationId: checkAdmission
       summary: "Is this subject version admitted in this area, and with which limits"
+      description: "Is this subject version admitted in this area, and with which limits."
       parameters:
       - $ref: "#/components/parameters/Run"
       - name: subject
@@ -449,6 +463,7 @@ paths:
       - Skills
       operationId: getSkill
       summary: "Current admitted skill version for the caller's area and scope"
+      description: "Current admitted skill version for the caller's area and scope."
       parameters:
       - name: skill
         in: path

@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K16 costs and limits
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.1.0"
   description: "Reservations, commits and releases for model budgets and action limits, budget and limit\
     \ administration, and aggregated reports (K16 LLD). The subject (principal, agent, area) comes from\
@@ -34,6 +37,7 @@ paths:
       - Reservations
       operationId: reserve
       summary: Reserve an estimated amount against all applicable budgets
+      description: "Reserve an estimated amount against all applicable budgets."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -76,6 +80,7 @@ paths:
       tags:
       - Reservations
       operationId: commit
+      description: "Commit. Returns: committed; rest released."
       parameters:
       - $ref: "#/components/parameters/Reservation"
       - $ref: "#/components/parameters/Run"
@@ -117,6 +122,7 @@ paths:
       tags:
       - Reservations
       operationId: release
+      description: "Release. Returns: released."
       parameters:
       - $ref: "#/components/parameters/Reservation"
       - $ref: "#/components/parameters/Run"
@@ -135,6 +141,7 @@ paths:
       - Limits
       operationId: checkLimits
       summary: "Check and reserve quantities against named limits (K11, before the rulebook)"
+      description: "Check and reserve quantities against named limits (K11, before the rulebook)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -191,6 +198,7 @@ paths:
       tags:
       - Administration
       operationId: listBudgets
+      description: "List budgets. Returns: budgets."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -213,6 +221,7 @@ paths:
       tags:
       - Administration
       operationId: createBudget
+      description: "Create budget. Returns: created."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -235,6 +244,7 @@ paths:
       tags:
       - Administration
       operationId: listLimits
+      description: "List limits. Returns: limits."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -251,6 +261,7 @@ paths:
       tags:
       - Administration
       operationId: createLimit
+      description: "Create limit. Returns: created."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -274,6 +285,7 @@ paths:
       - Reports
       operationId: usageReport
       summary: Aggregated usage; groups below the minimum size are merged into other
+      description: "Aggregated usage; groups below the minimum size are merged into other."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"

@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K16 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k16
+    description: "K16 Costs"
   version: "0.1.0"
   description: "K16 events (K16 LLD, section 3), as CloudEvents 1.0. Budget events name the budget's scope\
     \ and subject; user budgets are addressed by pseudonym and delivered only to K01 for that user.\n"
@@ -27,6 +33,7 @@ channels:
 operations:
   publishBudgets:
     action: send
+    description: "K16 publishes these events on mycelvion.k16.budgets: threshold, exhausted and reset."
     channel:
       $ref: "#/channels/budgets"
 components:

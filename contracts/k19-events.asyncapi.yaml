@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K19 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k19
+    description: "K19 Token service"
   version: "0.1.0"
   description: "K19 events (K19 LLD), as CloudEvents 1.0. Guardians use revocations to refuse tokens that\
     \ are still within their lifetime.\n"
@@ -26,6 +32,7 @@ channels:
 operations:
   publishTokens:
     action: send
+    description: "K19 publishes these events on mycelvion.k19.tokens: revoked, bulk revoked and epoch."
     channel:
       $ref: "#/channels/tokens"
 components:

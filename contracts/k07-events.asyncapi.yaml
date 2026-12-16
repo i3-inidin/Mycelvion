@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K07 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k07
+    description: "K07 Workflows apps"
   version: "0.1.0"
   description: "K07 events (K07 LLD), as CloudEvents 1.0. App events received through hooks are republished\
     \ as k07.app.event for K06 triggers.\n"
@@ -37,14 +43,17 @@ channels:
 operations:
   publishRuns:
     action: send
+    description: "K07 publishes these events on mycelvion.k07.runs: started and ended."
     channel:
       $ref: "#/channels/runs"
   publishTasks:
     action: send
+    description: "K07 publishes these events on mycelvion.k07.tasks: created and completed."
     channel:
       $ref: "#/channels/tasks"
   publishApps:
     action: send
+    description: "K07 publishes these events on mycelvion.k07.apps: event."
     channel:
       $ref: "#/channels/apps"
 components:

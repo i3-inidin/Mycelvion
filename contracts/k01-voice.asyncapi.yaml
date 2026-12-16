@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K01 voice adapter protocol
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k01
+    description: "K01 Access"
   version: "0.1.0"
   description: "Provider-neutral protocol between a voice adapter and the K01 call controller\
     \ (K01 LLD part 3, ADR-0029). One WebSocket per call, opened by the adapter when the\
@@ -44,6 +50,7 @@ channels:
 operations:
   adapterSends:
     action: send
+    description: "The voice adapter sends call offered, audio in, dtmf, playback done, transfer result and call ended to the K01 call controller."
     channel: { $ref: "#/channels/call" }
     summary: Adapter to call controller
     messages:
@@ -55,6 +62,7 @@ operations:
     - $ref: "#/channels/call/messages/callEnded"
   controllerSends:
     action: receive
+    description: "The voice adapter receives call accept, call refuse, audio out, playback clear, transfer and hangup from the K01 call controller."
     channel: { $ref: "#/channels/call" }
     summary: Call controller to adapter
     messages:

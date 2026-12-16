@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K06 agent runtime
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.4.0"
   description: "Agent sessions, messages, steps and triggers (K06 LLD). Every session runs isolated, on\
     \ behalf of one person, with a delegation that person granted, and with at most two of untrusted input,\
@@ -29,6 +32,7 @@ paths:
       tags:
       - Sessions
       operationId: startSession
+      description: "Start session. Returns: started."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -91,6 +95,7 @@ paths:
       tags:
       - Sessions
       operationId: listSessions
+      description: "List sessions. Returns: sessions of the caller (or of the agents they own or are responsible for)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -118,6 +123,7 @@ paths:
       tags:
       - Sessions
       operationId: getSession
+      description: "Get session. Returns: session."
       parameters:
       - name: session
         in: path
@@ -139,6 +145,7 @@ paths:
       - Sessions
       operationId: sendMessage
       summary: "The person answers a question of the agent or adds an instruction (interactive only); for a front session of a call, K01 passes the caller's next turn (untrusted input)"
+      description: "The person answers a question of the agent or adds an instruction (interactive only); for a front session of a call, K01 passes the caller's next turn (untrusted input)."
       parameters:
       - name: session
         in: path
@@ -171,6 +178,7 @@ paths:
       - Sessions
       operationId: streamSteps
       summary: Steps and messages as server-sent events
+      description: "Steps and messages as server-sent events."
       parameters:
       - name: session
         in: path
@@ -191,6 +199,7 @@ paths:
       tags:
       - Sessions
       operationId: stopSession
+      description: "Stop session. Returns: stopping."
       parameters:
       - name: session
         in: path
@@ -207,6 +216,7 @@ paths:
       tags:
       - Triggers
       operationId: listTriggers
+      description: "List triggers. Returns: triggers of the caller."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -224,6 +234,7 @@ paths:
       - Triggers
       operationId: createTrigger
       summary: "Only the person the agent acts for, authenticated directly (no agent token)"
+      description: "Only the person the agent acts for, authenticated directly (no agent token)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -250,6 +261,7 @@ paths:
       tags:
       - Triggers
       operationId: updateTrigger
+      description: "Update trigger. Returns: updated."
       parameters:
       - name: trigger
         in: path
@@ -281,6 +293,7 @@ paths:
       tags:
       - Triggers
       operationId: deleteTrigger
+      description: "Delete trigger. Returns: deleted."
       parameters:
       - name: trigger
         in: path

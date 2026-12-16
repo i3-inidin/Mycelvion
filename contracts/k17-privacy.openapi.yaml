@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K17 co-determination and data protection
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.2.0"
   description: "Data subject requests with confirmations from every holder and proof packages, AI fact\
     \ sheet, records of processing, pilot mode and legal holds (K17 LLD).\n"
@@ -35,6 +38,7 @@ paths:
       tags:
       - Requests
       operationId: listRequests
+      description: "List requests. Returns: own requests, or all for the data protection officer."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -51,6 +55,7 @@ paths:
       tags:
       - Requests
       operationId: openRequest
+      description: "Open request. Returns: opened."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -93,6 +98,7 @@ paths:
       tags:
       - Requests
       operationId: getRequest
+      description: "Get request. Returns: request with confirmations."
       parameters:
       - $ref: "#/components/parameters/Request"
       - $ref: "#/components/parameters/Purpose"
@@ -112,6 +118,7 @@ paths:
       - Requests
       operationId: confirm
       summary: A holder confirms its part (export or erasure) with evidence
+      description: "A holder confirms its part (export or erasure) with evidence."
       parameters:
       - $ref: "#/components/parameters/Request"
       - $ref: "#/components/parameters/Run"
@@ -133,6 +140,7 @@ paths:
       tags:
       - Requests
       operationId: getProofPackage
+      description: "Get proof package. Returns: signed proof package (request, confirmations, destruction certificates, audit package)."
       parameters:
       - $ref: "#/components/parameters/Request"
       - $ref: "#/components/parameters/Purpose"
@@ -153,6 +161,7 @@ paths:
       tags:
       - Transparency
       operationId: getFactSheet
+      description: "Get fact sheet. Returns: aI fact sheet generated from the current configuration."
       parameters:
       - name: format
         in: query
@@ -183,6 +192,7 @@ paths:
       tags:
       - Transparency
       operationId: getRecords
+      description: "Get records. Returns: one record per purpose (GDPR Art. 30)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -217,6 +227,7 @@ paths:
       tags:
       - Pilot
       operationId: getPilot
+      description: "Get pilot. Returns: pilot mode setting."
       responses:
         "200":
           description: Pilot mode setting
@@ -228,6 +239,7 @@ paths:
       tags:
       - Pilot
       operationId: setPilot
+      description: "Set pilot. Returns: changed (evidenced)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -248,6 +260,7 @@ paths:
       - Legal holds
       operationId: proposeLegalHold
       summary: "Propose a legal hold for persons or a case (K17 LLD 3.1); takes effect on confirmation by a second person"
+      description: "Propose a legal hold for persons or a case (K17 LLD 3.1); takes effect on confirmation by a second person."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -272,6 +285,7 @@ paths:
       - Legal holds
       operationId: checkLegalHolds
       summary: "Active holds covering a person; called by K18 before a destruction and by K13 before retention ends"
+      description: "Active holds covering a person; called by K18 before a destruction and by K13 before retention ends."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -295,6 +309,7 @@ paths:
       - Legal holds
       operationId: decideLegalHold
       summary: "Confirm a proposed hold, or release an active one; always a second person, never the proposer"
+      description: "Confirm a proposed hold, or release an active one; always a second person, never the proposer."
       parameters:
       - name: hold
         in: path
