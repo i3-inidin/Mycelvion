@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 16 Dec 2026, draft 0.3 (latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); evidence types `f.question`, `f.answer` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -52,7 +52,7 @@ sequenceDiagram
 
 ### 2.1 Planning
 
-The planner resolves follow-up questions against the conversation ("and in 2025?"), produces up to three retrieval queries, sets the task type (`answer` by default; `summarise` if the question asks for a summary of named documents) and the data class of the request (the highest of the conversation so far). Planning uses only the question and the conversation, never retrieved content.
+The planner resolves follow-up questions against the conversation ("and in 2025?"), produces up to three retrieval queries, sets the task type (`answer` by default; `summarise` if the question asks for a summary of named documents) and the data class of the request (the highest of the conversation so far). It also sets the question class for the latency budget (6, ADR-0040): `simple` for task `answer` with one query and a data class without live rights checks; `complex` otherwise. Planning uses only the question and the conversation, never retrieved content.
 
 ### 2.2 Composition
 
@@ -131,7 +131,7 @@ External agents and other people's agents do not call K05. They send an inbound 
 
 | Item | Value |
 |---|---|
-| Latency target | p95 ≤ 8 s end to end (ADR-0009): planning ≤ 0.8 s, retrieval ≤ 2.5 s, composition ≤ 3.5 s, verification ≤ 1 s (parallel per claim) |
+| Latency targets (p95, ADR-0040) | `simple`: first verified claim ≤ 3 s, complete ≤ 6 s; budget planning 0.6 s, retrieval 1.5 s, composition 2.0 s, verification 0.8 s, reserve 1.1 s. `complex`: first verified claim ≤ 5 s, complete ≤ 15 s; budget planning 0.8 s, retrieval 3.5 s (including live rights checks, ADR-0035), composition 6.0 s, verification 2.0 s, reserve 2.7 s. Verification runs in parallel per claim |
 | Streaming | Verified claims are streamed as they pass verification |
 | Instances | ≥ 3, stateless apart from the store |
 | Test set | Demo data set with questions, expected claims, expected abstentions; run nightly; results to K15 |
@@ -153,7 +153,7 @@ External agents and other people's agents do not call K05. They send an inbound 
 
 ## 8. Tests
 
-Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and status, ≥ 90 % correct abstentions, ≥ 80 % correct answers, p95 ≤ 8 s. Adversarial tests: injected instructions in documents, fabricated citations, contradictory sources, outdated statements. Contract tests for the API and events.
+Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and status, ≥ 90 % correct abstentions, ≥ 80 % correct answers, the latency targets per question class (6, ADR-0040). Adversarial tests: injected instructions in documents, fabricated citations, contradictory sources, outdated statements. Contract tests for the API and events.
 
 ---
 
