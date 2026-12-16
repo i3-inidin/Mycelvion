@@ -69,9 +69,10 @@ $defs:
         $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
       retry_of:
         description: >
-          Only for the one retry of a failed step: sequence number of the K13 entry t.step that
-          records the failure. For a write with an unresolved outcome, K02 refuses until the H5
-          observer has resolved it.
+          Only for the one retry of a step: sequence number of the K13 entry t.step of the first
+          attempt, with result failed, or unresolved with idempotent true (ADR-0034). Any other
+          unresolved write is refused until K11 has resolved it per the tool's outcome guarantee;
+          a write resolved as unknown is never retried (K02 LLD part 2, 5).
         type: integer
         minimum: 0
   ClientCredentialsGrant:
