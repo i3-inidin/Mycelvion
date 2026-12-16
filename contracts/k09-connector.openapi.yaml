@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.2.0
+  version: 0.3.0
   description: >
     API that every connector worker implements (K09 LLD, sections 3 and 4.1). The
     retrieval service calls it for live search and fetch; the operator calls it to start
@@ -24,7 +24,8 @@ servers:
       namespace:
         default: mycelvion
 security:
-  - accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
 - name: Live
 - name: Sync
@@ -187,6 +188,9 @@ paths:
                   last_delta: { $ref: "common.yaml#/$defs/Timestamp" }
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

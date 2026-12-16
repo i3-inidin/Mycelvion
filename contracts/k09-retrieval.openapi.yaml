@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.9.0
+  version: 0.10.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -14,14 +14,15 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k09.retrieval.v1
-  x-mycelvion-consumers: [k05, k06, k12, k17]
+  x-mycelvion-consumers: [k01, k05, k06, k12, k17]
 servers:
   - url: https://k09-retrieval.{namespace}.svc
     variables:
       namespace:
         default: mycelvion
 security:
-  - accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
   - name: Retrieval
   - name: Passages
@@ -382,6 +383,9 @@ paths:
                   deletion_watermark: { type: integer }
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

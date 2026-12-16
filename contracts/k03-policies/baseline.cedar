@@ -81,7 +81,7 @@ unless { !(context has agent) && context has second_person && context.second_per
 
 @id("baseline.admin.no-agent")
 @reason("I-06")
-forbid (principal, action in [Mycelvion::Action::"policy.manage", Mycelvion::Action::"audit.read", Mycelvion::Action::"feature.manage"], resource)
+forbid (principal, action in [Mycelvion::Action::"policy.manage", Mycelvion::Action::"audit.read", Mycelvion::Action::"feature.manage", Mycelvion::Action::"secret.manage"], resource)
 when { context has agent };
 
 @id("baseline.registry.no-agent")

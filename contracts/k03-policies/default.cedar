@@ -31,6 +31,11 @@ when { principal in resource.writers };
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"feature.manage", resource is Mycelvion::Feature)
 when { principal in Mycelvion::Group::"feature-admins" };
 
+@id("default.secret.admins-manage")
+@reason("ADR-0038: operator secret administrators; values stay write-only")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"secret.manage", resource is Mycelvion::Secret)
+when { principal in Mycelvion::Group::"secret-admins" };
+
 @id("default.registry.owner-manages")
 @reason("K04 owner")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.manage", resource is Mycelvion::RegistryEntry)

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD).\
     \ Publishing goes into the registry, never directly into operation.\n"
   license:
@@ -22,7 +22,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Templates
 - name: Drafts
@@ -305,6 +306,9 @@ paths:
           $ref: "#/components/responses/Invalid"
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

@@ -8,12 +8,13 @@ info:
   tags:
   - name: k20
     description: "K20 Guardians"
-  version: "0.1.0"
+  version: "0.1.1"
   description: "K20 events (K20 LLD, sections 2 and 4), as CloudEvents 1.0.\n"
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k20.events.v1
   x-mycelvion-consumers:
+  - k11
   - k14
   - k15
   - k21

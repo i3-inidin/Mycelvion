@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.5 (retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 16 Dec 2026, draft 0.6 (`retry_of` as evidence reference, step states `blocked` and `unknown`, ADR-0038; retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
@@ -31,7 +31,7 @@ Every scope names an **access mode** (ADR-0022): `read`, `write` (create or send
 |---|---|---|
 | `task_grant` | id, delegation, mandate_kind `user_request / standing_order / agent_request / workflow_step`, mandate_ref, scheduled (for orders), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired`, closed_at | Unique on (mandate_kind, mandate_ref, scheduled): one grant per mandate |
 | `task_plan` | id, grant, purpose, summary, deadline ≤ grant expiry, plan_hash (RFC 8785 canonical JSON), signature (JWS, K18 `k02.task-plan`), state `signed / closed / failed / expired`, decisions (K03, K04, K16, K11 per step) | Immutable after signing, except `state` |
-| `plan_step` | plan, number, crossing `k01 / k05 / k09 / k10 / k11`, kind `read / model_call / write / ask / disclose / deliver` (`ask` only with `k05`, 4.1; `disclose` and `deliver` only with `k01`, 4.2 and 4.3), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved`, attempts ≤ 2 | |
+| `plan_step` | plan, number, crossing `k01 / k05 / k09 / k10 / k11`, kind `read / model_call / write / ask / disclose / deliver` (`ask` only with `k05`, 4.1; `disclose` and `deliver` only with `k01`, 4.2 and 4.3), action, target, scopes[], data_class, estimate_s, state `pending / token_issued / done / failed / unresolved / blocked / unknown`, attempts ≤ 2 | |
 | `step_token_issued` | plan, step, attempt, jti, expires | Unique on (plan, step, attempt): one token per attempt |
 | `standing_order` | id, signer, delegation, agent, content (canonical JSON), content_hash, signature_set, state `active / expired / revoked / ended`, ended_reason, last_fired | Content per contract `StandingOrderContent` |
 | `order_key` | id, holder, passkey_credential_id, passkey_public_key, k18_key_ref (ring `k02.order/<pseudonym>`), certificate (optional, K22), state, created, revoked_at | One active key per person |
@@ -89,8 +89,8 @@ A result for the principal goes back through a step of kind `deliver` with cross
 ## 5. Failure and retry
 
 - A step whose token expired before use, whose target answered with an error, or that timed out is `failed` (entry `t.step` by the crossing).
-- The agent may obtain **one** replacement token for that step (attempt 2), citing the sequence number of the failure entry in `retry_of`. K02 checks that the entry is a `t.step` of this plan, step and attempt 1 with result `failed`, or with result `unresolved` and `idempotent: true` (ADR-0034).
-- Any other write whose outcome is `unresolved` is first resolved by K11 according to the tool's outcome guarantee: by the observer, or by a person for tools that prove nothing (K11 LLD 2.4, 4). Until then K02 and K19 refuse the retry, so no action is executed twice. A write resolved as `unknown` is never retried; it closes the plan like a second failure.
+- The agent may obtain **one** replacement token for that step (attempt 2), citing the failure entry in `retry_of` as `<sequence>@<hash>` (ADR-0038). K02 checks that the entry is a `t.step` of this plan, step and attempt 1 with result `failed`, or with result `unresolved` and `idempotent: true` (ADR-0034).
+- Any other write whose outcome is `unresolved` is first resolved by K11 according to the tool's outcome guarantee: by the observer, or by a person for tools that prove nothing (K11 LLD 2.4, 4). Until then K02 and K19 refuse the retry, so no action is executed twice. A write resolved as `unknown`, or blocked by a guardian (`t.step` result `blocked`, ADR-0038), is never retried; it closes the plan like a second failure.
 - A second failure of the same step closes the plan with state `failed`. The agent reports to the person what was done and what failed; a new attempt needs a new mandate (for a request: the person asks again).
 
 ## 6. Standing orders

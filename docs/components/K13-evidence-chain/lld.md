@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.7 (`t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 16 Dec 2026, draft 0.8 (writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -92,13 +92,16 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `f.model` | K10 | Model, provider, data class, routing rule, tokens, costs |
 | `f.answer` | K05 | Answer hash, evidence references, status, abstention yes/no, memory entries used (references only) |
 | `w.ingest`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, kind of derivative |
-| `h.declared`, `h.decided`, `h.token`, `h.executed`, `h.receipt` | K11, K19 | Stage 2; fields with the LLDs of K11 and K19 |
+| `h.declaration`, `h.decision`, `h.approval`, `h.execution`, `h.reconciliation` | K11 | Stage 2; fields with the K11 LLD and `k13.event-types.v1` |
+| `h.token.issued`, `h.token.consumed`, `h.token.revoked` | K19 | Stage 2; fields with the K19 LLD and `k13.event-types.v1` |
+| `h.guardian` | K20 | Stage 2; blocks only, fields with the K20 LLD |
 | `t.plan` | K02 | Plan, grant, mandate kind, change (signed, refused, closed, failed, expired), plan hash, decisions per step |
-| `t.step` | K01, K05, K09, K10, K11 | Plan, step, attempt, token `jti`, result (done, failed, unresolved, refused, unknown), reason, `idempotent` flag, actual duration; the entry a retry cites (ADR-0034) |
+| `t.step` | K01, K05, K09, K10, K11 | Plan, step, attempt, token `jti`, result (done, failed, unresolved, refused, blocked, unknown), reason, `idempotent` flag, actual duration; the entry a retry cites by sequence and hash (ADR-0034, ADR-0038) |
 | `k02.task-grant`, `k02.standing-order`, `k02.order-key`, `k02.user-assertion` | K02 | Mandate and grant; order signed, fired, refused or ended, with content hash; key enrolled or revoked; assertion released or refused for a plan step |
 | `l.recorded`, `l.feedback` | K12 | Run, tool version, outcome code, feedback (class only) |
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
+| `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |
 | `k14.halt`, `k14.release` | K14 | Scope, trigger, second person |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
@@ -280,7 +283,7 @@ What happened in the lost range cannot be shown from the evidence chain. Effects
 | Canary values | Test data with IBANs, email addresses and names in all fields; expected: rejection, or only as a personal part |
 | Failure | Switch off log, K18 and time-stamping service one at a time; expected per section 7 |
 | Tampering | Change or delete an entry in storage; expected: consistency check fires, halt |
-| Trust | Writer with a revoked or foreign certificate refused; writer type rules for `t.step` (only crossings) and `t.plan` (only K02) |
+| Trust | Writer with a revoked or foreign certificate refused; writer type rules for `t.step` (only its catalogued writers K01, K05, K09, K10, K11, the components that consume step tokens) and `t.plan` (only K02) |
 | Restore | Backup, more entries, checkpoint time-stamped, restore; expected: halt, new epoch only after two confirmations, `system.restore` version 2 with the lost range, the verifier accepts the transition and rejects a forged one; restore without loss continues the tree (E0-7 of ADR-0032) |
 | Verifier | Packages from CI are verified by the tool; additionally with a third-party tool for C2SP formats |
 | Performance | 2,000 entries per second, 95th percentile ≤ 50 ms |

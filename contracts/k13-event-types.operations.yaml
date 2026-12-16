@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.31.0
+version: 0.32.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -126,6 +126,19 @@ types:
       reason_hash: { type: hash }
       jurisdictions: { type: ref_list, note: "ISO 3166-1 alpha-2 codes the operator considered" }
       second_person: { type: boolean }
+    persons:
+      actor: { type: short_text, personal: true }
+  k18.secret:
+    version: 1
+    writers: [k18]
+    fields:
+      owner: { type: short_text, note: "workload name of the holder (ADR-0038)" }
+      name: { type: short_text }
+      version: { type: number }
+      change: { type: code, values: [created, rotated, read, refused, overlap_ended, destroyed] }
+      refusal: { type: code, values: [not_owner, sign_in_age, not_admin, agent] }
+      reader: { type: short_text, note: "workload of the certificate that read or was refused; never the value" }
+      reason_hash: { type: hash }
     persons:
       actor: { type: short_text, personal: true }
   k22.certificate:

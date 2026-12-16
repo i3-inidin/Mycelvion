@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Reservations, commits and releases for model budgets and action limits, budget and limit\
     \ administration, and aggregated reports (K16 LLD). The subject (principal, agent, area) comes from\
     \ the access token; groups from K02.\n"
@@ -15,6 +15,7 @@ info:
   x-mycelvion-contract: k16.budget.v1
   x-mycelvion-consumers:
   - k01
+  - k06
   - k10
   - k11
   - k15
@@ -25,7 +26,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Reservations
 - name: Limits
@@ -347,6 +349,9 @@ paths:
           $ref: "#/components/responses/Forbidden"
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

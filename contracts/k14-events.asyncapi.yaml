@@ -8,7 +8,7 @@ info:
   tags:
   - name: k14
     description: "K14 Kill switch"
-  version: "0.1.0"
+  version: "0.1.1"
   description: "K14 events (K14 LLD, section 3), as CloudEvents 1.0. Crossings do not rely on these events;\
     \ they follow the state endpoint and stream of k14.halt.v1.\n"
   license:
@@ -16,6 +16,7 @@ info:
   x-mycelvion-contract: k14.events.v1
   x-mycelvion-consumers:
   - k02
+  - k06
   - k15
   - k17
   - k19

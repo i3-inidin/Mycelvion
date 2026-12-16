@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Issue, consume and revoke action tokens (K19 LLD). Issue and consume only for K11 (mTLS\
     \ identity). Principal, agent and runtime key come from the forwarded access token (audience k19),\
     \ never from the body. Each token is bound to one step of a signed task plan (ADR-0020); one\
@@ -25,7 +25,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Tokens
 paths:
@@ -56,9 +57,11 @@ paths:
                 plan_step:
                   $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
                 retry_of:
-                  description: "Only for the one retry of the step: the K13 entry t.step of the failed\
-                    \ attempt. For a write whose outcome is unresolved, K19 answers 409 until the H5\
-                    \ observer has resolved it; a second failure closes the plan."
+                  description: "Only for the one retry of the step: the K13 entry t.step of the first\
+                    \ attempt, with result failed, or unresolved on an idempotent tool (ADR-0034). For\
+                    \ any other unresolved write K19 answers 409 until K11 has resolved it per the tool's\
+                    \ outcome guarantee; unknown and blocked are never retried; a second failure closes the plan.\
+                    \ K19 checks sequence and hash against K13 (ADR-0038)."
                   $ref: "common.yaml#/$defs/EvidenceRef"
                 params:
                   $ref: "common.yaml#/$defs/Hash"
@@ -245,6 +248,9 @@ paths:
                     type: integer
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

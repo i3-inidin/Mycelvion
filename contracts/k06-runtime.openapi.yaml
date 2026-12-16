@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
+  version: "0.5.0"
   description: "Agent sessions, messages, steps and triggers (K06 LLD). Every session runs isolated, on\
     \ behalf of one person, with a delegation that person granted, and with at most two of untrusted input,\
     \ sensitive data and external effect (I-07).\n"
@@ -23,7 +23,8 @@ servers:
     namespace:
       default: mycelvion
 security:
-- accessToken: []
+- mtls: []
+  accessToken: []
 tags:
 - name: Sessions
 - name: Triggers
@@ -308,6 +309,9 @@ paths:
           description: Deleted
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

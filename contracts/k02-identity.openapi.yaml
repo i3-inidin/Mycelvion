@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.11.0
+  version: 0.12.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -22,14 +22,15 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k02.identity.v1
-  x-mycelvion-consumers: [k01, k03, k04, k05, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20]
+  x-mycelvion-consumers: [k01, k03, k04, k05, k06, k07, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20]
 servers:
   - url: https://k02-identity.{namespace}.svc
     variables:
       namespace:
         default: mycelvion
 security:
-  - accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
   - name: OIDC
     description: Contract k02.access-token.v1
@@ -650,6 +651,9 @@ paths:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/Health" }
 components:
   securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer

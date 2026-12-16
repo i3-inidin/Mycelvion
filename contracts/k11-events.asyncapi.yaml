@@ -8,13 +8,14 @@ info:
   tags:
   - name: k11
     description: "K11 Action gateway"
-  version: "0.3.0"
+  version: "0.3.1"
   description: "K11 findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain references\
     \ and codes, never content.\n"
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k11.events.v1
   x-mycelvion-consumers:
+  - k06
   - k12
   - k15
   - k21

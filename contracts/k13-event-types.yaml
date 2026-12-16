@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.31.0
+version: 0.32.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -302,14 +302,14 @@ types:
       reason: { type: code, note: "check that refused the plan, or the step that failed twice" }
       decisions: { type: ref_list, note: "K03, K04, K16 and K11 decisions per step" }
   t.step:
-    version: 2
+    version: 3
     writers: [k01, k05, k09, k10, k11]
     fields:
       plan: { type: id }
       step: { type: number }
       attempt: { type: number }
       jti: { type: id }
-      result: { type: code, values: [done, failed, unresolved, refused, unknown], note: "K11 writes a second entry for the same attempt when an unresolved write is resolved (ADR-0034)" }
+      result: { type: code, values: [done, failed, unresolved, refused, blocked, unknown], note: "K11 writes a second entry for the same attempt when an unresolved write is resolved (ADR-0034); blocked for a guardian block, which permits no retry (ADR-0038)" }
       reason: { type: code, values: [token_consumed, token_expired, step_mismatch, target_error, timeout, halted, not_executed, internal] }
       idempotent: { type: boolean, note: "set by K11 on an unresolved write to an idempotent tool; such an entry permits the retry (ADR-0034)" }
       duration_ms: { type: number, note: "actual duration, compared with the estimate by K15" }
