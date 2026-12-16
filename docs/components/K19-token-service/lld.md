@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (plan steps, 180 s cap, retry, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 16 Dec 2026, draft 0.3 (retry of idempotent unresolved writes, ADR-0034; plan steps, 180 s cap, retry, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k19-action-token.openapi.yaml`](../../../contracts/k19-action-token.openapi.yaml), [`k19-action-token.schema.yaml`](../../../contracts/k19-action-token.schema.yaml), [`k19-events.asyncapi.yaml`](../../../contracts/k19-events.asyncapi.yaml); evidence types `h.token*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -40,7 +40,7 @@
 |---|---|
 | `sub`, `act`, `cnf`, `area`, `del` | From the access token K11 forwards (audience `k19`, exchanged from the agent's token); never from the body |
 | `stp` | The plan step of the declaration; the step's action, tool and target must equal the declaration's (ADR-0020) |
-| `retry_of` | Only on the step's second attempt: the `t.step` entry of the failed first attempt |
+| `retry_of` | Only on the step's second attempt: the `t.step` entry of the failed first attempt, or of an unresolved first attempt on an idempotent tool (ADR-0034) |
 | `action`, `tool`, `target` | From the K11 declaration that the decisions refer to |
 | `params` (writes) | SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K11 LLD 2.2) |
 | `frame` (reads, instead of `params`) | Resource pattern and budget (`max_calls`, `max_items`) |

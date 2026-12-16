@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 16 Dec 2026, draft 0.2 (outcome guarantees, ADR-0034) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K11, 3.3, I-02, I-03, I-06, I-07, I-17, I-18; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0017](../../decisions/ADR-0017.md) (O-01, O-02); analysis 3 (Actarius), 9 (Sigillarch); [K03 LLD](../K03-access-decision/lld.md), [K16 LLD](../K16-costs/lld.md), [K19 LLD](../K19-token-service/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -48,7 +48,7 @@ K11 is **crossing 3**: the only way an agent changes anything outside the platfo
 | K11-D2 | **Rulebook stays OPA/Rego** in signed, versioned rule documents with three tiers (decision of 14 Dec 2026: keep both languages) | Actarius rules carry over; content rules need a general language |
 | K11-D3 | **Detectors in code** produce facts for the rulebook (IBAN in five forms, recipient domains, attachments, amounts) | Rules stay readable; detection is tested separately; K20 implements its own detectors against the same corpus |
 | K11-D4 | **Tool classes A/B/C** by what the target can prove; autonomy limited by class | HLD K11 |
-| K11-D5 | **Unresolved instead of retry** after a crash between consume and acknowledgement | Never duplicate an action |
+| K11-D5 | **Unresolved instead of retry** after a crash between consume and acknowledgement; resolved by the tool's outcome guarantee (`idempotent`, `verifiable`, `unverifiable`), by a person where the target proves nothing (ADR-0034) | Never duplicate an action; never treat a missing log entry as proof |
 
 ## 6. Risks
 

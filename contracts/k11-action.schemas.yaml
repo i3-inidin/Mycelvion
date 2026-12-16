@@ -121,6 +121,21 @@ $defs:
         - blocked
         - unresolved
         - failed
+        - unknown
+      guarantee:
+        type: string
+        description: "Outcome guarantee of the tool from its K04 manifest (ADR-0034, K11 LLD 2.4)"
+        enum:
+        - idempotent
+        - verifiable
+        - unverifiable
+      resolved_by:
+        type: string
+        description: "Who resolved an unresolved execution: the target's answer, the observer (H5) or a person"
+        enum:
+        - target
+        - observer
+        - person
       block_reason:
         type: string
         description: "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
@@ -131,6 +146,29 @@ $defs:
         description: "Id in the target (message id, ticket id)"
       evidence:
         $ref: "common.yaml#/$defs/EvidenceRef"
+  ExecutionResolution:
+    type: object
+    description: "A person's resolution of an unresolved execution of an unverifiable tool (ADR-0034)"
+    required:
+    - outcome
+    - checked
+    properties:
+      outcome:
+        type: string
+        enum:
+        - done
+        - not_executed
+        - unknown
+      checked:
+        type: string
+        description: "Where the person checked, as a code (no free text)"
+        enum:
+        - target_system
+        - recipient
+        - not_checkable
+      target_ref:
+        type: string
+        description: "Id in the target, if the person found the action"
   RuleDocument:
     type: object
     required:

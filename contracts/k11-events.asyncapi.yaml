@@ -1,7 +1,7 @@
 asyncapi: "3.1.0"
 info:
   title: K11 events
-  version: "0.2.0"
+  version: "0.3.0"
   description: "K11 findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain references\
     \ and codes, never content.\n"
   license:
@@ -116,6 +116,13 @@ components:
                   - pending
                   - done
                   - not_executed
+                  - unknown
+                resolved_by:
+                  type: string
+                  enum:
+                  - target
+                  - observer
+                  - person
     ReconciliationFinding:
       name: k11.reconciliation.finding
       payload:

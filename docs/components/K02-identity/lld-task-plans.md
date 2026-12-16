@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 16 Dec 2026, draft 0.5 (retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
@@ -89,8 +89,8 @@ A result for the principal goes back through a step of kind `deliver` with cross
 ## 5. Failure and retry
 
 - A step whose token expired before use, whose target answered with an error, or that timed out is `failed` (entry `t.step` by the crossing).
-- The agent may obtain **one** replacement token for that step (attempt 2), citing the sequence number of the failure entry in `retry_of`. K02 checks that the entry is a `t.step` of this plan, step and attempt 1 with result `failed`.
-- A write whose outcome is `unresolved` is first resolved by the H5 observer (K11). Until then K02 and K19 refuse the retry, so no action is executed twice.
+- The agent may obtain **one** replacement token for that step (attempt 2), citing the sequence number of the failure entry in `retry_of`. K02 checks that the entry is a `t.step` of this plan, step and attempt 1 with result `failed`, or with result `unresolved` and `idempotent: true` (ADR-0034).
+- Any other write whose outcome is `unresolved` is first resolved by K11 according to the tool's outcome guarantee: by the observer, or by a person for tools that prove nothing (K11 LLD 2.4, 4). Until then K02 and K19 refuse the retry, so no action is executed twice. A write resolved as `unknown` is never retried; it closes the plan like a second failure.
 - A second failure of the same step closes the plan with state `failed`. The agent reports to the person what was done and what failed; a new attempt needs a new mandate (for a request: the person asks again).
 
 ## 6. Standing orders

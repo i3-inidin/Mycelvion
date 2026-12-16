@@ -6,7 +6,7 @@
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
 contract: k13.event-types.v1
-version: 0.29.0
+version: 0.30.0
 licence: AGPL-3.0-only
 types:
   f.question:
@@ -300,15 +300,16 @@ types:
       reason: { type: code, note: "check that refused the plan, or the step that failed twice" }
       decisions: { type: ref_list, note: "K03, K04, K16 and K11 decisions per step" }
   t.step:
-    version: 1
+    version: 2
     writers: [k01, k05, k09, k10, k11]
     fields:
       plan: { type: id }
       step: { type: number }
       attempt: { type: number }
       jti: { type: id }
-      result: { type: code, values: [done, failed, unresolved, refused] }
-      reason: { type: code, values: [token_consumed, token_expired, step_mismatch, target_error, timeout, halted, internal] }
+      result: { type: code, values: [done, failed, unresolved, refused, unknown], note: "K11 writes a second entry for the same attempt when an unresolved write is resolved (ADR-0034)" }
+      reason: { type: code, values: [token_consumed, token_expired, step_mismatch, target_error, timeout, halted, not_executed, internal] }
+      idempotent: { type: boolean, note: "set by K11 on an unresolved write to an idempotent tool; such an entry permits the retry (ADR-0034)" }
       duration_ms: { type: number, note: "actual duration, compared with the estimate by K15" }
   k02.reconcile:
     version: 1
@@ -454,12 +455,14 @@ types:
       reason: { type: code }
       count: { type: number }
   h.execution:
-    version: 2
+    version: 3
     writers: [k11]
     fields:
       execution: { type: id }
       jti: { type: id }
-      state: { type: code, values: [done, not_executed, blocked, unresolved, failed] }
+      state: { type: code, values: [done, not_executed, blocked, unresolved, failed, unknown] }
+      guarantee: { type: code, values: [idempotent, verifiable, unverifiable], note: "outcome guarantee of the tool (ADR-0034)" }
+      resolved_by: { type: code, values: [target, observer, person], note: "only on the entry that resolves an unresolved execution" }
       block_reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, internal] }
       receipt_hash: { type: hash }
       content_hash: { type: hash }

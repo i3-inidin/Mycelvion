@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 16 Dec 2026, draft 0.5 (outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -76,6 +76,19 @@ An installation adds its own action types as a package ([`k11-action-package.sch
 - Parameters are normalised and hashed as in 2.2; the package's `additionalProperties: false` is enforced at admission.
 - The tool adapter sends only the package's `routes`; the K20 translator for that tool gets the same routes as its allow-list (K20 LLD 2.1). A package cannot add a route to a product type or to another package.
 - Namespaces are unique per installation and never equal a product prefix.
+### 2.4 Outcome guarantees (ADR-0034)
+
+The tool classes say what the target can prove; the **outcome guarantee** in the tool's K04 manifest (`outcome`) says what K11 may conclude when the target's answer is lost. K04 admits a tool only with a guarantee that its K08 tests show.
+
+| Guarantee | Target gives | Manifest fields | After `unresolved` |
+|---|---|---|---|
+| `idempotent` | Performs a request with a known idempotency key at most once | `idempotency_header` | Retry allowed at once with the same key; the observer still reconciles |
+| `verifiable` | Confirms a request by token `jti` (class A), or a log that carries K11's correlation value and is complete up to a watermark (class B) | `correlation_field`, `log_max_lag_s` | Observer: `done` when confirmed; `not_executed` only when the log is complete past execution time plus `log_max_lag_s` without the correlation value |
+| `unverifiable` | Neither (every class C tool; class B without correlation or complete log) | – | Stays `unresolved` until a person resolves it |
+
+- The idempotency key is `<plan>/<step>`, the same for both attempts of a step, so the target deduplicates the retry. The correlation value is the token `jti`, placed in the field the manifest names (e.g. an `X-Mycelvion-Token` mail header or a ticket's external reference).
+- A guarantee never widens the autonomy of the tool class (2.1). An `unverifiable` tool in an `unattended` run would leave unresolved steps unseen; K04 admits it only up to `supervised`.
+
 ---
 
 ## 3. H2: decision
@@ -140,7 +153,12 @@ sequenceDiagram
 - **Step token at call time:** the execute call needs the step token for this plan step (audience `k11`, section 7), which K11 consumes once and records in `t.step`. The action token's lifetime is at most 180 s, and K19 never lets it outlive the delegation, task grant, plan or runtime (K19 LLD 1).
 - **User context:** K11 holds the credentials, the agent never does (I-22). For Graph mail, files and calendar in **interactive** runs the adapter obtains the person's user assertion for this plan step from K02 (`/v1/user-assertions`) and performs On-Behalf-Of; in **scheduled** runs (standing orders) it uses its application permission narrowed by Exchange RBAC for Applications or `Sites.Selected`, and only on the signer's own resources. Otherwise the tool's own credentials (K18 secrets).
 - **Receipt** ([`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml)): token ID, target, content hash (canonical parameters plus content bodies), time, gateway instance; signed with `k11.receipt` twice (ES256 **and** ML-DSA-65, K18 LLD 4.11) as a JWS JSON serialization (`SignatureSet`); verifiers require both signatures. Sent with the call to the guardian and target (header `Mycelvion-Receipt`).
-- **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. It is never retried automatically; the observer resolves it (found in target → `done`; not found after the reconciliation window → `not_executed`). Only then may the agent use the step's one retry, citing the `t.step` failure entry; a second failure closes the plan and the agent reports to the person (K02 LLD part 2, 5). Event to K21.
+- **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. K11 never retries it itself and never turns it into `not_executed` by waiting alone. It is resolved by the tool's outcome guarantee (2.4, ADR-0034):
+  - `idempotent`: K11 writes `t.step` `unresolved` with `idempotent: true`; the agent may use the step's one retry at once, citing that entry, and K11 sends it with the same idempotency key.
+  - `verifiable`: the observer resolves to `done` or `not_executed` (5). Until then K02 and K19 refuse a retry.
+  - `unverifiable`: the run's principal or the tool's owner resolves it (`POST /v1/executions/{execution}/resolution`, never an agent) as `done`, `not_executed` or `unknown`, after checking the target.
+
+  Each resolution writes `h.execution` (version 3, `resolved_by`) and a second `t.step` for the same attempt: `done`, `failed` with reason `not_executed`, or `unknown`. After `failed` the agent may use the step's one retry; `unknown` closes the step and the plan without a retry, the agent reports to the person, and K21 opens an incident. A second failure closes the plan (K02 LLD part 2, 5). Every unresolved execution is an event to K21.
 - **Guardian block:** a guardian answers a block with `403` and a problem body that carries the reason code and the token `jti` (K20 LLD 2). The execution becomes `blocked` with `block_reason`; the token stays consumed and is never retried; the K16 reservation is released. K11 trusts the block only when K20's `k20.blocked` event or `h.guardian` entry for that `jti` arrives within the reconciliation window; otherwise the execution is treated as `unresolved`. The agent may declare again; the rulebook sees the earlier block as a history fact.
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
 
@@ -153,7 +171,7 @@ Per tool, the observer reads the target's log (Graph message trace or sent items
 | Finding | Meaning | Action |
 |---|---|---|
 | Target action without receipt | Something acted outside the crossing | K21 incident, high |
-| Receipt without target action after window | Not executed or lost | Resolve unresolved; K21 if repeated |
+| Receipt without target action | `verifiable`: `not_executed` once the log is complete past execution time plus `log_max_lag_s`; otherwise not yet decided | Resolve unresolved per 2.4; K21 if repeated |
 | Content hash mismatch | Content changed after the gateway | K21 incident, high |
 | Receipt of a `blocked` execution, no target action | Expected: the guardian stopped it | None; counted for K15 |
 | Target action for a `blocked` execution | Guardian bypassed, or a forged block answer | K21 incident, high |
@@ -185,7 +203,7 @@ The outcome signals feed K12 (L2) as `target_reconciliation`.
 
 ## 8. Tests
 
-The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 integration; every order step failing; declaration outside the signed plan; retry of an unresolved write before H5; third attempt; scheduled run on another person's mailbox; parameter change after decision; replay of a consumed token; crash between consume and acknowledgement; referral by the principal (refused); re-declaration with changed parameters; approval expiry and mismatch of each bound value; normalisation (defaults, unknown fields, key order, Unicode forms) gives one hash; adapter and translator agree on the shared corpus; guardian block after consumption, including a forged block answer; observer findings.
+The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 integration; every order step failing; declaration outside the signed plan; retry of an unresolved write before H5 for `verifiable` and `unverifiable` tools; immediate retry with the same idempotency key for `idempotent` tools, and the target performs once; log lagging behind the window never gives `not_executed`; resolution by an agent or by a person who is neither principal nor tool owner (refused); `unknown` closes the plan; third attempt; scheduled run on another person's mailbox; parameter change after decision; replay of a consumed token; crash between consume and acknowledgement; referral by the principal (refused); re-declaration with changed parameters; approval expiry and mismatch of each bound value; normalisation (defaults, unknown fields, key order, Unicode forms) gives one hash; adapter and translator agree on the shared corpus; guardian block after consumption, including a forged block answer; observer findings.
 
 ---
 
