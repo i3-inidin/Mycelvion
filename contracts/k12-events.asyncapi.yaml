@@ -8,7 +8,7 @@ info:
   tags:
   - name: k12
     description: "K12 Learning loop"
-  version: "0.1.0"
+  version: "0.2.0"
   description: "K12 events (K12 LLD, section 3), as CloudEvents 1.0. Only shared entries; personal entries\
     \ never produce events.\n"
   license:
@@ -109,6 +109,12 @@ components:
                   - expired
                 tool:
                   type: string
+                effect_class:
+                  type: string
+                  enum:
+                  - answer
+                  - internal_write
+                  - external_effect
                 evidence:
                   $ref: "common.yaml#/$defs/EvidenceRef"
     EntryWithdrawn:

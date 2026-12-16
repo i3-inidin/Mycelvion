@@ -41,3 +41,4 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 20
 | [ADR-0035](ADR-0035.md) | Rights freshness by data class, and pending revocations | External architecture review of 16 Dec 2026; continued by Yves on 16 Dec 2026 |
 | [ADR-0036](ADR-0036.md) | NATS JetStream as the event transport | Decision by Yves on 16 Dec 2026 |
 | [ADR-0037](ADR-0037.md) | Source trust follows who can write, not where content is stored | External architecture review of 16 Dec 2026; continued by Yves on 16 Dec 2026 |
+| [ADR-0039](ADR-0039.md) | Promotion thresholds by effect class | External architecture review of 16 Dec 2026; continued by Yves on 16 Dec 2026 |
