@@ -1,6 +1,13 @@
 asyncapi: "3.1.0"
 info:
   title: K07 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  tags:
+  - name: k07
+    description: "K07 Workflows apps"
   version: "0.1.0"
   description: "K07 events (K07 LLD), as CloudEvents 1.0. App events received through hooks are republished\
     \ as k07.app.event for K06 triggers.\n"
@@ -14,6 +21,14 @@ info:
   - k15
   - k21
 defaultContentType: application/cloudevents+json
+servers:
+  nats:
+    host: "nats.{namespace}.svc:4222"
+    protocol: nats
+    description: "NATS JetStream of the installation (ADR-0036); mTLS with K22 certificates, TLS 1.3 with X25519MLKEM768; publishers only under their own subject prefix."
+    variables:
+      namespace:
+        default: mycelvion
 channels:
   runs:
     address: mycelvion.k07.runs
@@ -37,14 +52,17 @@ channels:
 operations:
   publishRuns:
     action: send
+    description: "K07 publishes these events on mycelvion.k07.runs: started and ended."
     channel:
       $ref: "#/channels/runs"
   publishTasks:
     action: send
+    description: "K07 publishes these events on mycelvion.k07.tasks: created and completed."
     channel:
       $ref: "#/channels/tasks"
   publishApps:
     action: send
+    description: "K07 publishes these events on mycelvion.k07.apps: event."
     channel:
       $ref: "#/channels/apps"
 components:

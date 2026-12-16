@@ -1,6 +1,13 @@
 asyncapi: "3.1.0"
 info:
   title: K19 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  tags:
+  - name: k19
+    description: "K19 Token service"
   version: "0.1.0"
   description: "K19 events (K19 LLD), as CloudEvents 1.0. Guardians use revocations to refuse tokens that\
     \ are still within their lifetime.\n"
@@ -13,6 +20,14 @@ info:
   - k20
   - k21
 defaultContentType: application/cloudevents+json
+servers:
+  nats:
+    host: "nats.{namespace}.svc:4222"
+    protocol: nats
+    description: "NATS JetStream of the installation (ADR-0036); mTLS with K22 certificates, TLS 1.3 with X25519MLKEM768; publishers only under their own subject prefix."
+    variables:
+      namespace:
+        default: mycelvion
 channels:
   tokens:
     address: mycelvion.k19.tokens
@@ -26,6 +41,7 @@ channels:
 operations:
   publishTokens:
     action: send
+    description: "K19 publishes these events on mycelvion.k19.tokens: revoked, bulk revoked and epoch."
     channel:
       $ref: "#/channels/tokens"
 components:

@@ -1,6 +1,10 @@
 openapi: 3.1.0
 info:
   title: "K18 feature switches"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.1.0
   description: >
     Operator feature switches (K18 LLD part 2, ADR-0028). Switchable features are listed in
@@ -34,6 +38,7 @@ paths:
       tags: [Administration]
       operationId: listFeatures
       summary: Catalogue with the state per area, and the hard limits
+      description: "Catalogue with the state per area, and the hard limits."
       responses:
         "200":
           description: Features and hard limits
@@ -56,6 +61,7 @@ paths:
       tags: [Administration]
       operationId: getFeature
       summary: One feature with its state per area and its history
+      description: "One feature with its state per area and its history."
       parameters:
         - $ref: "#/components/parameters/Feature"
       responses:
@@ -78,6 +84,7 @@ paths:
       tags: [Administration]
       operationId: deactivateFeature
       summary: Switch a feature off in the given areas, at once
+      description: "Switch a feature off in the given areas, at once."
       parameters:
         - $ref: "#/components/parameters/Feature"
       requestBody:
@@ -133,6 +140,7 @@ paths:
       tags: [Administration]
       operationId: confirmActivation
       summary: Step 2 of activation; the deliberate confirmation by the preparer
+      description: "Step 2 of activation; the deliberate confirmation by the preparer."
       parameters:
         - $ref: "#/components/parameters/Feature"
         - $ref: "#/components/parameters/Challenge"
@@ -157,6 +165,7 @@ paths:
       tags: [Administration]
       operationId: confirmActivationSecondPerson
       summary: Step 3, only if the installation requires a second person; never the preparer
+      description: "Step 3, only if the installation requires a second person; never the preparer."
       parameters:
         - $ref: "#/components/parameters/Feature"
         - $ref: "#/components/parameters/Challenge"
@@ -185,6 +194,7 @@ paths:
       tags: [Enforcement]
       operationId: getFeatureState
       summary: Effective state of the features a component enforces (mTLS only)
+      description: "Effective state of the features a component enforces (mTLS only)."
       security:
         - mtls: []
       parameters:

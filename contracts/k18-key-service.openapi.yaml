@@ -1,6 +1,10 @@
 openapi: 3.1.0
 info:
   title: "K18 key service"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.4.0
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.
@@ -31,6 +35,7 @@ paths:
       tags: [Use]
       operationId: sign
       summary: Signature over a hash
+      description: "Signature over a hash."
       security:
         - mtls: []
         - mtls: []
@@ -60,6 +65,7 @@ paths:
       tags: [Use]
       operationId: wrap
       summary: Generate a new data key or wrap an existing one
+      description: "Generate a new data key or wrap an existing one."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -84,6 +90,7 @@ paths:
       tags: [Use]
       operationId: unwrap
       summary: Unwrap a data key (for user-bound rings only with a matching sub)
+      description: "Unwrap a data key (for user-bound rings only with a matching sub)."
       security:
         - mtls: []
         - mtls: []
@@ -112,6 +119,7 @@ paths:
       tags: [Administration]
       operationId: createKey
       summary: Create a key or ring for a purpose from the catalogue
+      description: "Create a key or ring for a purpose from the catalogue."
       security:
         - mtls: []
         - mtls: []
@@ -140,6 +148,7 @@ paths:
       tags: [Administration]
       operationId: getKey
       summary: Metadata of a key (never material)
+      description: "Metadata of a key (never material)."
       parameters:
         - $ref: "#/components/parameters/Ref"
       responses:
@@ -155,6 +164,7 @@ paths:
       tags: [Administration]
       operationId: rotateKey
       summary: Create a new version; the old one moves to verify_only after the lead time
+      description: "Create a new version; the old one moves to verify_only after the lead time."
       parameters:
         - $ref: "#/components/parameters/Ref"
         - $ref: "#/components/parameters/Purpose"
@@ -173,6 +183,7 @@ paths:
       tags: [Administration]
       operationId: destroy
       summary: Destroy a key or ring with proof (O-04)
+      description: "Destroy a key or ring with proof (O-04)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -199,6 +210,7 @@ paths:
     get:
       tags: [Administration]
       operationId: getDestructionCertificate
+      description: "Get destruction certificate. Returns: destruction certificate."
       parameters:
         - name: id
           in: path
@@ -217,6 +229,7 @@ paths:
     get:
       tags: [Administration]
       operationId: health
+      description: "Health. Returns: health of the facade and of each adapter."
       responses:
         "200":
           description: Health of the facade and of each adapter
@@ -229,6 +242,7 @@ paths:
       tags: [Verification keys]
       operationId: jwksForPurpose
       summary: Verification keys of a purpose (contract k18.verification-keys.v1)
+      description: "Verification keys of a purpose (contract k18.verification-keys.v1)."
       security: []
       parameters:
         - name: purpose
@@ -247,6 +261,7 @@ paths:
     get:
       tags: [Verification keys]
       operationId: jwksAll
+      description: "Jwks all. Returns: all published verification keys."
       security: []
       responses:
         "200":

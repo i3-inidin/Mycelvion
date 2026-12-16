@@ -1,6 +1,10 @@
 openapi: "3.1.0"
 info:
   title: K11 action gateway
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.5.0"
   description: "Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5)\
     \ and rulebook administration (K11 LLD). Agents call with their access token (audience k11, DPoP with\
@@ -36,6 +40,7 @@ paths:
       - Declarations
       operationId: declare
       summary: "Declare a typed action; runs K03, K16, rulebook and, on allow, K19"
+      description: "Declare a typed action; runs K03, K16, rulebook and, on allow, K19."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -62,6 +67,7 @@ paths:
       tags:
       - Declarations
       operationId: getDeclaration
+      description: "Get declaration. Returns: declaration with state."
       parameters:
       - $ref: "#/components/parameters/Declaration"
       - $ref: "#/components/parameters/Purpose"
@@ -80,6 +86,7 @@ paths:
       - Declarations
       operationId: withdrawDeclaration
       summary: Withdraw; revokes the token and releases K16 reservations
+      description: "Withdraw; revokes the token and releases K16 reservations."
       parameters:
       - $ref: "#/components/parameters/Declaration"
       - $ref: "#/components/parameters/Run"
@@ -92,6 +99,7 @@ paths:
       - Approvals
       operationId: listApprovals
       summary: Referrals waiting for the caller (people only)
+      description: "Referrals waiting for the caller (people only)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -110,6 +118,7 @@ paths:
       - Approvals
       operationId: decideReferral
       summary: Confirm or reject; never by the principal or an agent
+      description: "Confirm or reject; never by the principal or an agent."
       parameters:
       - name: referral
         in: path
@@ -154,6 +163,7 @@ paths:
       - Executions
       operationId: execute
       summary: Execute with the action token (H4); consumes the token before execution
+      description: "Execute with the action token (H4); consumes the token before execution."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -193,6 +203,7 @@ paths:
       tags:
       - Executions
       operationId: getExecution
+      description: "Get execution. Returns: execution state (unresolved ones are resolved per the tool's outcome guarantee, K11 LLD 2.4)."
       parameters:
       - name: execution
         in: path
@@ -214,6 +225,7 @@ paths:
       - Executions
       operationId: resolveExecution
       summary: "A person resolves an unresolved execution of an unverifiable tool; only the run's principal or the tool's owner, never an agent (ADR-0034)"
+      description: "A person resolves an unresolved execution of an unverifiable tool; only the run's principal or the tool's owner, never an agent (ADR-0034)."
       parameters:
       - name: execution
         in: path
@@ -245,6 +257,7 @@ paths:
       tags:
       - Rulebook
       operationId: listRuleDocuments
+      description: "List rule documents. Returns: rule documents with state."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -262,6 +275,7 @@ paths:
       - Rulebook
       operationId: proposeRuleDocument
       summary: Propose a rule document with tests; lifecycle like K03 policy sets
+      description: "Propose a rule document with tests; lifecycle like K03 policy sets."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -284,6 +298,7 @@ paths:
       tags:
       - Rulebook
       operationId: approveRuleDocument
+      description: "Approve rule document. Returns: done; active only after its K13 entry."
       parameters:
       - name: rule
         in: path

@@ -1,6 +1,13 @@
 asyncapi: "3.1.0"
 info:
   title: K16 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  tags:
+  - name: k16
+    description: "K16 Costs"
   version: "0.1.0"
   description: "K16 events (K16 LLD, section 3), as CloudEvents 1.0. Budget events name the budget's scope\
     \ and subject; user budgets are addressed by pseudonym and delivered only to K01 for that user.\n"
@@ -14,6 +21,14 @@ info:
   - k15
   - k21
 defaultContentType: application/cloudevents+json
+servers:
+  nats:
+    host: "nats.{namespace}.svc:4222"
+    protocol: nats
+    description: "NATS JetStream of the installation (ADR-0036); mTLS with K22 certificates, TLS 1.3 with X25519MLKEM768; publishers only under their own subject prefix."
+    variables:
+      namespace:
+        default: mycelvion
 channels:
   budgets:
     address: mycelvion.k16.budgets
@@ -27,6 +42,7 @@ channels:
 operations:
   publishBudgets:
     action: send
+    description: "K16 publishes these events on mycelvion.k16.budgets: threshold, exhausted and reset."
     channel:
       $ref: "#/channels/budgets"
 components:

@@ -1,6 +1,10 @@
 openapi: "3.1.0"
 info:
   title: "K12 learning loop: experience"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.1.0"
   description: "Run records, recall, personal memory, feedback and review of experience entries (K12 LLD).\
     \ The personal store is readable only with a token of the person or of an agent acting for them (I-13).\
@@ -35,6 +39,7 @@ paths:
       tags:
       - Record
       operationId: recordRun
+      description: "Record run. Returns: recorded."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -64,6 +69,7 @@ paths:
       tags:
       - Record
       operationId: addFeedback
+      description: "Add feedback. Returns: recorded."
       parameters:
       - name: run
         in: path
@@ -107,6 +113,7 @@ paths:
       tags:
       - Recall
       operationId: recall
+      description: "Recall. Returns: applicable entries, conflicts resolved."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -143,6 +150,7 @@ paths:
       tags:
       - Personal memory
       operationId: listMyMemory
+      description: "List my memory. Returns: all own entries."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -162,6 +170,7 @@ paths:
       - Personal memory
       operationId: addInstruction
       summary: Explicit instruction of the person; applies immediately
+      description: "Explicit instruction of the person; applies immediately."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -202,6 +211,7 @@ paths:
       tags:
       - Personal memory
       operationId: changeMyEntry
+      description: "Change my entry. Returns: changed."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -229,6 +239,7 @@ paths:
       tags:
       - Personal memory
       operationId: deleteMyEntry
+      description: "Delete my entry. Returns: deleted."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -241,6 +252,7 @@ paths:
       - Review
       operationId: listSharedEntries
       summary: Shared entries for owners and reviewers (stage 2)
+      description: "Shared entries for owners and reviewers (stage 2)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -269,6 +281,7 @@ paths:
       - Review
       operationId: reviewEntry
       summary: Owner review (L4); required for shared entries that control writes or external effects
+      description: "Owner review (L4); required for shared entries that control writes or external effects."
       parameters:
       - $ref: "#/components/parameters/Entry"
       - $ref: "#/components/parameters/Purpose"
@@ -341,12 +354,6 @@ components:
             $ref: "common.yaml#/$defs/Problem"
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-    Conflict:
-      description: Conflict with the current state or idempotency key
       content:
         application/problem+json:
           schema:

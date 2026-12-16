@@ -1,0 +1,48 @@
+# Checks contracts, policies and document references (guideline 5.5; external review of 16 Dec 2026).
+name: contracts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  structure:
+    name: references and indexes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install checker dependencies
+        run: python3 -m pip install --user pyyaml==6.0.3 jsonschema==4.26.0
+      - name: Parse contracts, validate JSON Schemas, resolve $ref and Markdown links, check indexes
+        run: python3 tools/check_contracts.py
+
+  lint:
+    name: OpenAPI and AsyncAPI lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Spectral with the repository ruleset
+        run: tools/lint-contracts.sh
+
+  proto:
+    name: Protobuf lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: buf lint
+        working-directory: contracts/proto
+        run: npx --yes @bufbuild/buf@1.76.0 lint
+
+  policies:
+    name: K03 policy tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Cedar CLI
+        run: cargo install --locked cedar-policy-cli --version 4.15.0
+      - name: Validate policies against the schema and run the cases
+        run: contracts/k03-policies/tests/run.sh

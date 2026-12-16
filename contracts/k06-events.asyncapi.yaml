@@ -1,6 +1,13 @@
 asyncapi: "3.1.0"
 info:
   title: K06 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  tags:
+  - name: k06
+    description: "K06 Agent runtime"
   version: "0.2.0"
   description: "K06 events (K06 LLD, sections 2, 4 and 5), as CloudEvents 1.0. No content, only references.\n"
   license:
@@ -13,6 +20,14 @@ info:
   - k15
   - k21
 defaultContentType: application/cloudevents+json
+servers:
+  nats:
+    host: "nats.{namespace}.svc:4222"
+    protocol: nats
+    description: "NATS JetStream of the installation (ADR-0036); mTLS with K22 certificates, TLS 1.3 with X25519MLKEM768; publishers only under their own subject prefix."
+    variables:
+      namespace:
+        default: mycelvion
 channels:
   sessions:
     address: mycelvion.k06.sessions
@@ -33,10 +48,12 @@ channels:
 operations:
   publishSessions:
     action: send
+    description: "K06 publishes these events on mycelvion.k06.sessions: started, blocked and ended."
     channel:
       $ref: "#/channels/sessions"
   publishTriggers:
     action: send
+    description: "K06 publishes these events on mycelvion.k06.triggers: fired and paused."
     channel:
       $ref: "#/channels/triggers"
 components:

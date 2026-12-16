@@ -1,0 +1,5 @@
+# Repository ruleset for OpenAPI and AsyncAPI contracts (guideline 5.5). Licence: AGPL-3.0-only
+# Errors fail CI (tools/lint-contracts.sh); warnings are reported and reduced over time.
+extends:
+  - "spectral:oas"
+  - "spectral:asyncapi"

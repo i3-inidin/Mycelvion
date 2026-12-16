@@ -1,6 +1,13 @@
 asyncapi: 3.1.0
 info:
   title: "K03 events"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  tags:
+  - name: k03
+    description: "K03 Access decision"
   version: 0.1.0
   description: >
     K03 events (K03 LLD, sections 5 and 6), as CloudEvents 1.0. Crossings and K01 use
@@ -11,6 +18,14 @@ info:
   x-mycelvion-contract: k03.events.v1
   x-mycelvion-consumers: [k01, k05, k09, k10, k11, k15, k17, k19]
 defaultContentType: application/cloudevents+json
+servers:
+  nats:
+    host: "nats.{namespace}.svc:4222"
+    protocol: nats
+    description: "NATS JetStream of the installation (ADR-0036); mTLS with K22 certificates, TLS 1.3 with X25519MLKEM768; publishers only under their own subject prefix."
+    variables:
+      namespace:
+        default: mycelvion
 channels:
   policies:
     address: mycelvion.k03.policies
@@ -23,9 +38,11 @@ channels:
 operations:
   publishPolicies:
     action: send
+    description: "K03 publishes these events on mycelvion.k03.policies: changed."
     channel: { $ref: "#/channels/policies" }
   publishCatalogues:
     action: send
+    description: "K03 publishes these events on mycelvion.k03.catalogues: changed."
     channel: { $ref: "#/channels/catalogues" }
 components:
   schemas:

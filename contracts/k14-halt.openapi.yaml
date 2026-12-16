@@ -1,6 +1,10 @@
 openapi: "3.1.0"
 info:
   title: K14 kill switch
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.1.1"
   description: "Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings\
     \ use the state stream or poll; without a fresh state for 30 seconds they halt (fail-closed). Halting\
@@ -37,6 +41,7 @@ paths:
       - State
       operationId: getState
       summary: All active halts with a state version
+      description: "All active halts with a state version."
       parameters:
       - name: If-None-Match
         in: header
@@ -62,6 +67,7 @@ paths:
       - State
       operationId: streamState
       summary: Server-Sent Events with the full state on every change and a keep-alive every 5 seconds
+      description: "Server-Sent Events with the full state on every change and a keep-alive every 5 seconds."
       responses:
         "200":
           description: Stream of state and keepalive events
@@ -74,6 +80,7 @@ paths:
       tags:
       - Orders
       operationId: listHalts
+      description: "List halts. Returns: halts."
       parameters:
       - name: state
         in: query
@@ -98,6 +105,7 @@ paths:
       tags:
       - Orders
       operationId: orderHalt
+      description: "Order halt. Returns: active (or pending a second person for installation scope)."
       parameters:
       - $ref: "#/components/parameters/Run"
       - $ref: "#/components/parameters/Idempotency"
@@ -124,6 +132,7 @@ paths:
       - Orders
       operationId: confirmHalt
       summary: Second person confirms an installation halt
+      description: "Second person confirms an installation halt."
       parameters:
       - $ref: "#/components/parameters/Halt"
       - $ref: "#/components/parameters/Run"
@@ -144,6 +153,7 @@ paths:
       - Orders
       operationId: releaseHalt
       summary: Start the observation phase; installation scope needs two people
+      description: "Start the observation phase; installation scope needs two people."
       parameters:
       - $ref: "#/components/parameters/Halt"
       - $ref: "#/components/parameters/Run"
@@ -184,12 +194,6 @@ components:
       bearerFormat: JWT
       description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
   parameters:
-    Purpose:
-      name: Mycelvion-Purpose
-      in: header
-      required: true
-      schema:
-        type: string
     Run:
       name: Mycelvion-Run
       in: header

@@ -1,6 +1,10 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: retrieval"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.7.1
   description: >
     Retrieval, passages and originals, statements and source administration of K09
@@ -30,6 +34,7 @@ paths:
       tags: [Retrieval]
       operationId: retrieve
       summary: Search index and live sources; returns checked evidence
+      description: "Search index and live sources; returns checked evidence."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -52,6 +57,7 @@ paths:
       tags: [Passages]
       operationId: getPassage
       summary: One passage again, under the same checks (for citations)
+      description: "One passage again, under the same checks (for citations)."
       parameters:
         - { name: passage, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
         - $ref: "#/components/parameters/Purpose"
@@ -69,6 +75,7 @@ paths:
       tags: [Passages]
       operationId: getOriginal
       summary: The original of a revision, if the purpose allows it
+      description: "The original of a revision, if the purpose allows it."
       parameters:
         - { name: object, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
         - { name: revision, in: path, required: true, schema: { type: integer, minimum: 1 } }
@@ -89,6 +96,7 @@ paths:
     get:
       tags: [Statements]
       operationId: listStatements
+      description: "List statements. Returns: statements visible to the caller."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -106,6 +114,7 @@ paths:
       tags: [Statements]
       operationId: createStatement
       summary: Create a statement; by people directly, by agents only as origin generated and status proposal
+      description: "Create a statement; by people directly, by agents only as origin generated and status proposal."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -129,6 +138,7 @@ paths:
       tags: [Statements]
       operationId: reviewStatement
       summary: Second review by a person (not the author); raises status to reviewed or authoritative
+      description: "Second review by a person (not the author); raises status to reviewed or authoritative."
       parameters:
         - { name: statement, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
         - $ref: "#/components/parameters/Purpose"
@@ -156,6 +166,7 @@ paths:
     get:
       tags: [Sources]
       operationId: listSources
+      description: "List sources. Returns: configured sources (administrators of the area)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -171,6 +182,7 @@ paths:
       tags: [Sources]
       operationId: configureSource
       summary: Configure a source with its rights mode and mappings
+      description: "Configure a source with its rights mode and mappings."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -194,6 +206,7 @@ paths:
       tags: [Sources]
       operationId: erase
       summary: Erase objects for K17 (purpose audit); propagates to all derivatives
+      description: "Erase objects for K17 (purpose audit); propagates to all derivatives."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -348,11 +361,12 @@ paths:
                   channel: { type: string, enum: [email, sms] }
                   address: { type: string, description: "E-mail address or E.164 number" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "410": { description: Handle unknown, expired or already redeemed }
+        "410": { description: "Handle unknown, expired or already redeemed" }
   /v1/health:
     get:
       tags: [Operations]
       operationId: health
+      description: "Health. Returns: state."
       security: []
       responses:
         "200":

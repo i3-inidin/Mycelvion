@@ -1,6 +1,6 @@
 # Architecture decision records (ADRs)
 
-ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 2026. ADR-0032 to ADR-0035 on 16 Dec 2026.
+ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 2026. ADR-0032 to ADR-0036 on 16 Dec 2026.
 
 | ADR | Title | Origin |
 |---|---|---|
@@ -39,3 +39,4 @@ ADR-0001 to ADR-0019 were made on 14 Dec 2026, ADR-0020 to ADR-0031 on 15 Dec 20
 | [ADR-0033](ADR-0033.md) | Guardians are transparent proxies and hold no credentials | Clarification by Yves on 16 Dec 2026 |
 | [ADR-0034](ADR-0034.md) | Outcome guarantees per tool, and unknown outcomes of actions | External architecture review of 16 Dec 2026; continued by Yves on 16 Dec 2026 |
 | [ADR-0035](ADR-0035.md) | Rights freshness by data class, and pending revocations | External architecture review of 16 Dec 2026; continued by Yves on 16 Dec 2026 |
+| [ADR-0036](ADR-0036.md) | NATS JetStream as the event transport | Decision by Yves on 16 Dec 2026 |

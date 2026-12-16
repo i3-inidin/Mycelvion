@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.8 (threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 16 Dec 2026, draft 0.9 (NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Contracts** | [`k18-key-service.openapi.yaml`](../../../contracts/k18-key-service.openapi.yaml), [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), [`common.yaml`](../../../contracts/common.yaml) |
@@ -266,6 +266,7 @@ charts/mycelvion/
 
 - An installation is created from `values.yaml` + a profile + a site + the customer's values.
 - Data stores run via operators (e.g. CloudNativePG for PostgreSQL). Which data store each component uses is set by the LLDs of K09, K12 and K13. K18 requires: containers, encryption with `<component>.data`, backup per 6.2.
+- **Event transport (ADR-0036):** NATS with JetStream as a sub-chart; one server in `small`, three nodes with stream replication 3 in `standard`. mTLS only with K22 certificates (TLS 1.3, `X25519MLKEM768`); each SPIFFE ID maps to a NATS user that may publish only under `mycelvion.<kNN>.>` and subscribe only to the subjects its contracts consume. The readiness check verifies the mapping and that an unknown certificate is refused.
 
 ### 5.2 Build pipeline (at INIDIN OÜ)
 
@@ -378,7 +379,7 @@ The installer command `mycelvion-installer readiness` checks the prerequisites o
 | L18-1 | Sigillarch as a container for k3s? | OpenBao for `small` for now; clarify a Sigillarch container package with the Sigillarch project |
 | L18-2 | Is Key Vault's deletion proof (7 to 90 days retention) equivalent for customers? | Shortest retention (7 days) as default; clarify with the first customer at site A |
 | L18-3 | ~~Can OpenBao and Key Vault sign with ML-DSA-65?~~ | Resolved: OpenBao from 2.7 yes; Key Vault no, covered by K18-D7 (4.11) |
-| L18-6 | Do all TLS stacks in use verify ML-DSA certificates (rustls, Go `crypto/tls`, OpenSSL 3.5 for Python and Node.js)? | Test in the first build; a stack that cannot gets a mesh sidecar that terminates mTLS, never a classical certificate |
+| L18-6 | Do all TLS stacks in use verify ML-DSA certificates (rustls, Go `crypto/tls` including the NATS server, OpenSSL 3.5 for Python and Node.js)? | Test in the first build; a stack that cannot gets a mesh sidecar that terminates mTLS, never a classical certificate |
 | L18-7 | ML-DSA verification of JWS in every language | Rust `aws-lc-rs`, Go `crypto/mldsa` (Go 1.27); Python and TypeScript via one shared Rust library with bindings, decided by ADR before the first Python or TypeScript verifier |
 | L18-4 | INIDIN OÜ registry: self-hosted or an EU provider's service? | Decide in the project before the first package ships |
 | L18-5 | Health checks: own code or Flagger? | Start with Flux and readiness checks; add Flagger if load-based progressive delivery is needed |

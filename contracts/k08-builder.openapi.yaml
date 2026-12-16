@@ -1,6 +1,10 @@
 openapi: "3.1.0"
 info:
   title: K08 agent builder
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.2.0"
   description: "Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD).\
     \ Publishing goes into the registry, never directly into operation.\n"
@@ -31,6 +35,7 @@ paths:
       tags:
       - Templates
       operationId: listTemplates
+      description: "List templates. Returns: templates."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -48,6 +53,7 @@ paths:
       tags:
       - Drafts
       operationId: createDraft
+      description: "Create draft. Returns: created."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -82,6 +88,7 @@ paths:
       tags:
       - Drafts
       operationId: getDraft
+      description: "Get draft. Returns: draft."
       parameters:
       - name: draft
         in: path
@@ -101,6 +108,7 @@ paths:
       tags:
       - Drafts
       operationId: updateDraft
+      description: "Update draft. Returns: updated; returns the new state hash."
       parameters:
       - name: draft
         in: path
@@ -135,6 +143,7 @@ paths:
       tags:
       - Suites
       operationId: putSuite
+      description: "Put suite. Returns: stored."
       parameters:
       - name: draft
         in: path
@@ -159,6 +168,7 @@ paths:
       tags:
       - Runs
       operationId: startTestRun
+      description: "Start test run. Returns: started."
       parameters:
       - name: draft
         in: path
@@ -182,6 +192,7 @@ paths:
       tags:
       - Runs
       operationId: getTestRun
+      description: "Get test run. Returns: test run with report."
       parameters:
       - name: testrun
         in: path
@@ -204,6 +215,7 @@ paths:
       operationId: publishDraft
       summary: Registers the draft as a K04 version with its passed test report; admission happens in
         K04
+      description: "Registers the draft as a K04 version with its passed test report; admission happens in K04."
       parameters:
       - name: draft
         in: path
@@ -250,6 +262,7 @@ paths:
       tags:
       - Revalidation
       operationId: listRevalidations
+      description: "List revalidations. Returns: revalidations."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -268,6 +281,7 @@ paths:
       - Revalidation
       operationId: confirmIncidentCases
       summary: Responsible person confirms or edits the cases derived from the incident
+      description: "Responsible person confirms or edits the cases derived from the incident."
       parameters:
       - name: revalidation
         in: path
@@ -331,13 +345,6 @@ components:
             $ref: "common.yaml#/$defs/Problem"
     Conflict:
       description: Conflict with the current state or idempotency key
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-    Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
       content:
         application/problem+json:
           schema:

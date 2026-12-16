@@ -22,7 +22,7 @@ This file is the single source of instructions for every coding agent working in
 ## How to work
 
 - Keep each change to one concern. Prefer several small pull requests over one large one.
-- Run the checks of the component you changed and `tools/check-file-size.sh` before you report a change as done. Report honestly what passed and what did not.
+- Run the checks of the component you changed and `tools/check-file-size.sh` before you report a change as done; for contracts and documents also `tools/check_contracts.py`, `tools/lint-contracts.sh` and, for K03 policies, `contracts/k03-policies/tests/run.sh`. Report honestly what passed and what did not.
 - Commit messages follow [chapter 9](docs/guidelines/09-workflow-and-review.md). Commits written by an agent carry a `Co-Authored-By` trailer that names the agent.
 - When the guideline and an existing file disagree, the guideline wins for new code; leave unrelated existing code alone and mention the gap in the pull request.
 - When the guideline is silent or unclear, choose the option closest to existing code, and propose a guideline change in the pull request instead of inventing a new convention.

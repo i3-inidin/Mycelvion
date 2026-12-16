@@ -1,6 +1,10 @@
 openapi: "3.1.0"
 info:
   title: K19 token service
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.2.1"
   description: "Issue, consume and revoke action tokens (K19 LLD). Issue and consume only for K11 (mTLS\
     \ identity). Principal, agent and runtime key come from the forwarded access token (audience k19),\
@@ -30,6 +34,7 @@ paths:
       tags:
       - Tokens
       operationId: issue
+      description: "Issue. Returns: issued and sealed in K13."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -115,6 +120,7 @@ paths:
       tags:
       - Tokens
       operationId: getTokenState
+      description: "Get token state. Returns: state."
       parameters:
       - $ref: "#/components/parameters/Jti"
       responses:
@@ -132,6 +138,7 @@ paths:
       - Tokens
       operationId: consume
       summary: Atomic consumption before execution; mismatches change nothing
+      description: "Atomic consumption before execution; mismatches change nothing."
       parameters:
       - $ref: "#/components/parameters/Jti"
       - $ref: "#/components/parameters/Run"
@@ -166,6 +173,7 @@ paths:
       tags:
       - Tokens
       operationId: revoke
+      description: "Revoke. Returns: invalid."
       parameters:
       - $ref: "#/components/parameters/Jti"
       - $ref: "#/components/parameters/Run"
@@ -199,6 +207,7 @@ paths:
       - Tokens
       operationId: revokeBulk
       summary: "Revoke all open tokens matching a scope (K14, K02)"
+      description: "Revoke all open tokens matching a scope (K14, K02)."
       parameters:
       - $ref: "#/components/parameters/Run"
       requestBody:

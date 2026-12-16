@@ -1,6 +1,10 @@
 openapi: 3.1.0
 info:
   title: "K22 certificate authority"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.1.1
   description: >
     The part of the Catenarch management API that Mycelvion components use (ADR-0020, ADR-0021):
@@ -89,6 +93,7 @@ paths:
       tags: [Enrolment]
       operationId: revokeCertificate
       summary: Revoke a component certificate (K14 kill switch, decommissioning, suspected compromise)
+      description: "Revoke a component certificate (K14 kill switch, decommissioning, suspected compromise)."
       requestBody:
         required: false
         content:
@@ -111,6 +116,7 @@ paths:
       tags: [Trust]
       operationId: getBundle
       summary: Newest trust bundle; components use the post-quantum hierarchy and verify the manifest with the bundle key installed out of band
+      description: "Newest trust bundle; components use the post-quantum hierarchy and verify the manifest with the bundle key installed out of band."
       responses:
         "200":
           description: Bundle
@@ -127,6 +133,7 @@ paths:
       tags: [Trust]
       operationId: getRevocationList
       summary: Newest signed revocation list of one partition; refresh interval and behaviour without a fresh list in the K22 LLD
+      description: "Newest signed revocation list of one partition; refresh interval and behaviour without a fresh list in the K22 LLD."
       responses:
         "200":
           description: Revocation list

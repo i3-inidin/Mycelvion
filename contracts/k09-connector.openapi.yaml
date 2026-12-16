@@ -1,6 +1,10 @@
 openapi: 3.1.0
 info:
   title: "K09 connector worker"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.2.0
   description: >
     API that every connector worker implements (K09 LLD, sections 3 and 4.1). The
@@ -21,11 +25,17 @@ servers:
         default: mycelvion
 security:
   - accessToken: []
+tags:
+- name: Live
+- name: Sync
+- name: Health
 paths:
   /v1/live/search:
     post:
+      tags: [Live]
       operationId: liveSearch
       summary: Search the source in the user's context; the source checks rights itself
+      description: "Search the source in the user's context; the source checks rights itself."
       parameters:
         - $ref: "#/components/parameters/Run"
       requestBody:
@@ -70,8 +80,10 @@ paths:
           description: Source unavailable or throttled
   /v1/live/fetch:
     post:
+      tags: [Live]
       operationId: liveFetch
       summary: Fetch one item in the user's context (for citation of live hits)
+      description: "Fetch one item in the user's context (for citation of live hits)."
       parameters:
         - $ref: "#/components/parameters/Run"
       requestBody:
@@ -93,8 +105,10 @@ paths:
         "404": { description: Not found or not visible to the user (indistinguishable) }
   /v1/live/check:
     post:
+      tags: [Live]
       operationId: liveCheck
       summary: "Check in the user's context whether the user may read these items now (ADR-0035); for confidential and restricted hits from the index"
+      description: "Check in the user's context whether the user may read these items now (ADR-0035); for confidential and restricted hits from the index."
       parameters:
         - $ref: "#/components/parameters/Run"
       requestBody:
@@ -123,8 +137,10 @@ paths:
           description: Source unavailable or throttled; all items count as denied
   /v1/sync:
     post:
+      tags: [Sync]
       operationId: startSync
       summary: Start a delta or full sync
+      description: "Start a delta or full sync."
       requestBody:
         required: true
         content:
@@ -139,8 +155,10 @@ paths:
         "409": { description: A sync is already running }
   /v1/notifications:
     post:
+      tags: [Sync]
       operationId: receiveNotification
       summary: Change notifications from the source (e.g. Microsoft Graph webhooks), validated per source
+      description: "Change notifications from the source (e.g. Microsoft Graph webhooks), validated per source."
       security: []
       requestBody:
         required: true
@@ -151,7 +169,9 @@ paths:
         "202": { description: Accepted }
   /v1/health:
     get:
+      tags: [Health]
       operationId: health
+      description: "Health. Returns: state."
       security: []
       responses:
         "200":

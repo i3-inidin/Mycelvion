@@ -1,6 +1,10 @@
 openapi: 3.1.0
 info:
   title: "K09 knowledge layer: availability, directory and rooms"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: 0.1.0
   description: >
     Structured live reads for scheduling (K09 LLD 3.5, ADR-0022): free/busy slots of people and
@@ -30,6 +34,7 @@ paths:
       tags: [Availability]
       operationId: getAvailability
       summary: Free/busy slots of people and rooms in a time window (Graph getSchedule)
+      description: "Free/busy slots of people and rooms in a time window (Graph getSchedule)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -52,6 +57,7 @@ paths:
       tags: [Availability]
       operationId: lookupDirectory
       summary: Address book lookup by name or address (Graph users and people)
+      description: "Address book lookup by name or address (Graph users and people)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -72,6 +78,7 @@ paths:
       tags: [Availability]
       operationId: listPlaces
       summary: Rooms and workspaces of the area (Graph places)
+      description: "Rooms and workspaces of the area (Graph places)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
