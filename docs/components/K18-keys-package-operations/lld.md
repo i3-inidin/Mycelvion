@@ -81,7 +81,7 @@ Every key has a fixed purpose. A purpose belongs to exactly one component.
 | `k01.edge-tls` | K01 (TLS endpoints reached by browsers and external clients; registered exception) | sign | ES256 certificate from a public or the customer's CA; ML-DSA-65 as soon as clients accept it. Key exchange stays `X25519MLKEM768` first | per CA | Until the certificate has expired |
 | `<component>.data` | per data store | wrap, unwrap | AES-256-GCM (KEK), data key per object group | 365 days, old material only for unwrapping | Until all data is rewrapped |
 | `k12.user` | ring per user | wrap, unwrap, **user-bound** | AES-256-GCM | 365 days | Until destruction |
-| `k13.person` | ring per person and year in the evidence chain (K13 LLD) | wrap, unwrap | AES-256-GCM | never (destruction only) | Until destruction |
+| `k13.person` | ring per person, year and retention class in the evidence chain (K13 LLD 2.3) | wrap, unwrap | AES-256-GCM | never (destruction only) | Until destruction |
 | `k18.pq-wrap` | K18.S (ML-DSA keys of stores without ML-DSA, 4.11) | wrap, unwrap | AES-256-GCM | 365 days | Until all wrapped keys are destroyed |
 | `k18.secret` | K18.S (secret values where no secret store is configured, part 3) | wrap, unwrap | AES-256-GCM | 365 days | Until the last secret version wrapped with it is destroyed |
 | `k18.backup` | K18.O | wrap, unwrap | AES-256-GCM | 365 days | Until the last backup encrypted with it has expired |
@@ -211,7 +211,7 @@ sequenceDiagram
   F-->>A: Destruction certificate
 ```
 
-- **Legal hold:** before destroying a personal ring (`k12.user/<p>`, `k13.person/<p>/<year>`) for `data_subject_erasure` or `retention_end`, the facade asks K17 for active holds on the person (`GET /v1/legal-holds?pseudonym=`). An active hold refuses the destruction (`409`, reason `legal_hold`); if K17 cannot be reached, the facade refuses too. Destructions for `compromise` or `replacement` are never held.
+- **Legal hold:** before destroying a personal ring (`k12.user/<p>`, `k13.person/<p>/<year>/<class>`) for `data_subject_erasure` or `retention_end`, the facade asks K17 for active holds on the person (`GET /v1/legal-holds?pseudonym=`). An active hold refuses the destruction (`409`, reason `legal_hold`); if K17 cannot be reached, the facade refuses too. Destructions for `compromise` or `replacement` are never held.
 - **Grade N1:** the store delivers its own signed certificate (Sigillarch). It is included unchanged.
 - **Grade N2:** the store only confirms (OpenBao, PKCS#11). The facade attests the destruction with its own signature.
 - **Key Vault:** the key is deleted and, if purge protection allows it, purged immediately. Otherwise `backup_free_from` names the end of the retention period. Until then the key is locked in the facade. Whether this is equivalent for the customer is clarified with the first customer at site A (L18-2).

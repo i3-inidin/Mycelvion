@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.8 (writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 16 Dec 2026, draft 0.9 (personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -54,7 +54,7 @@ flowchart LR
   "actor": "a-assistant",
   "fields": { "evidence": "k09:doc/4711@3", "decision": "allowed", "rule": "k03:r-12@5" },
   "personal_parts": [
-    { "ring": "k13.person/p-7f3a…/2026", "key": "k13.person/p-7f3a…-2026@1", "ciphertext": "…", "wrapped_key": "…" }
+    { "ring": "k13.person/p-7f3a…/2026/standard", "key": "k13.person/p-7f3a…-2026-standard@1", "ciphertext": "…", "wrapped_key": "…" }
   ],
   "previous": "sha256:…"
 }
@@ -109,11 +109,11 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 
 ### 2.3 Personal parts and erasure
 
-- For every person concerned and every calendar year there is a ring `k13.person/<pseudonym>/<year>` in K18. K13 creates it on first need.
+- For every person concerned, every calendar year and every retention class there is a ring `k13.person/<pseudonym>/<year>/<class>` in K18. K13 creates it on first need. A person has at most one ring per year for each class in use, so at most three per year.
 - K13 generates one data key per entry and person, encrypts the personal part with AES-256-GCM (additional data: type, sequence number of the predecessor, field name) and stores the wrapped data key next to the ciphertext.
 - **Data subject access** (GDPR Art. 15): only via K17. K13 searches the index by pseudonym, unwraps and hands the parts to K17.
 - **Erasure** (Art. 17): K17 has the person's rings destroyed via K18. The index removes the pseudonym. The entries remain, the personal parts are unreadable, and all proofs stay valid.
-- **Retention:** one period per event type (default: 3 years from the end of the year, configurable per installation). When it ends, K13 has K18 destroy the year rings of all persons for that year, except rings of persons under an active K17 legal hold (K17 LLD 3.1), which are retried when the hold is released. Non-personal fields stay permanently.
+- **Retention:** each event type belongs to a retention class in the catalogue (`retention_classes`: `short` 1 year, `standard` 3 years, `long` 10 years, each from the end of the calendar year; default `standard`). An installation assigns types to classes and sets the periods. A personal part is encrypted under the ring of its type's class, so one destruction ends exactly the parts whose period is over. When a class's period for a year ends, K13 has K18 destroy that year's rings of that class for all persons, except rings of persons under an active K17 legal hold (K17 LLD 3.1), which are retried when the hold is released. Non-personal fields stay permanently.
 - Because personal parts are also only encrypted in backups, erasure applies to backups from the `backup_free_from` time of the destruction certificate (K18 LLD, 4.8).
 
 ---
@@ -295,6 +295,6 @@ What happened in the lost range cannot be shown from the evidence chain. Effects
 | No. | Question | Proposal |
 |---|---|---|
 | L13-1 | Which S3-compatible object storage in the `standard` profile? | Choose together with the K09 LLD (originals need it too) |
-| L13-2 | Retention periods per event type | Default 3 years; configurable per customer and legal situation; check with the first customer |
+| L13-2 | Retention class per event type | Every type `standard` (3 years) by default; the installation assigns types to `short` or `long` and sets the periods per legal situation; check with the first customer |
 | L13-3 | Time-stamping service: contract and costs | Provider rule decided (EU trusted list, SK ID Solutions as fallback); fix contract and quota before the pilot |
 | L13-4 | Witness at the customer as a product feature | Build only on demand |

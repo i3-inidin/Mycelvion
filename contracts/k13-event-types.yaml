@@ -5,9 +5,15 @@
 # Types: id, timestamp, hash, ref (component reference with version), code (fixed value),
 #        number, boolean, short_text (max. 64 characters, no free text), ref_list
 # personal: true = may only appear under "persons" and is encrypted.
+# retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
+#   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.32.0
+version: 0.33.0
 licence: AGPL-3.0-only
+retention_classes:
+  short: { period: P1Y, note: "From the end of the calendar year" }
+  standard: { period: P3Y, note: "From the end of the calendar year; default for every type" }
+  long: { period: P10Y, note: "From the end of the calendar year" }
 types:
   f.question:
     version: 1
