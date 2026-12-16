@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.1 |
+| **Version** | 16 Dec 2026, draft 0.2 (crossings without K20, ADR-0033) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-task-plans.md](lld-task-plans.md) |
 | **Decisions** | [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester) |
 | **Contracts** | `ServiceAccount*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml), `/v1/service-accounts` in [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), claim `ins` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), entity `ServiceAccount` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); evidence `k02.service-account` |
@@ -15,7 +15,7 @@ An organisational agent (the HR desk, the IT helpdesk agent, the facility agent,
 
 A **service account** is a non-person principal of one area that holds the function's rights as K03 area policies. It belongs to an **owner** (the accountable department or team lead) with a **deputy**. A **user list** (IDM groups and persons, like a restricted distribution list) says who may use and instruct its agent.
 
-The account holds rights, never credentials. System credentials (Graph application permissions, the HR system's API key) stay in the crossings K09, K11 and K20 (I-22). The agent gets single-use step tokens under the account, with the instructing person in the token (`ins`).
+The account holds rights, never credentials. System credentials (Graph application permissions, the HR system's API key) stay in the crossings K09, K10 and K11 (I-22, ADR-0033). The agent gets single-use step tokens under the account, with the instructing person in the token (`ins`).
 
 ## 2. Data
 

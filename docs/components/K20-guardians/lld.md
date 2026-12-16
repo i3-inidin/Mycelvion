@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.8 (each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 16 Dec 2026, draft 0.9 (guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -35,7 +35,7 @@ For every request that reaches a guardian:
 6. **Limits:** separate for internal and external recipients. **External domains:** at most 2 sends per agent and recipient domain in 24 h (Actarius default). **Internal domains** (the installation's accepted domains): at most 2 sends per agent and **recipient address** in 24 h, so invitations to many colleagues are not blocked; mass messages go through K07 campaigns, never `mail.send`. All values configurable. Outbound requests to external agents (ADR-0027) pass the guardian of the A2A route like any send: allow-listed agent, content detectors, limits per external domain.
 7. **Forward** the request as rebuilt in 2.1, or **block**: `403` with a problem body that carries the reason code and the token `jti`, so K11 can record the execution as `blocked` (K11 LLD 4).
 
-Each block writes `h.guardian` to K13 and publishes `k20.blocked`. Where the guardian holds the target credential (L20-1), it also writes `t.step` for the step, because it is then the crossing that uses the permission (I-22). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
+Each block writes `h.guardian` to K13 and publishes `k20.blocked`. A guardian holds no credential and is not a crossing, so it never writes `t.step`; K11 does (ADR-0033). Allowed requests are not evidenced again by the guardian (K11 already did); the guardian keeps a local count for reconciliation.
 
 ---
 
@@ -58,7 +58,7 @@ One-time codes for the E1 level are sent by `k01-front`, not by an agent, so the
 - the body equals the front area's code or link template for one of its languages, with only the code (6 to 8 digits) or the link token and the expiry filled in; templates and the SMS route live in the guardian's own configuration (5), never in K01;
 - at most 5 code messages per recipient address in 24 hours, besides the limits of K01.
 
-Halt (step 1), strict parsing (2.1) and the remaining steps apply unchanged. Anything else is blocked with `template_mismatch` (`h.guardian` with `source: k01-code`). Where the SMS provider needs a credential, the guardian holds it through a K18 secret reference; K01 holds none.
+Halt (step 1), strict parsing (2.1) and the remaining steps apply unchanged. Anything else is blocked with `template_mismatch` (`h.guardian` with `source: k01-code`). Where the SMS provider or the smarthost needs a credential, `k01-front` holds it through a K18 secret reference and puts it in the request; the guardian forwards it unchanged and holds none (ADR-0033).
 
 ## 3. Detection profile
 
@@ -104,5 +104,5 @@ Code messages: certificate of another component, a second recipient, a link or c
 
 | No. | Point | Proposal |
 |---|---|---|
-| L20-1 | Graph conditional access by IP for app-only access | Check per customer tenant; alternative: guardian holds the Graph credential and K11 sends through it |
+| L20-1 | Graph conditional access by IP for app-only access | Check per customer tenant; Conditional Access for workload identities needs a Microsoft Entra Workload ID licence and covers single-tenant service principals only. Without it, the bypass is a residual risk recorded for that target and detected by H5 (ADR-0033); the guardian never holds the credential |
 | L20-2 | Guardians operated by the customer at site A/B | Allowed and recommended for independence |
