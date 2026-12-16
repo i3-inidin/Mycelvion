@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K17 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k17
+    description: "K17 Codetermination privacy"
   version: "0.1.0"
   description: "K17 events (K17 LLD, section 3), as CloudEvents 1.0. Every holder of personal data consumes\
     \ request events and confirms through k17.privacy.v1.\n"
@@ -33,10 +39,12 @@ channels:
 operations:
   publishRequests:
     action: send
+    description: "K17 publishes these events on mycelvion.k17.requests: opened and completed."
     channel:
       $ref: "#/channels/requests"
   publishConfiguration:
     action: send
+    description: "K17 publishes these events on mycelvion.k17.configuration: fact sheet."
     channel:
       $ref: "#/channels/configuration"
 components:

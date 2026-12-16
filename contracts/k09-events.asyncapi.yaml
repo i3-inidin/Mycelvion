@@ -1,6 +1,12 @@
 asyncapi: 3.1.0
 info:
   title: "K09 events"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k09
+    description: "K09 Knowledge layer"
   version: 0.1.0
   description: >
     K09 events (K09 LLD, sections 2.2 and 3.4), as CloudEvents 1.0. Deletion events are
@@ -32,15 +38,19 @@ channels:
 operations:
   publishOriginals:
     action: send
+    description: "K09 publishes these events on mycelvion.k09.originals: ingested and deleted."
     channel: { $ref: "#/channels/originals" }
   publishDerivatives:
     action: send
+    description: "K09 publishes these events on mycelvion.k09.derivatives: invalidated."
     channel: { $ref: "#/channels/derivatives" }
   publishStatements:
     action: send
+    description: "K09 publishes these events on mycelvion.k09.statements: changed."
     channel: { $ref: "#/channels/statements" }
   publishSources:
     action: send
+    description: "K09 publishes these events on mycelvion.k09.sources: state."
     channel: { $ref: "#/channels/sources" }
 components:
   schemas:

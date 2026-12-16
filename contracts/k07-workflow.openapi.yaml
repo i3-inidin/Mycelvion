@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K07 workflows and standard apps
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.2.0"
   description: "Workflow definitions, runs, person tasks and inbound app hooks (K07 LLD). A run belongs\
     \ to one person; approvals are the approver's own decisions (I-06).\n"
@@ -31,6 +34,7 @@ paths:
       tags:
       - Definitions
       operationId: listDefinitions
+      description: "List definitions. Returns: admitted definitions visible to the caller."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -48,6 +52,7 @@ paths:
       - Definitions
       operationId: registerDefinition
       summary: Validates and registers a version in K04 (kind workflow); admission follows there
+      description: "Validates and registers a version in K04 (kind workflow); admission follows there."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -74,6 +79,7 @@ paths:
       tags:
       - Runs
       operationId: startRun
+      description: "Start run. Returns: started."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -109,6 +115,7 @@ paths:
       tags:
       - Runs
       operationId: listRuns
+      description: "List runs. Returns: runs of the caller."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -142,6 +149,7 @@ paths:
       tags:
       - Runs
       operationId: getRun
+      description: "Get run. Returns: run with step states."
       parameters:
       - name: run
         in: path
@@ -162,6 +170,7 @@ paths:
       tags:
       - Runs
       operationId: cancelRun
+      description: "Cancel run. Returns: cancelling."
       parameters:
       - name: run
         in: path
@@ -179,6 +188,7 @@ paths:
       - Tasks
       operationId: listMyTasks
       summary: Open tasks for the caller (directly or through a group)
+      description: "Open tasks for the caller (directly or through a group)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -197,6 +207,7 @@ paths:
       - Tasks
       operationId: completeTask
       summary: "Only by the assignee, as a person (no agent token)"
+      description: "Only by the assignee, as a person (no agent token)."
       parameters:
       - name: task
         in: path
@@ -244,6 +255,7 @@ paths:
       - Hooks
       operationId: receiveHook
       summary: "Inbound app event; verified by HMAC signature or mTLS, de-duplicated by event id"
+      description: "Inbound app event; verified by HMAC signature or mTLS, de-duplicated by event id."
       security: []
       parameters:
       - name: app

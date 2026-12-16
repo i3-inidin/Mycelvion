@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K06 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k06
+    description: "K06 Agent runtime"
   version: "0.2.0"
   description: "K06 events (K06 LLD, sections 2, 4 and 5), as CloudEvents 1.0. No content, only references.\n"
   license:
@@ -33,10 +39,12 @@ channels:
 operations:
   publishSessions:
     action: send
+    description: "K06 publishes these events on mycelvion.k06.sessions: started, blocked and ended."
     channel:
       $ref: "#/channels/sessions"
   publishTriggers:
     action: send
+    description: "K06 publishes these events on mycelvion.k06.triggers: fired and paused."
     channel:
       $ref: "#/channels/triggers"
 components:

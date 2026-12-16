@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K01 public API
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.3.0"
   description: "Public REST API of Mycelvion (K01 LLD 2.4). Same functions as the web app; every call\
     \ is translated into the internal calls of K02, K04, K05, K06, K09, K11, K16 and K17 with a token exchanged per audience.\
@@ -80,6 +83,7 @@ paths:
       - Agent requests
       operationId: getAgentRequest
       summary: State of an own inbound request and, when released, the answer
+      description: "State of an own inbound request and, when released, the answer."
       parameters:
       - name: request
         in: path
@@ -100,6 +104,7 @@ paths:
       tags:
       - Assistant
       operationId: startConversation
+      description: "Start conversation. Returns: started."
       responses:
         "201":
           description: Started
@@ -112,6 +117,7 @@ paths:
       tags:
       - Assistant
       operationId: ask
+      description: "Ask. Returns: answer or abstention."
       parameters:
       - name: conversation
         in: path
@@ -151,6 +157,7 @@ paths:
       tags:
       - Knowledge
       operationId: search
+      description: "Search. Returns: evidence."
       requestBody:
         required: true
         content:
@@ -171,6 +178,7 @@ paths:
       tags:
       - Knowledge
       operationId: cite
+      description: "Cite. Returns: passage."
       parameters:
       - name: passage
         in: path
@@ -191,6 +199,7 @@ paths:
       tags:
       - Self-service
       operationId: myDelegations
+      description: "My delegations. Returns: own delegations."
       responses:
         "200":
           description: Own delegations
@@ -205,6 +214,7 @@ paths:
       - Self-service
       operationId: delegate
       summary: "Delegate for oneself to an agent; only people, never with an agent token"
+      description: "Delegate for oneself to an agent; only people, never with an agent token."
       parameters:
       - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -227,6 +237,7 @@ paths:
       tags:
       - Self-service
       operationId: revokeMyDelegation
+      description: "Revoke my delegation. Returns: revoked."
       parameters:
       - name: delegation
         in: path
@@ -241,6 +252,7 @@ paths:
       tags:
       - Self-service
       operationId: myBudgets
+      description: "My budgets. Returns: budgets that apply to the caller, with own usage."
       responses:
         "200":
           description: "Budgets that apply to the caller, with own usage"
@@ -256,6 +268,7 @@ paths:
       - Self-service
       operationId: privacyRequest
       summary: Request access to or erasure of own data (K17)
+      description: "Request access to or erasure of own data (K17)."
       parameters:
       - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -293,6 +306,7 @@ paths:
       - Agents
       operationId: myAssistant
       summary: "The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7)"
+      description: "The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7)."
       responses:
         "200":
           description: Personal instance
@@ -307,6 +321,7 @@ paths:
       - Agents
       operationId: activateMyAssistant
       summary: "Activate the personal instance of the admitted personal assistant for oneself; no new admission"
+      description: "Activate the personal instance of the admitted personal assistant for oneself; no new admission."
       parameters:
       - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -335,6 +350,7 @@ paths:
       - Agents
       operationId: startTask
       summary: "Give an own agent a task; starts an interactive K06 session under the caller's delegation"
+      description: "Give an own agent a task; starts an interactive K06 session under the caller's delegation."
       parameters:
       - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -372,6 +388,7 @@ paths:
       - Agents
       operationId: getTask
       summary: "State of an own agent session with its task plan (steps and their states)"
+      description: "State of an own agent session with its task plan (steps and their states)."
       parameters:
       - $ref: "#/components/parameters/Session"
       responses:
@@ -396,6 +413,7 @@ paths:
       - Agents
       operationId: continueTask
       summary: "Answer the agent's question or continue the task in the same session"
+      description: "Answer the agent's question or continue the task in the same session."
       parameters:
       - $ref: "#/components/parameters/Session"
       - $ref: "#/components/parameters/Idempotency"
@@ -423,6 +441,7 @@ paths:
       - Agents
       operationId: myReferrals
       summary: "Referrals (K11 3.4) the caller may decide; never the caller's own declarations"
+      description: "Referrals (K11 3.4) the caller may decide; never the caller's own declarations."
       responses:
         "200":
           description: Pending referrals
@@ -438,6 +457,7 @@ paths:
       - Agents
       operationId: decideMyReferral
       summary: "Confirm or reject a referral with a justification; forwarded to K11 (I-06)"
+      description: "Confirm or reject a referral with a justification; forwarded to K11 (I-06)."
       parameters:
       - name: referral
         in: path
@@ -473,6 +493,7 @@ paths:
       tags:
       - Agents
       operationId: myStandingOrders
+      description: "My standing orders. Returns: own standing orders."
       responses:
         "200":
           description: Own standing orders
@@ -487,6 +508,7 @@ paths:
       - Agents
       operationId: signStandingOrder
       summary: "Sign a standing order with the order key after a fresh sign-in (K02 LLD part 2, 6.1)"
+      description: "Sign a standing order with the order key after a fresh sign-in (K02 LLD part 2, 6.1)."
       parameters:
       - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -509,6 +531,7 @@ paths:
       tags:
       - Agents
       operationId: revokeStandingOrder
+      description: "Revoke standing order. Returns: revoked."
       parameters:
       - name: order
         in: path
@@ -524,6 +547,7 @@ paths:
       - Agents
       operationId: enrolOrderKey
       summary: "Enrol the order key: WebAuthn registration result; K02 creates the K18 half"
+      description: "Enrol the order key: WebAuthn registration result; K02 creates the K18 half."
       parameters:
       - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -544,6 +568,7 @@ paths:
       - Agents
       operationId: revokeOrderKey
       summary: Revoke the own order key; all standing orders signed with it end
+      description: "Revoke the own order key; all standing orders signed with it end."
       responses:
         "204":
           description: Revoked
@@ -553,6 +578,7 @@ paths:
       - Agent requests
       operationId: myInbox
       summary: "Inbound requests to the caller's agents that no inbound order covers"
+      description: "Inbound requests to the caller's agents that no inbound order covers."
       responses:
         "200":
           description: Waiting requests
@@ -568,6 +594,7 @@ paths:
       - Agent requests
       operationId: decideInboundRequest
       summary: "Accept (the agent runs it as a user request of the caller) or decline"
+      description: "Accept (the agent runs it as a user request of the caller) or decline."
       parameters:
       - name: request
         in: path
@@ -597,6 +624,7 @@ paths:
       - Agents
       operationId: myAgentActivity
       summary: "What the caller's agents did: plans, steps and answered requests where the caller is principal (purpose personal-memory)"
+      description: "What the caller's agents did: plans, steps and answered requests where the caller is principal (purpose personal-memory)."
       parameters:
       - name: since
         in: query
@@ -618,6 +646,7 @@ paths:
       - Self-service
       operationId: reviewMyDelegations
       summary: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)"
+      description: "Confirm or end every due delegation of the caller in one fresh sign-in (K02 LLD 5.5)."
       parameters:
       - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -662,6 +691,7 @@ paths:
       - Agent requests
       operationId: agentDirectory
       summary: "Agents the caller may ask (K04 LLD 3.3)"
+      description: "Agents the caller may ask (K04 LLD 3.3)."
       parameters:
       - name: q
         in: query
@@ -686,18 +716,6 @@ components:
       bearerFormat: JWT
       description: "OAuth 2.0 access token from K02 (audience k01-api), DPoP-bound (RFC 9449)."
   parameters:
-    Purpose:
-      name: Mycelvion-Purpose
-      in: header
-      required: true
-      schema:
-        type: string
-    Run:
-      name: Mycelvion-Run
-      in: header
-      required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
     Session:
       name: session
       in: path

@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K12 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k12
+    description: "K12 Learning loop"
   version: "0.1.0"
   description: "K12 events (K12 LLD, section 3), as CloudEvents 1.0. Only shared entries; personal entries\
     \ never produce events.\n"
@@ -30,10 +36,12 @@ channels:
 operations:
   publishEntries:
     action: send
+    description: "K12 publishes these events on mycelvion.k12.entries: status and withdrawn."
     channel:
       $ref: "#/channels/entries"
   publishFailures:
     action: send
+    description: "K12 publishes these events on mycelvion.k12.failures: recurring."
     channel:
       $ref: "#/channels/failures"
 components:

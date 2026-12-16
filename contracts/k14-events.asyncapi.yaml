@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K14 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k14
+    description: "K14 Kill switch"
   version: "0.1.0"
   description: "K14 events (K14 LLD, section 3), as CloudEvents 1.0. Crossings do not rely on these events;\
     \ they follow the state endpoint and stream of k14.halt.v1.\n"
@@ -27,6 +33,7 @@ channels:
 operations:
   publishHalts:
     action: send
+    description: "K14 publishes these events on mycelvion.k14.halts: halted, released and observation ended."
     channel:
       $ref: "#/channels/halts"
 components:

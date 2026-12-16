@@ -1,6 +1,12 @@
 asyncapi: 3.1.0
 info:
   title: "K13 events"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k13
+    description: "K13 Evidence chain"
   version: 0.1.0
   description: >
     K13 events (K13 LLD, sections 3.2 and 4), as CloudEvents 1.0. Contain only
@@ -24,9 +30,11 @@ channels:
 operations:
   publishCheckpoints:
     action: send
+    description: "K13 publishes these events on mycelvion.k13.checkpoints: created and timestamp."
     channel: { $ref: "#/channels/checkpoints" }
   publishState:
     action: send
+    description: "K13 publishes these events on mycelvion.k13.state: heartbeat and halted."
     channel: { $ref: "#/channels/state" }
 components:
   schemas:

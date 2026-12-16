@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K01 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k01
+    description: "K01 Access"
   version: "0.1.0"
   description: "K01 events, as CloudEvents 1.0. k01.handover hands a front conversation (any\
     \ channel, including calls) to a person (K01 LLD part 2, 4 step 6; part 3, 6.4; ADR-0029\
@@ -22,6 +28,7 @@ channels:
 operations:
   sendHandover:
     action: send
+    description: "K01 publishes these events on /v1/hooks/k01-front: handover."
     channel:
       $ref: "#/channels/handover"
 components:

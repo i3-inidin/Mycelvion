@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K10 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k10
+    description: "K10 Model gateway"
   version: "0.1.0"
   description: "K10 events (K10 LLD, sections 3 and 5), as CloudEvents 1.0. No prompts or answers.\n"
   license:
@@ -29,10 +35,12 @@ channels:
 operations:
   publishProviders:
     action: send
+    description: "K10 publishes these events on mycelvion.k10.providers: state."
     channel:
       $ref: "#/channels/providers"
   publishModels:
     action: send
+    description: "K10 publishes these events on mycelvion.k10.models: changed and quality."
     channel:
       $ref: "#/channels/models"
 components:

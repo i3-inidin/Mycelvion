@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K01 voice lines
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.1.0"
   description: "Administration of voice lines (K01 LLD part 3, section 3; ADR-0029): which phone\
     \ numbers reach which front agent, with notice, recording, transfer list and limits. Area\
@@ -26,6 +29,7 @@ paths:
     get:
       tags: [Voice lines]
       operationId: listVoiceLines
+      description: "List voice lines. Returns: lines of areas the caller administers."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -42,6 +46,7 @@ paths:
       tags: [Voice lines]
       operationId: proposeVoiceLine
       summary: "Propose a new line; active after a second area administrator confirms"
+      description: "Propose a new line; active after a second area administrator confirms."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -69,6 +74,7 @@ paths:
     get:
       tags: [Voice lines]
       operationId: getVoiceLine
+      description: "Get voice line. Returns: the line, with a pending change if any."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -83,6 +89,7 @@ paths:
       tags: [Voice lines]
       operationId: proposeVoiceLineChange
       summary: "Propose a change; the active version stays until a second administrator confirms"
+      description: "Propose a change; the active version stays until a second administrator confirms."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -107,6 +114,7 @@ paths:
       tags: [Voice lines]
       operationId: confirmVoiceLine
       summary: "Second area administrator confirms the pending proposal; never the proposer"
+      description: "Second area administrator confirms the pending proposal; never the proposer."
       parameters:
       - $ref: "#/components/parameters/Line"
       - $ref: "#/components/parameters/Purpose"
@@ -138,6 +146,7 @@ paths:
       tags: [Voice lines]
       operationId: deactivateVoiceLine
       summary: "Deactivate in one step with a reason; new calls are refused, running calls are handed over"
+      description: "Deactivate in one step with a reason; new calls are refused, running calls are handed over."
       parameters:
       - $ref: "#/components/parameters/Line"
       - $ref: "#/components/parameters/Purpose"

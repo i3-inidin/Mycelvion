@@ -1,6 +1,9 @@
 openapi: 3.1.0
 info:
   title: "K02 identity"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: 0.11.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
@@ -47,6 +50,7 @@ paths:
       operationId: discovery
       security: []
       summary: OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)
+      description: "OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)."
       responses:
         "200":
           description: Provider metadata
@@ -59,6 +63,7 @@ paths:
       operationId: jwks
       security: []
       summary: Verification keys for access tokens (served from k18.verification-keys.v1)
+      description: "Verification keys for access tokens (served from k18.verification-keys.v1)."
       responses:
         "200":
           description: JWK set (RFC 7517)
@@ -80,6 +85,7 @@ paths:
       operationId: authorize
       security: []
       summary: Authorization code flow with PKCE (only client K01); redirects to the customer's IDM
+      description: "Authorization code flow with PKCE (only client K01); redirects to the customer's IDM."
       parameters:
         - { name: response_type, in: query, required: true, schema: { const: code } }
         - { name: client_id, in: query, required: true, schema: { type: string } }
@@ -142,6 +148,7 @@ paths:
       tags: [Revocation]
       operationId: listRevocations
       summary: Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s
+      description: "Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s."
       parameters:
         - name: since
           in: query
@@ -182,6 +189,7 @@ paths:
     get:
       tags: [Runtimes]
       operationId: getRuntime
+      description: "Get runtime. Returns: runtime."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -196,6 +204,7 @@ paths:
       tags: [Runtimes]
       operationId: stopRuntime
       summary: Stop (by the runtime itself) or kill (by K14 or the responsible person)
+      description: "Stop (by the runtime itself) or kill (by K14 or the responsible person)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -211,6 +220,7 @@ paths:
     get:
       tags: [Agents]
       operationId: listAgents
+      description: "List agents. Returns: agent definitions visible to the caller."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -228,6 +238,7 @@ paths:
       tags: [Agents]
       operationId: createAgent
       summary: Create an agent definition (state draft); only people
+      description: "Create an agent definition (state draft); only people."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -253,6 +264,7 @@ paths:
     get:
       tags: [Agents]
       operationId: getAgent
+      description: "Get agent. Returns: agent definition."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -267,6 +279,7 @@ paths:
       tags: [Agents]
       operationId: changeAgent
       summary: Change owner, responsible person, ceiling, scopes or state
+      description: "Change owner, responsible person, ceiling, scopes or state."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -293,6 +306,7 @@ paths:
     post:
       tags: [Agents]
       operationId: createDeployment
+      description: "Create deployment. Returns: created."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -318,6 +332,7 @@ paths:
       tags: [Agents]
       operationId: proposeReassignment
       summary: Propose a new owner or responsible person (area administrator; K02 LLD 6.5)
+      description: "Propose a new owner or responsible person (area administrator; K02 LLD 6.5)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -342,6 +357,7 @@ paths:
       tags: [Agents]
       operationId: confirmReassignment
       summary: Confirm or reject; never by the proposer, never with an agent token
+      description: "Confirm or reject; never by the proposer, never with an agent token."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -366,6 +382,7 @@ paths:
     get:
       tags: [Service accounts]
       operationId: listServiceAccounts
+      description: "List service accounts. Returns: service accounts the caller owns, deputises, uses or administers."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -381,6 +398,7 @@ paths:
       tags: [Service accounts]
       operationId: requestServiceAccount
       summary: The accountable lead requests an account for an organisational agent (ADR-0025)
+      description: "The accountable lead requests an account for an organisational agent (ADR-0025)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -404,6 +422,7 @@ paths:
       tags: [Service accounts]
       operationId: changeServiceAccount
       summary: Owner or deputy changes the user list; owner, deputy or rights need a new approval
+      description: "Owner or deputy changes the user list; owner, deputy or rights need a new approval."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -435,6 +454,7 @@ paths:
       tags: [Service accounts]
       operationId: approveServiceAccount
       summary: An area administrator approves or rejects; two different ones, never the owner or deputy
+      description: "An area administrator approves or rejects; two different ones, never the owner or deputy."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -460,6 +480,7 @@ paths:
       tags: [Partners]
       operationId: proposePartner
       summary: Register a business partner's agent (ADR-0027, S5); active after a second person confirms
+      description: "Register a business partner's agent (ADR-0027, S5); active after a second person confirms."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -483,6 +504,7 @@ paths:
       tags: [Partners]
       operationId: decidePartner
       summary: Confirm, reject or revoke; confirm never by the proposer
+      description: "Confirm, reject or revoke; confirm never by the proposer."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -509,6 +531,7 @@ paths:
       tags: [Agents]
       operationId: recordReview
       summary: Record a qualification or oversight review by a person
+      description: "Record a qualification or oversight review by a person."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -616,6 +639,7 @@ paths:
     get:
       tags: [Operations]
       operationId: health
+      description: "Health. Returns: state."
       security: []
       responses:
         "200":

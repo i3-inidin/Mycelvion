@@ -1,6 +1,9 @@
 openapi: "3.1.0"
 info:
   title: K21 reporting system
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: "0.1.0"
   description: "Incidents about agents and tools, rules and obligations (K21 LLD). Never about people's\
     \ performance (I-12).\n"
@@ -30,6 +33,7 @@ paths:
       tags:
       - Incidents
       operationId: listIncidents
+      description: "List incidents. Returns: incidents visible to the caller (owners, responsible persons, operations)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -67,6 +71,7 @@ paths:
       tags:
       - Incidents
       operationId: updateIncident
+      description: "Update incident. Returns: updated."
       parameters:
       - name: incident
         in: path
@@ -111,6 +116,7 @@ paths:
       - Reports
       operationId: reportBehaviour
       summary: A person reports agent or tool behaviour (via K01)
+      description: "A person reports agent or tool behaviour (via K01)."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -145,6 +151,7 @@ paths:
       tags:
       - Rules
       operationId: listRules
+      description: "List rules. Returns: rules."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -161,6 +168,7 @@ paths:
       tags:
       - Rules
       operationId: proposeRule
+      description: "Propose rule. Returns: created in shadow state."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -204,27 +212,8 @@ components:
         type: string
         maxLength: 128
   responses:
-    Invalid:
-      description: Invalid request or not found
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-    Conflict:
-      description: Conflict with the current state or idempotency key
-      content:
-        application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
-    Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
       content:
         application/problem+json:
           schema:

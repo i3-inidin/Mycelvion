@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K21 report intake and incident events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k21
+    description: "K21 Reporting system"
   version: "0.1.0"
   description: "K21 consumes the findings events of K11 (k11.events.v1), K15 (k15.events.v1), K20 (k20.events.v1)\
     \ and K12 (k12.events.v1) as reports; this contract defines the generic report message for other sources\
@@ -35,10 +41,12 @@ channels:
 operations:
   publishReports:
     action: send
+    description: "K21 publishes these events on mycelvion.k21.reports: report."
     channel:
       $ref: "#/channels/reports"
   publishIncidents:
     action: send
+    description: "K21 publishes these events on mycelvion.k21.incidents: opened, consequence and closed."
     channel:
       $ref: "#/channels/incidents"
 components:

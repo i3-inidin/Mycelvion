@@ -1,6 +1,9 @@
 openapi: 3.1.0
 info:
   title: "K03 access decision"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
   version: 0.2.0
   description: >
     Access decisions, per-hit batch decisions, explanations, catalogues and policy
@@ -33,6 +36,7 @@ paths:
       tags: [Decisions]
       operationId: decide
       summary: Decide one request (action on one resource)
+      description: "Decide one request (action on one resource)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -55,6 +59,7 @@ paths:
       tags: [Explanation]
       operationId: listDecisions
       summary: Decisions of a run, for reviewers (permission audit.read on the area)
+      description: "Decisions of a run, for reviewers (permission audit.read on the area)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -101,6 +106,7 @@ paths:
       tags: [Explanation]
       operationId: explainDecision
       summary: Full reasoning of one decision, for reviewers (audit.read) and for the person concerned
+      description: "Full reasoning of one decision, for reviewers (audit.read) and for the person concerned."
       parameters:
         - { name: decision, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
         - $ref: "#/components/parameters/Purpose"
@@ -118,6 +124,7 @@ paths:
       tags: [Catalogues]
       operationId: getCatalogues
       summary: Current purpose and data class catalogues (structure of k03-catalogues.yaml)
+      description: "Current purpose and data class catalogues (structure of k03-catalogues.yaml)."
       responses:
         "200":
           description: Catalogues
@@ -131,6 +138,7 @@ paths:
     get:
       tags: [Policies]
       operationId: listPolicySets
+      description: "List policy sets. Returns: policy sets with state."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -147,6 +155,7 @@ paths:
       tags: [Policies]
       operationId: proposePolicySet
       summary: Propose a new version of an area policy set (state proposed)
+      description: "Propose a new version of an area policy set (state proposed)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -174,6 +183,7 @@ paths:
       tags: [Policies]
       operationId: approvePolicySet
       summary: Approval by a second person (not the proposer)
+      description: "Approval by a second person (not the proposer)."
       parameters:
         - $ref: "#/components/parameters/PolicySetId"
         - $ref: "#/components/parameters/Purpose"
@@ -202,6 +212,7 @@ paths:
       tags: [Policies]
       operationId: activatePolicySet
       summary: Put an approved version into shadow mode or make it active
+      description: "Put an approved version into shadow mode or make it active."
       parameters:
         - $ref: "#/components/parameters/PolicySetId"
         - $ref: "#/components/parameters/Purpose"
@@ -230,6 +241,7 @@ paths:
       tags: [Policies]
       operationId: shadowReport
       summary: Differences between the active and the shadow version since shadow mode started
+      description: "Differences between the active and the shadow version since shadow mode started."
       parameters:
         - $ref: "#/components/parameters/PolicySetId"
         - $ref: "#/components/parameters/Purpose"
@@ -245,6 +257,7 @@ paths:
     get:
       tags: [Operations]
       operationId: health
+      description: "Health. Returns: state."
       security: []
       responses:
         "200":

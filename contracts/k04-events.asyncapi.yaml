@@ -1,6 +1,12 @@
 asyncapi: "3.1.0"
 info:
   title: K04 events
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+  tags:
+  - name: k04
+    description: "K04 Registry marketplace"
   version: "0.1.0"
   description: "K04 events (K04 LLD, sections 3 and 4), as CloudEvents 1.0. Consumers invalidate admission\
     \ caches on receipt.\n"
@@ -38,14 +44,17 @@ channels:
 operations:
   publishEntries:
     action: send
+    description: "K04 publishes these events on mycelvion.k04.entries: changed."
     channel:
       $ref: "#/channels/entries"
   publishAdmissions:
     action: send
+    description: "K04 publishes these events on mycelvion.k04.admissions: changed."
     channel:
       $ref: "#/channels/admissions"
   publishSkills:
     action: send
+    description: "K04 publishes these events on mycelvion.k04.skills: published and withdrawn."
     channel:
       $ref: "#/channels/skills"
 components:
