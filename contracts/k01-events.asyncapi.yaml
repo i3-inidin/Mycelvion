@@ -18,6 +18,14 @@ info:
   x-mycelvion-consumers:
   - k07
 defaultContentType: application/cloudevents+json
+servers:
+  k07HookIntake:
+    host: "k07.{namespace}.svc"
+    protocol: https
+    description: "K07 hook intake (K07 LLD 1); mTLS with the k01-front or k01-voice K22 certificate, TLS 1.3 with X25519MLKEM768 (ADR-0036 point 5)."
+    variables:
+      namespace:
+        default: mycelvion
 channels:
   handover:
     address: /v1/hooks/k01-front

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 1.2 (voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
+| **Version** | 16 Dec 2026, draft 1.3 (event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -16,7 +16,7 @@ Every connection between components is described here as a contract before code 
 |---|---|---|
 | Synchronous calls | **OpenAPI 3.1** (HTTP/JSON) | Default for all calls between components and to the outside |
 | High-load synchronous calls | **Protobuf/gRPC** | Only if the LLD justifies a latency or throughput requirement. The same operation then also exists in OpenAPI so that tooling can read it. |
-| Events | **AsyncAPI 3.1**, envelope **CloudEvents 1.0** | Everything a component reports without waiting for an answer |
+| Events | **AsyncAPI 3.1**, envelope **CloudEvents 1.0**, carried by **NATS JetStream** (ADR-0036) | Everything a component reports without waiting for an answer |
 | Data types | **JSON Schema 2020-12** | Common types in [`contracts/common.yaml`](../contracts/common.yaml); OpenAPI and AsyncAPI reference them |
 | Agents and tools | **MCP**, A2A | Only at K01 (access) and behind K11 (tools) |
 
