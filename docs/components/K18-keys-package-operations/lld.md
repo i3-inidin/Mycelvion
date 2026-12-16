@@ -174,7 +174,7 @@ For development and tests there is a `store-test` adapter with keys in memory. T
 - Every user with a personal store gets a ring `k12.user/<pseudonym>`. K02 creates the pseudonym; the facade knows no names. **K12 creates the ring** (`POST /v1/keys`, purpose `k12.user`) on the person's first write to the personal store, with the person's token (`sub` = that person); a second create for the same person returns the existing ring (`409` with its reference), so concurrent first writes are safe.
 - Unwrapping a data key from this ring is allowed only if **(a)** the calling component is K12 (or an agent via K06 on behalf of the user) **and (b)** the access token names exactly this user as `sub`. An administrator role never replaces this.
 - An agent acting for the user carries the user's `sub` and itself as `act`; that satisfies (b) if the delegation covers the personal store (checked by K03 before the call; the facade checks only `sub`).
-- **Residual risk:** whoever administers the key store itself could use it without the facade. Countermeasures: store access separated from platform operations; store access logs are taken into the journal where the store supports it; HSM on request. The residual risk is stated in the customer documentation.
+- **Residual risk:** whoever administers the key store itself could use it without the facade. Countermeasures: store access separated from platform operations; store access logs are taken into the journal where the store supports it; HSM on request. The residual risk is stated in the customer documentation and in the [threat model for privileged administrators](../../operations/threat-model-administrators.md) (T-03).
 
 ### 4.6 Journal and evidence chain
 
