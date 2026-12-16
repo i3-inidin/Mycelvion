@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.7 (external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 16 Dec 2026, draft 0.8 (crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **HLD** | [hld.md](hld.md) |
@@ -255,7 +255,7 @@ A holder that is not an agent exchanges its token for one with another audience 
 
 ### 5.6 User context: session-bound On-Behalf-Of, no stored refresh token (ADR-0015, ADR-0020)
 
-Agents hold approvals, never permissions; only the crossings (K09, K10, K11, and K20 where a guardian holds the target credential) hold credentials (I-22). The agent never sees a user token, an On-Behalf-Of token or a credential.
+Agents hold approvals, never permissions; only the crossings (K09, K10, K11) hold credentials (I-22); guardians hold none (ADR-0033). The agent never sees a user token, an On-Behalf-Of token or a credential.
 
 1. **Interactive runs.** At sign-in K02 obtains from Entra ID an access token for its own API (scope `api://<k02-app>/user_impersonation`) and keeps it in the session store, in memory, for the session only. No refresh token is requested for storage.
 2. For one step of a signed plan, K09 or K11 calls `POST /v1/user-assertions` with the step token (`sub` = person) and its own K22 certificate. K02 releases the assertion only if the caller is K09 or K11, the step is open and its target needs the user context, and the person's session is live. The crossing performs OBO towards Graph itself and keeps assertion and OBO token in memory for that request only.

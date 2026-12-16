@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 16 Dec 2026, draft 0.2 (guardians hold no credentials, ADR-0033) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K20, I-17; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md); analysis 3.3, 3.6, 3.7 (Actarius guardian and its gaps); [K11 LLD](../K11-action-gateway/lld.md), [K19 LLD](../K19-token-service/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -23,7 +23,7 @@ Guardians are the **last barrier** in front of target systems. Independently of 
 ## 3. Boundaries
 
 - A guardian never turns a block into an allow and never executes anything itself.
-- It does not hold target credentials beyond passing through what K11 sends (for proxies) and has no access to K11's database.
+- It holds no credentials: it is a transparent proxy that forwards, unchanged, what the sender (K11, or `k01-front` for code messages) puts in the request (ADR-0033). It has no access to K11's database.
 - It does not replace K11's checks; it repeats the essential ones independently.
 
 ## 4. Interfaces
@@ -51,6 +51,6 @@ Guardians are the **last barrier** in front of target systems. Independently of 
 
 | Risk | Countermeasure |
 |---|---|
-| Guardian bypassed | Network policy: target credentials only work through the guardian path (e.g. SMTP relay accepts only the guardian; Graph app access only from the guardian egress IP via conditional access) |
+| Guardian bypassed | Network policy: target credentials only work through the guardian path (e.g. SMTP relay accepts only the guardian; Graph app access only from the guardian egress IP via conditional access). Where a target cannot enforce this, the residual risk is recorded for that target and H5 finds actions without a token (ADR-0033) |
 | Detector gaps | Published profile; probes; differential tests with K11 |
 | Guardian blocks legitimate traffic | Clear block reasons for the responsible person; K21 groups false positives |
