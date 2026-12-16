@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Checks contracts and documents for broken structure and references.
+
+Checks (each failure is printed as "path: message"):
+1. Every YAML and JSON file under contracts/ parses.
+2. Every file with a top-level "$schema" is a valid JSON Schema (draft 2020-12).
+3. Every "$ref" with a file part points to an existing file, and its JSON pointer resolves.
+4. Every relative link in Markdown files resolves to an existing file or directory.
+5. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
+   every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
+
+Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+from urllib.parse import unquote
+
+import yaml
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+
+ROOT = Path(__file__).resolve().parent.parent
+SKIP = {".git", "node_modules"}
+LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+errors: list[str] = []
+
+
+def fail(path: Path, message: str) -> None:
+    """Record one failure."""
+    errors.append(f"{path.relative_to(ROOT)}: {message}")
+
+
+def files(base: str, pattern: str) -> list[Path]:
+    """Return the files below a directory that match a glob pattern, outside .git and node_modules."""
+    return sorted(p for p in (ROOT / base).rglob(pattern) if p.is_file() and not SKIP & set(p.parts))
+
+
+def load(path: Path) -> object:
+    """Parse a YAML or JSON file."""
+    text = path.read_text(encoding="utf-8")
+    return json.loads(text) if path.suffix == ".json" else yaml.safe_load(text)
+
+
+def resolve_pointer(document: object, pointer: str) -> bool:
+    """Tell whether a JSON pointer resolves in a document."""
+    node = document
+    for raw in [p for p in pointer.split("/") if p]:
+        part = unquote(raw).replace("~1", "/").replace("~0", "~")
+        if isinstance(node, dict) and part in node:
+            node = node[part]
+        elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+            node = node[int(part)]
+        else:
+            return False
+    return True
+
+
+def refs(node: object) -> list[str]:
+    """Collect every "$ref" value in a parsed document."""
+    found: list[str] = []
+    stack = [node]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            ref = item.get("$ref")
+            if isinstance(ref, str):
+                found.append(ref)
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return found
+
+
+def check_ref(path: Path, document: object, ref: str, cache: dict[Path, object]) -> None:
+    """Check that one "$ref" points to an existing file and fragment."""
+    if ref.startswith(("http://", "https://", "urn:")):
+        return
+    file_part, _, pointer = ref.partition("#")
+    target = (path.parent / file_part).resolve() if file_part else path
+    if not target.is_file():
+        fail(path, f"$ref {ref}: file not found")
+        return
+    if target not in cache:
+        cache[target] = document if target == path else load(target)
+    if pointer and not resolve_pointer(cache[target], pointer):
+        fail(path, f"$ref {ref}: pointer does not resolve")
+
+
+def check_contracts() -> None:
+    """Run checks 1 to 3 on every contract file."""
+    cache: dict[Path, object] = {}
+    for path in files("contracts", "*.yaml") + files("contracts", "*.json"):
+        try:
+            document = load(path)
+        except (yaml.YAMLError, json.JSONDecodeError) as exc:
+            fail(path, f"does not parse: {exc}")
+            continue
+        cache[path.resolve()] = document
+        if isinstance(document, dict) and "$schema" in document:
+            try:
+                Draft202012Validator.check_schema(document)
+            except SchemaError as exc:
+                fail(path, f"invalid JSON Schema: {exc.message}")
+        for ref in refs(document):
+            check_ref(path.resolve(), document, ref, cache)
+
+
+def check_links() -> None:
+    """Run check 4 on every Markdown file."""
+    for path in files(".", "*.md"):
+        text = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.S)
+        for target in LINK.findall(text):
+            if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
+                continue
+            file_part = unquote(target.split("#", 1)[0])
+            if file_part and not (path.parent / file_part).exists():
+                fail(path, f"link target not found: {target}")
+
+
+def check_indexes() -> None:
+    """Run check 5 on the component and ADR indexes."""
+    components = ROOT / "docs/components"
+    index = (components / "README.md").read_text(encoding="utf-8")
+    for directory in sorted(p for p in components.iterdir() if p.is_dir()):
+        for name in ("hld.md", "lld.md"):
+            if not (directory / name).is_file():
+                fail(directory, f"{name} missing")
+        if f"({directory.name}/)" not in index:
+            fail(components / "README.md", f"{directory.name} not listed")
+    decisions = ROOT / "docs/decisions"
+    listed = set(re.findall(r"\((ADR-\d{4})\.md\)", (decisions / "README.md").read_text(encoding="utf-8")))
+    present = {p.stem for p in decisions.glob("ADR-*.md")}
+    for name in sorted(present - listed):
+        fail(decisions / "README.md", f"{name} not listed")
+    for name in sorted(listed - present):
+        fail(decisions / "README.md", f"{name} listed but missing")
+
+
+def main() -> int:
+    """Run all checks and report the result."""
+    check_contracts()
+    check_links()
+    check_indexes()
+    for line in errors:
+        print(line)
+    print(f"{len(errors)} problem(s)" if errors else "contracts and documents: ok")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

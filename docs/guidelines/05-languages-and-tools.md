@@ -39,7 +39,8 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 
 ## 5.5 Contracts and documents
 
-- OpenAPI and AsyncAPI: linted with Spectral using the repository ruleset once it exists; Protobuf with `buf lint` and `buf breaking`.
+- OpenAPI and AsyncAPI: linted with Spectral using the repository ruleset [`.spectral.yaml`](../../.spectral.yaml) (`tools/lint-contracts.sh`; errors fail CI); Protobuf with `buf lint` and `buf breaking`.
+- All contracts: `tools/check_contracts.py` parses every file, validates JSON Schemas, resolves every `$ref` and Markdown link, and checks the component and ADR indexes; the K03 policy cases run with `contracts/k03-policies/tests/run.sh`. CI runs all of them (`.github/workflows/contracts.yml`).
 - Markdown: `markdownlint` with default rules except line length.
 - Shell scripts: `shellcheck`; `set -euo pipefail` at the top.
 

@@ -79,7 +79,7 @@ paths:
       parameters:
       - $ref: "#/components/parameters/Link"
       responses:
-        "200": { description: HTML page with a confirm button, or a neutral page for unknown or used links }
+        "200": { description: "HTML page with a confirm button, or a neutral page for unknown or used links" }
   "/ext/v1/links/{link}/confirm":
     post:
       tags: [Magic link]
@@ -99,7 +99,7 @@ paths:
               additionalProperties: false
       responses:
         "200": { description: The chat window shows level E1 }
-        "403": { description: Link unknown, used, expired or nonce of another window }
+        "403": { description: "Link unknown, used, expired or nonce of another window" }
   "/ext/v1/conversations/{conversation}/verification/passkey/options":
     post:
       tags: [Passkey]
@@ -128,7 +128,7 @@ paths:
             schema: { type: object, description: "AuthenticationResponseJSON (WebAuthn level 3)" }
       responses:
         "200": { $ref: "#/components/responses/Raised" }
-        "403": { description: Unknown, revoked or expired credential, or a failed signature check }
+        "403": { description: "Unknown, revoked or expired credential, or a failed signature check" }
   "/ext/v1/conversations/{conversation}/verification/app":
     post:
       tags: [App confirmation]
@@ -208,7 +208,7 @@ paths:
               additionalProperties: false
       responses:
         "200": { $ref: "#/components/responses/Raised" }
-        "403": { description: Signature, nonce or binding invalid }
+        "403": { description: "Signature, nonce or binding invalid" }
   "/ext/v1/conversations/{conversation}/credentials":
     get:
       tags: [Credentials]

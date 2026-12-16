@@ -348,7 +348,7 @@ paths:
                   channel: { type: string, enum: [email, sms] }
                   address: { type: string, description: "E-mail address or E.164 number" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "410": { description: Handle unknown, expired or already redeemed }
+        "410": { description: "Handle unknown, expired or already redeemed" }
   /v1/health:
     get:
       tags: [Operations]
