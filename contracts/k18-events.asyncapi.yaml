@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   tags:
   - name: k18
     description: "K18 Keys package operations"
@@ -16,6 +17,14 @@ info:
   x-mycelvion-contract: k18.events.v1
   x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k11]
 defaultContentType: application/cloudevents+json
+servers:
+  nats:
+    host: "nats.{namespace}.svc:4222"
+    protocol: nats
+    description: "NATS JetStream of the installation (ADR-0036); mTLS with K22 certificates, TLS 1.3 with X25519MLKEM768; publishers only under their own subject prefix."
+    variables:
+      namespace:
+        default: mycelvion
 channels:
   keys:
     address: mycelvion.k18.keys

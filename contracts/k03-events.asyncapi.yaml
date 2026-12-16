@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   tags:
   - name: k03
     description: "K03 Access decision"
@@ -17,6 +18,14 @@ info:
   x-mycelvion-contract: k03.events.v1
   x-mycelvion-consumers: [k01, k05, k09, k10, k11, k15, k17, k19]
 defaultContentType: application/cloudevents+json
+servers:
+  nats:
+    host: "nats.{namespace}.svc:4222"
+    protocol: nats
+    description: "NATS JetStream of the installation (ADR-0036); mTLS with K22 certificates, TLS 1.3 with X25519MLKEM768; publishers only under their own subject prefix."
+    variables:
+      namespace:
+        default: mycelvion
 channels:
   policies:
     address: mycelvion.k03.policies

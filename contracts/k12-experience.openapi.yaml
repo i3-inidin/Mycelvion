@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.1.0"
   description: "Run records, recall, personal memory, feedback and review of experience entries (K12 LLD).\
     \ The personal store is readable only with a token of the person or of an agent acting for them (I-13).\

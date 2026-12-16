@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.3.0"
   description: "Entries, versions, admissions, the admission check and skills (K04 LLD). Admission only\
     \ restricts (I-16); the owner never admits their own entry (K03 baseline). Stage 1 accepts only the\

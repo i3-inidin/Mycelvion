@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.1.0"
   description: "Incidents about agents and tools, rules and obligations (K21 LLD). Never about people's\
     \ performance (I-12).\n"

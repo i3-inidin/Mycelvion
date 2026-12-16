@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.5.0"
   description: "Declarations (H1), decisions (H2), approvals, executions (H4), observer findings (H5)\
     \ and rulebook administration (K11 LLD). Agents call with their access token (audience k11, DPoP with\

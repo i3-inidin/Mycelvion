@@ -4,6 +4,7 @@ info:
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
   version: "0.3.0"
   description: "Conversations, questions and answers with verified citations and status, and feedback\
     \ (K05 LLD). Called by K01 for people (web, Teams, MCP, REST) and by agents (K06, K07) directly\
