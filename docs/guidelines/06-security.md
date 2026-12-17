@@ -14,6 +14,11 @@ Mycelvion decides who may act for whom, holds an organisation's knowledge and ex
 - **Validate at the boundary.** Every input from outside the process is validated against the contract schema before it reaches `domain/`. Unknown fields are ignored, not passed on.
 - **Least privilege.** A service gets only the K18 key purposes, store permissions and network paths its LLD lists. Containers run as non-root with a read-only root file system and no added capabilities.
 - **Fail closed.** If a check cannot be made (store unreachable, evidence chain down, clock unreliable), the operation stops (I-03).
+- **No fake success.** Code **MUST NOT** pretend that a failed step succeeded. When a read, call, check or validation fails, the code **MUST NOT** substitute invented, placeholder, hard-coded, sample or stale data, return an empty or partial result as if it were complete, record a positive outcome, or turn an unknown into "allow" or "ok". It returns its error (interface catalogue 5), and the caller handles that error. Only two things are not fake success, and both are declared in the contract and visible in the evidence:
+  - **configured redundancy:** an alternative that the operator has explicitly configured for a dependency outside the platform, for example a second model provider in K10's routing rules (K10 LLD 3.3). Without that configuration there is no alternative route;
+  - **an honestly marked partial result:** the result says which part could not be confirmed, for example K09's `partial` status when a source's live confirmation cannot be reached (K09 LLD 4.2).
+
+  Test doubles and sample data live only in `tests/` and **MUST NOT** be reachable in a production build. Reviewers search for fake success explicitly.
 - **No dynamic code.** No `eval`, no deserialisation of untrusted data into arbitrary types, no shell commands built from input, no SQL built by string concatenation.
 - **Bounded everything.** Every request has a size limit, every call a timeout, every queue a maximum length, every retry a budget.
 
