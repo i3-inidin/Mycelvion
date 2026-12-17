@@ -17,6 +17,7 @@ This file is the single source of instructions for every coding agent working in
 - **Contract first (I-21):** change the contract in `contracts/` before or with the code, never after.
 - **Documentation travels with the code:** if behaviour changes, update the LLD, the service README and the doc comments in the same pull request ([chapter 4](docs/guidelines/04-documentation-and-comments.md)).
 - **Security:** follow [chapter 6](docs/guidelines/06-security.md). Cryptography is post-quantum safe by default and goes only through the approved libraries and the K18 key service ([chapter 7](docs/guidelines/07-post-quantum-cryptography.md)). Never write your own cryptography. Never commit secrets.
+- **No fake success:** never write code that hides a failure by returning substitute, placeholder, sample or stale data, or by reporting success or "allow". Return the error instead. Operator-configured redundancy and honestly marked partial results are the only exceptions ([chapter 6.2](docs/guidelines/06-security.md)). Reviewers look for such code explicitly.
 - **Never weaken a check** (tests, linters, limits, CI) to make a change pass. If a rule blocks you, stop and say so in the pull request.
 
 ## How to work
