@@ -93,6 +93,11 @@ type Book interface {
 	// SaveAdmission keeps an admission, proves what happened to it and announces it. It returns the
 	// admission with its proof.
 	SaveAdmission(ctx context.Context, happened Event, admission Admission) (Admission, error)
+	// AddRevalidation keeps that an incident has an admission tested again. It returns false when the
+	// incident has done that before.
+	AddRevalidation(ctx context.Context, admission, incident wire.ID) (bool, error)
+	// SaveRevalidation keeps what K08 has found since an incident.
+	SaveRevalidation(ctx context.Context, admission, incident wire.ID, found Retest) error
 }
 
 // Registry applies the rules.

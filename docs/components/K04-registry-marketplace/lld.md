@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.16 (when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 30 Dec 2026, draft 0.17 (steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -41,6 +41,7 @@ flowchart LR
 | `entry` | id, kind (`agent`, `tool`, `skill`, `knowledge_space`, `model`, `app`, `workflow`), subject (2.3), name, area (or `installation` for models), owner (person), responsible (person), purpose (catalogue id), risk class (`minimal`, `limited`, `high`), cost reference (K16), state (`active`, `retired`), created |
 | `version` | entry, semver, manifest (per kind, JSON), manifest hash, change note, created, created by, origin (`human`, `generated`, `marketplace`, or `external` for an agent that runs outside the platform, such as a person's AI client), test run (K08) |
 | `admission` | id, version, area, state (`proposed`, `admitted`, `suspended`, `revalidation`, `expired`, `revoked`, `rejected`, `superseded`), limits, valid until, requested by, requested, reviewer, decided, inherited from, incident, reason and evidence of the last change |
+| `revalidation` | admission, incident, and what K08 has reported last: run, result, time (3.2) |
 | `limits` | action types[], tools[], models[], data classes[], autonomy ceiling, max runtime, max steps and max sessions (K06 LLD 2.1), contacts[] (agents or agent kinds it may send requests to), rule of two profile (which of untrusted input, sensitive data, external effect the agent may combine; at most two, I-07) |
 | `skill_meta` | version, scope (`personal`, `team`, `area`), expires, sources[], helpful, harmful |
 
@@ -117,7 +118,7 @@ K04 asks K03 about the entry with its kind, risk class, owner and responsible pe
 
 Duration, steps and parallel sessions that neither the manifest nor the admission names stay open, and the defaults of K06 hold (K06 LLD 2.1).
 
-**Changing the state of an admission.** Whoever may manage the entry or admit it can suspend and revoke, because both only take away. A suspended admission comes back like a new one: by a second person with `registry.admit`, who then is its reviewer. A revoked, rejected, expired or superseded one never comes back. When an entry is retired, all its admissions are revoked.
+**Changing the state of an admission.** Whoever may manage the entry or admit it can suspend and revoke, because both only take away. A suspended admission comes back like a new one: by a second person with `registry.admit`, who then is its reviewer. What an incident blocks has rules of its own (3.2). A revoked, rejected, expired or superseded one never comes back. When an entry is retired, all its admissions are revoked.
 
 ### 3.1 Check
 
@@ -129,7 +130,14 @@ Components ask on their own account with the purpose `system.admissions`, becaus
 
 ### 3.2 Revalidation (stage 2)
 
-K21 consequence `revalidate` → admission state `revalidation`: no new runtimes (K02), next step of running sessions refused (K03 step 5). K08 runs the suite plus the incident cases and reports; the responsible person confirms; the admission returns to `admitted`. Every change is evidenced.
+1. K21 publishes the consequence `revalidate` with the incident and the entry of the agent (K21 LLD 2.2). K04 sets the admission in force to `revalidation`: no new runtimes (K02), next step of running sessions refused (K03 step 5). Whoever may manage the entry or admit it can do the same by hand, but only with an incident.
+2. K04 announces the state with the incident. K08 runs the suite plus the cases of the incident and reports (K08 LLD 6); K04 keeps the last result at the admission.
+3. After a pass the responsible person of the entry confirms exactly this run, and the admission returns to `admitted`. Until then every attempt is refused (`k04.conflict.revalidation_open`). Every change of the admission is evidenced and names the incident.
+
+- Only agents of the platform are tested again, because K08 tests nothing else. K04 leaves everything else as it is, and K21 makes an incident of a block that does not come.
+- One incident leads to one revalidation of an admission, so an event that comes twice changes nothing. When another incident comes in the meantime, it starts anew: what K08 has found for the first one does not count any more.
+- Nothing gets around the tests. What is in revalidation cannot be suspended, its version cannot be admitted by another request, and no patch version takes it over. It can be revoked, and another version, which K08 has tested itself, can take its place.
+- A suspended admission stays suspended: it is blocked already, and only a second person gives it back.
 
 ### 3.3 Agent directory (stage 2, ADR-0022)
 

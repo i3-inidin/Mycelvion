@@ -11,5 +11,15 @@
     "k13.evidence.v1"
   ],
   "publishes": "k04.events.v1",
+  "follows": [
+    {
+      "contract": "k08.events.v1",
+      "subject": "mycelvion.k08.revalidations"
+    },
+    {
+      "contract": "k21.report.v1",
+      "subject": "mycelvion.k21.incidents"
+    }
+  ],
   "database": true
 }

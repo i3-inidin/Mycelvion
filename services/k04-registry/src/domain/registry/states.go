@@ -17,23 +17,24 @@ type StateChange struct {
 	State    AdmissionState `json:"state"`
 	Reason   string         `json:"reason"`
 	Incident wire.ID        `json:"incident"`
+	// Run is the one that K08 has passed since the incident.
+	Run wire.ID `json:"revalidation_run"`
 }
 
-// ChangeState suspends, restores or revokes an admission.
+// ChangeState suspends, restores or revokes an admission, or has K08 test it again.
 func (r *Registry) ChangeState(
 	ctx context.Context, book Book, by Person, id wire.ID, wanted StateChange,
 ) (Admission, error) {
-	switch wanted.State {
-	case Admitted:
+	if wanted.State == Admitted {
 		return r.restore(ctx, book, by, id, wanted)
-	case Revalidation:
-		return Admission{}, refuse(NotBuilt, "a revalidation needs the tests of K08")
 	}
 	found, err := r.takeable(ctx, book, id)
-	if err != nil {
+	switch {
+	case err != nil:
 		return Admission{}, err
-	}
-	if !found.canLose(wanted.State) {
+	case wanted.State == Revalidation:
+		return block(ctx, book, found, wanted)
+	case !found.canLose(wanted.State):
 		return Admission{}, refuse(WrongState, "the admission is "+string(found.State))
 	}
 	changed := found.becomes(wanted.State, wanted.Reason)
@@ -41,12 +42,13 @@ func (r *Registry) ChangeState(
 	return book.SaveAdmission(ctx, Event(wanted.State), changed)
 }
 
-// canLose says whether an admission can go into a state that takes something away.
+// canLose says whether an admission can go into a state that takes something away. What an incident blocks
+// cannot be suspended: it would come back from there without the tests of K08.
 func (a Admission) canLose(state AdmissionState) bool {
 	switch a.State {
-	case Admitted, Revalidation:
+	case Admitted:
 		return true
-	case Proposed, Suspended:
+	case Proposed, Suspended, Revalidation:
 		return state == Revoked
 	}
 	return false
@@ -55,32 +57,38 @@ func (a Admission) canLose(state AdmissionState) bool {
 // takeable returns an admission to somebody who may take it away: whoever may manage its entry or admit
 // it.
 func (r *Registry) takeable(ctx context.Context, book Book, id wire.ID) (Admission, error) {
-	found, err := book.Admission(ctx, id)
+	found, err := known(ctx, book, id)
 	if err != nil {
 		return Admission{}, err
-	}
-	if found == nil {
-		return Admission{}, unknown()
 	}
 	err = r.access.Require(ctx, Manage, found.About, found.Area)
 	var denial *Denial
 	if errors.As(err, &denial) {
 		err = r.allowed(ctx, Admit, found.About, found.Area)
 	}
-	return *found, err
+	return found, err
 }
 
-// restore puts a suspended admission in force again. That takes a second person, like the decision
-// before it.
+// restore lets something run again: after a suspension if a second person says so, like the decision
+// before it, and after a revalidation if the responsible person does.
 func (r *Registry) restore(
 	ctx context.Context, book Book, by Person, id wire.ID, wanted StateChange,
 ) (Admission, error) {
-	found, err := r.reviewed(ctx, book, by, id)
+	found, err := known(ctx, book, id)
 	if err != nil {
 		return Admission{}, err
 	}
+	blocked := found.State == Revalidation
+	if blocked {
+		wanted.Incident = found.Incident
+		err = r.mayConfirm(ctx, by, found, wanted.Run)
+	} else {
+		err = r.mayReview(ctx, by, found)
+	}
 	switch {
-	case found.State != Suspended:
+	case err != nil:
+		return Admission{}, err
+	case !blocked && found.State != Suspended:
 		return Admission{}, refuse(WrongState, "the admission is "+string(found.State))
 	case DayOf(time.Now()).After(found.Until):
 		return Admission{}, refuse(WrongState, "the last day of the admission is over")

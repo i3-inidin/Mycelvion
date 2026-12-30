@@ -5,7 +5,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"maps"
 	"net/http"
@@ -17,12 +16,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
-	"github.com/i3-inidin/Mycelvion/libs/go-events"
-	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
-	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -63,6 +57,8 @@ type stage struct {
 	builder *builder
 	// given are the settings of the database and of K08, the same for every instance.
 	given map[string]string
+	// transport are the settings of the event transport, if there is one.
+	transport map[string]string
 
 	mu      sync.Mutex
 	clients map[string]*client.Client
@@ -78,19 +74,6 @@ func start(t *testing.T, settings map[string]string) *stage {
 	all := maps.Clone(alone)
 	maps.Copy(all, settings)
 	return begin(t, trusttest.New(t), all)
-}
-
-// startWithEvents runs the unit with an event transport and a consumer of its events.
-func startWithEvents(t *testing.T) (*stage, *heard) {
-	t.Helper()
-	kernel, listener := trusttest.New(t), &heard{}
-	carrier := eventstest.Start(t, kernel.Installation,
-		transport.Unit{Workload: "k04", Publishes: api.Events}, transport.Unit{Workload: "k03", Follows: follows})
-	made := begin(t, kernel, carrier.Settings())
-	if _, err := unittest.Run(t, kernel.Installation, "k03", carrier.Settings(), listener.follow); err != nil {
-		t.Fatal(err)
-	}
-	return made, listener
 }
 
 // begin runs the unit with a database and a K08 of its own.
@@ -240,57 +223,4 @@ func entry(kind registry.Kind, changes map[string]any) map[string]any {
 // model returns a request for a model.
 func model(subject string) map[string]any {
 	return entry(registry.Model, map[string]any{"subject": subject})
-}
-
-// follows are the events of K04 that the consumer of the tests gets.
-var follows = []transport.Follow{
-	{Provider: api.Events, Subject: "mycelvion.k04.entries"},
-	{Provider: api.Events, Subject: "mycelvion.k04.admissions"},
-}
-
-// heard keeps the events a consumer got.
-type heard struct {
-	mu     sync.Mutex
-	events []events.Event
-}
-
-// follow connects the consumer.
-func (h *heard) follow(_ context.Context, base *unit.Base) error {
-	bus, err := events.Connect(base, nil)
-	if err != nil {
-		return err
-	}
-	for _, one := range follows {
-		if err := bus.Follow(one.Provider, one.Subject, h.add); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// add handles an event.
-func (h *heard) add(_ context.Context, event events.Event) error {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.events = append(h.events, event)
-	return nil
-}
-
-// data returns the data of the events of a type so far.
-func (h *heard) data(t *testing.T, kind string) []map[string]any {
-	t.Helper()
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	var found []map[string]any
-	for _, event := range h.events {
-		if event.Type != kind {
-			continue
-		}
-		var data map[string]any
-		if err := event.Decode(&data); err != nil {
-			t.Fatal(err)
-		}
-		found = append(found, data)
-	}
-	return found
 }

@@ -38,23 +38,25 @@ type Admission struct {
 	Author wire.Pseudonym `json:"-"`
 	Origin Origin         `json:"-"`
 
-	ID            wire.ID          `json:"id"`
-	Entry         wire.ID          `json:"entry"`
-	Number        Number           `json:"version"`
-	Area          wire.Area        `json:"area"`
-	Limits        limits.Limits    `json:"limits"`
-	Until         Day              `json:"valid_until"`
-	State         AdmissionState   `json:"state"`
-	Hash          wire.Hash        `json:"manifest_hash"`
-	RequestedBy   wire.Pseudonym   `json:"requested_by"`
-	Requested     wire.Timestamp   `json:"requested"`
-	Reviewer      wire.Pseudonym   `json:"reviewer,omitzero"`
-	Decided       wire.Timestamp   `json:"decided,omitzero"`
-	InheritedFrom wire.ID          `json:"inherited_from,omitzero"`
-	Reason        string           `json:"reason,omitzero"`
-	Incident      wire.ID          `json:"incident,omitzero"`
-	Changed       wire.Timestamp   `json:"changed"`
-	Evidence      wire.EvidenceRef `json:"evidence,omitzero"`
+	ID            wire.ID        `json:"id"`
+	Entry         wire.ID        `json:"entry"`
+	Number        Number         `json:"version"`
+	Area          wire.Area      `json:"area"`
+	Limits        limits.Limits  `json:"limits"`
+	Until         Day            `json:"valid_until"`
+	State         AdmissionState `json:"state"`
+	Hash          wire.Hash      `json:"manifest_hash"`
+	RequestedBy   wire.Pseudonym `json:"requested_by"`
+	Requested     wire.Timestamp `json:"requested"`
+	Reviewer      wire.Pseudonym `json:"reviewer,omitzero"`
+	Decided       wire.Timestamp `json:"decided,omitzero"`
+	InheritedFrom wire.ID        `json:"inherited_from,omitzero"`
+	Reason        string         `json:"reason,omitzero"`
+	Incident      wire.ID        `json:"incident,omitzero"`
+	// Revalidation is nil until K08 has tested what an incident blocks.
+	Revalidation *Retest          `json:"revalidation,omitzero"`
+	Changed      wire.Timestamp   `json:"changed"`
+	Evidence     wire.EvidenceRef `json:"evidence,omitzero"`
 }
 
 // inForce says whether an admission counts for its entry and area.
@@ -67,9 +69,10 @@ func (a Admission) runsHere() bool {
 	return a.About.Kind == Agent && a.Origin != External
 }
 
-// becomes returns the admission in another state. An incident belongs to one change only.
+// becomes returns the admission in another state. An incident belongs to one change only, and so does what
+// K08 has found because of it.
 func (a Admission) becomes(state AdmissionState, reason string) Admission {
-	a.State, a.Reason, a.Incident, a.Changed = state, reason, "", wire.Now()
+	a.State, a.Reason, a.Incident, a.Revalidation, a.Changed = state, reason, "", nil, wire.Now()
 	return a
 }
 
