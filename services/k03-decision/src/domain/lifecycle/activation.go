@@ -26,6 +26,9 @@ type Instances interface {
 	Confirm(ctx context.Context, preparation string) error
 	// Release ends a preparation that no switch has ended.
 	Release(ctx context.Context, preparation string) error
+	// Settle returns when no instance decides by the rules from before the last switch any more: all have
+	// taken over the new ones, or stopped deciding.
+	Settle(ctx context.Context)
 }
 
 // Signer signs with the key of K03 for policies and checks its signatures.
@@ -40,7 +43,8 @@ var sources = map[Change][]State{
 }
 
 // Activate puts an approved version into force, or with ToRollBack one that was in force before. When
-// something fails on the way, the rules stay as they are. With ToShadow they stay in any case.
+// something fails on the way, the rules stay as they are. With ToShadow they stay in any case. When it
+// returns a version in force, that is so for every question from then on.
 func (a *Administration) Activate(
 	ctx context.Context, call callctx.Call, set string, number int, change Change,
 ) (*Version, error) {
@@ -63,6 +67,7 @@ func (a *Administration) Activate(
 	if version, err = a.switchTo(ctx, version, change, preparation); err != nil {
 		return nil, errors.Join(err, a.Instances.Release(ctx, preparation))
 	}
+	a.Instances.Settle(ctx)
 	return version, nil
 }
 

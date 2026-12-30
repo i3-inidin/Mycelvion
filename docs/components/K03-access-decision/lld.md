@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.20 (decisions that were made before 10.1; data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 30 Dec 2026, draft 0.21 (when an activation is answered 5.3; IDs and areas of rule sets and scopes 4.1; decisions that were made before 10.1; data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -238,7 +238,7 @@ Each instance decides from memory, so all of them have to change the rules toget
 
 1. Every instance looks at the plan once a second, and every 100 ms while a version is being prepared. It loads that version beside the rules in force, without any effect, and says so.
 2. When all have said so, K03 signs the version. One transaction then makes sure that nobody is missing, writes the evidence, changes the states and raises the generation. If an instance is still missing after 10 s, nothing changes (`k03.halted.policy_version`). One version is prepared at a time (`k03.conflict.state`).
-3. Each instance takes over the rules of the new generation and says so. As soon as nobody is behind, the event leaves. Events about other steps do not wait and can overtake it.
+3. Each instance takes over the rules of the new generation and says so. As soon as nobody is behind, the event leaves, and whoever activated the version gets the answer. Events about other steps do not wait and can overtake it.
 
 | An instance that | does |
 |---|---|
@@ -250,7 +250,7 @@ Each instance decides from memory, so all of them have to change the rules toget
 | starts | load and check all areas before it joins; it does not start without one of them |
 | ends | leave, so nobody waits for it |
 
-After a switch an instance therefore decides by the old rules for normally less than a second and never longer than 5 s; the event says that this is over. Somebody has to restore the store when an area halts: K03 does not go back to other rules by itself.
+After a switch an instance therefore decides by the old rules for normally less than a second and never longer than 5 s. If an instance says nothing in this time, the answer to the activation leaves nevertheless, because that instance has stopped deciding, and only the event waits. So whoever has the answer can rely on the new rules, whichever instance decides next. Somebody has to restore the store when an area halts: K03 does not go back to other rules by itself.
 
 ---
 

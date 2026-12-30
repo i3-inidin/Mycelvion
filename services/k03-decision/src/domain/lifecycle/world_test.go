@@ -161,6 +161,11 @@ func (w *world) Release(_ context.Context, preparation string) error {
 	return nil
 }
 
+// Settle implements Instances.
+func (w *world) Settle(context.Context) {
+	w.order = append(w.order, "settle")
+}
+
 // Sign implements Signer. The signature is the statement itself.
 func (w *world) Sign(_ context.Context, statement []byte) (jsontext.Value, error) {
 	w.order = append(w.order, "sign")

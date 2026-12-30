@@ -31,7 +31,7 @@ func TestActivationGoesStepByStep(t *testing.T) {
 	if activated.State != Active || string(activated.Signature) != statement || activated.Evidence.Sequence != 7 {
 		t.Errorf("activated %+v", activated)
 	}
-	if !slices.Equal(world.order, []string{"prepare", "sign", "confirm sales 1", "prove"}) {
+	if !slices.Equal(world.order, []string{"prepare", "sign", "confirm sales 1", "prove", "settle"}) {
 		t.Errorf("order %q", world.order)
 	}
 	step := world.steps[0]

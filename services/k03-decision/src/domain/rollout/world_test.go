@@ -99,6 +99,18 @@ func (m *meeting) End(_ context.Context, preparation string) error {
 	return m.failure
 }
 
+// Behind implements Store.
+func (m *meeting) Behind(context.Context) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, standing := range m.standings {
+		if standing.Generation < m.plan.Generation {
+			return true, m.failure
+		}
+	}
+	return false, m.failure
+}
+
 // InForce implements Store.
 func (m *meeting) InForce(context.Context) ([]lifecycle.Version, int64, error) {
 	m.mu.Lock()

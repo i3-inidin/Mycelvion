@@ -116,6 +116,21 @@ func (i *Instance) Release(ctx context.Context, preparation string) error {
 	return i.store.End(ctx, preparation)
 }
 
+// Settle implements lifecycle.Instances. All instances had prepared the version, so one that does not
+// say in time that it has taken it over has stopped by itself.
+func (i *Instance) Settle(ctx context.Context) {
+	for end := time.Now().Add(brief); time.Now().Before(end); {
+		if behind, err := i.store.Behind(ctx); err == nil && !behind {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(rush):
+		}
+	}
+}
+
 // wait returns when every instance has loaded a version, or when this takes too long.
 func (i *Instance) wait(ctx context.Context, preparation string) error {
 	for end := time.Now().Add(patience); ; {
