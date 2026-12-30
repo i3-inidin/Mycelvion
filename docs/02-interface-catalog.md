@@ -159,7 +159,9 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k11.action-package.v1` | K11 | K03, K04, K08, K20 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k11-action-package.schema.yaml) |
 | `k11.receipt.v1` | K11 | K20, K21, targets | JSON Schema (JWS payload) | draft (stage 2), [file](../contracts/k11-receipt.schema.yaml) |
 | `k11.events.v1` | K11 | K06, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
-| `k20.guardian.v1` (status, rules, probes) | K20 | K11, K15, K17, K21 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |
+| `k20.guardian.v1` (check of typed actions, detection profile, probes) | K20 | K04, K07, K11, K15, K17, K21 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |
+| `k20.stop.v1` (what a sender gets when nothing was forwarded or no answer came back) | K20 | K01, K11 | JSON Schema (problem body) | draft (stage 2), [file](../contracts/k20-stop.schema.yaml) |
+| `k20.configuration.v1` (tool, targets and routes of one guardian) | Operator | K20 | JSON Schema | draft (stage 2), [file](../contracts/k20-configuration.schema.yaml) |
 | `k20.events.v1` | K20 | K11, K14, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
 | `k21.incidents.v1` | K21 | K01, K08, K15, K17 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
 | `k21.report.v1` | K21 | K01, K04, K08, K11, K14, K15, K20 | AsyncAPI | draft (stage 2), [file](../contracts/k21-report.asyncapi.yaml) |

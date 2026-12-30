@@ -8,8 +8,10 @@ info:
   tags:
   - name: k20
     description: "K20 Guardians"
-  version: "0.1.1"
-  description: "K20 events (K20 LLD, sections 2 and 4), as CloudEvents 1.0.\n"
+  version: "0.2.0"
+  description: >
+    K20 events (K20 LLD, sections 2 and 4), as CloudEvents 1.0. A halt is no block and has no event here;
+    K14 has told everybody.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k20.events.v1
@@ -77,6 +79,10 @@ components:
   messages:
     Blocked:
       name: k20.blocked
+      description: >
+        A guardian has blocked a request and forwarded nothing. K11 takes a block for real only with this
+        event (K11 LLD 4). Action, agent and token are there only when the signature of the token is
+        valid.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -87,20 +93,15 @@ components:
               - guardian
               - protocol
               - reason
-              - action
+              - evidence
               properties:
                 guardian:
+                  description: Name of the guardian in its certificate, e.g. k20
                   type: string
                 protocol:
-                  type: string
-                  enum:
-                  - graph
-                  - smtp
-                  - rest
-                  - ext_authz
-                  - library
+                  $ref: "k20-guardian.openapi.yaml#/components/schemas/Protocol"
                 reason:
-                  type: string
+                  $ref: "k20-guardian.openapi.yaml#/components/schemas/Reason"
                 action:
                   type: string
                 agent:
@@ -128,9 +129,10 @@ components:
               - result
               properties:
                 guardian:
+                  description: Name of the guardian in its certificate, e.g. k20
                   type: string
                 protocol:
-                  type: string
+                  $ref: "k20-guardian.openapi.yaml#/components/schemas/Protocol"
                 probe:
                   type: string
                 result:
