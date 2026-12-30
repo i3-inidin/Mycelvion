@@ -86,14 +86,25 @@ pub async fn unit(
     run(unit, settings, stop).await
 }
 
-/// Runs the unit while a test looks at it.
+/// Runs the unit with the key store for development while a test looks at it.
 pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
+    watch_with(database, Vec::new(), look).await;
+}
+
+/// Runs the unit with settings of a test, which come before the usual ones, while the test looks at
+/// it.
+pub async fn watch_with(
+    database: &TestDatabase,
+    others: Vec<(&'static str, String)>,
+    look: impl AsyncFnOnce(&Running),
+) {
     let kernel = LocalKernel::start_in(database.installation()).await;
     let kernel = kernel.unwrap();
     let privacy = Privacy::start(&kernel.installation).await;
     let collector = kernel.installation.collect().await.unwrap();
     let (server, health) = (free().await, free().await);
-    let mut values = database.settings();
+    let mut values = others;
+    values.extend(database.settings());
     values.extend([
         ("INSTALLATION", "test".to_owned()),
         ("PROFILE", "development".to_owned()),

@@ -26,7 +26,7 @@ use zeroize::Zeroizing;
 
 use crate::domain::Refusal;
 use crate::domain::keys::{KeyVersion, Kind};
-use crate::domain::store::{Created, Input, KeyStore};
+use crate::domain::store::{Created, DOES_NOT_OPEN, Input, KeyStore};
 
 /// The length of a wrapping key.
 const WRAPPING_KEY: usize = 32;
@@ -278,7 +278,3 @@ impl KeyStore for TestStore {
         Box::pin(async move { self.remove(&key.store_id).map_err(Refusal::Store) })
     }
 }
-
-/// The answer to a wrapped data key that somebody has changed, or that belongs elsewhere.
-const DOES_NOT_OPEN: Refusal =
-    Refusal::Invalid("the wrapped data key does not belong to this key and this context");
