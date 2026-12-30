@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.4.0
+version: 0.5.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -38,6 +38,7 @@ names:
   - { name: action_type, place: all, holds: "Action type, from the catalogue of K11" }
   - { name: model, place: all, holds: "Model, by its name in the registry" }
   - { name: task_type, place: all, holds: Task type of K05 }
+  - { name: question_class, place: all, holds: "Class of a question for the latency targets of K05 (ADR-0040)" }
   - { name: data_class, place: all, holds: "Data class, from the catalogue of K03" }
   # Names for log lines only: what helps an administrator to find a fault.
   - { name: component, place: logs, holds: Workload that writes the line }

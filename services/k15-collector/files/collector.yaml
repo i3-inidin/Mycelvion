@@ -31,7 +31,7 @@ processors:
           - >-
             keep_keys(datapoint.attributes,
             ["operation", "caller", "provider", "code", "origin", "kind", "outcome", "subject", "purpose",
-            "area", "agent", "tool", "action_type", "model", "task_type", "data_class"])
+            "area", "agent", "tool", "action_type", "model", "task_type", "question_class", "data_class"])
           - >-
             replace_all_patterns(datapoint.attributes, "value",
             "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
@@ -46,7 +46,7 @@ processors:
           - >-
             keep_keys(span.attributes,
             ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
-            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "data_class"])
+            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "question_class", "data_class"])
           - >-
             replace_all_patterns(span.attributes, "value",
             "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
@@ -58,7 +58,7 @@ processors:
           - >-
             keep_keys(log.attributes,
             ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
-            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "data_class",
+            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "question_class", "data_class",
             "component", "version", "profile", "address", "contract", "node", "term", "cluster", "error",
             "reason", "rule", "stack", "waits_for", "trace", "status", "ms", "id", "size", "entries",
             "indexed", "halts", "count", "attempt", "policy_version", "algorithm", "left_out"])

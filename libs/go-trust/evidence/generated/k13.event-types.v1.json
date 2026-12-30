@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.37.0",
+ "version": "0.38.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -81,12 +81,22 @@
   },
   {
    "type": "f.answer",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k05"
    ],
    "retention": "standard",
    "fields": "type.f.answer",
+   "persons": ""
+  },
+  {
+   "type": "k05.conversation",
+   "version": 1,
+   "writers": [
+    "k05"
+   ],
+   "retention": "standard",
+   "fields": "type.k05.conversation",
    "persons": ""
   },
   {
@@ -1179,6 +1189,24 @@
        "not_allowed_model"
       ]
      },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "task": {
+      "type": "string",
+      "enum": [
+       "answer",
+       "summarise"
+      ]
+     },
+     "question_class": {
+      "type": "string",
+      "enum": [
+       "simple",
+       "complex"
+      ]
+     },
      "claims": {
       "type": "number"
      },
@@ -1205,6 +1233,44 @@
        "maxLength": 256,
        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
       }
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k05.conversation": {
+    "type": "object",
+    "properties": {
+     "conversation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "closed",
+       "destroyed",
+       "claims_removed"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "person",
+       "retention",
+       "erasure",
+       "source_deleted"
+      ]
+     },
+     "questions": {
+      "type": "number"
+     },
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "original": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "claims": {
+      "type": "number"
      }
     },
     "additionalProperties": false

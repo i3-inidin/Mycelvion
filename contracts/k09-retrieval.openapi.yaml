@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.11.0
+  version: 0.12.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -317,7 +317,7 @@ paths:
       operationId: listDeletions
       security:
         - mtls: []
-      x-mycelvion-consumers: [k12, k17]
+      x-mycelvion-consumers: [k05, k12, k17]
       summary: Deletions after a number, in their order
       description: >
         What K09 has deleted, in the order of the numbers, for holders of derived data that compare
