@@ -5,10 +5,11 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Reservations, commits and releases for model budgets and action limits, budget and limit\
     \ administration, and aggregated reports (K16 LLD). The subject (principal, agent, area) comes from\
-    \ the access token; groups from K02.\n"
+    \ the access token; groups from K02. Commit and release come on the caller's own account: what was\
+    \ done has to be counted even when the token of its person is over. Errors: k16-errors.yaml.\n"
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -19,6 +20,7 @@ info:
   - k10
   - k11
   - k15
+  - k17
   - k19
 servers:
 - url: "https://k16-budget.{namespace}.svc"
@@ -33,14 +35,18 @@ tags:
 - name: Limits
 - name: Administration
 - name: Reports
+- name: Data requests
 paths:
   /v1/reservations:
     post:
       tags:
       - Reservations
       operationId: reserve
+      x-mycelvion-consumers: [k06, k10]
       summary: Reserve an estimated amount against all applicable budgets
-      description: "Reserve an estimated amount against all applicable budgets."
+      description: "Reserve an estimated amount against all applicable budgets. It has to fit every hard one;\
+        \ otherwise the answer is k16.forbidden.budget, without saying which one. Where no budget applies, the\
+        \ reservation is granted and only its cost is recorded."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -56,12 +62,11 @@ paths:
               - task
               properties:
                 amount_cents:
-                  type: integer
-                  minimum: 0
+                  $ref: "k16-budget.schemas.yaml#/$defs/Cents"
                 task:
-                  type: string
+                  $ref: "k16-budget.schemas.yaml#/$defs/Task"
                 model:
-                  type: string
+                  $ref: "k16-budget.schemas.yaml#/$defs/Model"
                 lease_seconds:
                   type: integer
                   minimum: 10
@@ -74,6 +79,36 @@ paths:
             application/json:
               schema:
                 $ref: "k16-budget.schemas.yaml#/$defs/Reservation"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/reservations/{reservation}":
+    get:
+      tags:
+      - Reservations
+      operationId: getReservation
+      x-mycelvion-consumers: [k11, k19]
+      summary: "State of a reservation, e.g. for K19 before it issues an action token"
+      description: "State of a reservation of the person behind the call in the area of the token. Any other\
+        \ one is k16.forbidden.reservation, whether it exists or not."
+      parameters:
+      - $ref: "#/components/parameters/Reservation"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Reservation
+          content:
+            application/json:
+              schema:
+                $ref: "k16-budget.schemas.yaml#/$defs/Reservation"
+        "400":
+          $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
         "503":
@@ -83,9 +118,17 @@ paths:
       tags:
       - Reservations
       operationId: commit
-      description: "Commit. Returns: committed; rest released."
+      x-mycelvion-consumers: [k06, k10, k11]
+      summary: Say what a reserved call or action really used; the rest is released
+      description: "Commit. Returns: committed; rest released. Only the component that made the reservation can\
+        \ do it, on its own account and with the purpose of the call. More than was reserved counts in full.\
+        \ After the lease the commit still counts, because the cost has arisen; after a release it is\
+        \ k16.conflict.state. The same commit again gets the same answer."
+      security:
+      - mtls: []
       parameters:
       - $ref: "#/components/parameters/Reservation"
+      - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
@@ -93,24 +136,28 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-              - amount_cents
               properties:
                 amount_cents:
-                  type: integer
-                  minimum: 0
+                  description: "What the call cost; required for a reservation of an amount"
+                  allOf:
+                  - $ref: "k16-budget.schemas.yaml#/$defs/Cents"
+                model:
+                  description: "The model that answered, if it is not the one of the reservation"
+                  allOf:
+                  - $ref: "k16-budget.schemas.yaml#/$defs/Model"
                 quantities:
-                  description: "For limits, the actual quantities per limit name"
+                  description: "For limits, the actual quantities per limit name; a name that is missing\
+                    \ counts as reserved"
                   type: object
                   additionalProperties:
-                    type: integer
+                    $ref: "k16-budget.schemas.yaml#/$defs/Quantity"
                 usage:
                   type: object
                   properties:
                     input_tokens:
-                      type: integer
+                      $ref: "k16-budget.schemas.yaml#/$defs/Quantity"
                     output_tokens:
-                      type: integer
+                      $ref: "k16-budget.schemas.yaml#/$defs/Quantity"
       responses:
         "200":
           description: Committed; rest released
@@ -118,16 +165,28 @@ paths:
             application/json:
               schema:
                 $ref: "k16-budget.schemas.yaml#/$defs/Reservation"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
   "/v1/reservations/{reservation}/release":
     post:
       tags:
       - Reservations
       operationId: release
-      description: "Release. Returns: released."
+      x-mycelvion-consumers: [k06, k10, k11]
+      summary: Give back what was reserved for a call or action that did not take place
+      description: "Release. Returns: released, or expired when the lease was over before. Only the component that\
+        \ made the reservation can do it, on its own account; after a commit it is k16.conflict.state."
+      security:
+      - mtls: []
       parameters:
       - $ref: "#/components/parameters/Reservation"
+      - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       responses:
         "200":
@@ -136,15 +195,24 @@ paths:
             application/json:
               schema:
                 $ref: "k16-budget.schemas.yaml#/$defs/Reservation"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
   /v1/limits/check:
     post:
       tags:
       - Limits
       operationId: checkLimits
+      x-mycelvion-consumers: [k11]
       summary: "Check and reserve quantities against named limits (K11, before the rulebook)"
-      description: "Check and reserve quantities against named limits (K11, before the rulebook)."
+      description: "Check and reserve quantities against named limits (K11, before the rulebook). All of them fit\
+        \ or nothing is reserved. A limit that the area has not defined denies. The entry k16.limit is\
+        \ written before the answer; without it the check halts."
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -161,14 +229,26 @@ paths:
                 quantities:
                   description: "Limit name to quantity, e.g. payments.daily-amount → 1200000"
                   type: object
+                  minProperties: 1
+                  maxProperties: 50
+                  propertyNames:
+                    $ref: "k16-budget.schemas.yaml#/$defs/LimitName"
                   additionalProperties:
-                    type: integer
-                    minimum: 0
+                    $ref: "k16-budget.schemas.yaml#/$defs/Quantity"
                 keys:
-                  description: "Values for limit keys, e.g. recipient domain"
+                  description: "Values of the limit keys that the token does not carry. Of several values, e.g. the\
+                    \ recipients of a mail, each is counted with the quantity. A key that a limit needs must\
+                    \ be there."
                   type: object
-                  additionalProperties:
-                    type: string
+                  properties:
+                    recipient:
+                      $ref: "k16-budget.schemas.yaml#/$defs/KeyValues"
+                    recipient_domain:
+                      $ref: "k16-budget.schemas.yaml#/$defs/KeyValues"
+                    target:
+                      $ref: "k16-budget.schemas.yaml#/$defs/KeyValues"
+                    tool:
+                      $ref: "k16-budget.schemas.yaml#/$defs/KeyValues"
       responses:
         "200":
           description: Result; allow reserves the quantities
@@ -192,161 +272,71 @@ paths:
                     type: array
                     items:
                       type: string
+                  undefined:
+                    description: "Those of them that the area has not defined"
+                    type: array
+                    items:
+                      type: string
                   evidence:
                     $ref: "common.yaml#/$defs/EvidenceRef"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "503":
           $ref: "#/components/responses/Halted"
   /v1/budgets:
-    get:
-      tags:
-      - Administration
-      operationId: listBudgets
-      description: "List budgets. Returns: budgets."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: mine
-        in: query
-        required: false
-        schema:
-          type: boolean
-        description: "Only budgets that apply to the caller, with own usage"
-      responses:
-        "200":
-          description: Budgets
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k16-budget.schemas.yaml#/$defs/Budget"
-    post:
-      tags:
-      - Administration
-      operationId: createBudget
-      description: "Create budget. Returns: created."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "k16-budget.schemas.yaml#/$defs/Budget"
-      responses:
-        "201":
-          description: Created
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+    $ref: "k16-budget.administration.yaml#/budgets"
+  "/v1/budgets/{budget}":
+    $ref: "k16-budget.administration.yaml#/budgets-budget"
   /v1/limits:
+    $ref: "k16-budget.administration.yaml#/limits"
+  "/v1/limits/{limit}":
+    $ref: "k16-budget.administration.yaml#/limits-limit"
+  /v1/reports/usage:
+    $ref: "k16-budget.administration.yaml#/reports-usage"
+  "/v1/data-requests/{request}/usage":
     get:
       tags:
-      - Administration
-      operationId: listLimits
-      description: "List limits. Returns: limits."
+      - Data requests
+      operationId: exportUsage
+      x-mycelvion-consumers: [k17]
+      summary: "Usage records of the person of an access request, only for K17"
+      description: "Usage records of the person of an access request (GDPR Art. 15), oldest first and at most\
+        \ 1,000 at a time. K16 knows the request from the event k17.request.opened; the certificate names\
+        \ K17, the purpose is system.data-requests. The reference in K16's confirmation is this address\
+        \ (K16 LLD 4.3)."
+      security:
+      - mtls: []
       parameters:
+      - name: request
+        in: path
+        required: true
+        schema:
+          $ref: "common.yaml#/$defs/Id"
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
+      - name: after
+        in: query
+        required: false
+        schema:
+          $ref: "common.yaml#/$defs/Id"
+        description: "The next of the answer before; without it the export starts at the oldest record"
       responses:
         "200":
-          description: Limits
+          description: Usage records of the person
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "k16-budget.schemas.yaml#/$defs/Limit"
-    post:
-      tags:
-      - Administration
-      operationId: createLimit
-      description: "Create limit. Returns: created."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "k16-budget.schemas.yaml#/$defs/Limit"
-      responses:
-        "201":
-          description: Created
+                $ref: "k16-budget.schemas.yaml#/$defs/UsageExport"
         "400":
           $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
-  /v1/reports/usage:
-    get:
-      tags:
-      - Reports
-      operationId: usageReport
-      summary: Aggregated usage; groups below the minimum size are merged into other
-      description: "Aggregated usage; groups below the minimum size are merged into other."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: from
-        in: query
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Timestamp"
-      - name: to
-        in: query
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Timestamp"
-      - name: by
-        in: query
-        required: true
-        schema:
-          type: string
-          enum:
-          - area
-          - group
-          - task
-          - model
-          - agent
-      - name: format
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - json
-          - focus-csv
-          default: json
-      responses:
-        "200":
-          description: Report
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: object
-                  properties:
-                    key:
-                      type: string
-                    cost_cents:
-                      type: integer
-                    calls:
-                      type: integer
-                    input_tokens:
-                      type: integer
-                    output_tokens:
-                      type: integer
-            text/csv:
-              schema:
-                type: string
-        "403":
-          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
 components:
   securitySchemes:
     mtls:

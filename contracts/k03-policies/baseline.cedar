@@ -86,6 +86,7 @@ forbid (principal, action in [
   Mycelvion::Action::"policy.read", Mycelvion::Action::"policy.manage", Mycelvion::Action::"audit.read",
   Mycelvion::Action::"model.manage", Mycelvion::Action::"knowledge.manage",
   Mycelvion::Action::"feature.manage", Mycelvion::Action::"secret.manage",
+  Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage",
   Mycelvion::Action::"halt.order", Mycelvion::Action::"halt.release"
 ], resource)
 when { context has agent };

@@ -355,7 +355,7 @@
   },
   {
    "type": "k16.limit",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k16"
    ],
@@ -365,12 +365,22 @@
   },
   {
    "type": "k16.budget",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k16"
    ],
    "retention": "standard",
    "fields": "type.k16.budget",
+   "persons": ""
+  },
+  {
+   "type": "k16.limit-definition",
+   "version": 1,
+   "writers": [
+    "k16"
+   ],
+   "retention": "standard",
+   "fields": "type.k16.limit-definition",
    "persons": ""
   },
   {
@@ -2158,6 +2168,15 @@
        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
       }
      },
+     "undefined": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
      "reservation": {
       "$ref": "#/$defs/common.Id"
      }
@@ -2187,6 +2206,64 @@
        "user",
        "agent"
       ]
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "hard",
+       "soft"
+      ]
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "amount_cents": {
+      "type": "number"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k16.limit-definition": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "created",
+       "changed",
+       "deleted"
+      ]
+     },
+     "unit": {
+      "type": "string",
+      "enum": [
+       "count",
+       "amount_cents"
+      ]
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "hour",
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "maximum": {
+      "type": "number"
      }
     },
     "additionalProperties": false

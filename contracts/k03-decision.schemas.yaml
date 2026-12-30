@@ -25,7 +25,8 @@ $defs:
         description: Entity type of k03.policy-schema.v1; the ID of each type is in K03 LLD 4.1
         type: string
         enum: [Document, KnowledgeSpace, KnowledgeScope, PersonalStore, Model, ModelCatalogue, Target, Group, Agent,
-               ExternalAgent, RegistryEntry, Feature, Secret, HaltScope, PolicySet, AuditScope]
+               ExternalAgent, RegistryEntry, Feature, Secret, HaltScope, PolicySet, AuditScope,
+               CostScope]
       id: { type: string, minLength: 1, maxLength: 256 }
       attributes: { $ref: "#/$defs/ResourceAttributes" }
   ResourceAttributes:

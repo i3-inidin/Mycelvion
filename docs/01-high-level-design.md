@@ -334,7 +334,7 @@ Stage 0 turns this table into a dependency matrix that states, per component, wh
 | K14 Kill switch | K13 |
 | K21 Reporting system | K08 (revalidation), K11, K13, K14, K15, K20 |
 | K15 Observability | K13 |
-| K16 Costs | K04, K15 |
+| K16 Costs | K02 (groups), K03 (administration, reports), K13; K17 for data requests |
 | K17 Co-determination, data protection | K09, K12, K13 |
 | K18 Keys, package, operations | K22 (certificates of its callers) |
 | K22 Certificate authority | (base: installation root, key store) |

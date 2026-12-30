@@ -60,6 +60,11 @@ when { principal in Mycelvion::Group::"policy-admins" };
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"audit.read", resource is Mycelvion::AuditScope)
 when { principal in Mycelvion::Group::"auditors" };
 
+@id("default.cost.admins-manage")
+@reason("K16 LLD 4: cost administrators see the costs of their area and set its budgets and limits")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage"], resource is Mycelvion::CostScope)
+when { principal in Mycelvion::Group::"cost-admins" };
+
 // Halts and releases (K14 LLD 3.2 to 3.4). K14 asks for the second person of an installation halt.
 @id("default.halt.operators")
 @reason("halt operators stop and release everything below the installation")

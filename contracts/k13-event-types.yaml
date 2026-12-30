@@ -365,19 +365,33 @@ types:
       revision: { type: number, note: "of the entry after the change; f.model names that of the rules" }
       config_hash: { type: hash }
   k16.limit:
-    version: 1
+    version: 2
     writers: [k16]
     fields:
       result: { type: code, values: [allow, deny] }
-      limits: { type: ref_list }
+      limits: { type: ref_list, note: "with allow those that were checked, with deny those that denied" }
+      undefined: { type: ref_list, note: "with deny those that the area has not defined" }
       reservation: { type: id }
   k16.budget:
-    version: 1
+    version: 2
     writers: [k16]
     fields:
       budget: { type: id }
       change: { type: code, values: [created, changed, deleted, exhausted] }
       scope: { type: code, values: [area, group, user, agent] }
+      kind: { type: code, values: [hard, soft] }
+      period: { type: code, values: [day, week, month] }
+      amount_cents: { type: number, note: "after the change" }
+  k16.limit-definition:
+    version: 1
+    writers: [k16]
+    fields:
+      limit: { type: id }
+      name: { type: short_text }
+      change: { type: code, values: [created, changed, deleted] }
+      unit: { type: code, values: [count, amount_cents] }
+      period: { type: code, values: [hour, day, week, month] }
+      maximum: { type: number, note: "after the change" }
   k01.external:
     version: 2
     writers: [k01]

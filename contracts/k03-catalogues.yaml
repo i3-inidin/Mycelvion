@@ -134,6 +134,10 @@ system_purposes:
       look up the people a source names (K09 LLD 3)
   - id: system.deletions
     description: Follow what K09 has deleted, so that nothing derived from it stays (I-09)
+  - id: system.data-requests
+    description: >
+      Carry out what K17 orchestrates for a person: hand over or erase their data, confirm it, and ask
+      for legal holds before anything is deleted (K17 LLD 3)
 scope_patterns:
   # Resource part of a delegation scope <mode>:<resource> (K03 LLD 3.2). Closed list: K02
   # refuses other patterns when a delegation is created. covers: what a request's resource
