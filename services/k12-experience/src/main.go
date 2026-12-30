@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/pseudonyms"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/config"
 )
 
 // version is set when the image is built.
@@ -89,10 +90,11 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 // serve answers the contract with the parts. An operation without a handler answers that it is not
 // built yet. The design of K12 names no halts: the components that ask it check them.
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
+	settings := config.Read(base.Settings)
 	base.Go("hash keys", made.hashes.Run)
 	base.Health.AddNotice("hash keys", made.hashes.Confirmed)
 	follower := &knowledge.Follower{
-		Calls:   made.kernel.Client(knowledge.Provider(base.Settings.Address("K09_ADDRESS"))),
+		Calls:   made.kernel.Client(knowledge.Provider(settings.Knowledge)),
 		Records: made.store, Proofs: made.chain, Log: base.Log, Now: made.now, Pause: made.pause,
 	}
 	if err := follower.Attach(base, made.bus); err != nil {
@@ -101,8 +103,10 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	handlers := api.Runs(api.Recorder{
 		Hashes: made.hashes, Records: made.store, Seals: made.box, Proofs: made.chain, Now: made.now,
 	})
+	rights := made.kernel.Decisions()
 	maps.Copy(handlers, api.Personal(api.Memory{
-		Rights: made.kernel.Decisions(), Stores: personal.New(made.keys, made.store, made.now),
+		Rights: rights, Stores: personal.New(made.keys, made.store, made.now),
 	}))
+	maps.Copy(handlers, api.Reports(api.Reporter{Rights: rights, Counts: made.store, Least: settings.Least}))
 	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Experience, Handlers: handlers}))
 }
