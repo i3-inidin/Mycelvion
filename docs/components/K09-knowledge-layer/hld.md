@@ -13,7 +13,7 @@ K09 is **crossing 1**: the only way knowledge enters the platform (path W) and t
 
 ## 2. Responsibility
 
-- **W1 connectors** per open standard: MCP, REST with OpenAPI, OData, Microsoft Graph, WebDAV, IMAP, Git and S3 in stage 1. Each connector defines how it takes over access rights.
+- **W1 connectors** per open standard: MCP, REST with OpenAPI, OData, Microsoft Graph, WebDAV, IMAP, Git, S3 and directories of files in stage 1. Each connector defines how it takes over access rights.
 - **W2 source store:** the original with its revisions, authoritative (I-08).
 - **W3 derivatives:** extracted text with anchors, full-text index, vector index, statements and glossary, each versioned with provenance to the originals.
 - **F4 retrieval:** fixed query snapshot, hybrid search, per-hit decision by K03 immediately before release (I-04), evidence with exact text passages; live retrieval on the user's behalf in parallel.

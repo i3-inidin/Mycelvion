@@ -1,0 +1,20 @@
+{
+  "unit": "k09-vectors",
+  "workload": "k09-vectors",
+  "provides": [],
+  "calls": [],
+  "program": {
+    "image": "qdrant/qdrant:v1.21.0-unprivileged@sha256:fb311b3c104360680119824dd722ba596c89a9bea94abb05bbad6f00aaa261da",
+    "user": "1000:1000",
+    "port": 6333,
+    "health": "/readyz",
+    "arguments": ["./qdrant", "--config-path", "/etc/k09-vectors/qdrant.yaml"],
+    "environment": {
+      "QDRANT_INIT_FILE_PATH": "/tmp/initialized"
+    },
+    "data": "/qdrant/storage",
+    "temporary": ["/tmp"],
+    "files": "/etc/k09-vectors",
+    "memory": 1024
+  }
+}

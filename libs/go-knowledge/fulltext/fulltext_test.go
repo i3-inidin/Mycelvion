@@ -82,7 +82,7 @@ func put(t *testing.T, index *fulltext.Index, in knowledge.Partition, made []kno
 
 // search returns the texts that are found.
 func search(
-	t *testing.T, index *fulltext.Index, in knowledge.Partition, wanted fulltext.Question,
+	t *testing.T, index *fulltext.Index, in knowledge.Partition, wanted knowledge.Question,
 ) (texts []string) {
 	t.Helper()
 	if wanted.Limit == 0 {
@@ -107,17 +107,17 @@ func TestPassagesAreFoundByTheirWords(t *testing.T) {
 		"erstattete Reise": {german}, "book train": {english}, "kd-4711/A": {identifier},
 		"nothing of this kind": nil, "(": nil,
 	} {
-		if found := search(t, index, in, fulltext.Question{Words: words}); !slices.Equal(found, expected) {
+		if found := search(t, index, in, knowledge.Question{Words: words}); !slices.Equal(found, expected) {
 			t.Errorf("%q finds %q", words, found)
 		}
 	}
-	if found := search(t, index, in, fulltext.Question{Words: "handbook"}); len(found) != 3 {
+	if found := search(t, index, in, knowledge.Question{Words: "handbook"}); len(found) != 3 {
 		t.Errorf("the title finds %q", found)
 	}
-	if found := search(t, index, in, fulltext.Question{Words: "handbook", Limit: 2}); len(found) != 2 {
+	if found := search(t, index, in, knowledge.Question{Words: "handbook", Limit: 2}); len(found) != 2 {
 		t.Errorf("the limit is not kept: %q", found)
 	}
-	found, err := index.Search(servicetest.Run(t), in, fulltext.Question{Words: "trains", Limit: 1})
+	found, err := index.Search(servicetest.Run(t), in, knowledge.Question{Words: "trains", Limit: 1})
 	if err != nil || len(found) != 1 || found[0] != made[1] {
 		t.Errorf("the entry %+v comes back as %+v, %v", made[1], found, err)
 	}
@@ -129,15 +129,15 @@ func TestASearchCanBeNarrowed(t *testing.T) {
 	second[0].Passage.Language = ""
 	put(t, index, in, slices.Concat(first, second))
 	for name, expected := range map[string]struct {
-		wanted fulltext.Question
+		wanted knowledge.Question
 		count  int
 	}{
-		"no limits":         {fulltext.Question{}, 2},
-		"one source":        {fulltext.Question{Sources: []wire.ID{first[0].Source}}, 1},
-		"no source":         {fulltext.Question{Sources: []wire.ID{}}, 0},
-		"one language":      {fulltext.Question{Languages: []string{"en"}}, 1},
-		"another language":  {fulltext.Question{Languages: []string{"de"}}, 0},
-		"source, languages": {fulltext.Question{Sources: []wire.ID{second[0].Source}, Languages: []string{"en"}}, 0},
+		"no limits":         {knowledge.Question{}, 2},
+		"one source":        {knowledge.Question{Sources: []wire.ID{first[0].Source}}, 1},
+		"no source":         {knowledge.Question{Sources: []wire.ID{}}, 0},
+		"one language":      {knowledge.Question{Languages: []string{"en"}}, 1},
+		"another language":  {knowledge.Question{Languages: []string{"de"}}, 0},
+		"source, languages": {knowledge.Question{Sources: []wire.ID{second[0].Source}, Languages: []string{"en"}}, 0},
 	} {
 		expected.wanted.Words = "trains"
 		if found := search(t, index, in, expected.wanted); len(found) != expected.count {
@@ -154,7 +154,8 @@ func TestReplacedPassagesAreOnlyFoundByTheirID(t *testing.T) {
 	if err := index.Retire(ctx, in, []wire.ID{retired, unknown}); err != nil {
 		t.Fatal(err)
 	}
-	if found := search(t, index, in, fulltext.Question{Words: "handbook"}); !slices.Equal(found, []string{identifier}) {
+	found := search(t, index, in, knowledge.Question{Words: "handbook"})
+	if !slices.Equal(found, []string{identifier}) {
 		t.Errorf("found %q", found)
 	}
 	if entry, err := index.Get(ctx, in, retired); err != nil || entry == nil || *entry != made[0] {
@@ -163,8 +164,12 @@ func TestReplacedPassagesAreOnlyFoundByTheirID(t *testing.T) {
 	if entry, err := index.Get(ctx, in, unknown); err != nil || entry != nil {
 		t.Errorf("a passage that is not there is %+v, %v", entry, err)
 	}
+	several, err := index.Entries(ctx, in, []wire.ID{made[1].Passage.ID, retired, unknown})
+	if err != nil || len(several) != 2 || several[retired] != made[0] || several[made[1].Passage.ID] != made[1] {
+		t.Errorf("several at once are %+v, %v", several, err)
+	}
 	put(t, index, in, made)
-	if found := search(t, index, in, fulltext.Question{Words: "handbook"}); len(found) != 2 {
+	if found := search(t, index, in, knowledge.Question{Words: "handbook"}); len(found) != 2 {
 		t.Errorf("after another change %q is found", found)
 	}
 }
@@ -182,7 +187,7 @@ func TestNothingOfARemovedObjectIsLeft(t *testing.T) {
 	if err := index.Retire(ctx, in, []wire.ID{made[0].Passage.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if found := search(t, index, in, fulltext.Question{Words: "trains", Limit: 2000}); len(found) != 1100 {
+	if found := search(t, index, in, knowledge.Question{Words: "trains", Limit: 2000}); len(found) != 1100 {
 		t.Errorf("%d passages are found", len(found))
 	}
 	for _, empty := range []knowledge.Partition{in, in, partition(t)} {
@@ -190,7 +195,7 @@ func TestNothingOfARemovedObjectIsLeft(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if found := search(t, index, in, fulltext.Question{Words: "trains", Limit: 2000}); !slices.Equal(
+	if found := search(t, index, in, knowledge.Question{Words: "trains", Limit: 2000}); !slices.Equal(
 		found, []string{english}) {
 		t.Errorf("%d passages are left", len(found))
 	}
@@ -219,10 +224,11 @@ func TestAnIndexThatIsAway(t *testing.T) {
 	made := entries(t, english)
 	put(t, index, in, made)
 	knowledgetest.Outage(t, knowledgetest.Search, func() {
-		_, searched := index.Search(ctx, in, fulltext.Question{Words: "trains", Limit: 1})
+		_, searched := index.Search(ctx, in, knowledge.Question{Words: "trains", Limit: 1})
 		_, got := index.Get(ctx, in, made[0].Passage.ID)
+		_, several := index.Entries(ctx, in, []wire.ID{made[0].Passage.ID})
 		for name, err := range map[string]error{
-			"search": searched, "get": got, "put": index.Put(ctx, in, made),
+			"search": searched, "get": got, "several": several, "put": index.Put(ctx, in, made),
 			"remove": index.Remove(ctx, in, made[0].Passage.Object),
 		} {
 			if found, known := problem.As(err); !known || found.Code != "k09.unavailable.provider" {
@@ -231,7 +237,7 @@ func TestAnIndexThatIsAway(t *testing.T) {
 		}
 	})
 	knowledgetest.Await(t, "the index", func() bool {
-		found, err := index.Search(ctx, in, fulltext.Question{Words: "trains", Limit: 1})
+		found, err := index.Search(ctx, in, knowledge.Question{Words: "trains", Limit: 1})
 		return err == nil && len(found) == 1
 	})
 }

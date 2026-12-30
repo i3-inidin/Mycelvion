@@ -3,6 +3,7 @@
 package records
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/jackc/pgx/v5"
@@ -13,13 +14,19 @@ import (
 
 const (
 	// object finds an object that is not deleted.
-	object = `SELECT id, source, area, name, container, data_class, external_author, revision, rights, described,
+	object = `SELECT id, source, area, name, container, label, external_author, revision, rights, described,
   confirmed, evidence FROM object WHERE deletion IS NULL AND `
-	saveObject = `INSERT INTO object (id, source, area, name, name_hash, container, data_class, external_author,
+	saveObject = `INSERT INTO object (id, source, area, name, name_hash, container, label, external_author,
   revision, rights, described, confirmed, evidence) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-ON CONFLICT (id) DO UPDATE SET container = excluded.container, data_class = excluded.data_class,
+ON CONFLICT (id) DO UPDATE SET container = excluded.container, label = excluded.label,
   external_author = excluded.external_author, revision = excluded.revision, rights = excluded.rights,
   described = excluded.described, confirmed = excluded.confirmed, evidence = excluded.evidence`
+
+	held = `SELECT object.id, object.name, revision.source_version FROM object
+  JOIN revision ON revision.object = object.id AND revision.number = object.revision
+WHERE object.source = $1 AND object.deletion IS NULL AND object.id > $2 ORDER BY object.id LIMIT $3`
+	// before comes before every object.
+	before = "00000000-0000-0000-0000-000000000000"
 
 	revision = `SELECT object, number, content_hash, size, media_type, language, source_version, modified, place, key,
   wrapped, description, evidence FROM revision WHERE object = $1 AND number = $2`
@@ -64,11 +71,25 @@ func (d *Database) Item(ctx context.Context, id wire.ID) (found *knowledge.Objec
 	return found, err
 }
 
+// Held returns the next items of a source in the order of their objects, after one of them or from the
+// beginning.
+func (d *Database) Held(ctx context.Context, source, after wire.ID, limit int) (found []knowledge.Held, err error) {
+	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		rows, _ := tx.Query(ctx, held, string(source), cmp.Or(string(after), before), limit)
+		found, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (item knowledge.Held, err error) {
+			err = row.Scan(&item.Object, &item.Name, &item.SourceVersion)
+			return item, err
+		})
+		return err
+	})
+	return found, err
+}
+
 // SaveObject creates an object, or changes what can change about it.
 func (d *Database) SaveObject(ctx context.Context, object knowledge.Object) error {
 	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, saveObject, string(object.ID), string(object.Source), string(object.Area), object.Name,
-			hashOf(object.Name), object.Container, object.DataClass, object.ExternalAuthor, object.Revision,
+			hashOf(object.Name), object.Container, object.Label, object.ExternalAuthor, object.Revision,
 			object.Rights, string(object.Described), object.Confirmed, object.Evidence.Form())
 		return err
 	})
@@ -117,7 +138,7 @@ func (d *Database) SaveRights(ctx context.Context, object wire.ID, added knowled
 // readObject reads a row of the query object.
 func readObject(row pgx.CollectableRow) (object knowledge.Object, err error) {
 	var evidence string
-	err = row.Scan(&object.ID, &object.Source, &object.Area, &object.Name, &object.Container, &object.DataClass,
+	err = row.Scan(&object.ID, &object.Source, &object.Area, &object.Name, &object.Container, &object.Label,
 		&object.ExternalAuthor, &object.Revision, &object.Rights, &object.Described, &object.Confirmed, &evidence)
 	if err != nil {
 		return object, err
@@ -141,10 +162,13 @@ func readRevision(row pgx.CollectableRow) (revision knowledge.Revision, err erro
 }
 
 // readRights reads a row of the query rights.
-func readRights(row pgx.CollectableRow) (rights knowledge.Rights, err error) {
+func readRights(row pgx.CollectableRow) (knowledge.Rights, error) { return scanRights(row) }
+
+// scanRights reads rights from a row, after the columns before them.
+func scanRights(row pgx.CollectableRow, before ...any) (rights knowledge.Rights, err error) {
 	var persons []string
 	var owner, evidence string
-	err = row.Scan(&rights.Version, &rights.Groups, &persons, &owner, &rights.Stale, &evidence)
+	err = row.Scan(append(before, &rights.Version, &rights.Groups, &persons, &owner, &rights.Stale, &evidence)...)
 	if err != nil {
 		return rights, err
 	}

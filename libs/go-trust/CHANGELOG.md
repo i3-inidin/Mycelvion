@@ -27,12 +27,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `evidence.Reader.OfRun`: the entries a component has written in a run, with the area and the people of each.
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
 - `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
+- A component's own token for the area that a call names; before, it was always for the first one that K02 lists.
 
 ### Changed
 
 - `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
 - Questions to K03 can name the type of an action, for packages and for approvals.
 - Questions to K03 name the action type of a package and the channel.
+- Test tokens without a scope of their own have one of the form that K02 issues, `read:knowledge`.
 
 ### Fixed
 

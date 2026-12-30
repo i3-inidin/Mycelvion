@@ -34,8 +34,8 @@ const (
 	issuedType  = "urn:ietf:params:oauth:token-type:access_token"
 	exchange    = "urn:ietf:params:oauth:grant-type:token-exchange"
 	defaultArea = "default"
-	// defaultScope is one of the scopes a token can have (contract k02.access-token.v1).
-	defaultScope = "knowledge:read"
+	// defaultScope has the form of every scope: what is allowed, and with what (K02 LLD 2.1).
+	defaultScope = "read:knowledge"
 )
 
 // Issuer issues access tokens.
@@ -214,7 +214,7 @@ func (i *Issuer) token(ctx context.Context, request *server.Request) (*server.An
 	if err != nil {
 		return refuse(http.StatusBadRequest, "invalid_dpop_proof"), nil
 	}
-	claims := callctx.Token{Subject: wire.Pseudonym("s-" + holder)}
+	claims := callctx.Token{Subject: wire.Pseudonym("s-" + holder), Area: wire.Area(form.Get("area"))}
 	if form.Get("grant_type") == exchange {
 		if claims, err = i.read(form.Get("subject_token"), holder); err != nil {
 			return refuse(http.StatusBadRequest, "invalid_grant"), nil

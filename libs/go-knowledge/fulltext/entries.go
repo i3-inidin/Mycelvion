@@ -9,34 +9,24 @@ import (
 	"net/http"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/document"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // lot is the number of changes in one request.
 const lot = 500
 
-// document is the form in which the index keeps an entry.
-type document struct {
-	Object   wire.ID `json:"object"`
-	Source   wire.ID `json:"source"`
-	Revision int     `json:"revision"`
+// kept is the form in which the index keeps an entry.
+type kept struct {
+	document.Document
 	// Current is false for a passage that others have replaced.
-	Current  bool   `json:"current"`
-	Position int    `json:"position"`
-	Start    int    `json:"start"`
-	End      int    `json:"end"`
-	Page     int    `json:"page"`
-	Path     string `json:"path"`
-	Text     string `json:"text"`
-	Title    string `json:"title"`
-	Link     string `json:"link"`
-	Language string `json:"language"`
+	Current bool `json:"current"`
 }
 
 // hit is an entry as the index returns it.
 type hit struct {
-	ID     wire.ID  `json:"_id"`
-	Source document `json:"_source"`
+	ID     wire.ID `json:"_id"`
+	Source kept    `json:"_source"`
 }
 
 // change is a change of one entry.
@@ -57,27 +47,8 @@ type outcome struct {
 	} `json:"items"`
 }
 
-// documentOf returns the form of an entry that searches find.
-func documentOf(entry knowledge.Entry) document {
-	passage := entry.Passage
-	return document{
-		Object: passage.Object, Source: entry.Source, Revision: passage.Revision, Current: true,
-		Position: passage.Position, Start: passage.Start, End: passage.End, Page: passage.Page, Path: passage.Path,
-		Text: passage.Text, Title: entry.Described.Title, Link: entry.Described.Link, Language: passage.Language,
-	}
-}
-
 // entry returns the entry of a hit.
-func (h hit) entry() knowledge.Entry {
-	kept := h.Source
-	return knowledge.Entry{
-		Passage: knowledge.Passage{
-			ID: h.ID, Object: kept.Object, Revision: kept.Revision, Position: kept.Position, Start: kept.Start,
-			End: kept.End, Page: kept.Page, Path: kept.Path, Text: kept.Text, Language: kept.Language,
-		},
-		Described: knowledge.Description{Title: kept.Title, Link: kept.Link}, Source: kept.Source,
-	}
-}
+func (h hit) entry() knowledge.Entry { return h.Source.Entry(h.ID) }
 
 // apply carries out changes in lots. With the answer to the last one every search sees all of them.
 func (i *Index) apply(ctx context.Context, in knowledge.Partition, changes []change) error {

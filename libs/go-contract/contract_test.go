@@ -172,6 +172,20 @@ func TestResponsesOutsideTheContractAreFaults(t *testing.T) {
 	}
 }
 
+func TestOnlyAFileCanBeEmpty(t *testing.T) {
+	operation := &Operation{Responses: map[string]map[string]string{
+		"200": {fileType: "File"}, "201": {"application/json": "Thing"}, "204": {},
+	}}
+	for status, valid := range map[int]bool{200: true, 201: false, 204: true} {
+		if err := operation.CheckResponse(status, "", nil); (err == nil) != valid {
+			t.Errorf("an empty answer with status %d: %v", status, err)
+		}
+	}
+	if err := operation.CheckResponse(204, fileType, []byte("x")); err == nil {
+		t.Error("a file is accepted where nothing is expected")
+	}
+}
+
 func TestParametersAreReadInTheirType(t *testing.T) {
 	operation := &Operation{
 		ID:       "sample",
