@@ -1,4 +1,5 @@
-//! One version of an `OpenAPI` contract, or of a contract that describes one JSON document.
+//! One version of an `OpenAPI` contract, or of a contract that describes one JSON document or the
+//! types of the evidence chain.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -10,6 +11,7 @@ use serde_json::Value;
 use crate::Unusable;
 use crate::check::{Fault, Schemas};
 use crate::described::Described;
+use crate::evidence::{DescribedType, EvidenceType};
 use crate::operation::Operation;
 
 /// The generated form.
@@ -24,6 +26,8 @@ struct Generated {
     /// The name of the schema when the contract describes one document, such as a token.
     schema: Option<String>,
     #[serde(default)]
+    types: Vec<DescribedType>,
+    #[serde(default)]
     schemas: Value,
 }
 
@@ -33,6 +37,7 @@ pub struct Contract {
     version: String,
     operations: Vec<Operation>,
     document: Option<String>,
+    types: Vec<EvidenceType>,
     schemas: Arc<Schemas>,
 }
 
@@ -48,12 +53,17 @@ impl Contract {
         let name = parsed.contract;
         let unusable = |reason: String| Unusable(format!("contract {name}: {reason}"));
         let operations = parsed.operations.iter().flat_map(Described::schemas);
-        let names = operations.chain(parsed.schema.as_deref());
+        let types = parsed.types.iter().map(|each| each.fields.as_str());
+        let names = operations.chain(parsed.schema.as_deref()).chain(types);
         let schemas = Schemas::compile(parsed.schemas, names).map_err(unusable)?;
         let schemas = Arc::new(schemas);
         let connect = |described| Operation::new(described, &parsed.consumers, &schemas);
         let operations: Result<_, String> = parsed.operations.into_iter().map(connect).collect();
+        let types = parsed.types.into_iter();
         Ok(Self {
+            types: types
+                .map(|each| EvidenceType::new(each, &schemas))
+                .collect(),
             operations: operations.map_err(unusable)?,
             version: parsed.version,
             document: parsed.schema,
@@ -109,6 +119,12 @@ impl Contract {
             .filter(|operation| operation.method() == method)
             .filter_map(|operation| Some((operation, operation.values(&segments)?)))
             .min_by_key(|(_, values)| values.len())
+    }
+
+    /// Returns the type of evidence with a name, e.g. `system.refused`.
+    #[must_use]
+    pub fn evidence_type(&self, name: &str) -> Option<&EvidenceType> {
+        self.types.iter().find(|each| each.name() == name)
     }
 
     /// Checks a JSON text against a contract that describes one document, such as the claims of

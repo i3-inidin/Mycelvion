@@ -37,6 +37,7 @@ pub struct Provider {
     address: String,
     contract: Contract,
     failure: &'static str,
+    refusal: &'static str,
     timeout: Duration,
 }
 
@@ -53,6 +54,7 @@ impl Provider {
             address: address.to_owned(),
             contract: Contract::load(contract)?,
             failure: failure::PROVIDER,
+            refusal: failure::REFUSAL,
             timeout: TIMEOUT,
         })
     }
@@ -62,6 +64,13 @@ impl Provider {
     #[must_use]
     pub fn failing_as(self, failure: &'static str) -> Self {
         Self { failure, ..self }
+    }
+
+    /// Sets the reason the caller reports when this provider refuses the call. Normally that is
+    /// `forbidden.denied`, because the refusal concerns the person or agent behind the call.
+    #[must_use]
+    pub fn refusing_as(self, refusal: &'static str) -> Self {
+        Self { refusal, ..self }
     }
 
     /// Limits the time of one call. The deadline of the run can be earlier.

@@ -52,6 +52,21 @@ impl Callers {
     }
 }
 
+/// Reports whether a list of components names a workload. One such as `k09-connector-graph` is
+/// named by itself, by its component and by its group `k09-connectors`.
+pub(crate) fn includes(components: &[String], workload: &str) -> bool {
+    let component = workload.split('-').next().unwrap_or(workload);
+    components.iter().any(|named| {
+        let member = named
+            .strip_suffix('s')
+            .and_then(|group| workload.strip_prefix(group));
+        named == "all"
+            || named == component
+            || named == workload
+            || member.is_some_and(|rest| rest.starts_with('-'))
+    })
+}
+
 /// A part of a path between two slashes.
 enum Segment {
     Fixed(String),
@@ -117,20 +132,10 @@ impl Operation {
         self.callers
     }
 
-    /// Reports whether a component is among the consumers. A workload such as
-    /// `k09-connector-graph` is when the list names it, its component or its group.
+    /// Reports whether a component is among the consumers.
     #[must_use]
     pub fn allows(&self, workload: &str) -> bool {
-        let component = workload.split('-').next().unwrap_or(workload);
-        self.consumers.iter().any(|consumer| {
-            let member = consumer
-                .strip_suffix('s')
-                .and_then(|group| workload.strip_prefix(group));
-            consumer == "all"
-                || consumer == component
-                || consumer == workload
-                || member.is_some_and(|rest| rest.starts_with('-'))
-        })
+        includes(&self.consumers, workload)
     }
 
     /// Compares a path with that of the operation and returns the values of its parameters.

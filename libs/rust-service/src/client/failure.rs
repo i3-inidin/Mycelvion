@@ -9,8 +9,9 @@ use mycelvion_contract::{Cause, Class, Operation, Problem};
 
 use super::Client;
 
-/// The reason a caller reports when a provider fails that has none of its own.
+/// The reasons a caller reports when a provider fails or refuses that has none of its own.
 pub(super) const PROVIDER: &str = "unavailable.provider";
+pub(super) const REFUSAL: &str = "forbidden.denied";
 
 /// A provider that did not answer, or an answer that cannot be used.
 #[derive(Debug, thiserror::Error)]
@@ -61,7 +62,7 @@ impl Client {
         };
         let failure = self.provider.failure;
         let reason = match received.class() {
-            Class::Forbidden => "forbidden.denied",
+            Class::Forbidden => self.provider.refusal,
             // The caller's code decides what a refusal of its own request means; unhandled it is a
             // defect.
             Class::Invalid | Class::Conflict => "internal.unexpected",

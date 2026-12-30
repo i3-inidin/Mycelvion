@@ -27,14 +27,21 @@ use crate::{Client, Provider, Server, listen};
 /// The error codes that all components share.
 const REASONS: &str = include_str!("generated/errors.reasons.v1.json");
 
+/// Returns the shared error codes as the generated catalogue of a component, for units that a test
+/// starts.
+#[must_use]
+pub fn generated_catalogue(component: &str) -> String {
+    REASONS.replacen("errors.reasons.v1", &format!("{component}.errors.v1"), 1)
+}
+
 /// Returns the shared error codes as the catalogue of a component.
 ///
 /// # Errors
 ///
 /// Returns [`Unusable`] when the text is not the number of a component.
 pub fn catalogue(component: &str) -> Result<Arc<Catalogue>, Unusable> {
-    let own = REASONS.replacen("errors.reasons.v1", &format!("{component}.errors.v1"), 1);
-    Ok(Arc::new(Catalogue::load(component, own.as_bytes())?))
+    let generated = generated_catalogue(component);
+    Ok(Arc::new(Catalogue::load(component, generated.as_bytes())?))
 }
 
 /// Components of one authority. Their servers end with it.
