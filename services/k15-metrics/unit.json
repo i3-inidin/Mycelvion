@@ -15,8 +15,15 @@
       "--log.format=json"
     ],
     "data": "/prometheus",
+    "temporary": ["/tmp"],
     "files": "/etc/prometheus",
-    "checks": [["/bin/promtool", "check", "config", "/etc/prometheus/prometheus.yml"]],
+    "checks": [
+      ["/bin/promtool", "check", "config", "--lint=all", "--lint-fatal", "/etc/prometheus/prometheus.yml"],
+      [
+        "/bin/promtool", "test", "rules", "/etc/prometheus/alerts/tests/units.yaml",
+        "/etc/prometheus/alerts/tests/requests.yaml", "/etc/prometheus/alerts/tests/components.yaml"
+      ]
+    ],
     "memory": 512
   }
 }

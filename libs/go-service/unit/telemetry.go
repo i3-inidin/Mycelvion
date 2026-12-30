@@ -19,6 +19,9 @@ const (
 	collectorWorkload = "k15-collector"
 	// reportTimeout bounds one message to it.
 	reportTimeout = 10 * time.Second
+	// longestPause is the longest time between two reports. The alerts of K15 look at the last minutes, and
+	// a unit that has said nothing for five of them counts as silent.
+	longestPause = time.Minute
 )
 
 // errNoCollector is the notice of a unit that nobody observes.
@@ -33,7 +36,7 @@ type collector struct {
 
 // collector reads the settings of the collector.
 func (b *Base) collector() collector {
-	chosen := collector{pause: b.Settings.Duration("TELEMETRY_INTERVAL", 10*time.Second, time.Second, 5*time.Minute)}
+	chosen := collector{pause: b.Settings.Duration("TELEMETRY_INTERVAL", 10*time.Second, time.Second, longestPause)}
 	if b.Settings.Optional("K15_COLLECTOR_ADDRESS", "") != "" {
 		chosen.address = b.Settings.Address("K15_COLLECTOR_ADDRESS")
 	}

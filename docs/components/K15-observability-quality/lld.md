@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.7 (level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.8 (rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -76,19 +76,25 @@ The contract also lists the measurements that all units have, and those of singl
 
 ---
 
-## 3. Alerts (examples)
+## 3. Alerts
 
-| Alert | Condition |
-|---|---|
-| Evidence gap | K13 heartbeat missing or `system.timestamp.gap` |
-| Halt active | Any K14 halt, with scope |
-| Crossing latency | K05 p95 above its target per question class (K05 LLD 6) for 15 min; K09 p95 > 2.5 s |
-| Error budget | 5xx rate > 1 % for 10 min per component |
-| Clock skew | > 1 s against NTP on any node |
-| Certificate and key expiry | < 7 days for keys and external certificates; for K22 component certificates (24 h): renewal missed or revocation list older than the K22 LLD allows |
-| Step token refusals | Crossings refuse step tokens (`t.step` with `refused`) above the baseline |
-| Telemetry drops | Allow-list drops or `telemetry.lost` rising |
-| Budget | Area budget at 90 % |
+The rules are files of the [metrics store](../../../services/k15-metrics/README.md), each with a test in which it fires and one in which it stays quiet. An alert has a level, with the words of the error catalogues (ADR-0042): `page` calls the person on duty at once, `warning` waits until somebody looks. Its text says where something is wrong; the README of the store says what to look at first.
+
+An alert on a name that nobody measures never fires, and nobody notices. So CI checks that the rules use only the measurements of the contract `k15.telemetry.v1`.
+
+| Alert | Condition | Rule |
+|---|---|---|
+| Evidence gap | K13 heartbeat missing or `system.timestamp.gap` | `EvidenceHeartbeatMissing` |
+| Halt active | Any K14 halt, with scope | `HaltActive` |
+| Crossing latency | K05 p95 above its target per question class (K05 LLD 6) for 15 min; K09 p95 > 2.5 s | `SearchSlow` |
+| Error budget | 5xx rate > 1 % for 10 min per component. Halts and what is not built yet do not count | `ErrorBudgetUsedUp` |
+| Single errors | An error code has the level `page`, or `warning` and comes five times in 15 min | `SeriousError`, `RepeatedError` |
+| Clock skew | > 1 s against NTP on any node | `ClockUncertain` |
+| Certificate and key expiry | < 7 days for keys and external certificates; for K22 component certificates (24 h): renewal missed or revocation list older than the K22 LLD allows | `CertificateNotRenewed`, `CertificateEnds`; with an old revocation list a unit is not ready |
+| Step token refusals | Crossings refuse step tokens (`t.step` with `refused`) above the baseline: five in an hour and three times the usual | `StepTokensRefused` |
+| Telemetry drops | Allow-list drops or `telemetry.lost` rising | `TelemetryDropped`, `TelemetryLost` |
+| Budget | Area budget at 90 % | `AreaBudgetNearlyUsed` |
+| State of a unit | It is silent or not ready, needs an administrator, runs out of database connections, or cannot get rid of messages or handle events | `UnitSilent`, `UnitNotReady`, `InstanceNotReady`, `UnitNeedsAdministrator`, `DatabaseConnectionsShort`, `MessagesWait`, `EventsNotHandled` |
 
 ---
 
@@ -131,4 +137,6 @@ What the code does differently from the sections above, and what it does not do 
 | Section | Deviation |
 |---|---|
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
-| 2 | Nothing asks the stores yet how much was dropped |
+| 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
+| 3 | No rule for what nobody measures yet: gaps in the time stamps of K13, the time to an answer per question class at K05, keys and external certificates that end |
+| 3 | Nobody is told: an alert can only be seen in the metrics store |

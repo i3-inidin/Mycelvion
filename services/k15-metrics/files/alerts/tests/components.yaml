@@ -1,0 +1,67 @@
+# Every alert of components.yaml once quiet and once firing. A sample is a minute; 1x10 is eleven times a 1.
+rule_files: [../components.yaml]
+evaluation_interval: 1m
+tests:
+  - name: heartbeats of the evidence chain
+    input_series:
+      # Node a hears nothing from minute 10 on, node b from minute 20 on.
+      - series: >-
+          mycelvion_k14_events_handled_total{service_name="k14", instance="a", subject="mycelvion.k13.state",
+          outcome="done"}
+        values: 0+12x10 120x30
+      - series: >-
+          mycelvion_k14_events_handled_total{service_name="k14", instance="b", subject="mycelvion.k13.state",
+          outcome="done"}
+        values: 0+12x20 240x20
+    alert_rule_test:
+      - { eval_time: 15m, alertname: EvidenceHeartbeatMissing }
+      - eval_time: 25m
+        alertname: EvidenceHeartbeatMissing
+        exp_alerts:
+          - exp_labels: { level: page }
+            exp_annotations: { summary: Nobody has heard the evidence chain (K13) for three minutes }
+
+  - name: halts
+    input_series:
+      - { series: 'mycelvion_k14_halts_in_force{service_name="k14", instance="a", kind="tool"}', values: 0x5 2x5 0x5 }
+      - { series: 'mycelvion_k14_halts_in_force{service_name="k14", instance="b", kind="tool"}', values: 0x6 2x5 0x4 }
+      - { series: 'mycelvion_k14_halts_in_force{service_name="k14", instance="a", kind="system"}', values: 0x15 }
+    alert_rule_test:
+      - { eval_time: 5m, alertname: HaltActive }
+      - eval_time: 8m
+        alertname: HaltActive
+        exp_alerts:
+          - exp_labels: { kind: tool, level: page }
+            exp_annotations: { summary: "Halts in force with the scope tool: 2" }
+      - { eval_time: 14m, alertname: HaltActive }
+
+  - name: budgets of areas
+    input_series:
+      - series: 'mycelvion_k16_budgets_used_ratio{service_name="k16", instance="a", area="sales", kind="money-month"}'
+        values: 0.5x5 0.95x5
+      - series: 'mycelvion_k16_budgets_used_ratio{service_name="k16", instance="a", area="legal", kind="money-month"}'
+        values: 0.2x10
+    alert_rule_test:
+      - { eval_time: 5m, alertname: AreaBudgetNearlyUsed }
+      - eval_time: 8m
+        alertname: AreaBudgetNearlyUsed
+        exp_alerts:
+          - exp_labels: { area: sales, kind: money-month, level: warning }
+            exp_annotations: { summary: The area sales has used 95% of its budget money-month }
+
+  - name: how long searches take
+    input_series:
+      # From minute 30 on, two in ten take longer than 2.5 seconds.
+      - series: 'mycelvion_k09_requests_duration_seconds_bucket{service_name="k09", operation="retrieve", le="2.5"}'
+        values: 0+10x30 300+8x30
+      - series: 'mycelvion_k09_requests_duration_seconds_count{service_name="k09", operation="retrieve"}'
+        values: 0+10x61
+      - series: 'mycelvion_k09_requests_duration_seconds_count{service_name="k09", operation="getOriginal"}'
+        values: 0+10x61
+    alert_rule_test:
+      - { eval_time: 30m, alertname: SearchSlow }
+      - eval_time: 50m
+        alertname: SearchSlow
+        exp_alerts:
+          - exp_labels: { service_name: k09, level: warning }
+            exp_annotations: { summary: 20% of all searches take longer than 2.5 seconds }

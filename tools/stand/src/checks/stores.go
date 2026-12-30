@@ -5,6 +5,7 @@ package checks
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -57,6 +58,43 @@ func measured(ctx context.Context, stand *containers.Stand) (string, []string, e
 		senders = append(senders, each["service_name"])
 	}
 	return text, senders, nil
+}
+
+// alerted returns the names of the alerts that fire. A rule that the store cannot work out is an error,
+// because its alert would never fire.
+func alerted(ctx context.Context, stand *containers.Stand) ([]string, error) {
+	text, err := ask(ctx, stand, metricStore, "/api/v1/rules")
+	if err != nil {
+		return nil, err
+	}
+	var answer struct {
+		Data struct {
+			Groups []struct {
+				Rules []struct {
+					Name   string `json:"name"`
+					State  string `json:"state"`
+					Health string `json:"health"`
+					Error  string `json:"lastError"`
+				} `json:"rules"`
+			} `json:"groups"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(text), &answer); err != nil {
+		return nil, fmt.Errorf("read the rules of %s: %w", metricStore, err)
+	}
+	var firing []string
+	var faults []error
+	for _, group := range answer.Data.Groups {
+		for _, rule := range group.Rules {
+			if rule.Health != "ok" {
+				faults = append(faults, fmt.Errorf("the rule %s is %s: %s", rule.Name, rule.Health, rule.Error))
+			}
+			if rule.State == "firing" {
+				firing = append(firing, rule.Name)
+			}
+		}
+	}
+	return firing, errors.Join(faults...)
 }
 
 // logged returns the names of all who have sent lines to the store for them, and the line of the broken

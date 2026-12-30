@@ -69,7 +69,7 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 | `MYCELVION_<KNN>_K22_BUNDLE_KEY_FILE` | – | PEM file with the key that verifies the trust bundle |
 | `MYCELVION_<KNN>_STATE_DIR` | none | Directory on a memory file system of this unit; keeps its certificate over a restart of the process |
 | `MYCELVION_<KNN>_K15_COLLECTOR_ADDRESS` | none | https address of the collector of K15; without it nobody observes the unit, and its health report says so |
-| `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Longest time between two reports to the collector, 1 second to 5 minutes |
+| `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Longest time between two reports to the collector, 1 second to 1 minute |
 
 ## Operations
 
