@@ -208,17 +208,23 @@ func (r Resource) agrees() bool {
 		value, _ := r.Attributes[name].(string)
 		return value
 	}
+	kind, name, _ := strings.Cut(r.ID, "/")
 	switch r.Type {
-	case "PersonalStore":
-		return r.ID == text("owner")
-	case "AuditScope":
+	case "AuditScope", "CostScope", "PrivacyScope", "RuleSet":
 		return r.ID == text("area")
 	case "Feature":
 		return strings.HasSuffix(r.ID, "@"+text("area"))
+	case "HaltScope":
+		return kind == text("scope") && (kind != "area" || name == text("area"))
+	case "KnowledgeScope":
+		return kind != "area" || name == text("area")
+	case "ModelCatalogue":
+		// The ID "installation" goes with no area.
+		return name == text("area")
+	case "PersonalStore":
+		return r.ID == text("owner")
 	case "Secret":
 		return strings.HasPrefix(r.ID, text("owner")+"/")
-	case "HaltScope":
-		return r.ID == text("scope") || strings.HasPrefix(r.ID, text("scope")+"/")
 	}
 	return true
 }

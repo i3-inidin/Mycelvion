@@ -153,7 +153,7 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 
 ### 4.1 Resources in a question
 
-The caller sends the attributes of the entity by their name in the schema. People are named by their pseudonym, groups and areas by their ID. K03 adds only facts about people (K02), also about others a rule looks at, e.g. the owner's manager. Where the ID repeats an attribute (`PersonalStore`, `Feature`, `Secret`, `HaltScope`, `AuditScope`), both must agree, because the evidence names only the ID.
+The caller sends the attributes of the entity by their name in the schema. People are named by their pseudonym, groups and areas by their ID. K03 adds only facts about people (K02), also about others a rule looks at, e.g. the owner's manager. Where the ID repeats an attribute (`PersonalStore`, `Feature`, `Secret`, `AuditScope`, `CostScope`, `PrivacyScope`, `RuleSet`; `HaltScope`, `KnowledgeScope` and `ModelCatalogue` when they name an area), both must agree, because the evidence names only the ID.
 
 | Type | ID | Mandatory attributes | Optional | Asked by |
 |---|---|---|---|---|
