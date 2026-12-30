@@ -74,21 +74,26 @@ func onward(address, browser string) *server.Answer {
 // arrived sends a browser with a new session to the application. No other site can make the browser send
 // this cookie, not even with a link.
 func arrived(next signin.Next) *server.Answer {
-	return redirect(next.Address, opening(next.Session))
+	return redirect(next.Address, opening(next.Session, 0))
 }
 
-// opening returns the cookie with the value of a session. It ends with the browser.
-func opening(value string) http.Cookie {
+// opening returns the cookie with the value of a session. Without an age it ends with the browser, with a
+// negative one at once.
+func opening(value string, age int) http.Cookie {
 	return http.Cookie{
-		Name: sessionCookie, Value: value, Path: "/",
+		Name: sessionCookie, Value: value, Path: "/", MaxAge: age,
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
 	}
 }
 
 // redirect sends a browser to an address and lets it keep a cookie.
 func redirect(address string, cookie http.Cookie) *server.Answer {
-	return server.Empty(http.StatusSeeOther).
-		WithHeader("Location", address).WithHeader("Set-Cookie", cookie.String())
+	return keeping(server.Empty(http.StatusSeeOther).WithHeader("Location", address), cookie)
+}
+
+// keeping lets a browser keep a cookie, or forget it.
+func keeping(answer *server.Answer, cookie http.Cookie) *server.Answer {
+	return answer.WithHeader("Set-Cookie", cookie.String())
 }
 
 // unfinished returns the problem of a sign-in that ends without a session, in the run of the sign-in: this

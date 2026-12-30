@@ -53,9 +53,7 @@ func (w *sessionWay) leave(ctx context.Context, request *server.Request) (*serve
 	if err := w.sessions.SignOut(ctx, cookieOf(request.Original, sessionCookie)); err != nil {
 		return nil, notOpen(err)
 	}
-	gone := opening("")
-	gone.MaxAge = -1
-	return server.Empty(http.StatusNoContent).WithHeader("Set-Cookie", gone.String()), nil
+	return keeping(server.Empty(http.StatusNoContent), opening("", -1)), nil
 }
 
 // viewed returns the answer about a session.
