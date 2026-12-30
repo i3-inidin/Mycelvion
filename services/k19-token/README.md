@@ -4,7 +4,7 @@
 
 Issues the single-use token without which no tool acts. Design: [HLD](../../docs/components/K19-token-service/hld.md), [LLD](../../docs/components/K19-token-service/lld.md).
 
-K11 gets a token for its signed decision when K03, K16, the ledger, K13 and K18 agree, each asked by K19 itself. Right before it executes, it uses the token up, which works once. Tokens can be seen and revoked: by K11 when a declaration has ended, by K14 because of a halt. At every start the unit finds out whether its ledger has lost something, and ends all tokens then.
+K11 gets a token for its signed decision when K03, K16, the ledger, K13 and K18 agree, each asked by K19 itself. Right before it executes, it uses the token up, which works once. Tokens can be seen and revoked: by K11 when a declaration has ended, by K14 because of a halt. They also end when K02 or K18 announces the end of something they depend on: a delegation, a runtime, a plan, an identity or a key. At every start, and when K18 announces a restore, the unit finds out whether its ledger has lost something, and ends all tokens then.
 
 ## Contracts
 
@@ -13,6 +13,7 @@ K11 gets a token for its signed decision when K03, K16, the ledger, K13 and K18 
 | `k19.action-token.v1` | 0.4 | provided |
 | `k19.action-token-claims.v1` | 0.4 | content of the tokens |
 | `k19.events.v1` | 0.2 | published |
+| `k02.events.v1`, `k18.events.v1` | 0.2, 0.4 | followed: what ends tokens |
 | `k11.decision.v1` | 0.1 | signed decision of K11, verified without calling K11 |
 | `k16.budget.v1` | 0.3 | the reservation behind the decision |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
@@ -41,12 +42,15 @@ Health as in every unit. One log line per request, without content.
 
 **Start.** Before an instance answers anything, it compares its ledger with the entries of K19 in K13. Until then it is not ready, the health report names `ledger` with the reason, and every operation answers `k19.halted.evidence`, or `k19.halted.provider` if the database is the reason. It tries again every two seconds. The log line `a new epoch has begun` is normal at the first start and after a restore. At any other time it means that the database has lost something: look for the reason there. Every token from before is over then.
 
-Two notices in the health report need an administrator although the unit still works:
+**Restore.** K18 announces that it has put the database back, and the unit begins a new epoch by itself. Whoever restores the database without K18 has to restart every instance afterwards, before the installation is released again.
+
+Three notices in the health report need an administrator although the unit still works:
 
 | Notice | Meaning |
 |---|---|
 | `evidence of tokens` | K13 does not take the entries about tokens. Revocations hold all the same; their entries follow as soon as it does |
 | `events of tokens` | The event transport does not take events, so verifiers do not hear of revocations. They follow later, in their order; a verifier that starts reads the list |
+| `events` | The unit does not hear from K02 or K18, or cannot handle one of their events. Until then no token ends because a delegation, runtime, plan or key has ended. Halts hold all the same, and K11 checks the access token again when it executes |
 
 Once the ledger is compared, revoking and reading need only the database and work during a halt. Without the database every operation answers `k19.halted.provider`.
 

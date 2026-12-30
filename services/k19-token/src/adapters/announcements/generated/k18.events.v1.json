@@ -1,0 +1,544 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k18-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k18.events.v1",
+ "version": "0.4.0",
+ "consumers": [
+  "k13",
+  "k14",
+  "k15",
+  "k17",
+  "k19",
+  "k02",
+  "k01",
+  "k03",
+  "k04",
+  "k06",
+  "k09",
+  "k10",
+  "k11"
+ ],
+ "events": [
+  {
+   "message": "k18.key.created",
+   "subject": "mycelvion.k18.keys",
+   "schema": "event.keys.created"
+  },
+  {
+   "message": "k18.key.rotated",
+   "subject": "mycelvion.k18.keys",
+   "schema": "event.keys.rotated"
+  },
+  {
+   "message": "k18.key.locked",
+   "subject": "mycelvion.k18.keys",
+   "schema": "event.keys.locked"
+  },
+  {
+   "message": "k18.key.destroyed",
+   "subject": "mycelvion.k18.keys",
+   "schema": "event.keys.destroyed"
+  },
+  {
+   "message": "k18.journal.section",
+   "subject": "mycelvion.k18.journal",
+   "schema": "event.journal.section"
+  },
+  {
+   "message": "k18.update",
+   "subject": "mycelvion.k18.operations",
+   "schema": "event.operations.update"
+  },
+  {
+   "message": "k18.restore",
+   "subject": "mycelvion.k18.operations",
+   "schema": "event.operations.restore"
+  },
+  {
+   "message": "k18.remote-access",
+   "subject": "mycelvion.k18.operations",
+   "schema": "event.operations.remoteAccess"
+  },
+  {
+   "message": "k18.feature",
+   "subject": "mycelvion.k18.operations",
+   "schema": "event.operations.feature"
+  },
+  {
+   "message": "k18.secret.changed",
+   "subject": "mycelvion.k18.secrets",
+   "schema": "event.secrets.changed"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k18-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string",
+      "description": "spiffe://<installation>/k18"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k18\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "mycelvionrun": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.KeyRef": {
+    "description": "Reference to a key, never the key itself. Form <purpose>/<key>@<version>.",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*@[0-9]+$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "event.keys.created": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "key",
+         "purpose",
+         "area"
+        ],
+        "properties": {
+         "key": {
+          "$ref": "#/$defs/common.KeyRef"
+         },
+         "purpose": {
+          "type": "string"
+         },
+         "area": {
+          "$ref": "#/$defs/common.Area"
+         },
+         "ring": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.keys.rotated": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "old",
+         "new",
+         "active_from"
+        ],
+        "properties": {
+         "old": {
+          "$ref": "#/$defs/common.KeyRef"
+         },
+         "new": {
+          "$ref": "#/$defs/common.KeyRef"
+         },
+         "active_from": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.keys.locked": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "key",
+         "reason"
+        ],
+        "properties": {
+         "key": {
+          "$ref": "#/$defs/common.KeyRef"
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "compromise",
+           "halt",
+           "restore"
+          ]
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "common.SignatureSet": {
+    "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
+    "type": "object",
+    "required": [
+     "signatures"
+    ],
+    "properties": {
+     "payload": {
+      "type": "string",
+      "contentEncoding": "base64url"
+     },
+     "signatures": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "protected",
+        "signature"
+       ],
+       "properties": {
+        "protected": {
+         "type": "string",
+         "contentEncoding": "base64url",
+         "description": "Header with alg and kid"
+        },
+        "signature": {
+         "type": "string",
+         "contentEncoding": "base64url"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "event.keys.destroyed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "description": "Destruction certificate as in contract k18.key-service.v1",
+        "type": "object",
+        "required": [
+         "id",
+         "state",
+         "grade"
+        ],
+        "properties": {
+         "id": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "state": {
+          "type": "string"
+         },
+         "grade": {
+          "type": "string",
+          "enum": [
+           "N1",
+           "N2"
+          ]
+         },
+         "backup_free_from": {
+          "$ref": "#/$defs/common.Timestamp"
+         },
+         "signature": {
+          "$ref": "#/$defs/common.SignatureSet"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.journal.section": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "instance",
+         "from",
+         "to",
+         "last_hash",
+         "signature"
+        ],
+        "properties": {
+         "instance": {
+          "type": "string"
+         },
+         "from": {
+          "type": "integer"
+         },
+         "to": {
+          "type": "integer"
+         },
+         "last_hash": {
+          "$ref": "#/$defs/common.Hash"
+         },
+         "signature": {
+          "$ref": "#/$defs/common.SignatureSet"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.operations.update": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "phase",
+         "from",
+         "to"
+        ],
+        "properties": {
+         "phase": {
+          "type": "string",
+          "enum": [
+           "started",
+           "completed",
+           "rolled_back"
+          ]
+         },
+         "from": {
+          "type": "string"
+         },
+         "to": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.operations.restore": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "backup",
+         "step"
+        ],
+        "properties": {
+         "backup": {
+          "type": "string"
+         },
+         "step": {
+          "type": "string",
+          "enum": [
+           "started",
+           "destruction_list_applied",
+           "tokens_revoked",
+           "chain_checked",
+           "completed"
+          ]
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.operations.remoteAccess": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "phase",
+         "approval",
+         "until"
+        ],
+        "properties": {
+         "phase": {
+          "type": "string",
+          "enum": [
+           "approved",
+           "started",
+           "ended"
+          ]
+         },
+         "approval": {
+          "description": "Pseudonym of the approving person at the customer",
+          "type": "string"
+         },
+         "until": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.operations.feature": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "feature",
+         "areas",
+         "change",
+         "state_version"
+        ],
+        "properties": {
+         "feature": {
+          "type": "string"
+         },
+         "areas": {
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/common.Area"
+          }
+         },
+         "change": {
+          "type": "string",
+          "enum": [
+           "activated",
+           "deactivated",
+           "added"
+          ]
+         },
+         "state_version": {
+          "type": "integer"
+         },
+         "catalogue_version": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.secrets.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k18-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "owner",
+         "name",
+         "version",
+         "change"
+        ],
+        "properties": {
+         "owner": {
+          "type": "string"
+         },
+         "name": {
+          "type": "string"
+         },
+         "version": {
+          "type": "integer",
+          "minimum": 1
+         },
+         "change": {
+          "type": "string",
+          "enum": [
+           "created",
+           "rotated",
+           "destroyed"
+          ]
+         },
+         "previous_readable_until": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

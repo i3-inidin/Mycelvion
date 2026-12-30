@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
+	"github.com/i3-inidin/Mycelvion/services/k19-token/src/adapters/announcements"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/adapters/budget"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/adapters/chain"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/adapters/journal"
@@ -41,6 +42,7 @@ func component() unit.Component {
 // parts is what the unit consists of.
 type parts struct {
 	kernel  *trust.Kernel
+	bus     *events.Bus
 	halts   *halt.Follower
 	proofs  *evidence.Writer
 	journal *journal.Journal
@@ -76,7 +78,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		return nil, err
 	}
 	// A halt in observation stops K19 too (K14 LLD 3.4).
-	made := &parts{kernel: kernel, halts: kernel.Halts(true), proofs: kernel.Evidence()}
+	made := &parts{kernel: kernel, bus: bus, halts: kernel.Halts(true), proofs: kernel.Evidence()}
 	made.journal = journal.New(database, made.proofs, bus, base.Log)
 	made.ledger = postgres.NewLedger(database, made.journal)
 	made.keeper = epochs.NewKeeper(made.ledger, chain.New(kernel.Written()), made.ledger.Now)
@@ -88,6 +90,9 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	made.journal.Attach(base)
 	base.Health.Add("ledger", made.keeper.Current)
 	base.Go("upkeep of the ledger", upkeep.New(made.keeper, base.Log).Run)
+	if err := announcements.New(made.ledger, made.keeper).Attach(made.bus); err != nil {
+		return nil, err
+	}
 	handlers := api.Stopping(made.ledger, made.ledger.Now)
 	maps.Copy(handlers, api.Issuing(issuer(base, made)))
 	maps.Copy(handlers, api.Consuming(&consuming.Consumer{

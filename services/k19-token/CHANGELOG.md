@@ -17,3 +17,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `consume`: a token is used up once, right before the execution, and only counts when K13 has confirmed that. Refusals are proven too.
 - `getTokenState`, `revoke`, `revokeBulk` and `listRevocations`, also during a halt. Entries and events about revoked tokens wait in the outbox and follow when K13 or the event transport is back.
 - No operation answers before the ledger is compared with the evidence chain.
+- Tokens end when K02 announces the end of a delegation, a runtime, a plan or an identity, or K18 that of a key. After a restore that K18 announces, a new epoch begins.

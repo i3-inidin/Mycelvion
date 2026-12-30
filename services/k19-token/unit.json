@@ -13,5 +13,13 @@
     "k18.key-service.v1"
   ],
   "publishes": "k19.events.v1",
+  "follows": [
+    { "contract": "k02.events.v1", "subject": "mycelvion.k02.delegations" },
+    { "contract": "k02.events.v1", "subject": "mycelvion.k02.runtimes" },
+    { "contract": "k02.events.v1", "subject": "mycelvion.k02.task-plans" },
+    { "contract": "k02.events.v1", "subject": "mycelvion.k02.revocations" },
+    { "contract": "k18.events.v1", "subject": "mycelvion.k18.keys" },
+    { "contract": "k18.events.v1", "subject": "mycelvion.k18.operations" }
+  ],
   "database": true
 }

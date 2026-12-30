@@ -126,6 +126,10 @@ If K13 does not confirm, the token is used up and the answer is a halt: K11 exec
 | K18 | `k18.key.locked` | Those signed with this version of `k19.action-token` | `key_locked` |
 | K18 | `k18.restore`, step `destruction_list_applied` | All, by a new epoch (6) | `restore` |
 
+A delegation, a runtime or a plan that has ended does not come back. So its end also holds for an access token that was issued before it and comes later. A locked key needs no cut-off, because K18 signs nothing with it.
+
+Every event has an effect once, and events of one kind have it in their order. An instance handles them only after it has compared its ledger (6), because a new revocation could hide that older ones are missing.
+
 K11 and K14 can only give their own reason. Calls to revoke and to read work during every halt and without an access token (ADR-0038, I-23). An instance that has just started answers them as soon as it has compared its ledger (6); K14 repeats its order until then. K11 and K20 follow the halt state themselves, and K11 checks the step token again when it executes, so a halt or a revocation holds before its event arrives here.
 
 ### 5.2 Effect first, proof afterwards
@@ -157,7 +161,7 @@ What a new epoch does, in one transaction:
 - The attempts of lost tokens count as taken. A plan lives at most 60 minutes, so no step gets a second token because of a restore. Only a token that the restored ledger knows, and that had not left K19 there, makes room for another one; it was never used, because a use is proven before K11 learns of it.
 - It is also a cut-off for access tokens from before it. Revocations can be lost with the data, and K02 does not send them again.
 
-**What stays unseen:** a restore that K18 does not announce, if K19 has issued, used and revoked nothing in the last 70 minutes. If the copy is older than an epoch, K19 then goes on with a number that K11 and K20 take for outdated: they refuse its tokens, and nothing happens twice. The next restore that is announced repairs it.
+**What stays unseen:** a restore that K18 does not announce, if K19 has issued, used and revoked nothing in the last 70 minutes. If the copy is older than an epoch, K19 then goes on with a number that K11 and K20 take for outdated: they refuse its tokens, and nothing happens twice. The next restore that is announced repairs it. An instance that runs while somebody puts its database back without K18 compares it only at its next start; whoever does that has to restart K19.
 
 A new epoch is a revocation with scope `installation` and reason `restore`; the entry and the event `k19.epoch.changed` name the new epoch.
 
@@ -231,4 +235,4 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| Events of K02 and K18 (5.1), deletion of old rows (7) | Not there yet. A restore is only noticed at the next start (6) | Built step by step |
+| Deletion of old rows (7) | Not there yet | Built step by step |
