@@ -88,7 +88,8 @@ func (s *Service) revoke(_ context.Context, request *server.Request) (*server.An
 	if err := s.take(request, order); err != nil {
 		return nil, err
 	}
-	return server.JSON(http.StatusOK, map[string]any{"jti": id, "state": "invalid", "epoch": 1}), nil
+	state := map[string]any{"jti": id, "state": "invalid", "epoch": 1, "expires": wire.Now()}
+	return server.JSON(http.StatusOK, state), nil
 }
 
 // revokeBulk answers for everything in a scope.
