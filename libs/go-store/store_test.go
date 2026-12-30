@@ -161,6 +161,23 @@ func TestSchemaMovesForwardOnce(t *testing.T) {
 	}
 }
 
+func TestALibraryHasTablesOfItsOwn(t *testing.T) {
+	installation := servicetest.New(t)
+	settings := storetest.Settings(t, installation)
+	library, unit := store.Part{Name: "notes", Files: schema(note)}, schema("ALTER TABLE note ADD more text")
+	for range 2 {
+		if _, err := storetest.OpenWith(t, installation, settings, unit, library); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"", "store", "unit"} {
+		library.Name = name
+		if _, err := storetest.OpenWith(t, installation, settings, unit, library); !errors.Is(err, store.ErrSchema) {
+			t.Errorf("a library with the name %q: %v", name, err)
+		}
+	}
+}
+
 func TestStartEndsWithoutTheRightToEnter(t *testing.T) {
 	installation := servicetest.New(t)
 	settings := storetest.Settings(t, installation)
