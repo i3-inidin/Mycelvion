@@ -1,7 +1,6 @@
-// Package providertest plays providers of models for tests: a site outside of the installation, and a
-// provider with the interface of OpenAI that can also do what providers do wrong. No provider is ever
-// called in a test, and nothing here runs in an installation.
-package providertest
+// Package site gives a stand-in an address outside of the installation for the time of a Go test. It is
+// apart from the stand-ins, so that a program that serves one does not get the package testing with it.
+package site
 
 import (
 	"crypto/mldsa"
@@ -20,7 +19,7 @@ import (
 // Site is a host that does not belong to the installation. Its certificate has ML-DSA and comes from an
 // authority that exists only for this site.
 type Site struct {
-	// Host is the address with the port, as the list of the operator has it.
+	// Host is the address with the port.
 	Host string
 	// Anchor is the certificate of the authority in PEM form.
 	Anchor []byte
@@ -45,7 +44,7 @@ func Start(t *testing.T, handler http.Handler) *Site {
 func certify(t *testing.T) (*x509.Certificate, tls.Certificate) {
 	t.Helper()
 	root := sign(t, &x509.Certificate{
-		Subject: pkix.Name{CommonName: "Test authority of a provider"}, KeyUsage: x509.KeyUsageCertSign,
+		Subject: pkix.Name{CommonName: "Test authority outside"}, KeyUsage: x509.KeyUsageCertSign,
 		BasicConstraintsValid: true, IsCA: true,
 	}, nil)
 	leaf := sign(t, &x509.Certificate{

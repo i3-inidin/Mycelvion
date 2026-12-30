@@ -26,7 +26,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory, in CI. The tests of the unit play the provider with the package `providertest`: a host outside of the installation with a certificate of its own, and an interface that answers the same question always in the same way and can also refuse, hesitate, fall silent and break off. No real provider is ever called. One test needs Docker for the event transport.
+`go test ./...` in this directory, in CI. The library [go-standins](../../libs/go-standins/README.md) plays the provider: a host outside of the installation with a certificate of its own, and an interface that answers the same question always in the same way and can also refuse, hesitate, fall silent and break off. No real provider is ever called. One test needs Docker for the event transport.
 
 ## Configuration
 
