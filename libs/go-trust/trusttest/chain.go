@@ -59,12 +59,13 @@ func startChain(kernel *Kernel) *Chain {
 	kernel.t.Helper()
 	chain := &Chain{catalogue: servicetest.Catalogue(kernel.t, "k13"), places: map[string]int{}}
 	chain.Address = kernel.serve("k13", evidence.Contract, server.Handlers{
-		"writeEntry": chain.writeEntry, "writeBatch": chain.writeBatch,
+		"writeEntry": chain.writeEntry, "writeBatch": chain.writeBatch, "health": chain.health,
 	})
 	return chain
 }
 
-// Fail lets every write fail with a reason such as halted.provider; an empty reason ends that.
+// Fail lets every write fail with a reason such as halted.provider, and the chain says that it is
+// halted; an empty reason ends that.
 func (c *Chain) Fail(reason string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -88,6 +89,19 @@ func (c *Chain) Only(t *testing.T, kind string) Entry {
 		t.Fatalf("%d entries of type %s, expected one", len(found), kind)
 	}
 	return found[0]
+}
+
+// health says whether the chain takes entries.
+func (c *Chain) health(context.Context, *server.Request) (*server.Answer, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	acceptor := "ready"
+	if c.failure != "" {
+		acceptor = "halted"
+	}
+	return server.JSON(http.StatusOK, map[string]any{
+		"acceptor": acceptor, "log": "ready", "last_checkpoint": wire.Now(), "size": len(c.entries),
+	}), nil
 }
 
 // writeEntry takes one entry.
