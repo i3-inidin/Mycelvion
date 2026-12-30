@@ -16,7 +16,7 @@ It answers questions about one or many resources for people, also which models m
 | `k03.catalogues.v1` | 0.17 | built in |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 directly, the rest through [go-trust](../../libs/go-trust/README.md) |
 | `k02.events.v1` | 0.3 | watched: people and revocations |
-| `k04.registry.v1` | 0.7 | called: is a model admitted in an area, and for which data classes |
+| `k04.registry.v1` | 0.8 | called: is a model admitted in an area, and for which data classes |
 | `k04.events.v1` | 0.2 | watched: changed admissions |
 
 ## Run locally
