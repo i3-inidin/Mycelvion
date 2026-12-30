@@ -289,7 +289,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | Level | Content |
 |---|---|
 | Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 83 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two, own calendar and another person's, autonomy `assist`, tickets, rooms, external requesters, administration, halts); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
-| Differential | Same cases against `cedar-go` and the Rust reference; any difference fails the build |
+| Differential | `cedar-go` and the Rust reference: the same cases with the same determining rules, the same verdict on policies that do and do not fit the schema, and thousands of made-up questions; any difference fails the build |
 | Unit | Order of steps, scope patterns (3.2), autonomy minimum, version switch |
 | Contract | OpenAPI and gRPC against the implementation |
 | Integration | K02 facts and revocation events, K09 batches, K13 evidence, K14 halt |

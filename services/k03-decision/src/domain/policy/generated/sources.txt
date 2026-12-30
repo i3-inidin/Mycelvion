@@ -1,0 +1,3 @@
+Copies of contract files, byte for byte; shipped_test.go compares them. This list lets CI run the
+unit when one of them changes.
+@generated from contracts/k03-policies/baseline.cedar contracts/k03-policies/default.cedar contracts/k03-policy.cedarschema

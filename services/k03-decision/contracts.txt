@@ -1,0 +1,3 @@
+contracts/k03-decision.openapi.yaml -> src/api/generated/k03.decision.v1.json
+contracts/k03-events.asyncapi.yaml -> src/api/generated/k03.events.v1.json
+contracts/k03-errors.yaml -> src/api/generated/k03.errors.v1.json
