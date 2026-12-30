@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.8 (crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 30 Dec 2026, draft 0.9 (directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -70,13 +70,13 @@ Every identity has a **pseudonym** that is the only name used outside K02:
 
 | Kind | Pseudonym | Example |
 |---|---|---|
-| Person | `p-` + 26 characters Crockford base32 of a random 128-bit value | `p-01jx7k3m9q2w5e8r1t4y6u0i3o` |
+| Person | `p-` + 26 characters Crockford base32 of a random 128-bit value | `p-01jx7k3m9q2w5e8r1t4y6v0h3n` |
 | Agent definition | `a-` + same | `a-…` |
 | Service identity (component, connector) | `s-` + component or service name | `s-k09`, `s-k09-sharepoint` |
 | Service account (organisational agent, [part 3](lld-service-accounts.md)) | `sa-` + 26 characters | `sa-…` |
 | External party (one conversation with a front agent, ADR-0027) | `x-` + 26 characters | `x-…` |
 
-Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names (display name, e-mail, IDM object ID) lives only in K02's directory, with the name fields encrypted by `k02.data` (K18 data key, envelope encryption per row). Erasure of a person (K17) destroys the row's data key; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
+Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names lives only in K02's directory. Display name, user name and e-mail are one document, sealed with a data key of `k02.data` that only this person has; K18 wraps the key, and the database holds it only wrapped. Erasure of a person (K17) destroys the wrapped key, the names and the IDM's subject; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
 
 ### 3.2 Tables
 
@@ -98,9 +98,10 @@ erDiagram
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `person` | pseudonym, idm_connection, idm_issuer, idm_subject (immutable claim per IDM type, unique pair), name_enc, email_enc, areas[], manager (pseudonym, ADR-0026), state `active / suspended / deprovisioned / erased`, `revoked_before`, created, updated | `revoked_before` is the cut-off: tokens with `auth_time` or `iat` before it are invalid |
+| `person` | pseudonym, issuer and subject at the IDM (immutable claim per IDM type, unique pair), names (sealed, 3.1), areas[], manager (pseudonym, ADR-0026), state `active / suspended / deprovisioned / erased`, source `scim / jit / reconcile`, `revoked_before`, version, created, updated | `revoked_before` is the cut-off: tokens with `auth_time` or `iat` before it are invalid. The version keeps two changes at the same time from overwriting each other |
 | `group` | id, idm_id, display_name, area | Groups only ever belong to one area |
-| `membership` | person, group, source `scim / jit / reconcile` | |
+| `membership` | person, group (the IDM's immutable identifier), source `scim / jit / reconcile` | |
+| `revocation` | kind, id, `revoked_before`, recorded | The latest cut-off of everything that was ever cut off, for the list in 6.4 |
 | `service_identity` | pseudonym, component, spiffe_id, areas[] | Created at installation by K18/K14 |
 | `service_account`, `service_account_user` | see [part 3](lld-service-accounts.md) | Organisational agents (ADR-0025) |
 | `external_party` | pseudonym, conversation, channel, level `E0 / E1 / E2`, reference_enc, domain, partner, expires | One conversation only, deleted at expiry ([K01 part 2](../K01-access/lld-external.md)) |
@@ -120,6 +121,8 @@ All writes to `person.state`, `delegation`, `task_grant`, `task_plan`, `standing
 
 Every person, group, agent and service has one or more **areas** (I-15). A token carries **exactly one** area. A person in two areas gets two tokens when needed; a delegation is always in the agent's single area. Agent definitions belong to exactly one area.
 
+The configuration (7.3) names the areas. With one area, the normal case, everybody belongs to it. With several, the IDM's groups decide: a person belongs to the areas of all their mapped groups, and somebody without a mapped group has no area and cannot sign in.
+
 **Moving between areas.** When the group-to-area mapping removes a person from an area (a mover), K02 treats it like a cut-off for that area only: delegations, standing orders and inbound orders of the person in the left area are revoked (`revoked_before` for the area, reason `area_change`), running sessions there end within the token lifetime, and K01 tells the person what ended. Conversations stay readable for the person only as long as K17's retention for the area allows; personal memory (K12) belongs to the person and moves with them. Agents the person owns or is responsible for in the left area go through 6.5.
 
 ---
@@ -133,7 +136,7 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 ```json
 {
   "iss": "https://id.customer-a.mycelvion.example",
-  "sub": "p-01jx7k3m9q2w5e8r1t4y6u0i3o",
+  "sub": "p-01jx7k3m9q2w5e8r1t4y6v0h3n",
   "act": { "sub": "a-01jx7m2c4v6b8n0m1k3j5h7g9f", "rt": "0193c9a2-…" },
   "aud": "k09",
   "scope": "knowledge:read",
@@ -294,6 +297,8 @@ Every 15 minutes (configurable 5–60) the reconciler lists users and group memb
 
 - Deprovisioning, suspension, erasure, agent suspension, delegation revocation and runtime kill set `revoked_before = now` on the affected identity or revoke the delegation.
 - K02 publishes a **revocation list** (`GET /v1/revocations?since=`) and the event `k02.revocation`. Verifiers poll every 10 s or consume the event; entries live as long as the longest token (5 min) plus skew, then drop out.
+- **One clock:** cut-offs and the times in tokens come from the clock of K02's database, whichever instance writes them. A cut-off lies one second after the change, because tokens carry whole seconds.
+- **No gap:** an answer is complete up to its `until`, which lies 30 s behind that clock, longer than a change may take. What was recorded later comes with it and again with the next answer.
 - The K14 kill switch for an agent or an area revokes all its runtimes at once.
 - On K18 emergency rotation of `k02.access-token`, all tokens signed with the old key become invalid with the JWKS update.
 
@@ -314,21 +319,31 @@ An agent must never depend on one person's employment to stop safely, nor run on
 
 ### 7.1 Deployment
 
-| Deployment | Instances | Notes |
-|---|---|---|
-| `k02-token` | ≥ 2 (standard 3) | Stateless; HPA on CPU and p95 latency |
-| `k02-directory` | 2 | SCIM, API, federation |
-| `k02-reconciler` | 1 (leader election) | |
+| Deployment | Name in its certificate | Answers | Instances |
+|---|---|---|---|
+| `k02-token` | `k02` | The contract `k02.identity.v1`: sign-in with the federation, tokens, keys, revocations, facts | ≥ 2 (standard 3), stateless, more with CPU load and p95 latency |
+| `k02-directory` | `k02-directory` | SCIM (6.1) | 2 |
+| `k02-reconciler` | `k02-reconciler` | Nothing; it asks the IDM | 1 (leader election) |
 
-Performance target: token exchange p95 ≤ 30 ms without K18 latency, ≤ 60 ms with; 500 exchanges/s per instance (small profile: 50/s). Directory lookups are cached per instance for ≤ 10 s; revocations invalidate the cache immediately via PostgreSQL `LISTEN/NOTIFY`.
+Callers check the name `k02`, so they need one address for everything they ask K02. All three units share the directory's database and its outbox (7.2).
+
+Performance target: token exchange p95 ≤ 30 ms without K18 latency, ≤ 60 ms with; 500 exchanges/s per instance (small profile: 50/s). Lookups go to the database by their key, so a revocation holds for the next request. Should the target need a cache, it is one of ≤ 10 s that drops an entry as soon as a revocation says so (PostgreSQL `LISTEN/NOTIFY`).
 
 ### 7.2 Evidence and events (outbox)
 
-Every change and every token exchange writes its K13 entry **before** the response (I-03). Directory changes use an outbox table in the same transaction; a sender writes to K13 and then publishes the event. If K13 is unavailable, exchanges fail with `503 k02.halted.evidence`; sign-ins too. SCIM writes are accepted and queued for at most 5 minutes, because refusing them would lose revocations from the IDM; revocations take effect locally at once.
+Every sign-in and every token exchange writes its K13 entry **before** the response (I-03). If K13 is unavailable, they fail with `503 k02.halted.evidence`.
+
+Changes of the directory take effect at once and are proven afterwards, because refusing them would lose revocations from the IDM. They use an outbox table in the same transaction, and any unit of K02 empties it in two steps, each in order and repeated until it succeeds: the entry goes to K13; then its events, with the reference of the entry, go to the consumers. So no event reports a change that is not proven. The health report says since when something waits. SCIM writes are accepted while entries wait for at most 5 minutes; a sign-in waits until every earlier change is proven.
 
 ### 7.3 Configuration
 
 Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, a CA or key pin, set by an administrator; TLS 1.3, post-quantum key exchange where the IDM offers it, ADR-0018; a changed anchor needs an administrator action and is evidenced) and its capability class, group → area mapping, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope.
+
+It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, or that maps a group twice. Without a connection it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
+
+### 7.4 Halts
+
+K02 asks K14 for no halt state. An administrator must be able to sign in to end a halt, and every crossing checks halts itself. K14 has K02 cut off what a halt is about (6.4, [K14 LLD](../K14-kill-switch/lld.md)).
 
 ---
 
@@ -340,10 +355,10 @@ Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned chann
 | IDM trust anchor changed unexpectedly | Possible interception | Sign-ins on that connection refused until an administrator confirms the new anchor; K21 finding |
 | Person's session ends during an interactive plan | No user assertion | Step fails with `no_live_session`; the agent reports to the person (5.6) |
 | SCIM push lost | Revocation late | Reconciler within 15 min; IDM-side alert on failed push |
-| K18 unreachable | No signing | Exchanges fail `503 k02.unavailable.signing`; no local fallback key |
+| K18 unreachable | No signing | Exchanges fail `503 k02.halted.keys`; no local fallback key. New people cannot come in, because their names cannot be sealed |
 | K13 unreachable | No proof | Exchanges and sign-ins halt (I-03); SCIM queued ≤ 5 min |
 | K04 unreachable | Admission unknown | Cached decision ≤ 60 s, then refuse new runtimes |
-| Database primary lost | Brief write gap | CloudNativePG failover < 30 s; token service reads from replica for lookups, revocations via NOTIFY resume |
+| Database lost | Nobody can be identified | K02 answers `503 k02.unavailable.provider` until the failover (< 30 s) has ended; its callers halt |
 | Clock skew | Token rejections | NTP monitoring by K15; skew tolerance 30 s |
 
 ---
@@ -382,3 +397,12 @@ Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned chann
 | L02-5 | User context for targets other than Microsoft 365 | Stage 1: Microsoft 365 only (session-bound OBO, narrowed application permission); Google via domain-wide delegation narrowed per scope in K09, reviewed separately |
 | L02-7 | Passkeys cannot sign ML-DSA yet | Dual signature on standing orders (passkey and K18 order key, [part 2](lld-task-plans.md), 7); drop the K18 half when authenticators support ML-DSA |
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |
+
+---
+
+## 12. Deviations
+
+| Difference to the design | Why | Until |
+|---|---|---|
+| Only people, their areas and the cut-off list are built; every other operation answers `501 k02.unavailable.not_built` | One piece after the other | The stage of the operation (ADR-0032) |
+| Only the unit `k02` exists | SCIM and the reconciler come later | They are built |

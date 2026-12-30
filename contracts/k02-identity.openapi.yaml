@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.13.0
+  version: 0.14.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -154,7 +154,11 @@ paths:
         - mtls: []
       x-mycelvion-consumers: [all]
       summary: Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s
-      description: "Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s."
+      description: >
+        Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s. The
+        answer is complete up to its until, which is the since of the next call. It also has entries
+        recorded a little later, so a verifier gets an entry several times. An entry stays in the
+        list as long as a token can live that it cuts off.
       parameters:
         - name: since
           in: query
@@ -166,6 +170,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/RevocationList" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/runtimes:
     post:
       tags: [Runtimes]
@@ -602,8 +609,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/Facts" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/user-assertions:
     post:
       tags: [User assertions]
