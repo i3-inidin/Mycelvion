@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 2. Licence: AGPL-3.0-only
+// Version: 3. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -25,6 +25,13 @@ permit (principal, action == Mycelvion::Action::"model.use", resource is Mycelvi
 @reason("space rights")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"write", resource is Mycelvion::KnowledgeSpace)
 when { principal in resource.writers };
+
+// Without this rule nobody could connect the first source. The mapping of a source decides who reads
+// its content, so the group starts empty and the operator names its members in its IDM.
+@id("default.knowledge.admins-manage")
+@reason("K09 LLD 2: administrators of the knowledge of the area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"knowledge.manage", resource is Mycelvion::KnowledgeScope)
+when { principal in Mycelvion::Group::"knowledge-admins" };
 
 @id("default.feature.admins-manage")
 @reason("ADR-0028: operator feature administrators of the area")
