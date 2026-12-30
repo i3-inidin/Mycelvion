@@ -91,57 +91,64 @@ type answers map[about]incidents.Answerable
 func (i *Intake) Take(ctx context.Context, signal signals.Signal) error {
 	signal, known := signal.Readable(), answers{}
 	for {
-		err := i.keeper.Within(ctx, func(ledger Ledger) error { return i.take(ctx, ledger, signal, known) })
+		err := i.keeper.Within(ctx, func(ledger Ledger) error {
+			_, err := i.take(ctx, ledger, signal, known)
+			return err
+		})
 		missing, ask := errors.AsType[about](err)
 		if !ask {
 			return err
 		}
-		found, err := i.directory.WhoAnswers(ctx, missing.part, missing.name)
-		if err != nil { // the incident opens all the same and says so; Duties asks again
-			found = incidents.Answerable{Unknown: true}
-		}
-		known[missing] = found
+		known[missing] = i.ask(ctx, missing)
 	}
 }
 
-// take handles a signal inside of a change. A consequence that has failed at once is a signal as well.
-func (i *Intake) take(ctx context.Context, ledger Ledger, signal signals.Signal, known answers) error {
-	group := signal.Group()
-	if err := ledger.Lock(ctx, group); err != nil {
-		return err
+// take handles a signal inside of a change and returns its incident, or nil for a signal that was there
+// before. A consequence that has failed at once is a signal as well.
+func (i *Intake) take(
+	ctx context.Context, ledger Ledger, signal signals.Signal, known answers,
+) (*incidents.Incident, error) {
+	if err := ledger.Lock(ctx, signal.Group()); err != nil {
+		return nil, err
 	}
 	before, err := ledger.Known(ctx, signal.ID)
 	if err != nil || before {
-		return err
+		return nil, err
 	}
 	outcome, err := judge(ctx, ledger, signal)
 	if err != nil {
-		return err
-	}
-	current, err := ledger.Newest(ctx, group)
-	if err != nil {
-		return err
+		return nil, err
 	}
 	now := time.Now()
-	if !current.Takes(signal, i.grouping) {
-		if current, err = begin(ctx, ledger, signal, known, now); err != nil {
-			return err
-		}
+	current, err := i.incident(ctx, ledger, signal, known, now)
+	if err != nil {
+		return nil, err
 	}
 	next, changes := current.Take(signal, outcome, now)
 	step := Step{Incident: next, Signal: signal, Outcome: outcome, Changes: changes}
 	if err := ledger.Save(ctx, step); err != nil {
-		return err
+		return nil, err
 	}
 	for _, change := range changes {
 		if change.Taken.State != incidents.Failed {
 			continue
 		}
-		if err := i.take(ctx, ledger, next.Failure(change.Taken, now), known); err != nil {
-			return err
+		if _, err := i.take(ctx, ledger, next.Failure(change.Taken, now), known); err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	return &next, nil
+}
+
+// incident returns the incident that a signal belongs to: the newest of its group, or a new one.
+func (i *Intake) incident(
+	ctx context.Context, ledger Ledger, signal signals.Signal, known answers, now time.Time,
+) (*incidents.Incident, error) {
+	current, err := ledger.Newest(ctx, signal.Group())
+	if err != nil || current.Takes(signal, i.grouping) {
+		return current, err
+	}
+	return begin(ctx, ledger, signal, known, now)
 }
 
 // begin returns the incident that a signal opens.

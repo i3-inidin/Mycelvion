@@ -42,8 +42,9 @@ FROM incident i`
 
 	saveIncident = `INSERT INTO incident (id, group_key, content) VALUES ($1, $2, $3)
 ON CONFLICT (id) DO UPDATE SET content = excluded.content`
-	changeIncident  = "UPDATE incident SET content = $2 WHERE id = $1"
-	saveSignal      = "INSERT INTO signal (id, incident, group_key, time, content) VALUES ($1, $2, $3, $4, $5)"
+	changeIncident = "UPDATE incident SET content = $2 WHERE id = $1"
+	saveSignal     = `INSERT INTO signal (id, incident, group_key, time, content, reporter)
+VALUES ($1, $2, $3, $4, $5, nullif($6, ''))`
 	saveConsequence = "INSERT INTO consequence (id, incident, content) VALUES ($1, $2, $3)"
 	saveRules       = `INSERT INTO incident_rule (incident, rule, active) SELECT $1, unnest($2::text[]), $3
 ON CONFLICT DO NOTHING`
@@ -149,7 +150,8 @@ func (l *ledger) Save(ctx context.Context, step desk.Step) error {
 	if _, err := l.tx.Exec(ctx, saveIncident, id, group, incident); err != nil {
 		return err
 	}
-	_, err = l.tx.Exec(ctx, saveSignal, string(step.Signal.ID), id, group, step.Signal.Time.Time, signal)
+	_, err = l.tx.Exec(ctx, saveSignal, string(step.Signal.ID), id, group, step.Signal.Time.Time, signal,
+		string(step.Signal.Reporter))
 	if err != nil {
 		return err
 	}

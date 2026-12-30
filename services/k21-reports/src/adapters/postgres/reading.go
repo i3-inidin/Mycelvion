@@ -63,6 +63,12 @@ func signalOf(row pgx.CollectableRow) (signals.Signal, error) {
 	return found, err
 }
 
+// Reported implements desk.Book.
+func (b *book) Reported(ctx context.Context, incident incidents.Incident) error {
+	_, err := b.journal.Prove(ctx, b.tx, incident, incidents.Change{What: incidents.WasReported})
+	return err
+}
+
 // Handled implements desk.Book. The entry is written last, so that little can go wrong after it.
 func (b *book) Handled(
 	ctx context.Context, by wire.Pseudonym, incident incidents.Incident, change incidents.Change,

@@ -13,3 +13,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Signals from the events of K02, K06, K11, K12, K13, K15 and K20, grouped into incidents. Rules give the severity; every incident, escalation and consequence is proven and told, and notifications are handed to K01. Incidents open also while K13 is away; nothing is lost while the database or the event transport is.
 - Those who answer for an agent (K02) or a tool (K04) are named on its incident and told. While K02 or K04 cannot say who they are, operations is told, and the unit asks again.
 - People list, read, acknowledge and close incidents; K03 decides about each with its area and those who answer for it. K08 reads one incident with its signals on its own account.
+- People report the behaviour of an agent or a tool. Nobody sees who did.

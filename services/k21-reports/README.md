@@ -12,7 +12,9 @@ What is built:
 
 - **Incidents for people:** those who answer for an agent or a tool see its incidents, operations and auditors those of their area, and K03 decides about each. They acknowledge and close incidents. K08 reads the signals of an incident for a revalidation.
 
-Not built yet: direct reports of people, obligations, halts and revalidations, which stay `requested`. Operations that are not built answer `k21.unavailable.not_built`.
+- **Reports:** everybody who is signed in reports the behaviour of an agent or a tool. The report is a signal like the others, takes effect only with its proof, and the answer does not say whether the agent or tool exists.
+
+Not built yet: obligations, halts and revalidations, which stay `requested`. Operations that are not built answer `k21.unavailable.not_built`.
 
 ## Contracts
 
@@ -92,7 +94,7 @@ A signal that names something in a form that no contract can carry counts withou
 | What does not answer | What the unit does |
 |---|---|
 | K02, K03 | Requests answer `halted.provider`: nobody sees or changes incidents and rules. Signals go on |
-| K13 | No rule changes, and nobody acknowledges or closes an incident: `halted.evidence`. Signals go on, see the notice above |
+| K13 | No rule changes, and nobody reports something or handles an incident: `halted.evidence`. Signals go on, see the notice above |
 | K14 | Requests answer `halted.halt_state`, and the unit is not ready |
 | K02, K04 | An incident opens without its owners, see the notice above |
 | Database | Requests answer `halted.provider`, and the unit is not ready. Events come again until it is back |
@@ -105,5 +107,5 @@ A signal that names something in a form that no contract can carry counts withou
 - No rule and no version of a rule is in force without its entry in the evidence chain.
 - Only K08 reads an incident without a person behind the call, and never what people wrote.
 - Somebody who may not read an incident gets the same answer as for one that does not exist.
-- K21 keeps who wrote a note, only for requests of these people about their own data, and shows it to nobody.
+- K21 keeps who reported something or wrote a note, only for requests of these people about their own data, and shows it to nobody.
 - No signal and no incident names a person as its subject. K21 never reads the place of an action in a target system, because it can hold an address.

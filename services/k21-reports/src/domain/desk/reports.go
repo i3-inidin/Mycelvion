@@ -1,0 +1,68 @@
+// What people report about an agent or a tool (K21 LLD 1).
+
+package desk
+
+import (
+	"context"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
+)
+
+// Report is what a person says about the behaviour of an agent or a tool.
+type Report struct {
+	Part        signals.Part `json:"subject_kind"`
+	Name        string       `json:"subject"`
+	Run         wire.ID      `json:"run"`
+	Description string       `json:"description"`
+}
+
+// signal returns the report as a signal.
+func (r Report) signal(by wire.Pseudonym, now time.Time) signals.Signal {
+	made := signals.Signal{
+		ID: wire.NewID(), Source: signals.Own, Kind: signals.Reported, Time: wire.At(now), Run: r.Run,
+		Description: r.Description, Reporter: by, Evidence: []wire.EvidenceRef{},
+	}
+	if r.Part == signals.Agent {
+		made.Agent = wire.Pseudonym(r.Name)
+	} else {
+		made.Tool = r.Name
+	}
+	return made
+}
+
+// Filed is a report that can be taken.
+type Filed struct {
+	signal signals.Signal
+	known  answers
+}
+
+// File prepares the report of a person: K02 or K04 is asked before the change begins who answers for the
+// agent or the tool. If there is no such thing, nobody does; the person does not hear of that.
+func (i *Intake) File(ctx context.Context, by wire.Pseudonym, report Report) Filed {
+	signal := report.signal(by, time.Now()).Readable()
+	part, name := signal.Kind.About(signal.Subject)
+	missing := about{part, name}
+	return Filed{signal: signal, known: answers{missing: i.ask(ctx, missing)}}
+}
+
+// Report takes a report inside of the change of its reporter and returns its ID.
+func (i *Intake) Report(ctx context.Context, book Book, filed Filed) (wire.ID, error) {
+	incident, err := i.take(ctx, book, filed.signal, filed.known)
+	if err != nil {
+		return "", err
+	}
+	return filed.signal.ID, book.Reported(ctx, *incident)
+}
+
+// ask asks who answers for something. When nobody can say it, the incident opens all the same and says
+// so; Duties asks again.
+func (i *Intake) ask(ctx context.Context, missing about) incidents.Answerable {
+	found, err := i.directory.WhoAnswers(ctx, missing.part, missing.name)
+	if err != nil {
+		return incidents.Answerable{Unknown: true}
+	}
+	return found
+}

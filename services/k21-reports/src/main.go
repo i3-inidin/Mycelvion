@@ -56,10 +56,11 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	records.Enforce(base, chosen.Rules)
 	known := directory.New(kernel, base.Settings)
 	records.Work(base, desk.NewDuties(known), desk.AskWho)
-	if err := intake.Follow(bus, desk.NewIntake(records, known, chosen.Grouping)); err != nil {
+	taking := desk.NewIntake(records, known, chosen.Grouping)
+	if err := intake.Follow(bus, taking); err != nil {
 		return nil, err
 	}
-	answers := api.New(desk.New(access.New(kernel.Decisions()), records), records)
+	answers := api.New(desk.New(access.New(kernel.Decisions()), records), taking, records)
 	return base.Serve(kernel.Guarded(kernel.Halts(false),
 		server.Provided{Contract: api.Incidents, Handlers: answers.Handlers()},
 	))

@@ -66,22 +66,31 @@ type answering struct {
 	State       string         `json:"state"`
 }
 
-// WhoAnswers implements desk.Directory.
+// WhoAnswers implements desk.Directory. K21 asks on its own account, also after the report of a person:
+// what that person may see of an agent or a tool does not matter here.
 func (d *Directory) WhoAnswers(
 	ctx context.Context, part signals.Part, name string,
 ) (incidents.Answerable, error) {
+	call, _ := callctx.From(ctx)
+	call.Token = nil
 	switch part {
 	case signals.Agent:
-		return d.agent(ctx, name)
+		call.Purpose = incidents.Purpose
+		return d.agent(ctx, call, name)
 	case signals.Tool:
-		return d.tool(ctx, name)
+		call.Purpose = registryPurpose
+		return d.tool(ctx, call, name)
 	default:
 		return incidents.Answerable{}, nil
 	}
 }
 
 // agent asks K02 about an agent. Nobody answers for one that K02 does not know.
-func (d *Directory) agent(ctx context.Context, name string) (incidents.Answerable, error) {
+func (d *Directory) agent(
+	ctx context.Context, call callctx.Call, name string,
+) (incidents.Answerable, error) {
+	ctx, cancel := callctx.With(ctx, call)
+	defer cancel()
 	var found answering
 	_, err := d.agents.Call(ctx, "getAgent", client.Input{Path: map[string]string{"agent": name}}, &found)
 	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
@@ -94,9 +103,9 @@ func (d *Directory) agent(ctx context.Context, name string) (incidents.Answerabl
 }
 
 // tool asks K04 about a tool. Several areas can have it, each with an entry of its own.
-func (d *Directory) tool(ctx context.Context, name string) (incidents.Answerable, error) {
-	call, _ := callctx.From(ctx)
-	call.Purpose = registryPurpose
+func (d *Directory) tool(
+	ctx context.Context, call callctx.Call, name string,
+) (incidents.Answerable, error) {
 	ctx, cancel := callctx.With(ctx, call)
 	defer cancel()
 	var found []answering

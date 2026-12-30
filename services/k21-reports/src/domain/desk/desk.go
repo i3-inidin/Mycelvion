@@ -53,6 +53,8 @@ type Book interface {
 	Handled(
 		ctx context.Context, by wire.Pseudonym, incident incidents.Incident, change incidents.Change,
 	) (incidents.Incident, error)
+	// Reported proves that a person has reported something that belongs to an incident.
+	Reported(ctx context.Context, incident incidents.Incident) error
 }
 
 // Desk applies the rules about who may do what.

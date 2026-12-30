@@ -24,19 +24,20 @@ type Changes interface {
 // Answers answers the contract k21.incidents.v1.
 type Answers struct {
 	desk    *desk.Desk
+	intake  *desk.Intake
 	changes Changes
 }
 
 // New returns the answers.
-func New(work *desk.Desk, changes Changes) *Answers {
-	return &Answers{desk: work, changes: changes}
+func New(work *desk.Desk, intake *desk.Intake, changes Changes) *Answers {
+	return &Answers{desk: work, intake: intake, changes: changes}
 }
 
 // Handlers returns the operations that are built.
 func (a *Answers) Handlers() server.Handlers {
 	return server.Handlers{
 		"listIncidents": a.listIncidents, "getIncident": a.getIncident, "updateIncident": a.updateIncident,
-		"listRules": a.listRules, "proposeRule": a.proposeRule,
+		"reportBehaviour": a.reportBehaviour, "listRules": a.listRules, "proposeRule": a.proposeRule,
 	}
 }
 
