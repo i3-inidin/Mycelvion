@@ -429,3 +429,12 @@ A person starts `mycelvion-installer readiness`. It goes through the items of th
 | L18-7 | ML-DSA verification of JWS in every language | Rust `aws-lc-rs`, Go `crypto/mldsa` (Go 1.27); Python and TypeScript via one shared Rust library with bindings, decided by ADR before the first Python or TypeScript verifier |
 | L18-4 | INIDIN OÜ registry: self-hosted or an EU provider's service? | Decide in the project before the first package ships |
 | L18-5 | Health checks: own code or Flagger? | Start with Flux and readiness checks; add Flagger if load-based progressive delivery is needed |
+
+---
+
+## 10. Deviations
+
+| Design | Code | Reason |
+|---|---|---|
+| R-01 shows whether every unit is ready (5.5) | `k18-installer` sees that a unit proves its name. Whether it is ready is `unknown` | A unit says it only on its own machine and to K15; no contract has an operation for it |
+| The other items of the readiness check (5.5) | Only what people confirm (R-12 to R-14); everything else is `unknown` | Not built yet |
