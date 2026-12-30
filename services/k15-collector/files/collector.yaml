@@ -17,44 +17,71 @@ processors:
   transform:
     # A report that cannot be filtered is dropped, and the unit gets an error.
     error_mode: propagate
+    # For each record: who has sent it, how many attributes came, which of them stay, how many are gone.
+    # What the sender and the scope have lost counts for the first record that comes with them.
     metric_statements:
-      - statements: &sender
-          - >-
-            keep_keys(resource.attributes,
-            ["service.namespace", "service.version", "service.instance.id", "mycelvion.installation"])
-          - set(resource.attributes["service.name"], otelcol.client.metadata["mycelvion-caller"][0])
-      - statements: &scope
-          - keep_keys(scope.attributes, [])
       - statements:
           - keep_keys(exemplar.filtered_attributes, [])
       - statements:
+          - &sender set(resource.attributes["service.name"], otelcol.client.metadata["mycelvion-caller"][0])
+          - >-
+            set(datapoint.cache["before"], Len(resource.attributes) + Len(instrumentation_scope.attributes)
+            + Len(datapoint.attributes))
+          - &resource >-
+            keep_keys(resource.attributes,
+            ["service.namespace", "service.name", "service.version", "service.instance.id",
+            "mycelvion.installation"])
+          - &scope keep_keys(instrumentation_scope.attributes, [])
           - >-
             keep_keys(datapoint.attributes,
             ["operation", "caller", "provider", "code", "origin", "kind", "outcome", "subject", "purpose",
             "area", "agent", "tool", "action_type", "model", "task_type", "data_class"])
+          - set(datapoint.cache["after"], Len(resource.attributes) + Len(datapoint.attributes))
+          - >-
+            set(datapoint.attributes["dropped"], datapoint.cache["before"] - datapoint.cache["after"])
+            where datapoint.cache["before"] > datapoint.cache["after"]
           - >-
             replace_all_patterns(datapoint.attributes, "value",
             "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
           # A value is a name or a reference. A text is neither.
           - replace_all_patterns(datapoint.attributes, "value", "(?s)^.*\\s.*$$", "[text]")
     trace_statements:
-      - statements: *sender
-      - statements: *scope
       - statements:
-          - keep_keys(spanevent.attributes, [])
-      - statements:
+          - *sender
+          - >-
+            set(span.cache["before"], Len(resource.attributes) + Len(instrumentation_scope.attributes)
+            + Len(span.attributes))
+          - *resource
+          - *scope
           - >-
             keep_keys(span.attributes,
             ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
             "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "data_class"])
+          - set(span.cache["after"], Len(resource.attributes) + Len(span.attributes))
+          - >-
+            set(span.attributes["dropped"], span.cache["before"] - span.cache["after"])
+            where span.cache["before"] > span.cache["after"]
           - >-
             replace_all_patterns(span.attributes, "value",
             "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
           - replace_all_patterns(span.attributes, "value", "(?s)^.*\\s.*$$", "[text]")
-    log_statements:
-      - statements: *sender
-      - statements: *scope
+      # An event of a step keeps nothing. What it loses counts for the step.
       - statements:
+          - >-
+            set(span.attributes["dropped"], 0)
+            where span.attributes["dropped"] == nil and Len(spanevent.attributes) > 0
+          - >-
+            set(span.attributes["dropped"], span.attributes["dropped"] + Len(spanevent.attributes))
+            where Len(spanevent.attributes) > 0
+          - keep_keys(spanevent.attributes, [])
+    log_statements:
+      - statements:
+          - *sender
+          - >-
+            set(log.cache["before"], Len(resource.attributes) + Len(instrumentation_scope.attributes)
+            + Len(log.attributes))
+          - *resource
+          - *scope
           - >-
             keep_keys(log.attributes,
             ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
@@ -62,6 +89,10 @@ processors:
             "component", "version", "profile", "address", "contract", "node", "term", "cluster", "error",
             "reason", "rule", "stack", "waits_for", "trace", "status", "ms", "id", "size", "entries",
             "indexed", "halts", "count", "attempt", "policy_version", "algorithm", "left_out"])
+          - set(log.cache["after"], Len(resource.attributes) + Len(log.attributes))
+          - >-
+            set(log.attributes["dropped"], log.cache["before"] - log.cache["after"])
+            where log.cache["before"] > log.cache["after"]
           - >-
             replace_all_patterns(log.attributes, "value",
             "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")

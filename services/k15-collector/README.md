@@ -11,7 +11,7 @@ This is a program that is not ours: the [OpenTelemetry Collector](https://github
 | Part of a report | Rule |
 |---|---|
 | Sender | The name comes from the certificate of the sender, which the companion passes on in the header `Mycelvion-Caller`. What the report says about itself is replaced |
-| Names of attributes | Only those of the contract; the rest is dropped |
+| Names of attributes | Only those of the contract; the rest is dropped. The measurement, the step or the line then says in `dropped` how many were taken away |
 | Values | Pseudonyms of people and e-mail addresses become `[person]`. In measurements and steps a value with a space becomes `[text]` |
 | A report that cannot be filtered | Refused as a whole; the sender says so in its health report |
 
@@ -19,9 +19,7 @@ The units apply the same rules before anything leaves them. This filter is for t
 
 Measurements go to the store [k15-metrics](../k15-metrics/README.md), log lines to [k15-logs](../k15-logs/README.md), steps to [k15-traces](../k15-traces/README.md). The collector keeps nothing and tries nothing twice: the sender gets the answer of the store. When the store is away, the unit says in its health report that nobody observes it, and sends again.
 
-## Not built yet
-
-- Counting per source what was dropped here (K15 LLD 2).
+The store counts per sender what was dropped here, e.g. `count by (service_name) ({dropped!=""})` for measurements. What the sender and the scope of a report have lost counts for the first record that comes with them. A unit cannot write the mark itself: the name is not on its list.
 
 ## Before a new version
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.5 (the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.6 (the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -43,7 +43,7 @@ The collector brings every report to its store and keeps nothing itself. It has 
 - **Never:** question or answer text, passages, document titles, person pseudonyms, e-mail addresses, tokens, IP addresses of end users.
 - A run or trace id stands in steps and log lines, never in a measurement: the store keeps a series for every value.
 - The contract [`k15.telemetry.v1`](../../../contracts/k15-telemetry.yaml) is the allow-list: every name, where it may be used, and what it holds. A new name is added there first, with the question whether it can ever hold content or a person.
-- The collector drops any attribute not on the allow-list and counts drops per source (a rising count is an alert to the component owner).
+- The collector drops any attribute not on the allow-list and writes into the measurement, the step or the line how many it has taken away (`dropped`). So the stores count drops per source (a rising count is an alert to the component owner).
 - The collector takes the name of a sender from its certificate. No unit can report under the name of another.
 - Logs are JSON with the same allow-list; free-text messages are fixed strings from the code. The one text that is not fixed is the cause of an error. Our code makes it, and it names a field that does not fit, never the value.
 - Retention: metrics 13 months (downsampled), logs 30 days, traces 7 days.
@@ -128,4 +128,4 @@ What the code does differently from the sections above, and what it does not do 
 | Section | Deviation |
 |---|---|
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
-| 2 | The collector does not count yet what it drops |
+| 2 | Nothing asks the stores yet how much was dropped |

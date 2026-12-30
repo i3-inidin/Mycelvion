@@ -25,9 +25,8 @@ const (
 	brokenTrace = "5b8efff798038103d269b633813fc60c"
 )
 
-// broken holds one report of each kind from a unit that filters nothing: it has a name that is not on
-// the list, a person, a text where a name belongs, and it pretends to be another unit. Only the names
-// that end in "-kept" may arrive.
+// broken holds one report of each kind from a unit that filters nothing: it has names that are not on
+// the list, a person, a text where a name belongs, and it pretends to be another unit.
 var broken = map[string]string{
 	"metrics": `{"resourceMetrics": [{"resource": ` + sender + `, "scopeMetrics": [{"scope": ` + scope + `,
 		"metrics": [{"name": "mycelvion.stand.check", "gauge": {"dataPoints": [{"asInt": "1",
@@ -57,6 +56,14 @@ const (
 	forbidden = `{"key": "question", "value": {"stringValue": "smuggled"}},
 		{"key": "agent", "value": {"stringValue": "p-smuggled000000000000000001"}}`
 )
+
+// arrived says what K15 has of each broken report, as its store writes it: what is allowed, and the mark
+// of the collector for everything it has taken away.
+var arrived = map[string][]string{
+	"metrics": {"metrics-kept", `"dropped":"4"`},
+	"traces":  {"traces-kept", `"dropped","value":{"intValue":"4"}`},
+	"logs":    {"logs-kept", `"dropped":"3"`},
+}
 
 // observed checks what K15 has after a while: reports of every unit, and nothing of what a broken unit
 // has smuggled in.
@@ -103,8 +110,10 @@ func look(ctx context.Context, stand *containers.Stand, units *installation.Inst
 		}
 	}
 	for kind, kept := range map[string]string{"metrics": series, "traces": steps, "logs": lines} {
-		if !strings.Contains(kept, kind+"-kept") {
-			faults = append(faults, fmt.Errorf("K15 has not kept what is allowed in %s", kind))
+		for _, part := range arrived[kind] {
+			if !strings.Contains(kept, part) {
+				faults = append(faults, fmt.Errorf("K15 does not have %s in its %s", part, kind))
+			}
 		}
 		if strings.Contains(kept, smuggled) {
 			faults = append(faults, fmt.Errorf("K15 has something in its %s that it must not have", kind))

@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.4.0
+version: 0.5.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -20,6 +20,9 @@ sender:
   - { name: service.version, holds: Version of the unit }
   - { name: service.instance.id, holds: Random name of this start of the unit }
   - { name: mycelvion.installation, holds: Name of the installation }
+# What the collector writes into a measurement, a step or a line. A unit cannot use these names.
+collector:
+  - { name: dropped, holds: Number of attributes that the collector has taken away here }
 names:
   # Names for more than log lines. Their values are names and references, never texts.
   - { name: operation, place: all, holds: "Operation of a contract, or unknown" }
