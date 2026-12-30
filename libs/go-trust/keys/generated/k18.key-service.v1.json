@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-key-service.openapi.yaml contracts/k18-key-service.schemas.yaml by tools/contracts/generate.py",
  "contract": "k18.key-service.v1",
- "version": "0.6.0",
+ "version": "0.6.1",
  "consumers": [
   "k01",
   "k02",
@@ -273,7 +273,7 @@
    "id": "rotateKey",
    "method": "POST",
    "path": "/v1/keys/{ref}/rotate",
-   "summary": "Create a new version; the old one moves to verify_only after the lead time",
+   "summary": "Create the version after the named one",
    "security": [
     [
      "mtls"

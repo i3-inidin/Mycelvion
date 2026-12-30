@@ -68,6 +68,7 @@ pub fn provided(api: &Arc<Api>) -> Result<Provided, Unusable> {
         .handle("unwrap", api, wrapping::unwrap)
         .handle("createKey", api, keys::create)
         .handle("getKey", api, keys::describe)
+        .handle("rotateKey", api, keys::rotate)
         .handle("health", api, |api, _| ready(Ok(publishing::health(&api))))
         .handle("jwksForPurpose", api, publishing::keys_of_purpose)
         .handle("jwksAll", api, publishing::all_keys);

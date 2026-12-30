@@ -148,8 +148,14 @@ impl Admission {
     /// nobody hears from K14.
     #[must_use]
     pub fn is_halted(&self, version: &KeyRef) -> bool {
-        let halted = self.halts.halted_keys();
-        halted.iter().any(|name| name == version.as_str())
+        self.halted_keys().contains(version)
+    }
+
+    /// Lists the versions that are halted themselves.
+    #[must_use]
+    pub fn halted_keys(&self) -> Vec<KeyRef> {
+        let names = self.halts.halted_keys().into_iter();
+        names.filter_map(|name| KeyRef::parse(name).ok()).collect()
     }
 }
 

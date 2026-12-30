@@ -34,6 +34,9 @@ pub trait KeyTable: Send + Sync {
         now: Timestamp,
     ) -> Pending<'a, Result<Option<KeyVersion>, Refusal>>;
 
+    /// Finds the newest version of a key, also one that still waits for its time.
+    fn newest<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Option<KeyVersion>, Refusal>>;
+
     /// Lists versions of signing keys that are not destroyed, the newest of each key first.
     fn published<'a>(
         &'a self,
@@ -43,4 +46,23 @@ pub trait KeyTable: Send + Sync {
     /// Adds a version, which replaces the one before it as soon as it is active. Returns `false`
     /// when there is such a version already, because another instance was faster.
     fn add<'a>(&'a self, version: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>>;
+
+    /// Lists the newest versions that need a successor: of each purpose those that took over
+    /// before a time, and those that are locked. They are sorted by purpose and age; of many only
+    /// the first ones are there.
+    fn due<'a>(
+        &'a self,
+        latest: &'a [(&'a str, Timestamp)],
+    ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>>;
+
+    /// Locks a version for good.
+    fn lock<'a>(
+        &'a self,
+        reference: &'a KeyRef,
+        now: Timestamp,
+    ) -> Pending<'a, Result<(), Refusal>>;
+
+    /// Reports whether this instance keeps house for all of them. It takes this duty when nobody
+    /// has it, and keeps it as long as it is connected.
+    fn keeps_house(&self) -> Pending<'_, Result<bool, Refusal>>;
 }

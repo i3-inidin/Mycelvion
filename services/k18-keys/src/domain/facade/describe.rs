@@ -58,7 +58,11 @@ impl Facade {
         let denied = || Refusal::Rule(format!("{caller} has nothing to do with {version}"));
         let rule = rule.ok_or_else(denied)?;
         let found = self.table.version(version).await?;
-        let found = found.ok_or_else(|| Refusal::Unknown(version.to_string()))?;
+        let mut found = found.ok_or_else(|| Refusal::Unknown(version.to_string()))?;
+        if found.locked_at.is_none() && self.admission.is_halted(version) {
+            // The table does not know a lock that ends with the halt.
+            found.locked_at = Some(Timestamp::now());
+        }
         Ok(Description::new(rule, found))
     }
 }

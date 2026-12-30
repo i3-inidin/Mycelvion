@@ -46,7 +46,7 @@ const REQUESTS: [(&str, &str, &str, &str); 11] = [
         "POST",
         "/v1/keys/k01.edge-tls%2Fclassical@1/rotate",
         "",
-        NOT_BUILT,
+        NO_JOURNAL,
     ),
     (
         "POST",

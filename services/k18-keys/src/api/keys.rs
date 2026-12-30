@@ -1,8 +1,9 @@
-//! The operations `createKey` and `getKey`.
+//! The operations `createKey`, `getKey` and `rotateKey`.
 
 use std::sync::Arc;
 
 use http::StatusCode;
+use mycelvion_contract::Problem;
 use mycelvion_service::{Answer, Outcome, Request};
 use mycelvion_wire::{KeyRef, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -86,9 +87,20 @@ pub(super) async fn create(api: Arc<Api>, request: Request) -> Outcome {
 
 /// Tells what is known about a version.
 pub(super) async fn describe(api: Arc<Api>, request: Request) -> Outcome {
-    let version = KeyRef::parse(request.path("ref").unwrap_or_default());
-    let version = version.map_err(|error| api.catalogue.unexpected(error))?;
-    let found = api.facade.describe(&request.call, &version).await;
-    let found = api.told(found)?;
+    let version = named(&api, &request)?;
+    let found = api.told(api.facade.describe(&request.call, &version).await)?;
     Ok(Answer::json(StatusCode::OK, &Key::from(&found)))
+}
+
+/// Creates the version after another one.
+pub(super) async fn rotate(api: Arc<Api>, request: Request) -> Outcome {
+    let version = named(&api, &request)?;
+    let next = api.told(api.facade.rotate(&request.call, &version).await)?;
+    Ok(Answer::json(StatusCode::ACCEPTED, &Key::from(&next)))
+}
+
+/// Returns the version that the path names.
+fn named(api: &Api, request: &Request) -> Result<KeyRef, Problem> {
+    let version = KeyRef::parse(request.path("ref").unwrap_or_default());
+    version.map_err(|error| api.catalogue.unexpected(error))
 }

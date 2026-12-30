@@ -69,8 +69,14 @@ impl Caller {
         self.send(Method::POST, path, order.to_string()).await
     }
 
+    /// Starts something that needs no order, and returns the answer or the code of the problem.
+    pub async fn start(&self, path: &str) -> Result<Value, String> {
+        self.send(Method::POST, path, String::new()).await
+    }
+
     async fn send(&self, method: Method, path: &str, body: String) -> Result<Value, String> {
         let address = format!("{}{path}", self.address);
+        let has_body = !body.is_empty();
         let mut request = Request::new(Full::from(body));
         *request.uri_mut() = address.parse().unwrap();
         let headers = request.headers_mut();
@@ -79,7 +85,7 @@ impl Caller {
             ..Call::start("operations")
         };
         call.write(headers).unwrap();
-        if method == Method::POST {
+        if has_body {
             headers.insert("content-type", "application/json".parse().unwrap());
         }
         if let Some((token, key)) = &self.token {

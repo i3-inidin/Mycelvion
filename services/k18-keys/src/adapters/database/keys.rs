@@ -18,6 +18,8 @@ const CURRENT: &str = "SELECT * FROM keys WHERE key = $1
         AND locked_at IS NULL AND destroyed_at IS NULL) DESC, version DESC
     LIMIT 1";
 
+const NEWEST: &str = "SELECT * FROM keys WHERE key = $1 ORDER BY version DESC LIMIT 1";
+
 const OF_PURPOSES: &str = "SELECT * FROM keys
     WHERE purpose = ANY($1) AND public_key IS NOT NULL AND destroyed_at IS NULL
     ORDER BY key, version DESC";
@@ -37,6 +39,21 @@ const ADD: &str = "WITH added AS (
         WHERE keys.key = added.key AND keys.version < added.version AND keys.replaced_at IS NULL
     )
     SELECT count(*) FROM added";
+
+const DUE: &str = "SELECT due.* FROM unnest($1, $2) AS rule (purpose, latest)
+    CROSS JOIN LATERAL (
+        SELECT * FROM keys
+        WHERE keys.purpose = rule.purpose AND replaced_at IS NULL AND destroyed_at IS NULL
+            AND (active_from <= latest OR locked_at IS NOT NULL)
+        ORDER BY active_from LIMIT 100
+    ) AS due
+    ORDER BY due.purpose, due.active_from";
+
+const LOCK: &str = "UPDATE keys SET locked_at = $3
+    WHERE key = $1 AND version = $2 AND locked_at IS NULL AND destroyed_at IS NULL";
+
+/// The first number of the lock says what it is for. A connection that has it gets it again.
+const KEEP_HOUSE: &str = "SELECT pg_try_advisory_lock(0x6b313868, 1)";
 
 impl KeyTable for Database {
     fn outage(&self) -> Option<String> {
@@ -68,6 +85,15 @@ impl KeyTable for Database {
             let session = self.session().await?;
             let named: [Parameter<'_>; 2] = [(&key, Type::TEXT), (&now.time(), Type::TIMESTAMPTZ)];
             let found = answered(session.query_typed_opt(CURRENT, &named)).await?;
+            found.as_ref().map(read).transpose()
+        })
+    }
+
+    fn newest<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Option<KeyVersion>, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let named: [Parameter<'_>; 1] = [(&key, Type::TEXT)];
+            let found = answered(session.query_typed_opt(NEWEST, &named)).await?;
             found.as_ref().map(read).transpose()
         })
     }
@@ -108,6 +134,50 @@ impl KeyTable for Database {
             let added = answered(session.query_typed_one(ADD, &values)).await?;
             let count: i64 = added.try_get(0).map_err(refusal)?;
             Ok(count == 1)
+        })
+    }
+
+    fn due<'a>(
+        &'a self,
+        latest: &'a [(&'a str, Timestamp)],
+    ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
+        Box::pin(async move {
+            let (purposes, times): (Vec<&str>, Vec<OffsetDateTime>) = latest
+                .iter()
+                .map(|(purpose, time)| (*purpose, time.time()))
+                .unzip();
+            let session = self.session().await?;
+            let named: [Parameter<'_>; 2] = [
+                (&purposes, Type::TEXT_ARRAY),
+                (&times, Type::TIMESTAMPTZ_ARRAY),
+            ];
+            let found = answered(session.query_typed(DUE, &named)).await?;
+            found.iter().map(read).collect()
+        })
+    }
+
+    fn lock<'a>(
+        &'a self,
+        reference: &'a KeyRef,
+        now: Timestamp,
+    ) -> Pending<'a, Result<(), Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let named: [Parameter<'_>; 3] = [
+                (&reference.key(), Type::TEXT),
+                (&number(reference), Type::INT4),
+                (&now.time(), Type::TIMESTAMPTZ),
+            ];
+            answered(session.execute_typed(LOCK, &named)).await?;
+            Ok(())
+        })
+    }
+
+    fn keeps_house(&self) -> Pending<'_, Result<bool, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let answer = answered(session.query_typed_one(KEEP_HOUSE, &[])).await?;
+            answer.try_get(0).map_err(refusal)
         })
     }
 }

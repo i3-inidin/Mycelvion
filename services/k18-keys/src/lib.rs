@@ -10,9 +10,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use mycelvion_callctx::Verifier;
-use mycelvion_contract::Cause;
+use mycelvion_contract::{Cause, with_causes};
 use mycelvion_service::{Base, Component, Parts, Server};
 use mycelvion_trust::Kernel;
+use tokio::sync::watch;
 use tokio::time::sleep;
 use tracing::{info, warn};
 
@@ -33,8 +34,11 @@ const VERSION: &str = match option_env!("MYCELVION_VERSION") {
 /// The only profile in which the key store for development may be used (K18 LLD 4.4).
 const DEVELOPMENT: &str = "development";
 
-/// The time between two signs of life of the key store.
+/// The time between two signs of life of the key store, and between two looks at what is due.
 const PULSE: Duration = Duration::from_secs(5);
+
+/// The time until something that has failed is tried again. Every attempt is in the journal.
+const AGAIN: Duration = Duration::from_secs(30);
 
 /// Describes the unit. It has the number of the component, because it answers its main contract.
 #[must_use]
@@ -99,16 +103,20 @@ async fn open(base: &Base, access: &Arc<Access>) -> Result<Arc<Database>, Cause>
 /// works the unit is not ready.
 async fn look_after(base: &Base, facade: &Arc<Facade>) {
     facade.look_after_store().await;
-    base.run("key store", watch(Arc::clone(facade)));
+    base.run("key store", watch_store(Arc::clone(facade)));
     let watched = Arc::clone(facade);
     base.health.add("key store", move || watched.outage());
     let watched = Arc::clone(facade);
     base.health
         .add_notice("not served", move || watched.unserved());
+    let (failed, failure) = watch::channel(None);
+    base.run("upkeep", keep_house(Arc::clone(facade), failed));
+    base.health
+        .add_notice("upkeep", move || failure.borrow().clone());
 }
 
 /// Looks after the key store again and again, and logs every change. It never ends by itself.
-async fn watch(facade: Arc<Facade>) -> Cause {
+async fn watch_store(facade: Arc<Facade>) -> Cause {
     let mut seen = Some("nothing is known".to_owned());
     loop {
         let missing = facade.outage().or_else(|| facade.unserved());
@@ -122,5 +130,23 @@ async fn watch(facade: Arc<Facade>) -> Cause {
         seen = missing;
         sleep(PULSE).await;
         facade.look_after_store().await;
+    }
+}
+
+/// Does again and again what is due for the keys, and logs every change of what fails. It never
+/// ends by itself.
+async fn keep_house(facade: Arc<Facade>, failed: watch::Sender<Option<String>>) -> Cause {
+    loop {
+        let failure = facade.keep_house().await.err();
+        let failure = failure.map(|refusal| with_causes(&refusal));
+        let known = failed.send_replace(failure.clone());
+        if known != failure {
+            if let Some(error) = &failure {
+                warn!(error, "the keys are not looked after");
+            } else {
+                info!("the keys are looked after again");
+            }
+        }
+        sleep(if failure.is_some() { AGAIN } else { PULSE }).await;
     }
 }

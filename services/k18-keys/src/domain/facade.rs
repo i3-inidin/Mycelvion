@@ -5,7 +5,9 @@ mod create;
 mod describe;
 mod proofs;
 mod publish;
+mod rotate;
 mod sign;
+mod upkeep;
 mod wrap;
 
 use std::sync::Arc;

@@ -236,13 +236,38 @@ async fn a_halt_stops_everything_but_what_ends_it() {
         let release = [Algorithm::EdDsa, Algorithm::MlDsa65];
         signs(&k14, "k14.release", &release).await;
 
+        // A key that is halted itself gets a successor and never signs again.
         halts.set(&[(Scope::Key, "k19.action-token/post-quantum@1")]);
-        let is_hidden = async || keys(&k14, "k19.action-token").await.is_empty();
-        until(is_hidden).await;
-        assert!(is_halted().await);
+        let is_replaced = async || {
+            let keys = keys(&k14, "k19.action-token").await;
+            keys.iter().all(|key| key.key_id().ends_with("@2")) && !keys.is_empty()
+        };
+        until(is_replaced).await;
         halts.set(&[]);
-        until(async || !is_halted().await).await;
         signs(&k19, "k19.action-token", &[Algorithm::MlDsa65]).await;
+        let is_locked = async || {
+            let answer = k19.post("/v1/sign", &order).await;
+            answer.is_err_and(|code| code == "k18.forbidden.state")
+        };
+        until(is_locked).await;
+    });
+    test.await;
+}
+
+#[tokio::test]
+async fn a_component_rotates_its_own_key() {
+    let database = TestDatabase::new().await;
+    let test = watch(&database, async |unit| {
+        unit.is_whole().await;
+        let k01 = unit.caller("k01").await;
+        let create = json!({"purpose": "k01.edge-tls"});
+        let first = k01.post("/v1/keys", &create).await.unwrap();
+        let path = "/v1/keys/k01.edge-tls%2Fclassical@1";
+        let next = k01.start(&format!("{path}/rotate")).await.unwrap();
+        assert_eq!(next["ref"], "k01.edge-tls/classical@2");
+        let states = [first, k01.get(path).await.unwrap(), next];
+        let states = states.map(|key| key["state"].as_str().unwrap().to_owned());
+        assert_eq!(states, ["active", "verify_only", "active"]);
     });
     test.await;
 }

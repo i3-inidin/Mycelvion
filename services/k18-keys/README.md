@@ -4,7 +4,7 @@
 
 The key service: the only way to the keys of an installation. It signs, wraps and destroys by rule and keeps a journal of every use. Design: [HLD](../../docs/components/K18-keys-package-operations/hld.md), [LLD](../../docs/components/K18-keys-package-operations/lld.md) sections 1 to 4. Its certificate carries the name `k18`.
 
-**Built:** `sign` (with one key or two), `wrap`, `unwrap`, `createKey`, `getKey`, `jwksForPurpose`, `jwksAll` and `health`. **Not built yet:** `rotateKey`, `destroy` and `getDestructionCertificate` answer `k18.unavailable.not_built`. No key rotates by itself yet, K13 does not take over the journal, a halted key is refused but not locked for good, and there is no key store for an installation in use: the unit starts only in the profile `development`.
+**Built:** `sign` (with one key or two), `wrap`, `unwrap`, `createKey`, `getKey`, `rotateKey`, `jwksForPurpose`, `jwksAll` and `health`, and the rotation of all keys. **Not built yet:** `destroy` and `getDestructionCertificate` answer `k18.unavailable.not_built`. No version is destroyed after its last use, K13 does not take over the journal, nobody is told of a locked key by an event, and there is no key store for an installation in use: the unit starts only in the profile `development`.
 
 `src/domain` decides without input and output: the key rules, who may do what (`admission`), rings, key versions, the rate limit, the hash chain of the journal, and the order of every use (`facade`). `src/adapters` connects it with the database, the halts of K14 and the key store. `src/api` is the contract over HTTP.
 
@@ -44,6 +44,7 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
 
 - **Health** as in every unit. Without its database, or while no key of the store works, the unit is not ready; it goes on by itself when they are back. Purposes that the store does not serve are a notice. Without K14 and K02 the unit is ready, because they need it to start, but it uses only the keys whose rule goes on during a halt.
 - **Keys:** at its start the unit creates the missing keys of the catalogue and lets the keys of every purpose work once. A purpose whose keys do not work answers `k18.halted.store` and gets another chance every 30 seconds.
+- **Upkeep:** one instance at a time rotates the keys by their age and replaces those that K14 has halted. A lock in the database says which one it is; when it ends, another one takes over within seconds. While something of it fails, `upkeep` is a notice, and the next attempt comes after 30 seconds. Every new version and every lock is in the journal with the caller `k18`.
 - **Refusals:** the reason of every refusal is in the journal with the run of the call, except when a component uses a purpose too often.
 - **Log and measurements** as in every unit, without content. The unit has two fixed connections to its database, so it does not report `database.connections`.
 - **Schema:** the unit brings its database to its own version when it starts, one step after the other (`src/adapters/database/migrations`). A step that has run never changes. An older program refuses the database of a newer one.

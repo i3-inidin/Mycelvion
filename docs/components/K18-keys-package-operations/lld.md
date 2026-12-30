@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.13 (order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 30 Dec 2026, draft 0.14 (rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Part 3** | [lld-secrets.md](lld-secrets.md): secrets held by components (ADR-0038) |
@@ -107,7 +107,7 @@ Contract `k18.key-service.v1`. All operations except JWKS require the mandatory 
 | Wrap | `POST /v1/wrap` | New data key, in plaintext for the caller and wrapped for storage; or wrapping of an existing one |
 | Unwrap | `POST /v1/unwrap` | Plaintext of the data key; the caller keeps it in memory for at most 5 minutes |
 | Create key | `POST /v1/keys` | New ring, or the key of a purpose that exists only on request (3) |
-| Rotate key | `POST /v1/keys/{ref}/rotate` | New version; the old version moves to `verify_only`. Only K01 does this, for a new certificate of its edge |
+| Rotate key | `POST /v1/keys/{ref}/rotate` | The version after the named one. Only K01 does this, for a new certificate of its edge (4.7) |
 | Destroy | `POST /v1/destructions` | Request; the result is a destruction certificate |
 | Get certificate | `GET /v1/destructions/{id}` | Destruction certificate |
 | Verification keys | `GET /v1/jwks/{purpose}` and `/.well-known/jwks.json` | Public keys of all versions in `active` and `verify_only`. Keys of a ring only for whoever names the ring, so that nobody gets a list of people |
@@ -201,10 +201,11 @@ For development and tests there is a `store-test` adapter with keys in memory, a
 
 ### 4.7 Rotation and verification keys
 
-- Rotation runs automatically per the catalogue in section 3. The new version is published in the JWKS first (as `verify_only`) and used for signing only after a lead time (default: 1 hour), so verifiers know it.
+- Rotation runs automatically per the catalogue in section 3. The new version is published in the JWKS first (as `verify_only`) and used for signing only after a lead time of 1 hour, so verifiers know it. A new wrapping key works at once, because only the facade uses it.
 - For five minutes after the switch the facade still signs with the replaced version for a caller that names it: callers read the JWKS at most that late, and the version stays verifiable anyway.
 - Old versions move to `verify_only`. Verification keys for permanently verifiable purposes are also stored in K13, so proofs stay verifiable even after the store is replaced.
-- On suspected compromise: emergency rotation via K14, by a halt of the key. The facade refuses the key at once, sets it to `locked` and tells K19 and K02 by an event. A **signing key** stays locked when the halt has ended: it leaves the JWKS, so open tokens become invalid, and a new version signs without lead time. A **wrapping key** opens its data again when the halt has ended, because the data would be lost otherwise; new data goes to a new version.
+- **`k01.edge-tls`** is rotated only when K01 asks for it, because K01 binds every version to a certificate. The new version signs at once, first of all the request for its certificate, and the version before it goes on signing for K01 until K01 has changed over.
+- On suspected compromise: emergency rotation via K14, by a halt of the key. The facade refuses the key at once, sets it to `locked` and tells K19 and K02 by an event. A **signing key** stays locked when the halt has ended: it leaves the JWKS, so open tokens become invalid, and a new version signs without lead time. A **wrapping key** opens its data again when the halt has ended, because the data would be lost otherwise; new data goes to a new version. The instance that keeps house (4.6) looks for halted keys every 5 seconds, and every 30 seconds after a failure. A locked version that was still waiting for its time leaves that time to the next one.
 
 ### 4.8 Destruction with proof (O-04)
 

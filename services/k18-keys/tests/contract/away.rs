@@ -71,11 +71,30 @@ impl KeyTable for Away {
         no_database()
     }
 
+    fn newest<'a>(&'a self, _: &'a str) -> Pending<'a, Result<Option<KeyVersion>, Refusal>> {
+        no_database()
+    }
+
     fn published<'a>(&'a self, _: Published<'a>) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
         no_database()
     }
 
     fn add<'a>(&'a self, _: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>> {
+        no_database()
+    }
+
+    fn due<'a>(
+        &'a self,
+        _: &'a [(&'a str, Timestamp)],
+    ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
+        no_database()
+    }
+
+    fn lock<'a>(&'a self, _: &'a KeyRef, _: Timestamp) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
+    fn keeps_house(&self) -> Pending<'_, Result<bool, Refusal>> {
         no_database()
     }
 }

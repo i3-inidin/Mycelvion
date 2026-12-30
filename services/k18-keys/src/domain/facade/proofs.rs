@@ -81,6 +81,11 @@ impl Proofs {
         self.known.write().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Reports whether the store has given its last sign of life.
+    pub(super) fn store_answers(&self) -> bool {
+        self.read().outage.is_none()
+    }
+
     /// Lets the uses of a purpose pass when the store serves it.
     pub(super) fn check(&self, rule: &Rule) -> Result<(), Refusal> {
         match self.read().unserved.get(&rule.purpose) {
@@ -277,7 +282,7 @@ impl Facade {
 }
 
 /// Starts a call of K18 itself.
-fn own_call() -> Call {
+pub(super) fn own_call() -> Call {
     Call {
         caller: Some("k18".to_owned()),
         ..Call::start("system.key-catalogue")
