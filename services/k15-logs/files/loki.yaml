@@ -1,0 +1,47 @@
+# The store of K15 for log lines (K15 LLD 1 and 2): one process with all parts of Loki, which keeps
+# everything in one directory.
+auth_enabled: false
+analytics:
+  # The program reports nothing about the installation to its makers.
+  reporting_enabled: false
+server:
+  http_listen_port: 3100
+  # The parts of the process talk with each other over this port, and nobody else does.
+  grpc_listen_address: 127.0.0.1
+  log_format: json
+common:
+  path_prefix: /loki
+  instance_addr: 127.0.0.1
+  replication_factor: 1
+  ring:
+    kvstore: { store: inmemory }
+  storage:
+    filesystem: { chunks_directory: /loki/chunks, rules_directory: /loki/rules }
+ingester:
+  lifecycler:
+    # There is no other instance that would have to hear of this one first.
+    min_ready_duration: 0s
+schema_config:
+  configs:
+    - from: "2026-01-01"
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index: { prefix: index_, period: 24h }
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+limits_config:
+  # 30 days.
+  retention_period: 720h
+  # Every line has its level with it.
+  discover_log_levels: false
+  otlp_config:
+    resource_attributes:
+      ignore_defaults: true
+      attributes_config:
+        # Each start of a unit has a stream of its own. So the lines that one instance could not send for
+        # a while are not too old because another instance has sent newer ones.
+        - action: index_label
+          attributes: [service.name, service.instance.id]

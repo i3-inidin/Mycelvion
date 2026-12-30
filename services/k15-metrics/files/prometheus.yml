@@ -1,0 +1,12 @@
+# The store of K15 for measurements (K15 LLD 1 and 2). The collector brings every sample; the store
+# fetches nothing by itself.
+otlp:
+  # The unit that has sent a measurement. The collector takes the name from its certificate.
+  promote_resource_attributes: [service.name]
+storage:
+  tsdb:
+    # Two reports of a unit can overtake each other on their way.
+    out_of_order_time_window: 5m
+    retention:
+      # 13 months. There is no limit by size: it would delete what is not old enough without a word.
+      time: 396d

@@ -46,6 +46,7 @@ type Vault struct {
 	mu        sync.Mutex
 	signing   map[string]*signingKeys
 	wrapping  map[string]cipher.AEAD
+	destroyed map[destruction]wire.ID
 	journal   []string
 	failure   string
 }
@@ -77,10 +78,11 @@ func startVault(kernel *Kernel) *Vault {
 	vault := &Vault{
 		catalogue: servicetest.Catalogue(kernel.t, "k18"),
 		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{},
+		destroyed: map[destruction]wire.ID{},
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,
-		"createKey": vault.create, "health": vault.health,
+		"createKey": vault.create, "destroy": vault.destroy, "health": vault.health,
 	})
 	return vault
 }

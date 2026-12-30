@@ -1,0 +1,81 @@
+// Tests of rings that belong to one person.
+
+package keys_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// personal returns the key service of K12 for calls behind which somebody stands.
+func personal(t *testing.T, kernel *trusttest.Kernel, somebody callctx.Token) *keys.Service {
+	t.Helper()
+	calls := kernel.Client("k12", keys.Provider(kernel.Vault.Address), kernel.Issuer.Session(somebody))
+	return keys.NewService(calls, servicetest.Catalogue(t, "k12"))
+}
+
+func TestOnlyThePersonOpensTheirRing(t *testing.T) {
+	kernel := trusttest.New(t)
+	call := callctx.NewCall("personal-memory")
+	call.Token = &callctx.Token{Subject: holder}
+	ctx, cancel := callctx.With(t.Context(), call)
+	defer cancel()
+	own, ring := personal(t, kernel, callctx.Token{Subject: holder}), keys.Ring{Purpose: "k12.user", Holder: holder}
+	if err := own.CreateRing(ctx, ring); err != nil {
+		t.Fatal(err)
+	}
+	key, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "store")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := own.OpenDataKey(ctx, key.Key, key.Wrapped, "store"); err != nil {
+		t.Errorf("the person cannot open their ring: %v", err)
+	}
+	other := personal(t, kernel, callctx.Token{Subject: "p-01h2xcejqtf2nbrexx3vqjhp42"})
+	if _, err := other.OpenDataKey(ctx, key.Key, key.Wrapped, "store"); err == nil {
+		t.Error("somebody else opens the ring")
+	}
+	if err := other.CreateRing(ctx, ring); err == nil {
+		t.Error("somebody else creates the ring")
+	}
+}
+
+func TestADestroyedRingOpensNothing(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k13", kernel.Vault.Address)
+	ring := keys.Ring{Purpose: "k13.person", Holder: holder, Year: 2026, Retention: "standard"}
+	if err := own.CreateRing(ctx, ring); err != nil {
+		t.Fatal(err)
+	}
+	key, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	order := keys.Destruction{Reason: "data_subject_erasure", Request: wire.NewID()}
+	if _, err := own.DestroyRing(ctx, ring, order); err == nil {
+		t.Error("a ring is destroyed although nobody has asked for legal holds")
+	}
+	order.Checked = time.Now()
+	first, err := own.DestroyRing(ctx, ring, order)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := own.OpenDataKey(ctx, key.Key, key.Wrapped, "1"); err == nil {
+		t.Error("the data key still opens")
+	}
+	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again != first {
+		t.Errorf("a repeat gives certificate %v instead of %v, %v", again, first, err)
+	}
+	order.Request = wire.NewID()
+	_, err = own.DestroyRing(ctx, ring, order)
+	if received, answered := client.Received(err); !answered || !received.HasReason("invalid.not_found") {
+		t.Errorf("a ring that is gone gives %v", err)
+	}
+}

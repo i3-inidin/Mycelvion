@@ -11,7 +11,7 @@ The way of a Go component to its own PostgreSQL database. Consumers: every Go se
 | `once` | A request with an `Idempotency-Key` is carried out one time; a repeat within 24 hours gets the first answer |
 | `storetest` | A real PostgreSQL server in a container for tests |
 
-A unit calls `store.Open` in its `Build` with its numbered SQL files. The start waits until the database answers, brings the schema to the version of the program, and refuses a schema that is newer than the program or was changed by hand. While the database does not answer, the unit is not ready. A unit that goes on from memory opens it with `store.Dispensable` and stays ready; the health report has a notice then.
+A unit calls `store.Open` in its `Build` with its numbered SQL files. The start waits until the database answers, brings the schema to the version of the program, and refuses a schema that is newer than the program or was changed by hand. A library with tables of its own gives its files as a `store.Part`; they run before those of the unit. While the database does not answer, the unit is not ready. A unit that goes on from memory opens it with `store.Dispensable` and stays ready; the health report has a notice then.
 
 `Read` and `Write` run work in a transaction. Nothing is repeated: when the database fails, the caller gets the reason that the unit chose for it, by default `unavailable.provider`. `Last` adds work that is done when the unit ends, before the connections close.
 

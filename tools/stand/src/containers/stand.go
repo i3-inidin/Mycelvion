@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
 // Name is the name of the installation in every certificate.
@@ -57,7 +58,7 @@ func New(units *installation.Installation, directory, tag string, callers []stri
 
 // names returns everything that has an address or a certificate, in a fixed order.
 func (s *Stand) names() []string {
-	names := append([]string{databaseName, eventsName, administrator}, s.callers...)
+	names := append([]string{databaseName, eventsName, administrator, outside.CustomerName, edgeName}, s.callers...)
 	for _, each := range s.installation.Units {
 		names = append(names, each.Places()...)
 	}
@@ -106,6 +107,12 @@ func (s *Stand) path(parts ...string) string {
 // Address returns the address at which this machine reaches a unit.
 func (s *Stand) Address(workload string) string {
 	return "https://" + s.host(s.place(workload)) + ":" + port
+}
+
+// Outbound returns where the companion of a program would take calls if it did so for everyone. In the
+// network of the units nothing may answer there.
+func (s *Stand) Outbound(program string) string {
+	return s.host(program) + ":" + outboundPort
 }
 
 // Identity lets the stand act as a workload. For a running unit it uses a copy of the certificate the
@@ -171,20 +178,13 @@ func (s *Stand) compose(ctx context.Context, arguments ...string) error {
 	return nil
 }
 
-// Said returns everything a program has written into its log.
-func (s *Stand) Said(ctx context.Context, program string) (string, error) {
-	command := exec.CommandContext(ctx, "docker", "compose", "--file", s.path("compose.json"), //nolint:gosec // ours
-		"logs", "--no-color", "--no-log-prefix", program+"-program")
-	text, err := command.CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("read the log of %s: %w: %s", program, err, text)
-	}
-	return string(text), nil
-}
-
-// Report prints the state of all containers, and why a unit is not ready.
+// Report prints the state of all containers, how much memory they use, and why a unit is not ready.
 func (s *Stand) Report(ctx context.Context) error {
-	return errors.Join(s.compose(ctx, "ps", "--all"), s.compose(ctx, "logs", "--no-color", "--tail", "15"))
+	return errors.Join(
+		s.compose(ctx, "ps", "--all"),
+		s.compose(ctx, "stats", "--no-stream", "--format", "table {{.Name}}\t{{.MemUsage}}"),
+		s.compose(ctx, "logs", "--no-color", "--tail", "15"),
+	)
 }
 
 // Stop ends the installation and deletes everything it has stored.

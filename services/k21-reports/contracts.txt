@@ -1,3 +1,4 @@
 contracts/k21-incidents.openapi.yaml -> src/api/generated/k21.incidents.v1.json
 contracts/k21-report.asyncapi.yaml -> src/api/generated/k21.report.v1.json
 contracts/k21-errors.yaml -> src/api/generated/k21.errors.v1.json
+contracts/k21-configuration.schema.yaml -> src/config/generated/k21.configuration.v1.json

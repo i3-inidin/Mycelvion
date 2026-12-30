@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
@@ -15,9 +14,15 @@ import (
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
-// kernel names the units without which nobody can check tokens, decide, write evidence, sign, or say
-// whether there is a halt (ADR-0032, stage 0).
-var kernel = []string{"k02", "k03", "k13", "k14", "k18"}
+// inKernel reports whether a unit belongs to the trust kernel: without it nobody can check tokens, decide,
+// write evidence, sign, or say whether there is a halt (ADR-0032, stage 0). Of K18 only the key service does.
+func inKernel(unit installation.Unit) bool {
+	switch unit.Component() {
+	case "k02", "k03", "k13", "k14":
+		return true
+	}
+	return unit.Workload == "k18"
+}
 
 // Closed ends the trust kernel for a while and checks that no other unit does anything without it
 // (I-03): every operation answers every caller with a halt. It neither does what was asked, nor does it
@@ -31,7 +36,7 @@ func Closed(ctx context.Context, stand *containers.Stand, units *installation.In
 	var inner, outer []installation.Unit
 	for _, unit := range units.Units {
 		switch {
-		case slices.Contains(kernel, unit.Workload):
+		case inKernel(unit):
 			inner = append(inner, unit)
 		case unit.Workload != containers.Authority:
 			outer = append(outer, unit)

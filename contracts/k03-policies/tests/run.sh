@@ -15,7 +15,15 @@ while IFS=$'\t' read -r expected name principal action resource context; do
   out=$(cedar authorize --schema "$schema" --schema-format cedar --policies "$policies" \
         --entities "$dir/entities.json" --principal "Mycelvion::$principal" \
         --action "Mycelvion::Action::\"$action\"" --resource "Mycelvion::$resource" \
-        --context "$ctx" </dev/null 2>&1 | grep -m1 -E "^(ALLOW|DENY)" || true)
-  if [[ "$out" == "$expected" ]]; then echo "ok    $name"; else echo "FAIL  $name (got $out)"; fail=1; fi
+        --context "$ctx" </dev/null 2>&1 || true)
+  got=$(grep -m1 -E "^(ALLOW|DENY)" <<< "$out" || true)
+  if [[ "$got" == "$expected" ]]; then
+    echo "ok    $name"
+  else
+    echo "FAIL  $name (got ${got:-no answer})"
+    # Without an answer the schema, the entities or the question are at fault, and so is every case.
+    if [[ -z "$got" ]]; then printf '%s\n' "$out"; exit 1; fi
+    fail=1
+  fi
 done < "$dir/cases.tsv"
 exit $fail
