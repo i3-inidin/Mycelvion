@@ -15,4 +15,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - People list, read, acknowledge and close incidents; K03 decides about each with its area and those who answer for it. K08 reads one incident with its signals on its own account.
 - People report the behaviour of an agent or a tool. Nobody sees who did.
 - Halts by rule: K14 is ordered to halt the agent, the tool or the action type. An order without an answer is a critical incident at once and is repeated with the same key; one that K14 refuses has failed. The incident says when somebody has released the halt.
+- Obligations with the operation `listObligations`: acknowledge an incident, resolve an execution, reassign an agent, confirm a passed revalidation. What nobody has done in time is an incident. When an agent gets other people, its open incidents are theirs.
 - Revalidation by rule or because a person asks for it: K04 is asked to block the agent, and the incident follows what K04 reports. Contracts `k21.incidents.v1` 0.4 (entry of the agent), `k21.report.v1` 0.2.1, `k21.errors.v1` 0.3 (an agent without an entry).

@@ -6,6 +6,7 @@ package intake
 import (
 	"context"
 	_ "embed"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -14,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/desk"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/obligations"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
 
@@ -24,6 +26,8 @@ var (
 	registryText []byte
 	//go:embed generated/k06.events.v1.json
 	runtimeText []byte
+	//go:embed generated/k08.events.v1.json
+	testText []byte
 	//go:embed generated/k11.events.v1.json
 	actionText []byte
 	//go:embed generated/k12.events.v1.json
@@ -43,6 +47,7 @@ var (
 	Identity  = contract.MustLoad(identityText)
 	Registry  = contract.MustLoad(registryText)
 	Runtime   = contract.MustLoad(runtimeText)
+	Tests     = contract.MustLoad(testText)
 	Actions   = contract.MustLoad(actionText)
 	Learning  = contract.MustLoad(learningText)
 	Evidence  = contract.MustLoad(evidenceText)
@@ -60,6 +65,7 @@ var Follows = []transport.Follow{
 	{Provider: Identity, Subject: "mycelvion.k02.findings"},
 	{Provider: Registry, Subject: "mycelvion.k04.admissions"},
 	{Provider: Runtime, Subject: "mycelvion.k06.triggers"},
+	{Provider: Tests, Subject: "mycelvion.k08.revalidations"},
 	{Provider: Actions, Subject: "mycelvion.k11.findings"},
 	{Provider: Learning, Subject: "mycelvion.k12.failures"},
 	{Provider: Evidence, Subject: "mycelvion.k13.state"},
@@ -76,6 +82,12 @@ type Taker interface {
 	Halted(ctx context.Context, halt wire.ID, inForce bool) error
 	// Admitted takes that an agent has to pass its tests again, or that this is over.
 	Admitted(ctx context.Context, said desk.Admission) error
+	// Passed takes that an agent has passed its tests.
+	Passed(ctx context.Context, incident, entry wire.ID, passed time.Time) error
+	// Met takes that something has been done that had to be done.
+	Met(ctx context.Context, kind obligations.Kind, reference string) error
+	// Reassigned takes that somebody answers for an agent again.
+	Reassigned(ctx context.Context, agent wire.Pseudonym) error
 }
 
 // Follow gives a taker the signal of every event, or what it says about a consequence. Each event is
@@ -84,7 +96,7 @@ func Follow(bus *events.Bus, taker Taker) error {
 	handle := func(ctx context.Context, event events.Event) error {
 		ctx, cancel := callctx.With(ctx, callctx.NewCall(incidents.Purpose))
 		defer cancel()
-		if noted, err := note(ctx, taker, event); noted {
+		if err := note(ctx, taker, event); err != nil {
 			return err
 		}
 		signal, err := read(event)

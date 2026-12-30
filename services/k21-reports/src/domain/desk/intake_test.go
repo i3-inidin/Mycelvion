@@ -9,6 +9,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/obligations"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
@@ -32,6 +33,7 @@ type memory struct {
 	rules   []rules.InForce
 	steps   []Step
 	planned []Work
+	owed    []obligations.Obligation
 }
 
 func (m *memory) Within(_ context.Context, work func(ledger Ledger) error) error {

@@ -5,6 +5,7 @@ contracts/k21-configuration.schema.yaml -> src/config/generated/k21.configuratio
 contracts/k02-events.asyncapi.yaml -> src/adapters/intake/generated/k02.events.v1.json
 contracts/k04-events.asyncapi.yaml -> src/adapters/intake/generated/k04.events.v1.json
 contracts/k06-events.asyncapi.yaml -> src/adapters/intake/generated/k06.events.v1.json
+contracts/k08-events.asyncapi.yaml -> src/adapters/intake/generated/k08.events.v1.json
 contracts/k11-events.asyncapi.yaml -> src/adapters/intake/generated/k11.events.v1.json
 contracts/k12-events.asyncapi.yaml -> src/adapters/intake/generated/k12.events.v1.json
 contracts/k13-events.asyncapi.yaml -> src/adapters/intake/generated/k13.events.v1.json

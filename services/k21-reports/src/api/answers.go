@@ -37,8 +37,8 @@ func New(work *desk.Desk, intake *desk.Intake, changes Changes) *Answers {
 func (a *Answers) Handlers() server.Handlers {
 	return server.Handlers{
 		"listIncidents": a.listIncidents, "getIncident": a.getIncident, "updateIncident": a.updateIncident,
-		"revalidateIncident": a.revalidateIncident,
-		"reportBehaviour":    a.reportBehaviour, "listRules": a.listRules, "proposeRule": a.proposeRule,
+		"revalidateIncident": a.revalidateIncident, "listObligations": a.listObligations,
+		"reportBehaviour": a.reportBehaviour, "listRules": a.listRules, "proposeRule": a.proposeRule,
 	}
 }
 

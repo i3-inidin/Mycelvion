@@ -63,5 +63,7 @@ func TestOperationsHearsOfItWhileNobodyCanSayWhoAnswers(t *testing.T) {
 	if people(told) != fmt.Sprint([]wire.Pseudonym{owner, deputy}, " false") || told["area"] != "works" {
 		t.Errorf("told %v", told)
 	}
-	stage.wait("nothing is left to do", func() bool { return stage.count("SELECT count(*) FROM due") == 0 })
+	stage.wait("nothing is left to do", func() bool {
+		return stage.count("SELECT count(*) FROM due WHERE duty = 'owners'") == 0
+	})
 }

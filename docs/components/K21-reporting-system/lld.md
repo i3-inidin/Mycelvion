@@ -102,7 +102,9 @@ Something that has to be done until a day. If it is not, K21 raises the signal `
 | `renew_admission` | Last day of an admission; told 30 days before (K04 LLD 3) | K04 reports an admission that lasts longer, or that it has ended |
 | `confirm_revalidation` | 72 h after the pass | K04 reports the admission as admitted or withdrawn |
 
-An incident of the kinds `obligation_missed` and `consequence_failed` creates no further obligation. The times are part of the configuration.
+An incident of the kinds `obligation_missed` and `consequence_failed` creates no further obligation. The times are part of the configuration. When the severity of an incident rises, the earlier day counts. What was missed stays `missed`, also when somebody does it later.
+
+An obligation belongs to the people of the incident it follows from. When K02 reports that an agent has other people, K21 asks who they are for every open incident of the agent, and tells them.
 
 ### 2.4 Who sees and does what
 
@@ -163,5 +165,5 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 
 | Design | Code | Reason |
 |---|---|---|
-| K21 keeps an obligation until the responsible person has confirmed a passed revalidation (2.2, step 3) | The incident stays `revalidating` until K04 reports the admission | Obligations are not built yet |
+| `renew_admission` (2.3) | There is no such obligation; `renew_admission_days` has no effect | Not built yet. It follows from no incident, so K04 has to be asked for the people of the entry |
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |

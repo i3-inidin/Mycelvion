@@ -10,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/obligations"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 )
 
@@ -117,6 +118,9 @@ func (i *Intake) Admitted(ctx context.Context, said Admission) error {
 	case said.Over:
 		state = incidents.Ended
 		err := i.keeper.Within(ctx, func(ledger Ledger) (err error) {
+			if err = ledger.Meet(ctx, obligations.ConfirmRevalidation, string(said.Entry)); err != nil {
+				return err
+			}
 			about, err = ledger.Blocking(ctx, said.Entry)
 			return err
 		})
@@ -156,5 +160,10 @@ func blocked(
 	}
 	block.State, block.Code = state, ""
 	next, changes := held.With(block, time.Now())
+	if next.State != incidents.Open {
+		if err := ledger.Meet(ctx, obligations.AcknowledgeIncident, string(id)); err != nil {
+			return err
+		}
+	}
 	return ledger.Change(ctx, next, changes)
 }

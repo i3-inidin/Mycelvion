@@ -38,6 +38,10 @@
       "subject": "mycelvion.k06.triggers"
     },
     {
+      "contract": "k08.events.v1",
+      "subject": "mycelvion.k08.revalidations"
+    },
+    {
       "contract": "k11.events.v1",
       "subject": "mycelvion.k11.findings"
     },

@@ -27,12 +27,16 @@ type register struct {
 
 	mu     sync.Mutex
 	silent bool
+	// responsible is the responsible person of the agent.
+	responsible wire.Pseudonym
 }
 
 // startRegister starts both and returns the settings with their addresses.
 func startRegister(t *testing.T, kernel *trusttest.Kernel) (*register, map[string]string) {
 	t.Helper()
-	made := &register{identity: servicetest.Catalogue(t, "k02"), registry: servicetest.Catalogue(t, "k04")}
+	made := &register{
+		identity: servicetest.Catalogue(t, "k02"), registry: servicetest.Catalogue(t, "k04"), responsible: deputy,
+	}
 	return made, map[string]string{
 		"FACTS_ADDRESS": kernel.Serve("k02", server.Settings{
 			Catalogue: made.identity, Verifier: kernel.Issuer.Verifier("k02"),
@@ -56,6 +60,13 @@ func (r *register) silence(silent bool) {
 	r.silent = silent
 }
 
+// handOver gives the agent another responsible person.
+func (r *register) handOver(to wire.Pseudonym) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.responsible = to
+}
+
 // away returns the error of a silent component, or nil.
 func (r *register) away(catalogue *problem.Catalogue) error {
 	r.mu.Lock()
@@ -74,9 +85,11 @@ func (r *register) getAgent(_ context.Context, request *server.Request) (*server
 	if request.Path["agent"] != agent {
 		return nil, r.identity.New("invalid.not_found")
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	return server.JSON(http.StatusOK, map[string]any{
 		"name": "assistant", "pseudonym": agent, "state": "active", "version": "1", "owner": owner,
-		"responsible": deputy, "area": "works", "autonomy_ceiling": "supervised", "max_runtime": "PT1H",
+		"responsible": r.responsible, "area": "works", "autonomy_ceiling": "supervised", "max_runtime": "PT1H",
 		"allowed_scopes": []string{"read:calendar/self"}, "admission_ref": registered,
 	}), nil
 }

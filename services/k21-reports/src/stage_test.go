@@ -206,8 +206,8 @@ func (s *stage) said() string {
 	return strings.Join(messages, "\n")
 }
 
-// count returns a number from the database of the unit.
-func (s *stage) count(query string) (found int64) {
+// own returns the database of the unit.
+func (s *stage) own() *store.Store {
 	s.t.Helper()
 	if s.database == nil {
 		steps, err := postgres.Migrations()
@@ -218,13 +218,31 @@ func (s *stage) count(query string) (found int64) {
 			s.t.Fatal(err)
 		}
 	}
-	err := s.database.Read(s.t.Context(), func(tx pgx.Tx) error {
+	return s.database
+}
+
+// count returns a number from the database of the unit.
+func (s *stage) count(query string) (found int64) {
+	s.t.Helper()
+	err := s.own().Read(s.t.Context(), func(tx pgx.Tx) error {
 		return tx.QueryRow(s.t.Context(), query).Scan(&found)
 	})
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	return found
+}
+
+// change changes the database of the unit, for what would otherwise take days.
+func (s *stage) change(statement string) {
+	s.t.Helper()
+	err := s.own().Write(s.t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(s.t.Context(), statement)
+		return err
+	})
+	if err != nil {
+		s.t.Fatal(err)
+	}
 }
 
 // fields returns the fields of an entry of the evidence chain.

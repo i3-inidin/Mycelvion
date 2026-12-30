@@ -56,7 +56,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	records := postgres.New(database, base.Catalogue, changes)
 	records.Enforce(base, chosen.Rules)
 	taking := desk.NewIntake(records, directory.New(kernel, base.Settings), desk.Times{
-		Grouping: chosen.Grouping, Block: chosen.Revalidation,
+		Grouping: chosen.Grouping, Block: chosen.Revalidation, Deadlines: chosen.Deadlines,
 	})
 	records.Work(base, desk.NewDuties(taking, brake.New(kernel, base.Settings)), desk.All...)
 	if err := intake.Follow(bus, taking); err != nil {

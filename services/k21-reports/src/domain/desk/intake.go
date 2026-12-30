@@ -10,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/obligations"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
@@ -24,6 +25,7 @@ type Step struct {
 
 // Ledger is what K21 keeps, inside of the change for one signal.
 type Ledger interface {
+	Debts
 	// Lock keeps out every other signal of a group until the change has ended.
 	Lock(ctx context.Context, group string) error
 	// Known reports whether a signal has been taken before.
@@ -76,6 +78,7 @@ type Times struct {
 	Grouping time.Duration
 	// Block is the time in which K04 has to block an agent.
 	Block time.Duration
+	obligations.Deadlines
 }
 
 // Intake takes signals.
@@ -146,8 +149,15 @@ func (i *Intake) take(
 	if err := ledger.Save(ctx, step); err != nil {
 		return nil, err
 	}
+	severer := false
 	for _, change := range changes {
+		severer = severer || change.What == incidents.WasOpened || change.What == incidents.WasEscalated
 		if err := i.begin(ctx, ledger, next, change.Taken, known); err != nil {
+			return nil, err
+		}
+	}
+	for _, owed := range i.times.Follow(next, signal, severer, now) {
+		if err := ledger.Owe(ctx, owed); err != nil {
 			return nil, err
 		}
 	}

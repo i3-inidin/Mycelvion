@@ -12,10 +12,11 @@ What is built:
 - **Halts:** when a rule asks for one, K14 is ordered to halt the agent, the tool or the action type. The halt counts as done when K14 has answered. An order that K14 does not take is an incident of its own, and is repeated until K14 answers.
 - **Incidents for people:** those who answer for an agent or a tool see its incidents, operations and auditors those of their area, and K03 decides about each. They acknowledge and close incidents. K08 reads the signals of an incident for a revalidation.
 - **Reports:** everybody who is signed in reports the behaviour of an agent or a tool. The report is a signal like the others, takes effect only with its proof, and the answer does not say whether the agent or tool exists.
-
 - **Revalidation:** by rule, or because somebody who handles the incident asks for it, K04 is asked to block the agent until it has passed its tests again. The incident is `revalidating` when K04 has reported the block, and `acknowledged` when the agent runs again. If K04 does not report it in time, the revalidation has failed, which is an incident of its own.
 
-Not built yet: obligations. Operations that are not built answer `k21.unavailable.not_built`.
+- **Obligations:** somebody has to acknowledge an incident, K11 has to find out how an execution ended, an agent needs a new responsible person, and a passed revalidation has to be confirmed. Those who answer for it see until when. What nobody has done in time is an incident.
+
+Not built yet: the reminder of admissions that end, so `renew_admission_days` of the configuration has no effect.
 
 ## Contracts
 
@@ -24,7 +25,7 @@ Not built yet: obligations. Operations that are not built answer `k21.unavailabl
 | `k21.incidents.v1` | 0.4 | provided |
 | `k21.report.v1` | 0.2 | published |
 | `k21.configuration.v1` | 0.1 | read at the start |
-| `k02.events.v1`, `k04.events.v1`, `k06.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k14.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
+| `k02.events.v1`, `k04.events.v1`, `k06.events.v1`, `k08.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k14.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
 | `k04.registry.v1` | 0.5 | called for those who answer for a tool |
 | `k14.halt.v1` | 0.4 | called to order halts, and followed |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |

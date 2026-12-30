@@ -7,6 +7,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/obligations"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 )
 
@@ -38,6 +39,8 @@ type Records interface {
 	Incidents(ctx context.Context, filter Filter) ([]incidents.Incident, error)
 	// Incident returns an incident with its newest signals, at most count, or nil.
 	Incident(ctx context.Context, id wire.ID, count int) (*Detail, error)
+	// Obligations returns a page of obligations with what their incidents say, by the day they are due.
+	Obligations(ctx context.Context, page Page) ([]obligations.Obligation, error)
 }
 
 // Book is what K21 keeps, inside of one change by a person. Everything a change writes takes effect

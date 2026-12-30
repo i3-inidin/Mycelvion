@@ -1,14 +1,17 @@
-// What the events of other components say about consequences that K21 has asked for.
+// What the events of other components say about consequences that K21 has asked for, and about what people
+// had to do.
 
 package intake
 
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/desk"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/obligations"
 )
 
 // outcome has what K21 reads from these events.
@@ -20,6 +23,12 @@ type outcome struct {
 	Entry    wire.ID `json:"entry"`
 	State    string  `json:"state"`
 	Incident wire.ID `json:"incident"`
+
+	Execution  string         `json:"execution"`
+	ResolvedAs string         `json:"resolved_as"`
+	Finding    string         `json:"finding"`
+	Agent      wire.Pseudonym `json:"agent"`
+	at         time.Time
 }
 
 // outcomes says for the types of events what K21 notes.
@@ -31,7 +40,22 @@ var outcomes = map[string]func(ctx context.Context, taker Taker, said outcome) e
 		}
 		return taker.Halted(ctx, said.Halt, true)
 	},
+	"k02.finding": func(ctx context.Context, taker Taker, said outcome) error {
+		if said.Finding != "agent_reassigned" {
+			return nil
+		}
+		return taker.Reassigned(ctx, said.Agent)
+	},
 	"k04.admission.changed": admission,
+	"k08.revalidation.passed": func(ctx context.Context, taker Taker, said outcome) error {
+		return taker.Passed(ctx, said.Incident, said.Entry, said.at)
+	},
+	"k11.execution.unresolved": func(ctx context.Context, taker Taker, said outcome) error {
+		if said.ResolvedAs == "" || said.ResolvedAs == "pending" {
+			return nil
+		}
+		return taker.Met(ctx, obligations.ResolveExecution, said.Execution)
+	},
 	"k14.released": func(ctx context.Context, taker Taker, said outcome) error {
 		return taker.Halted(ctx, said.Halt, false)
 	},
@@ -50,15 +74,15 @@ func admission(ctx context.Context, taker Taker, said outcome) error {
 	})
 }
 
-// note gives a taker what an event says about a consequence, and reports whether it is such an event.
-func note(ctx context.Context, taker Taker, event events.Event) (bool, error) {
+// note gives a taker what an event says, if it is one of these. It can be a signal as well.
+func note(ctx context.Context, taker Taker, event events.Event) error {
 	take, known := outcomes[event.Type]
 	if !known {
-		return false, nil
+		return nil
 	}
-	var said outcome
+	said := outcome{at: event.Time.Time}
 	if err := event.Decode(&said); err != nil {
-		return true, err
+		return err
 	}
-	return true, take(ctx, taker, said)
+	return take(ctx, taker, said)
 }

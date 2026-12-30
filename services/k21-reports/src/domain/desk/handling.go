@@ -10,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/obligations"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
@@ -27,17 +28,17 @@ type Person struct {
 	Area wire.Area
 }
 
-// Matter is what K03 has to know about an incident to decide who may read or handle it.
+// Matter is what K03 has to know about an incident or an obligation to decide who may read or handle it.
 type Matter struct {
 	ID     wire.ID
 	Area   wire.Area
 	Owners []wire.Pseudonym
 }
 
-// matter describes an incident for a question about a person. One without an area belongs to the platform;
-// it is decided with the person's own area.
-func (p Person) matter(incident incidents.Incident) Matter {
-	return Matter{ID: incident.ID, Area: cmp.Or(incident.Area, p.Area), Owners: incident.Owners}
+// matter describes an incident or an obligation for a question about a person. One without an area belongs
+// to the platform; it is decided with the person's own area.
+func (p Person) matter(id wire.ID, area wire.Area, owners []wire.Pseudonym) Matter {
+	return Matter{ID: id, Area: cmp.Or(area, p.Area), Owners: owners}
 }
 
 // Filter chooses incidents for a list. What is empty lets everything through.
@@ -62,19 +63,34 @@ type Detail struct {
 
 // Incidents returns a page of the incidents that a person may read, the newest first.
 func (d *Desk) Incidents(ctx context.Context, by Person, filter Filter) ([]incidents.Incident, error) {
-	page := filter.Limit
+	limit := filter.Limit
 	filter.Area, filter.Limit = by.Area, candidates
-	found := []incidents.Incident{}
+	about := func(each incidents.Incident) Matter { return by.matter(each.ID, each.Area, each.Owners) }
+	return visible(ctx, d.access, limit, about, func(last *incidents.Incident) ([]incidents.Incident, error) {
+		if last != nil {
+			filter.After = last.ID
+		}
+		return d.records.Incidents(ctx, filter)
+	})
+}
+
+// visible returns the first of what the person behind the call may read. The function next returns the page
+// after the last one of the page before, and the first page for nil.
+func visible[T any](
+	ctx context.Context, access Access, limit int, about func(T) Matter, next func(last *T) ([]T, error),
+) ([]T, error) {
+	found := []T{}
+	var last *T
 	for {
-		batch, err := d.records.Incidents(ctx, filter)
+		batch, err := next(last)
 		if err != nil || len(batch) == 0 {
 			return found, err
 		}
-		about := make([]Matter, len(batch))
+		matters := make([]Matter, len(batch))
 		for index, each := range batch {
-			about[index] = by.matter(each)
+			matters[index] = about(each)
 		}
-		readable, err := d.access.Readable(ctx, about)
+		readable, err := access.Readable(ctx, matters)
 		if err != nil {
 			return nil, err
 		}
@@ -83,13 +99,13 @@ func (d *Desk) Incidents(ctx context.Context, by Person, filter Filter) ([]incid
 				found = append(found, each)
 			}
 		}
-		if len(found) >= page {
-			return found[:page], nil
+		if len(found) >= limit {
+			return found[:limit], nil
 		}
 		if len(batch) < candidates {
 			return found, nil
 		}
-		filter.After = batch[len(batch)-1].ID
+		last = &batch[len(batch)-1]
 	}
 }
 
@@ -104,7 +120,8 @@ func (d *Desk) Incident(ctx context.Context, by *Person, id wire.ID) (Detail, er
 		return Detail{}, unknown()
 	}
 	if by != nil {
-		if err := d.readable(ctx, by.matter(found.Incident)); err != nil {
+		about := by.matter(id, found.Incident.Area, found.Incident.Owners)
+		if err := d.readable(ctx, about); err != nil {
 			return Detail{}, err
 		}
 	}
@@ -136,6 +153,9 @@ func (d *Desk) Handle(
 	if err := book.Author(ctx, next.ID, author); err != nil {
 		return incidents.Incident{}, err
 	}
+	if err := book.Meet(ctx, obligations.AcknowledgeIncident, string(next.ID)); err != nil {
+		return incidents.Incident{}, err
+	}
 	return book.Prove(ctx, next, change)
 }
 
@@ -149,7 +169,7 @@ func (d *Desk) managed(ctx context.Context, book Book, by Person, id wire.ID) (*
 	if current == nil {
 		return nil, unknown()
 	}
-	about := by.matter(*current)
+	about := by.matter(id, current.Area, current.Owners)
 	refused := d.access.Require(ctx, Manage, about)
 	if _, denied := errors.AsType[*Denial](refused); denied {
 		// Somebody who may not even read it does not learn that it exists.
