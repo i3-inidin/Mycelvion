@@ -45,11 +45,16 @@ func TestASessionStaysAsItHasBegun(t *testing.T) {
 		!slices.Equal(found.Areas, begun.Areas) || found.Used.IsZero() {
 		t.Errorf("the session is %+v", found)
 	}
-	if identity, err := sessions.Identity(ctx, "the value"); identity != "the id_token" || err != nil {
-		t.Errorf("the id_token is %q, %v", identity, err)
-	}
 	if other, err := sessions.Use(ctx, "another value"); other != nil || err != nil {
 		t.Errorf("another value opens %+v, %v", other, err)
+	}
+}
+
+func TestASessionHasItsIdentityUntilItIsGone(t *testing.T) {
+	sessions, _, _ := begin(t)
+	ctx := servicetest.Run(t)
+	if identity, err := sessions.Identity(ctx, "the value"); identity != "the id_token" || err != nil {
+		t.Errorf("the id_token is %q, %v", identity, err)
 	}
 	if err := sessions.Remove(ctx, "the value"); err != nil {
 		t.Fatal(err)
