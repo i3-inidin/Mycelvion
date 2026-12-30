@@ -58,6 +58,17 @@ func (p Parameters) Recipients() []string {
 	return slices.Compact(found)
 }
 
+// Texts returns every text of the content, which detectors and guardians search: the members in the
+// order of the type, and below them the order of the normal form. Where the type leaves an object to the
+// agent, the names of its members are texts too, and so are numbers as the normal form writes them.
+func (p Parameters) Texts() []string {
+	var found []string
+	for _, member := range p.kind.content {
+		found = p.kind.shape.member(member).texts(p.values[member], found)
+	}
+	return found
+}
+
 // AmountCents returns the amount of money the action moves, 0 for a type without one.
 func (p Parameters) AmountCents() int64 {
 	if p.kind.amount == "" {

@@ -3,3 +3,4 @@ contracts/k11-events.asyncapi.yaml -> src/api/generated/k11.events.v1.json
 contracts/k11-errors.yaml -> src/api/generated/k11.errors.v1.json
 contracts/k11-action-types.yaml -> src/domain/actiontype/generated/k11.action-types.v1.json
 contracts/k11-parameter-corpus.yaml -> src/domain/actiontype/testdata/generated/k11.parameter-corpus.v1.json
+contracts/k11-detector-corpus.yaml -> src/domain/detect/testdata/generated/k11.detector-corpus.v1.json

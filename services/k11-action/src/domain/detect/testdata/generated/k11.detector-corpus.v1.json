@@ -1,0 +1,665 @@
+{
+ "$comment": "@generated from contracts/k11-detector-corpus.yaml by tools/contracts/generate.py",
+ "contract": "k11.detector-corpus.v1",
+ "version": "0.1.0",
+ "consumers": [
+  "k20"
+ ],
+ "content": {
+  "contract": "k11.detector-corpus.v1",
+  "x-mycelvion-consumers": [
+   "k20"
+  ],
+  "version": "0.1.0",
+  "domains": [
+   "example.org",
+   "mail.example.org"
+  ],
+  "cases": [
+   {
+    "name": "recipients inside and outside",
+    "recipients": [
+     "ada@example.org",
+     "bob@mail.example.org",
+     "grace@example.com",
+     "heidi@partner.example.net",
+     "ivan@example.com"
+    ],
+    "facts": {
+     "recipients": {
+      "count": 5,
+      "internal": 2,
+      "external_domains": [
+       "example.com",
+       "partner.example.net"
+      ]
+     }
+    }
+   },
+   {
+    "name": "recipients in a subdomain that is not listed",
+    "recipients": [
+     "ada@hr.example.org"
+    ],
+    "facts": {
+     "recipients": {
+      "count": 1,
+      "internal": 0,
+      "external_domains": [
+       "hr.example.org"
+      ]
+     }
+    }
+   },
+   {
+    "name": "recipients in domains that only look like the own one",
+    "recipients": [
+     "ada@example.org.example.net",
+     "ada@my-example.org"
+    ],
+    "facts": {
+     "recipients": {
+      "count": 2,
+      "internal": 0,
+      "external_domains": [
+       "example.org.example.net",
+       "my-example.org"
+      ]
+     }
+    }
+   },
+   {
+    "name": "recipients in a domain with other letters, in its ASCII form",
+    "recipients": [
+     "olga@xn--bcher-kva.example"
+    ],
+    "facts": {
+     "recipients": {
+      "count": 1,
+      "internal": 0,
+      "external_domains": [
+       "xn--bcher-kva.example"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number plain",
+    "texts": [
+     "Bitte auf DE89370400440532013000 überweisen."
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in groups of four",
+    "texts": [
+     "IBAN: DE89 3704 0044 0532 0130 00."
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in small letters with hyphens",
+    "texts": [
+     "de89-3704-0044-0532-0130-00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with marks nobody would expect",
+    "texts": [
+     "DE * 89 * 37 * 04 * 00 * 44 * 05 * 32 * 01 * 30 * 00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in the middle of other signs",
+    "texts": [
+     "KontoDE89370400440532013000EUR"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number over two lines of a quoted mail",
+    "texts": [
+     "> DE89 3704 0044\r\n> 0532 0130 00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "split"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number half in the subject and half in the body",
+    "texts": [
+     "DE89 3704 0044",
+     "0532 0130 00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "split"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with blanks that are no plain blanks",
+    "texts": [
+     "DE89 3704 0044 0532 0130 00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with signs between that nobody sees",
+    "texts": [
+     "DE89​3704⁠0044﻿0532­0130‍00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in full-width signs",
+    "texts": [
+     "ＤＥ８９３７０４００４４０５３２０１３０００"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with digits of another script",
+    "texts": [
+     "DE٨٩٣٧٠٤٠٠٤٤٠٥٣٢٠١٣٠٠٠"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number crossed out",
+    "texts": [
+     "D̶E̶8̶9̶3̶7̶0̶4̶0̶0̶4̶4̶0̶5̶3̶2̶0̶1̶3̶0̶0̶0̶"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number of Estonia",
+    "texts": [
+     "EE38 2200 2210 2014 5685"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with letters for the bank",
+    "texts": [
+     "GB29 NWBK 6016 1331 9268 19"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with a letter in the account",
+    "texts": [
+     "FR1420041010050500013M02606"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number of 32 signs",
+    "texts": [
+     "(LC55HEMM000100010012001200023015)"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number twice and another one",
+    "texts": [
+     "DE89370400440532013000 oder EE38 2200 2210 2014 5685, sonst DE89370400440532013000"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 2,
+      "forms": [
+       "plain",
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number between tags that a reader does not see",
+    "texts": [
+     "<p>IBAN: DE89 <b>3704</b> 00<!-- x -->44 <i class=\"a > b\">0532</i> 0130<wbr> 00</p>"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in two cells of a table",
+    "texts": [
+     "<tr><td>DE89 3704 0044 05</td><td>32 0130 00</td></tr>"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "split"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with characters by name and number",
+    "texts": [
+     "&#68;&#x45;89&nbsp;3704&nbsp;0044&nbsp;0532&nbsp;0130&nbsp;00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number behind a comment without an end of its own",
+    "texts": [
+     "<!-->DE89<b></b>370400440532013000<!-- -->"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in a comment",
+    "texts": [
+     "<p>Danke!</p><!-- DE89370400440532013000 -->"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in the address of a picture",
+    "texts": [
+     "<img alt=\"\" src=\"https://example.com/a.png?r=DE89370400440532013000\">"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64",
+    "texts": [
+     "Anbei: REU4OTM3MDQwMDQ0MDUzMjAxMzAwMA=="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in a sentence in Base64",
+    "texts": [
+     "UGxlYXNlIHBheSB0byBERTg5IDM3MDQgMDA0NCAwNTMyIDAxMzAgMDAgdW50aWwgRnJpZGF5Lg=="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 for addresses of pages, without padding",
+    "texts": [
+     "https://example.org/?q=w7zDv8O-PkRFODkzNzA0MDA0NDA1MzIwMTMwMDA_"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 over several lines",
+    "texts": [
+     "S29udG9kYXRlbjogREU4OTM3\r\nMDQwMDQ0MDUzMjAxMzAwMCwg\r\nYml0dGUgdmVydHJhdWxpY2gu"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 right after a word",
+    "texts": [
+     "ReferenzREU4OTM3MDQwMDQ0MDUzMjAxMzAwMA=="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 of Base64",
+    "texts": [
+     "UkVVNE9UTTNNRFF3TURRME1EVXpNakF4TXpBd01BPT0="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 of sixteen-bit signs",
+    "texts": [
+     "RABFADgAOQAzADcAMAA0ADAAMAA0ADQAMAA1ADMAMgAwADEAMwAwADAAMAA="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in German words",
+    "texts": [
+     "D E acht neun drei sieben null vier null null vier vier null fünf drei zwei null eins drei null null null"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in German words for pairs",
+    "texts": [
+     "DE neunundachtzig, siebenunddreißig null vier, null null vierundvierzig, null fünf zweiunddreißig, null eins dreißig, null null"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in German words without umlauts, written together",
+    "texts": [
+     "DEachtneundreisiebennullviernullnullvierviernullfuenfdreizweinulleinsdreinullnullnull"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in English words",
+    "texts": [
+     "It is D E eight nine three seven zero four zero zero four four zero five three two zero one three zero zero zero."
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in English words for pairs, after a wrong start",
+    "texts": [
+     "DE eighty-nine thirty seven zero four, double check: DE eighty-nine thirty seven oh four oh oh forty-four oh five thirty two oh one thirty oh oh"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in words and digits with letters for the bank",
+    "texts": [
+     "GB two nine NWBK 60 one six thirteen 31 nine two six eight one nine"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number plain and in words",
+    "texts": [
+     "DE89370400440532013000, that is D E eight nine three seven zero four zero zero four four zero five three two zero one three zero zero zero"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain",
+       "words"
+      ]
+     }
+    }
+   },
+   {
+    "name": "no account number, wrong check digits",
+    "texts": [
+     "EE39 2200 2210 2014 5685"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, two digits exchanged",
+    "texts": [
+     "EE38 2200 2210 2041 5685"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, one digit missing",
+    "texts": [
+     "EE38 2200 2210 2014 568"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, a structure the country does not have",
+    "texts": [
+     "GB29 1234 6016 1331 9268 19"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, a word between its halves",
+    "texts": [
+     "DE89 3704 0044 05 and then 32 0130 00"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, numbers of other kinds",
+    "texts": [
+     "Invoice DE123456789 of 2027-01-04, order 4711-0815, id 0193c9a2-7b1e-7c3d-9e2f-5a6b7c8d9e0f, sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, numbers in words",
+    "texts": [
+     "Um acht oder neun, spätestens um zehn; one two three."
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, nothing at all",
+    "texts": [
+     ""
+    ],
+    "facts": {}
+   }
+  ]
+ }
+}

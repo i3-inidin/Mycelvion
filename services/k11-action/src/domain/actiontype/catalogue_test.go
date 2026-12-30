@@ -59,6 +59,32 @@ func TestACatalogueThatContradictsItselfIsRefused(t *testing.T) {
 	}
 }
 
+// What is missing here is searched by nobody.
+func TestEveryTextOfTheContentIsGivenToTheDetectors(t *testing.T) {
+	for _, each := range []struct{ action, declared, texts string }{
+		{"mail.send", `{"to":["ada@example.org"],"body":"b","subject":"s"}`, "s|b"},
+		{
+			"mail.send", `{"to":["ada@example.org"],"subject":"s","body":"b",` +
+				`"attachments":[{"passage_or_object":"k09:1","name":"n1"},{"name":"n2","passage_or_object":"k09:2"}]}`,
+			"s|b|n1|k09:1|n2|k09:2",
+		},
+		{
+			"workflow.start", `{"definition":"d@1.0.0","note":"n",` +
+				`"inputs":{"\ufb01":"last","\ud83d\ude00":"x","b":{"z":"1","a":[2.50,true,null,"y",1e3]}}}`,
+			"b|a|2.5|y|1000|z|1|\U0001f600|x|\ufb01|last|n",
+		},
+		{"payment.approve", `{"payment":"1"}`, ""},
+	} {
+		declared, err := kind(t, each.action).Normalise([]byte(each.declared), "graph:mailbox/self")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found := strings.Join(declared.Texts(), "|"); found != each.texts {
+			t.Errorf("texts of %s are %q, wanted %q", each.action, found, each.texts)
+		}
+	}
+}
+
 func TestWhatAnActionReachesAndCosts(t *testing.T) {
 	mail, err := kind(t, "mail.send").Normalise([]byte(
 		`{"to":["Grace@Example.org","ada@example.org"],"cc":["grace@example.org"],"subject":"","body":""}`),
