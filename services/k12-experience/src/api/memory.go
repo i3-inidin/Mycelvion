@@ -22,7 +22,7 @@ type Rights interface {
 type Stores interface {
 	Entries(ctx context.Context, person wire.Pseudonym) ([]entries.Entry, error)
 	Add(
-		ctx context.Context, person wire.Pseudonym, area wire.Area, request string, said entries.Instruction,
+		ctx context.Context, person wire.Pseudonym, request string, said entries.Instruction,
 	) (entries.Entry, error)
 	Change(ctx context.Context, person wire.Pseudonym, id wire.ID, text string) (entries.Entry, error)
 	Delete(ctx context.Context, person wire.Pseudonym, id wire.ID) error
@@ -74,7 +74,7 @@ func (m Memory) add(ctx context.Context, request *server.Request) (*server.Answe
 	if err != nil {
 		return nil, err
 	}
-	added, err := m.Stores.Add(ctx, person, request.Call.Token.Area, key(request), said)
+	added, err := m.Stores.Add(ctx, person, key(request), said)
 	if err != nil {
 		return nil, refusal(err)
 	}

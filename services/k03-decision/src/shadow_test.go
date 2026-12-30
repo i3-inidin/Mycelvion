@@ -71,8 +71,14 @@ func TestAShadowOnlyReports(t *testing.T) {
 	if len(found.Denied) != 0 || len(found.Allowed) != 1 || found.Allowed[0].Rule != "sales.read" {
 		t.Errorf("the version allows %+v and denies %+v", found.Allowed, found.Denied)
 	}
-	if _, refused := stage.activate(1, "active"); refused.Code != "" || !stage.reads() {
+	if _, refused := stage.activate(1, "active"); refused.Code != "" {
 		t.Errorf("version 1 does not come into force: %q", refused.Code)
+	}
+	// The instance finds the change with its next look at the store, a moment after the answer.
+	for end := time.Now().Add(patience); !stage.reads(); time.Sleep(50 * time.Millisecond) {
+		if !time.Now().Before(end) {
+			t.Fatal("the instance still decides by the old rules")
+		}
 	}
 	if after, refused := stage.report(); after.Version != 1 || after.Compared < found.Compared {
 		t.Errorf("the report has gone: %+v, %s", after, refused.Code)

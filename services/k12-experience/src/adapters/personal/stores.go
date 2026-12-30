@@ -23,7 +23,7 @@ var errDeleted = errors.New("the entry was deleted while it was added")
 
 // Keys creates rings, and wraps and unwraps data keys; keys.Service does.
 type Keys interface {
-	CreateRing(ctx context.Context, ring keys.Ring, area wire.Area) error
+	CreateRing(ctx context.Context, ring keys.Ring) error
 	NewDataKey(ctx context.Context, purpose, ring, binding string) (*keys.DataKey, error)
 	OpenDataKey(ctx context.Context, key wire.KeyRef, wrapped []byte, binding string) (*keys.DataKey, error)
 }
@@ -85,9 +85,9 @@ func (s *Stores) Entries(ctx context.Context, person wire.Pseudonym) ([]entries.
 // Add keeps an instruction. The first one of a person creates their ring, with their token. A repeat of
 // a request returns the entry it has made.
 func (s *Stores) Add(
-	ctx context.Context, person wire.Pseudonym, area wire.Area, request string, said entries.Instruction,
+	ctx context.Context, person wire.Pseudonym, request string, said entries.Instruction,
 ) (entries.Entry, error) {
-	store, key, err := s.enter(ctx, person, area)
+	store, key, err := s.enter(ctx, person)
 	if err != nil {
 		return entries.Entry{}, err
 	}
@@ -120,12 +120,10 @@ func (s *Stores) Add(
 }
 
 // enter returns the store of a person with its key, and creates both for the first entry.
-func (s *Stores) enter(
-	ctx context.Context, person wire.Pseudonym, area wire.Area,
-) (entries.Store, *keys.DataKey, error) {
+func (s *Stores) enter(ctx context.Context, person wire.Pseudonym) (entries.Store, *keys.DataKey, error) {
 	store, found, err := s.rows.Personal(ctx, person)
 	if err == nil && !found {
-		store, err = s.create(ctx, person, area)
+		store, err = s.create(ctx, person)
 	}
 	if err != nil {
 		return store, nil, err
@@ -136,9 +134,9 @@ func (s *Stores) enter(
 
 // create makes the ring and the data key of a person. When two first entries come at the same time, the
 // key of the faster one counts.
-func (s *Stores) create(ctx context.Context, person wire.Pseudonym, area wire.Area) (entries.Store, error) {
+func (s *Stores) create(ctx context.Context, person wire.Pseudonym) (entries.Store, error) {
 	ring := keys.Ring{Purpose: purpose, Holder: person}
-	if err := s.keys.CreateRing(ctx, ring, area); err != nil {
+	if err := s.keys.CreateRing(ctx, ring); err != nil {
 		return entries.Store{}, err
 	}
 	key, err := s.keys.NewDataKey(ctx, purpose, ring.ID(), binding(person))

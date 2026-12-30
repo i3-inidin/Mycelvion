@@ -1,17 +1,14 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.6.0",
+ "version": "0.11.0",
  "consumers": [
   "all"
  ],
  "content": {
   "title": "K15 names in telemetry",
   "x-mycelvion-contract": "k15.telemetry.v1",
-  "x-mycelvion-consumers": [
-   "all"
-  ],
-  "version": "0.6.0",
+  "version": "0.11.0",
   "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person]. The place says where a name may stand: all are measurements, steps and log lines; steps are steps and log lines; logs are log lines only. The store keeps a series for every combination of values that a measurement has, so a name whose values never come back, such as a run, has no place there.\n",
   "sender": [
    {
@@ -55,7 +52,7 @@
    {
     "name": "provider",
     "place": "all",
-    "holds": "Workload that got a request"
+    "holds": "Workload that got a request, or a provider of models by its name in the catalogue of K10"
    },
    {
     "name": "code",
@@ -126,6 +123,11 @@
     "name": "task_type",
     "place": "all",
     "holds": "Task type of K05"
+   },
+   {
+    "name": "question_class",
+    "place": "all",
+    "holds": "Class of a question for the latency targets of K05 (ADR-0040)"
    },
    {
     "name": "data_class",
@@ -394,6 +396,27 @@
     ],
     "when": "The unit follows events",
     "holds": "Time from an event until the unit has handled it"
+   },
+   {
+    "name": "data-requests.waiting",
+    "form": "level",
+    "unit": "{request}",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit keeps personal data",
+    "holds": "Requests of people that K17 still waits for, by what they wait for"
+   },
+   {
+    "name": "data-requests.confirmed",
+    "form": "counter",
+    "unit": "{request}",
+    "attributes": [
+     "kind",
+     "outcome"
+    ],
+    "when": "The unit keeps personal data",
+    "holds": "Confirmations that K17 has taken, by the kind of the request and by the result"
    }
   ],
   "own": [
@@ -404,7 +427,7 @@
     "attributes": [
      "kind"
     ],
-    "holds": "Halts in force, by scope, from every node that vouches for them"
+    "holds": "Halts in force, also those that are only observed; the kind is their scope. An instance that cannot vouch for the halts does not report any number"
    },
    {
     "name": "k14.halts.age",
@@ -413,7 +436,7 @@
     "attributes": [
      "kind"
     ],
-    "holds": "Time since the oldest halt in force was ordered, by scope"
+    "holds": "Time since the oldest halt in force of a scope was ordered, 0 without one"
    },
    {
     "name": "k16.budgets.used",
@@ -423,7 +446,7 @@
      "area",
      "kind"
     ],
-    "holds": "Share of the budget of an area that is used in the running period"
+    "holds": "Share of a budget of an area that is used in the running period, 1 when all of it is. The kind is hard or soft with the period, e.g. hard-month. Budgets of groups, agents and people are not measured"
    }
   ]
  }
