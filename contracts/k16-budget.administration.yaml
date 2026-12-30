@@ -214,14 +214,15 @@ reports-usage:
     x-mycelvion-consumers: [k01, k15]
     summary: Aggregated usage; groups below the minimum size are merged into other
     description: >
-      Costs of the area of the caller's token in a time range of at most 13 months (cost.read). The
-      range counts in whole days of the installation's time zone, from the day of from up to the last
-      day that begins before to. No row stands for fewer than five people: smaller ones are merged into
-      the row other, which holds the rest, so that the rows of area, task, model, agent and day add up
-      to the costs of the area. Costs without an agent or a model are in other too. By group, a cost
-      counts in every group of its person that has a budget in the area, so rows can add up to more;
-      what belongs to no such group is in other. A report does not show that a person used something,
-      whoever asks.
+      Costs of the area of the caller's token in a time range (cost.read). The range counts in whole
+      days of the installation's time zone, from the day of from up to the last day that begins before
+      to. Usage is kept for 13 months, so a range that begins earlier is k16.invalid.request, as is one
+      that lies in the future. What had no usage has no row. No row stands for fewer than five people:
+      smaller ones are merged into the row other, which holds the rest, so that the rows of area, task,
+      model, agent and day add up to the costs of the area. Costs without an agent or a model are in
+      other too. By group, a cost counts in every group of its person that has a budget in the area, so
+      rows can add up to more; what belongs to no such group is in other. A report does not show that a
+      person used something, whoever asks.
     parameters:
       - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
