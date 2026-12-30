@@ -77,7 +77,7 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 
 - All contracts are linted (Spectral for OpenAPI and AsyncAPI, `buf lint` for Protobuf).
 - Breaking changes without a new major version fail (`oasdiff`, `buf breaking`).
-- **Streams** (`text/event-stream`) list their events with `x-mycelvion-events` at the media type: name and schema of the data. Provider and caller check every event against it.
+- **Streams** (`text/event-stream`) list their events with `x-mycelvion-events` at the media type: name and schema of the data. Provider and caller check every event against it. A stream that can fail after it has begun has the event `error` with a `Problem`; it is the last one, and its reason goes into the evidence chain like that of any error answer. A halt ends a running stream too.
 - Every contract lists its consumers (`x-mycelvion-consumers`). An operation that only some of them may call, or more than them, states its own list; it then counts instead of the contract's. The provider refuses every other component (`forbidden.edge`). One contract test per consumer runs against the providing component.
 
 ---

@@ -23,6 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Changed
 
 - What net/http says about a connection is a log line with a fixed text and the cause as its error.
+- A stream that fails ends with the event `error` of its contract, evidenced and logged like a refused call, and the client passes it on as an error of the provider.
+- A halt ends running streams, and with `WhileOpen` any other long work.
 
 ### Fixed
 

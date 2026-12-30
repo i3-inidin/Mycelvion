@@ -35,6 +35,8 @@ A request passes these checks in this order; the first that fails gives the code
 
 The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`.
 
+A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
+
 ## Contracts
 
 | Contract | Version | Role |

@@ -16,6 +16,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 )
 
 // maxEvent bounds one event of a stream.
@@ -27,7 +28,7 @@ var errSilent = errors.New("the stream is silent")
 // Watch opens a stream and hands each event to onEvent, in order, until the stream ends. It always
 // returns an error: the provider's, that of onEvent, or that the stream broke, ended or was silent
 // for longer than the given time. An event the contract does not name is skipped, like an unknown
-// field.
+// field. The event error of a contract is the provider's error, as if it had refused the call.
 func (c *Client) Watch(
 	ctx context.Context, id string, input Input, silence time.Duration,
 	onEvent func(name string, data []byte) error,
@@ -94,7 +95,14 @@ func (c *Client) deliver(
 	if err := operation.CheckEvent(name, data); err != nil {
 		return c.badResponse(operation, err)
 	}
-	return onEvent(name, data)
+	if name != problem.Event {
+		return onEvent(name, data)
+	}
+	received, err := problem.Decode(data)
+	if err != nil {
+		return c.badResponse(operation, err)
+	}
+	return c.refused(operation, received)
 }
 
 // eventReader splits a stream into events.

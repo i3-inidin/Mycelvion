@@ -91,6 +91,36 @@ func TestWatchEndsWithTheErrorOfTheCaller(t *testing.T) {
 	}
 }
 
+func TestAStreamCanEndWithAProblemOfTheProvider(t *testing.T) {
+	for text, want := range map[string]struct{ code, origin string }{
+		`{"code":"k09.forbidden.denied","class":"forbidden","status":403}`: {
+			"k05.forbidden.denied", "k09.forbidden.denied",
+		},
+		`{"code":"k09.unavailable.not_built","class":"unavailable","status":501}`: {
+			"k05.unavailable.not_built", "k09.unavailable.not_built",
+		},
+		`{"code":"nonsense"}`: {"k05.internal.bad_response", ""},
+	} {
+		calls := played(t, stream("event: note\ndata: {\"text\":\"a\"}\n\nevent: error\ndata: "+text+"\n\n", true))
+		notes := 0
+		err := calls.Watch(servicetest.Run(t), "watch", client.Input{}, time.Minute, func(name string, _ []byte) error {
+			if name != "note" {
+				return errors.New("the error was handed on as an event")
+			}
+			notes++
+			return nil
+		})
+		code, own := codeOf(t, err)
+		origin := ""
+		if own.Origin != nil {
+			origin = own.Origin.Code
+		}
+		if code != want.code || origin != want.origin || notes != 1 {
+			t.Errorf("%s gives %q with origin %q after %d notes", text, code, origin, notes)
+		}
+	}
+}
+
 func TestErrorsInAFormOfTheContractsOwn(t *testing.T) {
 	for status, own := range map[int]string{
 		http.StatusBadRequest:         "k05.internal.unexpected",

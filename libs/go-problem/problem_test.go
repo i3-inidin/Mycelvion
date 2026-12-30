@@ -116,6 +116,18 @@ func TestReadRefusesAnswersThatAreNoProblem(t *testing.T) {
 	}
 }
 
+func TestDecodeReadsTheMessageOfAnEvent(t *testing.T) {
+	received, err := Decode([]byte(`{"code":"k13.halted.log","evidence":{"sequence":7,"hash":"` + testHash + `"}}`))
+	if err != nil || received.Code != "k13.halted.log" || received.Evidence == nil || received.Evidence.Sequence != 7 {
+		t.Errorf("got %+v, %v", received, err)
+	}
+	for _, message := range []string{"oops", `{"code":"panic"}`, `{}`} {
+		if got, err := Decode([]byte(message)); !errors.Is(err, ErrNotAProblem) {
+			t.Errorf("%s: got %+v, %v", message, got, err)
+		}
+	}
+}
+
 func TestFromKeepsOwnProblemsAndHidesOthers(t *testing.T) {
 	catalogue := catalogueFor(t, "k13")
 	own := catalogue.New("invalid.context")

@@ -166,20 +166,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	answer, failure := s.process(r, &record)
 	if failure != nil {
 		failure = s.recordRefusal(r.Context(), &record, failure)
-		record.Code = failure.Code
-		if failure.Origin != nil {
-			record.Origin = failure.Origin.Code
-		}
 		answer = s.inOwnForm(record, failure)
 	}
 	record.Duration = time.Since(record.Started)
 	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sendTimeout))
-	if answer == nil {
+	switch {
+	case answer == nil:
 		record.Status = failure.Status
 		err = errors.Join(err, problem.Write(w, failure))
-	} else {
+	case answer.Stream != nil:
 		record.Status = answer.Status
-		err = errors.Join(err, s.send(w, r, answer))
+		answer.setHeader(w)
+		failure, err = s.stream(w, r, answer, &record)
+	default:
+		record.Status = answer.Status
+		err = errors.Join(err, answer.send(w))
 	}
 	if err != nil {
 		s.settings.Log.Warn("answer not sent", "run", record.Run, "error", err)
@@ -219,7 +220,7 @@ func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Pro
 	defer cancel()
 	answer, err := s.run(ctx, handler, request)
 	if err != nil {
-		return nil, s.settings.Catalogue.From(err)
+		return nil, s.failure(ctx, err)
 	}
 	if err := answer.prepare(operation); err != nil {
 		return nil, s.settings.Catalogue.New("internal.unexpected", problem.WithCause(err))
@@ -228,7 +229,7 @@ func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Pro
 		// Streams have their own limit, so that they cannot take the places of ordinary requests.
 		select {
 		case s.streams <- struct{}{}:
-			answer.call = call
+			answer.call, answer.gate = call, s.gate(provided, operation)
 		default:
 			return nil, s.settings.Catalogue.New("unavailable.overloaded")
 		}
@@ -275,10 +276,18 @@ func (s *Server) admit(
 			return call, failure
 		}
 	}
-	if s.settings.Gate != nil && !slices.Contains(provided.DuringHalt, operation.ID) {
-		return call, s.settings.Gate.Check(call)
+	if gate := s.gate(provided, operation); gate != nil {
+		return call, gate.Check(call)
 	}
 	return call, nil
+}
+
+// gate returns the gate of an operation, or nil for one that runs whatever is halted.
+func (s *Server) gate(provided Provided, operation *contract.Operation) Gate {
+	if operation.Callers() == contract.Anonymous || slices.Contains(provided.DuringHalt, operation.ID) {
+		return nil
+	}
+	return s.settings.Gate
 }
 
 // anonymous returns the context of an operation that needs none. A component keeps its run; for
@@ -310,24 +319,29 @@ func (s *Server) admitToken(r *http.Request, class contract.Callers, call *callc
 	return nil
 }
 
-// run calls a handler and turns a panic into an error, so that the caller gets an answer and the
-// log the place.
+// run calls a handler.
 func (s *Server) run(ctx context.Context, handler Handler, request *Request) (answer *Answer, err error) {
-	defer func() {
-		if reason := recover(); reason != nil {
-			s.settings.Log.Error("handler panicked", "operation", request.Operation.ID,
-				"reason", fmt.Sprint(reason), "stack", string(debug.Stack()))
-			answer, err = nil, errors.New("handler panicked")
-		}
-	}()
-	answer, err = handler(ctx, request)
+	err = s.protected(request.Operation, func() (err error) {
+		answer, err = handler(ctx, request)
+		return err
+	})
 	if err == nil && answer == nil {
 		err = errors.New("handler returned neither an answer nor an error")
 	}
-	if err != nil && ctx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
-		return nil, s.settings.Catalogue.New("unavailable.deadline", problem.WithCause(err))
-	}
 	return answer, err
+}
+
+// protected runs code of the component and turns a panic into an error, so that the caller gets an
+// answer and the log the place.
+func (s *Server) protected(operation *contract.Operation, work func() error) (err error) {
+	defer func() {
+		if reason := recover(); reason != nil {
+			s.settings.Log.Error("handler panicked", "operation", operation.ID,
+				"reason", fmt.Sprint(reason), "stack", string(debug.Stack()))
+			err = errors.New("handler panicked")
+		}
+	}()
+	return work()
 }
 
 // report writes the log line and the record of a request.
@@ -338,6 +352,10 @@ func (s *Server) report(record Record, failure *problem.Problem) {
 	}
 	level := slog.LevelInfo
 	if failure != nil {
+		record.Code = failure.Code
+		if failure.Origin != nil {
+			record.Origin = failure.Origin.Code
+		}
 		attributes = append(attributes, "code", record.Code, "origin", record.Origin, "error", failure.Error())
 		level = slog.LevelWarn
 		if failure.Class == problem.Internal {
