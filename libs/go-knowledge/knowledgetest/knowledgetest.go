@@ -54,11 +54,14 @@ func Outage(t *testing.T, name string, during func()) {
 	if err := program.Stop(); err != nil {
 		t.Fatal(err)
 	}
+	// The other tests need the program also when the function ends this one.
+	defer func() {
+		if err := program.Continue(); err != nil {
+			t.Fatal(err)
+		}
+		program.await(t, name)
+	}()
 	during()
-	if err := program.Continue(); err != nil {
-		t.Fatal(err)
-	}
-	program.await(t, name)
 }
 
 // launch starts a program with the first test that needs it.

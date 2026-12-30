@@ -12,3 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Repeated requests: `once` answers a repeat with the answer of the first request.
 - PostgreSQL server in a container for tests.
 - Measurements: connections in use and their limit, and the age of the oldest message that waits in an outbox.
+
+### Fixed
+
+- `storetest.Outage` lets the server go on also when the function ends the test, so that the tests after it do not fail for that reason.
