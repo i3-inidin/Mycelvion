@@ -25,7 +25,7 @@
 # and 6.2 of the LLD); until then nobody can use them.
 contract: k18.key-rules.v1
 x-mycelvion-consumers: [k18]
-version: 0.2.0
+version: 0.3.0
 rules:
   - purpose: k01.edge-tls
     algorithms: [ES256]
@@ -103,6 +103,11 @@ rules:
     unwrap: [k09]
     rotation_days: 365
     max_per_second: 2000
+  - purpose: k11.data
+    wrap: [k11]
+    unwrap: [k11]
+    rotation_days: 365
+    max_per_second: 1000
   - purpose: k11.receipt
     algorithms: [ES256, ML-DSA-65]
     sign: [k11]
