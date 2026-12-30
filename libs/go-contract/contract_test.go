@@ -240,5 +240,8 @@ func TestEvents(t *testing.T) {
 		if err := event.Check([]byte(`{"unexpected": true}`)); err == nil {
 			t.Errorf("event %s accepts any object", name)
 		}
+		if !event.AllowsConsumer("k19-token") || event.AllowsConsumer("k09-ingest") {
+			t.Errorf("event %s has other consumers than its contract", name)
+		}
 	}
 }

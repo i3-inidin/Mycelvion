@@ -44,6 +44,11 @@ func (e *Event) Check(text []byte) error {
 	return e.contract.checkJSON("event", e.Schema, text)
 }
 
+// AllowsConsumer reports whether a workload is a consumer of the event's contract.
+func (e *Event) AllowsConsumer(workload string) bool {
+	return includes(e.contract.consumers, workload)
+}
+
 // checkJSON checks a JSON text against a named schema. Double member names and invalid Unicode are
 // refused first, because two readers could understand such a text differently.
 func (c *Contract) checkJSON(place, name string, text []byte) error {

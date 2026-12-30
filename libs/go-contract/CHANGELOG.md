@@ -9,3 +9,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Contracts with operations, caller classes, consumers and events, read from the generated files.
 - Checks of parameters, requests, answers and events that name the faulty fields.
 - Consumers per operation, the events of streams, and the types of the evidence chain with their writers and fields.
+- Consumers of events.
