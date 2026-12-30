@@ -10,7 +10,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `go-service`, and finds the entries the component has written itself |
 | `halt` | Follows K14's state and decides from memory whether a call may start |
 | `keys` | Signs with the keys of a purpose, gives verification keys, seals data with keys that K18 wraps and makes sealed data findable |
-| `tokens` | Gets tokens for calls from K02, and has the verification keys and the cut-off list for those of callers |
+| `tokens` | Gets tokens for calls from K02, lets K01 ask for tokens in the name of people who sign in, and has the verification keys and the cut-off list for those of callers |
 | `decision` | Asks K03 whether the person behind a call may do something |
 | `catalogue` | Follows the catalogues of K03: data classes with the age their indexed rights may have, and the classes of sensitivity labels |
 | `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them |

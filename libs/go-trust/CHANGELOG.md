@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
 - `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
 - The stand-in for K02 signs people in and keeps their sessions, for the tests of K01.
+- `tokens.Endpoint` and `tokens.Refusal`: requests to K02's token endpoint of every kind, for K01.
 
 ### Changed
 
