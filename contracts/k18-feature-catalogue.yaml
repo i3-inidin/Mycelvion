@@ -5,7 +5,7 @@
 # Legal points are operator information, not legal advice and not a go-live condition.
 # Licence: AGPL-3.0-only
 contract: k18.feature-catalogue.v1
-version: 0.3.0
+version: 0.4.0
 licence: AGPL-3.0-only
 features:
   - id: people.availability-agents
@@ -47,7 +47,7 @@ features:
     title: One-time codes to the contact on file (identity level E1)
     stage: 3
     default: "off"
-    enforced_by: [k01, k09]
+    enforced_by: [k01, k09, k20]
     effect_when_off: >
       K01 offers no E1 code and K20 refuses code messages; K09 refuses lookupContact unless
       front.verify-magic-link is on. Without any other method front conversations stay at E0 or E2.
@@ -59,7 +59,7 @@ features:
     title: E1 by a single-use link to the contact on file
     stage: 3
     default: "off"
-    enforced_by: [k01, k20]
+    enforced_by: [k01, k09, k20]
     effect_when_off: >
       K01 offers no magic link and refuses requestLink with 503; K20 blocks messages that contain a
       link. The one-time code stays available if front.contact-verification is on. With this
@@ -73,10 +73,10 @@ features:
     title: E1 by a passkey bound to a customer reference
     stage: 3
     default: "off"
-    enforced_by: [k01]
+    enforced_by: [k01, k09]
     effect_when_off: >
       K01 offers no passkey and enrols none; existing bindings stay stored but are not accepted
-      until the feature is on again.
+      until the feature is on again. K09 refuses lookupCredentials unless front.verify-agent-key is on.
     legal_points:
       - GDPR Art. 6 and Art. 13 for storing a credential binding per customer reference
       - Accessibility of the sign-in step (European Accessibility Act)
@@ -97,8 +97,8 @@ features:
     default: "off"
     enforced_by: [k01, k09]
     effect_when_off: >
-      K01 gives no agent-key challenge and enrols no agent key; K09 refuses credential-lookup;
-      external agents stay at E0 or E2.
+      K01 gives no agent-key challenge and enrols no agent key; K09 refuses lookupCredentials unless
+      front.verify-passkey is on; external agents stay at E0 or E2.
     legal_points:
       - GDPR Art. 6 for binding an agent's key to a customer reference
       - Civil-law effect of statements made by a customer's agent (EU and national)

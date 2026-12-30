@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.4 (E1 verification method features, ADR-0031; voice and call recording effects, ADR-0029; admin surface in K01; installation and readiness item R-15) |
+| **Version** | 30 Dec 2026, draft 0.5 (who enforces what corrected, 2.1; one state version and sealed reasons, 3; the area of the token, 4.1; answers and codes of a refusal, how the second person finds the activation, 4.3; reading by components, 4.4; order of a change and comparison with the evidence chain, 4.5; E1 verification method features, ADR-0031; voice and call recording effects, ADR-0029; admin surface in K01; installation and readiness item R-15) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0028](../../decisions/ADR-0028.md) (operator feature switches), [ADR-0026](../../decisions/ADR-0026.md), [ADR-0027](../../decisions/ADR-0027.md) |
-| **Contracts** | [`k18-features.openapi.yaml`](../../../contracts/k18-features.openapi.yaml), [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml), event `k18.feature` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.feature` |
+| **Contracts** | [`k18-features.openapi.yaml`](../../../contracts/k18-features.openapi.yaml), [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml), errors in [`k18-errors.yaml`](../../../contracts/k18-errors.yaml), event `k18.feature` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.feature` |
 
 ---
 
@@ -28,11 +28,11 @@ The catalogue [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-cata
 | `people.availability-agents` | K04, K06 | No admission of `people_related` agents; their sessions do not start and end at the next step |
 | `people.manager-absence-read` | K03 | Rule `default.team.absence-read` is dropped |
 | `front.agents` | K01, K06 | External entry answers 503 "not offered"; no front sessions |
-| `front.contact-verification` | K01, K09 | No E1 codes; `lookupContact` refused |
-| `front.verify-magic-link` | K01, K20 | No magic links; K20 blocks code messages with a link (ADR-0031) |
-| `front.verify-passkey` | K01 | No passkey sign-in or enrolment; bindings kept but not accepted |
+| `front.contact-verification` | K01, K09, K20 | No E1 codes; K20 blocks code messages; `lookupContact` refused unless `front.verify-magic-link` is on |
+| `front.verify-magic-link` | K01, K09, K20 | No magic links; K20 blocks code messages with a link (ADR-0031); `lookupContact` refused unless `front.contact-verification` is on |
+| `front.verify-passkey` | K01, K09 | No passkey sign-in or enrolment; bindings kept but not accepted; `lookupCredentials` refused unless `front.verify-agent-key` is on |
 | `front.verify-app` | K01 | No confirmation requests to the operator's app backend |
-| `front.verify-agent-key` | K01, K09 | No agent-key challenge or enrolment; `lookupCredentials` refused |
+| `front.verify-agent-key` | K01, K09 | No agent-key challenge or enrolment; `lookupCredentials` refused unless `front.verify-passkey` is on |
 | `front.consumer-booking` | K01, K11 | No bookings by front agents; hand-over to a person |
 | `front.voice` (stage 4) | K01 | Calls refused; running calls handed over to a person |
 | `front.call-recording` (stage 4) | K01 | Nothing kept after a call; speech recognised in memory for the live call only; no consent question |
@@ -47,31 +47,43 @@ A new release may add entries, always in the off state (ADR-0028 point 5). Remov
 
 | Object | Fields | Note |
 |---|---|---|
-| **Switch state** | `feature`, `area`, `state` (on, off), `version` (rises with every change), `changed`, `changed_by` (pseudonym), `reason`, `jurisdictions` (ISO 3166-1 alpha-2 list), `warning_hash` (for on) | One row per feature and area; a new area starts with every feature off |
-| **Challenge** | `id`, `feature`, `areas`, `warning` (text and hash), `phrase`, `prepared_by` (pseudonym), `auth_time`, `expires` (prepare + 10 minutes), `second_person_required`, `state` (open, waiting_second, confirmed, expired, refused) | Single use; never reused after confirm, expiry or refusal |
+| **Switch change** | `feature`, `area`, `state` (on, off), `version` (the state version it made), `changed`, `changed_by` (pseudonym), `reason`, `jurisdictions` (ISO 3166-1 alpha-2 list), `warning_hash` (for on), `evidence` | The newest change of a feature in an area is its state; without one it is off, so a new area starts with every feature off. Changes are never altered and are kept for the life of the installation: they are the history |
+| **State version** | One number for the installation, together with the version of the catalogue it belongs to | Every change takes the next number and has it in its evidence entry and its event. A reader that knows a higher one ignores an answer with a lower one |
+| **Known features** | The features K18 has added from the catalogue | Comparing them with the catalogue of a release shows what it adds and removes |
+| **Challenge** | `id`, `feature`, `areas`, `warning` (text and hash), `phrase`, `prepared_by` (pseudonym), `expires` (prepare + 10 minutes, or first confirmation + 24 hours), `second_person_required`, `refusals`, `state` (open, waiting_second, confirmed, refused) | Single use; never reused after confirm, expiry or refusal. Kept, so that the hash of a warning in the evidence chain leads to the text that was shown |
 | **Installation setting** | `activation_second_person` (default false) | Changing it is itself a switch change with the same deliberate step |
-| **History** | Every state change with its reason | Kept for the life of the installation; reason text stays in K18, K13 holds its hash |
 
-Stored in K18.O's PostgreSQL database (CloudNativePG), encrypted with `k18.data`, backed up per part 1, 6.2. After a restore, K18 republishes the current state before K14 lifts the halt.
+Stored in K18.O's PostgreSQL database (CloudNativePG), backed up per part 1, 6.2. Reasons and warnings are texts by people; they are sealed with `k18.data` and never leave K18 except to the administrators of the feature. K13 holds their hashes. After a restore, K18 brings its state up to the evidence chain and republishes it before K14 lifts the halt (4.5).
 
 ## 4. Switching
 
 ### 4.1 Who
 
-Only people in the group `feature-admins` of the area (K03 action `feature.manage` on `Feature::"<feature>@<area>"`, rule `default.feature.admins-manage`). Agents never switch features (`baseline.admin.no-agent`). The operator names the members in its IDM.
+Only people in the group `feature-admins` of the area (K03 action `feature.manage` on `Feature::"<feature>@<area>"`, rule `default.feature.admins-manage`). Agents never switch features (`baseline.admin.no-agent`, and K18 itself refuses a token that names one). The operator names the members in its IDM.
+
+The token of a person is for one area, and K03 refuses everything outside it (`baseline.area.resource`, I-15). So people see and switch the features of the area they work in at the moment, and a call that names another area is refused. The list of areas in the contract stays for the day this rule allows more.
 
 ### 4.2 Deactivation
 
-`POST /v1/features/{feature}/deactivation` with the areas and a reason (20 to 2,000 characters). It needs no challenge and takes effect at once: K18 writes the state, the evidence entry `k18.feature` (change `deactivated`) and the event `k18.feature`. Components drop the feature at once on the event and at the latest after their cache time (60 seconds). Running sessions that use the feature end at their next step; nothing is undone in target systems. To stop a feature faster or without a reason, K14 halts remain available.
+`POST /v1/features/{feature}/deactivation` with the areas and a reason (20 to 2,000 characters). It needs no challenge and takes effect at once: K18 writes the state, the evidence entry `k18.feature` (change `deactivated`) and the event `k18.feature`. Components drop the feature at once on the event and at the latest after their cache time (60 seconds). Running sessions that use the feature end at their next step; nothing is undone in target systems. An area where the feature was switched off before stays as it is, so a repeated call changes nothing. To stop a feature faster or without a reason, K14 halts remain available.
 
 ### 4.3 Activation and reactivation
 
 Two calls, by the same person, within 10 minutes:
 
 1. **Prepare** `POST /v1/features/{feature}/activation` with the areas. K18 checks K03 (`feature.manage`) and a sign-in at the IDM at most 5 minutes old (`auth_time` of the access token). It returns a challenge: the warning (title, legal points, effect, the operator's responsibility; on reactivation also the date and reason of the last deactivation), its hash, the confirmation phrase `activate <feature> in <n> areas` and the expiry. Evidence: change `prepared`.
-2. **Confirm** `POST /v1/features/{feature}/activation/{challenge}` with: the phrase typed by hand, the warning hash, a reason (20 to 2,000 characters), the jurisdictions considered, and `operator_responsibility: true`. K18 refuses (422) a wrong phrase, a different warning hash, a missing field, another person, an expired challenge or an `auth_time` older than 5 minutes; evidence: change `refused` with the reason code. Three refusals end the challenge.
-3. **Second person** (only if `activation_second_person` is true): another member of `feature-admins`, never the preparer, confirms with `POST /v1/features/{feature}/activation/{challenge}/second` after their own fresh sign-in and the same warning hash, within 24 hours.
+2. **Confirm** `POST /v1/features/{feature}/activation/{challenge}` with: the phrase typed by hand, the warning hash, a reason (20 to 2,000 characters), the jurisdictions considered, and `operator_responsibility: true`. K18 checks K03 again and refuses what the table below lists; evidence: change `refused` with the reason code. Three refusals end the challenge.
+3. **Second person** (only if `activation_second_person` is true): another member of `feature-admins`, never the preparer, confirms with `POST /v1/features/{feature}/activation/{challenge}/second` after their own fresh sign-in and the same warning hash, within 24 hours. They find the activation with its warning, reason and jurisdictions at the feature (`waiting` in `GET /v1/features/{feature}`). Evidence: change `second_person_waiting` after step 2.
 4. K18 writes the state `on`, the evidence (change `activated`) and the event.
+
+| Refused because | Answer | Reason code in the evidence |
+|---|---|---|
+| The sign-in is older than 5 minutes (also in step 1) | 403 `k18.forbidden.sign_in_age` | `sign_in_age` |
+| The phrase or the warning hash is another one | 422 `k18.invalid.confirmation` | `phrase`, `warning_hash` |
+| Step 2 comes from somebody else than the preparer, or step 3 from the preparer | 422 `k18.invalid.confirmation` | `person` |
+| The challenge has expired, was used or was refused three times | 409 `k18.conflict.challenge_ended` | `expired` |
+
+A request without the reason, the jurisdictions or the statement of responsibility does not match the contract. It is refused before any of these checks (400) and counts as no attempt, so nobody writes the reason code `statement`.
 
 **Admin surface (K01 web frontend, administration view "Features", K01 LLD 2.1):** the warning is a full page, not a dialog; the phrase field is never prefilled and does not accept paste; the confirm button stays disabled until all fields are filled. These are user interface rules; the server checks in step 2 do not rely on them.
 
@@ -81,7 +93,17 @@ A new installation starts with every switchable feature off. The installation gu
 
 ### 4.4 Reading
 
-`GET /v1/features` returns the catalogue with the state per area and the hard limits; `GET /v1/features/{feature}` adds the history. Components read `GET /v1/features/state?component=<id>` over mTLS (K22 certificate), get only the entries they enforce, and subscribe to `k18.feature`.
+`GET /v1/features` returns the features the person may switch, with their state in the area of the token, and the hard limits; `GET /v1/features/{feature}` adds the history and the activations that wait for a second person. Both need `feature.manage`.
+
+Components read `GET /v1/features/state?component=<id>` over mTLS (K22 certificate), get only the entries they enforce, and subscribe to `k18.feature`. `<id>` must be the component of the certificate. The state is also answered during a halt: a halt switches nothing off, and after its end no feature may be missing because its state got too old meanwhile.
+
+### 4.5 Order of a change, and the evidence chain as the authority
+
+K18 makes one change at a time. In one transaction it takes the lock on the state version, compares itself with the evidence chain, writes the entry `k18.feature` with the next state version, waits for the confirmation of K13, and stores the change together with its event. Without the confirmation nothing is stored (I-03).
+
+The outcome of a write can stay unknown: K13 may have taken the entry although its answer got lost, or K18 may stop before it has stored the change. **The entry decides.** K18 compares itself with the chain at its start, every minute and before every change, takes over each entry `activated`, `deactivated` or `added` with a higher state version than its own, and publishes it like its own change. So a change whose entry exists takes effect within a minute, and the same comparison brings back what a restore has lost. What comes from the chain has no person and no reason in K18; the chain has the person as the principal of the entry and the hash of the reason.
+
+At its start K18 also compares the catalogue of the release with the features it knows: it adds new ones (`added`) and switches off, with evidence, what the release no longer has. A release with an older catalogue than the stored one changes nothing, so that going back to it destroys no decision. Until the first comparison has succeeded, components get a halt instead of a state, and the features are off (6).
 
 ## 5. Enforcement
 
@@ -91,9 +113,9 @@ A new installation starts with every switchable feature off. The installation gu
 | K03 | Compiles the policy set without rules whose `@feature` is off in that area; recompiles on `k18.feature`; the policy version changes with the switch version |
 | K04 | Admission of a `people_related` manifest |
 | K06 | Session start and every step of agents bound to an off feature |
-| K09 | `lookupContact`; `lookupCredentials` |
+| K09 | `lookupContact` and `redeemContact`; `lookupCredentials` |
 | K11 | Booking action types for front sessions |
-| K20 | Link in code messages (`front.verify-magic-link`) |
+| K20 | Code messages (`front.contact-verification`) and links in them (`front.verify-magic-link`) |
 
 A feature that is off is reported to callers as "not offered", never as a legal reason. Every refusal by an owning component is evidenced in its usual entry with reason `feature_off`.
 
@@ -103,9 +125,12 @@ A feature that is off is reported to callers as "not offered", never as a legal 
 |---|---|
 | K18 feature state unreachable | Components keep their cache for 60 seconds, then treat switchable features as off |
 | K13 unreachable | No switch change (I-03); the call returns 503 |
+| K13 or the database answers too late | The call returns 503. The change counts as not made until the next comparison finds its entry (4.5); the person reads the state before repeating |
+| K03 unreachable, or a halt of the installation | Nobody can switch; components still read the state |
+| Release without a feature that is on | K18 switches it off with evidence before it forgets the feature |
 | Update adds a feature | Added off in every area; event `k18.feature` with change `added` |
-| Restore to an older backup | The newest state from K13 wins: K18 replays `k18.feature` entries after the backup before reopening |
+| Restore to an older backup | The newest state from K13 wins: K18 replays `k18.feature` entries after the backup before reopening (4.5) |
 
 ## 7. Tests
 
-Deactivation takes effect in every enforcing component within 60 seconds; activation with a missing or wrong phrase or warning hash fails; old sign-in refused; challenge of another person refused; expired challenge refused; second person equal to the preparer refused; agent token refused; unreachable state means off; restore replays switches; every change has exactly one `k18.feature` entry; hard limits have no endpoint that changes them.
+Deactivation takes effect in every enforcing component within 60 seconds; activation with a missing or wrong phrase or warning hash fails; old sign-in refused; challenge of another person refused; expired challenge refused; second person equal to the preparer refused; agent token refused; unreachable state means off; restore replays switches; a change whose confirmation got lost takes effect; an older release changes nothing; every change has exactly one `k18.feature` entry; hard limits have no endpoint that changes them.
