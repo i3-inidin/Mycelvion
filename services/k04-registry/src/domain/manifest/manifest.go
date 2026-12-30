@@ -43,6 +43,8 @@ type Manifest struct {
 	// Name, Version and Purpose are what a workflow says about itself, and a skill has a name. The
 	// others leave that to their entry.
 	Name, Version, Purpose string
+	// Namespace is that of the package of an application, if it has one.
+	Namespace string
 	// DataClasses are all that it names.
 	DataClasses    []string
 	Organisational bool

@@ -41,7 +41,9 @@ func (c content) app() (Manifest, error) {
 		}
 	}
 	slices.Sort(types)
-	return Manifest{DataClasses: classes, Limits: limits.Limits{ActionTypes: types}}, c.Package.check()
+	return Manifest{
+		Namespace: c.Package.Namespace, DataClasses: classes, Limits: limits.Limits{ActionTypes: types},
+	}, c.Package.check()
 }
 
 // check refuses a package that reaches into the names of others.
