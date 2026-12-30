@@ -55,7 +55,10 @@ async fn a_unit_takes_requests_beside_its_contracts() {
         let line = lines.iter().find(|line| line["operation"] == "echo");
         let line = line.unwrap();
         assert_eq!(line["msg"], "request answered");
-        assert_eq!((&line["caller"], &line["status"]), (&json!("k05"), &json!(200)));
+        assert_eq!(
+            (&line["caller"], &line["status"]),
+            (&json!("k05"), &json!(200))
+        );
         let note = read(&authority, &log.address("ready").await).await;
         assert_eq!(note["text"], "hello");
     });
