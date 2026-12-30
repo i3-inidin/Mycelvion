@@ -75,6 +75,7 @@ func startWith(t *testing.T, configuration string) *stage {
 	carrier := eventstest.Start(t, made.Installation,
 		transport.Unit{Workload: "k02", Publishes: api.Events},
 		transport.Unit{Workload: "k02-directory", Publishes: api.Events},
+		transport.Unit{Workload: "k02-reconciler", Publishes: api.Events},
 		transport.Unit{Workload: "k03", Follows: follows})
 	file := filepath.Join(t.TempDir(), "configuration.json")
 	if err := os.WriteFile(file, []byte(configuration), 0o600); err != nil {
@@ -93,6 +94,16 @@ func startWith(t *testing.T, configuration string) *stage {
 		t.Fatal(err)
 	}
 	return made
+}
+
+// another runs one more unit of K02 until the test ends.
+func (s *stage) another(name string) *trusttest.Unit {
+	s.t.Helper()
+	own, err := component(name)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return s.Start(own, s.settings)
 }
 
 // stranger returns a way to a unit for somebody who has no certificate.

@@ -48,8 +48,9 @@ func main() {
 // The units of K02 (K02 LLD 7.1). They are the same program and share a database; each has a certificate
 // under its own name and answers its own contract.
 const (
-	tokenUnit     = "token"
-	directoryUnit = "directory"
+	tokenUnit      = "token"
+	directoryUnit  = "directory"
+	reconcilerUnit = "reconciler"
 )
 
 // component describes one of the units.
@@ -59,6 +60,8 @@ func component(name string) (unit.Component, error) {
 		return describe("k02", serve), nil
 	case directoryUnit:
 		return describe("k02-directory", serveDirectory), nil
+	case reconcilerUnit:
+		return describe("k02-reconciler", serveReconciler), nil
 	}
 	return unit.Component{}, fmt.Errorf("K02 has no unit %q", name)
 }
@@ -88,6 +91,7 @@ type parts struct {
 	journal     *journal.Journal
 	tickets     *postgres.Tickets
 	sessions    *signin.Sessions
+	comparisons *postgres.Comparisons
 	services    tokens.Services
 	clients     signin.Clients
 	connections []config.Connection
@@ -139,6 +143,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made.journal.Attach(base)
 	made.people = postgres.NewDirectory(database, made.journal)
 	made.revocations, made.tickets = postgres.NewRevocations(database), postgres.NewTickets(database)
+	made.comparisons = postgres.NewComparisons(database, made.journal)
 	made.sessions = signin.NewSessions(made.tickets, postgres.NewSessions(database), chosen.SessionLimits())
 	vault := names.New(made.keys, postgres.NewIndexKey(database))
 	made.directory = directory.New(made.people, vault, areas, chosen.DirectoryRules())

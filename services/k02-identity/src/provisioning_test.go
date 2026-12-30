@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm/idmtest"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/postgres"
 )
 
@@ -41,17 +43,25 @@ type pusher struct {
 // openPusher runs both units of K02 that a push needs to have its effect.
 func openPusher(t *testing.T) *pusher {
 	t.Helper()
+	return openPusherWith(t, nil)
+}
+
+// openPusherWith does the same, with more about the connection to the IDM.
+func openPusherWith(t *testing.T, more func(there *idmtest.IDM) map[string]any) *pusher {
+	t.Helper()
 	made, end := &pusher{token: rand.Text() + rand.Text()}, time.Now().UTC().AddDate(0, 0, 2)
-	made.door = openDoorWith(t, map[string]any{"scim": map[string]any{
-		"groups": false, "tokens": []any{map[string]any{
-			"hash": wire.SHA256([]byte(made.token)), "valid_until": end.Format(time.DateOnly),
-		}},
-	}})
-	own, err := component(directoryUnit)
-	if err != nil {
-		t.Fatal(err)
-	}
-	made.second = made.Start(own, made.settings)
+	made.door = openDoorWith(t, func(there *idmtest.IDM) map[string]any {
+		chosen := map[string]any{"scim": map[string]any{
+			"groups": false, "tokens": []any{map[string]any{
+				"hash": wire.SHA256([]byte(made.token)), "valid_until": end.Format(time.DateOnly),
+			}},
+		}}
+		if more != nil {
+			maps.Copy(chosen, more(there))
+		}
+		return chosen
+	})
+	made.second = made.another(directoryUnit)
 	made.place, made.way = made.second.Address(), made.stranger("k02-directory")
 	return made
 }
@@ -237,7 +247,9 @@ func TestOnlyAnIDMPushes(t *testing.T) {
 }
 
 func TestTheProgramRunsAsOneUnit(t *testing.T) {
-	for name, workload := range map[string]string{tokenUnit: "k02", directoryUnit: "k02-directory"} {
+	for name, workload := range map[string]string{
+		tokenUnit: "k02", directoryUnit: "k02-directory", reconcilerUnit: "k02-reconciler",
+	} {
 		if own, err := component(name); err != nil || own.Workload != workload {
 			t.Errorf("%s runs as %q, %v", name, own.Workload, err)
 		}

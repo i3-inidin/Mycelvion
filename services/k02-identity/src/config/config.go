@@ -50,6 +50,25 @@ type Connection struct {
 	SignIn *SignIn `json:"sign_in"`
 	// SCIM is nil when the IDM pushes nothing.
 	SCIM *SCIM `json:"scim"`
+	// Listing is nil when K02 does not read who is still at the IDM.
+	Listing *Listing `json:"listing"`
+}
+
+// check returns why nobody could use the platform over a connection: a listing keeps only people who are in
+// an allowed group or whom SCIM has brought.
+func (c Connection) check() error {
+	if c.Listing != nil && c.SCIM == nil && len(c.SignIn.AllowedGroups) == 0 {
+		return errors.New("a listing without allowed_groups and without scim takes the platform from everybody")
+	}
+	return nil
+}
+
+// Listing is where K02 reads who is still at an IDM, and how often.
+type Listing struct {
+	Address          string   `json:"address"`
+	Scopes           []string `json:"scopes"`
+	SubjectAttribute string   `json:"subject_attribute"`
+	IntervalMinutes  int      `json:"interval_minutes"`
 }
 
 // SCIM is how an IDM pushes its people.
@@ -74,7 +93,7 @@ type SignIn struct {
 	Scopes       []string `json:"scopes"`
 	SubjectClaim string   `json:"subject_claim"`
 	GroupsClaim  string   `json:"groups_claim"`
-	// AllowedGroups let their members in with the first sign-in.
+	// AllowedGroups let their members in although the IDM does not push them.
 	AllowedGroups []string `json:"allowed_groups"`
 }
 
@@ -126,6 +145,9 @@ func Parse(text []byte) (Configuration, error) {
 			return Configuration{}, errors.New("two connections have the same id or the same issuer")
 		}
 		names[connection.ID], issuers[connection.Issuer] = true, true
+		if err := connection.check(); err != nil {
+			return Configuration{}, fmt.Errorf("connection %q: %w", connection.ID, err)
+		}
 	}
 	if _, err := read.DirectoryAreas(); err != nil {
 		return Configuration{}, err
@@ -163,7 +185,9 @@ func (c Configuration) DirectoryRules() directory.Rules {
 		if connection.SignIn != nil {
 			rule.Allowed = connection.SignIn.AllowedGroups
 		}
-		rule.GroupsPushed = connection.SCIM != nil && connection.SCIM.Groups
+		rule.Pushed = connection.SCIM != nil
+		rule.GroupsPushed = rule.Pushed && connection.SCIM.Groups
+		rule.Listed = connection.Listing != nil
 		rules[connection.Issuer] = rule
 	}
 	return rules

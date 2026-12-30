@@ -15,7 +15,9 @@ const valid = `{
   "connections": [
     {"id": "staff", "issuer": "https://idm.example.org", "areas": [{"group": "g-1", "area": "works"}],
      "sign_in": {"client_id": "mycelvion", "trust_anchor": "-----BEGIN CERTIFICATE-----", "subject_claim": "oid",
-       "allowed_groups": ["g-1"]}},
+       "allowed_groups": ["g-1"]},
+     "listing": {"address": "https://idm.example.org/scim/v2", "subject_attribute": "externalId",
+       "interval_minutes": 5}},
     {"id": "partners", "issuer": "https://partners.example.org", "scim": {"groups": true, "tokens": [
       {"hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "valid_until": "2026-01-31"},
       {"hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "valid_until": "2026-03-31"}
@@ -42,6 +44,11 @@ func TestAValidConfigurationIsRead(t *testing.T) {
 	staff, partners := read.Connections[0].SignIn, read.Connections[1].SignIn
 	if staff == nil || staff.SubjectClaim != "oid" || partners != nil {
 		t.Errorf("sign-in %+v and %+v", staff, partners)
+	}
+	listing := read.Connections[0].Listing
+	if listing == nil || listing.SubjectAttribute != "externalId" || listing.IntervalMinutes != 5 ||
+		read.Connections[1].Listing != nil {
+		t.Errorf("listing %+v and %+v", listing, read.Connections[1].Listing)
 	}
 	services, err := read.TokenServices()
 	if err != nil || len(services["s-k09-sharepoint"].Areas) != 1 || len(services["s-k12"].Areas) != 2 {
@@ -75,8 +82,12 @@ func TestTheConfigurationSaysWhichIDMPushes(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules := read.DirectoryRules()
-	if rules["https://idm.example.org"].GroupsPushed || !rules["https://partners.example.org"].GroupsPushed {
+	staff, partners := rules["https://idm.example.org"], rules["https://partners.example.org"]
+	if staff.Pushed || staff.GroupsPushed || !partners.Pushed || !partners.GroupsPushed {
 		t.Errorf("rules %+v", rules)
+	}
+	if !staff.Listed || partners.Listed {
+		t.Errorf("K02 reads the people of others: %+v", rules)
 	}
 	idms, err := read.PushingIDMs()
 	if err != nil || len(idms.All()) != 1 {
@@ -113,6 +124,12 @@ func TestAFaultyConfigurationIsRefused(t *testing.T) {
 		"token twice":        {strings.Repeat("1", 64), strings.Repeat("0", 64)},
 		"token not hashed":   {`"sha256:1111`, `"1111`},
 		"no such day":        {`"2026-01-31"`, `"2026-02-30"`},
+		"listing of nobody":  {`"allowed_groups": ["g-1"]`, `"allowed_groups": []`},
+		"listing over HTTP":  {`https://idm.example.org/scim`, `http://idm.example.org/scim`},
+		"listing too often":  {`"interval_minutes": 5`, `"interval_minutes": 1`},
+		"listing by name":    {`"externalId"`, `"userName"`},
+		"nobody to list for": {`"issuer": "https://partners.example.org", `, `"issuer": "https://partners.example.org",
+      "listing": {"address": "https://partners.example.org/scim"}, `},
 		"client twice": {`"clients": [`, `"clients": [
     {"name": "k01-web", "redirects": ["https://k01.example.org/"], "scopes": ["read:knowledge"]},`},
 	} {
