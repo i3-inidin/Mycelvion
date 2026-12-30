@@ -27,6 +27,14 @@ var filePattern = regexp.MustCompile(`^([0-9]{4})_[a-z0-9_]+\.sql$`)
 //go:embed migrations/*.sql
 var own embed.FS
 
+// Part is a library with tables of its own in the database of a unit, e.g. libs/go-privacy. Its files
+// are numbered and run once, like those of the unit, and before them.
+type Part struct {
+	// Name says in the database whose files have run, so it stays the same.
+	Name  string
+	Files fs.FS
+}
+
 // migration is one file.
 type migration struct {
 	number int
@@ -35,11 +43,32 @@ type migration struct {
 	text   string
 }
 
-// migrate runs the files of this library and those of the unit that the database does not have yet.
-func (s *Store) migrate(ctx context.Context, files fs.FS) error {
+// sources returns everything with files, in the order in which they run: this library, other ones and
+// the unit.
+func sources(files fs.FS, parts []Part) ([]Part, error) {
 	library, err := fs.Sub(own, "migrations")
 	if err != nil {
-		return fmt.Errorf("read migrations: %w", err)
+		return nil, fmt.Errorf("read migrations: %w", err)
+	}
+	all := append([]Part{{"store", library}}, parts...)
+	if files != nil {
+		all = append(all, Part{"unit", files})
+	}
+	names := map[string]bool{}
+	for _, each := range all {
+		if each.Name == "" || names[each.Name] {
+			return nil, fmt.Errorf("%w: two parts with the name %.40q", ErrSchema, each.Name)
+		}
+		names[each.Name] = true
+	}
+	return all, nil
+}
+
+// migrate runs the files that the database does not have yet.
+func (s *Store) migrate(ctx context.Context, files fs.FS, parts []Part) error {
+	all, err := sources(files, parts)
+	if err != nil {
+		return err
 	}
 	connection, err := s.pool.Acquire(ctx)
 	if err != nil {
@@ -58,14 +87,8 @@ func (s *Store) migrate(ctx context.Context, files fs.FS) error {
 		applied timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (source, number))`); err != nil {
 		return s.explain(err)
 	}
-	for _, source := range []struct {
-		name  string
-		files fs.FS
-	}{{"store", library}, {"unit", files}} {
-		if source.files == nil {
-			continue
-		}
-		if err := s.apply(ctx, connection.Conn(), source.name, source.files); err != nil {
+	for _, each := range all {
+		if err := s.apply(ctx, connection.Conn(), each.Name, each.Files); err != nil {
 			return err
 		}
 	}

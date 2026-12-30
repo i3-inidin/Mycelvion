@@ -12,4 +12,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Repeated requests: `once` answers a repeat with the answer of the first request, and forgets a person whose data is
   erased.
 - PostgreSQL server in a container for tests.
+- Tables of libraries in the database of a unit (`store.Part`).
 - Measurements: connections in use and their limit, and the age of the oldest message that waits in an outbox.

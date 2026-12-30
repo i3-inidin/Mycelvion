@@ -45,7 +45,10 @@ type Store struct {
 // Open connects to the database and brings its schema to the version of the program. The unit waits
 // at its start until the database can be reached; without it, the unit is not ready. The failure is
 // the reason callers get when the database fails, e.g. halted.log; empty means unavailable.provider.
-func Open(ctx context.Context, base *unit.Base, migrations fs.FS, failure string) (*Store, error) {
+// Parts are the tables of libraries that the unit uses.
+func Open(
+	ctx context.Context, base *unit.Base, migrations fs.FS, failure string, parts ...Part,
+) (*Store, error) {
 	if failure == "" {
 		failure = "unavailable.provider"
 	}
@@ -63,7 +66,7 @@ func Open(ctx context.Context, base *unit.Base, migrations fs.FS, failure string
 		pool.Close()
 		return nil, err
 	}
-	if err := opened.migrate(ctx, migrations); err != nil {
+	if err := opened.migrate(ctx, migrations, parts); err != nil {
 		pool.Close()
 		return nil, err
 	}

@@ -15,7 +15,7 @@ Built so far: reservations for the costs of calls, from the estimate to the comm
 | `k02.identity.v1` | – | called: `getFacts` for the groups of a person; tokens through [go-trust](../../libs/go-trust/README.md) |
 | `k03.decision.v1` | – | called through [go-trust](../../libs/go-trust/README.md): `cost.read` and `cost.manage` on the `CostScope` of an area |
 | `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
-| `k15.telemetry.v1` | 0.3 | reported: the measurement `budgets.used`, besides what every unit reports |
+| `k15.telemetry.v1` | 0.4 | reported: the measurement `budgets.used`, besides what every unit reports |
 
 ## Run locally
 
