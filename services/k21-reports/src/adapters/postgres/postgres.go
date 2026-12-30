@@ -42,7 +42,7 @@ func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
 	return store.Open(ctx, base, steps, "halted.provider")
 }
 
-// Records is the database of K21. It implements desk.Records and api.Changes.
+// Records is the database of K21. It implements desk.Records, desk.Keeper and api.Changes.
 type Records struct {
 	store     *store.Store
 	catalogue *problem.Catalogue

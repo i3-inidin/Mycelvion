@@ -10,6 +10,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/access"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/intake"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/api"
@@ -40,15 +41,21 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Report); err != nil {
+	bus, err := events.Connect(base, api.Report)
+	if err != nil {
 		return nil, err
 	}
 	database, err := postgres.Open(ctx, base)
 	if err != nil {
 		return nil, err
 	}
-	records := postgres.New(database, base.Catalogue, journal.New(kernel.Evidence()))
+	changes := journal.New(database, kernel.Evidence(), bus, postgres.Notes{}, base.Log)
+	changes.Attach(base)
+	records := postgres.New(database, base.Catalogue, changes)
 	records.Enforce(base, chosen.Rules)
+	if err := intake.Follow(bus, desk.NewIntake(records, chosen.Grouping)); err != nil {
+		return nil, err
+	}
 	answers := api.New(desk.New(access.New(kernel.Decisions()), records), records)
 	return base.Serve(kernel.Guarded(kernel.Halts(false),
 		server.Provided{Contract: api.Incidents, Handlers: answers.Handlers()},

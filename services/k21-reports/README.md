@@ -4,7 +4,12 @@
 
 Collects reports and findings, opens incidents and has their consequences carried out. Design: [HLD](../../docs/components/K21-reporting-system/hld.md), [LLD](../../docs/components/K21-reporting-system/lld.md).
 
-The rules are built: those of the configuration come into force with their proof, and people read them and propose others. No signals come in yet, so nothing follows from the rules. Every other operation answers `k21.unavailable.not_built`.
+What is built:
+
+- **Rules:** those of the configuration come into force with their proof, and people read them and propose others.
+- **Signals:** the unit follows the events of K02, K06, K11, K12, K13, K15 and K20, makes signals of them and groups them into incidents with their severity. Every incident is proven, and other components hear of it. A notification is handed to K01.
+
+Not built yet: who answers for an agent or a tool (every incident says `owners_unknown` and goes to operations), and halts and revalidations, which stay `requested`. Operations that are not built answer `k21.unavailable.not_built`.
 
 ## Contracts
 
@@ -13,6 +18,7 @@ The rules are built: those of the configuration come into force with their proof
 | `k21.incidents.v1` | 0.3 | provided |
 | `k21.report.v1` | 0.2 | published |
 | `k21.configuration.v1` | 0.1 | read at the start |
+| `k02.events.v1`, `k06.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -21,7 +27,7 @@ The unit runs in a container with the other units of an installation. It needs K
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL in a container. K02, K03, K13 and K14 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL and NATS in containers. They speak as the components whose events the unit follows. K02, K03, K13 and K14 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with.
 
 ## Configuration
 
@@ -61,21 +67,32 @@ A unit with a rule that can never work, such as a halt of a tool for signals tha
 
 The configuration of the unit that started last counts. Give all instances the same one.
 
+`MYCELVION_K21_DATABASE_CONNECTIONS` has to be larger than eight: up to six connections wait for K03, K13 or the event transport, and signals and readers need others.
+
 ## Operations
 
 Health as in every unit. One log line per request, without content.
 
-The notice `rules of the configuration` in the health report says that new or changed rules are not in force yet, and why: a rule counts only when the evidence chain has it. Until then the rules of before count, and the unit tries again every 5 seconds.
+| Notice in the health report | Meaning |
+|---|---|
+| `rules of the configuration` | New or changed rules are not in force yet, because the evidence chain does not have them. The rules of before count, and the unit tries again every 5 seconds. A new installation takes signals only when its first rules are in force; until then they wait at the event transport |
+| `evidence of incidents` | Entries wait because K13 does not take them. Incidents open all the same; their events wait for the entries |
+| `events of incidents` | Events wait because the event transport does not take them, so K01 has not told anybody yet |
+| `events` | The unit cannot follow the events of others, or has refused one that does not match its contract |
+
+A signal that names something in a form that no contract can carry counts without it; its codes say `unreadable.` and the part.
 
 | What does not answer | What the unit does |
 |---|---|
 | K02, K03 | Requests answer `halted.provider` |
-| K13 | No rule changes: `halted.evidence`, and the notice above |
+| K13 | No rule changes: `halted.evidence`. Signals go on, see the notice above |
 | K14 | Requests answer `halted.halt_state`, and the unit is not ready |
-| Database | Requests answer `halted.provider`, and the unit is not ready |
+| Database | Requests answer `halted.provider`, and the unit is not ready. Events come again until it is back |
+| Event transport | Signals wait there, up to 7 days |
 
 ## Security notes
 
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
 - K03 decides who reads the rules (`incident.read`) and who proposes one (`incident.manage`). A proposal only watches; it counts when the operator has put it into the configuration.
 - No rule and no version of a rule is in force without its entry in the evidence chain.
+- No signal and no incident names a person as its subject. K21 never reads the place of an action in a target system, because it can hold an address.
