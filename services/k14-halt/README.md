@@ -4,13 +4,13 @@
 
 The kill switch of the installation: it takes orders to halt and to release, keeps the halts in force on several nodes and gives every component the current state. Design: [HLD](../../docs/components/K14-kill-switch/hld.md), [LLD](../../docs/components/K14-kill-switch/lld.md).
 
-The unit is being built. Every component can follow the state; people can halt, confirm, release and see halts; and K14 halts the installation itself when K13 or K18 is missing. K19 revokes the open action tokens of what is halted. What happens is not sent on to K13 and the event transport yet: it waits in the replicated state. Its parts:
+Every component can follow the state; people can halt, confirm, release and see halts; K14 halts the installation itself when K13 or K18 is missing; and it brings every change to the evidence chain, to the event transport and to K19. Its parts:
 
 - the rules (`src/domain/halts`): what a halt is, who has to agree, when it ends, and what every change leaves for the evidence chain and for other components;
 - the orders of people and of K21 (`src/domain/orders`): who may do what, with K03 and without it, and the signed release;
 - the nodes (`src/adapters/replica`): all of them keep the same halts, and none vouches for halts that could be out of date;
 - the ways to K03 and K18 (`src/adapters/permits`);
-- what a change means for others (`src/domain/deliver`): one courier for each kind of thing, and the way to K19 (`src/adapters/revocations`);
+- what a change means for others (`src/domain/deliver`): one courier each for the entries of the evidence chain (`src/adapters/journal`), the events (`src/adapters/announcements`) and the revocations at K19 (`src/adapters/revocations`);
 - the watchers (`src/domain/watch`): all that K14 does by itself (LLD 3.5), with what it hears from K13 and K15 and its questions to K13 and K18 (`src/adapters/signals`);
 - the interface (`src/api`).
 
@@ -19,11 +19,11 @@ The unit is being built. Every component can follow the state; people can halt, 
 | Contract | Version | Role |
 |---|---|---|
 | `k14.halt.v1` | 0.5 | provided |
-| `k14.events.v1` | 0.2 | the form of the events |
-| `k13.event-types.v1` | 0.35 | the fields of the entries `k14.halt` and `k14.release` |
+| `k14.events.v1` | 0.2 | provided: published on `mycelvion.k14.halts` |
+| `k13.event-types.v1` | 0.35 | the fields of the entries `k14.halt`, `k14.release` and `k14.journal.gap` |
 | `k03.decision.v1` | 0.4 | called: may this person halt, release or see it |
 | `k18.key-service.v1` | – | called: signatures of releases (purpose `k14.release`), and whether K18 works |
-| `k13.evidence.v1` | – | called: whether K13 works, and through [go-trust](../../libs/go-trust/README.md) the reasons of refusals |
+| `k13.evidence.v1` | – | called: every change of a halt, whether K13 works, and through [go-trust](../../libs/go-trust/README.md) the reasons of refusals |
 | `k19.action-token.v1` | – | called: `revoke` and `revokeBulk`, when `K19_ADDRESS` is set |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k13.events.v1` | 0.1 | watched: `k13.heartbeat` and `k13.halted` |
@@ -35,13 +35,13 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory. The test of the events starts NATS in a container and needs Docker.
+`go test ./...` in this directory. The tests with events start NATS in a container and need Docker.
 
 - Rules: every command of a test goes to a node that has been running all the time and to one that was restored from a snapshot; both must have the same book afterwards.
 - Nodes: up to three nodes run in one process with real certificates and files. The tests stop them, cut them off from the others (`replicatest`) and take their files away.
 - Orders: a book in memory, with K03 and K18 played by the test, also when they do not answer.
 - Watchers: against a clock that only the test moves, with a K13 and a K18 that go, come back, say that they are halted, or lose only their way to K14. The events also come over a real transport.
-- Couriers: against the same clock, with a K19 that is away, refuses a single halt, or comes back; the calls against the contract of K19.
+- Couriers: against the same clock, with receivers that are away, refuse a single thing, or come back. Every kind of entry goes to a K13 that checks it against its catalogue, every kind of event over a real transport, every scope against the contract of K19.
 - Interface: the state goes to the client library that all components use, and two people halt and release the installation over real connections. The questions to K03 and the signatures of K18 are checked against their contracts.
 - The unit runs against stand-ins of the trust kernel, and every operation of its contract is checked.
 
@@ -68,7 +68,8 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 
 - **Ports:** 8443 for the contract; 8444 only between the instances.
 - **Ready** means that this instance vouches for the state. Otherwise the reason `majority` says what is missing, e.g. which instance cannot be reached.
-- **Notices** in the health report need somebody although the unit works: `evidence chain` (K13 is missing, halted, or its heartbeats do not come), `keys` (K18 is missing or halted), `events` (the transport is missing or an event cannot be handled), `revocations` (K19 does not revoke; K14 tries again every five seconds). Only the instance that leads asks and delivers, so look at all of them.
+- **Notices** in the health report need somebody although the unit works: `evidence chain` (K13 is missing, halted, or its heartbeats do not come), `keys` (K18 is missing or halted), `events` (the transport is missing or an event cannot be handled), and `journal`, `announcements` and `revocations`: something waits for K13, for the transport or for K19, with how much, since when and why. K14 tries again every five seconds. Only the instance that leads asks and delivers, so look at all of them.
+- **An entry that K13 refuses** holds up all later ones, because the chain has them in their order or not at all. K14 leaves none out. The notice `journal` has the reason; it is a defect of one of the two components, most likely different versions of the catalogue of entries.
 - **First start:** give all instances `FORM=first-start` with the same `FORM_UNTIL` and start all of them. Afterwards the two settings do nothing; remove them.
 - **One instance lost:** start it again with the same number, with its volume or an empty one. It gets everything from the others. Wait until it is ready before another one is taken away.
 - **Most volumes lost:** take away the volumes that are left, and start all instances with `FORM=after-loss` and a new `FORM_UNTIL`. Everything is halted then; LLD 3.8 says what has to be done before the release. Every loss needs a new permission.

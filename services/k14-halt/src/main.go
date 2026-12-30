@@ -1,5 +1,6 @@
 // Command k14-halt is the kill switch. It keeps the halts the same on every node, tells every component
-// what is halted, and halts the installation itself when the trust kernel is missing (K14 LLD).
+// what is halted, halts the installation itself when the trust kernel is missing, and brings to others
+// what a halt means for them (K14 LLD).
 package main
 
 import (
@@ -11,6 +12,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/announcements"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/permits"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/replica"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/revocations"
@@ -58,10 +61,19 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	base.Go("node", node.Run)
 	base.Health.Add("majority", node.Current)
-	if err := watchers(base, kernel, node, settings); err != nil {
+	bus, err := events.Connect(base, announcements.Contract)
+	if err != nil {
 		return nil, err
 	}
-	deliveries(base, kernel, node, settings)
+	behind := background{
+		Base: base, kernel: kernel, node: node, bus: bus, settings: settings,
+		askChain: signals.AskEvidence(kernel.Client(evidence.Provider(base.Settings.Address("K13_ADDRESS")))),
+		askKeys:  signals.AskKeys(kernel.Client(keys.Provider(base.Settings.Address("K18_ADDRESS")))),
+	}
+	behind.deliver()
+	if err := behind.watch(); err != nil {
+		return nil, err
+	}
 	people := &orders.Service{
 		Ledger:       node,
 		Authority:    permits.Authority{Decisions: kernel.Decisions()},
@@ -75,35 +87,44 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	return base.Serve(guarded)
 }
 
-// deliveries lets the leader bring to others what a change of the halts means for them.
-func deliveries(base *unit.Base, kernel *trust.Kernel, node *replica.Node, settings config.Settings) {
-	if settings.ActionTokens == "" {
-		return // nobody issues action tokens in this installation
-	}
-	k19 := kernel.Client(revocations.Provider(settings.ActionTokens))
-	courier := deliver.NewRevocations(node, revocations.At(k19), base.Log)
-	base.Go("revocations", courier.Run)
-	base.Health.AddNotice("revocations", courier.Fault)
+// background is what a node needs for all that it does besides answering. The node itself does its work
+// when one of the others is missing, so that is a notice in the health report.
+type background struct {
+	*unit.Base
+	kernel   *trust.Kernel
+	node     *replica.Node
+	bus      *events.Bus
+	settings config.Settings
+	// askChain asks K13 whether it takes entries, and askKeys K18 whether it can use its keys.
+	askChain, askKeys watch.Ask
 }
 
-// watchers lets the node hear and ask K13, ask K18, and hear what K15 finds.
-func watchers(base *unit.Base, kernel *trust.Kernel, node *replica.Node, settings config.Settings) error {
-	bus, err := events.Connect(base, nil)
-	if err != nil {
-		return err
+// deliver lets the leader bring to others what a change of the halts means for them.
+func (b *background) deliver() {
+	start := func(name string, courier *deliver.Courier) {
+		b.Go("deliver "+name, courier.Run)
+		b.Health.AddNotice(name, courier.Fault)
 	}
+	start("journal", deliver.NewJournal(b.node, journal.At(b.kernel.Evidence()), b.askChain, b.Log))
+	start("announcements", deliver.NewAnnouncements(b.node, announcements.At(b.bus), b.Log))
+	if b.settings.ActionTokens != "" { // otherwise nobody issues action tokens in this installation
+		k19 := b.kernel.Client(revocations.Provider(b.settings.ActionTokens))
+		start("revocations", deliver.NewRevocations(b.node, revocations.At(k19), b.Log))
+	}
+}
+
+// watch lets the node hear and ask K13, ask K18, and hear what K15 finds.
+func (b *background) watch() error {
 	start := func(name string, component watch.Component) *watch.Watcher {
-		watcher := watch.New(component, node, settings.Minutes, base.Log)
-		base.Go("watch the "+name, watcher.Run)
-		base.Health.AddNotice(name, watcher.Fault) // the node itself does its work
+		watcher := watch.New(component, b.node, b.settings.Minutes, b.Log)
+		b.Go("watch "+name, watcher.Run)
+		b.Health.AddNotice(name, watcher.Fault)
 		return watcher
 	}
-	k13 := kernel.Client(evidence.Provider(base.Settings.Address("K13_ADDRESS")))
-	k18 := kernel.Client(keys.Provider(base.Settings.Address("K18_ADDRESS")))
-	chain := start("evidence chain", watch.Evidence(settings.EvidenceSilence, signals.AskEvidence(k13)))
-	start("keys", watch.Keys(settings.KeysSilence, signals.AskKeys(k18)))
-	if err := signals.Hear(bus, chain); err != nil {
+	chain := start("evidence chain", watch.Evidence(b.settings.EvidenceSilence, b.askChain))
+	start("keys", watch.Keys(b.settings.KeysSilence, b.askKeys))
+	if err := signals.Hear(b.bus, chain); err != nil {
 		return err
 	}
-	return signals.Follow(bus, node)
+	return signals.Follow(b.bus, b.node)
 }

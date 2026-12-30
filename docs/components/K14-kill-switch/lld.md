@@ -126,12 +126,13 @@ Every component that follows the state or the events acts by itself; K14 calls o
 
 K14 calls K19 on its own account, in the run that caused the halt. If K19 does not take it, K14 tries again every 5 s until K19 has confirmed it or the halt is over: what was allowed after a halt must not be revoked because of it. Until then the halt shows the follow-up as open, and the health report of the leader says how many wait, since when and why. A halt that returns from its observation has its tokens revoked again.
 
-The events tell what happened once: `k14.halted` when a halt comes into force or returns from observation, `k14.released`, `k14.observation.ended`. They wait in the replicated state until the transport has stored them, in the order of the changes. No crossing relies on them.
+The events tell what happened once: `k14.halted` when a halt comes into force or returns from observation, `k14.released`, `k14.observation.ended`. They wait in the replicated state until the transport has stored them, in the order of the changes and with their times; what waits is shown in the health report as well. No crossing relies on them.
 
 ### 3.7 Journal and evidence
 
 - Every change of a halt and of a release is an entry of the journal, which is part of the replicated state: who caused it, when, what allowed it. The leader sends the entries to K13 in their order, each with the run and purpose of its cause and with its own key, so that a repeat changes nothing.
-- Stopping comes first (K14-D4): a halt is in force before its entry is in the chain. If an entry waits longer than 30 s, `k14.journal.gap` stands before it, with the time and the number of the entries that came late.
+- Stopping comes first (K14-D4): a halt is in force before its entry is in the chain. If the first entry has waited longer than 30 s, `k14.journal.gap` stands before all that wait, as soon as K13 takes entries again: since when they had to wait, until when, and how many. Every entry that came late is behind exactly one such mark.
+- If K13 does not take an entry, K14 tries again every 5 s, and all later ones wait: the chain has them in their order. K14 never leaves one out. The health report of the leader says how many wait, since when and why.
 - A refused call is written to K13 before the answer, as at every component; without K13 it is answered with `k14.halted.evidence`.
 - Texts that people write (reason, justification) never leave K14 except to people who may see the halt. The chain and the signed release carry their hashes.
 

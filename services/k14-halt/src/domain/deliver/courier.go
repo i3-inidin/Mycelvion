@@ -1,6 +1,7 @@
-// Package deliver brings to other components what a change of the halts means for them: revocations at
-// K19 (K14 LLD 3.6). Everything waits in the book, which every node has, until its receiver has
-// confirmed it, so nothing is lost with a node. Only the leader delivers.
+// Package deliver brings to other components what a change of the halts means for them: entries of the
+// evidence chain, events, and revocations at K19 (K14 LLD 3.6 and 3.7). Everything waits in the book,
+// which every node has, until its receiver has confirmed it, so nothing is lost with a node. Only the
+// leader delivers.
 package deliver
 
 import (
@@ -10,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/halts"
 )
 
@@ -39,8 +41,8 @@ type errand struct {
 	since   time.Time
 	// run brings the next one. A repeat has no second effect.
 	run func(ctx context.Context) error
-	// sent tells the book that it has arrived.
-	sent halts.Sent
+	// then is what the book has to do afterwards.
+	then halts.Command
 }
 
 // Courier delivers one kind of thing, one after the other.
@@ -87,10 +89,18 @@ func (c *Courier) deliver(ctx context.Context) error {
 	}
 	err := next.run(ctx)
 	if err == nil {
-		_, err = c.node.Propose(ctx, halts.Command{Sent: &next.sent})
+		_, err = c.node.Propose(ctx, next.then)
 	}
 	c.report(next, err)
 	return err
+}
+
+// inRun returns the context of a call that K14 makes on its own account because of a change: in the run
+// that has brought the change about, and for the same purpose.
+func inRun(ctx context.Context, origin halts.Origin) (context.Context, context.CancelFunc) {
+	call := callctx.NewCall(origin.Purpose)
+	call.Run = origin.Run
+	return callctx.With(ctx, call)
 }
 
 // report keeps how an errand went, and logs when that is something new.
