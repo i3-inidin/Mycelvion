@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.35.0
+version: 0.36.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -120,9 +120,18 @@ types:
       original: { type: ref }
       revision: { type: number }
       content_hash: { type: hash }
-      rights_mode: { type: code, values: [taken_over, mapped] }
+      rights_mode: { type: code, values: [taken_over, mapped, row_owner] }
       rights_version: { type: number }
       data_class: { type: code }
+  w.rights:
+    version: 1
+    writers: [k09]
+    fields:
+      original: { type: ref }
+      rights_version: { type: number }
+      stale: { type: boolean, note: "a revocation is pending: nobody reads it from the index (ADR-0035)" }
+      readers_hash: { type: hash, note: "over the readers by group and person and the owner (K09 LLD 3.2)" }
+      confirmed: { type: timestamp, note: "when the source said so" }
   w.derivative:
     version: 1
     writers: [k09]
@@ -152,14 +161,23 @@ types:
       text_hash: { type: hash }
       sources: { type: ref_list }
   k09.source:
-    version: 1
+    version: 2
     writers: [k09]
     fields:
       source: { type: id }
-      change: { type: code, values: [configured, mapping_changed, stopped] }
+      change: { type: code, values: [configured, mapping_changed, changed, stopped, started] }
       standard: { type: code }
       rights_mode: { type: code, values: [taken_over, mapped, live_only, row_owner] }
       mapping_hash: { type: hash }
+      writers: { type: code, values: [curated, organisation, external], note: "ADR-0037" }
+  k09.space:
+    version: 1
+    writers: [k09]
+    fields:
+      space: { type: ref }
+      change: { type: code, values: [created, changed] }
+      data_class: { type: code }
+      groups_hash: { type: hash, note: "over the groups that write and read there" }
   l.recorded:
     version: 1
     writers: [k12]
