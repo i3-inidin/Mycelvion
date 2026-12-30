@@ -62,6 +62,11 @@
      "health",
      "memory"
     ],
+    "dependentRequired": {
+     "checks": [
+      "files"
+     ]
+    },
     "additionalProperties": false,
     "properties": {
      "image": {
@@ -138,6 +143,19 @@
       "type": "string",
       "pattern": "^/"
      },
+     "checks": {
+      "description": "Commands of the image, each with its arguments, that say whether the program understands its files, e.g. tests of alert rules. Whoever runs the program runs them before it starts with changed files, and does not start it when one of them ends with an error.\n",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
      "memory": {
       "description": "Megabytes of memory the program needs",
       "type": "integer",
@@ -151,7 +169,7 @@
     "x-mycelvion-consumers": [
      "k18"
     ],
-    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.5.0.\n",
+    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.6.0.\n",
     "type": "object",
     "required": [
      "unit",

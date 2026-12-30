@@ -16,6 +16,7 @@
     ],
     "data": "/prometheus",
     "files": "/etc/prometheus",
+    "checks": [["/bin/promtool", "check", "config", "/etc/prometheus/prometheus.yml"]],
     "memory": 512
   }
 }

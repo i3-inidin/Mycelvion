@@ -11,6 +11,7 @@
     "arguments": ["-config.file=/etc/loki/loki.yaml"],
     "data": "/loki",
     "files": "/etc/loki",
+    "checks": [["/usr/bin/loki", "-config.file=/etc/loki/loki.yaml", "-verify-config"]],
     "memory": 512
   }
 }
