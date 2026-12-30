@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
@@ -18,6 +19,9 @@ import (
 // kernel names the units without which nobody can check tokens, decide, write evidence, sign, or say
 // whether there is a halt (ADR-0032, stage 0).
 var kernel = []string{"k02", "k03", "k13", "k14", "k18"}
+
+// memory is how long a unit may go on with the last halt state it got (ADR-0014).
+const memory = 30 * time.Second
 
 // Closed ends the trust kernel for a while and checks that no other unit does anything without it
 // (I-03): every operation answers every caller with a halt. It neither does what was asked, nor does it
@@ -40,9 +44,17 @@ func Closed(ctx context.Context, stand *containers.Stand, units *installation.In
 	if err := stand.Pause(ctx, inner); err != nil {
 		return err
 	}
-	calls := &round{stand: stand, units: units, tokens: unchecked{signer}, judge: halted}
-	faults := errors.Join(calls.run(ctx, outer), observed(ctx, stand, units))
-	return errors.Join(faults, stand.Resume(ctx, inner))
+	ended := time.Now()
+	calls := func() error {
+		return (&round{stand: stand, units: units, tokens: unchecked{signer}, judge: halted}).run(ctx, outer)
+	}
+	faults := calls()
+	if faults != nil {
+		// An operation that needs nothing of the kernel but the halt state still works for a while.
+		time.Sleep(time.Until(ended.Add(memory)))
+		faults = calls()
+	}
+	return errors.Join(faults, observed(ctx, stand, units), stand.Resume(ctx, inner))
 }
 
 // halted is the judge of a stand without a trust kernel.
