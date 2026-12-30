@@ -3,7 +3,7 @@
 package contract
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"fmt"
 	"mime"
 	"net/http"

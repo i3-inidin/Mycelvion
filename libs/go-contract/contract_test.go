@@ -4,6 +4,7 @@ package contract
 
 import (
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,7 +14,7 @@ import (
 
 func load(t *testing.T, name string) *Contract {
 	t.Helper()
-	data, err := os.ReadFile("testdata/generated/" + name + ".json")
+	data, err := fs.ReadFile(os.DirFS("testdata/generated"), name+".json")
 	if err != nil {
 		t.Fatal(err)
 	}

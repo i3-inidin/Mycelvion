@@ -1,0 +1,166 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k14-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k14.events.v1",
+ "version": "0.1.1",
+ "consumers": [
+  "k02",
+  "k06",
+  "k15",
+  "k17",
+  "k19",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k14.halted",
+   "subject": "mycelvion.k14.halts",
+   "schema": "event.halts.halted"
+  },
+  {
+   "message": "k14.released",
+   "subject": "mycelvion.k14.halts",
+   "schema": "event.halts.released"
+  },
+  {
+   "message": "k14.observation.ended",
+   "subject": "mycelvion.k14.halts",
+   "schema": "event.halts.observationEnded"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k14-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k14\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "event.halts.halted": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k14-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "halt",
+         "scope",
+         "effect",
+         "reason"
+        ],
+        "properties": {
+         "halt": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "scope": {
+          "type": "string"
+         },
+         "target": {
+          "type": "string"
+         },
+         "effect": {
+          "type": "string",
+          "enum": [
+           "stop",
+           "read_only"
+          ]
+         },
+         "reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.halts.released": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k14-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "halt",
+         "observation_until"
+        ],
+        "properties": {
+         "halt": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "observation_until": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.halts.observationEnded": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k14-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "halt"
+        ],
+        "properties": {
+         "halt": {
+          "$ref": "#/$defs/common.Id"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}
