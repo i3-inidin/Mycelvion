@@ -34,6 +34,8 @@ type Request struct {
 	// Original is the request as it came in, only for checks that cover method and address, such as a
 	// proof of possession. Its body is already read.
 	Original *http.Request
+
+	place *place
 }
 
 // Decode reads the JSON body into a value.
