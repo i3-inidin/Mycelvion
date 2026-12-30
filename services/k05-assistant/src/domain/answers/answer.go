@@ -19,6 +19,13 @@ const (
 	Proposal      Status = "proposal"
 )
 
+// strengths orders the statuses by how much they say (K05 LLD 2.4).
+var strengths = map[Status]int{Authoritative: 4, Reviewed: 3, Proven: 2, Proposal: 1}
+
+// Carries reports whether something with this status can carry a claim. K09 has other statuses for what
+// somebody has withdrawn or refused.
+func (s Status) Carries() bool { return strengths[s] > 0 }
+
 // Outcome says how a question ended.
 type Outcome string
 
