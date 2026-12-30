@@ -1639,8 +1639,7 @@
       "items": {
        "type": "number"
       },
-      "description": "One score per document",
-      "in their order": null
+      "description": "One score per document, in their order"
      },
      "usage": {
       "$ref": "#/$defs/k10-model.Usage"

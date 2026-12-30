@@ -1126,8 +1126,7 @@
      "correction": {
       "type": "string",
       "maxLength": 4000,
-      "description": "What would have been right",
-      "in the words of the person": null
+      "description": "What would have been right, in the person's words"
      }
     }
    },

@@ -14,6 +14,7 @@ Checks (each failure is printed as "path: message"):
 8. Every service has a unit.json that matches contracts/k18-unit.schema.yaml and names its directory.
 9. The collector of K15 keeps exactly the names of contracts/k15-telemetry.yaml.
 10. The alert rules of K15 use only measurements and labels of that contract, and each has its tests.
+11. No comma cuts off the end of a text: YAML reads { description: Names, in order } as two members.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
 """
@@ -33,6 +34,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SKIP = {".git", "node_modules"}
 # Lookahead, lookbehind and references to a group; RE2 (Go, Rust) has none of them.
 UNPORTABLE = re.compile(r"\(\?<?[=!]|\\[1-9]")
+# The members of a contract that may say "null".
+EMPTY = {"const", "default", "example"}
 # How the collector keeps names and covers people: a place and a list in JSON, or a place and a text.
 KEPT = re.compile(r"keep_keys\((resource|datapoint|span|log)\.attributes, (\[.*\])\)")
 SENDER = 'set(resource.attributes["service.name"], otelcol.client.metadata["mycelvion-caller"][0])'
@@ -88,6 +91,20 @@ def texts(node: object, key: str) -> list[str]:
     return found
 
 
+def cut_ends(node: object) -> list[str]:
+    """Return the members without a value: what stands behind a comma in a text without quotes."""
+    found: list[str] = []
+    stack = [node]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, dict):
+            found.extend(str(key) for key, value in item.items() if value is None and key not in EMPTY)
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
+    return found
+
+
 def check_ref(path: Path, document: object, ref: str, cache: dict[Path, object]) -> None:
     """Check that one "$ref" points to an existing file and fragment."""
     if ref.startswith(("http://", "https://", "urn:")):
@@ -104,7 +121,7 @@ def check_ref(path: Path, document: object, ref: str, cache: dict[Path, object])
 
 
 def check_contracts() -> None:
-    """Run checks 1 to 3 on every contract file."""
+    """Run checks 1 to 3, 6 and 11 on every contract file."""
     cache: dict[Path, object] = {}
     for path in files("contracts", "*.yaml") + files("contracts", "*.json"):
         try:
@@ -123,6 +140,9 @@ def check_contracts() -> None:
         for pattern in texts(document, "pattern"):
             if UNPORTABLE.search(pattern):
                 fail(path, f"pattern {pattern} cannot be checked in every language")
+        # A corpus holds values to test with, and "null" is one of them.
+        for end in [] if path.stem.endswith("-corpus") else cut_ends(document):
+            fail(path, f'"{end}" has no value; a text with a comma needs quotes')
 
 
 def check_error_catalogues() -> None:
@@ -158,7 +178,7 @@ def check_links() -> None:
 
 
 def check_indexes() -> None:
-    """Run check 6 on the component and ADR indexes."""
+    """Run check 7 on the component and ADR indexes."""
     components = ROOT / "docs/components"
     index = (components / "README.md").read_text(encoding="utf-8")
     for directory in sorted(p for p in components.iterdir() if p.is_dir()):
