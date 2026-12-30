@@ -16,7 +16,7 @@
  {"uid": {"type": "Mycelvion::Model", "id": "m-other"}, "attrs": {"data_classes": ["public"], "location": "other"}, "parents": []},
  {"uid": {"type": "Mycelvion::Target", "id": "erp"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}, "data_class": "confidential", "kind": "erp-payment"}, "parents": []},
  {"uid": {"type": "Mycelvion::Group", "id": "registry-admins"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
- {"uid": {"type": "Mycelvion::Person", "id": "p-dora"}, "attrs": {"areas": [{"__entity": {"type": "Mycelvion::Area", "id": "sales"}}], "state": "active"}, "parents": [{"type": "Mycelvion::Group", "id": "registry-admins"}, {"type": "Mycelvion::Group", "id": "internal-comms"}, {"type": "Mycelvion::Group", "id": "feature-admins"}, {"type": "Mycelvion::Group", "id": "secret-admins"}]},
+ {"uid": {"type": "Mycelvion::Person", "id": "p-dora"}, "attrs": {"areas": [{"__entity": {"type": "Mycelvion::Area", "id": "sales"}}], "state": "active"}, "parents": [{"type": "Mycelvion::Group", "id": "registry-admins"}, {"type": "Mycelvion::Group", "id": "internal-comms"}, {"type": "Mycelvion::Group", "id": "feature-admins"}, {"type": "Mycelvion::Group", "id": "secret-admins"}, {"type": "Mycelvion::Group", "id": "policy-admins"}, {"type": "Mycelvion::Group", "id": "halt-operators"}, {"type": "Mycelvion::Group", "id": "auditors"}]},
  {"uid": {"type": "Mycelvion::RegistryEntry", "id": "re-agent-offer"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}, "kind": "agent", "risk_class": "limited", "owner": {"__entity": {"type": "Mycelvion::Person", "id": "p-anna"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::RegistryEntry", "id": "re-agent-dora"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}, "kind": "agent", "risk_class": "limited", "owner": {"__entity": {"type": "Mycelvion::Person", "id": "p-dora"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::RegistryEntry", "id": "re-agent-hr"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}, "kind": "agent", "risk_class": "high", "owner": {"__entity": {"type": "Mycelvion::Person", "id": "p-anna"}}}, "parents": []},
@@ -57,5 +57,18 @@
  {"uid": {"type": "Mycelvion::Group", "id": "secret-admins"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::Secret", "id": "k10/provider-a"}, "attrs": {"owner": "k10"}, "parents": []},
  {"uid": {"type": "Mycelvion::Feature", "id": "front.agents@sales"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
- {"uid": {"type": "Mycelvion::Feature", "id": "front.agents@finance"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []}
+ {"uid": {"type": "Mycelvion::Feature", "id": "front.agents@finance"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Group", "id": "policy-admins"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Group", "id": "auditors"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Group", "id": "halt-operators"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Group", "id": "halt-installation"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Person", "id": "p-gina"}, "attrs": {"areas": [{"__entity": {"type": "Mycelvion::Area", "id": "sales"}}], "state": "active"}, "parents": [{"type": "Mycelvion::Group", "id": "halt-installation"}, {"type": "Mycelvion::Group", "id": "policy-admins"}]},
+ {"uid": {"type": "Mycelvion::PolicySet", "id": "sales-rules"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::PolicySet", "id": "finance"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::AuditScope", "id": "sales"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::AuditScope", "id": "finance"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::HaltScope", "id": "installation"}, "attrs": {"scope": "installation"}, "parents": []},
+ {"uid": {"type": "Mycelvion::HaltScope", "id": "agent/a-helper"}, "attrs": {"scope": "agent"}, "parents": []},
+ {"uid": {"type": "Mycelvion::HaltScope", "id": "area/finance"}, "attrs": {"scope": "area", "area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Purpose", "id": "audit"}, "attrs": {"data_classes": ["public", "internal", "confidential", "restricted", "personal-special"], "paths": ["f"], "agents_allowed": false}, "parents": []}
 ]

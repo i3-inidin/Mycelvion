@@ -1,9 +1,10 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k03-decision.openapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.openapi.yaml contracts/k03-decision.schemas.yaml by tools/contracts/generate.py",
  "contract": "k03.decision.v1",
- "version": "0.3.1",
+ "version": "0.4.0",
  "consumers": [
   "k01",
+  "k02",
   "k04",
   "k05",
   "k07",
@@ -28,6 +29,10 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k17"
    ],
    "parameters": [
     {
@@ -56,6 +61,9 @@
     },
     "403": {
      "application/problem+json": "op.listDecisions.403"
+    },
+    "503": {
+     "application/problem+json": "op.listDecisions.503"
     }
    }
   },
@@ -156,6 +164,10 @@
      "mtls"
     ]
    ],
+   "consumers": [
+    "k01",
+    "k17"
+   ],
    "parameters": [
     {
      "name": "decision",
@@ -186,6 +198,9 @@
     },
     "404": {
      "application/problem+json": "op.explainDecision.404"
+    },
+    "503": {
+     "application/problem+json": "op.explainDecision.503"
     }
    }
   },
@@ -193,31 +208,58 @@
    "id": "getCatalogues",
    "method": "GET",
    "path": "/v1/catalogues",
-   "summary": "Current purpose and data class catalogues (structure of k03-catalogues.yaml)",
+   "summary": "Purposes, data classes and delegation scope patterns (content of k03-catalogues.yaml)",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
-   "parameters": [],
+   "consumers": [
+    "all"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getCatalogues.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getCatalogues.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "If-None-Match",
+     "in": "header",
+     "required": false,
+     "schema": "op.getCatalogues.parameter.If-None-Match"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.getCatalogues.200"
-    }
+    },
+    "304": {}
    }
   },
   {
    "id": "listPolicySets",
    "method": "GET",
    "path": "/v1/policy-sets",
-   "summary": "",
+   "summary": "Versions of the policy sets of an area (permission policy.read)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k08",
+    "k17"
    ],
    "parameters": [
     {
@@ -243,6 +285,12 @@
    "responses": {
     "200": {
      "application/json": "op.listPolicySets.200"
+    },
+    "403": {
+     "application/problem+json": "op.listPolicySets.403"
+    },
+    "503": {
+     "application/problem+json": "op.listPolicySets.503"
     }
    }
   },
@@ -250,12 +298,15 @@
    "id": "proposePolicySet",
    "method": "POST",
    "path": "/v1/policy-sets",
-   "summary": "Propose a new version of an area policy set (state proposed)",
+   "summary": "Propose a new version of an area policy set (state proposed; permission policy.manage)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -293,8 +344,69 @@
     "403": {
      "application/problem+json": "op.proposePolicySet.403"
     },
+    "409": {
+     "application/problem+json": "op.proposePolicySet.409"
+    },
     "503": {
      "application/problem+json": "op.proposePolicySet.503"
+    }
+   }
+  },
+  {
+   "id": "getPolicySet",
+   "method": "GET",
+   "path": "/v1/policy-sets/{set}/versions/{version}",
+   "summary": "One version with its rules and test cases (permission policy.read)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k08",
+    "k17"
+   ],
+   "parameters": [
+    {
+     "name": "set",
+     "in": "path",
+     "required": true,
+     "schema": "op.getPolicySet.parameter.set"
+    },
+    {
+     "name": "version",
+     "in": "path",
+     "required": true,
+     "schema": "op.getPolicySet.parameter.version"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getPolicySet.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getPolicySet.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getPolicySet.200"
+    },
+    "403": {
+     "application/problem+json": "op.getPolicySet.403"
+    },
+    "404": {
+     "application/problem+json": "op.getPolicySet.404"
+    },
+    "503": {
+     "application/problem+json": "op.getPolicySet.503"
     }
    }
   },
@@ -302,12 +414,15 @@
    "id": "approvePolicySet",
    "method": "POST",
    "path": "/v1/policy-sets/{set}/approvals",
-   "summary": "Approval by a second person (not the proposer)",
+   "summary": "Approval by a second person (not the proposer; permission policy.approve)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -339,8 +454,14 @@
     "200": {
      "application/json": "op.approvePolicySet.200"
     },
+    "400": {
+     "application/problem+json": "op.approvePolicySet.400"
+    },
     "403": {
      "application/problem+json": "op.approvePolicySet.403"
+    },
+    "404": {
+     "application/problem+json": "op.approvePolicySet.404"
     },
     "409": {
      "application/problem+json": "op.approvePolicySet.409"
@@ -351,15 +472,79 @@
    }
   },
   {
-   "id": "activatePolicySet",
+   "id": "rejectPolicySet",
    "method": "POST",
-   "path": "/v1/policy-sets/{set}/activation",
-   "summary": "Put an approved version into shadow mode or make it active",
+   "path": "/v1/policy-sets/{set}/rejections",
+   "summary": "End a version that is proposed, approved or in shadow mode",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "set",
+     "in": "path",
+     "required": true,
+     "schema": "op.rejectPolicySet.parameter.set"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.rejectPolicySet.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.rejectPolicySet.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.rejectPolicySet.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.rejectPolicySet.200"
+    },
+    "400": {
+     "application/problem+json": "op.rejectPolicySet.400"
+    },
+    "403": {
+     "application/problem+json": "op.rejectPolicySet.403"
+    },
+    "404": {
+     "application/problem+json": "op.rejectPolicySet.404"
+    },
+    "409": {
+     "application/problem+json": "op.rejectPolicySet.409"
+    },
+    "503": {
+     "application/problem+json": "op.rejectPolicySet.503"
+    }
+   }
+  },
+  {
+   "id": "activatePolicySet",
+   "method": "POST",
+   "path": "/v1/policy-sets/{set}/activation",
+   "summary": "Put an approved version into shadow mode, make it active, or return to an earlier one",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -391,8 +576,14 @@
     "200": {
      "application/json": "op.activatePolicySet.200"
     },
+    "400": {
+     "application/problem+json": "op.activatePolicySet.400"
+    },
     "403": {
      "application/problem+json": "op.activatePolicySet.403"
+    },
+    "404": {
+     "application/problem+json": "op.activatePolicySet.404"
     },
     "409": {
      "application/problem+json": "op.activatePolicySet.409"
@@ -412,6 +603,10 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k17"
    ],
    "parameters": [
     {
@@ -440,6 +635,12 @@
     },
     "403": {
      "application/problem+json": "op.shadowReport.403"
+    },
+    "404": {
+     "application/problem+json": "op.shadowReport.404"
+    },
+    "503": {
+     "application/problem+json": "op.shadowReport.503"
     }
    }
   },
@@ -481,24 +682,23 @@
       ]
      },
      "step": {
-      "description": "Step of the fixed order that ended the decision (K03 LLD 3.1); only in explanations and to the crossing for its own evidence",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 7
+      "$ref": "#/$defs/k03-decision.Step"
+     },
+     "reason": {
+      "$ref": "#/$defs/k03-decision.Reason"
      },
      "rules": {
-      "description": "IDs of the policies that determined the result",
+      "description": "IDs of the policies that determined the result; empty when none applied",
       "type": "array",
       "items": {
-       "type": "string"
+       "$ref": "#/$defs/k03-decision.RuleId"
       }
      },
      "policy_version": {
-      "description": "Version of the combined policy (baseline, default, area sets)",
-      "type": "string"
+      "$ref": "#/$defs/k03-decision.PolicyVersion"
      },
      "valid_until": {
-      "description": "The caller may reuse an allow for the same request until then (at most 10 s; never for typed actions)",
+      "description": "The caller may reuse an allow for the same request until then: at most 10 s, never longer than the facts behind it, and only for reads\n",
       "$ref": "#/$defs/common.Timestamp"
      },
      "evidence": {
@@ -510,6 +710,27 @@
     "description": "UUIDv7 per RFC 9562.",
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k03-decision.Step": {
+    "description": "Step of the fixed order that ended the decision with a denial (K03 LLD 3.1); absent when the result is allow\n",
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 7
+   },
+   "k03-decision.Reason": {
+    "description": "Code for a denial (K03 LLD 3.4), e.g. principal_inactive. It is for the crossing's own evidence and its log, never for the person or the agent.\n",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_]{0,63}$"
+   },
+   "k03-decision.RuleId": {
+    "description": "The @id of a policy, e.g. default.read.source-rights-groups",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]{1,127}$"
+   },
+   "k03-decision.PolicyVersion": {
+    "description": "Version of the combined policies of the area, <baseline>.<default>.<hash over the rules in force there>. It changes only when the rules of this area change. Callers compare it and do not read it.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$"
    },
    "common.Timestamp": {
     "description": "RFC 3339 in UTC with milliseconds.",
@@ -650,6 +871,9 @@
    "op.listDecisions.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listDecisions.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listDecisions.parameter.Mycelvion-Purpose": {
     "type": "string"
    },
@@ -660,11 +884,13 @@
     "$ref": "#/$defs/common.Id"
    },
    "k03-decision.DecisionRequest": {
+    "description": "A question about one resource. A member that is not listed here is refused: it could be one that restricts, and an older K03 must not overlook it.\n",
     "type": "object",
     "required": [
      "action",
      "resource"
     ],
+    "additionalProperties": false,
     "properties": {
      "action": {
       "$ref": "#/$defs/k03-decision.Action"
@@ -673,16 +899,29 @@
       "$ref": "#/$defs/k03-decision.Resource"
      },
      "data_class": {
-      "description": "Highest data class of the request's inputs (for model.use)",
-      "type": "string"
+      "description": "Highest data class of the request's inputs; without it model.use is refused",
+      "$ref": "#/$defs/k03-decision.DataClass"
      },
      "amount_cents": {
-      "type": "integer"
+      "description": "Amount of a typed action; its currency is that of the target",
+      "type": "integer",
+      "minimum": 0
      },
      "second_person": {
+      "description": "The request is the approval by a second person",
       "type": "boolean"
      },
+     "action_type": {
+      "$ref": "#/$defs/k03-decision.ActionType"
+     },
+     "session": {
+      "$ref": "#/$defs/k03-decision.SessionFlags"
+     },
+     "channel": {
+      "$ref": "#/$defs/k03-decision.Channel"
+     },
      "task_grant": {
+      "description": "Task grant of the agent's step (ADR-0020)",
       "$ref": "#/$defs/common.Id"
      }
     }
@@ -698,8 +937,10 @@
      "type",
      "id"
     ],
+    "additionalProperties": false,
     "properties": {
      "type": {
+      "description": "Entity type of k03.policy-schema.v1; the ID of each type is in K03 LLD 4.1",
       "type": "string",
       "enum": [
        "Document",
@@ -707,19 +948,182 @@
        "PersonalStore",
        "Model",
        "Target",
+       "Group",
+       "Agent",
+       "ExternalAgent",
+       "RegistryEntry",
+       "Feature",
+       "Secret",
+       "HaltScope",
        "PolicySet",
        "AuditScope"
       ]
      },
      "id": {
       "type": "string",
+      "minLength": 1,
       "maxLength": 256
      },
      "attributes": {
-      "description": "Attributes the caller knows from its own index (e.g. area, data_class, readers, reader_persons, source for documents). K03 fills the rest from its own caches (K02, K04).\n",
-      "type": "object"
+      "$ref": "#/$defs/k03-decision.ResourceAttributes"
      }
     }
+   },
+   "k03-decision.ResourceAttributes": {
+    "description": "What the caller knows about the resource from its own records, named as in the entity of k03.policy-schema.v1 (K03 LLD 4.1 lists them per type). People are given by their pseudonym, groups and areas by their ID. A missing mandatory attribute, one that the entity does not have, and a value of another kind are refused as invalid.request: K03 never decides about something it does not understand. Facts about people come from K02 and are never sent.\n",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "data_class": {
+      "$ref": "#/$defs/k03-decision.DataClass"
+     },
+     "data_classes": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/k03-decision.DataClass"
+      }
+     },
+     "owner": {
+      "description": "Pseudonym of the owner; for a Secret the workload name of its holder",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "readers": {
+      "$ref": "#/$defs/k03-decision.GroupList"
+     },
+     "reader_persons": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
+     },
+     "writers": {
+      "$ref": "#/$defs/k03-decision.GroupList"
+     },
+     "person": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+     },
+     "kind": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+     },
+     "reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+     },
+     "location": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "risk_class": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "state": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "autonomy_ceiling": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "listed": {
+      "type": "boolean"
+     },
+     "domain": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253
+     },
+     "scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     }
+    }
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k03-decision.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
+   "k03-decision.GroupList": {
+    "description": "Groups by the object ID of the IDM (K02 LLD 6.3)",
+    "type": "array",
+    "maxItems": 5000,
+    "items": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 256
+    }
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k03-decision.ActionType": {
+    "description": "For the actions package.write, package.change and package.delete: the action type of the package, e.g. hr.leave-request (ADR-0023)\n",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_.-]{0,126}$"
+   },
+   "k03-decision.SessionFlags": {
+    "description": "What an agent session has touched so far, from the header Mycelvion-Session that the session proxy sets (K06 LLD 4, I-07). The crossing passes on all three or none.\n",
+    "type": "object",
+    "required": [
+     "untrusted_input",
+     "sensitive_data",
+     "external_effect"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "untrusted_input": {
+      "type": "boolean"
+     },
+     "sensitive_data": {
+      "type": "boolean"
+     },
+     "external_effect": {
+      "type": "boolean"
+     }
+    }
+   },
+   "k03-decision.Channel": {
+    "description": "Way of the request into the installation; only if the caller knows it",
+    "type": "string",
+    "enum": [
+     "web",
+     "teams",
+     "mcp",
+     "rest",
+     "slack",
+     "background"
+    ]
    },
    "op.decide.request": {
     "$ref": "#/$defs/k03-decision.DecisionRequest"
@@ -740,11 +1144,13 @@
     "$ref": "#/$defs/common.Id"
    },
    "k03-decision.BatchRequest": {
+    "description": "The same question about many resources; the other members apply to every item.",
     "type": "object",
     "required": [
      "action",
      "items"
     ],
+    "additionalProperties": false,
     "properties": {
      "action": {
       "$ref": "#/$defs/k03-decision.Action"
@@ -756,6 +1162,18 @@
       "items": {
        "$ref": "#/$defs/k03-decision.Resource"
       }
+     },
+     "data_class": {
+      "$ref": "#/$defs/k03-decision.DataClass"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k03-decision.ActionType"
+     },
+     "session": {
+      "$ref": "#/$defs/k03-decision.SessionFlags"
+     },
+     "channel": {
+      "$ref": "#/$defs/k03-decision.Channel"
      }
     }
    },
@@ -763,6 +1181,7 @@
     "$ref": "#/$defs/k03-decision.BatchRequest"
    },
    "k03-decision.BatchDecision": {
+    "description": "One result per item. The evidence entry k03.decision.batch holds the SHA-256 over the canonical JSON (RFC 8785) of the list of [id, result] in request order, so the caller can prove which items it covers.\n",
     "type": "object",
     "required": [
      "id",
@@ -787,12 +1206,19 @@
       "items": {
        "type": "array",
        "items": {
-        "type": "string"
+        "$ref": "#/$defs/k03-decision.RuleId"
        }
       }
      },
+     "step": {
+      "description": "Set when a step before the policies denied every item at once",
+      "$ref": "#/$defs/k03-decision.Step"
+     },
+     "reason": {
+      "$ref": "#/$defs/k03-decision.Reason"
+     },
      "policy_version": {
-      "type": "string"
+      "$ref": "#/$defs/k03-decision.PolicyVersion"
      },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
@@ -867,13 +1293,13 @@
      "permits": {
       "type": "array",
       "items": {
-       "type": "string"
+       "$ref": "#/$defs/k03-decision.RuleId"
       }
      },
      "forbids": {
       "type": "array",
       "items": {
-       "type": "string"
+       "$ref": "#/$defs/k03-decision.RuleId"
       }
      },
      "related": {
@@ -906,6 +1332,9 @@
    "op.explainDecision.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.explainDecision.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.explainDecision.parameter.decision": {
     "$ref": "#/$defs/common.Id"
    },
@@ -915,20 +1344,269 @@
    "op.explainDecision.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "k03-decision.Catalogues": {
+    "type": "object",
+    "required": [
+     "contract",
+     "version",
+     "data_classes",
+     "label_mapping",
+     "purposes",
+     "system_purposes",
+     "scope_patterns",
+     "package_scope_patterns"
+    ],
+    "properties": {
+     "contract": {
+      "const": "k03.catalogues.v1"
+     },
+     "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+     },
+     "data_classes": {
+      "description": "From lowest to highest",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "rank",
+        "description",
+        "live_check"
+       ],
+       "properties": {
+        "id": {
+         "$ref": "#/$defs/k03-decision.DataClass"
+        },
+        "rank": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "description": {
+         "type": "string"
+        },
+        "max_rights_age": {
+         "description": "How old indexed rights may be; absent with live_only (ADR-0035)",
+         "type": "string",
+         "format": "duration"
+        },
+        "live_check": {
+         "type": "string",
+         "enum": [
+          "never",
+          "when_available",
+          "required",
+          "live_only"
+         ]
+        }
+       }
+      }
+     },
+     "label_mapping": {
+      "description": "Per label system, its labels with their data class",
+      "type": "object",
+      "required": [
+       "default_without_label"
+      ],
+      "properties": {
+       "default_without_label": {
+        "$ref": "#/$defs/k03-decision.DataClass"
+       }
+      },
+      "additionalProperties": {
+       "type": "object",
+       "additionalProperties": {
+        "$ref": "#/$defs/k03-decision.DataClass"
+       }
+      }
+     },
+     "purposes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k03-decision.Purpose"
+      }
+     },
+     "system_purposes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k03-decision.SystemPurpose"
+      }
+     },
+     "scope_patterns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "required": [
+        "pattern",
+        "covers"
+       ],
+       "properties": {
+        "pattern": {
+         "type": "string",
+         "maxLength": 128
+        },
+        "covers": {
+         "$ref": "#/$defs/k03-decision.Coverage"
+        },
+        "note": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "package_scope_patterns": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "form",
+        "covers"
+       ],
+       "properties": {
+        "form": {
+         "type": "string",
+         "maxLength": 128
+        },
+        "covers": {
+         "$ref": "#/$defs/k03-decision.Coverage"
+        },
+        "note": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   },
+   "k03-decision.Purpose": {
+    "description": "A purpose a call for a person or an agent can have",
+    "type": "object",
+    "required": [
+     "id",
+     "description",
+     "paths",
+     "data_classes",
+     "agents_allowed",
+     "legal_basis"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}$"
+     },
+     "description": {
+      "type": "string"
+     },
+     "paths": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "enum": [
+        "f",
+        "w",
+        "h",
+        "l"
+       ]
+      }
+     },
+     "data_classes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k03-decision.DataClass"
+      }
+     },
+     "agents_allowed": {
+      "type": "boolean"
+     },
+     "legal_basis": {
+      "type": "string"
+     },
+     "retention_days": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "k03-decision.SystemPurpose": {
+    "description": "A purpose of a call that a component makes on its own account; never of a decision",
+    "type": "object",
+    "required": [
+     "id",
+     "description"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^system\\.[a-z][a-z0-9-]{1,62}$"
+     },
+     "description": {
+      "type": "string"
+     }
+    }
+   },
+   "k03-decision.Coverage": {
+    "description": "What a resource must be for a delegation scope to cover it (K03 LLD 3.2)",
+    "type": "object",
+    "required": [
+     "entity"
+    ],
+    "properties": {
+     "entity": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "string"
+      }
+     },
+     "id": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string",
+      "enum": [
+       "self",
+       "team",
+       "requester"
+      ]
+     }
+    }
+   },
    "op.getCatalogues.200": {
-    "type": "object"
+    "$ref": "#/$defs/k03-decision.Catalogues"
+   },
+   "op.getCatalogues.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getCatalogues.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getCatalogues.parameter.If-None-Match": {
+    "type": "string"
    },
    "k03-decision.PolicySet": {
+    "description": "A version of a policy set without its rules",
     "type": "object",
     "required": [
      "set",
      "tier",
      "version",
-     "state"
+     "state",
+     "hash"
     ],
     "properties": {
      "set": {
-      "type": "string"
+      "$ref": "#/$defs/k03-decision.PolicySetId"
      },
      "tier": {
       "type": "string",
@@ -942,7 +1620,12 @@
       "$ref": "#/$defs/common.Area"
      },
      "version": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
+     },
+     "based_on": {
+      "type": "integer",
+      "minimum": 1
      },
      "state": {
       "type": "string",
@@ -956,26 +1639,36 @@
       ]
      },
      "hash": {
+      "description": "SHA-256 over the canonical JSON (RFC 8785) of set, area, policies and disabled_defaults",
       "$ref": "#/$defs/common.Hash"
      },
      "signature": {
+      "description": "Signature of K03 (K18, key k03.policy) over the version; from its activation on. Baseline and default are signed with the product release instead.\n",
       "$ref": "#/$defs/common.SignatureSet"
      },
+     "co_determination": {
+      "type": "boolean"
+     },
      "proposed_by": {
-      "type": "string"
+      "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "approved_by": {
-      "type": "string"
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "changed": {
+      "description": "Time of the last change of state",
+      "$ref": "#/$defs/common.Timestamp"
      },
      "evidence": {
+      "description": "Entry of the last change of state",
       "$ref": "#/$defs/common.EvidenceRef"
      }
     }
    },
-   "common.Area": {
-    "description": "ID of an area within the installation (I-15).",
+   "k03-decision.PolicySetId": {
+    "description": "Name of a policy set, unique in the installation; baseline and default are taken",
     "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
    },
    "common.SignatureSet": {
     "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
@@ -1021,6 +1714,12 @@
      "$ref": "#/$defs/k03-decision.PolicySet"
     }
    },
+   "op.listPolicySets.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listPolicySets.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listPolicySets.parameter.Mycelvion-Purpose": {
     "type": "string"
    },
@@ -1038,66 +1737,143 @@
      "policies",
      "tests"
     ],
+    "additionalProperties": false,
     "properties": {
      "set": {
-      "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+      "$ref": "#/$defs/k03-decision.PolicySetId"
      },
      "area": {
+      "description": "The only area in which the rules of the set apply",
       "$ref": "#/$defs/common.Area"
      },
      "based_on": {
+      "description": "Version this proposal replaces; required as soon as the set has an active one",
       "type": "integer",
-      "description": "Version this proposal replaces"
+      "minimum": 1
      },
      "policies": {
-      "description": "Cedar policy text; every policy needs @id and @reason annotations",
-      "type": "string"
+      "description": "Cedar policy text. Every policy needs @id, beginning with the name of the set and a dot, and @reason; a permit may carry @feature (ADR-0028). Any other annotation is refused. An empty text ends the rules of the set.\n",
+      "type": "string",
+      "maxLength": 262144
+     },
+     "disabled_defaults": {
+      "description": "Rules of the default tier that do not apply in this area while the set is active",
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^default\\.[a-z0-9.-]{1,120}$"
+      }
      },
      "tests": {
       "description": "Test cases (same structure as contracts/k03-policies/tests); all must pass",
       "type": "array",
       "minItems": 1,
+      "maxItems": 1000,
       "items": {
-       "type": "object",
-       "required": [
-        "name",
-        "expected",
-        "principal",
-        "action",
-        "resource",
-        "context"
-       ],
-       "properties": {
-        "name": {
-         "type": "string"
-        },
-        "expected": {
-         "type": "string",
-         "enum": [
-          "allow",
-          "deny"
-         ]
-        },
-        "principal": {
-         "type": "string"
-        },
-        "action": {
-         "type": "string"
-        },
-        "resource": {
-         "type": "string"
-        },
-        "context": {
-         "type": "object"
-        }
-       }
+       "$ref": "#/$defs/k03-decision.PolicyTest"
+      }
+     },
+     "entities": {
+      "description": "Entities the test cases need besides those of contracts/k03-policies/tests/entities.json, in the same format\n",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k03-decision.PolicyTestEntity"
       }
      },
      "co_determination": {
-      "description": "The change concerns monitoring of employees; activation additionally needs the approval role of the employee representation, if configured",
+      "description": "The change concerns monitoring of employees; activation additionally needs the approval role of the employee representation, if configured\n",
       "type": "boolean",
       "default": false
+     }
+    }
+   },
+   "k03-decision.PolicyTest": {
+    "type": "object",
+    "required": [
+     "name",
+     "expected",
+     "principal",
+     "action",
+     "resource",
+     "context"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "expected": {
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny"
+      ]
+     },
+     "principal": {
+      "$ref": "#/$defs/k03-decision.EntityText"
+     },
+     "action": {
+      "$ref": "#/$defs/k03-decision.Action"
+     },
+     "resource": {
+      "$ref": "#/$defs/k03-decision.EntityText"
+     },
+     "context": {
+      "type": "object"
+     }
+    }
+   },
+   "k03-decision.EntityText": {
+    "description": "An entity without the namespace, e.g. Person::\"p-anna\"",
+    "type": "string",
+    "maxLength": 300,
+    "pattern": "^[A-Z][A-Za-z]{1,40}::\"[^\"\\\\]{1,256}\"$"
+   },
+   "k03-decision.PolicyTestEntity": {
+    "type": "object",
+    "required": [
+     "uid",
+     "attrs",
+     "parents"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "uid": {
+      "$ref": "#/$defs/k03-decision.PolicyTestEntityId"
+     },
+     "attrs": {
+      "type": "object"
+     },
+     "parents": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k03-decision.PolicyTestEntityId"
+      }
+     }
+    }
+   },
+   "k03-decision.PolicyTestEntityId": {
+    "type": "object",
+    "required": [
+     "type",
+     "id"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "type": {
+      "type": "string",
+      "pattern": "^Mycelvion::[A-Z][A-Za-z]{1,40}$"
+     },
+     "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
      }
     }
    },
@@ -1113,6 +1889,9 @@
    "op.proposePolicySet.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.proposePolicySet.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.proposePolicySet.503": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -1126,26 +1905,105 @@
     "type": "string",
     "maxLength": 128
    },
-   "op.approvePolicySet.request": {
+   "k03-decision.PolicySetContent": {
+    "description": "A version with everything a second person needs to decide about it",
+    "type": "object",
+    "required": [
+     "set",
+     "policies",
+     "disabled_defaults",
+     "tests",
+     "entities"
+    ],
+    "properties": {
+     "set": {
+      "$ref": "#/$defs/k03-decision.PolicySet"
+     },
+     "policies": {
+      "type": "string"
+     },
+     "disabled_defaults": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k03-decision.RuleId"
+      }
+     },
+     "tests": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k03-decision.PolicyTest"
+      }
+     },
+     "entities": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k03-decision.PolicyTestEntity"
+      }
+     },
+     "justification": {
+      "description": "Why the second person approved or rejected the version",
+      "type": "string"
+     }
+    }
+   },
+   "op.getPolicySet.200": {
+    "$ref": "#/$defs/k03-decision.PolicySetContent"
+   },
+   "op.getPolicySet.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPolicySet.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPolicySet.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPolicySet.parameter.set": {
+    "$ref": "#/$defs/k03-decision.PolicySetId"
+   },
+   "op.getPolicySet.parameter.version": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "op.getPolicySet.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getPolicySet.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k03-decision.PolicySetVerdict": {
+    "description": "What a second person decides about a version, and why",
     "type": "object",
     "required": [
      "version",
      "justification"
     ],
+    "additionalProperties": false,
     "properties": {
      "version": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
      },
      "justification": {
       "type": "string",
+      "minLength": 1,
       "maxLength": 500
      }
     }
    },
+   "op.approvePolicySet.request": {
+    "$ref": "#/$defs/k03-decision.PolicySetVerdict"
+   },
    "op.approvePolicySet.200": {
     "$ref": "#/$defs/k03-decision.PolicySet"
    },
+   "op.approvePolicySet.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.approvePolicySet.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approvePolicySet.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.approvePolicySet.409": {
@@ -1155,8 +2013,7 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.approvePolicySet.parameter.set": {
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+    "$ref": "#/$defs/k03-decision.PolicySetId"
    },
    "op.approvePolicySet.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -1164,15 +2021,47 @@
    "op.approvePolicySet.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "op.activatePolicySet.request": {
+   "op.rejectPolicySet.request": {
+    "$ref": "#/$defs/k03-decision.PolicySetVerdict"
+   },
+   "op.rejectPolicySet.200": {
+    "$ref": "#/$defs/k03-decision.PolicySet"
+   },
+   "op.rejectPolicySet.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.rejectPolicySet.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.rejectPolicySet.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.rejectPolicySet.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.rejectPolicySet.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.rejectPolicySet.parameter.set": {
+    "$ref": "#/$defs/k03-decision.PolicySetId"
+   },
+   "op.rejectPolicySet.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.rejectPolicySet.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k03-decision.PolicySetActivation": {
     "type": "object",
     "required": [
      "version",
      "mode"
     ],
+    "additionalProperties": false,
     "properties": {
      "version": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 1
      },
      "mode": {
       "type": "string",
@@ -1184,10 +2073,19 @@
      }
     }
    },
+   "op.activatePolicySet.request": {
+    "$ref": "#/$defs/k03-decision.PolicySetActivation"
+   },
    "op.activatePolicySet.200": {
     "$ref": "#/$defs/k03-decision.PolicySet"
    },
+   "op.activatePolicySet.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.activatePolicySet.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activatePolicySet.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.activatePolicySet.409": {
@@ -1197,8 +2095,7 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.activatePolicySet.parameter.set": {
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+    "$ref": "#/$defs/k03-decision.PolicySetId"
    },
    "op.activatePolicySet.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -1209,49 +2106,55 @@
    "k03-decision.ShadowReport": {
     "type": "object",
     "required": [
+     "version",
      "since",
-     "compared"
+     "compared",
+     "newly_allowed",
+     "newly_denied"
     ],
     "properties": {
+     "version": {
+      "type": "integer",
+      "minimum": 1
+     },
      "since": {
       "$ref": "#/$defs/common.Timestamp"
      },
      "compared": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 0
      },
      "newly_allowed": {
       "type": "array",
       "items": {
-       "type": "object",
-       "properties": {
-        "action": {
-         "type": "string"
-        },
-        "rule": {
-         "type": "string"
-        },
-        "count": {
-         "type": "integer"
-        }
-       }
+       "$ref": "#/$defs/k03-decision.ShadowDifference"
       }
      },
      "newly_denied": {
       "type": "array",
       "items": {
-       "type": "object",
-       "properties": {
-        "action": {
-         "type": "string"
-        },
-        "rule": {
-         "type": "string"
-        },
-        "count": {
-         "type": "integer"
-        }
-       }
+       "$ref": "#/$defs/k03-decision.ShadowDifference"
       }
+     }
+    }
+   },
+   "k03-decision.ShadowDifference": {
+    "type": "object",
+    "required": [
+     "action",
+     "count"
+    ],
+    "properties": {
+     "action": {
+      "$ref": "#/$defs/k03-decision.Action"
+     },
+     "rule": {
+      "description": "Rule that makes the difference; absent when a permit no longer applies",
+      "$ref": "#/$defs/k03-decision.RuleId"
+     },
+     "count": {
+      "type": "integer",
+      "minimum": 1
      }
     }
    },
@@ -1261,9 +2164,14 @@
    "op.shadowReport.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.shadowReport.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.shadowReport.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.shadowReport.parameter.set": {
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+    "$ref": "#/$defs/k03-decision.PolicySetId"
    },
    "op.shadowReport.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -1287,10 +2195,14 @@
       ]
      },
      "policy_version": {
-      "type": "string"
+      "description": "Hash over the policy versions of all areas; equal on every instance that is up to date",
+      "type": "string",
+      "maxLength": 64
      },
      "facts_age_ms": {
-      "type": "integer"
+      "description": "Age of the oldest fact in use",
+      "type": "integer",
+      "minimum": 0
      }
     }
    },

@@ -1,5 +1,6 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.11.0 (operator feature switches, ADR-0028).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.12.0 (halt orders, reading policy sets,
+// values that not every caller knows are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -95,6 +96,10 @@ namespace Mycelvion {
   entity Secret = {            // credential held by one workload, id "<owner>/<name>" (ADR-0038)
     owner: String,             // workload name of the holder's K22 certificate, e.g. k10, k01-front
   };
+  entity HaltScope = {          // what a halt order covers, id "<scope>" or "<scope>/<target>" (K14 LLD 2)
+    scope: String,             // installation, area, agent, tool, action_type, task, token, key
+    area?: Area,               // area the target belongs to, if K14 knows it
+  };
   entity PolicySet = {
     area: Area,
   };
@@ -112,8 +117,8 @@ namespace Mycelvion {
     area: Area,
     purpose: Purpose,
     path: String,               // f, w, h, l
-    channel: String,            // web, teams, mcp, rest, slack, background
-    data_class: String,         // of the request (for model use: the highest of the input)
+    channel?: String,           // web, teams, mcp, rest, slack, background; only if the caller knows it
+    data_class?: String,        // of the request (for model use: the highest of the input); else of the resource
     autonomy: String,           // effective: min(delegation, ceiling); "person" without agent
     agent?: Agent,
     delegation?: Delegation,
@@ -207,7 +212,7 @@ namespace Mycelvion {
     context: RequestContext,
   };
   // Administration
-  action "policy.manage", "policy.approve" appliesTo {
+  action "policy.read", "policy.manage", "policy.approve" appliesTo {
     principal: [Person],
     resource: [PolicySet],
     context: RequestContext,
@@ -230,6 +235,11 @@ namespace Mycelvion {
   action "audit.read" appliesTo {
     principal: [Person],
     resource: [AuditScope],
+    context: RequestContext,
+  };
+  action "halt.order", "halt.release" appliesTo {   // kill switch (K14 LLD 3.2 to 3.4)
+    principal: [Person],
+    resource: [HaltScope],
     context: RequestContext,
   };
 }
