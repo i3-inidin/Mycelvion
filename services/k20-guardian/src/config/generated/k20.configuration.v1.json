@@ -1,0 +1,265 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k20-configuration.schema.yaml by tools/contracts/generate.py",
+ "contract": "k20.configuration.v1",
+ "version": "",
+ "consumers": [
+  "k20"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k20-configuration.Target": {
+    "type": "object",
+    "required": [
+     "name",
+     "resource"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "$ref": "#/$defs/k20-configuration.TargetName"
+     },
+     "resource": {
+      "description": "What the tool calls the target. In a path it stands percent-encoded, so it has no slash, backslash or control character, and is neither . nor ..\n",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^/\\\\\\x00-\\x1f\\x7f]+$"
+     },
+     "area": {
+      "description": "Area the target belongs to; an action token from another one is blocked. Without it the target is open to every area, which fits only <system>:<resource>/self.\n",
+      "$ref": "#/$defs/common.Area"
+     }
+    }
+   },
+   "k20-configuration.TargetName": {
+    "description": "Target as a task plan and an action token name it, e.g. erp:company-01",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k20-configuration.ActionType": {
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+   },
+   "k20-configuration.PackageType": {
+    "type": "object",
+    "required": [
+     "parameters"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "parameters": {
+      "description": "JSON Schema of the parameters, without references; it sets additionalProperties to false",
+      "type": "object",
+      "required": [
+       "type",
+       "properties",
+       "additionalProperties"
+      ],
+      "properties": {
+       "type": {
+        "const": "object"
+       },
+       "properties": {
+        "type": "object"
+       },
+       "additionalProperties": {
+        "const": false
+       }
+      }
+     },
+     "content": {
+      "description": "Parameters with content, which the detectors read",
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     }
+    }
+   },
+   "k20-configuration.Rest": {
+    "description": "A tool with a REST interface (K20 LLD 2.1)",
+    "type": "object",
+    "required": [
+     "address",
+     "trust_anchor",
+     "routes"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "address": {
+      "description": "Base address of the tool, without a slash at the end",
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?(/[A-Za-z0-9._~-]*[A-Za-z0-9_~-])*$"
+     },
+     "trust_anchor": {
+      "description": "The certificates, in PEM, of the only authorities whose word the guardian takes for the TLS certificate of the tool. One behind another authority is not reached until an administrator has checked it and has changed this text.\n",
+      "type": "string",
+      "pattern": "^-----BEGIN CERTIFICATE-----",
+      "maxLength": 65536
+     },
+     "classical_tls": {
+      "description": "true allows a key exchange without a post-quantum part, for a tool that cannot do better. It is a registered exception (guideline 7.6); without it such a tool is not reached.\n",
+      "type": "boolean",
+      "default": false
+     },
+     "credential_header": {
+      "description": "Header in which the sender puts the credential of the tool; it is forwarded unchanged",
+      "$ref": "#/$defs/k20-configuration.HeaderName",
+      "default": "Authorization"
+     },
+     "idempotency_header": {
+      "description": "Header in which the tool takes an idempotency key (K04 manifest, outcome)",
+      "$ref": "#/$defs/k20-configuration.HeaderName"
+     },
+     "correlation_header": {
+      "description": "Header in which the tool keeps the ID of the action token (K04 manifest, outcome). The guardian forwards it only when it is that ID.\n",
+      "$ref": "#/$defs/k20-configuration.HeaderName"
+     },
+     "answer_seconds": {
+      "description": "How long the guardian waits for the answer of the tool",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120,
+      "default": 30
+     },
+     "routes": {
+      "description": "The only requests that can reach the tool",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k20-configuration.Route"
+      }
+     }
+    }
+   },
+   "k20-configuration.HeaderName": {
+    "type": "string",
+    "maxLength": 64,
+    "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+   },
+   "k20-configuration.Route": {
+    "type": "object",
+    "required": [
+     "action",
+     "method",
+     "path"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "$ref": "#/$defs/k20-configuration.ActionType"
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "POST",
+       "PUT",
+       "PATCH",
+       "DELETE"
+      ]
+     },
+     "path": {
+      "description": "Path below the address of the tool. A segment is fixed text, the parameter {name} of the action type, or {$target}, the resource of a target. Every parameter that the path does not name is a member of the JSON object in the body; DELETE has no body. There is never a query.\n",
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^(/([A-Za-z0-9._~-]*[A-Za-z0-9_~-]|\\{[a-z][a-z0-9_]*\\}|\\{\\$target\\}))+$"
+     },
+     "target": {
+      "description": "The target of this route, needed exactly when its path does not name one",
+      "$ref": "#/$defs/k20-configuration.TargetName"
+     }
+    }
+   },
+   "document": {
+    "title": "K20 configuration of a guardian (contract k20.configuration.v1)",
+    "description": "What the operator decides for one guardian (K20 LLD 5.1): the tool it stands before, who may send to it, the targets the tool has, and the only requests that can reach it. One JSON document per guardian, kept in version control with approvers of its own and read when the unit starts. The guardian does not start with a document that contradicts itself. It never contains a secret: the credential of the tool comes with each request (ADR-0033). Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k20.configuration.v1",
+    "x-mycelvion-consumers": [
+     "k20"
+    ],
+    "type": "object",
+    "required": [
+     "tool",
+     "senders",
+     "rest"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "tool": {
+      "description": "The one tool behind this guardian",
+      "type": "object",
+      "required": [
+       "id",
+       "versions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "description": "ID of the tool, the subject of its admission at K04 without the version",
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+       },
+       "versions": {
+        "description": "The admitted versions this document was checked for. An action token for another one is blocked, so nobody forgets the guardian when a tool gets a new version.\n",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}$"
+        }
+       }
+      }
+     },
+     "senders": {
+      "description": "Units that may send to the guardian, by the name in their certificate, e.g. k11-adapter-rest. The guardian reads nothing from anybody else.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "maxLength": 62,
+       "pattern": "^k11(-[a-z0-9]+)*$"
+      }
+     },
+     "targets": {
+      "description": "What the tool calls its targets, for routes whose path names one ({$target}). A target that is not here cannot be reached over such a route.\n",
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+       "$ref": "#/$defs/k20-configuration.Target"
+      }
+     },
+     "types": {
+      "description": "Action types from the packages of the installation (ADR-0023) that the routes use, with the same content as in the package. The guardian knows the types of the product itself.\n",
+      "type": "object",
+      "maxProperties": 100,
+      "propertyNames": {
+       "$ref": "#/$defs/k20-configuration.ActionType"
+      },
+      "additionalProperties": {
+       "$ref": "#/$defs/k20-configuration.PackageType"
+      }
+     },
+     "rest": {
+      "$ref": "#/$defs/k20-configuration.Rest"
+     }
+    }
+   }
+  }
+ }
+}

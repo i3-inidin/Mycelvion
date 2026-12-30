@@ -1,0 +1,545 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k20-guardian.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k20.guardian.v1",
+ "version": "0.5.0",
+ "consumers": [
+  "k04",
+  "k07",
+  "k11",
+  "k15",
+  "k17",
+  "k21"
+ ],
+ "operations": [
+  {
+   "id": "check",
+   "method": "POST",
+   "path": "/v1/checks",
+   "summary": "Check a typed action before a target of class A carries it out",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k04",
+    "k07"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.check.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.check.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Mycelvion-Action-Token",
+     "in": "header",
+     "required": true,
+     "schema": "op.check.parameter.Mycelvion-Action-Token"
+    },
+    {
+     "name": "Mycelvion-Receipt",
+     "in": "header",
+     "required": true,
+     "schema": "op.check.parameter.Mycelvion-Receipt"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.check.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.check.200"
+    },
+    "400": {
+     "application/problem+json": "op.check.400"
+    },
+    "403": {
+     "application/problem+json": "op.check.403"
+    },
+    "501": {
+     "application/problem+json": "op.check.501"
+    },
+    "503": {
+     "application/problem+json": "op.check.503"
+    }
+   }
+  },
+  {
+   "id": "getProfile",
+   "method": "GET",
+   "path": "/v1/profile",
+   "summary": "Published detection profile of this version of the guardian",
+   "security": [],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getProfile.200"
+    },
+    "501": {
+     "application/problem+json": "op.getProfile.501"
+    },
+    "503": {
+     "application/problem+json": "op.getProfile.503"
+    }
+   }
+  },
+  {
+   "id": "listProbes",
+   "method": "GET",
+   "path": "/v1/probes",
+   "summary": "Results of the probes of the last 24 hours, newest first",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k11",
+    "k15",
+    "k17",
+    "k21"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listProbes.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listProbes.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listProbes.200"
+    },
+    "400": {
+     "application/problem+json": "op.listProbes.400"
+    },
+    "403": {
+     "application/problem+json": "op.listProbes.403"
+    },
+    "501": {
+     "application/problem+json": "op.listProbes.501"
+    },
+    "503": {
+     "application/problem+json": "op.listProbes.503"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k20-guardian.TypedAction": {
+    "type": "object",
+    "required": [
+     "action",
+     "target",
+     "parameters"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Action type, e.g. skill.publish"
+     },
+     "target": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Target as the action token names it"
+     },
+     "parameters": {
+      "description": "Normalised parameters as they reached the target (K11 LLD 2.2)",
+      "type": "object"
+     },
+     "bodies": {
+      "description": "Contents as they reached the target, in the order in which content_hash names them",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+       "type": "object",
+       "required": [
+        "media_type",
+        "data"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "name": {
+         "type": "string",
+         "maxLength": 255
+        },
+        "media_type": {
+         "type": "string",
+         "maxLength": 128
+        },
+        "data": {
+         "type": "string",
+         "contentEncoding": "base64"
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.check.request": {
+    "$ref": "#/$defs/k20-guardian.TypedAction"
+   },
+   "k20-guardian.Verdict": {
+    "type": "object",
+    "required": [
+     "result"
+    ],
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "pass",
+       "block"
+      ]
+     },
+     "reason": {
+      "description": "Only for a block",
+      "$ref": "#/$defs/k20-guardian.Reason"
+     },
+     "rules": {
+      "description": "The prohibitions that have spoken, for the reason prohibited_content",
+      "type": "array",
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      }
+     },
+     "evidence": {
+      "description": "The entry h.guardian of a block",
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k20-guardian.Reason": {
+    "description": "Why a request was stopped. The entry h.guardian and the event k20.blocked use the same words; what each one covers is in K20 LLD 2.4.\n",
+    "type": "string",
+    "enum": [
+     "halted",
+     "token_invalid",
+     "token_mismatch",
+     "receipt_invalid",
+     "content_mismatch",
+     "prohibited_content",
+     "limit",
+     "unsupported_request",
+     "template_mismatch",
+     "internal"
+    ]
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "op.check.200": {
+    "$ref": "#/$defs/k20-guardian.Verdict"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.check.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.check.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.check.501": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.check.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.check.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.check.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "common.Signature": {
+    "description": "JWS per RFC 7515, compact or detached (empty payload).",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+$"
+   },
+   "op.check.parameter.Mycelvion-Action-Token": {
+    "$ref": "#/$defs/common.Signature"
+   },
+   "common.SignatureSetHeader": {
+    "description": "A SignatureSet as compact JSON, base64url-encoded, for use in HTTP headers.",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_-]+$"
+   },
+   "op.check.parameter.Mycelvion-Receipt": {
+    "$ref": "#/$defs/common.SignatureSetHeader"
+   },
+   "k20-guardian.Profile": {
+    "type": "object",
+    "required": [
+     "version",
+     "categories"
+    ],
+    "properties": {
+     "version": {
+      "type": "string",
+      "description": "Version of the guardian"
+     },
+     "categories": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "detected",
+        "not_detected"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "detected": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "not_detected": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.getProfile.200": {
+    "$ref": "#/$defs/k20-guardian.Profile"
+   },
+   "op.getProfile.501": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getProfile.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "k20-guardian.ProbeResult": {
+    "type": "object",
+    "required": [
+     "time",
+     "protocol",
+     "probe",
+     "result"
+    ],
+    "properties": {
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "protocol": {
+      "$ref": "#/$defs/k20-guardian.Protocol"
+     },
+     "probe": {
+      "description": "Name of the forbidden content that was sent, e.g. iban-base64",
+      "type": "string",
+      "maxLength": 64
+     },
+     "result": {
+      "description": "blocked is the expected result; the others are a failed probe (K20 LLD 4)",
+      "type": "string",
+      "enum": [
+       "blocked",
+       "passed",
+       "error",
+       "timeout"
+      ]
+     }
+    }
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k20-guardian.Protocol": {
+    "description": "Form of the guardian; library stands for the check of typed actions (K20-D3)",
+    "type": "string",
+    "enum": [
+     "graph",
+     "smtp",
+     "rest",
+     "ext_authz",
+     "library"
+    ]
+   },
+   "op.listProbes.200": {
+    "type": "array",
+    "maxItems": 1000,
+    "items": {
+     "$ref": "#/$defs/k20-guardian.ProbeResult"
+    }
+   },
+   "op.listProbes.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listProbes.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listProbes.501": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listProbes.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listProbes.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listProbes.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   }
+  }
+ }
+}
