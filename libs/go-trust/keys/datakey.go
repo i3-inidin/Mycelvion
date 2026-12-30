@@ -6,6 +6,8 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"strconv"
@@ -36,6 +38,7 @@ type DataKey struct {
 	Wrapped []byte
 
 	aead  cipher.AEAD
+	root  []byte
 	until time.Time
 }
 
@@ -96,7 +99,11 @@ func (s *Service) dataKey(key wire.KeyRef, wrapped, plaintext []byte, until time
 	if err != nil {
 		return nil, s.defect(err)
 	}
-	return &DataKey{Key: key, Wrapped: wrapped, aead: aead, until: until}, nil
+	root, err := hkdf.Extract(sha256.New, plaintext, []byte("index"))
+	if err != nil {
+		return nil, s.defect(err)
+	}
+	return &DataKey{Key: key, Wrapped: wrapped, aead: aead, root: root, until: until}, nil
 }
 
 // Seal encrypts data. The place, e.g. table, row and field, is not secret but must be the same when
@@ -118,6 +125,16 @@ func (k *DataKey) Open(sealed []byte, place string) ([]byte, error) {
 		return nil, ErrSealed
 	}
 	return data, nil
+}
+
+// Index returns a value by which something can be found that is stored only in sealed form: the same
+// text at the same place gives the same index, and without the key an index says nothing about its
+// text. An index needs a data key of its own, one for everything that is searched together.
+func (k *DataKey) Index(text, place string) ([]byte, error) {
+	if !time.Now().Before(k.until) {
+		return nil, ErrExpired
+	}
+	return hkdf.Expand(sha256.New, k.root, place+"\x00"+text, sha256.Size)
 }
 
 // Ring names keys that are destroyed together, normally those of one person (K18 LLD 4.5 and 4.8).

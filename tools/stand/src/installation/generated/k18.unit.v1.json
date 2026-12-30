@@ -116,6 +116,15 @@
       "type": "string",
       "maxLength": 200
      },
+     "everyone": {
+      "description": "Every unit uses the program, like the collector of K15, and gets its address in the setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS\n",
+      "const": true
+     },
+     "files": {
+      "description": "Directory in which the program finds what lies in the directory files/ beside this description, e.g. its configuration. It cannot change the files. A secret has no place there.\n",
+      "type": "string",
+      "pattern": "^/"
+     },
      "memory": {
       "description": "Megabytes of memory the program needs",
       "type": "integer",
@@ -129,7 +138,7 @@
     "x-mycelvion-consumers": [
      "k18"
     ],
-    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.2.0.\n",
+    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.4.0.\n",
     "type": "object",
     "required": [
      "unit",
@@ -211,7 +220,7 @@
       }
      },
      "configuration": {
-      "description": "Contract of the document in which the installation configures the unit. The setting MYCELVION_<KNN>_CONFIGURATION_FILE names the file.\n",
+      "description": "Contract of the document in which the installation configures the unit. The setting MYCELVION_<KNN>_CONFIGURATION_FILE names the file. The document of the test installation is tests/configuration.json beside this description.\n",
       "$ref": "#/$defs/k18-unit.Contract"
      },
      "instances": {
@@ -226,7 +235,7 @@
       "maxLength": 200
      },
      "programs": {
-      "description": "Programs of the same component that the unit uses, by the names in their certificates. The unit gets the address in the setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS.\n",
+      "description": "Programs of the same component that the unit uses, by the names in their certificates. The unit gets the address in the setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS. A program that every unit uses is not named here.\n",
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,

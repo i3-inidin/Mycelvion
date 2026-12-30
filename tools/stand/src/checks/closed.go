@@ -15,25 +15,34 @@ import (
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
-// kernel names the components of the trust kernel (ADR-0032, stage 0).
-var kernel = []string{"k02", "k03", "k13", "k14", "k18", "k22"}
+// kernel names the units without which nobody can check tokens, decide, write evidence, sign, or say
+// whether there is a halt (ADR-0032, stage 0).
+var kernel = []string{"k02", "k03", "k13", "k14", "k18"}
 
-// Closed checks that no unit does anything while nobody can check tokens, write evidence or say
-// whether there is a halt (I-03): every operation answers every caller with a halt. It neither does
-// what was asked, nor does it refuse for a reason that is missing in the evidence chain.
+// Closed ends the trust kernel for a while and checks that no other unit does anything without it
+// (I-03): every operation answers every caller with a halt. It neither does what was asked, nor does it
+// refuse for a reason that is missing in the evidence chain. Only the telemetry works, so that somebody
+// notices. K22 goes on, because the callers of this check get their certificates from it.
 func Closed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	signer, err := jose.GenerateLocalSigner()
 	if err != nil {
 		return err
 	}
-	var outer []installation.Unit
+	var inner, outer []installation.Unit
 	for _, unit := range units.Units {
-		if !slices.Contains(kernel, unit.Component()) {
+		switch {
+		case slices.Contains(kernel, unit.Workload):
+			inner = append(inner, unit)
+		case unit.Workload != containers.Authority:
 			outer = append(outer, unit)
 		}
 	}
+	if err := stand.Pause(ctx, inner); err != nil {
+		return err
+	}
 	calls := &round{stand: stand, units: units, tokens: unchecked{signer}, judge: halted}
-	return calls.run(ctx, outer)
+	faults := errors.Join(calls.run(ctx, outer), observed(ctx, stand, units))
+	return errors.Join(faults, stand.Resume(ctx, inner))
 }
 
 // halted is the judge of a stand without a trust kernel.

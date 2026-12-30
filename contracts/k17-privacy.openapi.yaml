@@ -120,9 +120,13 @@ paths:
       - Requests
       operationId: confirm
       summary: A holder confirms its part (export or erasure) with evidence
-      description: "A holder confirms its part (export or erasure) with evidence."
+      description: "A holder confirms its part (export or erasure) with evidence. It acts on the event\
+        \ of K17, so nobody is signed in: the certificate names it, the purpose is system.data-requests."
+      security:
+      - mtls: []
       parameters:
       - $ref: "#/components/parameters/Request"
+      - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       requestBody:
         required: true

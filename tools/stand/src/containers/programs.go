@@ -5,6 +5,8 @@ package containers
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -52,9 +54,39 @@ func (s *Stand) program(unit installation.Unit) service {
 		Networks: map[string]attachment{unit.Workload: {}},
 	}
 	if given.Data != "" {
-		described.Volumes = []volume{{Type: "volume", Source: unit.Workload, Target: given.Data}}
+		described.Volumes = append(described.Volumes, volume{
+			Type: "volume", Source: unit.Workload, Target: given.Data,
+		})
+	}
+	if given.Files != "" {
+		described.Volumes = append(described.Volumes, s.input(filesOf(unit), given.Files))
 	}
 	return described
+}
+
+// filesOf returns where the stand keeps the files of a program.
+func filesOf(unit installation.Unit) string {
+	return "files/" + unit.Workload
+}
+
+// writeFiles writes the files of all programs. A program runs as a user of its own, so everyone can
+// read them; they hold no secret.
+func (s *Stand) writeFiles() error {
+	for _, unit := range s.installation.Units {
+		if unit.Program == nil {
+			continue
+		}
+		for name, content := range unit.Program.Content {
+			file := s.path(filesOf(unit), filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil { //nolint:gosec // see above
+				return err
+			}
+			if err := os.WriteFile(file, content, 0o644); err != nil { //nolint:gosec // see above
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // owner returns a container that gives the volume of a program to the user of the program and ends.

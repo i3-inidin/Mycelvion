@@ -1,6 +1,6 @@
 // Package trust connects a unit with the trust kernel: evidence (K13), halts (K14), keys (K18), tokens
-// (K02) and decisions (K03). Every part is connected by its own method, so that the components of the
-// kernel take only what exists before them (I-23).
+// (K02), decisions and catalogues (K03). Every part is connected by its own method, so that the
+// components of the kernel take only what exists before them (I-23).
 package trust
 
 import (
@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
@@ -105,6 +106,21 @@ func (k *Kernel) Verifier() *callctx.Verifier {
 func (k *Kernel) Decisions() *decision.Client {
 	calls := k.Client(decision.Provider(k.base.Settings.Address("K03_ADDRESS")))
 	return decision.NewClient(calls, k.base.Catalogue)
+}
+
+// Catalogues follows the catalogues of K03 as long as the unit runs; without any the unit is not
+// ready.
+func (k *Kernel) Catalogues() *catalogue.Follower {
+	calls := k.plain(decision.Provider(k.base.Settings.Address("K03_ADDRESS")))
+	follower := catalogue.NewFollower(calls, k.base.Catalogue, k.base.Log)
+	k.base.Go("catalogues", follower.Run)
+	k.base.Health.Add("catalogues", follower.Current)
+	return follower
+}
+
+// Written returns the way to the entries that the component has written itself.
+func (k *Kernel) Written() *evidence.Reader {
+	return evidence.NewReader(k.plain(evidence.Provider(k.base.Settings.Address("K13_ADDRESS"))))
 }
 
 // Guarded returns the settings of a server above the trust kernel: K02 vouches for callers, K14

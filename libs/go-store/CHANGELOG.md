@@ -10,4 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Outbox for evidence entries and events that belong to a change.
 - Steps of an outbox for one kind of messages, which write the next message together with the removal of the first.
 - Repeated requests: `once` answers a repeat with the answer of the first request.
+- `Dispensable` for a unit that stays ready while its database does not answer.
+- `Last` for work that is done when a unit ends, before its connections close.
 - PostgreSQL server in a container for tests.
+- Measurements: connections in use and their limit, and the age of the oldest message that waits in an outbox.

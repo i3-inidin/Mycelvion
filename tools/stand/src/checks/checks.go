@@ -97,31 +97,41 @@ func (r *round) unit(ctx context.Context, unit installation.Unit) {
 				continue
 			}
 			for _, caller := range r.callers(unit, operation) {
-				var err error
-				if peers[caller] == nil {
-					peers[caller], err = r.peer(ctx, unit, caller)
-				}
-				if err == nil {
-					err = r.call(ctx, unit, operation, caller, peers[caller])
-				}
-				r.done(unit, operation.ID+" as "+caller, err)
+				r.done(unit, operation.ID+" as "+caller, r.as(ctx, peers, unit, operation, caller))
 			}
 		}
 	}
 }
 
+// as calls one operation as one caller, over the connections the caller already has, if there are any.
+func (r *round) as(
+	ctx context.Context, peers map[string]*peer, unit installation.Unit, operation *contract.Operation,
+	caller string,
+) error {
+	if peers[caller] == nil {
+		made, err := r.peer(ctx, unit, caller)
+		if err != nil {
+			return err
+		}
+		peers[caller] = made
+	}
+	return r.call(ctx, unit, operation, caller, peers[caller])
+}
+
 // program sends a request to a program that is not ours, as a component that does not use it. What
 // the program answers its users is no contract of ours.
 func (r *round) program(ctx context.Context, unit installation.Unit) {
-	stranger := "k01"
-	if unit.Component() == stranger {
-		stranger = "k02"
+	users := r.units.Users(unit.Workload)
+	names := slices.DeleteFunc(Names(), func(name string) bool { return slices.Contains(users, name) })
+	if len(names) == 0 {
+		r.done(unit, "a request of a stranger", errors.New("every component uses the program"))
+		return
 	}
-	refusal, err := r.request(ctx, unit, stranger)
+	refusal, err := r.request(ctx, unit, names[0])
 	if err == nil {
 		err = r.judge(false, refusal)
 	}
-	r.done(unit, "a request as "+stranger, err)
+	r.done(unit, "a request as "+names[0], err)
 }
 
 // request sends a plain request and returns the problem in its answer. Any other answer is an error.

@@ -45,6 +45,6 @@ Health as in every unit; the unit is ready while its program answers. A request 
 
 ## Security notes
 
-- The program itself knows nothing about its callers. Whoever runs it makes sure that only the companion reaches it.
+- The program learns who calls from the header `Mycelvion-Caller`, which the companion fills from the certificate of the caller. Whoever runs the program makes sure that only the companion reaches it.
 - Everyone who is not a user is refused, and the refusal is in the evidence chain. If it cannot be recorded, the answer is a halt.
-- The companion reads no content and changes none; it removes only the headers that belong to one connection.
+- The companion reads no content and changes none; apart from `Mycelvion-Caller` it only removes the headers that belong to one connection.

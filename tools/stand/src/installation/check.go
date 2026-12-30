@@ -36,6 +36,7 @@ func (i *Installation) check() error {
 			faults.add("%s has the workload of another component", unit.Name)
 		}
 		faults.contracts(unit)
+		faults.configuration(unit)
 		faults.programs(unit)
 	}
 	return errors.Join(faults.found...)
@@ -65,13 +66,28 @@ func (f *faults) contracts(unit Unit) {
 	}
 }
 
+// configuration checks the document that configures a unit here against the contract of the unit.
+func (f *faults) configuration(unit Unit) {
+	if unit.Configuration == "" {
+		return
+	}
+	if componentOf(unit.Configuration) != unit.Component() {
+		f.add("%s has the configuration of another component", unit.Name)
+	}
+	if err := f.units.contracts[unit.Configuration].CheckDocument(unit.Document); err != nil {
+		f.add("tests/configuration.json of %s: %w", unit.Name, err)
+	}
+}
+
 // programs checks that a unit uses only programs of its component, and that a program has users, a
 // companion, and no connections of its own.
 func (f *faults) programs(unit Unit) {
 	for _, name := range unit.Programs {
-		isIt := func(each Unit) bool { return each.Workload == name && each.Program != nil }
+		isIt := func(each Unit) bool {
+			return each.Workload == name && each.Program != nil && !each.Program.Everyone
+		}
 		if componentOf(name) != unit.Component() || !slices.ContainsFunc(f.units.Units, isIt) {
-			f.add("%s uses %s, which is no program of its component", unit.Name, name)
+			f.add("%s uses %s, which is no program of its component for certain units", unit.Name, name)
 		}
 	}
 	if unit.Program == nil {

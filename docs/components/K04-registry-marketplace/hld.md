@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 30 Dec 2026, draft 0.2 (four eyes for authors and requesters, D4) |
 | **Build stage** | 1 (minimal: agents and models), 2 (tools, skills, knowledge spaces, apps), 3 (internal catalogue), 4 (marketplace across customers) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K04, I-15, I-16, data model "Registry entry"; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0007](../../decisions/ADR-0007.md), [ADR-0014](../../decisions/ADR-0014.md); [K02 LLD](../K02-identity/lld.md), [K03 LLD](../K03-access-decision/lld.md), [K12 LLD](../K12-learning-loop/lld.md), [K21 LLD](../K21-reporting-system/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -35,7 +35,7 @@ K04 is the one catalogue of everything that may run: agents, tools, skills, know
 | Consumed | Revalidation requests, results | `k21.report.v1`, `k08.builder.v1` |
 | Consumed | Entry withdrawn | `k12.events.v1` |
 | Used | Owners, agent definitions | `k02.identity.v1` |
-| Used | Who may manage and admit | `k03.decision.v1` (`registry.manage`, `registry.admit`) |
+| Used | Who may manage and admit | `k03.decision.v1` (`registry.read`, `registry.manage`, `registry.admit`) |
 | Used | Evidence | `k13.evidence.v1` |
 | Used | Signing of marketplace packages (stage 4) | `k18.key-service.v1` |
 
@@ -46,7 +46,7 @@ K04 is the one catalogue of everything that may run: agents, tools, skills, know
 | K04-D1 | **Own Go service**, PostgreSQL, in the core package from stage 1 | Every crossing depends on the admission check |
 | K04-D2 | **Admission per version and area**, never per entry: a new version needs a new admission (minor changes may inherit, see LLD) | Changes to an agent or tool change its risk |
 | K04-D3 | **Admission only restricts** (I-16): its limits are intersected with the user's rights and the delegation in K03 | ADR-0004 |
-| K04-D4 | **Four-eyes** in K03 baseline: the owner never admits their own entry; risk class `high` needs an explicit area rule (e.g. data protection officer) | ADR-0014 |
+| K04-D4 | **Four-eyes** in K03 baseline: the owner never admits their own entry; K04 also refuses the author of the version and whoever asked for the admission; risk class `high` needs an explicit area rule (e.g. data protection officer) | ADR-0014 |
 | K04-D5 | **Skills in the open Agent Skills format** (`SKILL.md` with front matter), stored as text with hash, never as executable code | Portable, readable, reviewable |
 | K04-D6 | **Revalidation is a state**, not a flag: no new runtimes, running sessions end at the next step | HLD K21 |
 | K04-D7 | Marketplace (stage 4) exchanges **signed packages** of templates and skills only; never data, never admissions | I-15; each customer admits on their own |

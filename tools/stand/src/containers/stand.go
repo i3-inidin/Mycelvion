@@ -141,8 +141,8 @@ func (s *Stand) enrol(ctx context.Context, workload, state string) (*identity.Id
 	if err != nil {
 		return nil, err
 	}
-	credential, credentialErr := os.ReadFile(s.path("enrolment", workload, "credential"))
-	text, keyErr := os.ReadFile(s.path("enrolment", workload, "bundle-key.pem"))
+	credential, credentialErr := os.ReadFile(s.path("enrolment", s.place(workload), "credential"))
+	text, keyErr := os.ReadFile(s.path("enrolment", s.place(workload), "bundle-key.pem"))
 	if err := errors.Join(credentialErr, keyErr); err != nil {
 		return nil, fmt.Errorf("K22 gave nothing to %s: %w", workload, err)
 	}
@@ -169,6 +169,17 @@ func (s *Stand) compose(ctx context.Context, arguments ...string) error {
 		return fmt.Errorf("docker %s: %w", strings.Join(arguments[:2], " "), err)
 	}
 	return nil
+}
+
+// Said returns everything a program has written into its log.
+func (s *Stand) Said(ctx context.Context, program string) (string, error) {
+	command := exec.CommandContext(ctx, "docker", "compose", "--file", s.path("compose.json"), //nolint:gosec // ours
+		"logs", "--no-color", "--no-log-prefix", program+"-program")
+	text, err := command.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("read the log of %s: %w: %s", program, err, text)
+	}
+	return string(text), nil
 }
 
 // Report prints the state of all containers, and why a unit is not ready.

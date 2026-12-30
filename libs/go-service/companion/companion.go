@@ -20,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 )
 
 // The standard limits of a program.
@@ -34,6 +35,10 @@ const (
 	// are no contract of ours.
 	operation = "companion"
 )
+
+// CallerHeader tells the program which workload sends a request. The companion takes the name from the
+// certificate of the caller and replaces whatever the caller has written there.
+const CallerHeader = "Mycelvion-Caller"
 
 // Settings describe one program and who may use it.
 type Settings struct {
@@ -85,11 +90,13 @@ func New(settings Settings) (*Companion, error) {
 	}
 	made.proxy = &httputil.ReverseProxy{
 		Transport: made.transport, ErrorHandler: made.failed,
-		ErrorLog: slog.NewLogLogger(settings.Log.Handler(), slog.LevelWarn),
+		ErrorLog: server.ConnectionLog(settings.Log),
 		Rewrite: func(request *httputil.ProxyRequest) {
 			request.SetURL(target)
 			// The signature of a request to an S3 store covers the name that the caller has used.
 			request.Out.Host = request.In.Host
+			peer, _ := identity.Peer(request.In.TLS)
+			request.Out.Header.Set(CallerHeader, peer.Component)
 		},
 	}
 	return made, nil
@@ -126,8 +133,27 @@ func (c *Companion) Probe(path string) func() error {
 	}
 }
 
+// outcomeKey is the key under which a request carries the code of its refusal.
+type outcomeKey struct{}
+
 // ServeHTTP implements http.Handler.
 func (c *Companion) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	peer, _ := identity.Peer(r.TLS)
+	step := telemetry.Step{Operation: operation, Peer: peer.Component, Started: time.Now()}
+	// A request counts as failed until it is through: when the program breaks its answer off, the
+	// proxy ends this function without a return.
+	code := c.settings.Catalogue.New("unavailable.provider").Code
+	defer func() {
+		step.Code, step.Duration = code, time.Since(step.Started)
+		telemetry.From(r.Context()).Served(step)
+	}()
+	refused := ""
+	c.serve(w, r.WithContext(context.WithValue(r.Context(), outcomeKey{}, &refused)))
+	code = refused
+}
+
+// serve lets a request through to the program or refuses it.
+func (c *Companion) serve(w http.ResponseWriter, r *http.Request) {
 	if peer, known := identity.Peer(r.TLS); !known || !slices.Contains(c.settings.Callers, peer.Component) {
 		c.answer(w, r, c.refuse(r, peer.Component))
 		return
@@ -190,6 +216,9 @@ func (c *Companion) failed(w http.ResponseWriter, r *http.Request, err error) {
 // answer sends a problem of the companion itself and leaves its exact reason in the log.
 func (c *Companion) answer(w http.ResponseWriter, r *http.Request, failure *problem.Problem) {
 	peer, _ := identity.Peer(r.TLS)
+	if refused, inside := r.Context().Value(outcomeKey{}).(*string); inside {
+		*refused = failure.Code
+	}
 	c.settings.Log.Warn("request not passed on", "caller", peer.Component, "code", failure.Code,
 		"error", failure.Error())
 	if err := problem.Write(w, failure); err != nil {

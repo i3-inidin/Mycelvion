@@ -26,6 +26,9 @@ const (
 	firstHost = 10
 	// port is where every unit of ours answers.
 	port = "8443"
+	// identityContract is the contract of whoever issues the tokens. K02 and everybody who checks its
+	// tokens know the issuer by the same address.
+	identityContract = "k02.identity.v1"
 )
 
 // file is the part of the Compose format the stand uses.
@@ -134,6 +137,9 @@ func (s *Stand) unit(unit installation.Unit, index int) service {
 	if unit.Database {
 		described.Volumes = append(described.Volumes, s.input("database/"+unit.Workload, "/run/database"))
 	}
+	if unit.Configuration != "" {
+		described.Volumes = append(described.Volumes, s.input("configuration/"+unit.Workload, "/run/configuration"))
+	}
 	for _, each := range unit.Volumes {
 		described.Volumes = append(described.Volumes, s.mount(kept(place, each), inside(each)))
 	}
@@ -159,6 +165,9 @@ func inside(volume installation.Volume) string {
 // them follow from its description.
 func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings := map[string]string{"INSTALLATION": Name, "PROFILE": "development"}
+	for _, program := range s.installation.Programs(unit) {
+		settings[addressSetting(program)] = addressOf(program)
+	}
 	if unit.Workload == Authority {
 		settings["AUTHORITY_DIR"], settings["CREDENTIAL_DIR"] = "/data/authority", "/data/enrolment"
 		settings["COMPONENTS"] = s.components()
@@ -171,12 +180,12 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	for _, name := range unit.Calls {
 		provider := s.installation.Provider(name)
 		settings[addressSetting(provider)] = addressOf(provider)
-		if name == "k02.identity.v1" {
-			settings["ISSUER"] = addressOf(provider)
-		}
 	}
-	for _, program := range unit.Programs {
-		settings[addressSetting(program)] = addressOf(program)
+	if slices.Contains(slices.Concat(unit.Calls, unit.Provides), identityContract) {
+		settings["ISSUER"] = addressOf(s.installation.Provider(identityContract))
+	}
+	if unit.Configuration != "" {
+		settings["CONFIGURATION_FILE"] = "/run/configuration/configuration.json"
 	}
 	for _, each := range unit.Volumes {
 		settings[each.Setting] = inside(each)

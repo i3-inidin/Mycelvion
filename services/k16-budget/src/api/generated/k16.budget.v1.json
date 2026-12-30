@@ -1,13 +1,14 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k16-budget.openapi.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k16-budget.administration.yaml contracts/k16-budget.openapi.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
  "contract": "k16.budget.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k01",
   "k06",
   "k10",
   "k11",
   "k15",
+  "k17",
   "k19"
  ],
  "operations": [
@@ -21,6 +22,10 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k06",
+    "k10"
    ],
    "parameters": [
     {
@@ -52,8 +57,14 @@
     "201": {
      "application/json": "op.reserve.201"
     },
+    "400": {
+     "application/problem+json": "op.reserve.400"
+    },
     "403": {
      "application/problem+json": "op.reserve.403"
+    },
+    "409": {
+     "application/problem+json": "op.reserve.409"
     },
     "503": {
      "application/problem+json": "op.reserve.503"
@@ -61,15 +72,70 @@
    }
   },
   {
-   "id": "commit",
-   "method": "POST",
-   "path": "/v1/reservations/{reservation}/commit",
-   "summary": "",
+   "id": "getReservation",
+   "method": "GET",
+   "path": "/v1/reservations/{reservation}",
+   "summary": "State of a reservation, e.g. for K19 before it issues an action token",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k11",
+    "k19"
+   ],
+   "parameters": [
+    {
+     "name": "reservation",
+     "in": "path",
+     "required": true,
+     "schema": "op.getReservation.parameter.reservation"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getReservation.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getReservation.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getReservation.200"
+    },
+    "400": {
+     "application/problem+json": "op.getReservation.400"
+    },
+    "403": {
+     "application/problem+json": "op.getReservation.403"
+    },
+    "503": {
+     "application/problem+json": "op.getReservation.503"
+    }
+   }
+  },
+  {
+   "id": "commit",
+   "method": "POST",
+   "path": "/v1/reservations/{reservation}/commit",
+   "summary": "Say what a reserved call or action really used; the rest is released",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k06",
+    "k10",
+    "k11"
    ],
    "parameters": [
     {
@@ -77,6 +143,12 @@
      "in": "path",
      "required": true,
      "schema": "op.commit.parameter.reservation"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.commit.parameter.Mycelvion-Purpose"
     },
     {
      "name": "Mycelvion-Run",
@@ -95,8 +167,17 @@
     "200": {
      "application/json": "op.commit.200"
     },
+    "400": {
+     "application/problem+json": "op.commit.400"
+    },
+    "403": {
+     "application/problem+json": "op.commit.403"
+    },
     "409": {
      "application/problem+json": "op.commit.409"
+    },
+    "503": {
+     "application/problem+json": "op.commit.503"
     }
    }
   },
@@ -104,12 +185,16 @@
    "id": "release",
    "method": "POST",
    "path": "/v1/reservations/{reservation}/release",
-   "summary": "",
+   "summary": "Give back what was reserved for a call or action that did not take place",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k06",
+    "k10",
+    "k11"
    ],
    "parameters": [
     {
@@ -117,6 +202,12 @@
      "in": "path",
      "required": true,
      "schema": "op.release.parameter.reservation"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.release.parameter.Mycelvion-Purpose"
     },
     {
      "name": "Mycelvion-Run",
@@ -130,8 +221,17 @@
     "200": {
      "application/json": "op.release.200"
     },
+    "400": {
+     "application/problem+json": "op.release.400"
+    },
+    "403": {
+     "application/problem+json": "op.release.403"
+    },
     "409": {
      "application/problem+json": "op.release.409"
+    },
+    "503": {
+     "application/problem+json": "op.release.503"
     }
    }
   },
@@ -145,6 +245,9 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k11"
    ],
    "parameters": [
     {
@@ -176,6 +279,15 @@
     "200": {
      "application/json": "op.checkLimits.200"
     },
+    "400": {
+     "application/problem+json": "op.checkLimits.400"
+    },
+    "403": {
+     "application/problem+json": "op.checkLimits.403"
+    },
+    "409": {
+     "application/problem+json": "op.checkLimits.409"
+    },
     "503": {
      "application/problem+json": "op.checkLimits.503"
     }
@@ -185,12 +297,15 @@
    "id": "listBudgets",
    "method": "GET",
    "path": "/v1/budgets",
-   "summary": "",
+   "summary": "Budgets of the area with their state, or those that apply to the caller",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -216,6 +331,15 @@
    "responses": {
     "200": {
      "application/json": "op.listBudgets.200"
+    },
+    "400": {
+     "application/problem+json": "op.listBudgets.400"
+    },
+    "403": {
+     "application/problem+json": "op.listBudgets.403"
+    },
+    "503": {
+     "application/problem+json": "op.listBudgets.503"
     }
    }
   },
@@ -223,12 +347,15 @@
    "id": "createBudget",
    "method": "POST",
    "path": "/v1/budgets",
-   "summary": "",
+   "summary": "Set a budget in an area (cost.manage)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -257,12 +384,138 @@
     }
    },
    "responses": {
-    "201": {},
+    "201": {
+     "application/json": "op.createBudget.201"
+    },
     "400": {
      "application/problem+json": "op.createBudget.400"
     },
     "403": {
      "application/problem+json": "op.createBudget.403"
+    },
+    "409": {
+     "application/problem+json": "op.createBudget.409"
+    },
+    "503": {
+     "application/problem+json": "op.createBudget.503"
+    }
+   }
+  },
+  {
+   "id": "deleteBudget",
+   "method": "DELETE",
+   "path": "/v1/budgets/{budget}",
+   "summary": "Delete a budget; it no longer restricts anything (cost.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "budget",
+     "in": "path",
+     "required": true,
+     "schema": "op.deleteBudget.parameter.budget"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteBudget.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteBudget.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {},
+    "400": {
+     "application/problem+json": "op.deleteBudget.400"
+    },
+    "403": {
+     "application/problem+json": "op.deleteBudget.403"
+    },
+    "404": {
+     "application/problem+json": "op.deleteBudget.404"
+    },
+    "503": {
+     "application/problem+json": "op.deleteBudget.503"
+    }
+   }
+  },
+  {
+   "id": "changeBudget",
+   "method": "PATCH",
+   "path": "/v1/budgets/{budget}",
+   "summary": "Change amount, kind or thresholds of a budget (cost.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "budget",
+     "in": "path",
+     "required": true,
+     "schema": "op.changeBudget.parameter.budget"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeBudget.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeBudget.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeBudget.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.changeBudget.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.changeBudget.200"
+    },
+    "400": {
+     "application/problem+json": "op.changeBudget.400"
+    },
+    "403": {
+     "application/problem+json": "op.changeBudget.403"
+    },
+    "404": {
+     "application/problem+json": "op.changeBudget.404"
+    },
+    "409": {
+     "application/problem+json": "op.changeBudget.409"
+    },
+    "503": {
+     "application/problem+json": "op.changeBudget.503"
     }
    }
   },
@@ -270,12 +523,15 @@
    "id": "listLimits",
    "method": "GET",
    "path": "/v1/limits",
-   "summary": "",
+   "summary": "Limits of the area (cost.read)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -295,6 +551,15 @@
    "responses": {
     "200": {
      "application/json": "op.listLimits.200"
+    },
+    "400": {
+     "application/problem+json": "op.listLimits.400"
+    },
+    "403": {
+     "application/problem+json": "op.listLimits.403"
+    },
+    "503": {
+     "application/problem+json": "op.listLimits.503"
     }
    }
   },
@@ -302,12 +567,15 @@
    "id": "createLimit",
    "method": "POST",
    "path": "/v1/limits",
-   "summary": "",
+   "summary": "Define a limit of an area (cost.manage)",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -336,12 +604,138 @@
     }
    },
    "responses": {
-    "201": {},
+    "201": {
+     "application/json": "op.createLimit.201"
+    },
     "400": {
      "application/problem+json": "op.createLimit.400"
     },
     "403": {
      "application/problem+json": "op.createLimit.403"
+    },
+    "409": {
+     "application/problem+json": "op.createLimit.409"
+    },
+    "503": {
+     "application/problem+json": "op.createLimit.503"
+    }
+   }
+  },
+  {
+   "id": "deleteLimit",
+   "method": "DELETE",
+   "path": "/v1/limits/{limit}",
+   "summary": "Delete a limit; actions that need it are denied from then on (cost.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "limit",
+     "in": "path",
+     "required": true,
+     "schema": "op.deleteLimit.parameter.limit"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteLimit.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteLimit.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {},
+    "400": {
+     "application/problem+json": "op.deleteLimit.400"
+    },
+    "403": {
+     "application/problem+json": "op.deleteLimit.403"
+    },
+    "404": {
+     "application/problem+json": "op.deleteLimit.404"
+    },
+    "503": {
+     "application/problem+json": "op.deleteLimit.503"
+    }
+   }
+  },
+  {
+   "id": "changeLimit",
+   "method": "PATCH",
+   "path": "/v1/limits/{limit}",
+   "summary": "Change the maximum of a limit (cost.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "limit",
+     "in": "path",
+     "required": true,
+     "schema": "op.changeLimit.parameter.limit"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeLimit.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeLimit.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.changeLimit.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.changeLimit.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.changeLimit.200"
+    },
+    "400": {
+     "application/problem+json": "op.changeLimit.400"
+    },
+    "403": {
+     "application/problem+json": "op.changeLimit.403"
+    },
+    "404": {
+     "application/problem+json": "op.changeLimit.404"
+    },
+    "409": {
+     "application/problem+json": "op.changeLimit.409"
+    },
+    "503": {
+     "application/problem+json": "op.changeLimit.503"
     }
    }
   },
@@ -355,6 +749,10 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k15"
    ],
    "parameters": [
     {
@@ -384,7 +782,7 @@
     {
      "name": "by",
      "in": "query",
-     "required": true,
+     "required": false,
      "schema": "op.usageReport.parameter.by"
     },
     {
@@ -400,8 +798,69 @@
      "application/json": "op.usageReport.200",
      "text/csv": "op.usageReport.200.2"
     },
+    "400": {
+     "application/problem+json": "op.usageReport.400"
+    },
     "403": {
      "application/problem+json": "op.usageReport.403"
+    },
+    "503": {
+     "application/problem+json": "op.usageReport.503"
+    }
+   }
+  },
+  {
+   "id": "exportUsage",
+   "method": "GET",
+   "path": "/v1/data-requests/{request}/usage",
+   "summary": "Usage records of the person of an access request, only for K17",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k17"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.exportUsage.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportUsage.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportUsage.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.exportUsage.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.exportUsage.200"
+    },
+    "400": {
+     "application/problem+json": "op.exportUsage.400"
+    },
+    "403": {
+     "application/problem+json": "op.exportUsage.403"
+    },
+    "503": {
+     "application/problem+json": "op.exportUsage.503"
     }
    }
   }
@@ -409,6 +868,22 @@
  "schemas": {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+   "k16-budget.Cents": {
+    "description": "Costs in cents of the installation's currency, EUR, with fractions, because a model call often costs less than a cent. K16 counts in steps of 0.0001 cent and rounds up.\n",
+    "type": "number",
+    "minimum": 0,
+    "maximum": 100000000000
+   },
+   "k16-budget.Task": {
+    "description": "Task type, e.g. one of k10.model.v1; usage is reported by it, never by person (ADR-0009)",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"
+   },
+   "k16-budget.Model": {
+    "description": "Name of the model in the registry, with its version if there is one",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,199}$"
+   },
    "op.reserve.request": {
     "type": "object",
     "required": [
@@ -417,14 +892,13 @@
     ],
     "properties": {
      "amount_cents": {
-      "type": "integer",
-      "minimum": 0
+      "$ref": "#/$defs/k16-budget.Cents"
      },
      "task": {
-      "type": "string"
+      "$ref": "#/$defs/k16-budget.Task"
      },
      "model": {
-      "type": "string"
+      "$ref": "#/$defs/k16-budget.Model"
      },
      "lease_seconds": {
       "type": "integer",
@@ -455,7 +929,12 @@
       ]
      },
      "amount_cents": {
-      "type": "integer"
+      "description": "Reserved amount, once committed the actual one; missing for limits",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k16-budget.Cents"
+       }
+      ]
      },
      "expires": {
       "$ref": "#/$defs/common.Timestamp"
@@ -600,7 +1079,13 @@
      }
     }
    },
+   "op.reserve.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.reserve.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reserve.409": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.reserve.503": {
@@ -616,31 +1101,67 @@
     "type": "string",
     "maxLength": 128
    },
+   "op.getReservation.200": {
+    "$ref": "#/$defs/k16-budget.Reservation"
+   },
+   "op.getReservation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getReservation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getReservation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getReservation.parameter.reservation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getReservation.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getReservation.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k16-budget.Quantity": {
+    "description": "A number of things, or an amount in whole cents, as the unit of a limit says",
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 1000000000000
+   },
    "op.commit.request": {
     "type": "object",
-    "required": [
-     "amount_cents"
-    ],
     "properties": {
      "amount_cents": {
-      "type": "integer",
-      "minimum": 0
+      "description": "What the call cost; required for a reservation of an amount",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k16-budget.Cents"
+       }
+      ]
+     },
+     "model": {
+      "description": "The model that answered, if it is not the one of the reservation",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k16-budget.Model"
+       }
+      ]
      },
      "quantities": {
-      "description": "For limits, the actual quantities per limit name",
+      "description": "For limits, the actual quantities per limit name; a name that is missing counts as reserved",
       "type": "object",
       "additionalProperties": {
-       "type": "integer"
+       "$ref": "#/$defs/k16-budget.Quantity"
       }
      },
      "usage": {
       "type": "object",
       "properties": {
        "input_tokens": {
-        "type": "integer"
+        "$ref": "#/$defs/k16-budget.Quantity"
        },
        "output_tokens": {
-        "type": "integer"
+        "$ref": "#/$defs/k16-budget.Quantity"
        }
       }
      }
@@ -649,11 +1170,23 @@
    "op.commit.200": {
     "$ref": "#/$defs/k16-budget.Reservation"
    },
+   "op.commit.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.commit.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.commit.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.commit.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.commit.parameter.reservation": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.commit.parameter.Mycelvion-Purpose": {
+    "type": "string"
    },
    "op.commit.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
@@ -661,14 +1194,52 @@
    "op.release.200": {
     "$ref": "#/$defs/k16-budget.Reservation"
    },
+   "op.release.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.release.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.release.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.release.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.release.parameter.reservation": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.release.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
    "op.release.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
+   },
+   "k16-budget.LimitName": {
+    "description": "Name by which K11 refers to a limit, e.g. payments.daily-amount",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+   },
+   "k16-budget.KeyValues": {
+    "description": "One value of a limit key or several; K16 keeps only hashes of them",
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 320
+     },
+     {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 320
+      }
+     }
+    ]
    },
    "op.checkLimits.request": {
     "type": "object",
@@ -679,16 +1250,31 @@
      "quantities": {
       "description": "Limit name to quantity, e.g. payments.daily-amount → 1200000",
       "type": "object",
+      "minProperties": 1,
+      "maxProperties": 50,
+      "propertyNames": {
+       "$ref": "#/$defs/k16-budget.LimitName"
+      },
       "additionalProperties": {
-       "type": "integer",
-       "minimum": 0
+       "$ref": "#/$defs/k16-budget.Quantity"
       }
      },
      "keys": {
-      "description": "Values for limit keys, e.g. recipient domain",
+      "description": "Values of the limit keys that the token does not carry. Of several values, e.g. the recipients of a mail, each is counted with the quantity. A key that a limit needs must be there.",
       "type": "object",
-      "additionalProperties": {
-       "type": "string"
+      "properties": {
+       "recipient": {
+        "$ref": "#/$defs/k16-budget.KeyValues"
+       },
+       "recipient_domain": {
+        "$ref": "#/$defs/k16-budget.KeyValues"
+       },
+       "target": {
+        "$ref": "#/$defs/k16-budget.KeyValues"
+       },
+       "tool": {
+        "$ref": "#/$defs/k16-budget.KeyValues"
+       }
       }
      }
     }
@@ -717,10 +1303,26 @@
        "type": "string"
       }
      },
+     "undefined": {
+      "description": "Those of them that the area has not defined",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
      }
     }
+   },
+   "op.checkLimits.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkLimits.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkLimits.409": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.checkLimits.503": {
     "$ref": "#/$defs/common.Problem"
@@ -746,7 +1348,21 @@
     ],
     "properties": {
      "id": {
-      "$ref": "#/$defs/common.Id"
+      "description": "Given by K16",
+      "readOnly": true,
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     },
+     "area": {
+      "description": "Area in which the budget applies; without it the area of the caller's token",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Area"
+       }
+      ]
      },
      "scope": {
       "type": "string",
@@ -759,14 +1375,18 @@
      },
      "subject": {
       "type": "string",
+      "pattern": "^[^\\x00-\\x1f\\x7f]{1,200}$",
       "description": "Area id, group id, pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>"
      },
      "amount_cents": {
-      "type": "integer",
-      "minimum": 0
+      "$ref": "#/$defs/k16-budget.Quantity"
      },
      "currency": {
+      "description": "The one currency of the installation; whoever has prices in another converts them (K10)",
       "type": "string",
+      "enum": [
+       "EUR"
+      ],
       "default": "EUR"
      },
      "period": {
@@ -778,6 +1398,7 @@
       ]
      },
      "kind": {
+      "description": "A hard budget refuses what does not fit; a soft one only reports its thresholds",
       "type": "string",
       "enum": [
        "hard",
@@ -785,28 +1406,64 @@
       ]
      },
      "thresholds": {
+      "description": "Percentages of the amount at which k16.budget.threshold is published, once per period",
       "type": "array",
+      "maxItems": 10,
+      "uniqueItems": true,
       "items": {
        "type": "integer",
        "minimum": 1,
        "maximum": 100
-      }
+      },
+      "default": [
+       80,
+       100
+      ]
      },
      "used_cents": {
-      "type": "integer",
-      "readOnly": true
+      "description": "Used in the running period; with mine by the caller alone. Missing where it would show single people",
+      "readOnly": true,
+      "allOf": [
+       {
+        "$ref": "#/$defs/k16-budget.Cents"
+       }
+      ]
      },
      "reserved_cents": {
-      "type": "integer",
+      "description": "Reserved by calls that are still running, shown as used_cents is",
+      "readOnly": true,
+      "allOf": [
+       {
+        "$ref": "#/$defs/k16-budget.Cents"
+       }
+      ]
+     },
+     "exhausted": {
+      "description": "A hard budget has refused a call or is used up in the running period; for budgets of people only with mine",
+      "type": "boolean",
       "readOnly": true
      }
     }
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
    },
    "op.listBudgets.200": {
     "type": "array",
     "items": {
      "$ref": "#/$defs/k16-budget.Budget"
     }
+   },
+   "op.listBudgets.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listBudgets.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listBudgets.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.listBudgets.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -820,10 +1477,19 @@
    "op.createBudget.request": {
     "$ref": "#/$defs/k16-budget.Budget"
    },
+   "op.createBudget.201": {
+    "$ref": "#/$defs/k16-budget.Budget"
+   },
    "op.createBudget.400": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createBudget.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createBudget.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createBudget.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createBudget.parameter.Mycelvion-Purpose": {
@@ -833,6 +1499,104 @@
     "$ref": "#/$defs/common.Id"
    },
    "op.createBudget.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.deleteBudget.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteBudget.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteBudget.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteBudget.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteBudget.parameter.budget": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.deleteBudget.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.deleteBudget.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k16-budget.BudgetChange": {
+    "description": "What of a budget can change; a member that is missing stays as it is",
+    "type": "object",
+    "minProperties": 1,
+    "additionalProperties": false,
+    "properties": {
+     "amount_cents": {
+      "$ref": "#/$defs/k16-budget.amount_cents"
+     },
+     "kind": {
+      "$ref": "#/$defs/k16-budget.kind"
+     },
+     "thresholds": {
+      "$ref": "#/$defs/k16-budget.thresholds"
+     }
+    }
+   },
+   "k16-budget.amount_cents": {
+    "$ref": "#/$defs/k16-budget.Quantity"
+   },
+   "k16-budget.kind": {
+    "description": "A hard budget refuses what does not fit; a soft one only reports its thresholds",
+    "type": "string",
+    "enum": [
+     "hard",
+     "soft"
+    ]
+   },
+   "k16-budget.thresholds": {
+    "description": "Percentages of the amount at which k16.budget.threshold is published, once per period",
+    "type": "array",
+    "maxItems": 10,
+    "uniqueItems": true,
+    "items": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100
+    },
+    "default": [
+     80,
+     100
+    ]
+   },
+   "op.changeBudget.request": {
+    "$ref": "#/$defs/k16-budget.BudgetChange"
+   },
+   "op.changeBudget.200": {
+    "$ref": "#/$defs/k16-budget.Budget"
+   },
+   "op.changeBudget.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeBudget.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeBudget.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeBudget.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeBudget.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeBudget.parameter.budget": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.changeBudget.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.changeBudget.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.changeBudget.parameter.Idempotency-Key": {
     "type": "string",
     "maxLength": 128
    },
@@ -848,14 +1612,19 @@
     ],
     "properties": {
      "id": {
-      "$ref": "#/$defs/common.Id"
+      "description": "Given by K16",
+      "readOnly": true,
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
      },
      "area": {
       "$ref": "#/$defs/common.Area"
      },
      "name": {
-      "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+      "$ref": "#/$defs/k16-budget.LimitName"
      },
      "unit": {
       "type": "string",
@@ -865,8 +1634,7 @@
       ]
      },
      "maximum": {
-      "type": "integer",
-      "minimum": 0
+      "$ref": "#/$defs/k16-budget.Quantity"
      },
      "period": {
       "type": "string",
@@ -878,7 +1646,9 @@
       ]
      },
      "key": {
+      "description": "What has a counter of its own, e.g. agent and recipient: so much per agent and recipient. Empty, there is one counter for the area. A recipient has its domain, so only one of the two can be in a key.\n",
       "type": "array",
+      "uniqueItems": true,
       "items": {
        "type": "string",
        "enum": [
@@ -893,16 +1663,20 @@
      }
     }
    },
-   "common.Area": {
-    "description": "ID of an area within the installation (I-15).",
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
-   },
    "op.listLimits.200": {
     "type": "array",
     "items": {
      "$ref": "#/$defs/k16-budget.Limit"
     }
+   },
+   "op.listLimits.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listLimits.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listLimits.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.listLimits.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -913,10 +1687,19 @@
    "op.createLimit.request": {
     "$ref": "#/$defs/k16-budget.Limit"
    },
+   "op.createLimit.201": {
+    "$ref": "#/$defs/k16-budget.Limit"
+   },
    "op.createLimit.400": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createLimit.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createLimit.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createLimit.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createLimit.parameter.Mycelvion-Purpose": {
@@ -929,33 +1712,122 @@
     "type": "string",
     "maxLength": 128
    },
+   "op.deleteLimit.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteLimit.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteLimit.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteLimit.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteLimit.parameter.limit": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.deleteLimit.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.deleteLimit.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.changeLimit.request": {
+    "type": "object",
+    "required": [
+     "maximum"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "maximum": {
+      "$ref": "#/$defs/k16-budget.Quantity"
+     }
+    }
+   },
+   "op.changeLimit.200": {
+    "$ref": "#/$defs/k16-budget.Limit"
+   },
+   "op.changeLimit.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeLimit.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeLimit.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeLimit.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeLimit.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeLimit.parameter.limit": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.changeLimit.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.changeLimit.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.changeLimit.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k16-budget.UsageRow": {
+    "description": "Sum of usage for one value of the attribute that was asked for",
+    "type": "object",
+    "required": [
+     "key",
+     "cost_cents",
+     "calls",
+     "input_tokens",
+     "output_tokens"
+    ],
+    "properties": {
+     "key": {
+      "description": "Area, group id, task type, model, agent pseudonym or day (YYYY-MM-DD); other for the merged row",
+      "type": "string"
+     },
+     "merged": {
+      "description": "True for the one row that holds everything with fewer people than a row needs (K16 LLD 4)",
+      "type": "boolean"
+     },
+     "cost_cents": {
+      "$ref": "#/$defs/k16-budget.Cents"
+     },
+     "calls": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "input_tokens": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "output_tokens": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
    "op.usageReport.200": {
     "type": "array",
     "items": {
-     "type": "object",
-     "properties": {
-      "key": {
-       "type": "string"
-      },
-      "cost_cents": {
-       "type": "integer"
-      },
-      "calls": {
-       "type": "integer"
-      },
-      "input_tokens": {
-       "type": "integer"
-      },
-      "output_tokens": {
-       "type": "integer"
-      }
-     }
+     "$ref": "#/$defs/k16-budget.UsageRow"
     }
    },
    "op.usageReport.200.2": {
     "type": "string"
    },
+   "op.usageReport.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.usageReport.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.usageReport.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.usageReport.parameter.Mycelvion-Purpose": {
@@ -977,7 +1849,8 @@
      "group",
      "task",
      "model",
-     "agent"
+     "agent",
+     "day"
     ]
    },
    "op.usageReport.parameter.format": {
@@ -987,6 +1860,102 @@
      "focus-csv"
     ],
     "default": "json"
+   },
+   "k16-budget.UsageExport": {
+    "description": "Usage records of one person, for the answer to an access request",
+    "type": "object",
+    "required": [
+     "records"
+    ],
+    "properties": {
+     "records": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "time",
+        "area",
+        "task",
+        "cost_cents",
+        "run"
+       ],
+       "properties": {
+        "id": {
+         "$ref": "#/$defs/common.Id"
+        },
+        "time": {
+         "$ref": "#/$defs/common.Timestamp"
+        },
+        "area": {
+         "$ref": "#/$defs/common.Area"
+        },
+        "groups": {
+         "description": "Groups of the person that had a budget at that time",
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "agent": {
+         "type": "string"
+        },
+        "task": {
+         "$ref": "#/$defs/k16-budget.Task"
+        },
+        "model": {
+         "$ref": "#/$defs/k16-budget.Model"
+        },
+        "cost_cents": {
+         "$ref": "#/$defs/k16-budget.Cents"
+        },
+        "input_tokens": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "output_tokens": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "run": {
+         "$ref": "#/$defs/common.Id"
+        }
+       }
+      }
+     },
+     "next": {
+      "description": "Value of after for the records that follow; missing at the end",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
+     }
+    }
+   },
+   "op.exportUsage.200": {
+    "$ref": "#/$defs/k16-budget.UsageExport"
+   },
+   "op.exportUsage.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportUsage.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportUsage.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportUsage.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportUsage.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.exportUsage.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportUsage.parameter.after": {
+    "$ref": "#/$defs/common.Id"
    }
   }
  }

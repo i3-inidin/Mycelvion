@@ -1,0 +1,205 @@
+openapi: 3.1.0
+info:
+  title: "K10 calls to model providers"
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  version: 0.1.0
+  description: >
+    The inner interface between the gateway of K10 and k10-adapter, the only unit that calls model
+    providers and holds their credentials (K10 LLD 1.1). The gateway has decided everything before:
+    which model gets the call, that K03 allows it, and what the budget is. The adapter turns one
+    call into the interface of the provider's family and its answer back. It keeps nothing, tries
+    nothing twice and never chooses another model. It calls only hosts on the operator's list and
+    model servers of the installation. Errors: k10-errors.yaml.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k10.provider.v1
+  x-mycelvion-consumers: [k10]
+servers:
+  - url: https://k10-adapter.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
+security:
+  - mtls: []
+tags:
+  - name: Calls
+paths:
+  /v1/generations:
+    post:
+      tags: [Calls]
+      operationId: generateAt
+      summary: Call a model for text; the answer comes as Server-Sent Events
+      description: >
+        Call a model for text; the answer comes as Server-Sent Events. It begins only after the
+        provider has accepted the call; an error before that is a normal error answer. Then any
+        number of the events delta and tool_call, and exactly one done or error. While the provider
+        is silent, a comment line every 5 seconds shows that the adapter is still there. When the
+        caller leaves or its deadline ends, the adapter ends the call to the provider too.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GenerationCall" }
+      responses:
+        "200":
+          description: Events of the answer
+          content:
+            text/event-stream:
+              schema: { type: string }
+              x-mycelvion-events:
+                delta: { $ref: "#/components/schemas/GenerationDelta" }
+                tool_call: { $ref: "#/components/schemas/ToolCall" }
+                done: { $ref: "#/components/schemas/CallEnd" }
+                error: { $ref: "#/components/schemas/Problem" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Refused" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/embeddings:
+    post:
+      tags: [Calls]
+      operationId: embedAt
+      summary: Call an embedding model
+      description: "Call an embedding model."
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmbeddingCall" }
+      responses:
+        "200":
+          description: One vector per input, in the order of the inputs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [vectors]
+                properties:
+                  vectors: { $ref: "k10-model.schemas.yaml#/$defs/Vectors" }
+                  tokens: { $ref: "#/components/schemas/Tokens" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Refused" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: TLS 1.3 with X25519MLKEM768 and the certificate of the gateway (k10) from K22
+  parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      description: Always system.model-call; the purpose of the person or agent stays at the gateway
+      schema: { type: string }
+    Run:
+      name: Mycelvion-Run
+      in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+  schemas:
+    # Named here, because the linter's bundler follows only references it knows, and one in an
+    # extension such as x-mycelvion-events is none.
+    GenerationDelta: { $ref: "k10-model.schemas.yaml#/$defs/GenerationDelta" }
+    ToolCall: { $ref: "k10-model.schemas.yaml#/$defs/ToolCall" }
+    Problem: { $ref: "common.yaml#/$defs/Problem" }
+    Target:
+      description: Where the call goes, from the catalogue
+      type: object
+      required: [provider, family, endpoint, model]
+      properties:
+        provider: { $ref: "k10-model.schemas.yaml#/$defs/ProviderId" }
+        family: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Family" }
+        endpoint: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Endpoint" }
+        program: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Program" }
+        credential_ref: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/CredentialRef" }
+        model:
+          description: Name of the model at the provider
+          type: string
+          minLength: 1
+          maxLength: 256
+    CallMessage:
+      description: >
+        A message as the model gets it. Evidence passages are already in a message of their own that
+        says they are data (K10 LLD 3.5), and personal data is already masked where it has to be.
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string, enum: [system, user, assistant, tool] }
+        content: { type: string }
+        tool_calls:
+          type: array
+          items: { $ref: "k10-model.schemas.yaml#/$defs/ToolCall" }
+        tool_call_id: { type: string }
+    GenerationCall:
+      type: object
+      required: [target, messages, max_output_tokens]
+      properties:
+        target: { $ref: "#/components/schemas/Target" }
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 1001
+          items: { $ref: "#/components/schemas/CallMessage" }
+        tools:
+          type: array
+          maxItems: 128
+          items: { $ref: "k10-model.schemas.yaml#/$defs/Tool" }
+        max_output_tokens: { type: integer, minimum: 1 }
+        temperature: { type: number, minimum: 0, maximum: 2 }
+        response_format: { $ref: "k10-model.schemas.yaml#/$defs/ResponseFormat" }
+    EmbeddingCall:
+      type: object
+      required: [target, inputs]
+      properties:
+        target: { $ref: "#/components/schemas/Target" }
+        inputs:
+          type: array
+          minItems: 1
+          maxItems: 256
+          items: { type: string, minLength: 1 }
+    Tokens:
+      description: As the provider counted them; absent if it gave no numbers
+      type: object
+      required: [input, output]
+      properties:
+        input: { type: integer, minimum: 0 }
+        output: { type: integer, minimum: 0 }
+    CallEnd:
+      type: object
+      required: [finish_reason]
+      properties:
+        finish_reason: { $ref: "k10-model.schemas.yaml#/$defs/FinishReason" }
+        tokens: { $ref: "#/components/schemas/Tokens" }
+  responses:
+    Invalid:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Forbidden:
+      description: Not the gateway, or a host that is not on the operator's list
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Refused:
+      description: The provider refuses the request itself; another model would not help
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Unavailable:
+      description: The provider is down, busy, too slow or takes no credential of ours; or a halt
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }

@@ -38,7 +38,7 @@ GLOBAL_TRIGGERS = {
 # inside any other service affects only that service.
 PLATFORM = re.compile(
     r"contracts/|libs/|tools/(stand|containers|ci)/|\.github/workflows/units\.yml|\.go-version"
-    r"|rust-toolchain\.toml|services/[^/]+/unit\.json|services/(k02|k03|k13|k14|k18|k22)-"
+    r"|rust-toolchain\.toml|services/[^/]+/(unit\.json|files/)|services/(k02|k03|k13|k14|k18|k22)-"
 )
 LOCAL_DEPENDENCY = re.compile(
     r"""=>\s+(\.\.?/\S+)              # go.mod: replace <module> => ../../libs/x

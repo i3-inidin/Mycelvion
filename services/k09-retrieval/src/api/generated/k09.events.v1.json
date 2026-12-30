@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k09-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k09-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k09.events.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "k05",
   "k12",
@@ -208,7 +208,8 @@
         ],
         "properties": {
          "derivative": {
-          "$ref": "#/$defs/common.Id"
+          "$ref": "#/$defs/common.Id",
+          "description": "For a statement its ID"
          },
          "kind": {
           "type": "string",
@@ -220,13 +221,25 @@
           ]
          },
          "cause": {
-          "$ref": "#/$defs/common.Id"
+          "$ref": "#/$defs/common.Id",
+          "description": "The deleted object"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
          }
         }
        }
       }
      }
     ]
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
    "event.statements.changed": {
     "allOf": [
@@ -259,6 +272,13 @@
          },
          "replaces": {
           "$ref": "#/$defs/common.Id"
+         },
+         "owners": {
+          "description": "People to be told, by their pseudonym",
+          "type": "array",
+          "items": {
+           "$ref": "#/$defs/k02-identity.Pseudonym"
+          }
          },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
