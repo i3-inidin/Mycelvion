@@ -24,6 +24,22 @@ import (
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
+// until repeats a look at the stand until it finds nothing wrong, or until the time for that is over. It
+// returns what the last look has found.
+func until(ctx context.Context, wait time.Duration, look func() error) error {
+	for end := time.Now().Add(wait); ; {
+		err := look()
+		if err == nil || time.Now().After(end) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
+
 // Names returns every name a caller can have in a contract. The stand gives certificates to those
 // that have no unit yet, so that the checks can call as them.
 func Names() []string {
