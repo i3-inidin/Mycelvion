@@ -10,11 +10,11 @@ Built so far: the entries, with who answers for them, their versions, admissions
 
 | Contract | Version | Role |
 |---|---|---|
-| `k04.registry.v1` | 0.7 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion`, `listAdmissions`, `requestAdmission`, `getAdmission`, `decideAdmission`, `changeAdmissionState`, `checkAdmission` |
+| `k04.registry.v1` | 0.8 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion`, `listAdmissions`, `requestAdmission`, `getAdmission`, `decideAdmission`, `changeAdmissionState`, `checkAdmission` |
 | `k04.manifest.v1` | 0.2 | checked when a version is registered |
 | `k04.events.v1` | 0.2 | published: `k04.entry.changed`, `k04.admission.changed` |
-| `k08.builder.v1` | 0.3 | called: `getTestRun`, for agents of the platform |
-| `k08.events.v1` | 0.2 | followed: results of revalidations |
+| `k08.builder.v1` | 0.4 | called: `getTestRun`, for agents of the platform |
+| `k08.events.v1` | 0.3 | followed: results of revalidations |
 | `k21.report.v1` | 0.2 | followed: consequences of incidents, for `revalidate` |
 | `k02.identity.v1`, `k03.decision.v1`, `k03.catalogues.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 

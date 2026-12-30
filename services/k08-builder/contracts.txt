@@ -1,3 +1,5 @@
 contracts/k08-builder.openapi.yaml -> src/api/generated/k08.builder.v1.json
 contracts/k08-events.asyncapi.yaml -> src/api/generated/k08.events.v1.json
 contracts/k08-errors.yaml -> src/api/generated/k08.errors.v1.json
+contracts/k04-manifest.schema.yaml -> src/domain/definition/generated/k04.manifest.v1.json
+contracts/k08-test-case.schema.yaml -> src/domain/suites/generated/k08.test-case.v1.json

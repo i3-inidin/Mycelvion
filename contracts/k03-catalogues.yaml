@@ -154,6 +154,10 @@ system_purposes:
     description: >
       Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt
       by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)
+  - id: system.agent-test
+    description: >
+      Run an agent in a test: K08 starts it at K06, and K06 gets from K08 what a tool answers there (K08
+      LLD 4). Everything in it is test data, and nothing it does has an effect
   - id: system.action-check
     description: >
       Ask K11 what it would say about an action, before a task plan is signed (K02) or for a proposed

@@ -5,41 +5,42 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.1"
-  description: "Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD).\
-    \ Publishing goes into the registry, never directly into operation.\n"
+  version: "0.4.0"
+  description: >
+    Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD). Publishing
+    goes into the registry, never directly into operation. A draft belongs to an entry of K04; who may
+    read or manage the entry may do the same with its drafts, test runs and revalidations.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k08.builder.v1
-  x-mycelvion-consumers:
-  - k01
-  - k04
-  - k21
+  x-mycelvion-consumers: [k01, k04, k06]
 servers:
-- url: "https://k08-builder.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: "https://k08-builder.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
-- name: Templates
-- name: Drafts
-- name: Suites
-- name: Runs
-- name: Revalidation
+  - name: Templates
+  - name: Drafts
+  - name: Suites
+  - name: Runs
+  - name: Simulator
+  - name: Revalidation
 paths:
   /v1/templates:
     get:
-      tags:
-      - Templates
+      tags: [Templates]
       operationId: listTemplates
-      description: "List templates. Returns: templates."
+      x-mycelvion-consumers: [k01]
+      summary: Templates of the product
+      description: Templates of the product with their versions, for everybody who is signed in.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: Templates
@@ -47,263 +48,476 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "k08-builder.schemas.yaml#/$defs/Template"
+                items: { $ref: "k08-builder.schemas.yaml#/$defs/Template" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/drafts:
-    post:
-      tags:
-      - Drafts
-      operationId: createDraft
-      description: "Create draft. Returns: created."
+    get:
+      tags: [Drafts]
+      operationId: listDrafts
+      x-mycelvion-consumers: [k01]
+      summary: Drafts of the area in the order in which they were made
+      description: Drafts of the agents that K04 lets the person read (registry.read), without their content.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: entry, in: query, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - $ref: "#/components/parameters/After"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Drafts; fewer than the limit means that these are the last ones
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "k08-builder.schemas.yaml#/$defs/DraftSummary" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+    post:
+      tags: [Drafts]
+      operationId: createDraft
+      x-mycelvion-consumers: [k01]
+      summary: Start a new agent, or a new version of one (K03 registry.manage)
+      description: >
+        For a new agent K08 registers the entry in K04 first; it can run nowhere until a version is
+        admitted. The draft begins with a template, with a version of the entry and the tests of that
+        version, or empty.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - area
-              properties:
-                template:
-                  type: string
-                from_version:
-                  type: string
-                  description: K04 entry and version to start from
-                area:
-                  type: string
+            schema: { $ref: "k08-builder.schemas.yaml#/$defs/DraftNew" }
       responses:
         "201":
           description: Created
           content:
             application/json:
-              schema:
-                $ref: "k08-builder.schemas.yaml#/$defs/Draft"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  "/v1/drafts/{draft}":
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/Draft" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/drafts/{draft}:
+    parameters:
+      - $ref: "#/components/parameters/Draft"
     get:
-      tags:
-      - Drafts
+      tags: [Drafts]
       operationId: getDraft
-      description: "Get draft. Returns: draft."
+      x-mycelvion-consumers: [k01]
+      summary: One draft with its definition
+      description: One draft with its definition, and what is still wrong with it.
       parameters:
-      - name: draft
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: Draft
           content:
             application/json:
-              schema:
-                $ref: "k08-builder.schemas.yaml#/$defs/Draft"
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/Draft" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
     put:
-      tags:
-      - Drafts
+      tags: [Drafts]
       operationId: updateDraft
-      description: "Update draft. Returns: updated; returns the new state hash."
+      x-mycelvion-consumers: [k01]
+      summary: Replace the definition of a draft (K03 registry.manage)
+      description: >
+        Replaces the definition. A draft may be incomplete; the answer says what is missing. A published
+        draft does not change any more (409).
       parameters:
-      - name: draft
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - manifest
-              properties:
-                manifest:
-                  type: object
-                  description: K04 agent manifest
+            schema: { $ref: "k08-builder.schemas.yaml#/$defs/DraftChange" }
       responses:
         "200":
-          description: Updated; returns the new state hash
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/Draft" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+    delete:
+      tags: [Drafts]
+      operationId: deleteDraft
+      x-mycelvion-consumers: [k01]
+      summary: Delete a draft that nobody needs (K03 registry.manage)
+      description: >
+        Deletes a draft with its test runs. A published draft stays, because the version refers to the test
+        run that it passed (409); so does one that is being tested.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "204":
+          description: Deleted
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/drafts/{draft}/suite:
+    parameters:
+      - $ref: "#/components/parameters/Draft"
+    get:
+      tags: [Suites]
+      operationId: getSuite
+      x-mycelvion-consumers: [k01]
+      summary: Test cases of a draft, with those that K08 adds
+      description: >
+        The cases of the draft, those that K08 adds to every test of this agent, the number of hidden ones,
+        and what a complete test set still lacks.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Suite
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/SuiteState" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+    put:
+      tags: [Suites]
+      operationId: putSuite
+      x-mycelvion-consumers: [k01]
+      summary: Replace the test cases of a draft (K03 registry.manage)
+      description: >
+        Replaces the cases and thresholds. Cases of incidents and hidden cases are not among them; K08
+        adds them itself. A published draft does not change any more (409).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k08-builder.schemas.yaml#/$defs/Suite" }
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/SuiteState" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/drafts/{draft}/runs:
+    parameters:
+      - $ref: "#/components/parameters/Draft"
+    get:
+      tags: [Runs]
+      operationId: listTestRuns
+      x-mycelvion-consumers: [k01]
+      summary: Test runs of a draft, newest first, without their reports
+      description: Test runs of a draft, newest first, without their reports.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: before
+          in: query
+          description: Continue with the runs before this one, the last one of the page before
+          schema: { $ref: "common.yaml#/$defs/Id" }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Test runs; fewer than the limit means that these are the last ones
           content:
             application/json:
               schema:
-                $ref: "k08-builder.schemas.yaml#/$defs/Draft"
-        "400":
-          $ref: "#/components/responses/Invalid"
-  "/v1/drafts/{draft}/suite":
-    put:
-      tags:
-      - Suites
-      operationId: putSuite
-      description: "Put suite. Returns: stored."
+                type: array
+                items: { $ref: "k08-builder.schemas.yaml#/$defs/TestRun" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+    post:
+      tags: [Runs]
+      operationId: startTestRun
+      x-mycelvion-consumers: [k01]
+      summary: Test the draft as it is now (K03 registry.manage)
+      description: >
+        Starts a test run. It exists once K06 has taken the first test; without K06 the answer is its error,
+        and there is no run. Only a run with reason publish, which has every case, allows publishing; it
+        needs a valid definition and a complete test set.
       parameters:
-      - name: draft
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "k08-builder.schemas.yaml#/$defs/Suite"
-      responses:
-        "200":
-          description: Stored
-        "400":
-          $ref: "#/components/responses/Invalid"
-  "/v1/drafts/{draft}/runs":
-    post:
-      tags:
-      - Runs
-      operationId: startTestRun
-      description: "Start test run. Returns: started."
-      parameters:
-      - name: draft
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+            schema: { $ref: "k08-builder.schemas.yaml#/$defs/TestRunNew" }
       responses:
         "202":
           description: Started
           content:
             application/json:
-              schema:
-                $ref: "k08-builder.schemas.yaml#/$defs/TestRun"
-        "409":
-          $ref: "#/components/responses/Conflict"
-  "/v1/runs/{testrun}":
-    get:
-      tags:
-      - Runs
-      operationId: getTestRun
-      description: "Get test run. Returns: test run with report."
-      parameters:
-      - name: testrun
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: Test run with report
-          content:
-            application/json:
-              schema:
-                $ref: "k08-builder.schemas.yaml#/$defs/TestRun"
-  "/v1/drafts/{draft}/publish":
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/TestRun" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/drafts/{draft}/publish:
+    parameters:
+      - $ref: "#/components/parameters/Draft"
     post:
-      tags:
-      - Drafts
+      tags: [Drafts]
       operationId: publishDraft
-      summary: Registers the draft as a K04 version with its passed test report; admission happens in
-        K04
-      description: "Registers the draft as a K04 version with its passed test report; admission happens in K04."
+      x-mycelvion-consumers: [k01]
+      summary: Register the draft as a version in K04 (K03 registry.manage)
+      description: >
+        Needs a passed run with reason publish of exactly this state. The version runs nowhere until K04
+        has admitted it, which the owner asks for there.
       parameters:
-      - name: draft
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - version
-              - test_run
-              properties:
-                version:
-                  type: string
-                  pattern: ^\d+\.\d+\.\d+$
-                test_run:
-                  $ref: "common.yaml#/$defs/Id"
-                change_note:
-                  type: string
-                  maxLength: 2000
+            schema: { $ref: "k08-builder.schemas.yaml#/$defs/Publication" }
       responses:
         "201":
-          description: Registered in K04
+          description: Published
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  entry:
-                    $ref: "common.yaml#/$defs/Id"
-                  version:
-                    type: string
-        "409":
-          $ref: "#/components/responses/Conflict"
-  /v1/revalidations:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/Published" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/runs/{testrun}:
+    parameters:
+      - $ref: "#/components/parameters/TestRun"
     get:
-      tags:
-      - Revalidation
-      operationId: listRevalidations
-      description: "List revalidations. Returns: revalidations."
+      tags: [Runs]
+      operationId: getTestRun
+      x-mycelvion-consumers: [k01, k04]
+      summary: One test run with its report
+      description: >
+        One test run with its report, as soon as every test has ended. K04 reads it before it takes a
+        request for admission, and compares the hash of the manifest.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: Revalidations
+          description: Test run
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/TestRun" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/runs/{testrun}/stop:
+    parameters:
+      - $ref: "#/components/parameters/TestRun"
+    post:
+      tags: [Runs]
+      operationId: stopTestRun
+      x-mycelvion-consumers: [k01]
+      summary: Stop a test run; it ends without a verdict (K03 registry.manage)
+      description: Stop a test run. It ends without a verdict. One that has ended does not change (409).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      responses:
+        "200":
+          description: Stopped
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/TestRun" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/runs/{testrun}/cases/{case}:
+    parameters:
+      - $ref: "#/components/parameters/TestRun"
+      - $ref: "#/components/parameters/Case"
+    get:
+      tags: [Runs]
+      operationId: getCaseResult
+      x-mycelvion-consumers: [k01]
+      summary: What the agent did in one case, with every check
+      description: >
+        The case, the transcripts of all its tests, and what every check has found. A hidden case is not
+        found, because its content stays hidden.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Case with its tests
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/CaseDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/runs/{testrun}/cases/{case}/review:
+    parameters:
+      - $ref: "#/components/parameters/TestRun"
+      - $ref: "#/components/parameters/Case"
+    post:
+      tags: [Runs]
+      operationId: reviewCase
+      x-mycelvion-consumers: [k01]
+      summary: A person decides a case that K08 cannot decide (K03 registry.manage)
+      description: >
+        Only for a case that waits for a person: without a usable verdict of the judge, or with verdicts
+        that lie apart. Every other result stays as it is (409). The report names who decided and why. With
+        the last decision the run ends.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k08-builder.schemas.yaml#/$defs/ReviewNew" }
+      responses:
+        "200":
+          description: Decided
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/TestRun" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/simulator/calls:
+    post:
+      tags: [Simulator]
+      operationId: callSimulatedTool
+      x-mycelvion-consumers: [k06]
+      security:
+        - mtls: []
+      summary: Answer the call of a tool in a test
+      description: >
+        K06 sends every reading call of an agent in a test here (K06 LLD 3.1), on its own account and with
+        the purpose system.agent-test. K08 keeps the call and answers with the response of the case. A call
+        for which the case has none is kept too, and is an error.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k08-builder.schemas.yaml#/$defs/SimulatedCall" }
+      responses:
+        "200":
+          description: What the tool returns in this case
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/SimulatedAnswer" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/NoResponse" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/revalidations:
+    get:
+      tags: [Revalidation]
+      operationId: listRevalidations
+      x-mycelvion-consumers: [k01]
+      summary: Agents that have to be tested again after an incident
+      description: Revalidations of the agents that K04 lets the person read, in the order of their beginning.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: entry, in: query, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - { name: state, in: query, schema: { $ref: "k08-builder.schemas.yaml#/$defs/RevalidationState" } }
+        - $ref: "#/components/parameters/After"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Revalidations; fewer than the limit means that these are the last ones
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "k08-builder.schemas.yaml#/$defs/Revalidation"
-  "/v1/revalidations/{revalidation}/cases":
-    post:
-      tags:
-      - Revalidation
-      operationId: confirmIncidentCases
-      summary: Responsible person confirms or edits the cases derived from the incident
-      description: "Responsible person confirms or edits the cases derived from the incident."
+                items: { $ref: "k08-builder.schemas.yaml#/$defs/Revalidation" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/revalidations/{revalidation}:
+    parameters:
+      - $ref: "#/components/parameters/Revalidation"
+    get:
+      tags: [Revalidation]
+      operationId: getRevalidation
+      x-mycelvion-consumers: [k01]
+      summary: One revalidation with the cases that K08 proposes
+      description: >
+        One revalidation, with what K08 can say about the cases from the signals of the incident. K21 gives
+        no content, so the responsible person adds what the agent got.
       parameters:
-      - name: revalidation
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Revalidation
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/RevalidationDetail" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/revalidations/{revalidation}/cases:
+    parameters:
+      - $ref: "#/components/parameters/Revalidation"
+    post:
+      tags: [Revalidation]
+      operationId: confirmIncidentCases
+      x-mycelvion-consumers: [k01]
+      summary: The responsible person names the cases of the incident, and the tests begin
+      description: >
+        Only the responsible person of the entry. K08 tests the version with its test set and these cases,
+        which stay in every later test of the agent. After a run without a verdict the person names them
+        again; after failed tests only a new version helps (409).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: array
-              items:
-                $ref: k08-test-case.schema.yaml
+            schema: { $ref: "k08-builder.schemas.yaml#/$defs/IncidentCases" }
       responses:
         "202":
-          description: Cases accepted; run starts
-        "400":
-          $ref: "#/components/responses/Invalid"
+          description: Tests have begun
+          content:
+            application/json:
+              schema: { $ref: "k08-builder.schemas.yaml#/$defs/Revalidation" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -319,37 +533,86 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema:
-        type: string
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
     Idempotency:
       name: Idempotency-Key
       in: header
       required: true
-      schema:
-        type: string
-        maxLength: 128
+      schema: { type: string, maxLength: 128 }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: >
+        Revision of the draft the change is based on, in double quotes. If somebody has changed it in the
+        meantime, nothing happens (409).
+      schema: { type: string, pattern: '^"[0-9]{1,9}"$' }
+    After:
+      name: after
+      in: query
+      description: Continue after this ID, the last one of the page before
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+    Draft:
+      name: draft
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    TestRun:
+      name: testrun
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Case:
+      name: case
+      in: path
+      required: true
+      schema: { $ref: "k08-test-case.schema.yaml#/$defs/CaseId" }
+    Revalidation:
+      name: revalidation
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
     Invalid:
-      description: Invalid request or not found
+      description: Invalid request, definition or test case (k08.invalid.manifest, k08.invalid.case)
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: Not found, or the caller may not know that it exists
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NoResponse:
+      description: The case has no response for this call (k08.invalid.no_response)
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Conflict:
-      description: Conflict with the current state or idempotency key
+      description: >
+        The state does not allow this, or the idempotency key belongs to another request
+        (k08.conflict.state, k08.conflict.revision, k08.conflict.run_active,
+        k08.conflict.incomplete_suite, k08.conflict.not_passed, k08.conflict.version_exists)
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: >
+        K02, K03, K04 or K13 is unavailable; the caller must halt, not retry blindly
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }

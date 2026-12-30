@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.openapi.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml by tools/contracts/generate.py",
  "contract": "k04.registry.v1",
- "version": "0.7.0",
+ "version": "0.8.0",
  "consumers": [
   "k01",
   "k02",
@@ -973,6 +973,7 @@
     "k03",
     "k06",
     "k07",
+    "k08",
     "k10",
     "k11",
     "k12"

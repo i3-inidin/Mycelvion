@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.2 |
+| **Version** | 30 Dec 2026, draft 0.3 (interfaces 4) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K08, K21; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0019](../../decisions/ADR-0019.md); [K04 LLD](../K04-registry-marketplace/lld.md), [K06 LLD](../K06-agent-runtime/lld.md), [K15 LLD](../K15-observability-quality/lld.md), [K21 LLD](../K21-reporting-system/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -30,11 +30,11 @@ K08 is where agents are built: from templates, with test suites and quality meas
 
 | Direction | Interface | Contract |
 |---|---|---|
-| Provided | Templates, drafts, suites, test runs, publishing, revalidation | `k08.builder.v1` (OpenAPI) |
+| Provided | Templates, drafts, suites, test runs, publishing, revalidation; answers of simulated tools for K06 | `k08.builder.v1` (OpenAPI) |
 | Provided | Events: test run completed, revalidation passed or failed, published | `k08.events.v1` (AsyncAPI) |
-| Used | Register versions, revalidation results | `k04.registry.v1` |
-| Used | Test sessions | `k06.runtime.v1` (mode `test`) |
-| Used | Dry run of actions | `k11.action.v1` (`/v1/rulebook/evaluate`) |
+| Used | Entries and who may read them, versions | `k04.registry.v1` |
+| Used | Who may change a draft | `k03.decision.v1` |
+| Used | Test sessions; K06 asks K11 for the dry run of actions in them | `k06.runtime.v1` (tests) |
 | Used | Model-graded checks | `k10.model.v1` |
 | Consumed | Revalidation requests | `k04.events.v1` (`revalidation`), `k21.incidents.v1` (cases) |
 | Used | Evidence | `k13.evidence.v1` |

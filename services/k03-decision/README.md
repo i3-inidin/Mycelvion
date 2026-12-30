@@ -17,7 +17,7 @@ It answers questions about one or many resources for people, also which models m
 | `k13.event-types.v1` | 0.38 | the entries `f.access`, `k03.decision.batch` and `k03.policy-set`; decisions are read back from the first |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 directly, the rest through [go-trust](../../libs/go-trust/README.md) |
 | `k02.events.v1` | 0.3 | watched: people and revocations |
-| `k04.registry.v1` | 0.7 | called: is a model admitted in an area, and for which data classes |
+| `k04.registry.v1` | 0.8 | called: is a model admitted in an area, and for which data classes |
 | `k04.events.v1` | 0.2 | watched: changed admissions |
 
 ## Run locally
