@@ -12,24 +12,26 @@ import (
 // maxSeries bounds the combinations of values that one measurement keeps.
 const maxSeries = 2000
 
-// form is the kind of a measurement.
-type form int
+// form is the kind of a measurement, in the words of the contract.
+type form string
 
 const (
-	counter form = iota
-	level
-	timer
+	counter form = "counter"
+	level   form = "level"
+	timer   form = "timer"
 )
 
-// bounds are the limits of the ranges into which times are sorted, in seconds.
-var bounds = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60}
+// bounds are the limits of the ranges into which times are sorted, in seconds. Among them are the targets
+// for which K15 has an alert (K15 LLD 3): only at a limit can it tell whether a time is above the target.
+var bounds = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 3, 5, 6, 10, 15, 30, 60}
 
 // instrument is one measurement with a series for every combination of values.
 type instrument struct {
-	reporter   *Reporter
-	name, unit string
-	form       form
-	attributes []Name
+	description
+
+	reporter *Reporter
+	// valid says that its attributes are in the contract, and that it is what the contract says about it.
+	valid bool
 	// series is guarded by the lock of the reporter.
 	series map[string]*series
 }
@@ -113,7 +115,8 @@ func (r *Reporter) Before(set func()) {
 }
 
 // instrument returns the measurement with a name and makes it at its first use. Two uses of one name
-// that do not fit together are a mistake in the code; the second one is counted as lost.
+// that do not fit together, or one that does not fit the contract, are a mistake in the code; what they
+// measure is counted as lost.
 func (r *Reporter) instrument(name, unit string, kind form, attributes []Name) *instrument {
 	if r == nil {
 		return nil
@@ -122,13 +125,13 @@ func (r *Reporter) instrument(name, unit string, kind form, attributes []Name) *
 	defer r.mu.Unlock()
 	known := r.instruments[name]
 	if known == nil {
-		known = &instrument{
-			reporter: r, name: name, unit: unit, form: kind, attributes: attributes, series: map[string]*series{},
-		}
+		made := description{Name: name, Form: kind, Unit: unit, Attributes: attributes}
+		known = &instrument{description: made, reporter: r, series: map[string]*series{}}
+		known.valid = inMeasurements(attributes) && declared.agreed(r.component, made)
 		r.instruments[name] = known
 	}
-	fits := known.form == kind && known.unit == unit && slices.Equal(known.attributes, attributes)
-	if !fits || !inMeasurements(attributes) {
+	fits := known.Form == kind && known.Unit == unit && slices.Equal(known.Attributes, attributes)
+	if !fits || !known.valid {
 		r.lose("measurement", 1)
 		return nil
 	}
@@ -145,7 +148,7 @@ func (i *instrument) record(values []string, change func(*series)) {
 	key := strings.Join(values, "\x00")
 	found := i.series[key]
 	if found == nil {
-		if len(values) != len(i.attributes) || !permitted(values) || len(i.series) >= maxSeries {
+		if len(values) != len(i.Attributes) || !permitted(values) || len(i.series) >= maxSeries {
 			i.reporter.lose("measurement", 1)
 			return
 		}
@@ -157,7 +160,7 @@ func (i *instrument) record(values []string, change func(*series)) {
 
 // metric returns the measurement in the form of OpenTelemetry. The lock is held.
 func (i *instrument) metric(now time.Time) metric {
-	content := metric{Name: i.reporter.prefix + i.name, Unit: i.unit}
+	content := metric{Name: "mycelvion." + i.reporter.component + "." + i.Name, Unit: i.Unit}
 	started, taken := nanoseconds(i.reporter.started), nanoseconds(now)
 	var numbers []numberPoint
 	var times []rangePoint
@@ -165,9 +168,9 @@ func (i *instrument) metric(now time.Time) metric {
 		each := i.series[key]
 		attributes := make([]attribute, len(each.values))
 		for index, value := range each.values {
-			attributes[index] = attribute{string(i.attributes[index]), text(value)}
+			attributes[index] = attribute{string(i.Attributes[index]), text(value)}
 		}
-		switch i.form {
+		switch i.Form {
 		case counter:
 			numbers = append(numbers, numberPoint{
 				Attributes: attributes, Started: started, Taken: taken, Whole: whole(each.total),
@@ -181,7 +184,7 @@ func (i *instrument) metric(now time.Time) metric {
 			})
 		}
 	}
-	switch i.form {
+	switch i.Form {
 	case counter:
 		content.Sum = &sum{Points: numbers, Temporality: sinceStart, Monotonic: true}
 	case level:

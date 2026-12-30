@@ -1,5 +1,8 @@
-# The store of K15 for measurements (K15 LLD 1 and 2). The collector brings every sample; the store
+# The store of K15 for measurements (K15 LLD 1 to 3). The collector brings every sample; the store
 # fetches nothing by itself.
+global:
+  evaluation_interval: 15s
+rule_files: [alerts/*.yaml]
 otlp:
   # The unit that has sent a measurement. The collector takes the name from its certificate.
   promote_resource_attributes: [service.name]

@@ -17,8 +17,9 @@ import (
 )
 
 const (
-	// firstReports bounds how long it may take until every unit has reported.
-	firstReports = 30 * time.Second
+	// firstReports bounds how long it may take until every unit has reported and every rule of the alerts
+	// has been worked out. Those that look back for days have their turn once a minute.
+	firstReports = 90 * time.Second
 	// smuggled marks what a report brings along although it must not.
 	smuggled = "smuggled"
 	// brokenTrace is the trace of the broken unit.
@@ -68,8 +69,12 @@ var arrived = map[string][]string{
 	"logs":    {"logs-kept", `"dropped":"3"`},
 }
 
-// observed checks what K15 has after a while: reports of every unit, and nothing of what a broken unit
-// has smuggled in.
+// alarming names the alerts that must fire now: the broken reports bring something that K15 does not take,
+// and without a trust kernel all units answer with errors that need somebody at once.
+var alarming = []string{"SeriousError", "TelemetryDropped"}
+
+// observed checks what K15 has after a while: reports of every unit, the alerts that follow from them, and
+// nothing of what a broken unit has smuggled in.
 func observed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	for kind, report := range broken {
 		report = strings.ReplaceAll(report, "NOW", strconv.FormatInt(time.Now().UnixNano(), 10))
@@ -78,10 +83,16 @@ func observed(ctx context.Context, stand *containers.Stand, units *installation.
 		}
 	}
 	for end := time.Now().Add(firstReports); ; {
-		err := look(ctx, stand, units)
+		alerts, err := alerted(ctx, stand)
+		for _, name := range alarming {
+			if !slices.Contains(alerts, name) {
+				err = errors.Join(err, fmt.Errorf("the alert %s does not fire", name))
+			}
+		}
+		err = errors.Join(err, look(ctx, stand, units))
 		if err == nil || time.Now().After(end) {
-			fmt.Printf("telemetry of %d units, without %v, which cannot report yet; faults: %v\n",
-				len(units.Units)-len(mute), mute, err)
+			fmt.Printf("telemetry of %d units, without %v, which cannot report yet; alerts: %v, faults: %v\n",
+				len(units.Units)-len(mute), mute, alerts, err)
 			return err
 		}
 		select {

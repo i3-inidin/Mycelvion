@@ -90,12 +90,28 @@ func TestTextsAndPeopleAreNoValues(t *testing.T) {
 	}
 }
 
+// K15 has alerts and dashboards that rely on what the contract says about a measurement.
+func TestAMeasurementIsWhatTheContractSays(t *testing.T) {
+	reporter := newReporter()
+	reporter.Gauge("outbox.age", "ms", telemetry.Kind).Set(1, "events")
+	reporter.Counter("notices", "{notice}").Add(1)
+	reporter.Gauge("database.connections", "{connection}").Set(1)
+	reporter.Gauge("ready", "{unit}").Set(1)
+	message := send(t, reporter, nil)["/v1/metrics"]
+	contains(t, message, `"mycelvion.k05.telemetry.lost"`, `"asInt":"3"`, `"mycelvion.k05.ready"`)
+	for _, never := range []string{"outbox.age", "notices", "database.connections"} {
+		if strings.Contains(message, never) {
+			t.Errorf("%s has left the unit although it is not what the contract says", never)
+		}
+	}
+}
+
 func TestStepsFormOneTrace(t *testing.T) {
 	reporter := newReporter()
 	call := callctx.NewCall("answer-question")
 	reporter.Served(telemetry.Step{
 		Operation: "askQuestion", Peer: "k01", Run: string(call.Run), Trace: call.Trace, Started: time.Now(),
-		Duration: time.Second, Code: "k05.unavailable.provider", Origin: "k09.internal.unexpected",
+		Duration: time.Second, Code: "k05.unavailable.provider", Origin: "k09.internal.unexpected", Alert: "warning",
 	})
 	next := call.Trace.Next()
 	reporter.Called(telemetry.Step{
@@ -108,7 +124,9 @@ func TestStepsFormOneTrace(t *testing.T) {
 		`"spanId":"`+next.Span+`","parentSpanId":"`+call.Trace.Span+`","name":"search","kind":3`,
 		`"status":{"code":2,"message":"k05.unavailable.provider"}`, "k09.internal.unexpected")
 	contains(t, messages["/v1/metrics"], `"mycelvion.k05.requests.duration"`, `"mycelvion.k05.calls.duration"`,
-		`{"key":"code","value":{"stringValue":"ok"}}`, "k05.invalid.not_found")
+		`{"key":"code","value":{"stringValue":"ok"}}`,
+		`"k05.unavailable.provider"}},{"key":"alert","value":{"stringValue":"warning"}}`,
+		`"k05.invalid.not_found"}},{"key":"alert","value":{"stringValue":"page"}}`)
 }
 
 func TestLogKeepsToTheListAndCoversPeople(t *testing.T) {

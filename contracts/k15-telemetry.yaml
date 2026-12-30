@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.10.0
+version: 0.11.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -29,6 +29,9 @@ names:
   - { name: caller, place: all, holds: Workload that sent a request }
   - { name: provider, place: all, holds: "Workload that got a request, or a provider of models by its name in the catalogue of K10" }
   - { name: code, place: all, holds: "Error code, or ok" }
+  - name: alert
+    place: all
+    holds: "What K15 does with the error code, from the error catalogue: none, warning or page"
   - { name: origin, place: all, holds: Error code of the first cause in another component }
   - { name: run, place: steps, holds: Identifier of the run }
   - { name: kind, place: all, holds: "Kind of a thing that is counted, in a word of the code" }
@@ -78,92 +81,116 @@ values:
   form: "^[A-Za-z0-9._:/+-]{0,128}(@[0-9]+)?$"
   # What stands for a person in any text: a pseudonym or an e-mail address. [person] takes its place.
   person: "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+"
-# Measurements that are the same in all units, and those that an alert of K15 needs from one unit; all
-# after mycelvion.<kNN>. in their names. Without "when" every unit has them.
+# Measurements that are the same in all units, after mycelvion.<kNN>. in their names. Without "when"
+# every unit has them. A timer sorts durations into ranges, a counter only grows, a level goes up and down.
 measurements:
   - name: requests.duration
+    form: timer
     unit: "s"
-    attributes: [operation, caller, code]
+    attributes: [operation, caller, code, alert]
     holds: Requests the unit answered, by duration
   - name: calls.duration
+    form: timer
     unit: "s"
-    attributes: [provider, operation, code]
+    attributes: [operation, provider, code]
     holds: Requests the unit sent, by duration
   - name: ready
+    form: level
     unit: "{unit}"
     attributes: []
     holds: 1 when the unit is ready
   - name: notices
+    form: level
     unit: "{notice}"
     attributes: []
     holds: Faults that need an administrator although the unit still does its work
   - name: certificate.remaining
+    form: level
     unit: "s"
     attributes: []
     holds: Time until the certificate of the unit ends
+  - name: clock.error
+    form: level
+    unit: "s"
+    attributes: []
+    when: The unit runs on Linux
+    holds: Largest error the clock of the machine can have; it grows while no time server is heard
   - name: process.memory
+    form: level
     unit: "By"
     attributes: []
     holds: Memory of the process
   - name: process.tasks
+    form: level
     unit: "{task}"
     attributes: []
     holds: Tasks of the process
   - name: telemetry.lost
+    form: counter
     unit: "1"
     attributes: [kind]
     holds: Measurements, steps and lines the collector never got
   - name: database.connections
+    form: level
     unit: "{connection}"
     attributes: [kind]
     when: The unit has a database
     holds: Connections in use, and how many there can be
   - name: outbox.age
+    form: level
     unit: "s"
     attributes: [kind]
-    when: The unit has an outbox
+    when: The unit keeps messages until somebody takes them
     holds: Time for which the oldest message waits that could not be sent
   - name: events.published
+    form: counter
     unit: "{event}"
     attributes: [subject, outcome]
     when: The unit publishes events
     holds: Events the unit has given to the transport
   - name: events.handled
+    form: counter
     unit: "{event}"
     attributes: [subject, outcome]
     when: The unit follows events
     holds: Events of other units, by what became of them
   - name: events.delay
+    form: timer
     unit: "s"
     attributes: [subject]
     when: The unit follows events
     holds: Time from an event until the unit has handled it
   - name: data-requests.waiting
+    form: level
     unit: "{request}"
     attributes: [kind]
     when: The unit keeps personal data
     holds: "Requests of people that K17 still waits for, by what they wait for"
   - name: data-requests.confirmed
+    form: counter
     unit: "{request}"
     attributes: [kind, outcome]
     when: The unit keeps personal data
     holds: "Confirmations that K17 has taken, by the kind of the request and by the result"
-  - name: halts.in-force
+# Measurements of single components that alerts or dashboards of K15 use, with the number of the component
+# in their names. A unit may have more measurements of its own.
+own:
+  - name: k14.halts.in-force
+    form: level
     unit: "{halt}"
     attributes: [kind]
-    when: The unit is k14-halt
     holds: >-
       Halts in force, also those that are only observed; the kind is their scope. An instance that
       cannot vouch for the halts does not report any number
-  - name: halts.age
+  - name: k14.halts.age
+    form: level
     unit: "s"
     attributes: [kind]
-    when: The unit is k14-halt
     holds: Time since the oldest halt in force of a scope was ordered, 0 without one
-  - name: budgets.used
+  - name: k16.budgets.used
+    form: level
     unit: "1"
     attributes: [area, kind]
-    when: The unit is k16-budget
     holds: >-
       Share of a budget of an area that is used in the running period, 1 when all of it is. The kind is
       hard or soft with the period, e.g. hard-month. Budgets of groups, agents and people are not

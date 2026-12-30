@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "all"
  ],
@@ -11,7 +11,7 @@
   "x-mycelvion-consumers": [
    "all"
   ],
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person]. The place says where a name may stand: all are measurements, steps and log lines; steps are steps and log lines; logs are log lines only. The store keeps a series for every combination of values that a measurement has, so a name whose values never come back, such as a run, has no place there.\n",
   "sender": [
    {
@@ -61,6 +61,11 @@
     "name": "code",
     "place": "all",
     "holds": "Error code, or ok"
+   },
+   {
+    "name": "alert",
+    "place": "all",
+    "holds": "What K15 does with the error code, from the error catalogue: none, warning or page"
    },
    {
     "name": "origin",
@@ -265,56 +270,73 @@
   "measurements": [
    {
     "name": "requests.duration",
+    "form": "timer",
     "unit": "s",
     "attributes": [
      "operation",
      "caller",
-     "code"
+     "code",
+     "alert"
     ],
     "holds": "Requests the unit answered, by duration"
    },
    {
     "name": "calls.duration",
+    "form": "timer",
     "unit": "s",
     "attributes": [
-     "provider",
      "operation",
+     "provider",
      "code"
     ],
     "holds": "Requests the unit sent, by duration"
    },
    {
     "name": "ready",
+    "form": "level",
     "unit": "{unit}",
     "attributes": [],
     "holds": "1 when the unit is ready"
    },
    {
     "name": "notices",
+    "form": "level",
     "unit": "{notice}",
     "attributes": [],
     "holds": "Faults that need an administrator although the unit still does its work"
    },
    {
     "name": "certificate.remaining",
+    "form": "level",
     "unit": "s",
     "attributes": [],
     "holds": "Time until the certificate of the unit ends"
    },
    {
+    "name": "clock.error",
+    "form": "level",
+    "unit": "s",
+    "attributes": [],
+    "when": "The unit runs on Linux",
+    "holds": "Largest error the clock of the machine can have; it grows while no time server is heard"
+   },
+   {
     "name": "process.memory",
+    "form": "level",
     "unit": "By",
     "attributes": [],
     "holds": "Memory of the process"
    },
    {
     "name": "process.tasks",
+    "form": "level",
     "unit": "{task}",
     "attributes": [],
     "holds": "Tasks of the process"
    },
    {
     "name": "telemetry.lost",
+    "form": "counter",
     "unit": "1",
     "attributes": [
      "kind"
@@ -323,6 +345,7 @@
    },
    {
     "name": "database.connections",
+    "form": "level",
     "unit": "{connection}",
     "attributes": [
      "kind"
@@ -332,15 +355,17 @@
    },
    {
     "name": "outbox.age",
+    "form": "level",
     "unit": "s",
     "attributes": [
      "kind"
     ],
-    "when": "The unit has a database",
+    "when": "The unit keeps messages until somebody takes them",
     "holds": "Time for which the oldest message waits that could not be sent"
    },
    {
     "name": "events.published",
+    "form": "counter",
     "unit": "{event}",
     "attributes": [
      "subject",
@@ -351,6 +376,7 @@
    },
    {
     "name": "events.handled",
+    "form": "counter",
     "unit": "{event}",
     "attributes": [
      "subject",
@@ -361,12 +387,43 @@
    },
    {
     "name": "events.delay",
+    "form": "timer",
     "unit": "s",
     "attributes": [
      "subject"
     ],
     "when": "The unit follows events",
     "holds": "Time from an event until the unit has handled it"
+   }
+  ],
+  "own": [
+   {
+    "name": "k14.halts.in-force",
+    "form": "level",
+    "unit": "{halt}",
+    "attributes": [
+     "kind"
+    ],
+    "holds": "Halts in force, by scope, from every node that vouches for them"
+   },
+   {
+    "name": "k14.halts.age",
+    "form": "level",
+    "unit": "s",
+    "attributes": [
+     "kind"
+    ],
+    "holds": "Time since the oldest halt in force was ordered, by scope"
+   },
+   {
+    "name": "k16.budgets.used",
+    "form": "level",
+    "unit": "1",
+    "attributes": [
+     "area",
+     "kind"
+    ],
+    "holds": "Share of the budget of an area that is used in the running period"
    }
   ]
  }

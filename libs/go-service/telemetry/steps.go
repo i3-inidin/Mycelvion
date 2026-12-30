@@ -25,29 +25,42 @@ type Step struct {
 	Duration time.Duration
 	// Code is the error code, empty when it worked, and Origin that of the first cause.
 	Code, Origin string
+	// Alert is what K15 does with the code of a request that the unit answered: none, warning or page.
+	// The error catalogue says it.
+	Alert string
 }
 
 // Served reports a request that the unit answered.
 func (r *Reporter) Served(step Step) {
-	r.step(step, servedKind, r.Timer("requests.duration", Operation, Caller, Code), Caller)
+	code, alert := step.result()
+	taken := r.Timer("requests.duration", Operation, Caller, Code, Alert)
+	taken.Record(step.Duration, step.Operation, step.Peer, code, alert)
+	r.keep(step, servedKind, Caller)
 }
 
-// Called reports a request that the unit sent to another component.
+// Called reports a request that the unit sent to another component. What K15 does with an error of the
+// other one is up to that component.
 func (r *Reporter) Called(step Step) {
-	r.step(step, calledKind, r.Timer("calls.duration", Operation, Provider, Code), Provider)
+	code, _ := step.result()
+	r.Timer("calls.duration", Operation, Provider, Code).Record(step.Duration, step.Operation, step.Peer, code)
+	r.keep(step, calledKind, Provider)
 }
 
-// step measures a step and keeps it for the collector.
-func (r *Reporter) step(step Step, kind int, taken Timer, peer Name) {
-	if r == nil {
-		return
+// result returns the code of a step and what K15 does with it. An error without a level is in no
+// catalogue, so somebody has to look at it.
+func (s Step) result() (code, alert string) {
+	switch {
+	case s.Code == "":
+		return worked, "none"
+	case s.Alert == "":
+		return s.Code, "page"
 	}
-	code := step.Code
-	if code == "" {
-		code = worked
-	}
-	taken.Record(step.Duration, step.Operation, step.Peer, code)
-	if step.Trace.ID == "" {
+	return s.Code, s.Alert
+}
+
+// keep keeps a step for the collector.
+func (r *Reporter) keep(step Step, kind int, peer Name) {
+	if r == nil || step.Trace.ID == "" {
 		return
 	}
 	kept := span{

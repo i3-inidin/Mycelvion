@@ -34,8 +34,9 @@ processors:
           - &scope keep_keys(instrumentation_scope.attributes, [])
           - >-
             keep_keys(datapoint.attributes,
-            ["operation", "caller", "provider", "code", "origin", "kind", "outcome", "subject", "purpose",
-            "area", "agent", "tool", "action_type", "model", "task_type", "question_class", "data_class"])
+            ["operation", "caller", "provider", "code", "alert", "origin", "kind", "outcome", "subject",
+            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "question_class",
+            "data_class"])
           - set(datapoint.cache["after"], Len(resource.attributes) + Len(datapoint.attributes))
           - >-
             set(datapoint.attributes["dropped"], datapoint.cache["before"] - datapoint.cache["after"])
@@ -55,8 +56,9 @@ processors:
           - *scope
           - >-
             keep_keys(span.attributes,
-            ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
-            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "question_class", "data_class"])
+            ["operation", "caller", "provider", "code", "alert", "origin", "run", "kind", "outcome",
+            "subject", "purpose", "area", "agent", "tool", "action_type", "model", "task_type",
+            "question_class", "data_class"])
           - set(span.cache["after"], Len(resource.attributes) + Len(span.attributes))
           - >-
             set(span.attributes["dropped"], span.cache["before"] - span.cache["after"])
@@ -84,9 +86,10 @@ processors:
           - *scope
           - >-
             keep_keys(log.attributes,
-            ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
-            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "question_class", "data_class",
-            "component", "version", "profile", "address", "contract", "node", "term", "cluster", "error",
+            ["operation", "caller", "provider", "code", "alert", "origin", "run", "kind", "outcome",
+            "subject", "purpose", "area", "agent", "tool", "action_type", "model", "task_type",
+            "question_class", "data_class", "component", "version", "profile", "address", "contract", "node",
+            "term", "cluster", "error",
             "reason", "rule", "stack", "waits_for", "trace", "status", "ms", "id", "size", "entries",
             "indexed", "halts", "count", "attempt", "policy_version", "algorithm", "left_out"])
           - set(log.cache["after"], Len(resource.attributes) + Len(log.attributes))

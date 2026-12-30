@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.8 (halts as a measurement; budgets of areas as a measurement; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.9 (halts as a measurement; budgets of areas as a measurement; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -58,16 +58,19 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 - **Not evidence.** No unit stops because the collector is away. It keeps at most 5,000 steps and 5,000 log lines, loses what comes after them, counts the loss, and says in its health report that nobody observes it.
 - **Trace.** Every request and every call is a step of its own below the one that led to it, so a run can be followed through all components, and the first cause of an error is visible in each of them.
 
+The contract also lists the measurements that all units have, and those of single components that alerts and dashboards use, each with its form, unit and attributes. A unit does not report a measurement that differs from what the contract says about its name, and counts it as lost. Other measurements are the unit's own affair.
+
 | Measurement, after `mycelvion.<kNN>.` | Attributes | Meaning |
 |---|---|---|
-| `requests.duration` | operation, caller, code | Requests the unit answered, by duration |
+| `requests.duration` | operation, caller, code, alert | Requests the unit answered, by duration. `alert` is what the error catalogue wants K15 to do with the code (ADR-0042): `none`, `warning` or `page` |
 | `calls.duration` | provider, operation, code | Requests the unit sent, by duration |
 | `ready`, `notices` | – | 1 if the unit is ready; number of faults that need an administrator |
 | `certificate.remaining` | – | Seconds until the certificate of the unit ends |
+| `clock.error` | – | Largest error in seconds that the clock of the machine can have, as its kernel says; it grows while no time server is heard |
 | `process.memory`, `process.tasks` | – | Memory and tasks of the process |
 | `telemetry.lost` | kind | Measurements, steps and lines the collector never got |
 | `database.connections` | kind | Units with a database: connections in use, and how many there can be |
-| `outbox.age` | kind | Units with an outbox: seconds for which the oldest message waits that could not be sent |
+| `outbox.age` | kind | Units that keep messages until somebody takes them: seconds for which the oldest one waits that could not be sent |
 | `events.published`, `events.handled` | subject, outcome | Events given to the transport; events of other units, by what became of them |
 | `events.delay` | subject | Time from an event until the unit has handled it |
 | `halts.in-force`, `halts.age` | kind | Only K14: halts in force by their scope, and seconds since the oldest of them was ordered |
@@ -75,19 +78,25 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 
 ---
 
-## 3. Alerts (examples)
+## 3. Alerts
 
-| Alert | Condition |
-|---|---|
-| Evidence gap | K13 heartbeat missing or `system.timestamp.gap` |
-| Halt active | Any K14 halt, with scope: `mycelvion.k14.halts.in-force` > 0 in any instance; how long it lasts says `halts.age` |
-| Crossing latency | K05 p95 above its target per question class (K05 LLD 6) for 15 min; K09 p95 > 2.5 s |
-| Error budget | 5xx rate > 1 % for 10 min per component |
-| Clock skew | > 1 s against NTP on any node |
-| Certificate and key expiry | < 7 days for keys and external certificates; for K22 component certificates (24 h): renewal missed or revocation list older than the K22 LLD allows |
-| Step token refusals | Crossings refuse step tokens (`t.step` with `refused`) above the baseline |
-| Telemetry drops | Allow-list drops or `telemetry.lost` rising |
-| Budget | Area budget at 90 %: `mycelvion.k16.budgets.used` ≥ 0.9 |
+The rules are files of the [metrics store](../../../services/k15-metrics/README.md), each with a test in which it fires and one in which it stays quiet. An alert has a level, with the words of the error catalogues (ADR-0042): `page` calls the person on duty at once, `warning` waits until somebody looks. Its text says where something is wrong; the README of the store says what to look at first.
+
+An alert on a name that nobody measures never fires, and nobody notices. So CI checks that the rules use only the measurements of the contract `k15.telemetry.v1`.
+
+| Alert | Condition | Rule |
+|---|---|---|
+| Evidence gap | K13 heartbeat missing or `system.timestamp.gap` | `EvidenceHeartbeatMissing` |
+| Halt active | Any K14 halt, with scope: `mycelvion.k14.halts.in-force` > 0 in any instance; how long it lasts says `halts.age` | `HaltActive` |
+| Crossing latency | K05 p95 above its target per question class (K05 LLD 6) for 15 min; K09 p95 > 2.5 s | `SearchSlow` |
+| Error budget | 5xx rate > 1 % for 10 min per component. Halts and what is not built yet do not count | `ErrorBudgetUsedUp` |
+| Single errors | An error code has the level `page`, or `warning` and comes five times in 15 min | `SeriousError`, `RepeatedError` |
+| Clock skew | > 1 s against NTP on any node | `ClockUncertain` |
+| Certificate and key expiry | < 7 days for keys and external certificates; for K22 component certificates (24 h): renewal missed or revocation list older than the K22 LLD allows | `CertificateNotRenewed`, `CertificateEnds`; with an old revocation list a unit is not ready |
+| Step token refusals | Crossings refuse step tokens (`t.step` with `refused`) above the baseline: five in an hour and three times the usual | `StepTokensRefused` |
+| Telemetry drops | Allow-list drops or `telemetry.lost` rising | `TelemetryDropped`, `TelemetryLost` |
+| Budget | Area budget at 90 %: `mycelvion.k16.budgets.used` ≥ 0.9 | `AreaBudgetNearlyUsed` |
+| State of a unit | It is silent or not ready, needs an administrator, runs out of database connections, or cannot get rid of messages or handle events | `UnitSilent`, `UnitNotReady`, `InstanceNotReady`, `UnitNeedsAdministrator`, `DatabaseConnectionsShort`, `MessagesWait`, `EventsNotHandled` |
 
 ---
 
@@ -130,4 +139,6 @@ What the code does differently from the sections above, and what it does not do 
 | Section | Deviation |
 |---|---|
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
-| 2 | Nothing asks the stores yet how much was dropped |
+| 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
+| 3 | No rule for what nobody measures yet: gaps in the time stamps of K13, the time to an answer per question class at K05, keys and external certificates that end |
+| 3 | Nobody is told: an alert can only be seen in the metrics store |

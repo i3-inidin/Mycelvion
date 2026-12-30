@@ -1,0 +1,39 @@
+# Alerts about what single components do (K15 LLD 3).
+groups:
+  - name: components
+    rules:
+      # K13 sends a heartbeat every five seconds. The nodes of K14 watch for it and halt without it.
+      - alert: EvidenceHeartbeatMissing
+        expr: >
+          sum(increase({__name__=~"mycelvion_k.._events_handled_total",
+            subject="mycelvion.k13.state", outcome="done"}[3m])) == 0
+        labels: { level: page }
+        annotations:
+          summary: "Nobody has heard the evidence chain (K13) for three minutes"
+
+      # Every node of K14 that vouches reports the same halts.
+      - alert: HaltActive
+        expr: max by (kind) (mycelvion_k14_halts_in_force) > 0
+        labels: { level: page }
+        annotations:
+          summary: "Halts in force with the scope {{ $labels.kind }}: {{ $value }}"
+
+      - alert: AreaBudgetNearlyUsed
+        expr: max by (area, kind) (mycelvion_k16_budgets_used_ratio) >= 0.9
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            The area {{ $labels.area }} has used {{ $value | humanizePercentage }} of its budget {{ $labels.kind }}
+
+      # The 95th percentile is above 2.5 s when more than one search in 20 takes longer.
+      - alert: SearchSlow
+        expr: >
+          1 - sum by (service_name)
+            (rate(mycelvion_k09_requests_duration_seconds_bucket{operation="retrieve", le="2.5"}[15m]))
+          / sum by (service_name)
+            (rate(mycelvion_k09_requests_duration_seconds_count{operation="retrieve"}[15m])) > 0.05
+          and sum by (service_name)
+            (increase(mycelvion_k09_requests_duration_seconds_count{operation="retrieve"}[15m])) >= 20
+        labels: { level: warning }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of all searches take longer than 2.5 seconds"
