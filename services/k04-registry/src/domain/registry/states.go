@@ -93,9 +93,9 @@ func (r *Registry) restore(
 	return book.SaveAdmission(ctx, Restored, restored)
 }
 
-// inherit lets a patch version take over the admissions of the version before it, if it changes nothing
-// but text. It returns their areas.
-func (r *Registry) inherit(ctx context.Context, book Book, entry Entry, version Version) ([]wire.Area, error) {
+// heirs returns the admissions that a patch version takes over from the version before it. It has to change
+// nothing but text, and K08 has to have tested it when it is an agent of the platform.
+func (r *Registry) heirs(ctx context.Context, book Book, entry Entry, version Version) ([]Admission, error) {
 	before, err := book.Before(ctx, entry.ID, version.Number)
 	if err != nil || before == nil || (before.Origin == External) != (version.Origin == External) {
 		return nil, err
@@ -108,21 +108,41 @@ func (r *Registry) inherit(ctx context.Context, book Book, entry Entry, version 
 	if err != nil {
 		return nil, err
 	}
-	var areas []wire.Area
+	var heirs []Admission
 	for _, old := range open {
-		if old.Number != before.Number || old.State != Admitted || DayOf(version.Created.Time).After(old.Until) {
-			continue
+		if old.Number == before.Number && old.State == Admitted && !DayOf(version.Created.Time).After(old.Until) {
+			heirs = append(heirs, old.heir(version))
 		}
-		heir := Admission{
-			About: entry, Author: version.CreatedBy, Origin: version.Origin,
-			ID: wire.NewID(), Entry: entry.ID, Number: version.Number, Area: old.Area, Limits: old.Limits,
-			Until: old.Until, State: Admitted, Hash: version.Hash, RequestedBy: version.CreatedBy,
-			Requested: version.Created, InheritedFrom: old.ID, Changed: version.Created,
-		}
+	}
+	if len(heirs) == 0 || !heirs[0].runsHere() {
+		return heirs, nil
+	}
+	err = r.tested(ctx, version)
+	var refusal *Refusal
+	if errors.As(err, &refusal) {
+		return nil, nil
+	}
+	return heirs, err
+}
+
+// heir returns the admission with which a version takes over this one.
+func (a Admission) heir(version Version) Admission {
+	return Admission{
+		About: a.About, Author: version.CreatedBy, Origin: version.Origin,
+		ID: wire.NewID(), Entry: a.Entry, Number: version.Number, Area: a.Area, Limits: a.Limits,
+		Until: a.Until, State: Admitted, Hash: version.Hash, RequestedBy: version.CreatedBy,
+		Requested: version.Created, InheritedFrom: a.ID, Changed: version.Created,
+	}
+}
+
+// inherit puts the heirs in force and returns their areas.
+func (r *Registry) inherit(ctx context.Context, book Book, heirs []Admission) ([]wire.Area, error) {
+	var areas []wire.Area
+	for _, heir := range heirs {
 		if _, err := r.admit(ctx, book, Inherited, heir); err != nil {
 			return nil, err
 		}
-		areas = append(areas, old.Area)
+		areas = append(areas, heir.Area)
 	}
 	return areas, nil
 }

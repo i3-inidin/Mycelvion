@@ -1,5 +1,5 @@
 // The stage of the tests: the running unit with a real database and, where a test needs them, a real
-// event transport and a consumer of its events. K02, K03 and K13 are stand-ins; K03 decides by the
+// event transport and a consumer of its events. K02, K03, K08 and K13 are stand-ins; K03 decides by the
 // rules that every installation starts with (contracts/k03-policies).
 
 package main
@@ -60,8 +60,9 @@ type stage struct {
 	t       *testing.T
 	unit    *trusttest.Unit
 	address string
-	// database has the settings of the database.
-	database map[string]string
+	builder *builder
+	// given are the settings of the database and of K08, the same for every instance.
+	given map[string]string
 
 	mu      sync.Mutex
 	clients map[string]*client.Client
@@ -92,11 +93,12 @@ func startWithEvents(t *testing.T) (*stage, *heard) {
 	return made, listener
 }
 
-// begin runs the unit with a database of its own.
+// begin runs the unit with a database and a K08 of its own.
 func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *stage {
 	t.Helper()
 	kernel.Rules.Allow(decide)
-	made := &stage{Kernel: kernel, t: t, database: storetest.Settings(t, kernel.Installation)}
+	made := &stage{Kernel: kernel, t: t, given: storetest.Settings(t, kernel.Installation)}
+	made.builder, made.given["K08_ADDRESS"] = newBuilder(t, kernel)
 	made.run(settings)
 	return made
 }
@@ -104,7 +106,7 @@ func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *
 // another runs a second instance of the unit with the same database, without an event transport.
 func (s *stage) another() *stage {
 	s.t.Helper()
-	made := &stage{Kernel: s.Kernel, t: s.t, database: s.database}
+	made := &stage{Kernel: s.Kernel, t: s.t, builder: s.builder, given: s.given}
 	made.run(alone)
 	return made
 }
@@ -112,7 +114,7 @@ func (s *stage) another() *stage {
 // run starts the unit and waits until it is ready.
 func (s *stage) run(settings map[string]string) {
 	s.t.Helper()
-	all := maps.Clone(s.database)
+	all := maps.Clone(s.given)
 	maps.Copy(all, settings)
 	s.clients = map[string]*client.Client{}
 	s.unit = s.Start(component(), all)

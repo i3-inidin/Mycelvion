@@ -7,6 +7,7 @@
   "calls": [
     "k02.identity.v1",
     "k03.decision.v1",
+    "k08.builder.v1",
     "k13.evidence.v1"
   ],
   "publishes": "k04.events.v1",

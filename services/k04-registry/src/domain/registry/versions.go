@@ -32,10 +32,14 @@ func (r *Registry) AddVersion(
 	if _, err := r.checkManifest(entry, version); err != nil {
 		return Version{}, err
 	}
+	heirs, err := r.heirs(ctx, book, entry, version)
+	if err != nil {
+		return Version{}, err
+	}
 	if err := book.AddVersion(ctx, entry, version); err != nil {
 		return Version{}, err
 	}
-	version.InheritedIn, err = r.inherit(ctx, book, entry, version)
+	version.InheritedIn, err = r.inherit(ctx, book, heirs)
 	return version, err
 }
 

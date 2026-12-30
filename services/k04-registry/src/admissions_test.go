@@ -134,7 +134,7 @@ func TestWhatCannotBeAdmitted(t *testing.T) {
 		request
 		code string
 	}{
-		"an agent without tests": {asking(owner, agent, "1.0.0", nil), "unavailable.not_built"},
+		"an agent without tests": {asking(owner, agent, "1.0.0", nil), "conflict.not_passed"},
 		"a missing version":      {asking(owner, large, "1.0.1", nil), "invalid.not_found"},
 		"another area":           {asking(owner, large, "1.0.0", members{"area": "trade"}), "invalid.request"},
 		"by a colleague":         {asking(colleague, large, "1.0.0", nil), "invalid.not_found"},

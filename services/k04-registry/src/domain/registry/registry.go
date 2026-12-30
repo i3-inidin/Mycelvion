@@ -98,13 +98,14 @@ type Book interface {
 // Registry applies the rules.
 type Registry struct {
 	access  Access
+	tests   Tests
 	records Records
 	kinds   []Kind
 }
 
 // New returns the registry of an installation that registers the given kinds.
-func New(access Access, records Records, kinds []Kind) *Registry {
-	return &Registry{access: access, records: records, kinds: kinds}
+func New(access Access, tests Tests, records Records, kinds []Kind) *Registry {
+	return &Registry{access: access, tests: tests, records: records, kinds: kinds}
 }
 
 // enabled refuses a kind that the operator has not switched on.

@@ -40,7 +40,7 @@ func (s *stage) sql(statements ...string) {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	direct, err := storetest.OpenWith(s.t, s.Installation, s.database, steps)
+	direct, err := storetest.OpenWith(s.t, s.Installation, s.given, steps)
 	if err != nil {
 		s.t.Fatal(err)
 	}

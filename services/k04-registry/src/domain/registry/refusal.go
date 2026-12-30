@@ -18,6 +18,7 @@ const (
 	SubjectTaken    Reason = "conflict.subject_taken"
 	VersionExists   Reason = "conflict.version_exists"
 	WrongState      Reason = "conflict.state"
+	NotPassed       Reason = "conflict.not_passed"
 	SelfAdmission   Reason = "forbidden.self_admission"
 	NotBuilt        Reason = "unavailable.not_built"
 )

@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/access"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/testruns"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/registry"
@@ -56,7 +57,8 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	expiry := registry.NewExpiry(records, records, base.Log)
 	base.Health.AddNotice("admissions whose time is over", expiry.Waiting)
 	base.Go("admissions whose time is over", expiry.Run)
-	rules := registry.New(access.New(kernel.Decisions(), kernel.Catalogues()), records, kinds)
+	tests := testruns.New(kernel.Client(testruns.Provider(base.Settings.Address("K08_ADDRESS"))))
+	rules := registry.New(access.New(kernel.Decisions(), kernel.Catalogues()), tests, records, kinds)
 	settings := kernel.Guarded(nil)
 	settings.Provided = []server.Provided{{
 		Contract: api.Registry, Handlers: api.New(rules, records, current(settings)).Handlers(),

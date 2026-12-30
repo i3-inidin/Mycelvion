@@ -30,17 +30,19 @@ func (r *Registry) Request(
 		ID: wire.NewID(), Entry: entry.ID, Number: version.Number, Area: wanted.Area, State: Proposed,
 		Hash: version.Hash, RequestedBy: by.ID, Requested: now, Changed: now,
 	}
-	switch {
-	case declared.PeopleRelated:
+	if declared.PeopleRelated {
 		return Admission{}, refuse(NotBuilt, "people-related agents need the review of K17 and a feature of K18")
-	case asked.runsHere():
-		return Admission{}, refuse(NotBuilt, "agents of the platform need the result of their tests in K08")
 	}
 	if asked.Limits, err = narrow(declared.Limits, wanted.Limits, asked.runsHere()); err != nil {
 		return Admission{}, err
 	}
 	if asked.Until, err = lastDay(entry.Risk, DayOf(now.Time), wanted.Until); err != nil {
 		return Admission{}, err
+	}
+	if asked.runsHere() {
+		if err := r.tested(ctx, version); err != nil {
+			return Admission{}, err
+		}
 	}
 	return book.SaveAdmission(ctx, Event(Proposed), asked)
 }
