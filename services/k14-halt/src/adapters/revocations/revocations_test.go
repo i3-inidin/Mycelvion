@@ -29,7 +29,7 @@ func of(scope halts.Scope, target string) halts.Revocation {
 	return halts.Revocation{Halt: wire.NewID(), Since: wire.Now(), Scope: scope, Target: target}
 }
 
-// Every scope with action tokens is revoked as the contract of K19 has it, on K14's own account.
+// Every scope with action tokens is revoked as the contract of K19 has it.
 func TestScopes(t *testing.T) {
 	service, revoke := start(t)
 	ctx := servicetest.Run(t)
@@ -45,7 +45,7 @@ func TestScopes(t *testing.T) {
 		}
 		orders := service.Orders()
 		want := revocationstest.Order{
-			Scope: string(each.Scope), Target: each.Target, Reason: "halt", Run: call.Run, Subject: halts.Itself,
+			Scope: string(each.Scope), Target: each.Target, Reason: "halt", Run: call.Run, Caller: "k14",
 		}
 		if got := orders[len(orders)-1]; got != want {
 			t.Errorf("K19 was asked for %+v, expected %+v", got, want)
