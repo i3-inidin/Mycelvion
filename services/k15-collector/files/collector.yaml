@@ -30,8 +30,8 @@ processors:
       - statements:
           - >-
             keep_keys(datapoint.attributes,
-            ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
-            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "data_class"])
+            ["operation", "caller", "provider", "code", "origin", "kind", "outcome", "subject", "purpose",
+            "area", "agent", "tool", "action_type", "model", "task_type", "data_class"])
           - >-
             replace_all_patterns(datapoint.attributes, "value",
             "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
@@ -69,7 +69,14 @@ processors:
             replace_pattern(log.body,
             "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
 exporters:
-  # Until K15 has its stores, the log of this container is the only place where telemetry arrives.
+  # The stores, each through the companion of this program. The collector keeps nothing and tries nothing
+  # twice: a unit hears at once that a store has not taken its report, and sends it again by itself.
+  otlp_http/metrics:
+    endpoint: http://companion:8480/k15-metrics/api/v1/otlp
+    timeout: 5s
+    sending_queue: { enabled: false }
+    retry_on_failure: { enabled: false }
+  # Until K15 has all its stores, steps and lines arrive only in the log of this container.
   debug:
     verbosity: normal
 service:
@@ -77,6 +84,6 @@ service:
     metrics:
       level: none
   pipelines:
-    metrics: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [debug] }
+    metrics: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [otlp_http/metrics] }
     traces: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [debug] }
     logs: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [debug] }

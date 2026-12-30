@@ -20,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
 - `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from the contract `k15.telemetry.v1`.
 - `companion` tells the program who calls, by the certificate of the caller.
+- `telemetry`: a run is no attribute of a measurement any more, only of steps and log lines (`k15.telemetry.v1` 0.4). The store would keep a series for each run.
 - `companion` passes the calls of a program on, only to the workloads named for it, and reaches a program that answers some paths at another address. `server.ListenPlain` takes these calls.
 
 ### Changed

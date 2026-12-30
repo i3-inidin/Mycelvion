@@ -193,10 +193,11 @@ def check_collector() -> None:
     path = ROOT / "services/k15-collector/files/collector.yaml"
     rules = load(path)["processors"]["transform"]
     signals = {"metric": "datapoint", "trace": "span", "log": "log"}
+    places = {"metric": {"all"}, "trace": {"all", "steps"}, "log": {"all", "steps", "logs"}}
     for signal, place in signals.items():
         statements = [line for group in rules[f"{signal}_statements"] for line in group["statements"]]
         kept = {found[1]: json.loads(found[2]) for line in statements if (found := KEPT.fullmatch(line))}
-        names = [each["name"] for each in contract["names"] if place == "log" or each["place"] == "all"]
+        names = [each["name"] for each in contract["names"] if each["place"] in places[signal]]
         if kept.get(place) != names:
             fail(path, f"{signal}: the names are not those of contracts/k15-telemetry.yaml")
         # The name of the sender comes from its certificate, not from its report.

@@ -188,9 +188,13 @@ func (s *Stand) Said(ctx context.Context, program string) (string, error) {
 	return string(text), nil
 }
 
-// Report prints the state of all containers, and why a unit is not ready.
+// Report prints the state of all containers, how much memory they use, and why a unit is not ready.
 func (s *Stand) Report(ctx context.Context) error {
-	return errors.Join(s.compose(ctx, "ps", "--all"), s.compose(ctx, "logs", "--no-color", "--tail", "15"))
+	return errors.Join(
+		s.compose(ctx, "ps", "--all"),
+		s.compose(ctx, "stats", "--no-stream", "--format", "table {{.Name}}\t{{.MemUsage}}"),
+		s.compose(ctx, "logs", "--no-color", "--tail", "15"),
+	)
 }
 
 // Stop ends the installation and deletes everything it has stored.

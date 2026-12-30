@@ -17,19 +17,21 @@ This is a program that is not ours: the [OpenTelemetry Collector](https://github
 
 The units apply the same rules before anything leaves them. This filter is for the unit that does not.
 
+Measurements go to the store [k15-metrics](../k15-metrics/README.md). The collector keeps nothing and tries nothing twice: the sender gets the answer of the store. When the store is away, the unit says in its health report that nobody observes it, and sends again.
+
 ## Not built yet
 
-- The stores of K15 for metrics, logs and traces. Until they exist, the collector writes what it keeps into the log of its container.
+- The stores of K15 for logs and traces. Until they exist, the collector writes what it keeps of them into the log of its container.
 - Counting per source what was dropped here (K15 LLD 2).
 
 ## Before a new version
 
 1. Read the release notes of the core and the contrib repository for changes to the `transform` processor, its language (OTTL), and the path `otelcol.client.metadata`.
 2. Set version and digest in `unit.json`, and in the test of [go-service](../../libs/go-service/README.md) that sends to the real program.
-3. The platform run in CI sends reports of a broken unit and fails when one of their forbidden parts arrives, or when a unit is missing. It reads the log format of the `debug` exporter.
+3. The platform run in CI sends reports of a broken unit and fails when one of their forbidden parts arrives in a store, or when a unit is missing there. For steps and lines it reads the log format of the `debug` exporter.
 
 ## Security notes
 
-- Nothing but the companion reaches the program, and the program reaches nothing.
+- Nothing but the companion reaches the program, and the program reaches nothing but the stores, through its companion.
 - The language of the filter has no way to look into links between steps. No unit of ours sends links; those of a broken unit would pass.
 - Names of measurements and steps, and the fixed part of a log line, come from the code of the sender and are not checked against a list.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.4 (names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.5 (the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -21,6 +21,17 @@
 | Quality runner | Runs test sets, computes pilot metrics | Go |
 | Anomaly detector | Rates per agent, tool, action type; deviations | Go, reads Prometheus |
 
+### 1.1 The programs and their ways
+
+The programs that are not ours run as units behind companions ([K18 LLD](../K18-keys-package-operations/lld.md) 5.1). Their configuration is in the directory `files/` of their service.
+
+| Unit | Program in the smallest profile | Asked by |
+|---|---|---|
+| [`k15-collector`](../../../services/k15-collector/README.md) | OpenTelemetry Collector | every unit |
+| [`k15-metrics`](../../../services/k15-metrics/README.md) | Prometheus | `k15-collector` |
+
+The collector brings every report to its store and keeps nothing itself. It has no queue and tries nothing twice: the unit gets the answer of the store, keeps what was not taken, and sends it again (2.1). So there is one place where telemetry waits, and one that counts what is lost.
+
 ---
 
 ## 2. Telemetry rules
@@ -28,6 +39,7 @@
 - **Allowed attributes:** component, operation, result class, error code, latency, sizes, model id, provider, task type, data class, area, agent pseudonym, run id, trace id.
 - **Names for log lines only:** what helps an administrator to find a fault, e.g. the cause of an error, an address of the platform, or the version of a policy.
 - **Never:** question or answer text, passages, document titles, person pseudonyms, e-mail addresses, tokens, IP addresses of end users.
+- A run or trace id stands in steps and log lines, never in a measurement: the store keeps a series for every value.
 - The contract [`k15.telemetry.v1`](../../../contracts/k15-telemetry.yaml) is the allow-list: every name, where it may be used, and what it holds. A new name is added there first, with the question whether it can ever hold content or a person.
 - The collector drops any attribute not on the allow-list and counts drops per source (a rising count is an alert to the component owner).
 - The collector takes the name of a sender from its certificate. No unit can report under the name of another.
@@ -104,3 +116,15 @@ Marker injection (content never reaches stores), alert rules with synthetic sign
 |---|---|---|
 | L15-1 | Who receives alerts at site A/B/C | Defined per operating model in the service agreement |
 | L15-2 | Human rating of answer quality beyond test sets | Sampled review by owners in stage 2, aggregated only |
+
+---
+
+## 8. Deviations
+
+What the code does differently from the sections above, and what it does not do yet.
+
+| Section | Deviation |
+|---|---|
+| 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
+| 1 | Logs and traces have no store yet; the collector writes them into the log of its container |
+| 2 | The collector does not count yet what it drops |
