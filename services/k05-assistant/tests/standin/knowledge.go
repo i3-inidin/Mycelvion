@@ -115,6 +115,7 @@ type Knowledge struct {
 	find     func(Search) Hits
 	released []Passage
 	searches []Search
+	gone     []wire.ID
 	failure  string
 }
 
@@ -125,7 +126,7 @@ func StartKnowledge(t *testing.T, kernel *trusttest.Kernel) *Knowledge {
 	made.Address = kernel.Serve("k09", server.Settings{
 		Catalogue: made.Errors, Verifier: kernel.Issuer.Verifier("k09"),
 		Provided: []server.Provided{{Contract: knowledge.Contract, Handlers: server.Handlers{
-			"retrieve": made.retrieve, "getPassage": made.getPassage,
+			"retrieve": made.retrieve, "getPassage": made.getPassage, "listDeletions": made.listDeletions,
 		}}},
 	})
 	return made

@@ -18,6 +18,10 @@
   "publishes": "k05.events.v1",
   "follows": [
     {
+      "contract": "k09.events.v1",
+      "subject": "mycelvion.k09.derivatives"
+    },
+    {
       "contract": "k17.events.v1",
       "subject": "mycelvion.k17.requests"
     }

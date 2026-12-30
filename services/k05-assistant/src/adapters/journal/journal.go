@@ -16,9 +16,11 @@ import (
 
 const (
 	conversationType = "k05.conversation"
-	// The changes of a conversation.
-	closed    = "closed"
-	destroyed = "destroyed"
+	// The changes of a conversation, and the reason of the last one.
+	closed        = "closed"
+	destroyed     = "destroyed"
+	claimsRemoved = "claims_removed"
+	sourceDeleted = "source_deleted"
 )
 
 // Journal writes and reads the entries of K05.
@@ -72,6 +74,23 @@ func (j *Journal) Erased(ctx context.Context, request wire.ID, gone []endings.En
 		fields.Questions += each.Questions
 	}
 	return j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: fields})
+}
+
+// removedFields are those of k05.conversation when claims go because an original is gone.
+type removedFields struct {
+	Conversation wire.ID `json:"conversation"`
+	Change       string  `json:"change"`
+	Reason       string  `json:"reason"`
+	Original     wire.ID `json:"original"`
+	Claims       int     `json:"claims"`
+}
+
+// ClaimsRemoved implements deletions.Chain.
+func (j *Journal) ClaimsRemoved(ctx context.Context, conversation, original wire.ID, claims int) error {
+	_, err := j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: removedFields{
+		conversation, claimsRemoved, sourceDeleted, original, claims,
+	}})
+	return err
 }
 
 // Endings implements endings.Chain.

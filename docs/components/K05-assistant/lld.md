@@ -189,7 +189,14 @@ While a legal hold with holder `k05` covers the person, an erasure changes nothi
 
 ### 3.4 Deleted originals (I-09)
 
-An answer is made from originals, so what rests on a deleted one goes too. K05 reads the deletions of K09 (`GET /v1/deletions`) every minute from the number it has reached, so that neither a pause nor a restore loses one, and follows `k09.derivative.invalidated` for statements. In every turn that cites the object it takes out the claims that rest on it and the citations, counts them in `removed_claims`, and writes `k05.conversation` with `claims_removed`. The question stays; it is the person's own.
+An answer is made from originals, so what rests on a deleted one goes too.
+
+1. **What is gone.** Every minute (setting) K05 reads the deletions of K09 after the last number it knows (`GET /v1/deletions`), so neither a pause nor a restore of its database loses one. Statements that are not valid any more it learns from the event `k09.derivative.invalidated`. When the log of K09 is shorter than what K05 knows, K09 was restored, and K05 reads it from the beginning.
+2. **What goes.** Every claim that cites it, also when the claim has other passages, because all of them were checked together. Citations of it among the contradicting or outranked sources go as well. The answer then says how many claims are missing (`removed_claims`), and its status is that of the claims that are left. The question stays; it is the person's own.
+3. **Proof.** Before an answer changes, `k05.conversation` with `claims_removed`, the original and the number of claims goes into the evidence chain.
+4. **Late answers.** K05 remembers what is gone for ten minutes, longer than an answer takes. An answer that was in work when an original was deleted can still cite it, and loses the claim in one of the next rounds.
+
+An answer that cannot be changed does not hold up the others; the health report says that something is left, and nothing is forgotten until all is done.
 
 ---
 
@@ -270,6 +277,7 @@ There is one deadline for the whole answer and none for single steps: a step tha
 | K12 does not know the run of a rated answer (yet) | `k05.unavailable.provider`: it knows the run from the event about the answer, which can still be on its way |
 | The event about a rating cannot be stored | The rating counts, because K12 has it; the log says what is missing |
 | K17 unavailable | Nothing is destroyed (3.2); requests wait |
+| K09 does not say what it has deleted | Kept answers stay as they are; K05 goes on later from the same number (3.4), and the health report says so |
 | Retrieval `partial` | Answer allowed; the answer says that some sources did not respond |
 | Consumed-`jti` store unavailable, or K02 refuses a derived token | Agent questions refused (halt); never answered with K05's own identity |
 
@@ -311,5 +319,4 @@ What the code does differently from this document, or does not do yet:
 
 | Section | Deviation |
 |---|---|
-| 3.4 | What rests on deleted originals is not taken out yet |
 | 5 | Questions of agents are not built: a token of an agent or of a service account gets `k05.unavailable.not_built` for a question, and `k05.forbidden.denied` for conversations |

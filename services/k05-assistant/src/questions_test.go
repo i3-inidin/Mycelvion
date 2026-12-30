@@ -74,15 +74,22 @@ func (s *stage) listen(id wire.ID, question string) ([]event, error) {
 	return heard, err
 }
 
-// fields returns what the chain has in the last entry of a type.
+// fields returns what the chain has in the last entry of a type, about something that anna did.
 func (s *stage) fields(kind string) map[string]any {
+	s.t.Helper()
+	return s.written(kind, anna)
+}
+
+// written returns the fields of the last entry of a type. The entry names a person, or nobody when the unit
+// did something of its own accord.
+func (s *stage) written(kind string, person wire.Pseudonym) map[string]any {
 	s.t.Helper()
 	entries := s.Chain.Entries(kind)
 	if len(entries) == 0 {
 		s.t.Fatalf("the chain has no %s", kind)
 	}
 	last := entries[len(entries)-1]
-	if last.Principal != anna {
+	if last.Principal != person {
 		s.t.Errorf("%s names %q", kind, last.Principal)
 	}
 	var found map[string]any

@@ -16,27 +16,32 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/tests/standin"
 )
 
-// office plays K17 on the stage, with a real event transport.
+// office plays K17 on the stage, with a real event transport, on which K09 can speak as well.
 type office struct {
 	*privacytest.K17
 	*stage
+
+	carrier *eventstest.Transport
 }
 
 func opens(t *testing.T) *office {
 	t.Helper()
 	made := &office{stage: prepare(t)}
-	carrier := eventstest.Start(t, made.Installation, privacytest.Publisher, transport.Unit{
-		Workload: "k05", Publishes: api.Events,
-		Follows: []transport.Follow{{Provider: privacy.Events, Subject: privacy.Subject}},
-	})
-	made.K17 = privacytest.Start(t, made.Installation, carrier, "k05")
-	maps.Copy(made.settings, carrier.Settings())
+	made.carrier = eventstest.Start(t, made.Installation, privacytest.Publisher,
+		transport.Unit{Workload: "k09-ingest", Publishes: knowledge.Events},
+		transport.Unit{Workload: "k05", Publishes: api.Events, Follows: []transport.Follow{
+			{Provider: privacy.Events, Subject: privacy.Subject},
+			{Provider: knowledge.Events, Subject: knowledge.Derivatives},
+		}})
+	made.K17 = privacytest.Start(t, made.Installation, made.carrier, "k05")
+	maps.Copy(made.settings, made.carrier.Settings())
 	maps.Copy(made.settings, made.Settings())
-	made.settings["TELEMETRY_INTERVAL"] = "1s"
+	made.settings["TELEMETRY_INTERVAL"], made.settings["DELETION_PAUSE"] = "1s", "100ms"
 	made.knowledge.Release(standin.Original("Take the train."))
 	made.open()
 	return made

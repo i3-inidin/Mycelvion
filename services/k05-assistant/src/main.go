@@ -27,6 +27,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/asking"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/deletions"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/line"
 )
@@ -71,11 +72,11 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	gate := endGate{made.halts, made.finisher}
 	made.endConversations(base, gate, chosen.DeletionPause)
-	desk := &requests.Desk{Kept: made.kept, Proofs: made.journal, Gate: gate}
-	if err := desk.Open(base, privacy.Parts{
-		Calls:    made.kernel.Client(privacy.Provider(chosen.PrivacyAddress)),
-		Database: made.database, Bus: made.bus, Own: api.Assistant,
-	}); err != nil {
+	if err := made.followDeletions(base, gate, chosen); err != nil {
+		return nil, err
+	}
+	desk, err := made.openDesk(base, gate, chosen)
+	if err != nil {
 		return nil, err
 	}
 	handlers := api.Conversations(made.kept, made.finisher, base.Log)
@@ -162,6 +163,27 @@ func (p *parts) endConversations(base *unit.Base, gate server.Gate, pause time.D
 	base.Health.AddNotice("ended conversations", p.finisher.Fault)
 	left := base.Telemetry.Gauge("conversations.ended", "{conversation}")
 	base.Telemetry.Before(func() { left.Set(float64(p.finisher.Left())) })
+}
+
+// followDeletions starts the work on what K09 deletes: no kept answer may rest on it any more.
+func (p *parts) followDeletions(base *unit.Base, gate server.Gate, chosen config.Config) error {
+	const name = "deletions of K09"
+	log := knowledge.NewLog(p.kernel.Client(knowledge.Provider(chosen.KnowledgeAddress)))
+	cleaner := deletions.New(p.kept, log, p.journal)
+	schedule.New(base, gate).Repeat(schedule.Work{
+		Name: name, Purpose: knowledge.DeletionPurpose, Do: cleaner.Round,
+	}, chosen.DeletionPause)
+	base.Health.AddNotice(name, cleaner.Fault)
+	return knowledge.FollowStatements(p.bus, p.kept.Note)
+}
+
+// openDesk lets the unit carry out what K17 asks for people.
+func (p *parts) openDesk(base *unit.Base, gate server.Gate, chosen config.Config) (*requests.Desk, error) {
+	desk := &requests.Desk{Kept: p.kept, Proofs: p.journal, Gate: gate}
+	return desk, desk.Open(base, privacy.Parts{
+		Calls:    p.kernel.Client(privacy.Provider(chosen.PrivacyAddress)),
+		Database: p.database, Bus: p.bus, Own: api.Assistant,
+	})
 }
 
 // endGate is closed during a halt, and until the unit knows which conversations have ended.

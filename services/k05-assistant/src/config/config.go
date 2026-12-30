@@ -21,7 +21,8 @@ type Config struct {
 	AnswerTime time.Duration
 	// Retention is how long a conversation stays after its last question.
 	Retention time.Duration
-	// DeletionPause is the time between two rounds that delete what is due.
+	// DeletionPause is the time between two rounds that delete what is due, and between two questions to K09
+	// for what it has deleted.
 	DeletionPause time.Duration
 }
 
