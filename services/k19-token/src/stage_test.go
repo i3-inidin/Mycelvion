@@ -51,6 +51,7 @@ type stage struct {
 	t        *testing.T
 	settings map[string]string
 	unit     *trusttest.Unit
+	budget   *reservations
 	heard    *heard
 	database *store.Store
 	// ledger is that of the unit.
@@ -60,7 +61,7 @@ type stage struct {
 // prepare returns everything around the unit.
 func prepare(t *testing.T) *stage {
 	t.Helper()
-	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
+	made := &stage{Kernel: trusttest.New(t), t: t, budget: &reservations{}, heard: &heard{}}
 	carrier := eventstest.Start(t, made.Installation, transport.Unit{Workload: "k19", Publishes: api.Events},
 		transport.Unit{Workload: "k20", Follows: []transport.Follow{ours}})
 	made.settings = storetest.Settings(t, made.Installation)
@@ -72,6 +73,7 @@ func prepare(t *testing.T) *stage {
 		t.Fatal(err)
 	}
 	maps.Copy(made.settings, carrier.Settings())
+	made.settings["K16_ADDRESS"] = made.budget.serve(made)
 	if _, err := unittest.Run(t, made.Installation, "k20", carrier.Settings(), made.heard.follow); err != nil {
 		t.Fatal(err)
 	}
@@ -115,8 +117,16 @@ func start(t *testing.T) *stage {
 // text.
 func (s *stage) call(caller, operation string, input client.Input, answer any) string {
 	s.t.Helper()
+	return s.callAs(callctx.Token{Subject: anna}, caller, operation, input, answer)
+}
+
+// callAs is call with the claims of the access token.
+func (s *stage) callAs(
+	token callctx.Token, caller, operation string, input client.Input, answer any,
+) string {
+	s.t.Helper()
 	provider := client.Provider{Workload: "k19", Address: s.address(), Contract: api.ActionToken}
-	calls := s.Client(caller, provider, s.Issuer.Session(callctx.Token{Subject: anna}))
+	calls := s.Client(caller, provider, s.Issuer.Session(token))
 	_, err := calls.Call(servicetest.Run(s.t), operation, input, answer)
 	if received, answered := client.Received(err); answered {
 		return strings.TrimPrefix(received.Code, "k19.")
@@ -154,6 +164,13 @@ func (s *stage) issued(area wire.Area) ledger.Token {
 		s.t.Fatal(err)
 	}
 	return gone
+}
+
+// query reads one value from the database beside the unit.
+func (s *stage) query(statement string, into any) error {
+	return s.database.Read(s.t.Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(s.t.Context(), statement).Scan(into)
+	})
 }
 
 // execute changes the database beside the unit.

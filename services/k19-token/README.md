@@ -4,7 +4,7 @@
 
 Issues the single-use token without which no tool acts. Design: [HLD](../../docs/components/K19-token-service/hld.md), [LLD](../../docs/components/K19-token-service/lld.md).
 
-Tokens can be seen and revoked: by K11 when a declaration has ended, by K14 because of a halt. `issue` and `consume` answer `k19.unavailable.not_built` until they are built; the rules and the ledger behind them are there. At every start the unit finds out whether its ledger has lost something, and ends all tokens then.
+K11 gets a token for its signed decision when K03, K16, the ledger, K13 and K18 agree, each asked by K19 itself. Tokens can be seen and revoked: by K11 when a declaration has ended, by K14 because of a halt. `consume` answers `k19.unavailable.not_built` until it is built; the rules and the ledger behind it are there. At every start the unit finds out whether its ledger has lost something, and ends all tokens then.
 
 ## Contracts
 
@@ -14,11 +14,12 @@ Tokens can be seen and revoked: by K11 when a declaration has ended, by K14 beca
 | `k19.action-token-claims.v1` | 0.4 | content of the tokens |
 | `k19.events.v1` | 0.2 | published |
 | `k11.decision.v1` | 0.1 | signed decision of K11, verified without calling K11 |
+| `k16.budget.v1` | 0.3 | the reservation behind the decision |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K02, K13, K14, a PostgreSQL database and the event transport.
+The unit runs in a container with the other units of an installation; it needs K22, K02, K03, K13, K14, K16, K18, a PostgreSQL database and the event transport.
 
 ## Test
 
@@ -28,7 +29,11 @@ What must never happen is tested in four ways: the rules with generated sequence
 
 ## Configuration
 
-Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the database ([go-store](../../libs/go-store/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K19_`.
+The settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the database ([go-store](../../libs/go-store/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K19_`, and one of its own:
+
+| Setting | Meaning |
+|---|---|
+| `K16_ADDRESS` | Where K16 answers |
 
 ## Operations
 
@@ -45,8 +50,12 @@ Two notices in the health report need an administrator although the unit still w
 
 Once the ledger is compared, revoking and reading need only the database and work during a halt. Without the database every operation answers `k19.halted.provider`.
 
+A request for a token fails with the first of its neighbours that does not agree or does not answer. The code says which kind (`k19.halted.evidence` K13, `k19.halted.keys` K18, `k19.halted.provider` K02, K03, K16 or the database), and `origin` in the log names the component. Nothing has to be cleaned up: K11 sends the same request with the same `Idempotency-Key` again, as long as its decision counts.
+
 ## Security notes
 
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
+- K19 does not believe K11 that others have agreed. It asks K03 and K16 itself, for the person and the agent behind the plan step, so a decision of K11 alone gives no token.
+- A signed token is never stored and never logged. Its key is only in K18.
 - K11 and K14 can only revoke with their own reason, so the evidence chain never says that one has done what the other did.
 - The database has what tokens say, with pseudonyms, hashes, and names of tools and targets. It has no token and no parameters.

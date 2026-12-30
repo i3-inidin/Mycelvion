@@ -231,5 +231,5 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| `issue` (3), `consume` (4) | Both answer `not_built`. The order of 3.1, the rules of 1, 3.2 and 4 and the ledger that applies them exist and are tested | Built step by step |
+| `consume` (4) | Answers `not_built`. Its rules and the ledger that applies them exist and are tested | Built step by step |
 | Events of K02 and K18 (5.1), deletion of old rows (7) | Not there yet. A restore is only noticed at the next start (6) | The same |
