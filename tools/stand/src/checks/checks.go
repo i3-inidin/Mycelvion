@@ -78,7 +78,7 @@ func (r *round) done(unit installation.Unit, what string, fault error) {
 }
 
 // unit calls all operations of one unit as every component that may call them and as one that may
-// not.
+// not. If the unit has an outer door, it calls there what is meant for callers from outside.
 func (r *round) unit(ctx context.Context, unit installation.Unit) {
 	if unit.Program != nil {
 		r.program(ctx, unit)
@@ -92,8 +92,11 @@ func (r *round) unit(ctx context.Context, unit installation.Unit) {
 	}()
 	for _, name := range unit.Provides {
 		for _, operation := range r.units.Contract(name).Operations() {
+			if unit.Door != "" && fromOutside(operation) {
+				r.done(unit, operation.ID+" from outside", r.atDoor(ctx, unit, operation))
+				continue
+			}
 			if operation.Callers() == contract.External {
-				// Callers from outside prove themselves in ways that only K01 knows.
 				continue
 			}
 			for _, caller := range r.callers(unit, operation) {

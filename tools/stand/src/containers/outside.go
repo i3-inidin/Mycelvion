@@ -1,20 +1,16 @@
 // The outside world of the stand: the customer's identity provider with the program before it, and the
-// outer edge of K01 as long as there is no K01.
+// places at which it finds the outer doors of the platform.
 
 package containers
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-identity"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
@@ -25,22 +21,16 @@ const (
 	ownImage = "gcr.io/distroless/static-debian13:nonroot" +
 		"@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5"
 
-	// edgeName is the container that answers as the outer edge of K01, edgeWorkload its name inside the
-	// platform, and doorWorkload the unit to which it lets people through.
-	edgeName     = "edge"
-	edgeWorkload = "k01"
-	doorWorkload = "k02"
-	// outsidePlace is where a program of the outside world finds its files.
+	// outsidePlace is where the customer's program finds its files, doorPlace where a unit finds the
+	// certificate of its outer door.
 	outsidePlace = "/run/outside"
+	doorPlace    = "/run/door"
 	// providerWait bounds how long Keycloak may take until it answers.
 	providerWait = 3 * time.Minute
-
-	componentFile = "component.pem"
-	bundleKeyFile = "bundle-key.pem"
 )
 
-// addOutside adds the outside world to the installation. Its programs are no part of the platform: only
-// the edge reaches it, as K01 does.
+// addOutside adds the outside world to the installation. Its programs are no part of the platform and
+// do not reach it, except through the outer doors.
 func (s *Stand) addOutside(content *file) error {
 	program, err := os.Executable()
 	if err != nil {
@@ -55,10 +45,16 @@ func (s *Stand) addOutside(content *file) error {
 		outside.ProviderName: {},
 	}
 	content.Services[outside.CustomerName] = customer
-	edge := s.own(program, edgeName, outside.EdgeFiles)
-	edge.Networks[openNetwork] = attachment{Address: s.openHost(edgeName), Aliases: []string{outside.PlatformHost}}
-	content.Services[edgeName] = edge
 	return nil
+}
+
+// open returns the place of a unit in the outside world. One with an outer door is known there by a host.
+func (s *Stand) open(unit installation.Unit, place string) attachment {
+	found := attachment{Address: s.openHost(place)}
+	if unit.Door != "" {
+		found.Aliases = []string{outside.Doors[unit.Door]}
+	}
+	return found
 }
 
 // provider returns the container of Keycloak. It works in its own directories when it starts this way,
@@ -75,7 +71,7 @@ func (s *Stand) provider() service {
 	}
 }
 
-// own returns a container that runs one of the programs of the outside world, whose command is its name.
+// own returns a container that runs a program of the outside world, whose command is its name.
 func (s *Stand) own(program, name, files string) service {
 	described := s.container(name, ownImage)
 	described.Entry = []string{"/stand", "-directory", outsidePlace, name}
@@ -86,56 +82,15 @@ func (s *Stand) own(program, name, files string) service {
 	return described
 }
 
-// invite gives the edge the certificate of K01.
-func (s *Stand) invite(ctx context.Context) error {
-	if _, err := s.Identity(ctx, edgeWorkload); err != nil {
-		return err
-	}
-	files, err := os.OpenRoot(s.directory)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = files.Close() }()
-	for target, source := range map[string]string{
-		componentFile: "acting/" + edgeWorkload + ".pem",
-		bundleKeyFile: "enrolment/" + s.place(edgeWorkload) + "/bundle-key.pem",
-	} {
-		content, err := files.ReadFile(source)
-		if err != nil {
-			return err
-		}
-		if err := files.WriteFile("outside/"+outside.EdgeFiles+"/"+target, content, 0o600); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// Edge runs the outer edge of K01 in its container: it reaches K02 with the certificate of K01.
-func Edge(ctx context.Context, directory string) error {
-	name, nameErr := identity.NewName(Name, edgeWorkload)
-	text, textErr := fs.ReadFile(os.DirFS(directory), bundleKeyFile)
-	if err := errors.Join(nameErr, textErr); err != nil {
-		return err
-	}
-	key, err := unit.ParseBundleKey(text)
-	if err != nil {
-		return err
-	}
-	own, err := identity.Enrol(ctx, identity.Enrolment{
-		Name: name, Address: addressOf(Authority), BundleKey: key, State: filepath.Join(directory, componentFile),
-	})
-	if err != nil {
-		return err
-	}
-	return outside.Edge(ctx, directory, own.Transport(doorWorkload), addressOf(doorWorkload))
-}
-
 // Way returns the way of a browser on this machine to the outside world.
 func (s *Stand) Way() (*http.Transport, error) {
-	return outside.Way(s.path("outside"), map[string]string{
-		outside.ProviderHost: s.openHost(outside.CustomerName), outside.PlatformHost: s.openHost(edgeName),
-	})
+	places := map[string]string{outside.ProviderHost: s.openHost(outside.CustomerName)}
+	for _, unit := range s.installation.Units {
+		if unit.Door != "" {
+			places[outside.Doors[unit.Door]] = s.openHost(unit.Places()[0])
+		}
+	}
+	return outside.Way(s.path("outside"), places)
 }
 
 // People returns the passwords of the customer's people by their names.

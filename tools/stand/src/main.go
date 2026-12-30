@@ -28,7 +28,6 @@ stand [flags] stop           ends all units and deletes what they stored
 Inside the containers of the stand, with the directory of their files:
 
 stand [flags] customer       answers as the customer's identity provider, before Keycloak
-stand [flags] edge           answers as the outer edge of K01
 `
 
 func main() {
@@ -58,11 +57,8 @@ func run(ctx context.Context, arguments []string) error {
 	if err != nil {
 		return err
 	}
-	switch flags.Arg(0) {
-	case "customer":
+	if flags.Arg(0) == outside.CustomerName {
 		return outside.Customer(ctx, place)
-	case "edge":
-		return containers.Edge(ctx, place)
 	}
 	units, err := installation.Load(os.DirFS(*repository))
 	if err != nil {

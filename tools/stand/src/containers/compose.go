@@ -19,7 +19,7 @@ const (
 	eventsImage   = "nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523"
 
 	// platform is the network of all units; it has no way to the outside. Only a unit whose
-	// description names something outside is also in the open one.
+	// description names something outside, or somebody who comes in from there, is also in the open one.
 	platform    = "platform"
 	subnet      = "172.31.77.0/24"
 	openNetwork = "outside"
@@ -29,7 +29,7 @@ const (
 	// port is where every unit of ours answers.
 	port = "8443"
 	// identityContract is the contract of whoever issues the tokens. K02 and everybody who checks its
-	// tokens know it by the address that browsers use, which is the outer edge of K01.
+	// tokens know it by the address that browsers use, which leads to K01.
 	identityContract = "k02.identity.v1"
 )
 
@@ -96,8 +96,8 @@ func (s *Stand) composeFile() ([]byte, error) {
 		}
 		for index, place := range unit.Places() {
 			described := s.unit(unit, index)
-			if unit.Outside != "" {
-				described.Networks[openNetwork] = attachment{Address: s.openHost(place)}
+			if unit.Outside != "" || unit.Door != "" {
+				described.Networks[openNetwork] = s.open(unit, place)
 			}
 			content.Services[place] = described
 		}
@@ -147,6 +147,9 @@ func (s *Stand) unit(unit installation.Unit, index int) service {
 	if unit.Configuration != "" {
 		described.Volumes = append(described.Volumes, s.input("configuration/"+unit.Workload, "/run/configuration"))
 	}
+	if unit.Door != "" {
+		described.Volumes = append(described.Volumes, s.input("outside/"+outside.DoorFiles+"/"+unit.Door, doorPlace))
+	}
 	for _, each := range unit.Volumes {
 		described.Volumes = append(described.Volumes, s.mount(kept(place, each), inside(each)))
 	}
@@ -193,6 +196,9 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	}
 	if unit.Configuration != "" {
 		settings["CONFIGURATION_FILE"] = "/run/configuration/configuration.json"
+	}
+	if unit.Door != "" {
+		settings["OUTSIDE_LISTEN"], settings["OUTSIDE_CERTIFICATE_FILE"] = ":443", doorPlace+"/identity.pem"
 	}
 	for _, each := range unit.Volumes {
 		settings[each.Setting] = inside(each)

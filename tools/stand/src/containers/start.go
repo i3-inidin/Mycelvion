@@ -40,7 +40,7 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.compose(ctx, "up", "--detach", "--wait", Authority); err != nil {
 		return err
 	}
-	if err := errors.Join(s.certify(ctx), s.invite(ctx)); err != nil {
+	if err := s.certify(ctx); err != nil {
 		return err
 	}
 	if err := s.compose(ctx, "up", "--detach", databaseName, eventsName); err != nil {

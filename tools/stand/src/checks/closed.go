@@ -20,9 +20,10 @@ import (
 var kernel = []string{"k02", "k03", "k13", "k14", "k18"}
 
 // Closed ends the trust kernel for a while and checks that no other unit does anything without it
-// (I-03): every operation answers every caller with a halt. It neither does what was asked, nor does it
-// refuse for a reason that is missing in the evidence chain. Only the telemetry works, so that somebody
-// notices. K22 goes on, because the callers of this check get their certificates from it.
+// (I-03): every operation answers every component with a halt. It neither does what was asked, nor does
+// it refuse for a reason that is missing in the evidence chain. Callers from outside who show nothing get
+// nothing either. Only the telemetry works, so that somebody notices. K22 goes on, because the callers of
+// this check get their certificates from it.
 func Closed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	signer, err := jose.GenerateLocalSigner()
 	if err != nil {

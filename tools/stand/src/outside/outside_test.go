@@ -97,7 +97,7 @@ func TestAConfigurationGetsTheAuthorityOfThisWorld(t *testing.T) {
 // site serves pages of the platform's host with the certificate of an outside world.
 func site(t *testing.T, directory string, pages http.Handler) (address, port string) {
 	t.Helper()
-	own, err := shown(filepath.Join(directory, EdgeFiles))
+	own, err := shown(filepath.Join(directory, DoorFiles, "people"))
 	if err != nil {
 		t.Fatal(err)
 	}

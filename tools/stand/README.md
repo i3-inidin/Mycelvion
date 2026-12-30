@@ -10,7 +10,7 @@ The stand knows no unit. It reads `services/*/unit.json` (contract `k18.unit.v1`
 |---|---|
 | `stand edges` | Shows who calls and follows whom. It fails when a description names a connection that the contracts do not allow |
 | `stand -tag <tag> start` | Starts K22's development stand-in, gives the database and the event transport their certificates, creates databases and streams, and starts all units and the outside world |
-| `stand check closed` | Ends the units of the trust kernel for a while. Then it calls every operation of every other unit as every component that may call it and as one that may not, and every program as a component that does not use it. Every answer must be a halt. It also checks that K15 has heard from every unit, and that nothing of what a broken unit might send has got through its filter. At the end it starts the trust kernel again |
+| `stand check closed` | Ends the units of the trust kernel for a while. Then it calls every operation of every other unit as every component that may call it and as one that may not, and every program as a component that does not use it. Every answer must be a halt. What is meant for callers from outside, it calls at the outer door of the unit as somebody who shows nothing, and they must not get in. It also checks that K15 has heard from every unit, and that nothing of what a broken unit might send has got through its filter. At the end it starts the trust kernel again |
 | `stand report` | Shows the state and the last messages of all containers |
 | `stand stop` | Ends everything and deletes what was stored |
 
@@ -18,18 +18,18 @@ The images come from `tools/containers/build.sh`. The stand keeps its files, inc
 
 ## The outside world
 
-An installation needs a customer with an identity provider, and an address at which browsers reach it. The stand plays both (`src/outside`), with certificates of an authority that exists only while it runs:
+An installation needs a customer with an identity provider, and hosts at which people reach it. The stand plays the customer (`src/outside`) and gives every unit with an outer door its host. The certificates come from an authority that exists only while the stand runs:
 
 | Host | What answers |
 |---|---|
 | `idm.example.org` | Keycloak with the realm `customer`, behind a program of the stand, because Keycloak has no certificate that K02 accepts and cannot check that of the platform |
-| `mycelvion.example.org` | A stand-in of K01's outer edge that lets browsers and the identity provider through to K02. It goes when K01 is there |
+| `mycelvion.example.org` | The unit whose description has the door `people`, which is K01. It also lets browsers and the identity provider through to K02 |
 
 The customer has a group for every group that the shipped rules of K03 name, with two people in each, for example `auditors-1` and `auditors-2`, and two people without any of these rights, `staff-1` and `staff-2`. Their passwords are new in every run. In the configuration document of a unit, a certificate with the text `of the outside world of the stand` stands for that of the authority.
 
 ## Containers
 
-- Two networks: `platform` has no way to the outside; only the edge and a unit whose description names something outside are also in `outside`.
+- Two networks: `platform` has no way to the outside; only a unit whose description names something outside, or has a door, is also in `outside`. One with a door finds its certificate in `/run/door` and answers at port 443.
 - Every unit gets only its own directories, a read-only root file system and no rights. A unit whose instances know each other runs as often as its description says; its name leads to any of them.
 - A program that is not ours is in a network that it shares only with its companion, runs as the user and with the rights its description names, keeps its data in a volume, and finds the files of its service in a directory that it cannot change.
 - PostgreSQL and NATS accept only TLS 1.3 with post-quantum algorithms and certificates of the installation. Their certificates are files that the stand writes once at the start.

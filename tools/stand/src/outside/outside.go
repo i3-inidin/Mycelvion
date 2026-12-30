@@ -1,5 +1,5 @@
 // Package outside plays what lies around an installation: a customer with an identity provider and
-// people, and the address at which browsers reach K01. Nothing of it belongs to the platform.
+// people, and the hosts by which the platform is known there. Nothing of it belongs to the platform.
 package outside
 
 import (
@@ -15,7 +15,7 @@ import (
 const (
 	// ProviderHost is where the customer's identity provider answers.
 	ProviderHost = "idm.example.org"
-	// PlatformHost is where the outer edge of K01 answers.
+	// PlatformHost is where the platform answers people and their programs.
 	PlatformHost = "mycelvion.example.org"
 	// Home is where K01 takes people back after they have signed in.
 	Home = "https://" + PlatformHost + "/signed-in"
@@ -27,13 +27,16 @@ const (
 	peopleFile   = "people.json"
 )
 
-// The directories of the outside world: one for each of its two programs, and what the identity
-// provider reads when it starts.
+// The directories of the outside world: one for the customer's program, one with a directory for each
+// door of the platform, and what the identity provider reads when it starts.
 const (
 	CustomerFiles = "customer"
-	EdgeFiles     = "edge"
+	DoorFiles     = "doors"
 	RealmFiles    = "realm"
 )
+
+// Doors are the hosts of the units that have an outer door, by who comes in there (contract k18.unit.v1).
+var Doors = map[string]string{"people": PlatformHost}
 
 // unknown stands in the configuration document of a unit for the authority of the outside world, which
 // exists only while the stand runs.
@@ -50,8 +53,7 @@ func Create(directory string, groups []string) error {
 	realm, realmErr := realmOf(groups, people)
 	list, listErr := json.Marshal(people)
 	provider, providerErr := authority.certify(ProviderHost)
-	platform, platformErr := authority.certify(PlatformHost)
-	if err := errors.Join(realmErr, listErr, providerErr, platformErr); err != nil {
+	if err := errors.Join(realmErr, listErr, providerErr); err != nil {
 		return err
 	}
 	// Keycloak runs as a user of its own, so everybody on this machine can read its people. They exist
@@ -59,12 +61,19 @@ func Create(directory string, groups []string) error {
 	if err := write(filepath.Join(directory, RealmFiles, realmName+"-realm.json"), realm, 0o755, 0o644); err != nil {
 		return err
 	}
-	for name, content := range map[string][]byte{
+	files := map[string][]byte{
 		anchorFile: authority.anchor(), peopleFile: list,
 		CustomerFiles + "/" + anchorFile:   authority.anchor(),
 		CustomerFiles + "/" + identityFile: provider,
-		EdgeFiles + "/" + identityFile:     platform,
-	} {
+	}
+	for door, host := range Doors {
+		shown, err := authority.certify(host)
+		if err != nil {
+			return err
+		}
+		files[DoorFiles+"/"+door+"/"+identityFile] = shown
+	}
+	for name, content := range files {
 		if err := write(filepath.Join(directory, filepath.FromSlash(name)), content, 0o700, 0o600); err != nil {
 			return err
 		}
