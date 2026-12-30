@@ -64,20 +64,24 @@ const (
 	formWords     = "words"
 )
 
-// account is an account number in a text.
+// account is an account number in a text, with the way in which it is written.
 type account struct {
-	number, form string
-	// end is the place behind it, for numbers that stand in the text sign by sign.
-	end int
+	person
+	form string
 }
 
-// accounts returns the account numbers a text contains in any of the forms. depth counts how often the
+// accountNumber returns an account number that does not stand in the text sign by sign.
+func accountNumber(number, form string) account {
+	return account{person{class: classIBAN, value: number}, form}
+}
+
+// hidden returns the account numbers that a text has in words or encoded. depth counts how often the
 // text has been decoded already.
-func accounts(text string, depth int) []account {
-	found := written(text)
+func hidden(text string, depth int) []account {
+	var found []account
 	for _, each := range written(spoken(text)) {
 		if each.form == formWords {
-			found = append(found, account{number: each.number, form: formWords})
+			found = append(found, accountNumber(each.value, formWords))
 		}
 	}
 	if depth == deepest {
@@ -87,8 +91,8 @@ func accounts(text string, depth int) []account {
 		if utf8.ValidString(inner) { // otherwise it is a picture or the like
 			inner = fold(inner)
 		}
-		for _, each := range accounts(inner, depth+1) {
-			found = append(found, account{number: each.number, form: formBase64})
+		for _, each := range slices.Concat(written(inner), hidden(inner, depth+1)) {
+			found = append(found, accountNumber(each.value, formBase64))
 		}
 	}
 	return found
@@ -100,7 +104,7 @@ func written(text string) []account {
 	for place := 0; place < len(text); {
 		if each, ok := accountAt(text, place); ok {
 			found = append(found, each)
-			place = each.end
+			place = each.place[1]
 			continue
 		}
 		place++
@@ -135,7 +139,8 @@ func accountAt(text string, place int) (account, bool) {
 	if !checks(number[:length]) {
 		return account{}, false
 	}
-	found := account{number: string(number[:length]), form: formPlain, end: from.next}
+	found := accountNumber(string(number[:length]), formPlain)
+	found.place = [2]int{place, from.next}
 	switch {
 	case spelled:
 		found.form = formWords

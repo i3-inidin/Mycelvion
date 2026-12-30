@@ -9,7 +9,7 @@ Every operation answers `k11.unavailable.not_built` until it is built; identity,
 | Package | Task |
 |---|---|
 | `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
-| `detect` | What the content of an action contains, as numbers and codes: account numbers and recipients (LLD 3.2) |
+| `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
 
 ## Contracts
 

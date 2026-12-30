@@ -1347,7 +1347,7 @@
       }
      },
      "amounts": {
-      "description": "Amounts of money in the text",
+      "description": "Amounts of money in the text, a number next to the mark of a currency",
       "type": "object",
       "required": [
        "count",
@@ -1357,12 +1357,14 @@
       "properties": {
        "count": {
         "type": "integer",
-        "minimum": 0
+        "minimum": 0,
+        "description": "Different amounts"
        },
        "largest_cents": {
+        "description": "Largest one in hundredths of its currency; 0 without any, and 2^53 - 1 for everything above. Where a number can be read in two ways, the larger one counts.\n",
         "type": "integer",
         "minimum": 0,
-        "description": "Largest one in cents of its currency; 0 without any"
+        "maximum": 9007199254740991
        }
       }
      },

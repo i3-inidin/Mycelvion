@@ -18,8 +18,10 @@ type Content struct {
 
 // Facts are what detectors say about a content (contract k11.rulebook.v1, Facts).
 type Facts struct {
-	Recipients Recipients `json:"recipients"`
-	IBANs      IBANs      `json:"ibans"`
+	Recipients   Recipients   `json:"recipients"`
+	IBANs        IBANs        `json:"ibans"`
+	Amounts      Amounts      `json:"amounts"`
+	PersonalData PersonalData `json:"personal_data"`
 }
 
 // Recipients says whom the action reaches.
@@ -35,6 +37,20 @@ type Recipients struct {
 type IBANs struct {
 	Count int      `json:"count"`
 	Forms []string `json:"forms"`
+}
+
+// Amounts says how many different amounts of money there are, and the largest in hundredths of its
+// currency.
+type Amounts struct {
+	Count        int   `json:"count"`
+	LargestCents int64 `json:"largest_cents"`
+}
+
+// PersonalData says how many different values there are that name or reach a person, and of which
+// classes.
+type PersonalData struct {
+	Count   int      `json:"count"`
+	Classes []string `json:"classes"`
 }
 
 // Detector finds the facts for one organisation.
@@ -56,12 +72,17 @@ func New(domains []string) *Detector {
 // it has markup, as a reader sees it.
 func (d *Detector) Facts(content Content) Facts {
 	text := strings.Join(content.Texts, "\n")
-	var found findings
+	found := findings{values: map[string]map[string]bool{}, forms: map[string]bool{}, amounts: map[amount]bool{}}
 	found.search(fold(text))
 	if seen, ok := shown(text); ok {
 		found.search(fold(seen))
 	}
-	return Facts{Recipients: d.recipients(content.Recipients), IBANs: found.accounts()}
+	return Facts{
+		Recipients:   d.recipients(content.Recipients),
+		IBANs:        IBANs{Count: len(found.values[classIBAN]), Forms: slices.Sorted(maps.Keys(found.forms))},
+		Amounts:      Amounts{Count: len(found.amounts), LargestCents: found.largest},
+		PersonalData: found.personalData(),
+	}
 }
 
 // recipients tells the addresses of the organisation from others. A subdomain is internal only if it
@@ -81,22 +102,49 @@ func (d *Detector) recipients(addresses []string) Recipients {
 	return found
 }
 
-// findings are the values that detectors have found. They stay in this package.
+// findings are the values that detectors have found, each once. They stay in this package.
 type findings struct {
-	numbers, forms map[string]bool
+	// values are personal data by class, and forms the ways in which account numbers are written.
+	values  map[string]map[string]bool
+	forms   map[string]bool
+	amounts map[amount]bool
+	largest int64
 }
 
-// search adds what a folded text contains.
+// search adds what a folded text contains. The parts of an account number are neither an amount nor a
+// telephone number, so what is found sign by sign is taken out first.
 func (f *findings) search(text string) {
-	if f.numbers == nil {
-		f.numbers, f.forms = map[string]bool{}, map[string]bool{}
+	var open []person
+	for _, each := range written(text) {
+		f.forms[each.form] = true
+		open = append(open, each.person)
 	}
-	for _, each := range accounts(text, 0) {
-		f.numbers[each.number], f.forms[each.form] = true, true
+	for _, each := range hidden(text, 0) {
+		f.forms[each.form] = true
+		f.add(each.person)
+	}
+	text = cut(text, open)
+	for _, each := range slices.Concat(open, persons(text)) {
+		f.add(each)
+	}
+	for _, each := range amounts(text) {
+		f.amounts[each], f.largest = true, max(f.largest, each.hundredths)
 	}
 }
 
-// accounts returns the facts about account numbers.
-func (f *findings) accounts() IBANs {
-	return IBANs{Count: len(f.numbers), Forms: slices.Sorted(maps.Keys(f.forms))}
+// add notes a value.
+func (f *findings) add(found person) {
+	if f.values[found.class] == nil {
+		f.values[found.class] = map[string]bool{}
+	}
+	f.values[found.class][found.value] = true
+}
+
+// personalData returns the facts about everything that names or reaches a person.
+func (f *findings) personalData() PersonalData {
+	facts := PersonalData{Classes: slices.Sorted(maps.Keys(f.values))}
+	for _, values := range f.values {
+		facts.Count += len(values)
+	}
+	return facts
 }
