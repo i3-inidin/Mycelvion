@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.8 (a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 30 Dec 2026, draft 0.9 (purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -98,7 +98,7 @@ Requires either two different people whom K03 allows to halt the installation (s
 
 ### 3.5 Watchers
 
-These are all things that K14 does by itself. The operator can shorten the times, never lengthen them; what happens then is fixed.
+These are all things that K14 does by itself; its calls and entries for them have the purpose `system.halt`. The operator can shorten the times, never lengthen them; what happens then is fixed.
 
 | What K14 sees | When | What it does | How it ends |
 |---|---|---|---|

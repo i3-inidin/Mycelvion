@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.16.0",
+ "version": "0.17.0",
  "consumers": [
   "all"
  ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "data_classes": [
    {
     "id": "public",
@@ -200,6 +200,10 @@
    {
     "id": "system.halt-state",
     "description": "Follow the halt state of K14"
+   },
+   {
+    "id": "system.halt",
+    "description": "Halt the installation when the evidence chain or the keys are missing, end such a halt, and write both into the evidence chain; for this K14 asks K13 and K18 how they are (K14 LLD 3.5)\n"
    },
    {
     "id": "system.verification-keys",
