@@ -119,7 +119,8 @@ func (l *Ledger) Run(log *slog.Logger) func(ctx context.Context) error {
 	}
 }
 
-// Round gives back what expired reservations hold, and tells others which periods have begun.
+// Round gives back what expired reservations hold, tells others which periods have begun, and measures
+// the budgets of the areas.
 func (l *Ledger) Round(ctx context.Context) error {
 	for {
 		expired, err := l.expire(ctx)
@@ -135,7 +136,7 @@ func (l *Ledger) Round(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return l.measure(ctx)
 }
 
 // expire ends reservations whose lease is over and returns how many. Those that a request or another

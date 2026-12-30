@@ -15,6 +15,7 @@ Built so far: reservations for the costs of calls, from the estimate to the comm
 | `k02.identity.v1` | – | called: `getFacts` for the groups of a person; tokens through [go-trust](../../libs/go-trust/README.md) |
 | `k03.decision.v1` | – | called through [go-trust](../../libs/go-trust/README.md): `cost.read` and `cost.manage` on the `CostScope` of an area |
 | `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k15.telemetry.v1` | 0.3 | reported: the measurement `budgets.used`, besides what every unit reports |
 
 ## Run locally
 
@@ -44,6 +45,8 @@ Health as in every unit. Two notices in the health report need an administrator 
 |---|---|
 | `evidence of budgets` | K13 does not take the entries about exhausted budgets. They follow as soon as it does |
 | `events of budgets` | The event transport does not take events. They follow later, in their order |
+
+`mycelvion.k16.budgets.used` says every five seconds how much of the budgets of the areas is used in the running period, from 0 to 1 and beyond, by area and by kind and period, e.g. `hard-month`. K15 warns at 0.9. A budget that was deleted is reported with 0. Budgets of groups, agents and people are not measured.
 
 What the callers get when something is missing:
 

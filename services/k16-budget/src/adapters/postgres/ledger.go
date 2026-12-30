@@ -70,13 +70,14 @@ type Ledger struct {
 	begun map[periods.Length]time.Time
 	// proving has a place for every transaction that may wait for K13.
 	proving chan struct{}
+	levels  levels
 }
 
 // NewLedger returns the ledger in a database that has the schema of Migrations.
 func NewLedger(database *store.Store, catalogue *problem.Catalogue, rules Rules) *Ledger {
 	return &Ledger{
 		Rules: rules, database: database, catalogue: catalogue, begun: map[periods.Length]time.Time{},
-		proving: make(chan struct{}, rules.Proving),
+		proving: make(chan struct{}, rules.Proving), levels: newLevels(database.Telemetry()),
 	}
 }
 

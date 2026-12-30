@@ -88,6 +88,7 @@ func start(t *testing.T) *stage {
 		}},
 	})
 	maps.Copy(settings, carrier.Settings())
+	settings["TELEMETRY_INTERVAL"] = "1s"
 	own := component()
 	own.Build = func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		connected, err := connect(ctx, base)

@@ -88,3 +88,11 @@ type State struct {
 
 	Count Count
 }
+
+// Share returns which part of the amount is used. A budget of nothing is used up from the start.
+func (s State) Share() float64 {
+	if s.Amount == 0 {
+		return 1
+	}
+	return float64(s.Count.Used) / float64(s.Amount)
+}

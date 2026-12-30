@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 (amounts 2.1, commits, undefined limits, events 3.4, administration, FOCUS and data requests 4.1 to 4.3, deviations 8; cost caps for calls, ADR-0029) |
+| **Version** | 30 Dec 2026, draft 0.3 (amounts 2.1, commits, undefined limits, events 3.4, measurement for K15 3.5, administration, FOCUS and data requests 4.1 to 4.3, deviations 8; cost caps for calls, ADR-0029) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k16-budget.openapi.yaml`](../../../contracts/k16-budget.openapi.yaml), [`k16-events.asyncapi.yaml`](../../../contracts/k16-events.asyncapi.yaml); errors in [`k16-errors.yaml`](../../../contracts/k16-errors.yaml); evidence types `k16.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -70,6 +70,10 @@ Periods are calendar-based in the installation's time zone (setting `MYCELVION_K
 | `k16.period.reset` | A day, a week or a month begins |
 
 Every consumer receives every event. Nothing is therefore published about user budgets and group defaults: K01 reads a person's own state with `GET /v1/budgets?mine=true`. Thresholds of groups and agents are published only if at least five people are behind the amount (section 4); one that is reached before follows as soon as there are enough. A person is behind an amount from the first commit on. K13 gets `k16.budget` with `exhausted` for budgets of every scope; the entry names the budget, not the person. Events and these entries wait in the transaction of the change and are sent afterwards, so none is lost.
+
+### 3.5 Measurement for K15
+
+K15 warns when 90 % of the budget of an area are used (K15 LLD 3). It does not follow the events for that: K16 reports the measurement `budgets.used`, the share of every area budget that is used in the running period, by area, kind and period. Nothing is measured about budgets of groups, agents and people, because a measurement cannot say how many people are behind it.
 
 ---
 

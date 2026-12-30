@@ -35,9 +35,15 @@ FROM unnest($3::timestamptz[], $4::text[]) WITH ORDINALITY AS wanted (starts, te
 // BudgetsIn returns the budgets of an area. Those of people come without a count, because everybody has
 // a counter of their own there.
 func (l *Ledger) BudgetsIn(ctx context.Context, area wire.Area) ([]budgets.State, error) {
+	return l.inPeriod(ctx, budgetsOfArea, string(area))
+}
+
+// inPeriod returns the budgets that a statement finds, with what counts in each as a whole in the
+// running period.
+func (l *Ledger) inPeriod(ctx context.Context, statement string, arguments ...any) ([]budgets.State, error) {
 	var found []budgets.State
 	err := l.database.Read(ctx, func(tx pgx.Tx) error {
-		all, err := list(ctx, tx, budgetsOfArea, string(area))
+		all, err := list(ctx, tx, statement, arguments...)
 		if err != nil {
 			return err
 		}

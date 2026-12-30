@@ -36,6 +36,23 @@ func TestSubjectsOfAScope(t *testing.T) {
 	}
 }
 
+// More than a budget can be used, when calls cost more than they were estimated to.
+func TestShare(t *testing.T) {
+	for _, test := range []struct {
+		amount, used money.Amount
+		wanted       float64
+	}{
+		{money.Cents(100), 0, 0}, {money.Cents(100), money.Cents(95), 0.95},
+		{money.Cents(100), money.Cents(125), 1.25}, {0, 0, 1},
+	} {
+		state := budgets.State{Budget: of(budgets.Area, "sales"), Count: budgets.Count{Used: test.used}}
+		state.Amount = test.amount
+		if share := state.Share(); share != test.wanted {
+			t.Errorf("%d of %d: %g instead of %g", test.used, test.amount, share, test.wanted)
+		}
+	}
+}
+
 // A change touches only what it names; an empty list of thresholds is a list.
 func TestChanges(t *testing.T) {
 	before, amount, hard := of(budgets.Area, "sales"), money.Cents(50), false
