@@ -18,22 +18,35 @@ $defs:
     type: object
     required: [purpose, algorithm]
     description: >
-      Classical algorithms sign `hash`; ML-DSA signs `mu`. For dual purposes (K18 LLD 4.11)
-      both are sent and both signatures are returned.
+      ES256 and ES384 sign `hash`, ML-DSA signs `mu`, EdDSA signs `message`. For dual purposes
+      (K18 LLD 4.11) the input of both algorithms is sent and both signatures are returned.
     properties:
       purpose: { $ref: "#/$defs/PurposeName" }
       key:
-        description: Optional; without it, the active version of the purpose
+        description: >
+          The key for `algorithm`; without it, the active version of the purpose. With `mu` the
+          caller names the key it computed mu with (here or in `additional_key`).
         $ref: "common.yaml#/$defs/KeyRef"
       hash: { $ref: "common.yaml#/$defs/Hash" }
       mu:
         description: External mu of FIPS 204 (64 bytes), computed by the caller over the message with the ML-DSA public key from the JWKS
         type: string
         contentEncoding: base64url
+        pattern: "^[A-Za-z0-9_-]{86}$"
+      message:
+        description: >
+          Only for EdDSA, which signs the message itself and not its hash (RFC 8032): a statement of
+          at most 4 KB that names what is signed by its hash. The journal keeps its SHA-256 only.
+        type: string
+        contentEncoding: base64url
+        maxLength: 5462
       algorithm: { $ref: "#/$defs/SignatureAlgorithm" }
       additional:
         description: Second algorithm for dual purposes, e.g. ML-DSA-65 (K18 LLD 4.11)
         $ref: "#/$defs/SignatureAlgorithm"
+      additional_key:
+        description: The key for `additional`
+        $ref: "common.yaml#/$defs/KeyRef"
     additionalProperties: false
   SignResult:
     type: object
@@ -60,7 +73,7 @@ $defs:
     properties:
       purpose: { $ref: "#/$defs/PurposeName" }
       ring:
-        description: Ring for user-bound or personal purposes
+        description: Ring for user-bound or personal purposes, by its identifier (`ring` of the created key)
         type: string
       data_key:
         description: Existing data key; if missing, a new one is generated
@@ -121,6 +134,15 @@ $defs:
           holder:
             description: Pseudonym from K02, never a name
             type: string
+          year:
+            description: Only for k13.person, which has one ring per person, year and retention class (K13 LLD 2.3)
+            type: integer
+            minimum: 2026
+            maximum: 9999
+          retention:
+            description: Only for k13.person
+            type: string
+            enum: [short, standard, long]
     additionalProperties: false
   Key:
     type: object
@@ -138,6 +160,7 @@ $defs:
         type: string
         enum: [sigillarch, openbao, azure-keyvault, pkcs11, test]
       ring:
+        description: Identifier of the ring, <purpose>/<holder>, for k13.person <purpose>/<holder>/<year>/<retention>
         type: string
       created: { $ref: "common.yaml#/$defs/Timestamp" }
       rotation_due: { $ref: "common.yaml#/$defs/Timestamp" }

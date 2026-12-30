@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.10 (part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 30 Dec 2026, draft 0.11 (Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Part 3** | [lld-secrets.md](lld-secrets.md): secrets held by components (ADR-0038) |
@@ -52,7 +52,7 @@ flowchart LR
 | **Key** | `ref` (`<purpose>/<name>@<version>`), `purpose`, `area`, `algorithm`, `store` (adapter and ID in the store), `state` (active, verify_only, locked, destroyed), `created`, `rotation_due`, `ring` (optional) | No key material. Material lives only in the store. |
 | **Key rule** | `purpose`, `operations` (sign, wrap, unwrap, destroy), `allowed_callers` (component IDs), `user_bound` (yes/no), `max_rate`, `version`, `signature` | Part of the package; changed only by update or signed rule document. |
 | **Ring** | `id`, `kind` (user, evidence_person), `holder` (pseudonym), `area`, `state` | Groups keys that are destroyed together (analysis 9.5). |
-| **Journal entry** | `sequence`, `previous_hash`, `time`, `caller`, `sub` (pseudonym), `run`, `operation`, `key`, `input_hash`, `result` (ok, denied, halted), `hash` | Never plaintext or key material. |
+| **Journal entry** | `sequence`, `previous_hash`, `time`, `caller`, `sub` (pseudonym), `run`, `operation`, `key`, `input_hash` (the hash given, or the SHA-256 of μ or of the statement), `result` (ok, denied, halted), `hash` | Never plaintext or key material. |
 | **Destruction certificate** | `id`, `key` or `ring`, `versions`, `requested`, `executed`, `backup_free_from`, `grade` (N1 signed by the store, N2 attested by the facade), `store_proof` (if any), `signature` | Sent as an event to K13 and K17. |
 | **Destruction list** | References of all destroyed keys and rings with certificate | Also stored in K13; reapplied after every restore (6.2). |
 
@@ -96,11 +96,11 @@ Images and charts are **not** signed in an installation but at INIDIN OÜ in the
 
 ### 4.1 Operations
 
-Contract `k18.key-service.v1`. All operations except JWKS require the mandatory context from the interface catalogue (mTLS, access token, purpose, run).
+Contract `k18.key-service.v1`. All operations except JWKS require the mandatory context from the interface catalogue (mTLS, purpose, run); a person's access token is needed only for user-bound rings (4.3).
 
 | Operation | Path | Result |
 |---|---|---|
-| Sign | `POST /v1/sign` | Signature over a given hash; the facade never sees the content |
+| Sign | `POST /v1/sign` | Signature over a given hash, external μ or short statement (4.2); the facade never sees the content |
 | Wrap | `POST /v1/wrap` | New data key, in plaintext for the caller and wrapped for storage; or wrapping of an existing one |
 | Unwrap | `POST /v1/unwrap` | Plaintext of the data key; the caller keeps it in memory for at most 5 minutes |
 | Create key | `POST /v1/keys` | New key or ring for a purpose from the catalogue |
@@ -127,7 +127,8 @@ sequenceDiagram
   F-->>C: Signature, key ref with version
 ```
 
-- The facade signs **only hashes** (SHA-256 or SHA-384). Building the content and the hash stays with the caller. For ML-DSA the caller sends the **external μ** of FIPS 204 (64 bytes, computed over the message with the key's public key from the JWKS) instead of a hash; the result is an ordinary ML-DSA signature over the message (4.11).
+- The facade signs **only hashes** (SHA-256 or SHA-384). Building the content and the hash stays with the caller. For ML-DSA the caller sends the **external μ** of FIPS 204 (64 bytes, computed over the message with the key's public key from the JWKS) instead of a hash and names that key; the result is an ordinary ML-DSA signature over the message (4.11).
+- **Ed25519 is the exception:** it signs the message itself (RFC 8032), and neither JWS nor the signed notes of K13 accept a form over a hash. The caller sends a **statement** of at most 4 KB that names what is signed by its hash, such as a checkpoint, a release of a halt, or the set, version and hash of a policy. Larger or confidential content never goes to the facade. The journal keeps the statement's SHA-256 only.
 - No durably written entry, no signature (I-03; Sigillarch pattern 9.3, item 4).
 - If the store fails, the answer is "halted", never a local fallback signature.
 
@@ -187,7 +188,8 @@ For development and tests there is a `store-test` adapter with keys in memory. T
 
 ### 4.7 Rotation and verification keys
 
-- Rotation runs automatically per the catalogue in section 3. The new version is published in the JWKS first and used for signing only after a lead time (default: 1 hour), so verifiers know it.
+- Rotation runs automatically per the catalogue in section 3. The new version is published in the JWKS first (as `verify_only`) and used for signing only after a lead time (default: 1 hour), so verifiers know it.
+- For five minutes after the switch the facade still signs with the replaced version for a caller that names it: callers read the JWKS at most that late, and the version stays verifiable anyway.
 - Old versions move to `verify_only`. Verification keys for permanently verifiable purposes are also stored in K13, so proofs stay verifiable even after the store is replaced.
 - On suspected compromise: emergency rotation via K14 ("lock key"), state `locked`, event to K19 and K02 (open tokens become invalid).
 
@@ -238,7 +240,7 @@ sequenceDiagram
 
 ### 4.11 Post-quantum signatures
 
-- **Dual signatures:** for purposes marked "A **and** B" the facade signs the hash with the classical key and the external μ with the ML-DSA key, writes one journal entry for both and returns both. Callers deliver them as a JWS JSON serialization with two signatures (`SignatureSet` in `common.yaml`). Verifiers require **both**; a signature set with only one is invalid.
+- **Dual signatures:** for purposes marked "A **and** B" the facade signs the hash (ES256) or the statement (Ed25519) with the classical key and the external μ with the ML-DSA key, writes one journal entry for both and returns both. Callers deliver them as a JWS JSON serialization with two signatures (`SignatureSet` in `common.yaml`). Verifiers require **both**; a signature set with only one is invalid.
 - **Store without ML-DSA (K18-D7):** the facade generates the ML-DSA key with `aws-lc-rs`, stores it only wrapped by an AES-256 key of the store (`k18.pq-wrap`), unwraps it into locked memory for at most 5 minutes, and zeroises it afterwards. The classical part of a dual signature stays in the store, so a forger needs both. For ML-DSA-only purposes (tokens, workload CA) this key is the only one; customers who require hardware protection for them choose a store with ML-DSA (OpenBao 2.7 or later, Sigillarch, an HSM with ML-DSA). The capability report names the source of each signature.
 - **Probe:** at start-up the facade signs and verifies a test vector per purpose and algorithm; a purpose whose algorithms cannot be served is reported as degraded and refused, never downgraded to classical-only.
 

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.4.0
+  version: 0.5.0
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.
     All operations except JWKS require mTLS with the caller's K22 certificate, Mycelvion-Purpose
@@ -17,7 +17,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k18.key-service.v1
-  x-mycelvion-consumers: [k02, k09, k11, k12, k13, k17, k19, k20]
+  x-mycelvion-consumers: [k01, k02, k03, k04, k05, k07, k09, k11, k12, k13, k14, k17, k19, k20]
 servers:
   - url: https://k18-keys.{namespace}.svc
     variables:
@@ -34,8 +34,10 @@ paths:
     post:
       tags: [Use]
       operationId: sign
-      summary: Signature over a hash
-      description: "Signature over a hash."
+      summary: Signature with the keys of a purpose
+      description: >
+        Signature over what the caller has prepared: a hash, the external mu of ML-DSA, or for
+        Ed25519 a short statement. K18 never gets the content that is signed.
       security:
         - mtls: []
         - mtls: []
