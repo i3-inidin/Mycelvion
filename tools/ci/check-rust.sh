@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every Rust check of guideline 5.1 on one crate and reports all failures together.
-# A missing lock file and unformatted code are fixed in place, so that CI can offer the
-# difference as a patch; the check still fails.
+# Outdated generated files, a missing lock file and unformatted code are fixed in place, so that CI
+# can offer the difference as a patch; the check still fails.
 # Usage: tools/ci/check-rust.sh <crate directory>
 # Licence: AGPL-3.0-only
 set -euo pipefail
@@ -36,6 +36,7 @@ formatted() {
   return 1
 }
 
+run "generated files are current" "$root/tools/ci/check-generated.sh" "$crate"
 run "lock file is current" locked
 run "formatting" formatted
 run "lint" cargo clippy --all-targets -- -D warnings -W clippy::pedantic

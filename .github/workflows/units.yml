@@ -66,6 +66,8 @@ jobs:
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
           echo "$HOME/bin" >> "$GITHUB_PATH"
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Install the contract generator's dependency
+        run: python3 -m pip install --user --quiet pyyaml==6.0.3
       - name: Run the Go checks
         run: tools/ci/check-go.sh "${{ matrix.unit }}"
       - name: Offer corrected files as a patch
@@ -104,6 +106,8 @@ jobs:
           mkdir -p "$HOME/bin"
           tar -xzf "$RUNNER_TEMP/deny.tar.gz" -C "$HOME/bin" --strip-components=1 "${name}/cargo-deny"
           echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Install the contract generator's dependency
+        run: python3 -m pip install --user --quiet pyyaml==6.0.3
       - name: Run the Rust checks
         run: tools/ci/check-rust.sh "${{ matrix.unit }}"
       - name: Offer corrected files as a patch

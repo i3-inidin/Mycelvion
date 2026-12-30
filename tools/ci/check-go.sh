@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Runs every Go check of guideline 5.4 on one module and reports all failures together.
-# Files that `go mod tidy` or the formatter would change are changed in place, so that CI can
-# offer the difference as a patch; the check still fails.
+# Files that the contract generator, `go mod tidy` or the formatter would change are changed in
+# place, so that the other checks run with them and CI can offer the difference as a patch; the
+# check itself still fails.
 # Usage: tools/ci/check-go.sh <module directory>
 # Licence: AGPL-3.0-only
 set -euo pipefail
 
+root="$(cd "$(dirname "$0")/../.." && pwd)"
 module="$1"
 cd "$module"
 failed=()
@@ -35,6 +37,7 @@ formatted() {
   return 1
 }
 
+run "generated files are current" "$root/tools/ci/check-generated.sh" "$module"
 run "module files are tidy" tidy
 run "formatting" formatted
 run "vet" go vet ./...
