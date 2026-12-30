@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.18 (what a token reaches, what an index returns, single decisions and completeness 4.1 to 4.3; what a passage is and what the indexes hold of it 2.1, 9; work that waits, fails or is given up 3.1, 8; removal after a deletion 3.4; reading of texts 3.1, 12; changes without new content 3.1, rights that come late 3.2, names of stored originals 2.1, 3.1, signature towards their store 9; changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 30 Dec 2026, draft 0.19 (vectors: model of a generation, order of the work, refusals 3.1; search in both indexes and what is missing 4.1, 4.2, 8; what a token reaches, what an index returns, single decisions and completeness 4.1 to 4.3; what a passage is and what the indexes hold of it 2.1, 9; work that waits, fails or is given up 3.1, 8; removal after a deletion 3.4; reading of texts 3.1, 12; changes without new content 3.1, rights that come late 3.2, names of stored originals 2.1, 3.1, signature towards their store 9; changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml) with [`k09-retrieval.schemas.yaml`](../../../contracts/k09-retrieval.schemas.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml), [`k09-errors.yaml`](../../../contracts/k09-errors.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -40,7 +40,7 @@ flowchart LR
 | Metadata | Objects, revisions, rights, provenance, statements, deletion log, sources | PostgreSQL (CloudNativePG) |
 | Extraction | Text and structure from formats; OCR | Apache Tika server (Apache-2.0), Tesseract (Apache-2.0) |
 | Full text | BM25 search with language analysis (German, English, identifiers) | OpenSearch (Apache-2.0), one index per area |
-| Vectors | Dense search over passages | Qdrant (Apache-2.0), one collection per area and embedding model |
+| Vectors | Dense search over passages | Qdrant (Apache-2.0), one collection per area and generation, whose vectors come from one embedding model |
 | Retrieval service | Snapshot, hybrid search, live search, K03 batch, evidence | Go |
 
 MinIO is not used: its community edition went into maintenance mode in 2025. The originals adapter speaks only the S3 API, so the store can be exchanged per site.
@@ -133,7 +133,7 @@ A change names only what it changes: a missing member keeps its value, `remove` 
 4. It writes `w.ingest` to K13 and only then commits the revision, its rights and its derivation job in one transaction (I-03). What is the same as before changes nothing and leaves no entry. When the content is the same but its data class, container, author, title, link, media type or language is not, the revision stays and `w.ingest` is written again; the text is derived anew when the indexes hold what has changed. The object can be found as soon as its text is in the index.
 5. Derivation jobs run: extraction → passages → full-text index; embeddings via K10 (`model.use` with the object's data class; if no admitted embedding model is allowed for the data class, the object is indexed full-text only); each derivative writes `w.derivative`.
 
-Embedding waits as a job of its own, so that K10 can be away while full text goes on. The queue has a bound: when more jobs wait than the installation allows, the ingest service takes nothing new and answers `k09.unavailable.overloaded`; the worker continues later from its last confirmed item.
+Embedding is a job of its own with its own workers, so that K10 can be away while full text goes on. The queue has a bound, for which vectors do not count, because an object is found without them: when more jobs wait than the installation allows, the ingest service takes nothing new and answers `k09.unavailable.overloaded`; the worker continues later from its last confirmed item.
 
 **From text to passages.** Tika answers with the text as XHTML, for the item and for everything packed into it. K09 reads headings, paragraphs and rows of tables from it, each with its page, slide or sheet, and puts consecutive ones together to passages of at most 1,200 characters. A passage never goes beyond a section, a page or a part of the item, e.g. an attachment; a longer paragraph is divided at a line end, else after a sentence, else between words. Its element path names the part and the headings above it. The range counts the characters of all blocks joined by line breaks. What cannot be read of an item is missing, and the derivative says so.
 
@@ -149,6 +149,12 @@ Embedding waits as a job of its own, so that K10 can be away while full text goe
 | A deleted object cannot be taken out of a store | Again and again, at the latest every two hours; never given up |
 
 Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
+
+**Vectors.** The job is ordered in the same transaction that makes the passages current. The model gets title, element path and text of a passage, up to 64 passages at a time, and passages that have their vectors already are left out, so a long object takes as many turns as it needs. When all passages have one, `w.derivative` with the kind `vector` is written, and the vectors of earlier states are deleted: citations need only the text.
+
+- **One model per generation.** Vectors of two models cannot be compared. For the first object of a generation K09 lets K10 choose a model for content without a label (the default class of the K03 catalogue); its name and its dimensions stay with the generation. Questions go to the same model under the same class, because nobody has said how much the words of a question need to be protected.
+- **On whose behalf.** K09 asks K10 with a token of its own (K02 LLD 7.3) for the area of the object and under the purpose `ingest`, because K03 decides nothing under a system purpose. K02 must know the workload `k09-ingest` with every area that has sources.
+- **Refused.** When no model may be used for the class of an object, it is found by its words only. K09 remembers the refusal for an hour, so that a full sync does not ask for every object, and tries the object again after a day. Nothing counts as failed.
 
 **Several workers, one item.** Deliveries of one item take effect one after the other. A delivery is prepared outside of the transaction, because K02, K18 and the store take their time; when another change of the item was faster, it is prepared again, at most three times, and then refused as `k09.unavailable.overloaded`.
 
@@ -254,7 +260,7 @@ sequenceDiagram
 ```
 
 1. **Snapshot:** the request fixes index generation, rights versions and deletion watermark. Every later step uses only this snapshot (Mnemosarch `QueryEpoch`): one transaction on the metadata resolves all hits of the indexes to objects, current revisions and rights, and a hit that it does not know, or knows only as an old revision, is dropped.
-2. **Search:** BM25 and vector search in the area's partitions, limited to the sources in reach of the question. Each returns up to 200 passages, whatever `top_k` is, because K03 can deny any of them. There is no pre-filter by the groups of the person: their token does not name them, and only K03 decides with them (step 4). K09 embeds the question with the model of the generation; if it cannot, words alone are searched (`mode=fulltext`).
+2. **Search:** BM25 and vector search in the area's partitions, limited to the sources in reach of the question. Each returns up to 200 passages, whatever `top_k` is, because K03 can deny any of them. There is no pre-filter by the groups of the person: their token does not name them, and only K03 decides with them (step 4). K09 asks both indexes at the same time and embeds the question on behalf of its person with the model of the generation; if it cannot, words alone are searched (`mode=fulltext`). The two lists become one by the places a passage has in them (reciprocal rank fusion with the constant 60), because scores of two indexes cannot be compared.
 3. **Live search** for sources in `live_only` or `taken_over` with live enabled, in parallel, with a deadline (default 2 s). For On-Behalf-Of (interactive runs only), K09 obtains the user assertion from K02 (`/v1/user-assertions`, with an agent for its plan step) and the connector performs OBO; for scheduled runs it uses the narrowed application permission on the signer's own resources; for MCP and REST it exchanges the token (K02 LLD 5.4). If the person's session has ended, the live source counts as not answered (`partial`).
 4. **Decision and freshness:** K03 `DecideBatch` with action `read` over all hits; each item carries area, data class, readers, reader persons and source of the snapshot's rights version. Then each allowed index hit from a `taken_over` source whose rights are stale, older than its data class allows, or whose data class requires a live check, is checked through the connector's `liveCheck` in the person's context within the deadline; items the source does not confirm are dropped (3.2, ADR-0035). For a stale item K03 is asked with the readers it had before the revocation was reported: the live check can only take a right away, never give one. A hit that K03 denies never reaches the source, which saves calls and keeps the time of the answer free of hints. Live hits carry the source's own check as `source` and are still decided by K03 for area, purpose and data class.
 5. **Release:** denied hits are dropped without trace in the response; the deletion log is checked once more; `f.retrieval.evidence` (version 2, with `rights_check` and, for index rights, `rights_age_s`) is written per released hit; then the response is returned.
@@ -276,6 +282,8 @@ Each hit is **evidence**: passage text, anchor (object, revision, range), source
 | `unavailable` | No source answered |
 
 The value follows from the sources in reach of the question, never from hits. A source did not answer if an index that holds it did not answer in time, if its first full sync is not complete, if its connector never reported or has been silent for longer than its rights may age, or if it should have been asked live and said nothing. A question that reaches no source is answered `complete`. The value does not speak about single items whose text still waits or cannot be read (3.1).
+
+Only the full-text index has every passage. If it alone does not answer, the vectors still find something: the answer says `mode=vector` and is `partial`, with every source that is indexed among those that are missing. If only the vectors are missing, or the model for the question, every source has answered: `complete` with `mode=fulltext`.
 
 No counts of total hits, denied hits or hidden documents are returned (Mnemosarch pattern). `mode` says how the index was searched: `hybrid`, `fulltext` only by words, `vector` only by vectors.
 
@@ -326,8 +334,9 @@ Agents (K06) use the same API with a **step token** (audience `k09`, `act` = age
 |---|---|
 | K03 unreachable | Retrieval halts (503), never releases unchecked hits |
 | K13 unreachable | Ingest and retrieval halt (I-03) |
-| K10 unreachable | Retrieval falls back to BM25 only, reported in the response as `mode=fulltext`; embedding jobs wait |
-| OpenSearch or Qdrant partly down | Search with the remaining index; completeness stays `complete` only if all sources answered; K15 alert |
+| K10 unreachable, or no model may be used | Retrieval searches by words only, reported in the response as `mode=fulltext`; embedding jobs wait (3.1) |
+| Qdrant unreachable | As with K10 |
+| OpenSearch unreachable | Search by vectors only, reported as `mode=vector` and `partial` (4.2); without vectors `unavailable`. A single passage answers `k09.unavailable.provider` |
 | Live source slow | Deadline, then `partial` |
 | Connector stops | Rights freshness ensures stale objects drop out after the maximum rights age |
 | Graph throttling | Back-off; sync lag reported to K15 |
@@ -381,7 +390,7 @@ Own errors ([`k09-errors.yaml`](../../../contracts/k09-errors.yaml)): `invalid.l
 |---|---|---|
 | L09-1 | Graph store for relations beyond statements | Stage 1: relations in PostgreSQL; evaluate a dedicated graph store when queries need traversal |
 | L09-2 | Google Workspace (Drive, Gmail) as a standard connector | Not in ADR-0003's list; as REST with service account in stage 1 only on demand (see L02-5) |
-| L09-3 | Embedding model per data class | Decided by K10 routing; K09 stores model id per collection |
+| L09-3 | Embedding model per data class | K10 chooses one model per generation, for content without a label (3.1). Whether an area needs a second one for a higher class is open; until then such objects are found by their words |
 | L09-4 | Rights for OData and REST sources beyond `mapped` | Per customer source in the connector configuration |
 | L09-5 | Originals store at site A (Azure) | S3-compatible gateway or Blob adapter; check in the K18 deployment design |
 
@@ -395,12 +404,13 @@ Where the code knowingly differs from this design (guideline 4).
 |---|---|---|
 | `rights_mode: row_owner` (3.2) | Setting up such a source answers `k09.unavailable.not_built` | K02 has no way from the value of an IdP attribute to a person; taken as it is, the item would have no owner |
 | Originals belong to a revision (2.1) | When the unit ends between storing an original and committing its revision, the sealed original stays in the store. Nothing looks for such leftovers | Its key is nowhere, so nobody can open it; it costs space |
-| Embeddings (3.1, step 5), vector search, rank fusion, rerank (4.1) | Only full text is derived and searched; every answer says `mode=fulltext` | Vectors come with K10 |
+| Rerank (4.1) | The order is that of the rank fusion | It costs a call of a model per question. Whether it helps needs a measurement with real questions |
+| Threshold for vectors (4.1) | A question by meaning always finds something, however far away it is | What is near enough depends on the model; no contract has a value for it. K05 has to judge the passages |
 | Live search and live check (4.1, steps 3 and 4) | No source is asked. One that should have been counts as one that did not answer; an item that needs the confirmation of its source is left out, and `getPassage` and `getOriginal` answer `unavailable.not_built` for it if the source could be asked | The connectors come later |
 | Questions of agents (4.1, 5) | `k09.unavailable.not_built` | The step of a task plan has to be consumed first, which comes with the agents of stage 2 |
 | Statements as evidence (4.2) | `statements_only` finds nothing | Statements are not built |
 | Text in pictures (1) | Tika runs without Tesseract. A scanned document has no text, and nobody finds it by its content | The smaller image of Tika comes without Tesseract, and which languages to read is a decision of the operator |
-| A new generation of the indexes (7) | Each area has its first generation. Nothing builds another one yet, also not after the loss of an index | It needs an operation for administrators, and a count of the work that is left for the old one |
+| A new generation of the indexes (7) | Each area has its first generation. Nothing builds another one yet, not for another embedding model and not after the loss of an index | It needs an operation for administrators, and a count of the work that is left for the old one |
 | Work that was given up (3.1) | Only a new delivery of the item orders it again | No contract has an operation for it |
 | Changed title or link (2.1) | Until its passages are renewed, usually a few seconds, nobody finds the item | The title that the index holds is no longer the one of the item, and showing it would be wrong |
 | State `degraded` (2.4) | The list of sources shows it, but no event `k09.source.state` announces it | The state follows from the time that has passed, not from a change; what is announced so far are the changes a connector or an administrator causes |

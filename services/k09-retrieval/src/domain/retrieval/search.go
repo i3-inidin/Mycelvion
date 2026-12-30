@@ -4,20 +4,11 @@ package retrieval
 
 import (
 	"context"
-	"log/slog"
 	"slices"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-)
-
-const (
-	// candidates is how many passages an index returns at most. It does not depend on how many the person
-	// wants, because K03 can deny any of them.
-	candidates = 200
-	// rankOffset is the constant of the reciprocal rank fusion.
-	rankOffset = 60
 )
 
 // search is the work on one question.
@@ -28,18 +19,18 @@ type search struct {
 	now      time.Time
 	// silent has the standards of the sources that did not answer about single items.
 	silent map[string]bool
-	// searched says that the index answered, and failed that it did not.
-	searched bool
-	failed   bool
+	// searched says how the indexes were searched. It is empty when none was asked and when none answered.
+	searched string
+	// short says that the full-text index did not answer. Only that one has every passage.
+	short bool
 }
 
 // hit is a passage that exists: its text is the one that the metadata know, and its object is in the
 // state that the index shows.
 type hit struct {
-	entry knowledge.Entry
+	lead
 	known knowledge.KnownPassage
 	item  *item
-	score float64
 }
 
 // Search answers a question with the passages that fit best among those the person may read. Nothing
@@ -66,11 +57,11 @@ func (s *Service) Search(ctx context.Context, reader Reader, question Question) 
 
 // answer carries out the steps in their order.
 func (s *search) answer(ctx context.Context, reader Reader) (*Result, error) {
-	entries, err := s.find(ctx)
+	leads, err := s.find(ctx)
 	if err != nil {
 		return nil, err
 	}
-	hits, err := s.lookUp(ctx, reader, entries)
+	hits, err := s.lookUp(ctx, reader, leads)
 	if err != nil {
 		return nil, err
 	}
@@ -89,11 +80,10 @@ func (s *search) answer(ctx context.Context, reader Reader) (*Result, error) {
 			released = append(released, release{hit: hit, described: hit.entry.Described})
 		}
 	}
-	result := &Result{Snapshot: Snapshot{Generation: s.in.Generation, Watermark: watermark}}
-	result.Completeness, result.Missing = s.coverage()
-	if s.searched {
-		result.Searched = "fulltext"
+	result := &Result{
+		Snapshot: Snapshot{Generation: s.in.Generation, Watermark: watermark}, Searched: s.searched,
 	}
+	result.Completeness, result.Missing = s.coverage()
 	if len(released) > 0 {
 		result.Snapshot.Policy = decided.batch.PolicyVersion
 	}
@@ -103,42 +93,15 @@ func (s *search) answer(ctx context.Context, reader Reader) (*Result, error) {
 	return result, err
 }
 
-// find looks for the words in the index. An index that does not answer in time is missing in the answer,
-// which says so.
-func (s *search) find(ctx context.Context) ([]knowledge.Entry, error) {
-	sources := s.indexed()
-	if s.question.Mode == OnlyLive || s.in.Generation == 0 || len(sources) == 0 {
-		return nil, nil
-	}
-	limited, cancel := context.WithTimeout(ctx, time.Duration(s.question.Deadline)*time.Millisecond)
-	defer cancel()
-	wanted := knowledge.Question{Words: s.question.Words, Sources: sources, Limit: candidates}
-	if len(s.question.Languages) > 0 {
-		wanted.Languages = s.question.Languages
-	}
-	entries, err := s.Index.Search(limited, s.in, wanted)
-	switch {
-	case err == nil:
-		s.searched = true
-		return entries, nil
-	case ctx.Err() != nil:
-		return nil, ctx.Err()
-	}
-	s.failed = true
-	s.Log.WarnContext(ctx, "index does not answer",
-		slog.String("code", s.Problems.From(err).Code), slog.Any("error", err))
-	return nil, nil
-}
-
 // lookUp returns the passages that the metadata know as the index has them. Everything is read in one
 // state, which also says again which sources there are.
-func (s *search) lookUp(ctx context.Context, reader Reader, entries []knowledge.Entry) (hits []*hit, err error) {
-	if len(entries) == 0 {
+func (s *search) lookUp(ctx context.Context, reader Reader, leads []lead) (hits []*hit, err error) {
+	if len(leads) == 0 {
 		return nil, nil
 	}
-	in, ids := s.in, make([]wire.ID, len(entries))
-	for index, entry := range entries {
-		ids[index] = entry.Passage.ID
+	in, ids := s.in, make([]wire.ID, len(leads))
+	for index, each := range leads {
+		ids[index] = each.entry.Passage.ID
 	}
 	err = s.Records.Read(ctx, func(ctx context.Context) error {
 		if s.stock, err = s.Service.stock(ctx, reader, s.question.Spaces); err != nil {
@@ -158,8 +121,8 @@ func (s *search) lookUp(ctx context.Context, reader Reader, entries []knowledge.
 		if err != nil {
 			return err
 		}
-		for rank, entry := range entries {
-			found := &hit{entry: entry, known: known[entry.Passage.ID], score: 1 / float64(rankOffset+rank+1)}
+		for index, each := range leads {
+			found := &hit{lead: each, known: known[ids[index]]}
 			found.item = items[found.known.Passage.Object]
 			if s.fits(ctx, found) {
 				hits = append(hits, found)
@@ -201,10 +164,10 @@ func (s *search) coverage() (Completeness, []string) {
 	for _, source := range s.sources {
 		if s.question.Mode != OnlyLive && source.Mode != knowledge.LiveOnly {
 			asked++
-			if !s.failed {
+			if !s.short || s.searched != "" {
 				answered++
 			}
-			if s.failed || !s.ready(source, s.now) {
+			if s.short || !s.ready(source, s.now) {
 				missing[source.Standard] = true
 			}
 		}

@@ -40,6 +40,16 @@ type Index interface {
 	Get(ctx context.Context, in knowledge.Partition, passage wire.ID) (*knowledge.Entry, error)
 }
 
+// Vectors finds passages by what they mean.
+type Vectors interface {
+	Search(ctx context.Context, in knowledge.Partition, wanted knowledge.Question) ([]knowledge.Entry, error)
+}
+
+// Models makes vectors of texts, on behalf of the person behind the call.
+type Models interface {
+	Embed(ctx context.Context, model, class string, texts []string) (*knowledge.Vectors, error)
+}
+
 // Originals opens what is sealed.
 type Originals interface {
 	Content(ctx context.Context, revision *knowledge.Revision) ([]byte, error)
@@ -66,6 +76,8 @@ type Classes interface {
 type Service struct {
 	Records   Records
 	Index     Index
+	Vectors   Vectors
+	Models    Models
 	Originals Originals
 	Rights    Rights
 	Chain     Chain

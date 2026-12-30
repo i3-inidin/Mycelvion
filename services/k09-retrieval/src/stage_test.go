@@ -60,6 +60,7 @@ func prepare(t *testing.T, subjects ...string) *stage {
 		made.settings = made.events.Settings
 	}
 	maps.Copy(made.settings, storetest.Settings(t, made.Installation))
+	made.settings["K10_ADDRESS"] = "https://127.0.0.1:1"
 	return made
 }
 

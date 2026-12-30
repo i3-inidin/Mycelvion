@@ -16,6 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/knowledgetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/originals"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/vectors"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -37,13 +38,20 @@ type shelf struct {
 	*stage
 	records *records.Database
 	index   *fulltext.Index
+	vectors *vectors.Index
 	keeper  *originals.Keeper
 	source  knowledge.Source
 }
 
 // furnish runs the unit with its programs and a source without items. K03 allows the reading to the
-// persons whom the rights of an item name.
+// persons whom the rights of an item name. Nothing gets a vector.
 func furnish(t *testing.T) *shelf {
+	t.Helper()
+	return furnishWith(t, func(*stage) {})
+}
+
+// furnishWith is furnish with something more around the unit.
+func furnishWith(t *testing.T, more func(around *stage)) *shelf {
 	t.Helper()
 	made := &shelf{stage: prepare(t), source: knowledge.Source{
 		ID: wire.NewID(), Area: area, Name: "files", Standard: "graph", Connector: "k09-connector-files", IDM: "main",
@@ -52,6 +60,7 @@ func furnish(t *testing.T) *shelf {
 	}}
 	maps.Copy(made.settings, knowledgetest.StartOriginals(t, made.Installation))
 	maps.Copy(made.settings, knowledgetest.StartSearch(t, made.Installation))
+	more(made.stage)
 	steps, err := records.Migrations()
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +74,7 @@ func furnish(t *testing.T) *shelf {
 	sealing := keys.NewService(made.Client("k09-ingest", keys.Provider(made.Vault.Address), nil), catalogue)
 	_, err = unittest.Run(t, made.Installation, "k09-ingest", made.settings,
 		func(_ context.Context, base *unit.Base) error {
-			made.index = fulltext.Open(base)
+			made.index, made.vectors = fulltext.Open(base), vectors.Open(base)
 			made.keeper = originals.NewKeeper(sealing, originals.Open(base), catalogue)
 			return base.Settings.Err()
 		})

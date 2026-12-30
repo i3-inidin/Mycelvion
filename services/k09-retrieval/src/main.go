@@ -7,10 +7,12 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/embedding"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/fulltext"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/journal"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/originals"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/vectors"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
@@ -42,9 +44,11 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	chain, classes, decisions := kernel.Evidence(), kernel.Catalogues(), kernel.Decisions()
+	gateway := kernel.Client(embedding.Provider(base.Settings.Address("K10_ADDRESS")))
 	changes := &administration.Service{Chain: chain, Classes: classes, Problems: api.Catalogue}
 	questions := &retrieval.Service{
-		Index: fulltext.Open(base), Rights: decisions, Chain: chain, Classes: classes,
+		Index: fulltext.Open(base), Vectors: vectors.Open(base), Models: embedding.New(gateway, api.Catalogue),
+		Rights: decisions, Chain: chain, Classes: classes,
 		Originals: originals.NewKeeper(kernel.Keys(false), originals.Open(base), api.Catalogue),
 		Problems:  api.Catalogue, Log: base.Log,
 	}

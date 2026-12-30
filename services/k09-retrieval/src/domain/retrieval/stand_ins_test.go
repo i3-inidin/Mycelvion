@@ -51,6 +51,11 @@ type standIns struct {
 	generation int
 	deletions  int64
 
+	// model is that of the vectors, if the area has any. byWords and byMeaning are what the indexes find, the
+	// best first; without byWords the full-text index finds everything.
+	model              string
+	byWords, byMeaning []*paper
+
 	// denied are the objects that K03 denies, and meanwhile happens while it decides.
 	denied    []*paper
 	meanwhile func()
@@ -64,7 +69,13 @@ type standIns struct {
 	asked  []decision.Resource
 	proven []evidence.Entry
 	opened int
+	// compared is what the index of the vectors was asked, and embedded what the model gateway got.
+	compared *knowledge.Question
+	embedded []string
 }
+
+// meaning is the index of the vectors.
+type meaning struct{ *standIns }
 
 // newArea returns an area without sources, whose last deletion had the number 7.
 func newArea() *standIns {
@@ -77,8 +88,8 @@ func newArea() *standIns {
 // service returns the service with the stand-ins around it.
 func (s *standIns) service() *retrieval.Service {
 	return &retrieval.Service{
-		Records: s, Index: s, Originals: s, Rights: s, Chain: s, Classes: s, Problems: problems,
-		Log: slog.New(slog.DiscardHandler),
+		Records: s, Index: s, Vectors: meaning{s}, Models: s, Originals: s, Rights: s, Chain: s, Classes: s,
+		Problems: problems, Log: slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -149,7 +160,7 @@ func (s *standIns) Read(ctx context.Context, work func(ctx context.Context) erro
 }
 
 func (s *standIns) Partition(_ context.Context, of wire.Area) (knowledge.Partition, error) {
-	return knowledge.Partition{Area: of, Generation: s.generation}, nil
+	return knowledge.Partition{Area: of, Generation: s.generation, Model: s.model}, nil
 }
 
 func (s *standIns) Sources(ctx context.Context, _ wire.Area) (all []knowledge.Source, err error) {
@@ -210,12 +221,33 @@ func (s *standIns) Search(
 	ctx context.Context, _ knowledge.Partition, wanted knowledge.Question,
 ) (found []knowledge.Entry, err error) {
 	s.wanted = &wanted
-	for _, each := range s.papers {
-		if each.entry != nil && slices.Contains(wanted.Sources, each.entry.Source) {
+	named := s.byWords
+	if named == nil {
+		named = s.papers
+	}
+	return entriesOf(named, wanted.Sources), s.step(ctx, "search")
+}
+
+func (m meaning) Search(
+	ctx context.Context, _ knowledge.Partition, wanted knowledge.Question,
+) (found []knowledge.Entry, err error) {
+	m.compared = &wanted
+	return entriesOf(m.byMeaning, wanted.Sources), m.step(ctx, "compare")
+}
+
+func (s *standIns) Embed(ctx context.Context, model, class string, texts []string) (*knowledge.Vectors, error) {
+	s.embedded = append(s.embedded, append([]string{model, class}, texts...)...)
+	return &knowledge.Vectors{Model: model, Each: [][]float32{{1, 2}}}, s.step(ctx, "embed")
+}
+
+// entriesOf returns what an index has of papers from some sources.
+func entriesOf(papers []*paper, sources []wire.ID) (found []knowledge.Entry) {
+	for _, each := range papers {
+		if each.entry != nil && slices.Contains(sources, each.entry.Source) {
 			found = append(found, *each.entry)
 		}
 	}
-	return found, s.step(ctx, "search")
+	return found
 }
 
 func (s *standIns) Get(ctx context.Context, _ knowledge.Partition, passage wire.ID) (*knowledge.Entry, error) {
