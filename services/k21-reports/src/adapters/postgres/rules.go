@@ -18,7 +18,9 @@ import (
 // The statements about rules.
 const (
 	ruleColumns = "content, state, origin, version, since"
-	inForce     = "SELECT " + ruleColumns + " FROM rule WHERE state <> 'retired' ORDER BY id"
+	inForce     = "SELECT " + ruleColumns + `,
+  (SELECT count(*) FROM incident_rule a WHERE a.rule = rule.id || '@' || rule.version)
+FROM rule WHERE state <> 'retired' ORDER BY id`
 	latestRules = "SELECT DISTINCT ON (id) " + ruleColumns + " FROM rule ORDER BY id, version DESC"
 	latestRule  = "SELECT " + ruleColumns + " FROM rule WHERE id = $1 ORDER BY version DESC LIMIT 1"
 	// lockRules lets one change of rules follow the other; reading goes on.
@@ -31,20 +33,34 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)`
 // ruleOf reads a version of a rule from its row.
 func ruleOf(row pgx.CollectableRow) (rules.InForce, error) {
 	var found rules.InForce
+	err := scanRule(row, &found)
+	return found, err
+}
+
+// matchedRuleOf reads a version of a rule with the number of its incidents.
+func matchedRuleOf(row pgx.CollectableRow) (rules.InForce, error) {
+	var found rules.InForce
+	err := scanRule(row, &found, &found.Matched)
+	return found, err
+}
+
+// scanRule reads the columns of a rule, and further ones after them.
+func scanRule(row pgx.CollectableRow, found *rules.InForce, further ...any) error {
 	var content []byte
 	var since time.Time
-	if err := row.Scan(&content, &found.State, &found.Origin, &found.Version, &since); err != nil {
-		return found, err
+	columns := []any{&content, &found.State, &found.Origin, &found.Version, &since}
+	if err := row.Scan(append(columns, further...)...); err != nil {
+		return err
 	}
 	found.Since = wire.At(since)
-	return found, json.Unmarshal(content, &found.Rule)
+	return json.Unmarshal(content, &found.Rule)
 }
 
 // RulesInForce implements desk.Records.
 func (r *Records) RulesInForce(ctx context.Context) ([]rules.InForce, error) {
 	var found []rules.InForce
 	err := r.store.Read(ctx, func(tx pgx.Tx) (err error) {
-		found, err = all(ctx, tx, ruleOf, inForce)
+		found, err = all(ctx, tx, matchedRuleOf, inForce)
 		return err
 	})
 	return found, err

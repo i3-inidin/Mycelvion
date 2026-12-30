@@ -17,11 +17,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/desk"
 )
@@ -53,9 +57,11 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 type stage struct {
 	*trusttest.Kernel
 
-	t       *testing.T
-	unit    *trusttest.Unit
-	address string
+	t        *testing.T
+	unit     *trusttest.Unit
+	address  string
+	settings map[string]string
+	database *store.Store
 
 	mu      sync.Mutex
 	clients map[string]*client.Client
@@ -74,7 +80,7 @@ func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *
 	kernel.Rules.Allow(decide)
 	all := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "CONFIGURATION_FILE": configuration}
 	maps.Copy(all, settings)
-	made := &stage{Kernel: kernel, t: t, clients: map[string]*client.Client{}}
+	made := &stage{Kernel: kernel, t: t, settings: all, clients: map[string]*client.Client{}}
 	made.unit = kernel.Start(component(), all)
 	made.address = made.unit.Address()
 	return made
@@ -175,9 +181,41 @@ func (s *stage) wait(what string, holds func() bool) {
 	s.t.Helper()
 	for end := time.Now().Add(patience); !holds(); time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(end) {
-			s.t.Fatalf("not seen in time: %s\n%s", what, strings.Join(s.unit.Log.Messages(), "\n"))
+			s.t.Fatalf("not seen in time: %s\n%s", what, s.said())
 		}
 	}
+}
+
+// said returns what the unit has logged, and why the first event was not handled.
+func (s *stage) said() string {
+	s.t.Helper()
+	const unhandled = "event not handled"
+	messages := s.unit.Log.Messages()
+	if slices.Contains(messages, unhandled) {
+		messages = append(messages, "first: "+s.unit.Log.Attribute(s.t, unhandled, "error"))
+	}
+	return strings.Join(messages, "\n")
+}
+
+// count returns a number from the database of the unit.
+func (s *stage) count(query string) (found int64) {
+	s.t.Helper()
+	if s.database == nil {
+		steps, err := postgres.Migrations()
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		if s.database, err = storetest.OpenWith(s.t, s.Installation, s.settings, steps); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	err := s.database.Read(s.t.Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(s.t.Context(), query).Scan(&found)
+	})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return found
 }
 
 // fields returns the fields of an entry of the evidence chain.

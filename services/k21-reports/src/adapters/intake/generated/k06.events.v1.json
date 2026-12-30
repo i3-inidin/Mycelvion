@@ -1,0 +1,325 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k06-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k06.events.v1",
+ "version": "0.3.0",
+ "consumers": [
+  "k01",
+  "k07",
+  "k12",
+  "k15",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k06.session.started",
+   "subject": "mycelvion.k06.sessions",
+   "schema": "event.sessions.started"
+  },
+  {
+   "message": "k06.session.blocked",
+   "subject": "mycelvion.k06.sessions",
+   "schema": "event.sessions.blocked"
+  },
+  {
+   "message": "k06.session.ended",
+   "subject": "mycelvion.k06.sessions",
+   "schema": "event.sessions.ended"
+  },
+  {
+   "message": "k06.trigger.fired",
+   "subject": "mycelvion.k06.triggers",
+   "schema": "event.triggers.fired"
+  },
+  {
+   "message": "k06.trigger.paused",
+   "subject": "mycelvion.k06.triggers",
+   "schema": "event.triggers.paused"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k06-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k06\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "event.sessions.started": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k06-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "session",
+         "run",
+         "agent",
+         "mode"
+        ],
+        "properties": {
+         "session": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string"
+         },
+         "version": {
+          "type": "string"
+         },
+         "mode": {
+          "type": "string",
+          "enum": [
+           "interactive",
+           "trigger",
+           "workflow",
+           "test"
+          ]
+         },
+         "trigger": {
+          "$ref": "#/$defs/common.Id"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.sessions.blocked": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k06-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "session",
+         "agent",
+         "flags",
+         "refused"
+        ],
+        "properties": {
+         "session": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string"
+         },
+         "flags": {
+          "type": "object",
+          "properties": {
+           "untrusted_input": {
+            "type": "boolean"
+           },
+           "sensitive_data": {
+            "type": "boolean"
+           },
+           "external_effect": {
+            "type": "boolean"
+           }
+          }
+         },
+         "refused": {
+          "type": "string",
+          "enum": [
+           "untrusted_input",
+           "sensitive_data",
+           "external_effect"
+          ]
+         },
+         "target": {
+          "type": "string"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.sessions.ended": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k06-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "session",
+         "agent",
+         "reason"
+        ],
+        "properties": {
+         "session": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "done",
+           "failed",
+           "stopped",
+           "killed",
+           "limit",
+           "timeout",
+           "revoked"
+          ]
+         },
+         "steps": {
+          "type": "integer"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.triggers.fired": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k06-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "trigger",
+         "agent",
+         "session"
+        ],
+        "properties": {
+         "trigger": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string"
+         },
+         "session": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "source_event": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.triggers.paused": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k06-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "trigger",
+         "reason"
+        ],
+        "properties": {
+         "trigger": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string",
+          "description": "Agent that the trigger starts; K21 tells its responsible person of a loop"
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "delegation",
+           "admission",
+           "halt",
+           "owner",
+           "expired",
+           "sign_in_required",
+           "loop"
+          ]
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -11,12 +11,11 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
 )
 
 const (
-	// Purpose is that of the calls K21 makes on its own account.
-	Purpose = "system.incidents"
 	// adoptionPause is the time between two attempts. Until one succeeds the rules of before count.
 	adoptionPause = 5 * time.Second
 	// adopting names the part in the health report.
@@ -66,7 +65,7 @@ func (a *adoption) run(ctx context.Context) error {
 
 // attempt tries once.
 func (a *adoption) attempt(ctx context.Context) error {
-	ctx, cancel := callctx.With(ctx, callctx.NewCall(Purpose))
+	ctx, cancel := callctx.With(ctx, callctx.NewCall(incidents.Purpose))
 	defer cancel()
 	return a.records.Adopt(ctx, a.wanted)
 }

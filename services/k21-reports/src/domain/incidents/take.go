@@ -54,7 +54,9 @@ func (i Incident) Take(signal signals.Signal, outcome rules.Outcome, now time.Ti
 	opens, rises := i.Signals == 0, outcome.Severity.Above(i.Severity)
 	i.Subject = i.Common(signal.Subject)
 	i.Signals++
-	i.LastSignal = signal.Time
+	if signal.Time.After(i.LastSignal.Time) { // signals of two components can come in another order
+		i.LastSignal = signal.Time
+	}
 	i.Consequences = slices.Clone(i.Consequences)
 	i.Watching = union(i.Watching, outcome.Watching)
 	if rises {

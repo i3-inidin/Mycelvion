@@ -48,7 +48,7 @@ A component reports with its own events; K21 follows them (ADR-0036). A person r
 
 ## 2. Processing
 
-1. **Normalise** each signal to (source, kind, agent, tool, action type, area, run, codes, evidence references, time). The ID of the event is the ID of the signal, so one that comes twice counts once.
+1. **Normalise** each signal to (source, kind, agent, tool, action type, area, run, codes, evidence references, time). The ID of the event is the ID of the signal, so one that comes twice counts once. What a source names in a form that no contract can carry is left out, and the code `unreadable.<part>` says so: the signal is more important than the name.
 2. **Group** into an open incident of the same kind about the same agent; without an agent the same tool, then action type, then reference. An execution without a certain outcome is about its tool first, because the tool owner has to clear it up. The last signal must not be older than the grouping window (default 24 h), else a new incident opens. A closed incident takes no more signals.
 3. **Severity** from the rules that apply (2.1): the highest counts, and it never goes down.
 4. **Responsibility:** agent → owner and responsible person (K02); tool → owner and responsible person of its entry (K04); everything else → operations. If K02 or K04 cannot say, the incident opens all the same, says so, and K21 asks again.
@@ -163,4 +163,6 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 
 | Design | Code | Reason |
 |---|---|---|
+| Everybody who answers for an incident is told (2, step 4) | Every incident says `owners_unknown`, and operations is told | Not built yet |
+| Halts and revalidations are carried out (2, step 5; 2.2) | They stay `requested` | Not built yet |
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |

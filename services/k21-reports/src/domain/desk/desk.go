@@ -1,5 +1,5 @@
-// Package desk has what people do at K21, and who may do it (K21 LLD 2.1 and 2.4). It reads and writes
-// nothing itself; Access, Records and Book do that.
+// Package desk has what K21 does with signals, what people do with incidents and rules, and who may do
+// it (K21 LLD 2 to 2.4). It reads and writes nothing itself; Access, Records, Book and Ledger do that.
 package desk
 
 import (

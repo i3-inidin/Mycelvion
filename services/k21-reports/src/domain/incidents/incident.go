@@ -11,6 +11,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
 
+// Purpose is that of everything K21 does on its own account (contract k03.catalogues.v1).
+const Purpose = "system.incidents"
+
 // State says where an incident stands.
 type State string
 
