@@ -10,9 +10,9 @@ import (
 )
 
 // The unit keeps its contracts, whether an operation is built or not. The event transport is not
-// there, which must not stop the unit.
+// there, which must not stop the unit. Without a model in the catalogue nobody asks K04.
 func TestContracts(t *testing.T) {
-	settings := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"}
+	settings := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "K04_ADDRESS": "https://127.0.0.1:1"}
 	maps.Copy(settings, storetest.Settings(t, servicetest.New(t)))
 	contracttest.Check(t, contracttest.Unit{Component: component(), Settings: settings})
 }

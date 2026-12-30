@@ -3,15 +3,22 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/access"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 )
 
 // version is set when the image is built.
@@ -32,6 +39,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	chosen := config.Read(base.Settings)
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -45,8 +53,26 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes := journal.New(database, chain, bus, base.Log)
 	changes.Attach(base)
 	entries := postgres.NewCatalogue(database, api.Catalogue, changes)
-	settings.Provided = []server.Provided{{
-		Contract: api.Model, Handlers: api.Administration(entries, decisions),
-	}}
+	router, err := connectRouter(kernel, chosen, decisions, bus)
+	if err != nil {
+		return nil, err
+	}
+	handlers := api.Administration(entries, decisions)
+	maps.Copy(handlers, api.Models(entries, router))
+	settings.Provided = []server.Provided{{Contract: api.Model, Handlers: handlers}}
 	return base.Serve(settings)
+}
+
+// connectRouter connects the choice of models with those who have a say in it: K02, K03 and K04.
+func connectRouter(
+	kernel *trust.Kernel, chosen config.Config, decisions *decision.Client, bus *events.Bus,
+) (*routing.Router, error) {
+	admissions := registry.NewAdmissions(kernel.Client(registry.Provider(chosen.RegistryAddress)), api.Catalogue)
+	if err := admissions.Watch(bus); err != nil {
+		return nil, err
+	}
+	return &routing.Router{
+		Admissions: admissions, Rights: access.Models{Decisions: decisions},
+		People: identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
+	}, nil
 }

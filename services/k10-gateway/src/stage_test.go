@@ -1,5 +1,5 @@
 // The stage of the tests: the running gateway with a real database, a real event transport and K15 as
-// a consumer of its events. The trust kernel are stand-ins.
+// a consumer of its events. The trust kernel and the neighbours are stand-ins.
 
 package main
 
@@ -21,11 +21,15 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
 )
 
@@ -43,35 +47,58 @@ var follows = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k10.models"},
 }
 
+// watches are the events that K10 itself looks at.
+var watches = []transport.Follow{
+	{Provider: registry.Events, Subject: "mycelvion.k04.admissions"},
+	{Provider: registry.Events, Subject: "mycelvion.k04.entries"},
+}
+
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 
 // stage is a running gateway with everything around it.
 type stage struct {
 	*trusttest.Kernel
 
-	t    *testing.T
-	unit *trusttest.Unit
+	t         *testing.T
+	unit      *trusttest.Unit
+	carrier   *eventstest.Transport
+	directory *directory
+	registry  *admissions
 
 	mu    sync.Mutex
 	heard []events.Event
 }
 
-// start runs the unit and a consumer of its events. K03 lets the administrator manage the
-// installation and one area.
+// start runs the unit, its neighbours and a consumer of its events. K03 lets the administrator manage
+// the installation and one area.
 func start(t *testing.T) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t}
+	made.directory = &directory{
+		neighbour: neighbour{catalogue: servicetest.Catalogue(t, "k02")},
+		groups:    map[string][]string{string(employee): {"g-field"}},
+	}
+	made.registry = &admissions{
+		neighbour: neighbour{catalogue: servicetest.Catalogue(t, "k04")}, models: map[string][]string{},
+	}
 	made.Rules.Allow(func(asked trusttest.Asked) bool {
 		return asked.Subject == administrator && asked.Action == "model.manage" &&
 			slices.Contains([]string{"installation", "area/" + string(area)}, asked.Resource.ID)
 	})
-	carrier := eventstest.Start(t, made.Installation,
-		transport.Unit{Workload: "k10", Publishes: api.Events}, transport.Unit{Workload: "k15", Follows: follows})
+	made.carrier = eventstest.Start(t, made.Installation,
+		transport.Unit{Workload: "k10", Publishes: api.Events, Watches: watches},
+		transport.Unit{Workload: "k04", Publishes: registry.Events}, transport.Unit{Workload: "k15", Follows: follows})
 	settings := storetest.Settings(t, made.Installation)
-	maps.Copy(settings, carrier.Settings())
+	maps.Copy(settings, made.carrier.Settings())
+	settings["FACTS_ADDRESS"] = made.provide("k02", tokens.Contract, server.Handlers{
+		"getFacts": made.directory.getFacts,
+	})
+	settings["K04_ADDRESS"] = made.provide("k04", registry.Contract, server.Handlers{
+		"checkAdmission": made.registry.check,
+	})
 	made.unit = made.Start(component(), settings)
 	made.unit.Address()
-	if _, err := unittest.Run(t, made.Installation, "k15", carrier.Settings(), made.follow); err != nil {
+	if _, err := unittest.Run(t, made.Installation, "k15", made.carrier.Settings(), made.follow); err != nil {
 		t.Fatal(err)
 	}
 	return made

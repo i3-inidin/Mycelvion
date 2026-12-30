@@ -151,6 +151,11 @@ func (m Model) WithResults(results []Result) Model {
 	return m
 }
 
+// Named reports whether a rule means the model when it names a subject: the model itself or its provider.
+func (m Model) Named(subject string) bool {
+	return subject == m.ID || subject == ofProvider+m.Provider
+}
+
 // newest returns the result that counts for a task type, or nil.
 func (m Model) newest(task string) *Result {
 	for index := range m.Results {

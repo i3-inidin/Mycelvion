@@ -129,13 +129,15 @@ Callers per operation (`x-mycelvion-consumers`): generations for K05, K06, K08 (
 
 For each model in the catalogue that is not withdrawn, and whose provider is not:
 
-1. Admitted in K04 for this area (cached ≤ 60 s). The data classes of the admission narrow those of the catalogue entry.
-2. K03 `model.use` with the call's data class, principal, agent and purpose → allow (batched over all candidates in one `DecideBatch`). K03 is told only the data classes that remain after 1.
+1. Admitted in K04 for this area (cached ≤ 60 s; an event of K04 ends an answer earlier). The data classes of the admission narrow those of the catalogue entry. A model that the data class of the call is not left for is out at once.
+2. K03 `model.use` with the call's data class, principal, agent and purpose → allow (batched over all candidates in one `DecideBatch`). K03 is told only the data classes that remain after 1, and has the last word about every model that is still possible.
 3. Capability matches the task type; context window ≥ estimated input + maximum output; the model's longest answer ≥ maximum output.
 4. Provider healthy (circuit closed or half-open).
 5. Routing rules of area, group and user: allow-lists and deny-lists of models or providers.
 
-K10 checks what costs nothing first (3 to 5) and asks K04 and K03 only about the models that are left. If no model remains, the call fails with `k10.forbidden.no_model` (uniform; the reason per model is in the evidence, 3.6). If only point 4 is in the way, it fails with `k10.unavailable.providers`, because a later call can succeed.
+K10 checks what costs nothing first (3 and 5) and asks K04 and K03 only about the models that are left. The health of a provider (4) counts last. If no model remains, the call fails with `k10.forbidden.no_model` (uniform; the reason per model is in the evidence, 3.6). If only point 4 is in the way, it fails with `k10.unavailable.providers`, because a later call can succeed.
+
+`GET /v1/models` answers with the result of this phase without point 4: a caller sees what it may use, also while a provider is down. Without a task type neither the capability nor the rules count, because both belong to one.
 
 | Task type | Needs |
 |---|---|
@@ -203,7 +205,7 @@ K10 writes one `f.model` for every provider that received the call, because each
 | `failed` | No answer; the next candidate may have followed (`fallbacks` counts them) |
 | `refused` | One entry without a provider: no model may or can take the call. The problem that the caller gets refers to it |
 
-`left_out` names the models that were no candidates with the reason: `admission`, `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`. `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
+`left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`. `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
 
 ---
 
@@ -318,6 +320,6 @@ Where the code knowingly differs from this design.
 
 | Design | Code | Why |
 |---|---|---|
-| All operations (2) | Only the catalogue is built (5.1); every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
+| All operations (2) | Only the catalogue (5.1) and `GET /v1/models` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
 | Five families (1.2) | `openai-compatible` and `mistral`; a call for another one is answered with `k10.unavailable.not_built` | One piece after the other |
 | Providers show classical certificates, a registered exception (1.1; guideline 7.6) | `k10-adapter` accepts only certificates with ML-DSA, and no commercial provider has one yet. In front of such a provider the operator puts a TLS proxy with a certificate for the provider's host name from an authority of the operator, which is then the trust anchor; the proxy checks the provider's own certificate. It sees questions, answers and the credential and needs the same protection as the adapter. Model servers in the installation need none of this | The check that all units pass allows no exception for a single unit yet. When it does, the adapter gives up the setting `tlsauth=pq`, counts every use in `mycelvion.k10.tls.classical_handshakes`, and this row becomes the entry of the exception. Review 30 Jun 2027 |
