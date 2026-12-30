@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Events.StayAlive`: signs of life in a stream without news.
 - `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from the contract `k15.telemetry.v1`.
 - `companion` tells the program who calls, by the certificate of the caller.
+- `answers`: answers of other components, kept for as long as those allow and asked for once.
 
 ### Changed
 

@@ -9,6 +9,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `unit` | Start, settings, enrolment, health, orderly end |
 | `server` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
+| `answers` | Keeps answers of another component for as long as it allows, and asks once for all calls that need the same |
 | `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands in front of a program that is not ours and has its identity in the installation |
@@ -88,4 +89,5 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 - Limits: 1 MB per request, 256 requests and 256 streams at a time, 64 KB of headers and 16 KB per header; a unit can lower or raise the first three. A full unit refuses at once.
 - An error answer names the field that does not fit, never its value. The cause stays in the log, where pseudonyms of people and e-mail addresses are covered.
 - A companion lets in only the workloads that use its program and records everyone else. It tells the program the caller in the header `Mycelvion-Caller`, whatever the caller has written there. It is the only way to the program; whoever runs the program makes sure of that.
+- Answers that are kept are asked for on the component's own account, never with the token of the person whose call needs them first, because others get them too.
 - A client uses an answer only when it matches the provider's contract, and does not follow redirects. In a stream it checks every event and ends the stream when nothing comes for longer than the caller allows.
