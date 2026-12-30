@@ -1,5 +1,5 @@
 // The rules for descriptions: a connection that no contract allows is a fault, and so is a program that
-// nobody uses.
+// nobody uses or that needs more than its companion can give it.
 
 package installation
 
@@ -80,7 +80,7 @@ func (f *faults) configuration(unit Unit) {
 }
 
 // programs checks that a unit uses only programs of its component, and that a program has users, a
-// companion, and no connections of its own.
+// companion, and nothing that its companion cannot give it. That is only the way to those it calls.
 func (f *faults) programs(unit Unit) {
 	for _, name := range unit.Programs {
 		isIt := func(each Unit) bool {
@@ -93,8 +93,8 @@ func (f *faults) programs(unit Unit) {
 	if unit.Program == nil {
 		return
 	}
-	if len(unit.contracts())+len(unit.Programs)+len(unit.Volumes) > 0 || unit.Database || unit.Outside != "" {
-		f.add("%s is a program, so nothing but its companion can reach it or be reached by it", unit.Name)
+	if len(unit.contracts()) > len(unit.Calls) || len(unit.Volumes) > 0 || unit.Database || unit.Outside != "" {
+		f.add("%s is a program, so all it can do in the installation is to be asked and to call", unit.Name)
 	}
 	if len(f.units.Users(unit.Workload)) == 0 {
 		f.add("no unit uses the program %s", unit.Name)

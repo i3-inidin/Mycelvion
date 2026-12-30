@@ -16,14 +16,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Test installation with real identities, a stand-in for the collector of K15, and a log that tests can wait for.
 - Addresses of the form `host:port`, and notices in the health report for faults that do not stop a unit.
 - Certificates of the test installation as files, for programs that are not ours.
-- Calls of an operation with a sample message, for tests that know only the contract.
+- Calls of an operation with a sample message, for tests that know only the contract. A call has the purpose that the contract fixes.
 - Small units inside tests, for libraries that work within a unit; programs that are not ours in containers.
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
 - `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from the contract `k15.telemetry.v1`.
 - `companion` tells the program who calls, by the certificate of the caller.
+- `telemetry`: a run is no attribute of a measurement any more, only of steps and log lines (`k15.telemetry.v1` 0.4). The store would keep a series for each run.
+- `companion` passes the calls of a program on, only to the workloads named for it, and reaches a program that answers some paths at another address. `server.ListenPlain` takes these calls.
 
 ### Changed
 
+- `telemetry` sends a message again only after the answers for which the protocol says so. Any other error means that a store of K15 has refused it: the message is lost and counted.
 - What net/http says about a connection is a log line with a fixed text and the cause as its error.
 - A stream that fails ends with the event `error` of its contract, evidenced and logged like a refused call, and the client passes it on as an error of the provider.
 - A halt ends running streams, and with `WhileOpen` any other long work.

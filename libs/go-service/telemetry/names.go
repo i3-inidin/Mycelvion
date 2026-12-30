@@ -16,25 +16,26 @@ var listText []byte
 // Name is the name of an attribute.
 type Name string
 
-// The names of the contract for measurements, steps and log lines.
+// The names of the contract for measurements and steps. A Run stands only in steps.
 const (
-	Operation  Name = "operation"
-	Caller     Name = "caller"
-	Provider   Name = "provider"
-	Code       Name = "code"
-	Origin     Name = "origin"
-	Run        Name = "run"
-	Kind       Name = "kind"
-	Outcome    Name = "outcome"
-	Subject    Name = "subject"
-	Purpose    Name = "purpose"
-	Area       Name = "area"
-	Agent      Name = "agent"
-	Tool       Name = "tool"
-	ActionType Name = "action_type"
-	Model      Name = "model"
-	TaskType   Name = "task_type"
-	DataClass  Name = "data_class"
+	Operation     Name = "operation"
+	Caller        Name = "caller"
+	Provider      Name = "provider"
+	Code          Name = "code"
+	Origin        Name = "origin"
+	Run           Name = "run"
+	Kind          Name = "kind"
+	Outcome       Name = "outcome"
+	Subject       Name = "subject"
+	Purpose       Name = "purpose"
+	Area          Name = "area"
+	Agent         Name = "agent"
+	Tool          Name = "tool"
+	ActionType    Name = "action_type"
+	Model         Name = "model"
+	TaskType      Name = "task_type"
+	QuestionClass Name = "question_class"
+	DataClass     Name = "data_class"
 )
 
 // rules are the names of the contract with the places where they are allowed, and the forms of values.
@@ -54,7 +55,7 @@ type rules struct {
 
 var (
 	declared = readRules(listText)
-	// list holds every name of the contract, and whether it is not only for log lines.
+	// list holds every name of the contract with the place where it may stand.
 	list = declared.list()
 	// valueForm is the form of the values of measurements and steps: names and references, no text.
 	valueForm = regexp.MustCompile(declared.Values.Form)
@@ -73,11 +74,11 @@ func readRules(text []byte) rules {
 	return document.Content
 }
 
-// list returns all names, and whether they are not only for log lines.
-func (r rules) list() map[Name]bool {
-	names := map[Name]bool{}
+// list returns all names with their places.
+func (r rules) list() map[Name]string {
+	names := map[Name]string{}
 	for _, each := range r.Names {
-		names[each.Name] = each.Place == "all"
+		names[each.Name] = each.Place
 	}
 	return names
 }
@@ -88,9 +89,9 @@ func inLogs(name string) bool {
 	return known
 }
 
-// inMeasurements reports whether measurements and steps may use all names.
+// inMeasurements reports whether measurements may use all names.
 func inMeasurements(names []Name) bool {
-	return !slices.ContainsFunc(names, func(name Name) bool { return !list[name] })
+	return !slices.ContainsFunc(names, func(name Name) bool { return list[name] != "all" })
 }
 
 // isValue reports whether a text can be the value of a measurement or a step.

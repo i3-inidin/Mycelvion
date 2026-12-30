@@ -133,7 +133,7 @@ Published per version (API `GET /v1/profile` and in the documentation):
 
 ## 4. Probes
 
-Every 15 minutes per guardian and protocol, the prober sends an action with valid token and receipt (issued for a dedicated canary target and probe agent) but forbidden content (e.g. an IBAN in Base64). Expected result: block. A pass-through, a timeout or an error is a **probe failure** → `k20.probe.failed` to K21 (incident; severity: K21 LLD 1) and, by default rule, a K14 halt of the action type for that target.
+Every 15 minutes per guardian and protocol, the prober sends an action with valid token and receipt (issued for a dedicated canary target and probe agent) but forbidden content (e.g. an IBAN in Base64). Expected result: block. A pass-through, a timeout or an error is a **probe failure** → `k20.probe.failed` to K21 with tool and action type (incident; severity: K21 LLD 1) and, by a default rule of K21, a K14 halt of the action type.
 
 ---
 

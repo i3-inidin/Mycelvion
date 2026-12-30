@@ -1,5 +1,7 @@
 //! The start, the health and the end of a unit.
 
+#[cfg(feature = "local-installation")]
+mod reports;
 mod watched;
 
 use std::cell::Cell;
@@ -111,7 +113,8 @@ async fn a_notice_does_not_end_readiness() {
     });
     let ended = watch(unit, async |log: &Log| {
         let report = log.report(r#""ready":true"#).await;
-        assert_eq!(report["notices"], json!(["events: not connected"]));
+        let nobody = "telemetry: no collector is set (K15_COLLECTOR_ADDRESS)";
+        assert_eq!(report["notices"], json!([nobody, "events: not connected"]));
         *is_reachable.lock().unwrap() = false;
         let report = log.report(r#""ready":false"#).await;
         assert_eq!(report["reasons"], json!(["database: not reachable"]));
@@ -202,14 +205,19 @@ async fn health_stays_on_the_loopback_interface() {
     health::open(Some("127.0.0.1:0")).await.unwrap();
 }
 
-#[test]
-fn a_log_line_is_one_object_in_a_fixed_form() {
+/// Returns the line that a part of a unit logs.
+fn logged(event: impl FnOnce()) -> Value {
     let log = Log::default();
     let writer = log.clone();
-    subscriber::with_default(lines("k09", "1.2.3", move || writer.clone()), || {
-        warn!(status = 403_u16, run = "a \"b\"\n", "request answered");
-    });
+    let lines = lines("k09", "1.2.3", move || writer.clone()).unwrap();
+    subscriber::with_default(lines, event);
     let [line]: [Value; 1] = log.lines().try_into().unwrap();
+    line
+}
+
+#[test]
+fn a_log_line_is_one_object_in_a_fixed_form() {
+    let line = logged(|| warn!(status = 403_u16, run = "a \"b\"\n", "request answered"));
     assert!(line["time"].as_str().unwrap().starts_with('2'), "{line}");
     assert_eq!(line["level"], "WARN");
     assert_eq!(line["msg"], "request answered");
@@ -217,6 +225,24 @@ fn a_log_line_is_one_object_in_a_fixed_form() {
     assert_eq!(line["version"], "1.2.3");
     assert_eq!(line["status"], 403);
     assert_eq!(line["run"], "a \"b\"\n");
+}
+
+#[test]
+fn a_log_line_keeps_to_the_list_and_names_nobody() {
+    let error = "nobody like p-01hv5w7q3k8y2m4n6r9t0b1c2d, ask jo.doe@example.org";
+    let log = || warn!(question = "private", answer = 42, error, "request answered");
+    let line = logged(log);
+    assert_eq!(line["error"], "nobody like [person], ask [person]");
+    assert_eq!(line["left_out"], "question,answer");
+    let is_silent = line.get("question").is_none() && line.get("answer").is_none();
+    assert!(is_silent, "{line}");
+    let line = logged(|| warn!(error = "é".repeat(5000), "request answered"));
+    let error = line["error"].as_str().unwrap();
+    assert_eq!(
+        error.chars().count(),
+        4097,
+        "a text of 10 KB was not shortened"
+    );
 }
 
 #[test]

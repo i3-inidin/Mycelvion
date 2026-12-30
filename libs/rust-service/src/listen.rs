@@ -122,8 +122,8 @@ impl Host {
                 self.converse(stream, caller).await;
             }
             Some(Err(refusal)) => {
-                let (peer, error) = (peer.unwrap_or_default(), refusal.to_string());
-                warn!(peer, error, "connection refused");
+                let (address, error) = (peer.unwrap_or_default(), refusal.to_string());
+                warn!(address, error, "connection refused");
             }
             None => {}
         }

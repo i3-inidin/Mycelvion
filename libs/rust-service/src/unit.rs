@@ -6,6 +6,7 @@ mod base;
 mod enrol;
 mod health;
 mod log;
+mod observe;
 mod parts;
 
 use std::env;
@@ -28,6 +29,7 @@ pub use base::Base;
 pub use health::Health;
 
 use base::Patience;
+use observe::{Reporting, Reports};
 use parts::Parts;
 
 /// Where a unit listens when nothing else is set: on every address of the machine.
@@ -112,26 +114,28 @@ pub fn main<B>(component: Component<B>) -> ExitCode
 where
     B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
 {
-    log::start(component.workload, component.version);
+    if let Err(error) = log::start(component.workload, component.version) {
+        eprintln!("no log lines can be written: {error}");
+        return ExitCode::FAILURE;
+    }
     let asks_for_health = env::args_os().nth(1).is_some_and(|text| text == "-health");
     let settings = Settings::from_environment(component.number());
     let outcome = Runtime::new().map_err(Cause::from).and_then(|runtime| {
         if asks_for_health {
-            runtime.block_on(health::probe(settings))
+            let probed = runtime.block_on(health::probe(settings));
+            probed.map(|()| ExitCode::SUCCESS)
         } else {
             runtime.block_on(run_until_told(component, settings))
         }
     });
-    match outcome {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            error!(error = with_causes(error.as_ref()), "ended with an error");
-            ExitCode::FAILURE
-        }
-    }
+    outcome.unwrap_or_else(|error| {
+        error!(error = with_causes(error.as_ref()), "ended with an error");
+        ExitCode::FAILURE
+    })
 }
 
-async fn run_until_told<B>(component: Component<B>, settings: Settings) -> Result<(), Cause>
+/// Runs a component until a signal ends it. Its own log says why it failed.
+async fn run_until_told<B>(component: Component<B>, settings: Settings) -> Result<ExitCode, Cause>
 where
     B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
 {
@@ -146,11 +150,17 @@ where
         }
         told.cancel();
     });
-    run(component, settings, stop).await
+    let ended = run(component, settings, stop).await;
+    Ok(if ended.is_ok() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
 }
 
 /// Starts a component and serves until the token is cancelled or a part of the unit fails. The
-/// parts end after the server, so that running requests still find them.
+/// parts end after the server, so that running requests still find them. When it ends with an
+/// error, the last line of its log says why.
 ///
 /// # Errors
 ///
@@ -164,8 +174,8 @@ where
     B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
 {
     let stop = stop.child_token();
-    let parts = Parts::new(&stop);
-    let started = stop.run_until_cancelled(start(component, settings, &parts));
+    let (parts, reports) = (Parts::new(&stop), Reports::default());
+    let started = stop.run_until_cancelled(start(component, settings, &parts, &reports));
     let outcome = match started.await {
         Some(Ok((listener, identity, server))) => {
             serve(listener, &identity, server, stop.clone()).await
@@ -174,10 +184,15 @@ where
         None => Ok(()),
     };
     parts.end().await;
-    match parts.failure() {
+    let outcome = match parts.failure() {
         Some(failure) => Err(failure.into()),
         None => outcome,
+    };
+    if let Err(error) = &outcome {
+        error!(error = with_causes(error.as_ref()), "ended with an error");
     }
+    reports.end().await;
+    outcome
 }
 
 /// Serves the contracts of a started unit.
@@ -197,6 +212,7 @@ async fn start<B>(
     component: Component<B>,
     mut settings: Settings,
     parts: &Parts,
+    reports: &Reports,
 ) -> Result<(TcpListener, Arc<Identity>, Arc<Server>), Cause>
 where
     B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
@@ -205,6 +221,7 @@ where
     let profile = settings.text("PROFILE");
     let address = settings.optional("LISTEN");
     let health_address = settings.optional("HEALTH_LISTEN");
+    let reporting = Reporting::read(&mut settings);
     let wait = settings.duration("START_WAIT", START, Duration::ZERO, LONGEST_START);
     let checked = settings.check();
     checked.map_err(|faults| Failed::new("settings", faults))?;
@@ -212,6 +229,9 @@ where
     let catalogue = Catalogue::load(component.number(), component.catalogue)?;
 
     let health = Arc::new(Health::new(component.workload, component.version));
+    let telemetry = reporting.telemetry(&name, component.version)?;
+    let watched = telemetry.clone();
+    health.add_notice("telemetry", move || watched.failure());
     let listener = health::open(health_address.as_deref()).await?;
     let own_address = listener.local_addr()?.to_string();
     info!(address = own_address, "answering health checks");
@@ -229,6 +249,7 @@ where
     let kept = Arc::clone(&identity);
     health.add("identity", move || kept.degraded());
     parts.start("identity", keep_current(Arc::clone(&identity)));
+    reports.start(reporting, &telemetry, &identity, &health)?;
 
     let mut base = Base {
         name,
@@ -237,6 +258,7 @@ where
         identity: Arc::clone(&identity),
         catalogue: Arc::new(catalogue),
         health: Arc::clone(&health),
+        telemetry: telemetry.clone(),
         parts: parts.clone(),
         patience,
     };
@@ -245,7 +267,7 @@ where
     base.settings
         .check()
         .map_err(|faults| failed(faults.into()))?;
-    let server = Arc::new(built.map_err(failed)?);
+    let server = Arc::new(built.map_err(failed)?.reporting_to(telemetry));
     let listener = open(address.as_deref().unwrap_or(LISTEN)).await?;
     health.started(server.contracts());
     let own_address = listener.local_addr()?.to_string();

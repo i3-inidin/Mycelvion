@@ -50,8 +50,8 @@ type Question struct {
 	Action    string   `json:"action"`
 	Resource  Resource `json:"resource"`
 	DataClass string   `json:"data_class,omitzero"`
-	// ActionType is the type behind an action that stands for many: of a package or of what waits for
-	// an approval.
+	// ActionType is the type behind an action that stands for many: of a package (package.write,
+	// .change and .delete) or of what waits for an approval.
 	ActionType   string   `json:"action_type,omitzero"`
 	AmountCents  int64    `json:"amount_cents,omitzero"`
 	SecondPerson bool     `json:"second_person,omitzero"`

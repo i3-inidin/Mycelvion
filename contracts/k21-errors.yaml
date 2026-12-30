@@ -2,8 +2,64 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k21.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
-  Reporting and incidents has no errors of its own yet. Codes that every component has are in
-  error-reasons.yaml.
-errors: []
+  Errors of reporting and incidents (K21 LLD 2). Codes that every component has are in
+  error-reasons.yaml. The codes of a consequence that failed are noted on the incident as well.
+errors:
+  - code: invalid.no_agent
+    status: 400
+    title: The incident is not about an agent
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      Only an agent can be revalidated. Halt a tool or an action type at K14, or close the incident.
+    alert: none
+  - code: invalid.rule
+    status: 400
+    title: The rule cannot work
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The rule asks for a halt without saying what to halt, for something its signals never name, or
+      for a halt or a revalidation because K21 itself reported something. The detail names the member.
+    alert: none
+  - code: invalid.target
+    status: 400
+    title: The signal does not name what to halt
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      A rule asked for a halt or a revalidation, but the signals of this incident do not name the agent,
+      tool or action type. Nothing was halted. Decide at K14, and see with the source of the signal why
+      it did not name it.
+    evidence: true
+    alert: page
+  - code: conflict.state
+    status: 409
+    title: The state does not allow this
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The incident is closed, acknowledged already or in revalidation. Load the current state and decide
+      again.
+    alert: none
+  - code: conflict.rule_exists
+    status: 409
+    title: Another rule has this ID
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      A rule with this ID counts or watches already. Choose another ID, or change the rule in the
+      configuration of the installation.
+    alert: none
+  - code: unavailable.not_confirmed
+    status: 503
+    title: The consequence was not confirmed in time
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      K04 did not put the agent into revalidation in the time the configuration allows, so it may still
+      run. Halt the agent at K14 if it must not, and look for the fault at K04 and the event transport.
+    evidence: true
+    alert: page

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.6 (exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 30 Dec 2026, draft 0.7 (action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -124,7 +124,7 @@ Every component that follows the state or the events acts by itself; K14 calls o
 | `key` | K18 sees the halt in the state, locks the key and publishes `k18.key.locked`, which K02 and K19 follow |
 | `system` | Nothing: a component is missing, no right was misused |
 
-K14 calls K19 on its own account, in the run that caused the halt. If K19 does not take it, K14 tries again every 5 s until K19 has confirmed it or the halt is over: what was allowed after a halt must not be revoked because of it. Until then the halt shows the follow-up as open, and the health report of the leader says how many wait, since when and why. A halt that returns from its observation has its tokens revoked again.
+K14 calls K19 on its own account, by its certificate and with the purpose `system.revocations`, in the run that caused the halt. If K19 does not take it, K14 tries again every 5 s until K19 has confirmed it or the halt is over: what was allowed after a halt must not be revoked because of it. Until then the halt shows the follow-up as open, and the health report of the leader says how many wait, since when and why. A halt that returns from its observation has its tokens revoked again.
 
 The events tell what happened once: `k14.halted` when a halt comes into force or returns from observation, `k14.released`, `k14.observation.ended`. They wait in the replicated state until the transport has stored them, in the order of the changes. No crossing relies on them.
 
@@ -158,7 +158,7 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 
 ### 3.9 What has to work during a halt
 
-A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14 and K14's own for K19, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, K13 to take entries, and K19 to revoke (L14-3).
+A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, K13 to take entries, and K19 to revoke (L14-3).
 
 ---
 

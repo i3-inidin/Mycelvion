@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 5. Licence: AGPL-3.0-only
+// Version: 6. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -76,6 +76,40 @@ when { principal in Mycelvion::Group::"auditors" };
 @reason("K16 LLD 4: cost administrators see the costs of their area and set its budgets and limits")
 permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage"], resource is Mycelvion::CostScope)
 when { principal in Mycelvion::Group::"cost-admins" };
+
+// Without these rules nobody could answer for a person who cannot sign in any more, or keep data that a
+// legal claim needs. The operator names the members in its IDM; both groups start empty. K17 asks for
+// the second person of a legal hold.
+@id("default.privacy.officers-manage")
+@reason("K17 LLD 3.3: data protection officers open, see and decide the data requests of their area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"privacy.manage", resource is Mycelvion::PrivacyScope)
+when { principal in Mycelvion::Group::"privacy-officers" };
+
+@id("default.legal-hold.officers-manage")
+@reason("K17 LLD 3.1: legal hold officers propose, confirm and release the holds of their area")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"legal-hold.read", Mycelvion::Action::"legal-hold.manage"], resource is Mycelvion::PrivacyScope)
+when { principal in Mycelvion::Group::"legal-hold-officers" };
+
+@id("default.legal-hold.privacy-officers-read")
+@reason("K17 LLD 3.1: data protection officers see why data of a person is kept")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"legal-hold.read", resource is Mycelvion::PrivacyScope)
+when { principal in Mycelvion::Group::"privacy-officers" };
+
+// Incidents are about agents, tools and the platform, never about people (I-12, K21 LLD 2).
+@id("default.incident.owners-handle")
+@reason("who answers for an agent or a tool handles its incidents")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage"], resource is Mycelvion::Incident)
+when { resource.owners.contains(principal) };
+
+@id("default.incident.admins-handle")
+@reason("operations handles every incident of its area and sets the rules")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage"], resource)
+when { principal in Mycelvion::Group::"incident-admins" };
+
+@id("default.incident.auditors-read")
+@reason("internal audit and security see the incidents of their area and the rules")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"incident.read", resource)
+when { principal in Mycelvion::Group::"auditors" };
 
 // Halts and releases (K14 LLD 3.2 to 3.4). K14 asks for the second person of an installation halt.
 @id("default.halt.operators")

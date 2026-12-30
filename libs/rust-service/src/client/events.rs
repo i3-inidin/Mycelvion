@@ -51,6 +51,8 @@ impl Client {
         silence: Duration,
     ) -> Result<Events<'_>, Problem> {
         let operation = self.operation(call, operation)?;
+        let attempt = self.attempt(call, operation);
+        let call = attempt.call();
         let opening = async {
             let answer = self.send(call, operation, &input, call.deadline).await?;
             let (head, body) = answer.into_parts();
@@ -64,10 +66,12 @@ impl Client {
         };
         let limit = self.end(call).since(Timestamp::now());
         let opened = timeout(limit, opening).await;
-        let body = opened.unwrap_or_else(|_| Err(self.no_answer(call, "no answer in time")))?;
+        let opened = opened.unwrap_or_else(|_| Err(self.no_answer(call, "no answer in time")));
+        let call = call.clone();
+        let body = attempt.end(opened)?;
         Ok(Events {
             client: self,
-            call: call.clone(),
+            call,
             operation,
             body,
             silence,

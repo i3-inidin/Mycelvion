@@ -8,7 +8,7 @@ info:
   tags:
   - name: k20
     description: "K20 Guardians"
-  version: "0.2.0"
+  version: "0.3.0"
   description: >
     K20 events (K20 LLD, sections 2 and 4), as CloudEvents 1.0. A halt is no block and has no event here;
     K14 has told everybody.
@@ -116,6 +116,9 @@ components:
                   $ref: "common.yaml#/$defs/EvidenceRef"
     ProbeFailed:
       name: k20.probe.failed
+      description: >
+        A guardian let a forbidden probe pass, or did not answer (K20 LLD 4). Tool and action are those of
+        the probe; by its default rule K21 halts the action type.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -135,6 +138,12 @@ components:
                   $ref: "k20-guardian.openapi.yaml#/components/schemas/Protocol"
                 probe:
                   type: string
+                tool:
+                  type: string
+                action:
+                  type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
                 result:
                   type: string
                   enum:

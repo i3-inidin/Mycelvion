@@ -2,10 +2,11 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k18.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
   Errors of the key service (K18 LLD 4.10). Why a use was refused is only in the journal of K18,
-  under the run of the call. Codes that every component has are in error-reasons.yaml.
+  under the run of the call. The last ones belong to the feature switches (K18 LLD part 2, 4.3).
+  Codes that every component has are in error-reasons.yaml.
 errors:
   - code: forbidden.rule
     status: 403
@@ -74,4 +75,34 @@ errors:
     admin_message: >
       K17 has an active legal hold on the person of the ring, so it is not destroyed (K17 LLD 3.1).
       K17 completes the erasure when two people have released the hold.
+    alert: none
+  - code: forbidden.sign_in_age
+    status: 403
+    title: Not allowed
+    reaction: person
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      Switching a feature on needs a sign-in at the IDM that is at most five minutes old. The person
+      signs in again and repeats the step.
+    alert: none
+  - code: invalid.confirmation
+    status: 422
+    title: The confirmation does not match
+    reaction: abort
+    evidence: true
+    person_message: check_input
+    admin_message: >
+      The phrase, the warning or the person is not the one the activation was prepared with or needs;
+      the detail names which. The third refusal ends the preparation.
+    alert: none
+  - code: conflict.challenge_ended
+    status: 409
+    title: The preparation has ended
+    reaction: abort
+    evidence: true
+    person_message: changed_meanwhile
+    admin_message: >
+      The activation was prepared too long ago, is finished, or was refused three times. The person
+      prepares it again.
     alert: none

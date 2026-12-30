@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.12 (keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 30 Dec 2026, draft 0.14 (calls of programs that are not ours, 5.1; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Part 3** | [lld-secrets.md](lld-secrets.md): secrets held by components (ADR-0038) |
@@ -87,6 +87,7 @@ Every key has a fixed purpose. A purpose belongs to exactly one component. The t
 | `k13.person` | ring per person, year and retention class in the evidence chain (K13 LLD 2.3) | wrap, unwrap | AES-256-GCM | never (destruction only) | Until destruction |
 | `k18.pq-wrap` | K18.S (ML-DSA keys of stores without ML-DSA, 4.11) | wrap, unwrap | AES-256-GCM | 365 days | Until all wrapped keys are destroyed |
 | `k18.secret` | K18.S (secret values where no secret store is configured, part 3) | wrap, unwrap | AES-256-GCM | 365 days | Until the last secret version wrapped with it is destroyed |
+| `k18.data` | K18.O (reasons and warnings of the feature switches, part 2) | wrap, unwrap | AES-256-GCM | 365 days | Until the last value sealed with it is gone; reasons stay for the life of the installation |
 | `k18.backup` | K18.O | wrap, unwrap | AES-256-GCM | 365 days | Until the last backup encrypted with it has expired |
 
 Algorithms follow the coding guideline, chapter 7 (ADR-0018): "A **and** B" means two signatures by two keys of one purpose, delivered together (4.11); on a store without Ed25519 (Key Vault) the classical half is ES256. Classical-only purposes exist only where an external system is the verifier; they are registered exceptions and listed in the CBOM.
@@ -141,9 +142,13 @@ The facade checks in a fixed order and stops at the first failure:
 
 1. mTLS certificate valid, chaining to the K22 trust bundle and not on its revocation list; component ID from the certificate. K18 decides by the certificate and needs no K02 token for this (I-23).
 2. The key's purpose belongs to the component according to the key rule; the operation is allowed.
-3. If `user_bound`: the call carries the person's access token (audience `k18`), forwarded by the calling component, and its `sub` is the ring's holder (4.5). For `k02.order` its `auth_time` is at most 5 minutes old. The facade verifies the token with its own keys of `k02.access-token` and asks K02 only for the list of revocations.
-4. No halt from K14 for the key, the call or the installation, and a current state of K14.
+3. If `user_bound`, to sign, to unwrap and to create the ring: the call carries the person's access token (audience `k18`), forwarded by the calling component, and its `sub` is the ring's holder (4.5). For `k02.order` its `auth_time` is at most 5 minutes old. The facade verifies the token with its own keys of `k02.access-token` and asks K02 only for the list of revocations. Wrapping opens nothing and needs no person.
+4. No halt from K14 for the call or the installation, and a current state of K14.
 5. Rate within `max_per_second`, counted per component and instance.
+6. The key exists, no halt names it, and its state allows the use (4.7).
+7. The key store has proven that it serves the purpose (4.11).
+
+The journal has the reason of every refusal, except too many uses (5), which would fill it. If the reason cannot be written, the answer is `k18.halted.journal`.
 
 **During a halt** a purpose goes on only if it is needed to see, to prove or to end the halt (K14 LLD 3.9). The key rules say so with `continues: [halt]`: tokens and data of K02, checkpoints and personal parts of K13, releases of K14 and the TLS endpoint of K01. The same purposes work before K14 has given its first state, because K13, K02 and K14 need them to start. A halt of the key itself stops them too. Halts with the effect `read_only` stop crossing 3 and not the facade.
 
@@ -177,6 +182,8 @@ Default per deployment site and profile:
 
 For development and tests there is a `store-test` adapter with keys in memory, and in a file of the unit's state directory so that a restart finds them. The facade starts with it only if the `development` profile is set; in every other profile it refuses to start.
 
+**Health** (`GET /v1/health`) is `halted` while the journal cannot be written, the key store does not answer or no key of it has worked yet, and `degraded` while it does not serve every purpose. The answer names those purposes; the reasons are in the log. A halt of K14 changes nothing here, because K14 asks for the health to find out whether keys can be used.
+
 ### 4.5 Keys per user (I-13)
 
 - Every user with a personal store gets a ring `k12.user/<pseudonym>`. K02 creates the pseudonym; the facade knows no names. **K12 creates the ring** (`POST /v1/keys`, purpose `k12.user`) on the person's first write to the personal store, with the person's token (`sub` = that person); a second create for the same person returns the existing ring (`409`; its identifier is known), so concurrent first writes are safe.
@@ -186,7 +193,8 @@ For development and tests there is a `store-test` adapter with keys in memory, a
 
 ### 4.6 Journal and evidence chain
 
-- Every facade instance keeps its own hash chain in the journal (sequence number, previous hash). Every 1,000 entries or every minute, the facade signs a section with `k18.journal`. These signatures have no entries of their own; the section is their proof.
+- Every facade instance keeps its own hash chain in the journal (sequence number, previous hash). It holds the chain with a lock of the database that ends with its connection; an instance that starts goes on with the first chain that nobody holds.
+- Every 1,000 entries or every minute, the facade signs a section with `k18.journal`. These signatures have no entries of their own; the section is their proof.
 - The facade writes every section as an entry `k18.journal.section` into K13 and repeats it with the same key until K13 has confirmed it. Only then may the facade remove journal entries older than 30 days.
 - One instance at a time keeps house for all: it makes and hands over the sections of every chain, rotates keys and finishes destructions. A lock in the database says which one it is.
 - **Mutual dependency with K13:** K13 signs its checkpoints via the facade. These signatures appear in the journal like any other use. K13 includes them in the *next* checkpoint. This avoids a loop.
@@ -253,7 +261,7 @@ sequenceDiagram
 
 - **Dual signatures:** for purposes marked "A **and** B" the facade signs the hash (ES256) or the statement (Ed25519) with the classical key and the external μ with the ML-DSA key, writes one journal entry for both and returns both. Callers deliver them as a JWS JSON serialization with two signatures (`SignatureSet` in `common.yaml`). Verifiers require **both**; a signature set with only one is invalid.
 - **Store without ML-DSA (K18-D7):** the facade generates the ML-DSA key with `aws-lc-rs`, stores it only wrapped by an AES-256 key of the store (`k18.pq-wrap`), unwraps it into locked memory for at most 5 minutes, and zeroises it afterwards. The classical part of a dual signature stays in the store, so a forger needs both. For ML-DSA-only purposes (tokens, workload CA) this key is the only one; customers who require hardware protection for them choose a store with ML-DSA (OpenBao 2.7 or later, Sigillarch, an HSM with ML-DSA). The capability report names the source of each signature.
-- **Probe:** at start-up the facade signs and verifies a test vector per purpose and algorithm; a purpose whose algorithms cannot be served is reported as degraded and refused, never downgraded to classical-only.
+- **Probe:** at start-up the facade signs and verifies a test vector per purpose and algorithm, or wraps and unwraps a data key; a purpose whose algorithms cannot be served is reported as degraded and refused, never downgraded to classical-only. It gets another chance every 30 seconds. A purpose whose keys exist only later (rings, keys on request) is served as soon as its algorithm has worked for another purpose.
 
 ---
 
@@ -281,6 +289,7 @@ charts/mycelvion/
 
 - Each unit describes in its `unit.json` ([`k18.unit.v1`](../../../contracts/k18-unit.schema.yaml), ADR-0043) which contracts it provides and calls, which events it publishes and follows, whether it has a database and what it reaches outside. Allowed connections, event rights and addresses are made from these descriptions and the contracts; nobody writes them a second time.
 - **Programs that are not ours**, such as a search engine, an object store or text extraction, have a description as well: image, user, port, and what they may write to. Most of them know no certificates with ML-DSA, so none is in the network of the components itself. The unit `k18-companion` stands before each of them (L18-6): it has the certificate of the program, e.g. `k09-search`, lets in only the units that use it, bounds their requests, records everyone else in K13, and reaches the program over a way that no other unit has. It tells the program in the header `Mycelvion-Caller` who calls. Files such as the configuration of a program lie beside its description. A program that every unit uses, the collector of K15, says so in its description, and every unit gets its address. PostgreSQL and NATS need no companion; their TLS stacks verify ML-DSA certificates.
+- **Calls of such a program**, for example of the collector to the stores of K15, go through its companion as well. The program asks it for `/<workload>/<path>` at an address that leads only from the program to the companion, and the companion passes the call on with the certificate of the program. It does so only for the workloads named for the program; every other wish is refused and recorded like a stranger at the entrance. The companion sets the call context, because the program knows none: the purpose `system.program-call`, a run, a trace and a deadline. The limits are those of the requests to the program, counted for themselves.
 - An installation is created from `values.yaml` + a profile + a site + the customer's values.
 - Data stores run via operators (e.g. CloudNativePG for PostgreSQL). Which data store each component uses is set by the LLDs of K09, K12 and K13. K18 requires: containers, encryption with `<component>.data`, backup per 6.2.
 - **Event transport (ADR-0036):** NATS with JetStream as a sub-chart; one server in `small`, three nodes with stream replication 3 in `standard`. mTLS only with K22 certificates (TLS 1.3, `X25519MLKEM768`); each SPIFFE ID maps to a NATS user that may publish only under `mycelvion.<kNN>.>` and subscribe only to the subjects its contracts consume. The readiness check verifies the mapping and that an unknown certificate is refused.
