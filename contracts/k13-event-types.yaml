@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.36.0
+version: 0.37.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -556,6 +556,24 @@ types:
       severity: { type: code, values: [low, medium, high, critical] }
       change: { type: code, values: [opened, escalated, consequence, closed] }
       consequence: { type: code, values: [none, notify, revalidate, halt] }
+  k04.entry:
+    version: 1
+    writers: [k04]
+    fields:
+      entry: { type: id }
+      kind: { type: code, values: [agent, tool, skill, knowledge_space, model, app, workflow] }
+      subject: { type: ref }
+      area: { type: short_text }
+      change: { type: code, values: [registered, version_added, changed, retired] }
+      risk_class: { type: code, values: [minimal, limited, high] }
+      purpose: { type: short_text }
+      version: { type: short_text, note: "for version_added, like the fields below" }
+      manifest_hash: { type: hash }
+      origin: { type: code, values: [human, generated, marketplace, external] }
+      test_run: { type: id }
+    persons:
+      owner: { type: short_text, personal: true }
+      responsible: { type: short_text, personal: true }
   k04.admission:
     version: 1
     writers: [k04]
@@ -565,9 +583,13 @@ types:
       kind: { type: code, values: [agent, tool, skill, knowledge_space, model, app, workflow] }
       version: { type: short_text }
       area: { type: short_text }
-      change: { type: code, values: [proposed, admitted, rejected, suspended, revalidation, restored, expired, revoked, inherited] }
+      change: { type: code, values: [proposed, admitted, rejected, suspended, revalidation, restored, expired, revoked, inherited, superseded] }
+      risk_class: { type: code, values: [minimal, limited, high] }
       limits_hash: { type: hash }
       manifest_hash: { type: hash }
+      valid_until: { type: timestamp, note: "end of the last day" }
+      reason_hash: { type: hash, note: "what the person said stays in K04" }
+      inherited_from: { type: id }
       incident: { type: id }
   k06.session:
     version: 1

@@ -8,9 +8,10 @@ info:
   tags:
   - name: k04
     description: "K04 Registry marketplace"
-  version: "0.1.0"
+  version: "0.2.0"
   description: "K04 events (K04 LLD, sections 3 and 4), as CloudEvents 1.0. Consumers invalidate admission\
-    \ caches on receipt.\n"
+    \ caches on receipt. Every event is published after its K13 entry exists (outbox) and carries the\
+    \ reference of that entry.\n"
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k04.events.v1
@@ -18,10 +19,13 @@ info:
   - k02
   - k03
   - k06
+  - k07
   - k08
   - k10
   - k11
+  - k12
   - k15
+  - k20
   - k21
 defaultContentType: application/cloudevents+json
 servers:
@@ -103,20 +107,32 @@ components:
               required:
               - entry
               - kind
+              - subject
+              - area
               - change
+              - evidence
               properties:
                 entry:
                   $ref: "common.yaml#/$defs/Id"
                 kind:
-                  type: string
+                  $ref: "k04-registry.schemas.yaml#/$defs/Kind"
+                subject:
+                  $ref: "k04-registry.schemas.yaml#/$defs/Subject"
+                area:
+                  $ref: "common.yaml#/$defs/Area"
                 version:
-                  type: string
+                  description: For version_added
+                  allOf:
+                  - $ref: "k04-registry.schemas.yaml#/$defs/SemVer"
                 change:
                   type: string
                   enum:
                   - registered
                   - version_added
+                  - changed
                   - retired
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
     AdmissionChanged:
       name: k04.admission.changed
       payload:
@@ -128,30 +144,32 @@ components:
               required:
               - admission
               - entry
+              - kind
+              - subject
               - version
               - area
               - state
+              - valid_until
+              - evidence
               properties:
                 admission:
                   $ref: "common.yaml#/$defs/Id"
                 entry:
                   $ref: "common.yaml#/$defs/Id"
+                kind:
+                  $ref: "k04-registry.schemas.yaml#/$defs/Kind"
                 subject:
-                  type: string
+                  $ref: "k04-registry.schemas.yaml#/$defs/Subject"
                 version:
-                  type: string
+                  $ref: "k04-registry.schemas.yaml#/$defs/SemVer"
                 area:
-                  type: string
+                  $ref: "common.yaml#/$defs/Area"
                 state:
+                  $ref: "k04-registry.schemas.yaml#/$defs/AdmissionState"
+                valid_until:
                   type: string
-                  enum:
-                  - proposed
-                  - admitted
-                  - suspended
-                  - revalidation
-                  - expired
-                  - revoked
-                  - rejected
+                  format: date
+                  description: Last day of the admission; K21 raises the obligation to renew 30 days before
                 incident:
                   $ref: "common.yaml#/$defs/Id"
                 evidence:
@@ -168,6 +186,7 @@ components:
               - skill
               - version
               - scope
+              - evidence
               properties:
                 skill:
                   type: string
@@ -181,6 +200,8 @@ components:
                   - area
                 hash:
                   $ref: "common.yaml#/$defs/Hash"
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
     SkillWithdrawn:
       name: k04.skill.withdrawn
       payload:
@@ -193,6 +214,7 @@ components:
               - skill
               - version
               - reason
+              - evidence
               properties:
                 skill:
                   type: string
@@ -205,3 +227,5 @@ components:
                   - expired
                   - owner
                   - incident
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"

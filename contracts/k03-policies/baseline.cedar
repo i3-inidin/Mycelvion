@@ -92,8 +92,8 @@ forbid (principal, action in [
 when { context has agent };
 
 @id("baseline.registry.no-agent")
-@reason("I-16: agents never manage or admit registry entries")
-forbid (principal, action in [Mycelvion::Action::"registry.manage", Mycelvion::Action::"registry.admit"], resource)
+@reason("I-16: agents never read, manage or admit registry entries")
+forbid (principal, action in [Mycelvion::Action::"registry.read", Mycelvion::Action::"registry.manage", Mycelvion::Action::"registry.admit"], resource)
 when { context has agent };
 
 @id("baseline.registry.no-self-admission")

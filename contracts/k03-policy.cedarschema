@@ -1,7 +1,7 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
 // K03 LLD, section 4. Cedar schema, human-readable format. Version 0.14.0 (administration of models,
-// sources, knowledge spaces and costs; halt orders, reading policy sets, values that not every caller
-// knows are optional).
+// sources, knowledge spaces and costs; reading registry entries, the responsible person of an entry;
+// halt orders, reading policy sets, values that not every caller knows are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -96,6 +96,7 @@ namespace Mycelvion {
     kind: String,
     risk_class: String,         // minimal, limited, high
     owner: Person,
+    responsible?: Person,       // answers for what the entry does; K04 always sends it
   };
   entity Feature = {           // switchable feature in one area, id "<feature>@<area>" (ADR-0028)
     area: Area,
@@ -232,7 +233,7 @@ namespace Mycelvion {
     resource: [PolicySet],
     context: RequestContext,
   };
-  action "registry.manage", "registry.admit" appliesTo {
+  action "registry.read", "registry.manage", "registry.admit" appliesTo {
     principal: [Person],
     resource: [RegistryEntry],
     context: RequestContext,

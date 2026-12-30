@@ -1,11 +1,11 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.9.0",
+ "version": "0.10.0",
  "consumers": [],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "data_classes": [
    {
     "id": "public",
@@ -220,12 +220,32 @@
     "description": "Read these catalogues from K03"
    },
    {
+    "id": "system.model-call",
+    "description": "Pass a decided model call to the unit of K10 that calls providers (K10 LLD 1.1)"
+   },
+   {
+    "id": "system.model-catalogue",
+    "description": "Read prices and quality of the models, or record a quality result (K10 LLD 5)"
+   },
+   {
+    "id": "system.component-state",
+    "description": "Ask a component how it is (K15)"
+   },
+   {
     "id": "system.ingest",
     "description": "Take over content, rights and deletions from a source: between the connectors and K09, and to look up the people a source names (K09 LLD 3)\n"
    },
    {
     "id": "system.deletions",
     "description": "Follow what K09 has deleted, so that nothing derived from it stays (I-09)"
+   },
+   {
+    "id": "system.data-requests",
+    "description": "Carry out what K17 orchestrates for a person: hand over or erase their data, confirm it, and ask for legal holds before anything is deleted (K17 LLD 3)\n"
+   },
+   {
+    "id": "system.admissions",
+    "description": "Ask what is admitted, and read entries and manifests (K04)"
    }
   ],
   "scope_patterns": [
