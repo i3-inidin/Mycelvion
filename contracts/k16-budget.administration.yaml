@@ -39,9 +39,8 @@ budgets:
     x-mycelvion-consumers: [k01]
     summary: Set a budget in an area (cost.manage)
     description: >
-      Set a budget; it applies from the next reservation on and counts from the start of the running
-      period. A second budget with the same area, scope, subject, period and kind is
-      k16.conflict.exists.
+      Set a budget; it applies from the next reservation on. What was used before does not count in
+      it. A second budget with the same area, scope, subject, period and kind is k16.conflict.exists.
     parameters:
       - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
@@ -217,11 +216,12 @@ reports-usage:
     description: >
       Costs of the area of the caller's token in a time range of at most 13 months (cost.read). The
       range counts in whole days of the installation's time zone, from the day of from up to the last
-      day that begins before to. No row stands for fewer than five people: smaller ones are merged into the row other, which holds the
-      rest, so that the rows of area, task, model, agent and day add up to the costs of the area. By
-      group, a cost counts in every group of its person that has a budget in the area, so rows can add
-      up to more; what belongs to no such group is in other. A report does not show that a person
-      used something, whoever asks.
+      day that begins before to. No row stands for fewer than five people: smaller ones are merged into
+      the row other, which holds the rest, so that the rows of area, task, model, agent and day add up
+      to the costs of the area. Costs without an agent or a model are in other too. By group, a cost
+      counts in every group of its person that has a budget in the area, so rows can add up to more;
+      what belongs to no such group is in other. A report does not show that a person used something,
+      whoever asks.
     parameters:
       - $ref: "k16-budget.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k16-budget.openapi.yaml#/components/parameters/Run"
