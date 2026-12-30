@@ -21,3 +21,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Measurement `budgets.used` for K15: how much of the budgets of the areas is used in the running period.
 - Operation `usageReport`: costs by area, group, task type, model, agent or day, or as a FOCUS export, without a row that
   has too few people behind it.
+- Requests of people that K17 sends: `exportUsage` hands over their usage records, and an erasure takes everything that
+  names them. Records that are too old are deleted, unless a legal hold keeps them.

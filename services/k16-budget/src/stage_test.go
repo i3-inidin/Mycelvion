@@ -1,5 +1,5 @@
 // The stage of the tests: the running unit with a real database, a real event transport and a consumer
-// of its events. K13 is a stand-in, and what K02 knows about people comes from the test.
+// of its events. K13 and K17 are stand-ins, and what K02 knows about people comes from the test.
 
 package main
 
@@ -21,6 +21,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/privacytest"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
@@ -54,6 +56,7 @@ type stage struct {
 	t         *testing.T
 	unit      *trusttest.Unit
 	directory *directory
+	privacy   *privacytest.K17
 	heard     *heard
 	database  *store.Store
 
@@ -62,8 +65,8 @@ type stage struct {
 }
 
 // start runs the unit at noon in the middle of a month. Anna and Ben belong to the field staff, Cleo
-// to nothing.
-func start(t *testing.T) *stage {
+// to nothing. What the unit only does after some time happens at once, unless a change prevents it.
+func start(t *testing.T, changes ...func(made *parts)) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
 	made.clock = time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)
@@ -71,14 +74,17 @@ func start(t *testing.T) *stage {
 		catalogue: servicetest.Catalogue(t, "k02"),
 		groups:    map[wire.Pseudonym][]string{anna: {"g-field"}, ben: {"g-field"}, cleo: {}},
 	}
-	carrier := eventstest.Start(t, made.Installation, transport.Unit{Workload: "k16", Publishes: api.Events},
-		transport.Unit{Workload: "k15", Follows: []transport.Follow{ours}})
+	carrier := eventstest.Start(t, made.Installation, privacytest.Publisher, transport.Unit{
+		Workload: "k16", Publishes: api.Events,
+		Follows: []transport.Follow{{Provider: privacy.Events, Subject: privacy.Subject}},
+	}, transport.Unit{Workload: "k15", Follows: []transport.Follow{ours}})
+	made.privacy = privacytest.Start(t, made.Installation, carrier, "k16")
 	settings := storetest.Settings(t, made.Installation)
 	steps, err := postgres.Migrations()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if made.database, err = storetest.OpenWith(t, made.Installation, settings, steps); err != nil {
+	if made.database, err = storetest.OpenWith(t, made.Installation, settings, steps, privacy.Tables()); err != nil {
 		t.Fatal(err)
 	}
 	settings["FACTS_ADDRESS"] = made.Serve("k02", server.Settings{
@@ -88,6 +94,7 @@ func start(t *testing.T) *stage {
 		}},
 	})
 	maps.Copy(settings, carrier.Settings())
+	maps.Copy(settings, made.privacy.Settings())
 	settings["TELEMETRY_INTERVAL"] = "1s"
 	own := component()
 	own.Build = func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
@@ -96,6 +103,10 @@ func start(t *testing.T) *stage {
 			return nil, err
 		}
 		connected.ledger.Now = made.now
+		connected.erasedAgain, connected.tidied = 0, 100*time.Millisecond
+		for _, change := range changes {
+			change(connected)
+		}
 		return serve(base, connected)
 	}
 	made.unit = made.Start(own, settings)
@@ -199,6 +210,13 @@ func (d *directory) getFacts(_ context.Context, request *server.Request) (*serve
 		"principal": person, "kind": "person", "state": "active", "areas": []string{"default"}, "groups": groups,
 		"as_of": wire.Now(),
 	}).WithHeader("Cache-Control", "max-age=10"), nil
+}
+
+// know adds a person who belongs to the field staff.
+func (d *directory) know(person wire.Pseudonym) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.groups[person] = []string{"g-field"}
 }
 
 // fail lets every question fail with a reason; an empty one ends that.

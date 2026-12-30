@@ -4,6 +4,8 @@ package postgres
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,17 +25,63 @@ const (
   UNION SELECT person FROM counter WHERE ends < $3
 ) AS old ORDER BY starts_with(principal, 'p-'), principal`
 
-	forgetUsage = `DELETE FROM usage WHERE id IN
-  (SELECT id FROM usage WHERE principal = $1 AND at < $2 LIMIT $3)`
-	forgetReservations = `DELETE FROM reservation WHERE id IN
-  (SELECT id FROM reservation WHERE principal = $1 AND state <> 'open' AND ended < $2 LIMIT $3)`
-	forgetCounters = `DELETE FROM counter WHERE id IN
-  (SELECT id FROM counter WHERE person = $1 AND ends < $2 LIMIT $3)`
+	// Rows on which somebody works are left to them: another instance that deletes them too, or an
+	// erasure.
+	forgetUsage = `DELETE FROM usage WHERE id = ANY (ARRAY(
+  SELECT id FROM usage WHERE principal = $1 AND at < $2 LIMIT $3 FOR UPDATE SKIP LOCKED))`
+	forgetReservations = `DELETE FROM reservation WHERE id = ANY (ARRAY(
+  SELECT id FROM reservation WHERE principal = $1 AND state <> 'open' AND ended < $2
+  LIMIT $3 FOR UPDATE SKIP LOCKED))`
+	forgetCounters = `DELETE FROM counter WHERE id = ANY (ARRAY(
+  SELECT id FROM counter WHERE person = $1 AND ends < $2 LIMIT $3 FOR UPDATE SKIP LOCKED))`
 )
 
 // Holds knows whether a legal hold keeps what K16 has about a person.
 type Holds interface {
 	Keep(ctx context.Context, person wire.Pseudonym) (bool, error)
+}
+
+// Tidy deletes what is too old, as long as the unit runs. It looks again and again whether the limits
+// have moved since the last success.
+func (l *Ledger) Tidy(log *slog.Logger, pause time.Duration) func(ctx context.Context) error {
+	return func(ctx context.Context) error {
+		var done time.Time
+		failing := false
+		for ctx.Err() == nil {
+			if reached := records.LimitsAt(l.Calendar, l.Now()).Reservations; !reached.Equal(done) {
+				err := l.Forget(ctx)
+				if err == nil {
+					done = reached
+				} else if !failing && ctx.Err() == nil {
+					log.Warn("records that are too old wait", "error", err)
+				}
+				failing = err != nil
+				l.waits(err)
+			}
+			select {
+			case <-ctx.Done():
+			case <-time.After(pause):
+			}
+		}
+		return nil
+	}
+}
+
+// waits keeps for the health report why the last look has failed; nil if it has not.
+func (l *Ledger) waits(reason error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.overdue = reason
+}
+
+// Overdue says why there are records that are too old; nil if there are none.
+func (l *Ledger) Overdue() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.overdue == nil {
+		return nil
+	}
+	return fmt.Errorf("records that are too old wait: %w", l.overdue)
 }
 
 // Forget deletes what is too old. Of a person nothing goes when a legal hold keeps it. Nor does it when

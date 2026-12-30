@@ -1,10 +1,14 @@
 package postgres_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/budgets"
@@ -78,5 +82,26 @@ func TestALegalHoldKeepsWhatIsTooOld(t *testing.T) {
 	}
 	if s.left(anna) != "0 0 0" || s.left(ben) != "1 1 0" {
 		t.Errorf("with K17 are left %s and %s", s.left(anna), s.left(ben))
+	}
+}
+
+// Instances do not wait for each other: a record on which somebody works is left to them.
+func TestForgettingWaitsForNobody(t *testing.T) {
+	s := open(t)
+	s.uses(nightly, 4)
+	s.set(at(t, "2027-03-01 12:00"))
+	err := s.database.Write(t.Context(), func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), "SELECT FROM usage FOR UPDATE"); err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		return s.Forget(ctx)
+	})
+	if err != nil || s.left(nightly) != "1 0 0" {
+		t.Errorf("while somebody works on the record, %s are left: %v", s.left(nightly), err)
+	}
+	if err := s.Forget(t.Context()); err != nil || s.left(nightly) != "0 0 0" {
+		t.Errorf("after that, %s are left: %v", s.left(nightly), err)
 	}
 }
