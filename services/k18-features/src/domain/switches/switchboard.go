@@ -1,6 +1,6 @@
 // Package switches has the rules for the features whose use may be legally restricted (K18 LLD
 // part 2, ADR-0028): a release says which there are, the operator says in which areas they are on, and
-// the evidence chain decides what the state is. It reads and writes nothing itself; Book and Chain do
+// the evidence chain decides what the state is. It reads and writes nothing itself; its interfaces do
 // that.
 package switches
 
@@ -43,6 +43,9 @@ type Book interface {
 	Keep(ctx context.Context, change Change) error
 	// AreasWith returns the areas in which a feature is on.
 	AreasWith(ctx context.Context, feature string) ([]wire.Area, error)
+	// KeepChallenge stores a prepared activation, or how far it has come since.
+	KeepChallenge(ctx context.Context, challenge *Challenge) error
+	Archive
 }
 
 // Books opens the stored state for one change after the other.
@@ -143,13 +146,14 @@ func (n *session) take(ctx context.Context, proven Change) error {
 }
 
 // prove writes a change into the evidence chain and stores it only when the chain has it (I-03).
-func (n *session) prove(ctx context.Context, entry Entry) error {
+func (n *session) prove(ctx context.Context, entry Entry, by Decision) error {
 	entry.StateVersion, entry.CatalogueVersion = n.position.Version+1, n.catalogue.Version
+	entry.ReasonHash = by.Reason.Hash
 	evidence, err := n.chain.Write(ctx, entry)
 	if err != nil {
 		return err
 	}
-	return n.take(ctx, Change{Entry: entry, Evidence: evidence, Time: wire.Now()})
+	return n.take(ctx, Change{Entry: entry, Decision: by, Evidence: evidence, Time: wire.Now()})
 }
 
 // adopt brings the known features in line with the release.
@@ -171,7 +175,7 @@ func (n *session) adopt(ctx context.Context) error {
 		if slices.Contains(n.position.Known, feature) {
 			continue
 		}
-		if err := n.prove(ctx, Entry{Feature: feature, Kind: Added}); err != nil {
+		if err := n.prove(ctx, Entry{Feature: feature, Kind: Added}, Decision{}); err != nil {
 			return err
 		}
 	}
@@ -186,7 +190,7 @@ func (n *session) drop(ctx context.Context, feature string) error {
 		return err
 	}
 	for some := range slices.Chunk(areas, areasAtOnce) {
-		if err := n.prove(ctx, Entry{Feature: feature, Kind: Deactivated, Areas: some}); err != nil {
+		if err := n.prove(ctx, Entry{Feature: feature, Kind: Deactivated, Areas: some}, Decision{}); err != nil {
 			return err
 		}
 	}

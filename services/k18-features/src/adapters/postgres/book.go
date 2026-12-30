@@ -25,8 +25,9 @@ const (
 	newestVersion = "SELECT coalesce(max(version), 0) FROM switch_change"
 	isStored      = "SELECT EXISTS (SELECT FROM switch_change WHERE evidence_sequence = $1)"
 	insertChange  = `INSERT INTO switch_change
-(version, evidence_sequence, evidence_hash, kind, feature, changed, warning_hash, jurisdictions)
-VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''), $8)`
+(version, evidence_sequence, evidence_hash, kind, feature, changed, warning_hash, jurisdictions,
+ changed_by, confirmed_by, reason_hash, reason)
+VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''), $8, nullif($9, ''), nullif($10, ''), nullif($11, ''), $12)`
 	insertStates = "INSERT INTO switch_state (version, feature, state, area) SELECT $1, $2, $3, unnest($4::text[])"
 	// newestStates finds the state of some features in every area where somebody has switched them.
 	newestStates = `SELECT DISTINCT ON (feature, area) feature, area, state
@@ -38,7 +39,7 @@ type Announcer interface {
 	Announce(ctx context.Context, tx pgx.Tx, change switches.Change) error
 }
 
-// Switches is the database of the switches. It implements switches.Books and api.States.
+// Switches is the database of the switches. It implements switches.Books, switches.Archive and api.States.
 type Switches struct {
 	store     *store.Store
 	announcer Announcer
@@ -124,15 +125,13 @@ func (b *book) Has(ctx context.Context, sequence uint64) (bool, error) {
 func (b *book) Keep(ctx context.Context, change switches.Change) error {
 	_, err := b.tx.Exec(ctx, insertChange, change.StateVersion, change.Evidence.Sequence,
 		string(change.Evidence.Hash), string(change.Kind), change.Feature, change.Time.Time,
-		string(change.WarningHash), change.Jurisdictions)
+		string(change.WarningHash), change.Jurisdictions,
+		string(change.Person), string(change.Second), string(change.ReasonHash), change.Reason.Sealed)
 	if err != nil {
 		return err
 	}
-	areas := make([]string, len(change.Areas))
-	for index, area := range change.Areas {
-		areas[index] = string(area)
-	}
-	_, err = b.tx.Exec(ctx, insertStates, change.StateVersion, change.Feature, string(change.Kind.State()), areas)
+	_, err = b.tx.Exec(ctx, insertStates,
+		change.StateVersion, change.Feature, string(change.Kind.State()), texts(change.Areas))
 	if err != nil {
 		return err
 	}
