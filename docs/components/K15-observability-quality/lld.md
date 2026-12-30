@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.4 (names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.4 (names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines; halts as a measurement) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -53,9 +53,10 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 | `process.memory`, `process.tasks` | – | Memory and tasks of the process |
 | `telemetry.lost` | kind | Measurements, steps and lines the collector never got |
 | `database.connections` | kind | Units with a database: connections in use, and how many there can be |
-| `outbox.age` | kind | Units with a database: seconds for which the oldest message waits that could not be sent |
+| `outbox.age` | kind | Units with an outbox: seconds for which the oldest message waits that could not be sent |
 | `events.published`, `events.handled` | subject, outcome | Events given to the transport; events of other units, by what became of them |
 | `events.delay` | subject | Time from an event until the unit has handled it |
+| `halts.in-force`, `halts.age` | kind | Only K14: halts in force by their scope, and seconds since the oldest of them was ordered |
 
 ---
 
@@ -64,7 +65,7 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 | Alert | Condition |
 |---|---|
 | Evidence gap | K13 heartbeat missing or `system.timestamp.gap` |
-| Halt active | Any K14 halt, with scope |
+| Halt active | Any K14 halt, with scope: `mycelvion.k14.halts.in-force` > 0 in any instance; how long it lasts says `halts.age` |
 | Crossing latency | K05 p95 above its target per question class (K05 LLD 6) for 15 min; K09 p95 > 2.5 s |
 | Error budget | 5xx rate > 1 % for 10 min per component |
 | Clock skew | > 1 s against NTP on any node |
