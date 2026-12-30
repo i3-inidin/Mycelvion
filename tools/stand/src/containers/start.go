@@ -121,7 +121,7 @@ func (s *Stand) prepare() error {
 			return err
 		}
 	}
-	return nil
+	return s.writeFiles()
 }
 
 // certify gives the programs that are not ours their certificates from K22, as files they can read.

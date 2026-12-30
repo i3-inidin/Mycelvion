@@ -69,9 +69,11 @@ func (f *faults) contracts(unit Unit) {
 // companion, and no connections of its own.
 func (f *faults) programs(unit Unit) {
 	for _, name := range unit.Programs {
-		isIt := func(each Unit) bool { return each.Workload == name && each.Program != nil }
+		isIt := func(each Unit) bool {
+			return each.Workload == name && each.Program != nil && !each.Program.Everyone
+		}
 		if componentOf(name) != unit.Component() || !slices.ContainsFunc(f.units.Units, isIt) {
-			f.add("%s uses %s, which is no program of its component", unit.Name, name)
+			f.add("%s uses %s, which is no program of its component for certain units", unit.Name, name)
 		}
 	}
 	if unit.Program == nil {

@@ -116,7 +116,8 @@ func (r *Reporter) instrument(name, unit string, kind form, attributes []Name) *
 		}
 		r.instruments[name] = known
 	}
-	if known.form != kind || known.unit != unit || !slices.Equal(known.attributes, attributes) {
+	fits := known.form == kind && known.unit == unit && slices.Equal(known.attributes, attributes)
+	if !fits || !inMeasurements(attributes) {
 		r.lose("measurement", 1)
 		return nil
 	}

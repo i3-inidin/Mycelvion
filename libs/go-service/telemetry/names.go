@@ -1,17 +1,22 @@
-// The closed list of what may leave a unit: names of attributes, and the form of their values. The
-// collector has the same list and drops everything else (K15 LLD 2).
+// The closed list of what may leave a unit (contract k15.telemetry.v1): names of attributes, and the
+// form of their values. The collector has the same list and drops everything else (K15 LLD 2).
 
 package telemetry
 
 import (
+	_ "embed"
+	"encoding/json/v2"
 	"regexp"
 	"slices"
 )
 
-// Name is the name of an attribute. Only the names in this file leave a unit (K15 LLD 2).
+//go:embed generated/k15.telemetry.v1.json
+var listText []byte
+
+// Name is the name of an attribute.
 type Name string
 
-// The names for measurements, steps and log lines.
+// The names of the contract for measurements, steps and log lines.
 const (
 	Operation  Name = "operation"
 	Caller     Name = "caller"
@@ -32,37 +37,61 @@ const (
 	DataClass  Name = "data_class"
 )
 
-// logNames holds every name a log line may use: the ones above and those that only help to find a
-// fault. A new name is added here, with the question whether it can ever hold content.
-var logNames = func() map[string]bool {
-	allowed := map[string]bool{}
-	for _, name := range []Name{
-		Operation, Caller, Provider, Code, Origin, Run, Kind, Outcome, Subject, Purpose, Area, Agent, Tool,
-		ActionType, Model, TaskType, DataClass,
-	} {
-		allowed[string(name)] = true
-	}
-	for _, name := range []string{
-		// Who and where.
-		leftOut, "component", "version", "profile", "address", "node", "term", "cluster", "contract",
-		// What happened, in the words of the code.
-		"error", "reason", "rule", "stack", "waits_for", "trace", "status", "ms", "id",
-		// How much.
-		"size", "entries", "indexed", "halts", "count", "attempt", "policy_version",
-		// How something was signed.
-		"algorithm",
-	} {
-		allowed[name] = true
-	}
-	return allowed
-}()
+// rules are the names of the contract with the places where they are allowed, and the forms of values.
+type rules struct {
+	Sender []struct {
+		Name string `json:"name"`
+	} `json:"sender"`
+	Names []struct {
+		Name  Name   `json:"name"`
+		Place string `json:"place"`
+	} `json:"names"`
+	Values struct {
+		Form   string `json:"form"`
+		Person string `json:"person"`
+	} `json:"values"`
+}
 
 var (
+	declared = readRules(listText)
+	// list holds every name of the contract, and whether it is not only for log lines.
+	list = declared.list()
 	// valueForm is the form of the values of measurements and steps: names and references, no text.
-	valueForm = regexp.MustCompile(`^[A-Za-z0-9._:/+-]{0,128}(@[0-9]+)?$`)
+	valueForm = regexp.MustCompile(declared.Values.Form)
 	// person matches what stands for a person in a text: a pseudonym, or an e-mail address.
-	person = regexp.MustCompile(`\b[px]-[0-9a-z]{26}\b|[\p{L}0-9._%+-]+@[\p{L}0-9-]+(\.[\p{L}0-9-]+)+`)
+	person = regexp.MustCompile(declared.Values.Person)
 )
+
+// readRules reads the generated contract. CI makes sure that it is whole.
+func readRules(text []byte) rules {
+	var document struct {
+		Content rules `json:"content"`
+	}
+	if err := json.Unmarshal(text, &document); err != nil {
+		panic("telemetry: the contract with the names cannot be read: " + err.Error())
+	}
+	return document.Content
+}
+
+// list returns all names, and whether they are not only for log lines.
+func (r rules) list() map[Name]bool {
+	names := map[Name]bool{}
+	for _, each := range r.Names {
+		names[each.Name] = each.Place == "all"
+	}
+	return names
+}
+
+// inLogs reports whether a log line may use a name.
+func inLogs(name string) bool {
+	_, known := list[Name(name)]
+	return known
+}
+
+// inMeasurements reports whether measurements and steps may use all names.
+func inMeasurements(names []Name) bool {
+	return !slices.ContainsFunc(names, func(name Name) bool { return !list[name] })
+}
 
 // isValue reports whether a text can be the value of a measurement or a step.
 func isValue(value string) bool {

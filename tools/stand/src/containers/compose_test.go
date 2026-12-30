@@ -111,6 +111,21 @@ func TestAProgramIsReachedOnlyThroughItsCompanion(t *testing.T) {
 	})
 }
 
+func TestEveryUnitReportsToTheCollector(t *testing.T) {
+	content := composed(t, func(*installation.Installation) {})
+	for name, each := range content.Services {
+		if _, inside := each.Networks[platform]; !inside || name == databaseName || name == eventsName {
+			continue
+		}
+		setting := "MYCELVION_" + strings.ToUpper(name[:3]) + "_K15_COLLECTOR_ADDRESS"
+		hasSettings(t, each, map[string]string{setting: "https://k15-collector:8443"})
+	}
+	files := content.Services["k15-collector-program"].Volumes
+	if len(files) != 1 || !files[0].ReadOnly || !strings.HasSuffix(files[0].Source, "files/k15-collector") {
+		t.Errorf("the collector sees %+v", files)
+	}
+}
+
 func TestInstancesKnowEachOther(t *testing.T) {
 	content := composed(t, func(units *installation.Installation) {
 		units.Units = append(units.Units, installation.Unit{Name: "k14-halt", Workload: "k14", Instances: 3,

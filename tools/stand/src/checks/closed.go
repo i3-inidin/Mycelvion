@@ -20,7 +20,8 @@ var kernel = []string{"k02", "k03", "k13", "k14", "k18", "k22"}
 
 // Closed checks that no unit does anything while nobody can check tokens, write evidence or say
 // whether there is a halt (I-03): every operation answers every caller with a halt. It neither does
-// what was asked, nor does it refuse for a reason that is missing in the evidence chain.
+// what was asked, nor does it refuse for a reason that is missing in the evidence chain. Only the
+// telemetry works, so that somebody notices.
 func Closed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	signer, err := jose.GenerateLocalSigner()
 	if err != nil {
@@ -33,7 +34,7 @@ func Closed(ctx context.Context, stand *containers.Stand, units *installation.In
 		}
 	}
 	calls := &round{stand: stand, units: units, tokens: unchecked{signer}, judge: halted}
-	return calls.run(ctx, outer)
+	return errors.Join(calls.run(ctx, outer), observed(ctx, stand, units))
 }
 
 // halted is the judge of a stand without a trust kernel.

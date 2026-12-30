@@ -159,6 +159,9 @@ func inside(volume installation.Volume) string {
 // them follow from its description.
 func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings := map[string]string{"INSTALLATION": Name, "PROFILE": "development"}
+	for _, program := range s.installation.Programs(unit) {
+		settings[addressSetting(program)] = addressOf(program)
+	}
 	if unit.Workload == Authority {
 		settings["AUTHORITY_DIR"], settings["CREDENTIAL_DIR"] = "/data/authority", "/data/enrolment"
 		settings["COMPONENTS"] = s.components()
@@ -174,9 +177,6 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 		if name == "k02.identity.v1" {
 			settings["ISSUER"] = addressOf(provider)
 		}
-	}
-	for _, program := range unit.Programs {
-		settings[addressSetting(program)] = addressOf(program)
 	}
 	for _, each := range unit.Volumes {
 		settings[each.Setting] = inside(each)
