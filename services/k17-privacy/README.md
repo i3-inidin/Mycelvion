@@ -49,13 +49,13 @@ Health as in every unit. Notices that need somebody although the unit works:
 |---|---|
 | `reviews of legal holds: legal holds to review: <n>` | The review date of so many holds has passed. They stay in force. Two people release a hold, or one of them rejects the release because the hold is still needed |
 | `reviews of legal holds: they wait: <reason>` | The last look at the review dates has failed; the next one follows after a minute |
-| `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component |
-| `requests of people: they wait: <reason>` | Nobody is asked again and no deadline is looked at, e.g. because K13 does not take entries; the next look follows after a minute |
+| `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder, or for K18 to destroy keys. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component |
+| `requests of people: they wait: <reason>` | The last look could not do everything; the next one follows after a minute. Without K13 nobody is asked again and no deadline is looked at. Without K18 only the destruction of keys waits |
 | `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
 
 Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
 
-A request shows `open` until the event transport has its first event, and every holder that has not confirmed stays `waiting`, also after the due date.
+A request shows `open` until the event transport has its first event, and every holder that has not confirmed stays `waiting`, also after the due date. An erasure is `closing` as long as K18 has not destroyed every key of the person; `keys` in the request says how far it is.
 
 One log line per request, without content.
 

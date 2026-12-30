@@ -26,11 +26,13 @@ type requestRow struct {
 	Due       time.Time
 	Evidence  *wire.EvidenceRef
 	Resumed   *wire.EvidenceRef
+	Erased    *wire.EvidenceRef
 	Told      bool
 	Delayed   *time.Time
 	Ended     *time.Time
 	Rejected  bool
 	Parts     []partRow
+	Keys      []keyRow
 	Decisions []decisionRow
 }
 
@@ -69,7 +71,8 @@ func (r requestRow) request(holders []requests.Holder) requests.Request {
 	found := requests.Request{
 		ID: r.ID, Kind: r.Kind, Subject: r.Subject, Opener: r.Opener, Area: r.Area, Opened: r.Opened, Due: r.Due,
 		Evidence: value(r.Evidence), Resumed: value(r.Resumed), Told: r.Told, Delayed: value(r.Delayed),
-		Ended: value(r.Ended), Refused: r.Rejected, Parts: make([]requests.Part, len(r.Parts)),
+		Ended: value(r.Ended), Refused: r.Rejected, Erased: value(r.Erased),
+		Parts: make([]requests.Part, len(r.Parts)), Keys: make([]requests.Key, len(r.Keys)),
 		Decisions: make([]requests.Decision, len(r.Decisions)),
 	}
 	for index, each := range r.Parts {
@@ -81,6 +84,9 @@ func (r requestRow) request(holders []requests.Holder) requests.Request {
 				return holder.Component == each.Component && holder.Exports
 			}),
 		}
+	}
+	for index, each := range r.Keys {
+		found.Keys[index] = each.key()
 	}
 	for index, each := range r.Decisions {
 		found.Decisions[index] = requests.Decision{Verdict: each.Decision, Holder: each.Holder, At: each.At}

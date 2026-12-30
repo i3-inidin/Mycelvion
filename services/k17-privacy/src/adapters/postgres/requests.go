@@ -19,7 +19,7 @@ const (
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
 	// updateRequest leaves out what the outbox marks (Told). The note goes with the end of the request.
 	updateRequest = `UPDATE data_request SET evidence = $2, resumed = $3, delayed = $4, ended = $5, rejected = $6,
-  note = CASE WHEN $5::timestamptz IS NULL THEN note END WHERE id = $1`
+  erased = $7, note = CASE WHEN $5::timestamptz IS NULL THEN note END WHERE id = $1`
 	// savePart keeps what has become of a holder's part. The parts of a new request are not there yet.
 	savePart = `INSERT INTO data_request_part
   (request, component, first, state, round, asked, confirmation, confirmed, evidence)
@@ -33,11 +33,14 @@ ON CONFLICT (request, component) DO UPDATE SET state = excluded.state, round = e
 	// that each change sees what the one before has left.
 	lockRequest = "SELECT id FROM data_request WHERE id = $1 FOR UPDATE"
 
-	selectRequests = `SELECT id::text, kind, subject, opener, area, note, opened, due, evidence, resumed, told,
-  delayed, ended, rejected,
+	selectRequests = `SELECT id::text, kind, subject, opener, area, note, opened, due, evidence, resumed, erased,
+  told, delayed, ended, rejected,
   (SELECT jsonb_agg(jsonb_build_object('component', component, 'first', first, 'state', state, 'round', round,
     'asked', asked, 'confirmation', confirmation, 'confirmed', confirmed, 'evidence', evidence)
     ORDER BY component) FROM data_request_part WHERE request = data_request.id) AS parts,
+  (SELECT jsonb_agg(jsonb_build_object('purpose', purpose, 'year', year, 'class', class, 'process', process,
+    'state', state, 'asked', asked, 'certificate', certificate) ORDER BY purpose, year, class, process)
+    FROM data_request_key WHERE request = data_request.id) AS keys,
   (SELECT jsonb_agg(jsonb_build_object('decision', decision, 'holder', holder, 'justification', justification,
     'at', at) ORDER BY number) FROM data_request_decision WHERE request = data_request.id) AS decisions
 FROM data_request `
@@ -56,8 +59,9 @@ type Requests struct {
 	Records
 	// Holders are those that a new request asks: the registry of the holders.
 	Holders []requests.Holder
-	// Objects erases the objects that the controller has chosen.
+	// Objects erases the objects that the controller has chosen, and Keys destroys the rings of a person.
 	Objects Eraser
+	Keys    Destroyer
 	// Measure reports how many requests of a kind a holder has not confirmed for too long.
 	Measure func(kind requests.Kind, holder string, count int)
 }
@@ -173,7 +177,7 @@ func (r *Requests) lock(ctx context.Context, tx pgx.Tx, statement string, id wir
 // save keeps what has become of a request and its parts.
 func (r *Requests) save(ctx context.Context, tx pgx.Tx, request requests.Request) error {
 	_, err := tx.Exec(ctx, updateRequest, string(request.ID), filled(request.Evidence), filled(request.Resumed),
-		filled(request.Delayed), filled(request.Ended), request.Refused)
+		filled(request.Delayed), filled(request.Ended), request.Refused, filled(request.Erased))
 	if err != nil {
 		return err
 	}
@@ -188,7 +192,7 @@ func (r *Requests) save(ctx context.Context, tx pgx.Tx, request requests.Request
 			return err
 		}
 	}
-	return nil
+	return saveKeys(ctx, tx, request)
 }
 
 // Find returns a request with its texts, or requests.ErrUnknown.
@@ -245,9 +249,12 @@ func (r *Requests) list(ctx context.Context, statement string, arguments ...any)
 	return found, nil
 }
 
-// read returns a request with its texts.
+// read returns a request with its texts, and its keys as they are now.
 func (r *Requests) read(ctx context.Context, stored requestRow) (found requests.Request, err error) {
 	found = stored.request(r.Holders)
+	for index := range found.Keys {
+		found.Keys[index].State = found.Keys[index].StateAt(r.Now())
+	}
 	if found.Note, err = r.open(ctx, stored.Note, notePlace(found.ID)); err != nil {
 		return requests.Request{}, err
 	}

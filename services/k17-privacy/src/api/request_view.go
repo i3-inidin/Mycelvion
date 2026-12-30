@@ -22,6 +22,7 @@ type dataRequest struct {
 	Due       wire.Timestamp   `json:"due"`
 	Delayed   bool             `json:"delayed"`
 	Holders   []holderPart     `json:"holders"`
+	Keys      []destroyedKey   `json:"keys,omitempty"`
 	Decisions []decisionMade   `json:"decisions,omitempty"`
 	Ended     wire.Timestamp   `json:"ended,omitzero"`
 	Evidence  wire.EvidenceRef `json:"evidence"`
@@ -40,6 +41,17 @@ type holderPart struct {
 	ObjectsOpen  int                `json:"objects_open,omitzero"`
 	Objects      []wire.ID          `json:"objects,omitempty"`
 	Note         string             `json:"note,omitzero"`
+}
+
+// destroyedKey is an order to K18 to destroy a ring of the person.
+type destroyedKey struct {
+	Purpose        string            `json:"purpose"`
+	Year           int               `json:"year,omitzero"`
+	Retention      string            `json:"retention,omitzero"`
+	State          requests.KeyState `json:"state"`
+	Certificate    wire.ID           `json:"certificate,omitzero"`
+	Executed       wire.Timestamp    `json:"executed,omitzero"`
+	BackupFreeFrom wire.Timestamp    `json:"backup_free_from,omitzero"`
 }
 
 // decisionMade is what the controller has decided.
@@ -72,6 +84,13 @@ func showRequest(request requests.Request, officer bool) dataRequest {
 			}
 		}
 		shown.Holders[index] = part
+	}
+	for _, each := range request.Keys {
+		shown.Keys = append(shown.Keys, destroyedKey{
+			Purpose: each.Purpose, Year: each.Year, Retention: each.Class, State: each.State,
+			Certificate: each.Certificate.ID, Executed: each.Certificate.Executed,
+			BackupFreeFrom: each.Certificate.BackupFreeFrom,
+		})
 	}
 	for _, each := range request.Decisions {
 		shown.Decisions = append(shown.Decisions, decisionMade{

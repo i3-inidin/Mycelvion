@@ -124,6 +124,13 @@ func (j *Journal) Late(
 	})
 }
 
+// Erased proves that nothing of a person is left: every holder has erased, and K18 has destroyed the keys.
+func (j *Journal) Erased(ctx context.Context, request requests.Request) (wire.EvidenceRef, error) {
+	return j.chain.Write(ctx, evidence.Entry{Type: "k17.erasure", Fields: map[string]any{
+		"request": request.ID, "destruction_certificates": request.Certificates(),
+	}})
+}
+
 // Ended tells that a request has ended.
 func (j *Journal) Ended(ctx context.Context, tx pgx.Tx, request requests.Request, entry wire.EvidenceRef) error {
 	kind := "k17.request.completed"

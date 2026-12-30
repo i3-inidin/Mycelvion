@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/objects"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/rings"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/rounds"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/config"
@@ -88,14 +89,15 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		people:  identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
 		journal: journal.New(database, kernel.Evidence(), bus, postgres.Told, base.Log),
 	}
+	service := kernel.Keys(false)
 	records := postgres.Records{
-		Database: database, Catalogue: api.Catalogue, Texts: kernel.Keys(false).Box(texts), Journal: made.journal,
+		Database: database, Catalogue: api.Catalogue, Texts: service.Box(texts), Journal: made.journal,
 		Now: time.Now,
 	}
 	made.holds = &postgres.Holds{Records: records}
 	late := base.Telemetry.Gauge("data-requests.delayed", "{request}", telemetry.Kind, telemetry.Provider)
 	made.requests = &postgres.Requests{
-		Records: records, Holders: registry(),
+		Records: records, Holders: registry(), Keys: rings.New(service),
 		Objects: objects.New(kernel.Client(objects.Provider(chosen.ObjectsAddress)), api.Catalogue),
 		Measure: func(kind requests.Kind, holder string, count int) {
 			late.Set(float64(count), string(kind), holder)
@@ -108,9 +110,13 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 func registry() []requests.Holder {
 	var found []requests.Holder
 	for _, each := range holders.All() {
-		found = append(found, requests.Holder{
-			Component: each.Component, First: each.First, Exports: each.Export != nil,
-		})
+		holder := requests.Holder{Component: each.Component, First: each.First, Exports: each.Export != nil}
+		for _, ring := range each.Rings {
+			holder.Rings = append(holder.Rings, requests.Rings{
+				Purpose: ring.Purpose, ByYear: ring.Per == holders.PerYearAndClass,
+			})
+		}
+		found = append(found, holder)
 	}
 	return found
 }

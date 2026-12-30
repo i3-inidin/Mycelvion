@@ -40,6 +40,14 @@ type dataRequest struct {
 		Holder        string `json:"holder"`
 		Justification string `json:"justification"`
 	} `json:"decisions"`
+	Keys []struct {
+		Purpose        string         `json:"purpose"`
+		Retention      string         `json:"retention"`
+		State          string         `json:"state"`
+		Certificate    wire.ID        `json:"certificate"`
+		Executed       wire.Timestamp `json:"executed"`
+		BackupFreeFrom wire.Timestamp `json:"backup_free_from"`
+	} `json:"keys"`
 	Holders []struct {
 		Component   string    `json:"component"`
 		State       string    `json:"state"`
