@@ -13,7 +13,7 @@ Built so far is the administration of sources and knowledge spaces (LLD 2.3 and 
 | `k09.retrieval.v1` | 0.12 | provided: `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace` |
 | `k09.availability.v1` | 0.2 | provided |
 | `k09.events.v1` | 0.2 | published: `k09.source.state` |
-| `k03.decision.v1` | 0.5 | called for the right `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
+| `k03.decision.v1` | 0.6 | called for the right `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally

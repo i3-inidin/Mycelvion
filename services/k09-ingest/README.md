@@ -12,9 +12,9 @@ Not built yet is the derivation: the work for the search waits in the database, 
 |---|---|---|
 | `k09.ingest.v1` | 0.7 | provided |
 | `k09.events.v1` | 0.2 | published: `k09.original.ingested`, `k09.original.deleted`, `k09.source.state` |
-| `k02.identity.v1` | 0.18 | called for the pseudonyms of the people in the rights of an item (`resolvePeople`) |
+| `k02.identity.v1` | 0.19 | called for the pseudonyms of the people in the rights of an item (`resolvePeople`) |
 | `k03.decision.v1` | 0.6 | called for the catalogue of data classes and labels |
-| `k18.key-service.v1` | 0.5 | called for data keys under `k09.data` |
+| `k18.key-service.v1` | 0.6 | called for data keys under `k09.data` |
 | `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
