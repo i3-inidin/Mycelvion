@@ -106,6 +106,9 @@ async fn measurements_carry_their_name_and_values() {
     let waiting = telemetry.gauge("waiting", "{message}", &[Name::Kind]);
     waiting.set(3.0, &["event"]);
     waiting.set(7.0, &["event"]);
+    let answers = telemetry.counter("answers", "{answer}", &[Name::Kind]);
+    answers.add(2, &["complete"]);
+    answers.add(1, &["complete"]);
     let thinking = telemetry.timer("thinking", &[Name::Operation]);
     thinking.record(Duration::from_millis(200), &["askQuestion"]);
     let later = telemetry.gauge("tasks", "{task}", &[]);
@@ -116,6 +119,8 @@ async fn measurements_carry_their_name_and_values() {
         r#""mycelvion.k05.waiting""#,
         r#""asDouble":7.0"#,
         r#"{"key":"kind","value":{"stringValue":"event"}}"#,
+        r#""mycelvion.k05.answers""#,
+        r#""asInt":"3""#,
         r#""mycelvion.k05.thinking""#,
         r#""count":"1""#,
         r#""sum":0.2"#,
