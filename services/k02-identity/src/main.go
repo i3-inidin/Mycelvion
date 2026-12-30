@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -20,9 +21,10 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
-// tokenPurpose is the key purpose of the access tokens that K02 itself is shown.
+// tokenPurpose is the key purpose of access tokens.
 const tokenPurpose = "k02.access-token"
 
 // version is set when the image is built.
@@ -39,11 +41,18 @@ func component() unit.Component {
 
 // parts is what the units of K02 share.
 type parts struct {
+	address     string
 	chain       *evidence.Writer
 	keys        *keys.Service
 	directory   *directory.Directory
 	people      *postgres.Directory
 	revocations *postgres.Revocations
+	services    tokens.Services
+}
+
+// tokenKeys returns the keys that verify access tokens.
+func (p *parts) tokenKeys(ctx context.Context) (jose.KeySet, error) {
+	return p.keys.KeySet(ctx, tokenPurpose)
 }
 
 // connect builds the parts from the settings of the unit.
@@ -52,13 +61,16 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	chain, service := kernel.Evidence(), kernel.Keys(false)
+	made := &parts{address: base.Settings.Address("ISSUER"), chain: kernel.Evidence(), keys: kernel.Keys(false)}
 	chosen, err := config.Read(base.Settings)
 	if err != nil {
 		return nil, err
 	}
 	areas, err := chosen.DirectoryAreas()
 	if err != nil {
+		return nil, err
+	}
+	if made.services, err = chosen.TokenServices(); err != nil {
 		return nil, err
 	}
 	bus, err := events.Connect(base, api.Events)
@@ -69,13 +81,11 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	changes := journal.New(database, chain, bus, base.Log)
+	changes := journal.New(database, made.chain, bus, base.Log)
 	changes.Attach(base)
-	people := postgres.NewDirectory(database, changes)
-	return &parts{
-		chain: chain, keys: service, people: people, revocations: postgres.NewRevocations(database),
-		directory: directory.New(people, names.New(service), areas),
-	}, nil
+	made.people, made.revocations = postgres.NewDirectory(database, changes), postgres.NewRevocations(database)
+	made.directory = directory.New(made.people, names.New(made.keys), areas)
+	return made, nil
 }
 
 // build connects the unit.
@@ -90,13 +100,19 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 // serve answers the contract with the parts. K02 asks for no halt state: administrators must be able
 // to sign in to end a halt, and every crossing checks halts itself (K02 LLD 7.4).
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
+	issuer := tokens.NewIssuer(tokens.Settings{
+		Address: made.address, Services: made.services, Directory: made.people,
+		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
+		Keys: made.tokenKeys, Cutoffs: made.revocations,
+	})
+	handlers := api.Directory(made.people, made.services, made.revocations)
+	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{{
-			Contract: api.Identity, Handlers: api.Directory(made.people, made.revocations),
+			Contract: api.Identity, Handlers: handlers, Forms: map[string]server.Form{"token": api.OAuth},
 		}},
 		Verifier: &callctx.Verifier{
-			Issuer: base.Settings.Address("ISSUER"), Audience: "k02", Cutoffs: made.revocations,
-			Keys: func(ctx context.Context) (jose.KeySet, error) { return made.keys.KeySet(ctx, tokenPurpose) },
+			Issuer: made.address, Audience: "k02", Cutoffs: made.revocations, Keys: made.tokenKeys,
 		},
 		Recorder: made.chain,
 	})

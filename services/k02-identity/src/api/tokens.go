@@ -1,0 +1,143 @@
+// The token endpoint and the keys to its tokens (K02 LLD 4 and 5; operations token and jwks).
+
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
+)
+
+const (
+	issuedType = "urn:ietf:params:oauth:token-type:access_token"
+	keySetType = "application/jwk-set+json"
+	// keysAge is how long a verifier may use the keys without asking again (K02 LLD 4.3).
+	keysAge = "max-age=300"
+)
+
+// grants has the grants of OAuth by the names they have in the evidence chain.
+var grants = map[string]string{
+	"client_credentials":                              tokens.OwnAccount,
+	"urn:ietf:params:oauth:grant-type:token-exchange": tokens.Exchange,
+	"authorization_code":                              "authorization_code",
+}
+
+// laterFields are the fields of an exchange that belong to agents and to components in between.
+var laterFields = []string{"actor_token", "plan_step", "retry_of"}
+
+// Keys returns the verification keys of access tokens.
+type Keys func(ctx context.Context) (jose.KeySet, error)
+
+// Tokens returns the handlers of the token service.
+func Tokens(issuer *tokens.Issuer, keys Keys) server.Handlers {
+	endpoint := &tokenEndpoint{issuer: issuer}
+	return server.Handlers{"token": endpoint.token, "jwks": keys.publish}
+}
+
+// publish answers jwks.
+func (k Keys) publish(ctx context.Context, _ *server.Request) (*server.Answer, error) {
+	set, err := k(ctx)
+	if err != nil {
+		return nil, err
+	}
+	answer := &server.Answer{Status: http.StatusOK, Body: set, MediaType: keySetType}
+	return answer.WithHeader("Cache-Control", keysAge), nil
+}
+
+// tokenEndpoint answers token.
+type tokenEndpoint struct {
+	issuer *tokens.Issuer
+	proofs callctx.Proofs
+}
+
+// token gives a component a token. The component is known by its certificate; the token is bound to
+// the key of its proof.
+func (e *tokenEndpoint) token(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	if request.Call.Caller == "" {
+		return oauthError(http.StatusUnauthorized, "invalid_client"), nil
+	}
+	form, err := url.ParseQuery(string(request.Body))
+	if err != nil {
+		return nil, fmt.Errorf("read a form that matches the contract: %w", err)
+	}
+	wanted := tokens.Request{
+		Grant: grants[form.Get("grant_type")], Holder: tokens.Holder{Name: request.Call.Caller},
+		Audience: form.Get("audience"), Scope: tokens.ParseScope(form.Get("scope")),
+		Area: wire.Area(form.Get("area")), Subject: form.Get("subject_token"),
+	}
+	key, err := e.proofs.Key(request.Original, time.Now())
+	if err != nil {
+		return nil, denied(e.issuer.Refuse(ctx, wanted, tokens.WithoutProof(err)))
+	}
+	wanted.Holder.Key = key.Thumbprint()
+	if isLater(form) {
+		return nil, denied(e.issuer.Refuse(ctx, wanted, tokens.Unbuilt()))
+	}
+	issued, err := e.issuer.Issue(ctx, wanted)
+	if err != nil {
+		return nil, denied(err)
+	}
+	return server.JSON(http.StatusOK, tokenResponse{
+		Token: issued.Text, Kind: "DPoP", Life: int(issued.Life.Seconds()), Issued: issuedType,
+		Scope: issued.Scope,
+	}), nil
+}
+
+// tokenResponse is TokenResponse in the contract.
+type tokenResponse struct {
+	Token  string `json:"access_token"`
+	Kind   string `json:"token_type"`
+	Life   int    `json:"expires_in"`
+	Issued string `json:"issued_token_type"`
+	Scope  string `json:"scope"`
+}
+
+// isLater reports whether a request needs something that K02 does not do yet: a subject that is no
+// access token of K02, an agent, or a component in between.
+func isLater(form url.Values) bool {
+	for _, field := range laterFields {
+		if form.Has(field) {
+			return true
+		}
+	}
+	return form.Has("subject_token") && form.Get("subject_token_type") != issuedType
+}
+
+// denied makes a problem of a refusal, so that the log has its reason. Other errors stay as they are.
+func denied(err error) error {
+	var refusal *tokens.Refusal
+	if errors.As(err, &refusal) {
+		return Catalogue.New("forbidden.denied", problem.WithCause(refusal), problem.WithEvidence(refusal.Evidence))
+	}
+	return err
+}
+
+// OAuth gives the errors of the token endpoint the form of RFC 6749, 5.2. An error inside K02 has no
+// such form and stays a problem.
+func OAuth(failure *problem.Problem) *server.Answer {
+	var refusal *tokens.Refusal
+	switch {
+	case errors.As(failure, &refusal):
+		return oauthError(http.StatusBadRequest, refusal.Answer)
+	case failure.Class == problem.Invalid:
+		return oauthError(http.StatusBadRequest, "invalid_request")
+	case failure.Class == problem.Halted, failure.Class == problem.Unavailable:
+		return oauthError(http.StatusServiceUnavailable, "temporarily_unavailable")
+	}
+	return nil
+}
+
+// oauthError returns an error that does not say what exactly was wrong.
+func oauthError(status int, name string) *server.Answer {
+	return server.JSON(status, map[string]string{"error": name})
+}

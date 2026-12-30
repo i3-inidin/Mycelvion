@@ -1,5 +1,5 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-configuration.schema.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-configuration.schema.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.configuration.v1",
  "version": "",
  "consumers": [
@@ -63,9 +63,50 @@
     },
     "additionalProperties": false
    },
+   "k02-configuration.Service": {
+    "type": "object",
+    "required": [
+     "name",
+     "scopes"
+    ],
+    "properties": {
+     "name": {
+      "description": "Name of the component in its certificate, e.g. k09 or k09-sharepoint.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$",
+      "maxLength": 62
+     },
+     "scopes": {
+      "description": "What its tokens are for at most; a token has all of it when none is asked for.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Scope"
+      }
+     },
+     "areas": {
+      "description": "Areas it works in; without them, all areas of the installation.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/common.Area"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.Scope": {
+    "description": "<mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or send), change (alter what exists), delete, disclose (give information to someone other than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).\n",
+    "type": "string",
+    "pattern": "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
+   },
    "document": {
     "title": "K02 configuration of an installation (contract k02.configuration.v1)",
-    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation and the connections to the customer's IDM. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, and the components that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.2.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k02.configuration.v1",
     "x-mycelvion-consumers": [
      "k02"
@@ -92,6 +133,14 @@
       "maxItems": 20,
       "items": {
        "$ref": "#/$defs/k02-configuration.Connection"
+      }
+     },
+     "services": {
+      "description": "Components that may act on their own account, for background work that no person is behind. A component that is not listed gets no token of its own; it can only go on with the token of the person it was called with.\n",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/k02-configuration.Service"
       }
      }
     },

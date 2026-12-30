@@ -10,3 +10,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Evidence and events of every change through the outbox, in this order.
 - Facts about people for decisions, and the list of what was cut off.
 - Configuration of the installation as one checked document.
+- Tokens: client credentials for listed components, token exchange for the next component, verification keys.
+- Facts about the components that act on their own account.

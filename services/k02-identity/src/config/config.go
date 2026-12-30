@@ -8,11 +8,13 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
 //go:embed generated/k02.configuration.v1.json
@@ -25,6 +27,7 @@ var document = contract.MustLoad(configurationText)
 type Configuration struct {
 	Areas       []wire.Area  `json:"areas"`
 	Connections []Connection `json:"connections"`
+	Services    []Service    `json:"services"`
 }
 
 // Connection is a connection to an IDM of the customer.
@@ -38,6 +41,13 @@ type Connection struct {
 type AreaOfGroup struct {
 	Group string    `json:"group"`
 	Area  wire.Area `json:"area"`
+}
+
+// Service is a component that may act on its own account.
+type Service struct {
+	Name   string      `json:"name"`
+	Scopes []string    `json:"scopes"`
+	Areas  []wire.Area `json:"areas"`
 }
 
 // Read returns the configuration from the file that the settings name.
@@ -69,8 +79,13 @@ func Parse(text []byte) (Configuration, error) {
 		}
 		names[connection.ID], issuers[connection.Issuer] = true, true
 	}
-	_, err := read.DirectoryAreas()
-	return read, err
+	if _, err := read.DirectoryAreas(); err != nil {
+		return Configuration{}, err
+	}
+	if _, err := read.TokenServices(); err != nil {
+		return Configuration{}, err
+	}
+	return read, nil
 }
 
 // DirectoryAreas returns the rules by which people belong to areas.
@@ -84,4 +99,21 @@ func (c Configuration) DirectoryAreas() (directory.Areas, error) {
 		}
 	}
 	return directory.NewAreas(c.Areas, groups)
+}
+
+// TokenServices returns the components that may act on their own account.
+func (c Configuration) TokenServices() (tokens.Services, error) {
+	listed := make([]tokens.Service, len(c.Services))
+	for index, each := range c.Services {
+		for _, area := range each.Areas {
+			if !slices.Contains(c.Areas, area) {
+				return nil, fmt.Errorf("service %q works in the area %q, which does not exist", each.Name, area)
+			}
+		}
+		if len(each.Areas) == 0 {
+			each.Areas = c.Areas
+		}
+		listed[index] = tokens.Service{Name: each.Name, Areas: each.Areas, Scope: tokens.NewScope(each.Scopes...)}
+	}
+	return tokens.NewServices(listed...)
 }

@@ -14,6 +14,10 @@ const valid = `{
   "connections": [
     {"id": "staff", "issuer": "https://idm.example.org", "areas": [{"group": "g-1", "area": "works"}]},
     {"id": "partners", "issuer": "https://partners.example.org"}
+  ],
+  "services": [
+    {"name": "k09-sharepoint", "scopes": ["read:knowledge"], "areas": ["works"]},
+    {"name": "k12", "scopes": ["read:knowledge"]}
   ]
 }`
 
@@ -24,6 +28,10 @@ func TestAValidConfigurationIsRead(t *testing.T) {
 	}
 	if len(read.Areas) != 2 || len(read.Connections) != 2 || read.Connections[0].Areas[0].Group != "g-1" {
 		t.Errorf("read %+v", read)
+	}
+	services, err := read.TokenServices()
+	if err != nil || len(services["s-k09-sharepoint"].Areas) != 1 || len(services["s-k12"].Areas) != 2 {
+		t.Errorf("services %+v, %v", services, err)
 	}
 	if _, err := config.Parse([]byte(`{"areas": ["default"], "connections": []}`)); err != nil {
 		t.Errorf("without a connection: %v", err)
@@ -39,6 +47,11 @@ func TestAFaultyConfigurationIsRefused(t *testing.T) {
 		"same issuer":        {`https://partners.example.org`, `https://idm.example.org`},
 		"issuer without TLS": {`https://partners.example.org`, `http://partners.example.org`},
 		"no area":            {`["trade", "works"]`, `[]`},
+		"service twice":      {`"name": "k12"`, `"name": "k09-sharepoint"`},
+		"service nowhere":    {`"areas": ["works"]`, `"areas": ["nowhere"]`},
+		"service of nobody":  {`"name": "k12"`, `"name": "wiki"`},
+		"no scope":           {`"scopes": ["read:knowledge"], "areas"`, `"scopes": [], "areas"`},
+		"scope without mode": {`"scopes": ["read:knowledge"], "areas"`, `"scopes": ["knowledge"], "areas"`},
 	} {
 		text := strings.Replace(valid, change[0], change[1], 1)
 		if text == valid {

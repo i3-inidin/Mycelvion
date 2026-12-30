@@ -87,6 +87,14 @@ func (d *Directory) Get(ctx context.Context, pseudonym wire.Pseudonym) (*directo
 	return d.read(ctx, personByPseudonym, string(pseudonym))
 }
 
+// Now returns the time of the database.
+func (d *Directory) Now(ctx context.Context) (now time.Time, err error) {
+	err = d.store.Read(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now)
+	})
+	return now, err
+}
+
 // read returns the person a query finds, or nil.
 func (d *Directory) read(ctx context.Context, query string, arguments ...any) (*directory.Person, error) {
 	var found directory.Person
