@@ -58,14 +58,15 @@ The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml
 
 Parameters are normalised **once**, at declaration, so that K11, K19, K20 and the approver all see the same values:
 
-1. The declaration API validates the parameters against the action type's schema. Every write type has `additionalProperties: false`; unknown fields are rejected, never dropped. The schemas allow each value in one form only, so that nobody can read it differently: addresses without display names, quotes or comments, times in UTC and whole seconds, no control characters in texts that become a header or a name.
-2. It applies the schema defaults and the derived defaults the action type names (`derived`; for `mail.send`, `from` = the target of the declaration). A declared value of a derived member has to be the same. An optional member whose value is an empty list or an empty text is left out, because a translator cannot tell it from a missing one. Strings are converted to Unicode NFC; numbers must lie in the I-JSON range (RFC 7493).
-3. The normalised parameters are stored with the declaration. From then on only they are used: by the rulebook, shown to the approver, hashed and executed.
-4. `params` = SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K19 LLD 1).
-5. `content_hash` = SHA-256 over the RFC 8785 canonical JSON of `{"params": <normalised parameters>, "bodies": [<SHA-256 of each content body>]}`. Bodies are the payloads K11 adds and the agent never passes (e.g. attachments fetched from K09), in the order of the action type's `content` list and, within it, array order.
-6. Tool adapters build the request only from the normalised parameters, the bodies and fixed constants of the action type; they never add or change a field that carries meaning. They never use batching endpoints (e.g. Microsoft Graph `$batch`): one request per action.
+1. **Read:** one JSON object as RFC 7493 wants it: no member twice, no half characters. A number is at most 2^53 - 1 in size and keeps its value as a double. Names an agent makes up (`inputs` of `workflow.start`) are in Unicode NFC.
+2. **Complete:** texts are converted to NFC. An optional member that is an empty list or an empty text is left out, because a translator cannot tell it from a missing one; if the schema has a default for it, it stays as declared. Then the schema defaults apply to missing members, and the derived defaults the action type names (`derived`; for `mail.send`, `from` = the target of the declaration). A declared value of a derived member has to be the same.
+3. **Check:** the result has to match the action type's schema, formats of times and dates included. Every write type has `additionalProperties: false`; unknown fields are rejected, never dropped. The schemas allow each value in one form only, so that nobody can read it differently: addresses without display names, quotes or comments, times in UTC and whole seconds, no control characters in texts that become a header or a name.
+4. The normalised parameters are stored with the declaration. From then on only they are used: by the rulebook, shown to the approver, hashed and executed.
+5. `params` = SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K19 LLD 1).
+6. `content_hash` = SHA-256 over the RFC 8785 canonical JSON of `{"params": <normalised parameters>, "bodies": [<SHA-256 of each content body, as sha256:<hex>>]}`. Bodies are the payloads K11 adds and the agent never passes (e.g. attachments fetched from K09), in the order of the action type's `content` list and, within it, array order.
+7. Tool adapters build the request only from the normalised parameters, the bodies and fixed constants of the action type; they never add or change a field that carries meaning. They never use batching endpoints (e.g. Microsoft Graph `$batch`): one request per action.
 
-For each action type and protocol, one shared corpus checks that the K11 adapter's request, read back by the K20 translator, yields the same `params` and `content_hash` (K20 LLD 2.1).
+The cases in [`k11-parameter-corpus.yaml`](../../../contracts/k11-parameter-corpus.yaml) say what comes out; K11 and the translators of K20 both have to pass them. For each action type and protocol, one shared corpus checks that the K11 adapter's request, read back by the K20 translator, yields the same `params` and `content_hash` (K20 LLD 2.1).
 
 ### 2.3 Action type packages (ADR-0023)
 
@@ -287,3 +288,13 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | L11-1 | Exact Actarius code to adopt | Declaration, adjudication, grant consumption and executor packages; review at implementation with origin and commit noted |
 | L11-2 | Detectors in K11 and K20 | Two independent implementations (Go here, Rust in K20) tested against one shared corpus (K20 LLD) |
 | L11-3 | Approvals in Teams | Adaptive Card via K01's Teams adapter |
+
+---
+
+## 10. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2) | Built part by part, the rules before what uses them |
+| Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
+| Action type packages (2.3) | Not loaded | They come with the packages of K04 |

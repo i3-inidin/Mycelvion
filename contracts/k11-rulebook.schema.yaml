@@ -193,7 +193,7 @@ $defs:
     description: >
       What the detectors found in the parameters and the content: numbers and codes, never a value
       they found, so facts can be hashed and shown. K11 and K20 have independent detectors; the
-      corpus in contracts/k11-corpus says what both have to find (K20 LLD 3).
+      corpus k11-detector-corpus.yaml says what both have to find (K20 LLD 3).
     type: object
     required: [recipients, ibans, attachments, amounts, personal_data]
     additionalProperties: false
