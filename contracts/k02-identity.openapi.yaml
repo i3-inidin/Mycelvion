@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.16.0
+  version: 0.18.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -584,10 +584,10 @@ paths:
       tags: [Facts]
       operationId: getFacts
       summary: Facts about a principal for K03 decisions (state, groups, areas, delegation)
-      description: Only for K03, K10 (rules for groups) and K17 (K22 certificate). Contains pseudonyms only.
+      description: Only for K03, K10 (rules for groups), K16 and K17 (K22 certificate). Contains pseudonyms only.
       security:
         - mtls: []
-      x-mycelvion-consumers: [k03, k10, k17]
+      x-mycelvion-consumers: [k03, k10, k16, k17]
       parameters:
         - { name: principal, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
         - { name: delegation, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Id" } }
@@ -604,15 +604,70 @@ paths:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/Facts" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+  /v1/people/lookups:
+    post:
+      tags: [Facts]
+      operationId: resolvePeople
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k09]
+      summary: Pseudonyms of the people a source names by their ID at the IDM (K09 LLD 3.2)
+      description: >
+        A connector of K09 reads the rights of an item with the IDs of people at the customer's IDM.
+        K09 stores and decides only with pseudonyms, so it asks here, with its certificate and the
+        purpose system.ingest. People that K02 does not know or has erased are missing in the answer;
+        K09 then stores no reader for them.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idm, subjects]
+              additionalProperties: false
+              properties:
+                idm: { type: string, minLength: 1, maxLength: 64, description: IDM connection id }
+                subjects:
+                  description: Immutable subjects at the IDM (K02 LLD 3.1), never addresses or names
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  uniqueItems: true
+                  items: { type: string, minLength: 1, maxLength: 256 }
+      responses:
+        "200":
+          description: The people K02 knows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [people]
+                properties:
+                  people:
+                    type: array
+                    items:
+                      type: object
+                      required: [subject, person]
+                      properties:
+                        subject: { type: string }
+                        person: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/user-assertions:
     post:
       tags: [User assertions]
       operationId: releaseUserAssertion
       x-mycelvion-consumers: [k09, k11]
-      summary: Release the person's live session token as user assertion for On-Behalf-Of, for one plan step (ADR-0015, ADR-0020)
+      summary: Release the person's live session token as user assertion for On-Behalf-Of (ADR-0015, ADR-0020)
       description: >
-        Only for K09 and K11 (K22 certificate), only for interactive runs. The forwarded step
-        token's sub must be the person, and its plan step must be open. K02 holds the person's
+        Only for K09 and K11 (K22 certificate), only for interactive runs. The forwarded token's
+        sub must be the person. With an agent behind the call it is a step token, and its plan
+        step must be open; a person who asks themself has no plan. K02 holds the person's
         IDM session token in memory for the session only and never stores a refresh token. If the
         session has ended, the answer is 403 with code k02.forbidden.no_live_session; the caller
         must not fall back to its own credentials. Scheduled runs never use this endpoint: they
@@ -626,10 +681,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [idm, plan_step]
+              required: [idm]
               properties:
                 idm: { type: string, description: IDM connection id }
-                plan_step: { $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef" }
+                plan_step:
+                  $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
+                  description: The open step; mandatory when the token names an agent
       responses:
         "200":
           description: User assertion

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 1.8 (consumers of `k18.key-service.v1` per key catalogue; consumers per operation, reasons of refusals in the evidence chain; error chain, error catalogues and deadlines, ADR-0042; caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
+| **Version** | 30 Dec 2026, draft 1.9 (names in telemetry `k15.telemetry.v1`; consumers of `k18.key-service.v1` per key catalogue; consumers per operation, reasons of refusals in the evidence chain; error chain, error catalogues and deadlines, ADR-0042; caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -106,13 +106,14 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k02.identity.v1` (agents, delegations, task grants, task plans, standing orders, order keys, runtimes, facts, session-bound user assertions) | K02 | K01, K03, K04, K05, K06, K07, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20; revocation list: all | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml), [plans](../contracts/k02-identity.plans.yaml) |
 | `k02.events.v1` | K02 | K01, K03, K06, K07, K09, K10, K11, K12, K14, K15, K17, K19, K20 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |
 | SCIM 2.0 (users, groups) | K02 | customer IDM | RFC 7643, RFC 7644 | draft, K02 LLD 6.1 |
-| `k04.registry.v1` (entries, admissions, check, skills) | K04 | K01, K02, K03, K06, K07, K08, K10, K11, K12, K16, K21 | OpenAPI | draft (minimal in stage 1), [file](../contracts/k04-registry.openapi.yaml) |
-| `k04.events.v1` | K04 | K02, K03, K06, K08, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k04-events.asyncapi.yaml) |
-| `k03.decision.v1` | K03 | K01, K04, K05, K07, K09, K10, K11, K12, K13, K14, K17, K18, K19 | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k03-decision.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k03/v1/decision.proto) |
+| `k04.registry.v1` (entries, versions, admissions, check, skills, agent directory) | K04 | K01, K02, K03, K06, K07, K08, K10, K11, K12, K16, K20, K21 | OpenAPI | draft (minimal in stage 1), [file](../contracts/k04-registry.openapi.yaml) |
+| `k04.events.v1` | K04 | K02, K03, K06, K07, K08, K10, K11, K12, K15, K20, K21 | AsyncAPI | draft, [file](../contracts/k04-events.asyncapi.yaml) |
+| `k04.manifest.v1` (what a version says about itself, per kind) | K04 | K06, K07, K08, K11, K12, K20 | JSON Schema | draft, [file](../contracts/k04-manifest.schema.yaml) |
+| `k03.decision.v1` | K03 | K01, K04, K05, K07, K09, K10, K11, K12, K13, K14, K16, K17, K18, K19 | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k03-decision.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k03/v1/decision.proto) |
 | `k03.policy-schema.v1` | K03 | policy authors, K11 (action types) | Cedar schema | draft, [file](../contracts/k03-policy.cedarschema), policy sets in [`k03-policies/`](../contracts/k03-policies/) |
 | `k03.catalogues.v1` (purposes, data classes) | K03 | all | YAML, served by the API | draft, [file](../contracts/k03-catalogues.yaml) |
 | `k03.events.v1` | K03 | K01, K05, K09, K10, K11, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k03-events.asyncapi.yaml) |
-| `k09.retrieval.v1` | K09 | K05, K06, K12, K17; K01 (`k01-front`: contact lookup and redemption) | OpenAPI | draft, [file](../contracts/k09-retrieval.openapi.yaml) |
+| `k09.retrieval.v1` | K09 | K05, K06, K12, K17; K01 (citations, statements, sources and spaces; `k01-front`: contact lookup and redemption) | OpenAPI | draft, [file](../contracts/k09-retrieval.openapi.yaml) |
 | `k09.availability.v1` (free/busy slots, address book, rooms) | K09 | K05, K06, K07 | OpenAPI | draft, [file](../contracts/k09-availability.openapi.yaml) |
 | `k09.ingest.v1` | K09 | K09 connector workers | OpenAPI | draft, [file](../contracts/k09-ingest.openapi.yaml) |
 | `k09.connector.v1` (implemented by each connector worker) | connector workers | K09 | OpenAPI | draft, [file](../contracts/k09-connector.openapi.yaml) |
@@ -120,11 +121,12 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k10.model.v1` (generations, embeddings, speech; catalogue, routing rules, quality results) | K10 | K05, K06, K08, K09, K12, K15, K16; K01 (administration; `k01-voice`, speech only) | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml), [catalogue](../contracts/k10-model.catalogue.yaml) |
 | `k10.provider.v1` (decided calls, inside K10) | K10 (`k10-adapter`) | K10 (`k10-gateway`) | OpenAPI | draft, [file](../contracts/k10-provider.openapi.yaml) |
 | `k10.events.v1` | K10 | K05, K09, K14, K15, K16 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
-| `k16.budget.v1` | K16 | K01, K06, K10, K11, K15, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
+| `k16.budget.v1` | K16 | K01, K06, K10, K11, K15, K17, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
 | `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
 | `k14.halt.v1` | K14 | all crossings, K01, K03, K05, K06, K07, K15, K18, K19, K20, K21 | OpenAPI | draft, [file](../contracts/k14-halt.openapi.yaml) |
 | `k14.events.v1` | K14 | K02, K06, K15, K17, K19, K21 | AsyncAPI | draft, [file](../contracts/k14-events.asyncapi.yaml) |
-| `k15.quality.v1` | K15 | K01, K17, K21 | OpenAPI | draft, [file](../contracts/k15-quality.openapi.yaml); telemetry via OTLP |
+| `k15.telemetry.v1` (names, senders and standard measurements in telemetry) | K15 | all | YAML catalogue; the telemetry itself is OTLP over HTTP | draft, [file](../contracts/k15-telemetry.yaml) |
+| `k15.quality.v1` | K15 | K01, K17, K21 | OpenAPI | draft, [file](../contracts/k15-quality.openapi.yaml) |
 | `k15.events.v1` | K15 | K14, K17, K21 | AsyncAPI | draft, [file](../contracts/k15-events.asyncapi.yaml) |
 | `k17.privacy.v1` | K17 | K01, all holders of personal data, K13 and K18 (legal hold check) | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
 | `k17.events.v1` | K17 | all holders of personal data | AsyncAPI | draft, [file](../contracts/k17-events.asyncapi.yaml) |

@@ -36,6 +36,10 @@ const (
 	operation = "companion"
 )
 
+// CallerHeader tells the program which workload sends a request. The companion takes the name from the
+// certificate of the caller and replaces whatever the caller has written there.
+const CallerHeader = "Mycelvion-Caller"
+
 // Settings describe one program and who may use it.
 type Settings struct {
 	// Target is where the program listens, e.g. http://127.0.0.1:9200. Whoever runs the program makes
@@ -91,6 +95,8 @@ func New(settings Settings) (*Companion, error) {
 			request.SetURL(target)
 			// The signature of a request to an S3 store covers the name that the caller has used.
 			request.Out.Host = request.In.Host
+			peer, _ := identity.Peer(request.In.TLS)
+			request.Out.Header.Set(CallerHeader, peer.Component)
 		},
 	}
 	return made, nil

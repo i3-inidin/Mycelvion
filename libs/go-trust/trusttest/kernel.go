@@ -25,7 +25,7 @@ type Kernel struct {
 	// Vault stands in for K18.
 	Vault *Vault
 	// Collector stands in for the collector of K15.
-	Collector *Collector
+	Collector *servicetest.Collector
 
 	t *testing.T
 }
@@ -39,7 +39,7 @@ func New(t *testing.T) *Kernel {
 	kernel.Chain = startChain(kernel)
 	kernel.Halts = startHalts(kernel)
 	kernel.Vault = startVault(kernel)
-	kernel.Collector = startCollector(kernel)
+	kernel.Collector, _ = kernel.StartCollector()
 	return kernel
 }
 

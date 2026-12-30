@@ -76,7 +76,7 @@ func onList(given []slog.Attr) (kept []slog.Attr, others []string) {
 	for _, each := range given {
 		content := each.Value.Resolve()
 		switch kind := content.Kind(); {
-		case !logNames[each.Key] || kind == slog.KindGroup:
+		case !inLogs(each.Key) || kind == slog.KindGroup:
 			others = append(others, each.Key)
 		case kind == slog.KindString || kind == slog.KindAny:
 			kept = append(kept, slog.String(each.Key, shorten(cover(content.String()))))

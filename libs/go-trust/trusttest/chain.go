@@ -30,6 +30,7 @@ type Chain struct {
 	entries   []Entry
 	// places holds the entry of every key a component has used.
 	places  map[string]int
+	times   []wire.Timestamp
 	failure string
 }
 
@@ -60,6 +61,7 @@ func startChain(kernel *Kernel) *Chain {
 	chain := &Chain{catalogue: servicetest.Catalogue(kernel.t, "k13"), places: map[string]int{}}
 	chain.Address = kernel.serve("k13", evidence.Contract, server.Handlers{
 		"writeEntry": chain.writeEntry, "writeBatch": chain.writeBatch, "health": chain.health,
+		"searchEntries": chain.searchEntries,
 	})
 	return chain
 }
@@ -168,8 +170,10 @@ func (c *Chain) add(request *server.Request, keys []string, entries []Entry) ([]
 		key := request.Call.Caller + "/" + keys[index]
 		if _, used := c.places[key]; !used {
 			c.places[key], c.entries = len(c.entries), append(c.entries, entry)
+			c.times = append(c.times, wire.Now())
 		}
-		accepted[index] = map[string]any{"sequence": c.places[key], "leaf": leaf(c.places[key]), "time": wire.Now()}
+		place := c.places[key]
+		accepted[index] = map[string]any{"sequence": place, "leaf": leaf(place), "time": c.times[place]}
 	}
 	return accepted, nil
 }

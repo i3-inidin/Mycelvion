@@ -57,8 +57,10 @@ func (r *Reporter) step(step Step, kind int, taken Timer, peer Name) {
 	}
 	if step.Code != "" {
 		kept.Status = status{State: failedState, Reason: step.Code}
-		kept.Attributes = append(kept.Attributes,
-			attribute{string(Code), text(step.Code)}, attribute{string(Origin), text(step.Origin)})
+		kept.Attributes = append(kept.Attributes, attribute{string(Code), text(step.Code)})
+	}
+	if step.Origin != "" {
+		kept.Attributes = append(kept.Attributes, attribute{string(Origin), text(step.Origin)})
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()

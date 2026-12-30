@@ -100,9 +100,29 @@ func TestAProgramBelongsToTheUnitsThatUseIt(t *testing.T) {
 		"k06-controller uses k05-cache, which is no program":  {"k05-cache": cache, "k06-controller": other},
 		"k05-cache is a program, so nothing but its companio": {"k05-cache": open},
 		"k18-companion and k18-second both stand before prog": {"k18-companion": before, "k18-second": second},
+		"k05-cache, which is no program of its component for": {
+			"k18-companion": before, "k05-assistant": usesCache,
+			"k05-cache": strings.Replace(cache, `"memory"`, `"everyone": true, "memory"`, 1),
+		},
 	} {
 		if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), fault) {
 			t.Errorf("got %v, not %q", err, fault)
+		}
+	}
+}
+
+func TestAProgramForEveryoneBringsItsFiles(t *testing.T) {
+	loaded, err := installation.Load(os.DirFS(repository))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if users := loaded.Users("k15-collector"); len(users) != len(loaded.Units) {
+		t.Errorf("%d of %d units use the collector", len(users), len(loaded.Units))
+	}
+	for _, unit := range loaded.Units {
+		if unit.Workload == "k15-collector" && !strings.Contains(
+			string(unit.Program.Content["collector.yaml"]), "receivers:") {
+			t.Errorf("the collector has the files %v", unit.Program.Content)
 		}
 	}
 }

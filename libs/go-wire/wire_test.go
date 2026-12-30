@@ -132,3 +132,36 @@ func TestCanonicalDoesNotChangeItsInput(t *testing.T) {
 		t.Errorf("input was changed to %s", in)
 	}
 }
+
+func TestDurationHasOneForm(t *testing.T) {
+	for text, want := range map[string]struct {
+		length time.Duration
+		form   string
+	}{
+		"PT15M": {15 * time.Minute, "PT15M"}, "PT24H": {24 * time.Hour, "P1D"},
+		"P7D": {7 * 24 * time.Hour, "P7D"}, "P1W": {7 * 24 * time.Hour, "P7D"},
+		"P1DT2H30S": {26*time.Hour + 30*time.Second, "P1DT2H30S"}, "PT0S": {0, "PT0S"},
+	} {
+		parsed, err := ParseDuration(text)
+		if err != nil || time.Duration(parsed) != want.length || parsed.String() != want.form {
+			t.Errorf("%s is %v (%s), error %v", text, time.Duration(parsed), parsed, err)
+		}
+	}
+	for _, text := range []string{"", "P", "PT", "P1DT", "P1Y", "P2M", "15m", "PT1.5H", "-PT1H", "PT1H ", "P99999D"} {
+		if _, err := ParseDuration(text); !errors.Is(err, ErrMalformed) {
+			t.Errorf("ParseDuration(%q) = %v, want ErrMalformed", text, err)
+		}
+	}
+}
+
+func TestDurationInJSON(t *testing.T) {
+	var record struct {
+		Age Duration `json:"age"`
+	}
+	if err := json.Unmarshal([]byte(`{"age":"PT4H"}`), &record); err != nil || record.Age != Duration(4*time.Hour) {
+		t.Fatalf("%v, %v", record.Age, err)
+	}
+	if encoded, err := json.Marshal(record); err != nil || string(encoded) != `{"age":"PT4H"}` {
+		t.Errorf("%s, %v", encoded, err)
+	}
+}

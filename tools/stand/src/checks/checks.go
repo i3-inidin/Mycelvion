@@ -113,15 +113,17 @@ func (r *round) unit(ctx context.Context, unit installation.Unit) {
 // program sends a request to a program that is not ours, as a component that does not use it. What
 // the program answers its users is no contract of ours.
 func (r *round) program(ctx context.Context, unit installation.Unit) {
-	stranger := "k01"
-	if unit.Component() == stranger {
-		stranger = "k02"
+	users := r.units.Users(unit.Workload)
+	names := slices.DeleteFunc(Names(), func(name string) bool { return slices.Contains(users, name) })
+	if len(names) == 0 {
+		r.done(unit, "a request of a stranger", errors.New("every component uses the program"))
+		return
 	}
-	refusal, err := r.request(ctx, unit, stranger)
+	refusal, err := r.request(ctx, unit, names[0])
 	if err == nil {
 		err = r.judge(false, refusal)
 	}
-	r.done(unit, "a request as "+stranger, err)
+	r.done(unit, "a request as "+names[0], err)
 }
 
 // request sends a plain request and returns the problem in its answer. Any other answer is an error.

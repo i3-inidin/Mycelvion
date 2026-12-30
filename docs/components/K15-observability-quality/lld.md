@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 (how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.4 (names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
+| **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
 ---
 
@@ -28,13 +28,15 @@
 - **Allowed attributes:** component, operation, result class, error code, latency, sizes, model id, provider, task type, data class, area, agent pseudonym, run id, trace id.
 - **Names for log lines only:** what helps an administrator to find a fault, e.g. the cause of an error, an address of the platform, or the version of a policy.
 - **Never:** question or answer text, passages, document titles, person pseudonyms, e-mail addresses, tokens, IP addresses of end users.
+- The contract [`k15.telemetry.v1`](../../../contracts/k15-telemetry.yaml) is the allow-list: every name, where it may be used, and what it holds. A new name is added there first, with the question whether it can ever hold content or a person.
 - The collector drops any attribute not on the allow-list and counts drops per source (a rising count is an alert to the component owner).
+- The collector takes the name of a sender from its certificate. No unit can report under the name of another.
 - Logs are JSON with the same allow-list; free-text messages are fixed strings from the code. The one text that is not fixed is the cause of an error. Our code makes it, and it names a field that does not fit, never the value.
 - Retention: metrics 13 months (downsampled), logs 30 days, traces 7 days.
 
 ### 2.1 How a unit reports
 
-Every unit reports by itself, from its first start; a Go unit does it with [`libs/go-service/telemetry`](../../../libs/go-service/README.md), which holds the list of names.
+Every unit reports by itself, from its first start; a Go unit does it with [`libs/go-service/telemetry`](../../../libs/go-service/README.md), which reads the names from the contract.
 
 - **Two filters.** The unit applies the list before anything leaves it, also to the log of its container, which the collector never sees. The collector applies the list again. A log line names the attributes that were left out; measurements and steps take values only in the form of a name or reference, at most 128 characters without spaces.
 - **People.** Pseudonyms of people and e-mail addresses in a text become `[person]`.
@@ -50,6 +52,10 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 | `certificate.remaining` | – | Seconds until the certificate of the unit ends |
 | `process.memory`, `process.tasks` | – | Memory and tasks of the process |
 | `telemetry.lost` | kind | Measurements, steps and lines the collector never got |
+| `database.connections` | kind | Units with a database: connections in use, and how many there can be |
+| `outbox.age` | kind | Units with a database: seconds for which the oldest message waits that could not be sent |
+| `events.published`, `events.handled` | subject, outcome | Events given to the transport; events of other units, by what became of them |
+| `events.delay` | subject | Time from an event until the unit has handled it |
 
 ---
 

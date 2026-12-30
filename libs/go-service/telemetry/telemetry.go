@@ -94,8 +94,10 @@ func (r *Reporter) lose(kind string, count int) {
 
 // losses returns what was lost so far as a measurement of its own. The lock is held.
 func (r *Reporter) losses(now time.Time) metric {
-	counted := &instrument{reporter: r, name: "telemetry.lost", form: counter, attributes: []Name{Kind},
-		series: map[string]*series{}}
+	counted := &instrument{
+		reporter: r, name: "telemetry.lost", unit: "1", form: counter, attributes: []Name{Kind},
+		series: map[string]*series{},
+	}
 	for _, kind := range slices.Sorted(maps.Keys(r.lost)) {
 		counted.series[kind] = &series{values: []string{kind}, total: r.lost[kind]}
 	}
