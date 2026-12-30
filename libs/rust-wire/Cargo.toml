@@ -1,0 +1,25 @@
+[package]
+name = "mycelvion-wire"
+description = "The common contract types of contracts/common.yaml, and strict and canonical JSON"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+repository = "https://github.com/i3-inidin/Mycelvion"
+publish = false
+
+[dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.27"
+time = { version = "0.3.55", default-features = false, features = ["std", "parsing"] }
+uuid = { version = "1.30.0", features = ["v7"] }
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

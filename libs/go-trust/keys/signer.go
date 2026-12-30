@@ -96,6 +96,35 @@ func (s signer) Sign(ctx context.Context, key jose.KeyInfo, message []byte) ([]b
 	return s.accept(public, message, signature)
 }
 
+// ExternalSigner signs with the ES256 key of a purpose, for a system outside the platform that cannot
+// verify ML-DSA. Every use is an exception that the component registers (guideline 7.6).
+func (s *Service) ExternalSigner(purpose string) jose.Signer {
+	return externalSigner{signer{s, purpose}}
+}
+
+// externalSigner signs for one purpose with ES256.
+type externalSigner struct{ signer }
+
+// SigningKey implements jose.Signer.
+func (e externalSigner) SigningKey(ctx context.Context) (jose.KeyInfo, error) {
+	return e.active(ctx, jose.ES256)
+}
+
+// Sign implements jose.Signer.
+func (e externalSigner) Sign(ctx context.Context, key jose.KeyInfo, message []byte) ([]byte, error) {
+	public, err := e.find(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	signature, _, err := e.request(ctx, signRequest{
+		Purpose: e.purpose, Key: key.KeyID, Algorithm: key.Algorithm, Hash: wire.SHA256(message),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return e.accept(public, message, signature)
+}
+
 // SignBoth implements jose.DualSigner.
 func (s signer) SignBoth(
 	ctx context.Context, request jose.DualRequest,

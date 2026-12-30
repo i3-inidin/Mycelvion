@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Follower of the halt state with stream, polling and a limit of 30 seconds.
 - Stand-ins for K13 and K14 in tests.
 - Signatures, verification keys and data keys of K18.
+- Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
+- An index for texts that are stored only in sealed form.
 - Tokens for calls to the next component, and the cut-off list for tokens of callers.
 - Access decisions of K03.
 - `trust.Connect`, which makes these connections from the settings of a unit.
@@ -21,8 +23,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Package `catalogue`: the purposes, data classes and sensitivity labels of K03, followed as long as the unit runs.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
+- `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
+
+### Changed
+
+- `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
 
 ### Fixed
 
+- The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
 - Every unit of K02 and K14 can name the person of an entry, not only the one with the name of the component.
 - The stand-ins for K13 and K18 say whether they work, for components that watch them.

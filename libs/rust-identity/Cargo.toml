@@ -1,0 +1,50 @@
+[package]
+name = "mycelvion-identity"
+description = "The certificate of a component from K22, the check of its peers, and post-quantum TLS"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+repository = "https://github.com/i3-inidin/Mycelvion"
+publish = false
+
+# The stand-in of K22 that the tests run; named here so that a change to it runs these tests again.
+[package.metadata.standin]
+path = "../../services/k22-standin"
+
+[features]
+# An authority inside the process. Only tests may switch it on.
+local-ca = []
+
+[dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+bytes = "1.12.2"
+http = "1.6.0"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", default-features = false }
+hyper-util = { version = "0.1.23", default-features = false, features = ["client-legacy", "http1", "http2", "tokio"] }
+mycelvion-wire = { path = "../rust-wire" }
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std"] }
+rustls-webpki = { version = "0.103.17", default-features = false, features = ["aws-lc-rs", "std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.27"
+time = { version = "0.3.55", default-features = false, features = ["std"] }
+tokio = { version = "1.55.1", features = ["macros", "net", "rt", "time"] }
+tokio-rustls = { version = "0.26.4", default-features = false }
+tower-service = "0.3.3"
+x509-parser = "0.18.1"
+zeroize = "1.9.2"
+
+[dev-dependencies]
+tokio = { version = "1.55.1", features = ["io-util", "sync"] }
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

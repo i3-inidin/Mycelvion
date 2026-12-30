@@ -1,0 +1,425 @@
+{
+ "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
+ "contract": "k03.catalogues.v1",
+ "version": "0.11.0",
+ "consumers": [],
+ "content": {
+  "contract": "k03.catalogues.v1",
+  "version": "0.11.0",
+  "data_classes": [
+   {
+    "id": "public",
+    "rank": 0,
+    "description": "Published or meant for publication",
+    "max_rights_age": "PT24H",
+    "live_check": "never"
+   },
+   {
+    "id": "internal",
+    "rank": 1,
+    "description": "For everyone in the installation's area",
+    "max_rights_age": "PT4H",
+    "live_check": "never"
+   },
+   {
+    "id": "confidential",
+    "rank": 2,
+    "description": "For a defined group; default for documents without a label",
+    "max_rights_age": "PT1H",
+    "live_check": "when_available"
+   },
+   {
+    "id": "restricted",
+    "rank": 3,
+    "description": "Need-to-know; e.g. HR, legal, board, health",
+    "max_rights_age": "PT15M",
+    "live_check": "required"
+   },
+   {
+    "id": "personal-special",
+    "rank": 4,
+    "description": "Special categories of personal data (GDPR Art. 9 and 10); never to models outside the installation's own location",
+    "live_check": "live_only"
+   }
+  ],
+  "label_mapping": {
+   "microsoft-purview": {
+    "Public": "public",
+    "General": "internal",
+    "Confidential": "confidential",
+    "Highly Confidential": "restricted"
+   },
+   "default_without_label": "confidential"
+  },
+  "purposes": [
+   {
+    "id": "answer-question",
+    "description": "Answer a person's question from knowledge (path F)",
+    "paths": [
+     "f"
+    ],
+    "data_classes": [
+     "public",
+     "internal",
+     "confidential",
+     "restricted"
+    ],
+    "agents_allowed": true,
+    "legal_basis": "gdpr-6-1-f",
+    "retention_days": 0
+   },
+   {
+    "id": "ingest",
+    "description": "Take over content and rights from sources (path W)",
+    "paths": [
+     "w"
+    ],
+    "data_classes": [
+     "public",
+     "internal",
+     "confidential",
+     "restricted",
+     "personal-special"
+    ],
+    "agents_allowed": false,
+    "legal_basis": "gdpr-6-1-f"
+   },
+   {
+    "id": "act-on-behalf",
+    "description": "Prepare and execute actions delegated by a person (path H)",
+    "paths": [
+     "h"
+    ],
+    "data_classes": [
+     "public",
+     "internal",
+     "confidential"
+    ],
+    "agents_allowed": true,
+    "legal_basis": "gdpr-6-1-b"
+   },
+   {
+    "id": "learn",
+    "description": "Record and review experience (path L); never about people (I-12)",
+    "paths": [
+     "l"
+    ],
+    "data_classes": [
+     "public",
+     "internal",
+     "confidential"
+    ],
+    "agents_allowed": true,
+    "legal_basis": "gdpr-6-1-f"
+   },
+   {
+    "id": "personal-memory",
+    "description": "The person's own memory and preferences (I-13)",
+    "paths": [
+     "f",
+     "l"
+    ],
+    "data_classes": [
+     "public",
+     "internal",
+     "confidential",
+     "restricted"
+    ],
+    "agents_allowed": true,
+    "legal_basis": "gdpr-6-1-b"
+   },
+   {
+    "id": "audit",
+    "description": "Audit, access and erasure requests (K17)",
+    "paths": [
+     "f"
+    ],
+    "data_classes": [
+     "public",
+     "internal",
+     "confidential",
+     "restricted",
+     "personal-special"
+    ],
+    "agents_allowed": false,
+    "legal_basis": "gdpr-6-1-c"
+   },
+   {
+    "id": "compliance-attestation",
+    "description": "Distribute mandatory information and training (e.g. EU AI Act Art. 4 literacy, policies) and record confirmations; records go to the customer's LMS or HR system through an action, never into K15 or K16 (K07 LLD 5.1)\n",
+    "paths": [
+     "h"
+    ],
+    "data_classes": [
+     "public",
+     "internal"
+    ],
+    "agents_allowed": true,
+    "legal_basis": "gdpr-6-1-c",
+    "retention_days": 0
+   },
+   {
+    "id": "customer-service",
+    "description": "Front agents answer external requesters (ADR-0027): public information at E0, records of the bound customer reference at E1 and E2, low-risk bookings and tickets\n",
+    "paths": [
+     "h"
+    ],
+    "data_classes": [
+     "public",
+     "internal",
+     "confidential"
+    ],
+    "agents_allowed": true,
+    "legal_basis": "gdpr-6-1-b",
+    "retention_days": 90
+   },
+   {
+    "id": "operations",
+    "description": "Running the platform; no content",
+    "paths": [
+     "f",
+     "w",
+     "h",
+     "l"
+    ],
+    "data_classes": [
+     "public",
+     "internal"
+    ],
+    "agents_allowed": false,
+    "legal_basis": "gdpr-6-1-f"
+   }
+  ],
+  "system_purposes": [
+   {
+    "id": "system.anonymous",
+    "description": "Call without a certificate, e.g. for the trust bundle, public keys or a health check"
+   },
+   {
+    "id": "system.halt-state",
+    "description": "Follow the halt state of K14"
+   },
+   {
+    "id": "system.verification-keys",
+    "description": "Get the public keys that tokens and signatures are checked with (K02, K18)"
+   },
+   {
+    "id": "system.revocations",
+    "description": "Follow the list of revoked identities of K02"
+   },
+   {
+    "id": "system.secret-read",
+    "description": "Read a credential the component itself holds (K18 LLD part 3)"
+   },
+   {
+    "id": "system.feature-state",
+    "description": "Read which operator features are on in which area (K18 LLD part 2, 4.4)"
+   },
+   {
+    "id": "system.catalogues",
+    "description": "Read these catalogues from K03"
+   },
+   {
+    "id": "system.model-call",
+    "description": "Pass a decided model call to the unit of K10 that calls providers (K10 LLD 1.1)"
+   },
+   {
+    "id": "system.model-catalogue",
+    "description": "Read prices and quality of the models, or record a quality result (K10 LLD 5)"
+   },
+   {
+    "id": "system.component-state",
+    "description": "Ask a component how it is (K15)"
+   },
+   {
+    "id": "system.ingest",
+    "description": "Take over content, rights and deletions from a source: between the connectors and K09, and to look up the people a source names (K09 LLD 3)\n"
+   },
+   {
+    "id": "system.deletions",
+    "description": "Follow what K09 has deleted, so that nothing derived from it stays (I-09)"
+   },
+   {
+    "id": "system.data-requests",
+    "description": "Carry out what K17 orchestrates for a person: hand over or erase their data, confirm it, and ask for legal holds before anything is deleted (K17 LLD 3)\n"
+   },
+   {
+    "id": "system.admissions",
+    "description": "Ask what is admitted, and read entries and manifests (K04)"
+   },
+   {
+    "id": "system.incidents",
+    "description": "Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)\n"
+   }
+  ],
+  "scope_patterns": [
+   {
+    "pattern": "knowledge",
+    "covers": {
+     "entity": [
+      "Document",
+      "KnowledgeSpace"
+     ]
+    }
+   },
+   {
+    "pattern": "space/<id>",
+    "covers": {
+     "entity": [
+      "KnowledgeSpace"
+     ],
+     "id": "<id>"
+    }
+   },
+   {
+    "pattern": "model",
+    "covers": {
+     "entity": [
+      "Model"
+     ]
+    }
+   },
+   {
+    "pattern": "personal/self",
+    "covers": {
+     "entity": [
+      "PersonalStore"
+     ],
+     "owner": "self"
+    }
+   },
+   {
+    "pattern": "target/<kind>",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "<kind>"
+    },
+    "note": "Every target of that kind in the area, also other people's; use the self patterns for own resources"
+   },
+   {
+    "pattern": "mailbox/self",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "mailbox",
+     "owner": "self"
+    }
+   },
+   {
+    "pattern": "calendar/self",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "calendar",
+     "owner": "self"
+    }
+   },
+   {
+    "pattern": "files/self",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "files",
+     "owner": "self"
+    }
+   },
+   {
+    "pattern": "calendar/free-busy",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "calendar.free-busy"
+    }
+   },
+   {
+    "pattern": "directory",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "directory"
+    }
+   },
+   {
+    "pattern": "places",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "places"
+    }
+   },
+   {
+    "pattern": "ticket/self",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "ticket"
+    },
+    "note": "Tickets are always created with the principal as requester (K11)"
+   },
+   {
+    "pattern": "absence/self",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "absence",
+     "owner": "self"
+    }
+   },
+   {
+    "pattern": "absence/team",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "absence",
+     "owner": "team"
+    },
+    "note": "Direct reports of the principal (K02 manager fact, ADR-0026); state absent only"
+   }
+  ],
+  "package_scope_patterns": [
+   {
+    "form": "<kind>/self",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "<kind>",
+     "owner": "self"
+    }
+   },
+   {
+    "form": "<kind>/team",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "<kind>",
+     "owner": "team"
+    },
+    "note": "Team from K02 facts (manager and team groups, ADR-0026)"
+   },
+   {
+    "form": "<kind>/requester",
+    "covers": {
+     "entity": [
+      "Target"
+     ],
+     "kind": "<kind>",
+     "owner": "requester"
+    },
+    "note": "Only with mode disclose; K01 releases only items whose subject is the requester"
+   }
+  ]
+ }
+}

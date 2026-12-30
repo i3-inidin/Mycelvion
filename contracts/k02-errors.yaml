@@ -1,0 +1,30 @@
+# Errors of K02 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k02.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of the identity component (K02 LLD). Codes that every component has are in
+  error-reasons.yaml. The token endpoint answers with the errors of OAuth 2.0 instead.
+errors:
+  - code: conflict.changed_meanwhile
+    status: 409
+    title: Changed by somebody else at the same time
+    retryable: true
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The same person or group was changed several times at once, and K02 did not get its turn after
+      three attempts. The IDM sends the change again; if this repeats, check whether two sources push
+      the same people.
+    alert: warning
+  - code: forbidden.no_live_session
+    status: 403
+    title: Not allowed
+    reaction: person
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The step needs the person's own session at the IDM, and that session has ended (K02 LLD 5.6).
+      The person signs in again; the crossing never uses its own credentials instead.
+    alert: none

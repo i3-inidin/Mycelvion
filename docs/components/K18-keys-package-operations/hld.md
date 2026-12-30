@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.4 (ADR-0020; feature switches, ADR-0028; secrets held by components, ADR-0038) |
+| **Version** | 30 Dec 2026, draft 0.5 (keys and areas, 6; ADR-0020; feature switches, ADR-0028; secrets held by components, ADR-0038) |
 | **Build stage** | 1 (base of all components) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K18, 7.2, I-03, I-09, I-13, I-15, I-20; [ADR-0002](../../decisions/ADR-0002.md), [ADR-0011](../../decisions/ADR-0011.md), [ADR-0016](../../decisions/ADR-0016.md), [ADR-0017](../../decisions/ADR-0017.md); analysis section 9 (Sigillarch) |
 | **LLD** | [lld.md](lld.md), part 2 [lld-features.md](lld-features.md) (feature switches), part 3 [lld-secrets.md](lld-secrets.md) (secrets, ADR-0038) |
@@ -77,7 +77,7 @@ K18 is the base and needs no other component to start. There is a mutual depende
 | I-03 Nothing takes effect outside without proof | No signature leaves K18.S before the use is durably written to the journal. Without the key service nobody signs; the crossings halt. |
 | I-09 Deletion propagates | Key destruction with proof; the list of destroyed keys survives every restore. |
 | I-13 Personal store only for the user | A user's data key is unwrapped only if the access token names this user as `sub`. Administrator roles are not enough. |
-| I-15 Areas separated | Keys per installation and per area; a key belongs to exactly one area. |
+| I-15 Areas separated | Keys per installation and per person. K18 is told of no area; components keep areas apart with data keys of their own, bound to their area (LLD 2). |
 | I-20 No mandatory dependency on a cloud provider | Every key store is replaceable; each deployment site has a store without vendor lock-in. |
 | I-21 Contracts before code | All interfaces in `contracts/`. |
 
