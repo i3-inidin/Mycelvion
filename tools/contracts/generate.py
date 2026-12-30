@@ -163,7 +163,8 @@ def generate(path: Path) -> dict:
     elif "$schema" in document:
         content = {"schema": collector.define("document", path, document)}
     else:
-        content = {"content": document}
+        # The head names the consumers. Some units refuse a member of the content that they do not know.
+        content = {"content": {key: value for key, value in document.items() if key != CONSUMERS}}
     information = document.get("info", document)
     result = {
         "$comment": f"@generated from {' '.join(collector.sources())} by tools/contracts/generate.py",

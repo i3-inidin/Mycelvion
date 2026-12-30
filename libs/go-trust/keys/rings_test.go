@@ -28,7 +28,7 @@ func TestOnlyThePersonOpensTheirRing(t *testing.T) {
 	ctx, cancel := callctx.With(t.Context(), call)
 	defer cancel()
 	own, ring := personal(t, kernel, callctx.Token{Subject: holder}), keys.Ring{Purpose: "k12.user", Holder: holder}
-	if err := own.CreateRing(ctx, ring, "default"); err != nil {
+	if err := own.CreateRing(ctx, ring); err != nil {
 		t.Fatal(err)
 	}
 	key, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "store")
@@ -42,7 +42,7 @@ func TestOnlyThePersonOpensTheirRing(t *testing.T) {
 	if _, err := other.OpenDataKey(ctx, key.Key, key.Wrapped, "store"); err == nil {
 		t.Error("somebody else opens the ring")
 	}
-	if err := other.CreateRing(ctx, ring, "default"); err == nil {
+	if err := other.CreateRing(ctx, ring); err == nil {
 		t.Error("somebody else creates the ring")
 	}
 }
@@ -51,7 +51,7 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	own := service(t, kernel, "k13", kernel.Vault.Address)
 	ring := keys.Ring{Purpose: "k13.person", Holder: holder, Year: 2026, Retention: "standard"}
-	if err := own.CreateRing(ctx, ring, "default"); err != nil {
+	if err := own.CreateRing(ctx, ring); err != nil {
 		t.Fatal(err)
 	}
 	key, err := own.NewDataKey(ctx, ring.Purpose, ring.ID(), "1")
