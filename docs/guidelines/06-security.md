@@ -48,3 +48,5 @@ Mycelvion decides who may act for whom, holds an organisation's knowledge and ex
 ## 6.6 Review
 
 A pull request that touches authentication, authorisation, cryptography, the evidence chain, tokens or the action path needs a second reviewer who checks it against this chapter and chapter 7. Coding agents **MUST** flag such changes in the pull request description (chapter 8).
+
+[`.github/CODEOWNERS`](../../.github/CODEOWNERS) names the paths, and GitHub asks their owners for a review. It never asks the author of a pull request, so the rule needs a second person with write access.
