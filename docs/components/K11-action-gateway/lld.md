@@ -132,7 +132,7 @@ Each step is stored before the next one begins, and no transaction stays open du
 ### 3.2 Rulebook
 
 - **Rule documents** ([`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml)): a header (id, tier, type, title in words, reason code, owner, source, affected action types, data classes) plus a Rego module; signed with `k11.rule-document` (K18). The signature covers id, area, version and the hash of the content, so K20 can check a document it got from K11.
-- **Tiers:** `baseline` and `default` are shipped; an area adds documents of the tiers `default` and `exception`, which apply only there. An exception relaxes exactly one rule of the tier `default`; it never overrides a `baseline` (enforced by the evaluation wrapper, not by rule authors).
+- **Tiers:** `baseline` and `default` are shipped; an area adds documents of the tiers `default` and `exception`, which apply only there. An exception relaxes exactly one condition or referral of the tier `default`; it never overrides a `baseline` (enforced by the evaluation wrapper, not by rule authors). Nothing relaxes a `prohibition`: the executor and the guardians evaluate it again, and they know neither the exception nor whom the action is for.
 - **Types** say what a module may define and see:
 
 | Type | Defines | Sees | Evaluated |
@@ -142,10 +142,11 @@ Each step is stored before the next one begins, and no transaction stays open du
 | `referral` | `refer` | Everything | At the decision |
 | `exception` | `relax` | Everything | At the decision, only if its default rule denies or refers |
 
-- **Result combination:** any baseline deny → deny; else any deny → deny unless an exception for that default applies; else any refer that no confirmation covers (3.4) → refer; else allow. A module that fails or gives anything but true or false denies, with an alert.
-- **Facts** come from the detectors as numbers and codes, never as values. History is what the same run declared before and what was denied, rejected or blocked. What the target says about the object of the action (`record`, e.g. an open invoice) is read by K11 itself; a caller can never supply it.
+- **Result combination:** any baseline deny → deny; else any deny → deny unless an exception for that default applies; else any refer that no confirmation covers (3.4) → refer; else allow. A rule without a value (undefined in Rego) does not speak. A module that fails or takes longer than 250 ms denies, with an alert, and no exception relaxes that.
+- **Facts** come from the detectors as numbers and codes, never as values. History is what the same run declared before and what was denied (and by which step), rejected or blocked. What the target says about the object of the action (`record`, e.g. an open invoice) is read by K11 itself; a caller can never supply it.
 - **What detectors find** is in the table below; the cases in [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml) say it exactly, and K11 and K20 both have to pass them.
-- **No way out.** Each document is compiled alone, as package `rule`, with a list of allowed built-in functions: those that compute with their arguments. Functions that reach the network, the clock, chance, the environment or the evaluator itself are not known to the compiler. The time is part of the input. Evaluation has a time limit; beyond it the document counts as failed.
+- **No way out.** Each document is compiled alone, as package `rule`, with the functions the contract lists (`x-mycelvion-functions`): those that compute with their arguments. The compiler knows no others, so nothing reaches the network, the clock, chance, the environment or the evaluator itself. A module can read only the input, and the time is part of it.
+- **No rule that never speaks.** The compiler checks every member of the input a module names against the contract, so `input.facts.ibans.cuont` is refused and not simply never true. Every document has at least one test in which it speaks and one in which it does not. In a prohibition, character classes such as `\w` and `\d` are written out, because the evaluators of K11 and K20 count different letters among them.
 - **Standard rules:** payment only for an open invoice; second human above an amount threshold (refer); mail only to allowed domains; no IBAN in outgoing mail; no re-declaration of a denied action with changed parameters. Authorisation-like rules moved out (O-02): roles → K03 policies, daily amounts and send limits → K16 limits.
 - **Lifecycle** like K03 policy sets ([K03 LLD](../K03-access-decision/lld.md) 5.2): propose with tests (`rule.manage`), a second person approves (`rule.approve`), shadow, activate after signature and K13 entry, roll back. The version of the rulebook in an area names the active documents: `<first 16 hex digits of the SHA-256 over id, version and hash of each>`.
 
@@ -305,6 +306,6 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments (3.2) | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, and the check of a single rule document (3.2) | Built part by part, the rules before what uses them |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |
