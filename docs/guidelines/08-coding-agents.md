@@ -32,5 +32,5 @@ Different coding agents bring different habits: one likes `utils/`, another writ
 ## 8.4 Keeping agents aligned over time
 
 - When review finds the same mistake from agents twice, the fix is a rule: first a tool check (preferred), otherwise one line in `AGENTS.md`.
-- Scaffolding beats prose: once the first service of a language exists, it becomes the template (`templates/<language>-service/`), and agents copy it instead of improvising.
+- Scaffolding beats prose: a new Go service starts from [`tools/templates/go-service/`](../../tools/templates/go-service/) with `tools/new_service.py`, never from an empty directory. The result is a hull: its frame (identity, contracts, halts, evidence, events) is complete and stays; building the component adds handlers. Other languages get their template with their first service.
 - Agent instructions are reviewed with each guideline change, so that they never lag behind.
