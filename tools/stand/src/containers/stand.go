@@ -141,8 +141,8 @@ func (s *Stand) enrol(ctx context.Context, workload, state string) (*identity.Id
 	if err != nil {
 		return nil, err
 	}
-	credential, credentialErr := os.ReadFile(s.path("enrolment", workload, "credential"))
-	text, keyErr := os.ReadFile(s.path("enrolment", workload, "bundle-key.pem"))
+	credential, credentialErr := os.ReadFile(s.path("enrolment", s.place(workload), "credential"))
+	text, keyErr := os.ReadFile(s.path("enrolment", s.place(workload), "bundle-key.pem"))
 	if err := errors.Join(credentialErr, keyErr); err != nil {
 		return nil, fmt.Errorf("K22 gave nothing to %s: %w", workload, err)
 	}
