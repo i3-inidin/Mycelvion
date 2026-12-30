@@ -13,12 +13,17 @@ use crate::domain::token::{self, Token, Tokens};
 const OTHER_HASH: &str = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
 fn read(sample: &Sample, headers: &HeaderMap) -> Result<Receipt, Block> {
-    Receipts::new().unwrap().read(headers, &sample.published(PURPOSE))
+    Receipts::new()
+        .unwrap()
+        .read(headers, &sample.published(PURPOSE))
 }
 
 fn token(sample: &Sample) -> Token {
     let keys = sample.published(token::PURPOSE);
-    Tokens::new().unwrap().read(&sample.headers(), &keys).unwrap()
+    Tokens::new()
+        .unwrap()
+        .read(&sample.headers(), &keys)
+        .unwrap()
 }
 
 /// Returns what the guardian says when a member of the receipt or the claims has another value.
@@ -45,14 +50,22 @@ fn the_receipt_for_the_token_and_the_request_is_accepted() {
 #[test]
 fn a_receipt_for_something_else_does_not_fit() {
     for (member, value, expected) in [
-        ("token", json!("019413b1-8a40-7000-8000-000000000002"), "token"),
+        (
+            "token",
+            json!("019413b1-8a40-7000-8000-000000000002"),
+            "token",
+        ),
         ("action", json!("payment.approve"), "action"),
         ("target", json!("erp:company-02"), "target"),
         ("content_hash", json!("none"), "malformed"),
         ("unknown", json!(true), "malformed"),
     ] {
         let checked = check(|sample| sample.receipt[member] = value.clone());
-        assert_eq!(checked, Err((Reason::ReceiptInvalid, expected)), "{member}: {value}");
+        assert_eq!(
+            checked,
+            Err((Reason::ReceiptInvalid, expected)),
+            "{member}: {value}"
+        );
     }
 }
 
@@ -69,11 +82,11 @@ fn what_arrives_is_what_was_decided() {
 #[test]
 fn a_receipt_has_both_signatures_of_k11() {
     let sample = Sample::new();
-    let forger = LocalKeys::default();
-    forger.renew(PURPOSE, Some(Algorithm::Es256)).unwrap();
+    let stranger = LocalKeys::default();
+    stranger.renew(PURPOSE, Some(Algorithm::Es256)).unwrap();
     let text = sample.receipt.to_string();
     let genuine = json!(sample.keys.sign(PURPOSE, text.as_bytes()).unwrap());
-    let forged = json!(forger.sign(PURPOSE, text.as_bytes()).unwrap());
+    let forged = json!(stranger.sign(PURPOSE, text.as_bytes()).unwrap());
     let signatures = |first: &Value, second: &Value| {
         let mut set = genuine.clone();
         set["signatures"] = json!([first["signatures"][0], second["signatures"][1]]);
@@ -93,7 +106,11 @@ fn a_receipt_has_both_signatures_of_k11() {
         ("e30".to_owned(), "malformed"),
     ] {
         let block = read(&sample, &header(HEADER, &text)).unwrap_err();
-        assert_eq!((block.reason, block.check), (Reason::ReceiptInvalid, expected), "{text:.60}");
+        assert_eq!(
+            (block.reason, block.check),
+            (Reason::ReceiptInvalid, expected),
+            "{text:.60}"
+        );
     }
     let without = read(&sample, &header(HeaderName::from_static("x-other"), "1"));
     assert_eq!(without.unwrap_err().check, "missing");

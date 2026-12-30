@@ -103,7 +103,9 @@ impl Halts for World {
 impl KeySource for World {
     fn of<'a>(&'a self, purpose: &'a str) -> Pending<'a, Result<Arc<KeySet>, Problem>> {
         let keys = self.answers("halted.keys");
-        Box::pin(ready(keys.map(|()| Arc::new(self.sample.published(purpose)))))
+        Box::pin(ready(
+            keys.map(|()| Arc::new(self.sample.published(purpose))),
+        ))
     }
 }
 
@@ -139,7 +141,11 @@ impl Memory for World {
         let used = self.answers("halted.memory").map_err(Stop::from);
         let used = used.and_then(|()| {
             self.step("used");
-            let is_new = self.used.lock().unwrap().insert(token.claims.id.to_string());
+            let is_new = self
+                .used
+                .lock()
+                .unwrap()
+                .insert(token.claims.id.to_string());
             let again = Block::new(Reason::TokenInvalid, "used");
             is_new.then_some(()).ok_or_else(|| again.into())
         });
@@ -173,7 +179,12 @@ impl Connection for Line {
         request: Onward,
         within: Duration,
     ) -> Pending<'static, Result<Response<Bytes>, Problem>> {
-        let step = format!("{} {} in {}", request.method, request.path, within.as_secs());
+        let step = format!(
+            "{} {} in {}",
+            request.method,
+            request.path,
+            within.as_secs()
+        );
         self.steps.lock().unwrap().push(step);
         if self.is_cut {
             return Box::pin(ready(Err(catalogue().problem("unavailable.no_answer"))));
@@ -190,7 +201,10 @@ impl Evidence for World {
         call: &'a Call,
         record: Record<'a>,
     ) -> Pending<'a, Result<EvidenceRef, Problem>> {
-        assert_eq!(call.deadline, None, "an entry is needed also when time is up");
+        assert_eq!(
+            call.deadline, None,
+            "an entry is needed also when time is up"
+        );
         let written = self.answers("halted.evidence").map(|()| {
             let of = record.token.map_or("nobody knows", |_| "the token");
             let (reason, check, rules) = (record.reason, record.check, record.rules);

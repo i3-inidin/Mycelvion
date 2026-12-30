@@ -15,6 +15,9 @@ use crate::domain::ports::{Standing, State};
 use crate::domain::sample::{Sample, TOKEN};
 use world::{World, pass};
 
+/// No step, or no entry.
+const NOTHING: [String; 0] = [];
+
 /// Returns the code with which the guardian stops the payment.
 async fn stopped(world: &Arc<World>) -> String {
     let outcome = pass(world, &Call::start("system.tool-call")).await;
@@ -35,7 +38,7 @@ async fn what_is_in_order_reaches_the_tool_once() {
     assert_eq!(answer.status(), StatusCode::CREATED);
     let sent = "POST /api/v2/companies/company-01/payments in 30";
     assert_eq!(world.steps(), ["opened", "used", sent]);
-    assert!(world.records().is_empty());
+    assert_eq!(world.records(), NOTHING);
 
     call.deadline = Some(Timestamp::now().after(Duration::from_secs(10)));
     let again = pass(&world, &call).await;
@@ -52,7 +55,11 @@ async fn what_is_in_order_reaches_the_tool_once() {
 #[tokio::test]
 async fn nothing_goes_on_when_somebody_is_missing() {
     for (code, record, steps) in [
-        ("halted.halt_state", "halted/halt_state of nobody knows []", 0),
+        (
+            "halted.halt_state",
+            "halted/halt_state of nobody knows []",
+            0,
+        ),
         ("halted.keys", "halted/keys of nobody knows []", 0),
         ("halted.provider", "halted/provider of the token []", 0),
         ("halted.rules", "halted/rules of the token []", 0),
@@ -79,7 +86,10 @@ async fn a_halt_covers_everything_that_the_token_names() {
     ] {
         let world = World::new(|world| world.halted = Some(halted));
         assert_eq!(stopped(&world).await, "k20.halted.halt", "{halted:?}");
-        assert!(world.records()[0].starts_with("halted/halt of "), "{halted:?}");
+        assert!(
+            world.records()[0].starts_with("halted/halt of "),
+            "{halted:?}"
+        );
         assert!(!world.steps().contains(&"used".to_owned()), "{halted:?}");
     }
     let another = World::new(|world| world.halted = Some((Scope::Agent, "a-another")));
@@ -99,7 +109,7 @@ async fn only_a_token_that_k11_has_consumed_counts() {
         assert_eq!(stopped(&world).await, "k20.forbidden.token_invalid");
         let record = format!("token_invalid/{check} of the token []");
         assert_eq!(world.records(), [record]);
-        assert!(world.steps().is_empty(), "{check}");
+        assert_eq!(world.steps(), NOTHING, "{check}");
     }
 }
 
@@ -109,7 +119,7 @@ async fn a_prohibition_stops_a_request_before_the_tool_sees_a_connection() {
     assert_eq!(stopped(&world).await, "k20.forbidden.prohibited_content");
     let record = r#"prohibited_content/rules of the token ["no-iban@2"]"#;
     assert_eq!(world.records(), [record]);
-    assert!(world.steps().is_empty());
+    assert_eq!(world.steps(), NOTHING);
 }
 
 #[tokio::test]
@@ -137,7 +147,7 @@ async fn a_block_without_evidence_is_a_halt() {
         world.halted = Some((Scope::Tool, "erp-payments"));
     });
     assert_eq!(stopped(&halted).await, "k20.halted.halt");
-    assert!(world.steps().is_empty() && halted.steps().is_empty());
+    assert_eq!([world.steps(), halted.steps()], [NOTHING; 2]);
 }
 
 #[tokio::test]
@@ -151,7 +161,7 @@ async fn a_sender_without_time_gets_nothing_forwarded() {
     };
     assert_eq!(problem.code(), "k20.unavailable.deadline");
     assert_eq!(world.steps(), ["opened"]);
-    assert!(world.records().is_empty());
+    assert_eq!(world.records(), NOTHING);
 }
 
 #[tokio::test]

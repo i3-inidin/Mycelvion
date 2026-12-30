@@ -252,7 +252,9 @@ fn check_state(token: &Token, state: State) -> Result<(), Block> {
 /// Returns everything the token names that a halt can cover. The run comes with the call.
 fn uses(token: &Token) -> Vec<Use<'_>> {
     let Token { claims, key } = token;
-    let agents = token.actors().map(|actor| (Scope::Agent, actor.subject.as_str()));
+    let agents = token
+        .actors()
+        .map(|actor| (Scope::Agent, actor.subject.as_str()));
     let others = [
         (Scope::Area, claims.area.as_str()),
         (Scope::Tool, claims.tool.as_str()),

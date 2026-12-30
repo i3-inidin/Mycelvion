@@ -10,7 +10,9 @@ use crate::domain::block::{Block, Reason};
 use crate::domain::sample::{Sample, asked, header};
 
 fn read(sample: &Sample, headers: &HeaderMap) -> Result<Token, Block> {
-    Tokens::new().unwrap().read(headers, &sample.published(PURPOSE))
+    Tokens::new()
+        .unwrap()
+        .read(headers, &sample.published(PURPOSE))
 }
 
 /// Returns what the guardian says about a token with changed claims.
@@ -55,12 +57,28 @@ fn what_k19_has_not_signed_is_no_token() {
         (String::new(), "malformed"),
         ("a.b.c".to_owned(), "malformed"),
         (mixed, "signature"),
-        (forger.token(PURPOSE, kind, &sample.claims).unwrap(), "signature"),
-        (forger.token("k11.receipt", kind, &sample.claims).unwrap(), "signature"),
-        (sample.keys.token(PURPOSE, "at+jwt", &sample.claims).unwrap(), "signature"),
+        (
+            forger.token(PURPOSE, kind, &sample.claims).unwrap(),
+            "signature",
+        ),
+        (
+            forger.token("k11.receipt", kind, &sample.claims).unwrap(),
+            "signature",
+        ),
+        (
+            sample
+                .keys
+                .token(PURPOSE, "at+jwt", &sample.claims)
+                .unwrap(),
+            "signature",
+        ),
     ] {
         let block = read(&sample, &header(HEADER, &text)).unwrap_err();
-        assert_eq!((block.reason, block.check), (Reason::TokenInvalid, expected), "{text:.80}");
+        assert_eq!(
+            (block.reason, block.check),
+            (Reason::TokenInvalid, expected),
+            "{text:.80}"
+        );
     }
 }
 
@@ -105,7 +123,11 @@ fn a_token_for_something_else_does_not_fit() {
         ("/area", json!("sales"), "area"),
     ] {
         let checked = check(|claims| *claims.pointer_mut(pointer).unwrap() = value.clone());
-        assert_eq!(checked, Err((Reason::TokenMismatch, expected)), "{pointer}: {value}");
+        assert_eq!(
+            checked,
+            Err((Reason::TokenMismatch, expected)),
+            "{pointer}: {value}"
+        );
     }
     let without_target = check(|claims| {
         claims["stp"].as_object_mut().unwrap().remove("tgt");
@@ -129,7 +151,11 @@ fn a_token_has_the_form_of_its_contract() {
         ("params", Value::Null),
     ] {
         let checked = check(|claims| claims[member] = value.clone());
-        assert_eq!(checked, Err((Reason::TokenInvalid, "malformed")), "{member}: {value}");
+        assert_eq!(
+            checked,
+            Err((Reason::TokenInvalid, "malformed")),
+            "{member}: {value}"
+        );
     }
 }
 
