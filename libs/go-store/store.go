@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 )
 
@@ -41,6 +42,7 @@ var passing = []string{"08", "40", "53", "57", "58"}
 type Store struct {
 	pool      *pgxpool.Pool
 	catalogue *problem.Catalogue
+	telemetry *telemetry.Reporter
 	failure   string
 	// report tells the health of the unit whether the database answers.
 	report func(health *unit.Health, name string, answers func() error)
@@ -77,7 +79,10 @@ func Open(
 	if err != nil {
 		return nil, fmt.Errorf("prepare database connections: %w", err)
 	}
-	opened := &Store{pool: pool, catalogue: base.Catalogue, failure: failure, report: (*unit.Health).Add}
+	opened := &Store{
+		pool: pool, catalogue: base.Catalogue, telemetry: base.Telemetry, failure: failure,
+		report: (*unit.Health).Add,
+	}
 	for _, option := range options {
 		option(opened)
 	}
@@ -91,6 +96,7 @@ func Open(
 		return nil, err
 	}
 	opened.report(base.Health, "database", func() error { return opened.ping(ctx) })
+	opened.measure()
 	base.Go("database", func(ctx context.Context) error {
 		<-ctx.Done()
 		opened.end(context.WithoutCancel(ctx), base.Log)
@@ -98,6 +104,20 @@ func Open(
 	})
 	return opened, nil
 }
+
+// measure reports how many connections are in use, and how many there can be: when both are the same,
+// requests wait for the database.
+func (s *Store) measure() {
+	connections := s.telemetry.Gauge("database.connections", "{connection}", telemetry.Kind)
+	s.telemetry.Before(func() {
+		state := s.pool.Stat()
+		connections.Set(float64(state.AcquiredConns()), "in_use")
+		connections.Set(float64(state.MaxConns()), "limit")
+	})
+}
+
+// Telemetry returns what the unit reports with, for the packages that work with the database.
+func (s *Store) Telemetry() *telemetry.Reporter { return s.telemetry }
 
 // Last adds work that is done when the unit ends, before the connections close, e.g. to say that nobody
 // has to wait for this instance any more. The other parts of the unit end at the same time. All work

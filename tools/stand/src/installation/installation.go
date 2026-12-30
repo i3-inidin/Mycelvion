@@ -3,9 +3,6 @@
 package installation
 
 import (
-	_ "embed"
-	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -16,44 +13,13 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 )
 
-//go:embed generated/k18.unit.v1.json
-var formText []byte
-
-var form = contract.MustLoad(formText)
-
-// Subject is one subject of an event contract.
-type Subject struct {
-	Contract string `json:"contract"`
-	Subject  string `json:"subject"`
-}
-
-// Unit is what a unit says about itself.
-type Unit struct {
-	Name      string    `json:"unit"`
-	Workload  string    `json:"workload"`
-	Provides  []string  `json:"provides"`
-	Calls     []string  `json:"calls"`
-	Publishes string    `json:"publishes"`
-	Follows   []Subject `json:"follows"`
-	Watches   []Subject `json:"watches"`
-	Database  bool      `json:"database"`
-	Outside   string    `json:"outside"`
-}
-
-// Component returns the number of the component the unit belongs to, e.g. k13.
-func (u Unit) Component() string {
-	return componentOf(u.Name)
-}
-
-// UsesEvents reports whether the unit connects to the event transport.
-func (u Unit) UsesEvents() bool {
-	return u.Publishes != "" || len(u.Follows)+len(u.Watches) > 0
-}
-
 // Installation is all units of the repository with the contracts they name.
 type Installation struct {
-	// Units are in the order of their names.
+	// Units are in the order of their names. The companion is not one of them, because it runs once
+	// for each program and with the name of that.
 	Units []Unit
+	// Companion is the unit that stands before programs; nil when there is none.
+	Companion *Unit
 
 	contracts map[string]*contract.Contract
 	providers map[string]string
@@ -71,25 +37,19 @@ func Load(repository fs.FS) (*Installation, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", each, err)
 		}
-		loaded.Units = append(loaded.Units, unit)
+		switch {
+		case !unit.Companion:
+			loaded.Units = append(loaded.Units, unit)
+		case loaded.Companion != nil:
+			return nil, fmt.Errorf("%s and %s both stand before programs", loaded.Companion.Name, unit.Name)
+		default:
+			loaded.Companion = &unit
+		}
 	}
 	if err := loaded.readContracts(repository); err != nil {
 		return nil, err
 	}
 	return loaded, loaded.check()
-}
-
-// read reads one description.
-func read(repository fs.FS, name string) (Unit, error) {
-	var unit Unit
-	text, err := fs.ReadFile(repository, name)
-	if err != nil {
-		return unit, err
-	}
-	if err := form.CheckDocument(text); err != nil {
-		return unit, err
-	}
-	return unit, json.Unmarshal(text, &unit)
 }
 
 // readContracts loads the contracts that the units name from the files that services and libraries
@@ -107,7 +67,11 @@ func (i *Installation) readContracts(repository fs.FS) error {
 			return fmt.Errorf("find contracts: %w", err)
 		}
 	}
-	for _, unit := range i.Units {
+	described := i.Units
+	if i.Companion != nil {
+		described = append(slices.Clone(described), *i.Companion)
+	}
+	for _, unit := range described {
 		for _, name := range unit.contracts() {
 			if i.contracts[name] != nil {
 				continue
@@ -124,60 +88,6 @@ func (i *Installation) readContracts(repository fs.FS) error {
 	return nil
 }
 
-// contracts returns the names of all contracts of a description.
-func (u Unit) contracts() []string {
-	names := slices.Concat(u.Provides, u.Calls)
-	if u.Publishes != "" {
-		names = append(names, u.Publishes)
-	}
-	for _, each := range slices.Concat(u.Follows, u.Watches) {
-		names = append(names, each.Contract)
-	}
-	return names
-}
-
-// check reports every connection that the contracts do not allow.
-func (i *Installation) check() error {
-	var faults []error
-	fault := func(format string, arguments ...any) { faults = append(faults, fmt.Errorf(format, arguments...)) }
-	workloads := map[string]string{}
-	for _, unit := range i.Units {
-		if other := workloads[unit.Workload]; other != "" {
-			fault("%s and %s have the same workload", other, unit.Name)
-		}
-		workloads[unit.Workload] = unit.Name
-		if componentOf(unit.Workload) != unit.Component() {
-			fault("%s has the workload of another component", unit.Name)
-		}
-		for _, name := range unit.Provides {
-			switch {
-			case componentOf(name) != unit.Component():
-				fault("%s provides %s of another component", unit.Name, name)
-			case i.providers[name] != "":
-				fault("%s is provided by %s and by %s", name, i.providers[name], unit.Workload)
-			}
-			i.providers[name] = unit.Workload
-		}
-		for _, name := range unit.Calls {
-			if !i.mayCall(unit.Workload, name) {
-				fault("%s is not a consumer of %s", unit.Name, name)
-			}
-		}
-		if _, err := transport.Configuration(transport.Server{Installation: "check", Administrator: "k18-setup"},
-			[]transport.Unit{i.events(unit)}); err != nil {
-			fault("%w", err)
-		}
-	}
-	return errors.Join(faults...)
-}
-
-// mayCall reports whether at least one operation of a contract takes calls of a workload.
-func (i *Installation) mayCall(workload, name string) bool {
-	return slices.ContainsFunc(i.contracts[name].Operations(), func(operation *contract.Operation) bool {
-		return operation.AllowsCaller(workload)
-	})
-}
-
 // Contract returns a contract that a unit names.
 func (i *Installation) Contract(name string) *contract.Contract {
 	return i.contracts[name]
@@ -192,11 +102,41 @@ func (i *Installation) Provider(name string) string {
 	return componentOf(name)
 }
 
+// Programs returns the workloads of all programs a unit uses.
+func (i *Installation) Programs(unit Unit) []string {
+	used := slices.Clone(unit.Programs)
+	for _, each := range i.Units {
+		if each.Program != nil && each.Program.Everyone {
+			used = append(used, each.Workload)
+		}
+	}
+	return used
+}
+
+// Users returns the workloads that use a program. The companion of a program is a unit, too, so a
+// program for everyone is among its own users.
+func (i *Installation) Users(program string) []string {
+	var users []string
+	for _, unit := range i.Units {
+		if slices.Contains(i.Programs(unit), program) {
+			users = append(users, unit.Workload)
+		}
+	}
+	return users
+}
+
 // Edges describes all connections in the order of the units: who calls and follows whom, and which
 // contracts nobody provides yet.
 func (i *Installation) Edges() string {
 	var text strings.Builder
 	for _, unit := range i.Units {
+		if unit.Program != nil {
+			fmt.Fprintf(&text, "%s (%s) is the program %s\n", unit.Name, unit.Workload, unit.Program.Image)
+			if unit.Program.Everyone {
+				fmt.Fprintf(&text, "  every unit uses it\n")
+			}
+			continue
+		}
 		fmt.Fprintf(&text, "%s (%s) provides %s\n", unit.Name, unit.Workload, strings.Join(unit.Provides, ", "))
 		for _, name := range unit.Calls {
 			fmt.Fprintf(&text, "  calls %s at %s\n", name, i.Provider(name))
@@ -206,6 +146,9 @@ func (i *Installation) Edges() string {
 		}
 		for _, each := range slices.Concat(unit.Follows, unit.Watches) {
 			fmt.Fprintf(&text, "  follows %s\n", each.Subject)
+		}
+		for _, program := range unit.Programs {
+			fmt.Fprintf(&text, "  uses %s\n", program)
 		}
 		if unit.Outside != "" {
 			fmt.Fprintf(&text, "  reaches outside: %s\n", unit.Outside)
@@ -253,9 +196,4 @@ func (i *Installation) events(unit Unit) transport.Unit {
 		Workload: unit.Workload, Publishes: i.contracts[unit.Publishes],
 		Follows: follow(unit.Follows), Watches: follow(unit.Watches),
 	}
-}
-
-// componentOf returns the number in the name of a unit, a workload or a contract.
-func componentOf(name string) string {
-	return name[:strings.IndexAny(name+".", ".-")]
 }

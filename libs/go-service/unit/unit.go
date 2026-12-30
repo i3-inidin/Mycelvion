@@ -23,6 +23,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 )
 
 // awaitPause is the time between two attempts while a unit waits for another one at its start.
@@ -69,11 +70,16 @@ type Base struct {
 	Catalogue *problem.Catalogue
 	Log       *slog.Logger
 	Health    *Health
+	// Telemetry takes the unit's own measurements; it may be nil, which its methods accept. Requests
+	// and calls are measured without it.
+	Telemetry *telemetry.Reporter
 
 	ctx       context.Context
 	stop      context.CancelCauseFunc
 	tasks     sync.WaitGroup
 	startEnds time.Time
+	// lastReport sends what the unit still has to tell when everything else of it has ended.
+	lastReport func()
 }
 
 // Main runs a component as a process and returns its exit code. With the argument -health it asks
@@ -84,30 +90,37 @@ func Main(component Component, arguments []string) int {
 	settings := config.New(component.Number(), os.LookupEnv)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	run := Run
 	if len(arguments) > 0 && arguments[0] == "-health" {
-		run = probe
+		if err := probe(ctx, settings); err != nil {
+			log.Error("not healthy", "error", err)
+			return 1
+		}
+		return 0
 	}
-	if err := run(ctx, component, settings, log); err != nil {
-		log.Error("ended with an error", "error", err)
+	if err := Run(ctx, component, settings, log); err != nil {
 		return 1
 	}
 	return 0
 }
 
-// Run starts a component and serves until the context ends or a part of the unit fails.
+// Run starts a component and serves until the context ends or a part of the unit fails. When it ends
+// with an error, the last line of its log says why.
 func Run(ctx context.Context, component Component, settings *config.Reader, log *slog.Logger) error {
 	ctx, stop := context.WithCancelCause(ctx)
 	base := &Base{
 		Settings: settings, Catalogue: component.Catalogue, Log: log, Health: newHealth(component),
-		ctx: ctx, stop: stop,
+		ctx: ctx, stop: stop, lastReport: func() {},
 	}
 	err := base.serve(ctx, component)
 	stop(err)
 	base.tasks.Wait()
 	if cause := context.Cause(ctx); errors.Is(cause, errPartMissing) {
-		return cause
+		err = cause
 	}
+	if err != nil {
+		base.Log.Error("ended with an error", "error", err)
+	}
+	base.lastReport()
 	return err
 }
 
@@ -117,6 +130,7 @@ func (b *Base) serve(ctx context.Context, component Component) error {
 	b.Profile = b.Settings.Text("PROFILE")
 	address := b.Settings.Optional("LISTEN", ":8443")
 	health := b.Settings.Optional("HEALTH_LISTEN", healthAddress)
+	collector := b.collector()
 	b.startEnds = time.Now().Add(b.Settings.Duration("START_WAIT", 2*time.Minute, 0, time.Hour))
 	if err := b.Settings.Err(); err != nil {
 		return fmt.Errorf("settings: %w", err)
@@ -126,12 +140,14 @@ func (b *Base) serve(ctx context.Context, component Component) error {
 		return err
 	}
 	b.Name = name
+	ctx = b.observe(ctx, component, collector)
 	if err := b.serveHealth(health); err != nil {
 		return err
 	}
 	if err := b.enrol(ctx, component); err != nil {
 		return err
 	}
+	b.report(collector)
 	handler, err := component.Build(ctx, b)
 	if err := errors.Join(err, b.Settings.Err()); err != nil {
 		return fmt.Errorf("start %s: %w", component.Workload, err)
@@ -145,9 +161,15 @@ func (b *Base) serve(ctx context.Context, component Component) error {
 	return server.Listen(ctx, listener, b.Identity.ServerTLS(!handler.AllowsAnonymous()), handler, b.Log)
 }
 
-// Serve returns the server for the unit's contracts, with its catalogue and its log.
+// Serve returns the server for the unit's contracts, with its catalogue, its log and its measurements.
 func (b *Base) Serve(settings server.Settings) (Handler, error) {
 	settings.Catalogue, settings.Log = b.Catalogue, b.Log
+	settings.Observe = func(record server.Record) {
+		b.Telemetry.Served(telemetry.Step{
+			Operation: record.Operation, Peer: record.Caller, Run: record.Run, Trace: record.Trace,
+			Started: record.Started, Duration: record.Duration, Code: record.Code, Origin: record.Origin,
+		})
+	}
 	return server.New(settings)
 }
 

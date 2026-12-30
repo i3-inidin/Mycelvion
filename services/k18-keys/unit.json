@@ -1,0 +1,10 @@
+{
+  "unit": "k18-keys",
+  "workload": "k18",
+  "provides": [
+    "k18.key-service.v1"
+  ],
+  "calls": [
+    "k02.identity.v1"
+  ]
+}

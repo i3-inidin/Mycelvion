@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (first enrolment checks K22 before it sends the credential, 4) |
+| **Version** | 30 Dec 2026, draft 0.3 (names of the units of K10, 3; first enrolment checks K22 before it sends the credential, 4) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k22-certificates.openapi.yaml`](../../../contracts/k22-certificates.openapi.yaml); evidence types `k22.certificate`, `k22.trust-bundle` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 | **Upstream** | Catenarch repository (Go 1.27, AGPL-3.0): `contracts/openapi.yaml`, `profiles/`, design documents 10, 15, 17, 18 |
@@ -56,7 +56,7 @@ flowchart LR
 
 Profile **`mycelvion-component`** (a variant of Catenarch's `workload` profile; Catenarch's own `workload` profile allows only classical keys): subject empty; exactly one URI name `spiffe://<installation>/<component>`, optionally the component's DNS service names; key ML-DSA-65 only; key usage `digitalSignature`; extended key usage `clientAuth`, `serverAuth`; default 86,400 s, maximum 86,400 s. The profile is pinned in the RA, so a request cannot ask for another.
 
-Component names are the fixed list `k01` … `k22` plus registered sub-names (`k09-connector-<name>`, `k06-proxy`, `k20-<translator>`). The list ships with the package and is signed with it.
+Component names are the fixed list `k01` … `k22` plus registered sub-names (`k09-connector-<name>`, `k06-proxy`, `k10-adapter`, `k10-quality-runner`, `k20-<translator>`; for the companion of a program that is not ours the name of the program, `k10-masking` or one per model server such as `k10-vllm`). The list ships with the package and is signed with it.
 
 ## 4. Enrolment and renewal
 

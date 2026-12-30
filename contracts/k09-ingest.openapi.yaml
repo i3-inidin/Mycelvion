@@ -5,11 +5,13 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.5.0
+  version: 0.6.0
   description: >
-    Ingest API for connector workers (K09 LLD, section 3). A connector worker
-    authenticates with mTLS as its own service identity (s-k09-<source>) and a service
-    access token (audience k09). It may only write to its own source.
+    Ingest API for connector workers (K09 LLD, section 3). Nobody is behind indexing, so a worker
+    calls with its certificate only and the purpose system.ingest (interface catalogue, section 3).
+    Its workload name decides: it may only write to the source that is configured for it. The body
+    of an item is at most 32 MB unless the installation sets another limit; a larger one is refused
+    as k09.invalid.request, and the worker reports it.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -22,7 +24,6 @@ servers:
         default: mycelvion
 security:
   - mtls: []
-    accessToken: []
 tags:
 - name: Items
 - name: Sync state
@@ -34,6 +35,7 @@ paths:
       summary: Ingest a new item or a new revision with its rights
       description: "Ingest a new item or a new revision with its rights."
       parameters:
+        - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
         - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -64,6 +66,9 @@ paths:
               schema: { $ref: "#/components/schemas/IngestResult" }
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Busy" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/items/{source}/{external_id}:
     parameters:
@@ -73,8 +78,9 @@ paths:
       tags: [Items]
       operationId: deleteItem
       summary: The item was deleted in the source
-      description: "The item was deleted in the source."
+      description: "The item was deleted in the source. A repeat answers with the same deletion."
       parameters:
+        - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
       responses:
         "202":
@@ -83,9 +89,13 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [object, deletion_sequence, evidence]
                 properties:
+                  object: { $ref: "common.yaml#/$defs/Id" }
+                  deletion_sequence: { type: integer, minimum: 1 }
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/items/{source}/{external_id}/rights:
     parameters:
@@ -95,8 +105,11 @@ paths:
       tags: [Items]
       operationId: updateRights
       summary: Rights changed in the source without a content change
-      description: "Rights changed in the source without a content change."
+      description: >
+        Rights changed in the source without a content change. Rights equal to the current ones confirm
+        them: the version stays and their age starts anew.
       parameters:
+        - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
@@ -105,14 +118,14 @@ paths:
             schema: { $ref: "#/components/schemas/Rights" }
       responses:
         "200":
-          description: New rights version
+          description: The rights version that applies now
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  rights_version: { type: integer }
+              schema: { $ref: "#/components/schemas/RightsResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/sync-state/{source}:
     parameters:
@@ -122,16 +135,26 @@ paths:
       operationId: getSyncState
       summary: Delta token and last full sync, kept by K09 for the connector
       description: "Delta token and last full sync, kept by K09 for the connector."
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: Sync state
+          description: Sync state; empty before the first sync
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SyncState" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
     put:
       tags: ["Sync state"]
       operationId: putSyncState
-      description: "Put sync state. Returns: stored."
+      description: >
+        Put sync state. A worker calls it after every sync, when K09 has confirmed each item of it.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
@@ -139,6 +162,10 @@ paths:
             schema: { $ref: "#/components/schemas/SyncState" }
       responses:
         "204": { description: Stored }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -148,8 +175,13 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Service access token (client credentials with mTLS, RFC 8705), audience k09.
+      description: Not used by this contract; nobody is behind indexing.
   parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema: { const: system.ingest }
     Run:
       name: Mycelvion-Run
       in: header
@@ -162,7 +194,7 @@ components:
       schema: { type: string, maxLength: 128 }
   responses:
     Invalid:
-      description: Invalid metadata
+      description: Invalid metadata, or content that K09 does not keep
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
@@ -171,8 +203,23 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: No such source or item
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Conflict:
+      description: The source is stopped or live only, the content was erased, or the key was used for something else
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Busy:
+      description: Too much waits for its derivation; the worker goes on later
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Halted:
-      description: K13 unavailable or halted (I-03)
+      description: K13 or K18 unavailable or halted (I-03), or deletions still to be replayed
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
@@ -181,17 +228,31 @@ components:
       type: object
       required: [mode]
       properties:
-        mode: { type: string, enum: [taken_over, mapped] }
+        mode:
+          description: >
+            As configured for the source. For mapped the source's mapping decides, and groups, persons
+            and owner stay empty.
+          type: string
+          enum: [taken_over, mapped, row_owner]
         groups:
-          description: External group ids as delivered by the source; K09 maps them to K02 group ids
+          description: >
+            Groups that may read the item, by their object ID at the IDM; K02 knows groups by the same ID
+            (K02 LLD 6.3). A group that the IDM does not know is left out by the worker.
           type: array
-          items: { type: string }
+          maxItems: 5000
+          items: { type: string, minLength: 1, maxLength: 256 }
         persons:
-          description: External user ids; mapped to pseudonyms via K02
+          description: >
+            People that may read the item, by their immutable subject at the IDM of the source; K09 stores
+            their pseudonyms (K02 resolvePeople). Somebody K02 does not know becomes no reader
           type: array
-          items: { type: string }
-        owner: { type: string }
-        organisation_wide: { type: boolean, default: false }
+          maxItems: 5000
+          items: { type: string, minLength: 1, maxLength: 256 }
+        owner: { type: string, minLength: 1, maxLength: 256, description: Subject of the owner at the IDM }
+        organisation_wide:
+          type: boolean
+          default: false
+          description: The source opens the item to the whole organisation; the group configured for that becomes a reader
         taken_at: { $ref: "common.yaml#/$defs/Timestamp" }
         stale:
           type: boolean
@@ -202,16 +263,19 @@ components:
       required: [source, external_id, media_type, modified, rights]
       properties:
         source: { $ref: "common.yaml#/$defs/Id" }
-        external_id: { type: string, maxLength: 512 }
-        container: { type: string, description: "Site, drive, bucket, repository or entity set" }
-        media_type: { type: string }
+        external_id: { type: string, minLength: 1, maxLength: 512 }
+        container: { type: string, minLength: 1, maxLength: 512, description: "Site, drive, bucket, prefix, repository or entity set; for a mapped source it finds the readers" }
+        media_type: { type: string, minLength: 1, maxLength: 255 }
         title: { type: string, maxLength: 512 }
-        link: { type: string, format: uri }
+        link: { type: string, format: uri, maxLength: 2048 }
         modified: { $ref: "common.yaml#/$defs/Timestamp" }
-        source_version: { type: string, description: ETag or version id in the source }
+        source_version: { type: string, maxLength: 256, description: ETag or version id in the source }
         content_hash: { $ref: "common.yaml#/$defs/Hash" }
-        sensitivity_label: { type: string }
-        language: { type: string }
+        sensitivity_label:
+          type: string
+          maxLength: 256
+          description: Label of the item in the source; the mapping configured for the source makes a data class of it
+        language: { type: string, pattern: "^[a-z]{2}$", description: "Language of the content, if the source knows it" }
         external_author:
           type: boolean
           description: "An author or editor of the item is outside the organisation: a sender from another domain, a guest account, a portal user. K09 then returns its passages with trust external, whatever the source's trust. A connector that cannot tell omits the field; K09 then treats it as true unless the source's writers is curated (ADR-0037)"
@@ -225,12 +289,37 @@ components:
         rights_version: { type: integer }
         data_class: { type: string }
         indexed: { type: boolean, description: false for unknown formats }
+        unknown_persons:
+          type: integer
+          minimum: 0
+          description: How many people of the rights K02 does not know; they are no readers
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+    RightsResult:
+      type: object
+      required: [rights_version]
+      properties:
+        rights_version: { type: integer }
+        unknown_persons: { type: integer, minimum: 0, description: As in IngestResult }
         evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     SyncState:
       type: object
       properties:
-        delta_token: { type: string }
+        delta_token: { type: string, maxLength: 8192 }
         last_full_sync: { $ref: "common.yaml#/$defs/Timestamp" }
+        complete_until:
+          description: >
+            K09 has every change of the source up to this time, sharing included. Rights that the worker
+            did not report as changed count as confirmed then: their age starts anew (ADR-0035). A worker
+            whose source does not report changes of sharing leaves it out, and the rights age from the
+            moment they were read
+          $ref: "common.yaml#/$defs/Timestamp"
+        open_containers:
+          description: >
+            Containers in which guests or anonymous links have access; everything in them counts as
+            external (ADR-0037, 3). Every sync names all of them
+          type: array
+          maxItems: 10000
+          items: { type: string, minLength: 1, maxLength: 512 }
         subscriptions:
           description: Change notification subscriptions (e.g. Microsoft Graph) with expiry
           type: array

@@ -1,0 +1,2 @@
+# Formatting of every Rust crate (coding guideline 5.1). rustfmt finds this file from any crate.
+max_width = 100

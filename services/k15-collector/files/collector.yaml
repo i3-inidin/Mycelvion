@@ -1,0 +1,82 @@
+# The collector of K15 (K15 LLD 2). Every unit leaves out what is not in the contract k15.telemetry.v1
+# before anything leaves it. The collector trusts no unit and does the same again.
+# tools/check_contracts.py compares the names and the pattern below with the contract.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        max_request_body_size: 8388608
+        # The companion says in a header who has sent a report.
+        include_metadata: true
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 160
+    spike_limit_mib: 32
+  transform:
+    # A report that cannot be filtered is dropped, and the unit gets an error.
+    error_mode: propagate
+    metric_statements:
+      - statements: &sender
+          - >-
+            keep_keys(resource.attributes,
+            ["service.namespace", "service.version", "service.instance.id", "mycelvion.installation"])
+          - set(resource.attributes["service.name"], otelcol.client.metadata["mycelvion-caller"][0])
+      - statements: &scope
+          - keep_keys(scope.attributes, [])
+      - statements:
+          - keep_keys(exemplar.filtered_attributes, [])
+      - statements:
+          - >-
+            keep_keys(datapoint.attributes,
+            ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
+            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "data_class"])
+          - >-
+            replace_all_patterns(datapoint.attributes, "value",
+            "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
+          # A value is a name or a reference. A text is neither.
+          - replace_all_patterns(datapoint.attributes, "value", "(?s)^.*\\s.*$$", "[text]")
+    trace_statements:
+      - statements: *sender
+      - statements: *scope
+      - statements:
+          - keep_keys(spanevent.attributes, [])
+      - statements:
+          - >-
+            keep_keys(span.attributes,
+            ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
+            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "data_class"])
+          - >-
+            replace_all_patterns(span.attributes, "value",
+            "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
+          - replace_all_patterns(span.attributes, "value", "(?s)^.*\\s.*$$", "[text]")
+    log_statements:
+      - statements: *sender
+      - statements: *scope
+      - statements:
+          - >-
+            keep_keys(log.attributes,
+            ["operation", "caller", "provider", "code", "origin", "run", "kind", "outcome", "subject",
+            "purpose", "area", "agent", "tool", "action_type", "model", "task_type", "data_class",
+            "component", "version", "profile", "address", "contract", "node", "term", "cluster", "error",
+            "reason", "rule", "stack", "waits_for", "trace", "status", "ms", "id", "size", "entries",
+            "indexed", "halts", "count", "attempt", "policy_version", "algorithm", "left_out"])
+          - >-
+            replace_all_patterns(log.attributes, "value",
+            "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
+          - >-
+            replace_pattern(log.body,
+            "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+", "[person]")
+exporters:
+  # Until K15 has its stores, the log of this container is the only place where telemetry arrives.
+  debug:
+    verbosity: normal
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    metrics: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [debug] }
+    traces: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [debug] }
+    logs: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [debug] }

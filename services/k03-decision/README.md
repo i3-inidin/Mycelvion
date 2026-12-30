@@ -10,10 +10,10 @@ It answers questions about one or many resources for people, hands out the catal
 
 | Contract | Version | Role |
 |---|---|---|
-| `k03.decision.v1` | 0.4 | provided |
+| `k03.decision.v1` | 0.7 | provided |
 | `k03.events.v1` | 0.2 | published: steps of policy sets |
-| `k03.policy-schema.v1` | 0.12 | built in, with the policy sets of `contracts/k03-policies/` |
-| `k03.catalogues.v1` | 0.8 | built in |
+| `k03.policy-schema.v1` | 0.14 | built in, with the policy sets of `contracts/k03-policies/` |
+| `k03.catalogues.v1` | 0.10 | built in |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 directly, the rest through [go-trust](../../libs/go-trust/README.md) |
 | `k02.events.v1` | 0.2 | watched: people and revocations |
 

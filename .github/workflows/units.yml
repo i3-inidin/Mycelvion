@@ -99,6 +99,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: ${{ matrix.unit }}
+      # Some crates test against the Go implementation of the same contract or protocol.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .go-version
+          cache: false
       - name: Install the pinned supply chain checker
         run: |
           name="cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl"
@@ -148,6 +153,7 @@ jobs:
     timeout-minutes: 20
     env:
       IMAGE_TAG: ${{ github.sha }}
+      UNITS: ${{ join(fromJSON(needs.plan.outputs.images), ' ') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -162,18 +168,19 @@ jobs:
       - name: Show the connections of all units
         run: '"$RUNNER_TEMP/stand" edges'
       - name: Build the images of all services
-        run: find services -mindepth 1 -maxdepth 1 -type d | sort | xargs tools/containers/build.sh
+        run: tools/containers/build.sh $UNITS
       - name: Check the images
-        run: find services -mindepth 1 -maxdepth 1 -type d | sort | xargs tools/containers/check.sh
+        run: tools/containers/check.sh $UNITS
       - name: Start the platform
+        id: start
         run: '"$RUNNER_TEMP/stand" -tag "$IMAGE_TAG" start'
       - name: Check that nothing works without the trust kernel
         run: '"$RUNNER_TEMP/stand" check closed'
       - name: Report the state of all containers
-        if: always()
+        if: always() && steps.start.outcome != 'skipped'
         run: '"$RUNNER_TEMP/stand" report'
       - name: Stop the platform
-        if: always()
+        if: always() && steps.start.outcome != 'skipped'
         run: '"$RUNNER_TEMP/stand" stop'
 
   result:

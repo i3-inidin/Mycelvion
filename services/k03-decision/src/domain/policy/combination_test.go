@@ -3,6 +3,7 @@
 package policy
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -88,7 +89,8 @@ func TestVersionNamesTheRules(t *testing.T) {
 			t.Errorf("%s has the same version %s", name, version)
 		}
 	}
-	if !strings.HasPrefix(version, "2.2.") || len(version) != len("2.2.")+16 {
+	shippedVersions := fmt.Sprintf("%d.%d.", product.Baseline.Version, product.Default.Version)
+	if !strings.HasPrefix(version, shippedVersions) || len(version) != len(shippedVersions)+16 {
 		t.Errorf("version %s", version)
 	}
 }

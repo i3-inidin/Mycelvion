@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (plan estimates, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 30 Dec 2026, draft 0.4 (names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
+| **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
 ---
 
@@ -26,10 +26,36 @@
 ## 2. Telemetry rules
 
 - **Allowed attributes:** component, operation, result class, error code, latency, sizes, model id, provider, task type, data class, area, agent pseudonym, run id, trace id.
+- **Names for log lines only:** what helps an administrator to find a fault, e.g. the cause of an error, an address of the platform, or the version of a policy.
 - **Never:** question or answer text, passages, document titles, person pseudonyms, e-mail addresses, tokens, IP addresses of end users.
+- The contract [`k15.telemetry.v1`](../../../contracts/k15-telemetry.yaml) is the allow-list: every name, where it may be used, and what it holds. A new name is added there first, with the question whether it can ever hold content or a person.
 - The collector drops any attribute not on the allow-list and counts drops per source (a rising count is an alert to the component owner).
-- Logs are JSON with the same allow-list; free-text messages are fixed strings from the code.
+- The collector takes the name of a sender from its certificate. No unit can report under the name of another.
+- Logs are JSON with the same allow-list; free-text messages are fixed strings from the code. The one text that is not fixed is the cause of an error. Our code makes it, and it names a field that does not fit, never the value.
 - Retention: metrics 13 months (downsampled), logs 30 days, traces 7 days.
+
+### 2.1 How a unit reports
+
+Every unit reports by itself, from its first start; a Go unit does it with [`libs/go-service/telemetry`](../../../libs/go-service/README.md), which reads the names from the contract.
+
+- **Two filters.** The unit applies the list before anything leaves it, also to the log of its container, which the collector never sees. The collector applies the list again. A log line names the attributes that were left out; measurements and steps take values only in the form of a name or reference, at most 128 characters without spaces.
+- **People.** Pseudonyms of people and e-mail addresses in a text become `[person]`.
+- **Way.** OTLP over HTTP in its JSON form, to the certificate name `k15-collector`, with the mutual TLS of the platform.
+- **Not evidence.** No unit stops because the collector is away. It keeps at most 5,000 steps and 5,000 log lines, loses what comes after them, counts the loss, and says in its health report that nobody observes it.
+- **Trace.** Every request and every call is a step of its own below the one that led to it, so a run can be followed through all components, and the first cause of an error is visible in each of them.
+
+| Measurement, after `mycelvion.<kNN>.` | Attributes | Meaning |
+|---|---|---|
+| `requests.duration` | operation, caller, code | Requests the unit answered, by duration |
+| `calls.duration` | provider, operation, code | Requests the unit sent, by duration |
+| `ready`, `notices` | – | 1 if the unit is ready; number of faults that need an administrator |
+| `certificate.remaining` | – | Seconds until the certificate of the unit ends |
+| `process.memory`, `process.tasks` | – | Memory and tasks of the process |
+| `telemetry.lost` | kind | Measurements, steps and lines the collector never got |
+| `database.connections` | kind | Units with a database: connections in use, and how many there can be |
+| `outbox.age` | kind | Units with a database: seconds for which the oldest message waits that could not be sent |
+| `events.published`, `events.handled` | subject, outcome | Events given to the transport; events of other units, by what became of them |
+| `events.delay` | subject | Time from an event until the unit has handled it |
 
 ---
 
@@ -44,7 +70,7 @@
 | Clock skew | > 1 s against NTP on any node |
 | Certificate and key expiry | < 7 days for keys and external certificates; for K22 component certificates (24 h): renewal missed or revocation list older than the K22 LLD allows |
 | Step token refusals | Crossings refuse step tokens (`t.step` with `refused`) above the baseline |
-| Telemetry drops | Allow-list drops rising |
+| Telemetry drops | Allow-list drops or `telemetry.lost` rising |
 | Budget | Area budget at 90 % |
 
 ---

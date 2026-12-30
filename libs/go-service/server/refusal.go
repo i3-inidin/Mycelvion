@@ -6,6 +6,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -32,6 +33,24 @@ type Recorder interface {
 // returns nil for an error that is sent as a problem. The answer may say less than the problem, but
 // never more.
 type Form func(failure *problem.Problem) *Answer
+
+// failure returns the problem for an error of a handler.
+func (s *Server) failure(ctx context.Context, err error) *problem.Problem {
+	if ctx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
+		return s.settings.Catalogue.New("unavailable.deadline", problem.WithCause(err))
+	}
+	return s.settings.Catalogue.From(err)
+}
+
+// ending returns the problem for the error of a stream. When a halt ended the stream, that is the
+// reason, whatever the work made of the end.
+func (s *Server) ending(ctx context.Context, err error) *problem.Problem {
+	failure := s.failure(ctx, err)
+	if halt, halted := problem.As(context.Cause(ctx)); halted && failure.Code != halt.Code {
+		return halt
+	}
+	return failure
+}
 
 // recordRefusal records the reason of a failure when its code asks for it and no entry of the
 // handler holds it yet. If the entry cannot be written, the component halts instead of refusing

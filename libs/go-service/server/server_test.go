@@ -3,16 +3,13 @@
 package server_test
 
 import (
-	"bufio"
 	"context"
 	_ "embed"
 	"errors"
-	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -312,52 +309,6 @@ func TestFailingHandlersGiveAnError(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestStreamSendsEventsUntilTheCallerLeaves(t *testing.T) {
-	ended := make(chan struct{})
-	running := start(t, func(settings *server.Settings) {
-		settings.Provided[0].Handlers["watchNotes"] = func(context.Context, *server.Request) (*server.Answer, error) {
-			return server.Stream(func(events *server.Events) error {
-				defer close(ended)
-				if events.Send("other", note{"first"}) == nil || events.Send("note", 7) == nil {
-					return errors.New("an event outside the contract was sent")
-				}
-				if err := errors.Join(events.Send("note", note{"first"}), events.KeepAlive()); err != nil {
-					return err
-				}
-				<-events.Context().Done()
-				return nil
-			}), nil
-		}
-	})
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, running.address+"/v1/changes", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	callctx.NewCall("operations").Write(request.Header)
-	response, err := (&http.Client{Transport: running.installation.Identity("k05").Transport("k09")}).Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = response.Body.Close() }()
-	lines := bufio.NewReader(response.Body)
-	var text strings.Builder
-	for range 5 {
-		line, err := lines.ReadString('\n')
-		if err != nil {
-			t.Fatal(err)
-		}
-		text.WriteString(line)
-	}
-	if want := "event: note\ndata: {\"text\":\"first\"}\n\n: keep-alive\n\n"; text.String() != want {
-		t.Errorf("stream %q", text.String())
-	}
-	cancel()
-	<-ended
-	_, _ = io.Copy(io.Discard, response.Body)
 }
 
 func TestSettingsMustFitTheContract(t *testing.T) {

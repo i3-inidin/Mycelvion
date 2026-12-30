@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -79,6 +80,24 @@ func TestMessagesLeaveInOrderAndWaitAfterAFailure(t *testing.T) {
 	if order := strings.Join(to.got, " "); order != "k1 k2 k3 k4" {
 		t.Errorf("sent %s", order)
 	}
+}
+
+func TestTheAgeOfWaitingMessagesIsReported(t *testing.T) {
+	installation := servicetest.New(t)
+	collector, settings := installation.StartCollector()
+	maps.Copy(settings, storetest.Settings(t, installation))
+	opened, err := storetest.OpenWith(t, installation, settings, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	collector.Await(t, "k09", "mycelvion.k09.database.connections", `"in_use"`, `"limit"`)
+	to := &receiver{failure: errors.New("no answer")}
+	relay := outbox.NewRelay(opened, slog.New(slog.DiscardHandler), to.take)
+	put(t, opened, "1")
+	if err := relay.Flush(t.Context()); err == nil {
+		t.Error("a message that nobody takes is gone")
+	}
+	collector.Await(t, "k09", "mycelvion.k09.outbox.age", `"all"`)
 }
 
 func TestAMessageOfAFailedTransactionIsNeverSent(t *testing.T) {

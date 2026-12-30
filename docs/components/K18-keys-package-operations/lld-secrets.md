@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.1 (first version, ADR-0038) |
+| **Version** | 30 Dec 2026, draft 0.2 (`k10-adapter` holds the credentials of the model providers, 1; first version: ADR-0038) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-features.md](lld-features.md) |
 | **Decisions** | [ADR-0038](../../decisions/ADR-0038.md), [ADR-0033](../../decisions/ADR-0033.md) (guardians hold none), [ADR-0020](../../decisions/ADR-0020.md) (I-22, I-23) |
 | **Contracts** | [`k18-secrets.openapi.yaml`](../../../contracts/k18-secrets.openapi.yaml), event `k18.secret.changed` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.secret`, K03 action `secret.manage` |
@@ -15,7 +15,7 @@ A secret is a credential that a Mycelvion workload presents to a system outside 
 
 | Holder (owner) | Secrets | Read when |
 |---|---|---|
-| `k10` | Provider credentials (K10 LLD, provider record `credential ref`) | Start, `k18.secret.changed`, cache expiry |
+| `k10-adapter` | Provider credentials (K10 LLD 1.1, provider record `credential_ref`) | First use, `k18.secret.changed`, cache expiry |
 | `k09-connector-<source>` | Source credentials per connector (K09 LLD 6) | Same |
 | `k11-adapter-<tool>` | Tool credentials where no user context applies (K11 LLD 4) | Same |
 | `k01-front` | SMS provider, smarthost, operator app backend (K01 LLD part 2, ADR-0030, ADR-0031) | Same |

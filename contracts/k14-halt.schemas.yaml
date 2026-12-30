@@ -17,8 +17,9 @@ $defs:
     description: >
       What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run
       of the task, the jti of the token, or the key with its version. Installation and system have none.
+      With its scope it is the name of a resource of K03, which bounds its length.
     type: string
-    maxLength: 256
+    maxLength: 240
     pattern: "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
   Effect:
     description: >

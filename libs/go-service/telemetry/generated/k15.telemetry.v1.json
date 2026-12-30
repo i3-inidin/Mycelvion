@@ -1,0 +1,367 @@
+{
+ "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
+ "contract": "k15.telemetry.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "all"
+ ],
+ "content": {
+  "title": "K15 names in telemetry",
+  "x-mycelvion-contract": "k15.telemetry.v1",
+  "x-mycelvion-consumers": [
+   "all"
+  ],
+  "version": "0.2.0",
+  "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person].\n",
+  "sender": [
+   {
+    "name": "service.namespace",
+    "holds": "The word mycelvion"
+   },
+   {
+    "name": "service.name",
+    "holds": "Workload of the sender; the collector takes it from the certificate of the sender"
+   },
+   {
+    "name": "service.version",
+    "holds": "Version of the unit"
+   },
+   {
+    "name": "service.instance.id",
+    "holds": "Random name of this start of the unit"
+   },
+   {
+    "name": "mycelvion.installation",
+    "holds": "Name of the installation"
+   }
+  ],
+  "names": [
+   {
+    "name": "operation",
+    "place": "all",
+    "holds": "Operation of a contract, or unknown"
+   },
+   {
+    "name": "caller",
+    "place": "all",
+    "holds": "Workload that sent a request"
+   },
+   {
+    "name": "provider",
+    "place": "all",
+    "holds": "Workload that got a request"
+   },
+   {
+    "name": "code",
+    "place": "all",
+    "holds": "Error code, or ok"
+   },
+   {
+    "name": "origin",
+    "place": "all",
+    "holds": "Error code of the first cause in another component"
+   },
+   {
+    "name": "run",
+    "place": "all",
+    "holds": "Identifier of the run"
+   },
+   {
+    "name": "kind",
+    "place": "all",
+    "holds": "Kind of a thing that is counted, in a word of the code"
+   },
+   {
+    "name": "outcome",
+    "place": "all",
+    "holds": "How something ended, in a word of the code"
+   },
+   {
+    "name": "subject",
+    "place": "all",
+    "holds": "Subject on the event transport, never a person"
+   },
+   {
+    "name": "purpose",
+    "place": "all",
+    "holds": "Purpose of a call, from the catalogue of K03"
+   },
+   {
+    "name": "area",
+    "place": "all",
+    "holds": "Area of the installation"
+   },
+   {
+    "name": "agent",
+    "place": "all",
+    "holds": "Pseudonym of an agent"
+   },
+   {
+    "name": "tool",
+    "place": "all",
+    "holds": "Tool, by its name in the registry"
+   },
+   {
+    "name": "action_type",
+    "place": "all",
+    "holds": "Action type, from the catalogue of K11"
+   },
+   {
+    "name": "model",
+    "place": "all",
+    "holds": "Model, by its name in the registry"
+   },
+   {
+    "name": "task_type",
+    "place": "all",
+    "holds": "Task type of K05"
+   },
+   {
+    "name": "data_class",
+    "place": "all",
+    "holds": "Data class, from the catalogue of K03"
+   },
+   {
+    "name": "component",
+    "place": "logs",
+    "holds": "Workload that writes the line"
+   },
+   {
+    "name": "version",
+    "place": "logs",
+    "holds": "Version of a unit, a contract, a catalogue or a state"
+   },
+   {
+    "name": "profile",
+    "place": "logs",
+    "holds": "Profile of the installation"
+   },
+   {
+    "name": "address",
+    "place": "logs",
+    "holds": "Address inside the platform, never that of a person's device"
+   },
+   {
+    "name": "contract",
+    "place": "logs",
+    "holds": "Name of a contract"
+   },
+   {
+    "name": "node",
+    "place": "logs",
+    "holds": "Number of an instance"
+   },
+   {
+    "name": "term",
+    "place": "logs",
+    "holds": "Term of the instances that know each other"
+   },
+   {
+    "name": "cluster",
+    "place": "logs",
+    "holds": "Identifier of a group of instances"
+   },
+   {
+    "name": "error",
+    "place": "logs",
+    "holds": "Cause of an error in the words of our code; it names a field that does not fit, never the value"
+   },
+   {
+    "name": "reason",
+    "place": "logs",
+    "holds": "Why something was done, in the words of the code"
+   },
+   {
+    "name": "rule",
+    "place": "logs",
+    "holds": "Rule of a policy or a rulebook, by its identifier"
+   },
+   {
+    "name": "stack",
+    "place": "logs",
+    "holds": "Place in the code"
+   },
+   {
+    "name": "waits_for",
+    "place": "logs",
+    "holds": "Component a unit waits for"
+   },
+   {
+    "name": "trace",
+    "place": "logs",
+    "holds": "Identifier of the trace"
+   },
+   {
+    "name": "status",
+    "place": "logs",
+    "holds": "Status of an answer"
+   },
+   {
+    "name": "ms",
+    "place": "logs",
+    "holds": "Duration in milliseconds"
+   },
+   {
+    "name": "id",
+    "place": "logs",
+    "holds": "Identifier of an event, a message or a halt"
+   },
+   {
+    "name": "size",
+    "place": "logs",
+    "holds": "Size in bytes"
+   },
+   {
+    "name": "entries",
+    "place": "logs",
+    "holds": "Number of entries of the evidence chain"
+   },
+   {
+    "name": "indexed",
+    "place": "logs",
+    "holds": "Number of entries in an index"
+   },
+   {
+    "name": "halts",
+    "place": "logs",
+    "holds": "Number of halts"
+   },
+   {
+    "name": "count",
+    "place": "logs",
+    "holds": "Number of things the message names"
+   },
+   {
+    "name": "attempt",
+    "place": "logs",
+    "holds": "Number of an attempt"
+   },
+   {
+    "name": "policy_version",
+    "place": "logs",
+    "holds": "Version of the policies"
+   },
+   {
+    "name": "algorithm",
+    "place": "logs",
+    "holds": "How something was signed"
+   },
+   {
+    "name": "left_out",
+    "place": "logs",
+    "holds": "Names of the attributes the unit has left out of the line"
+   }
+  ],
+  "values": {
+   "form": "^[A-Za-z0-9._:/+-]{0,128}(@[0-9]+)?$",
+   "person": "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+"
+  },
+  "measurements": [
+   {
+    "name": "requests.duration",
+    "unit": "s",
+    "attributes": [
+     "operation",
+     "caller",
+     "code"
+    ],
+    "holds": "Requests the unit answered, by duration"
+   },
+   {
+    "name": "calls.duration",
+    "unit": "s",
+    "attributes": [
+     "provider",
+     "operation",
+     "code"
+    ],
+    "holds": "Requests the unit sent, by duration"
+   },
+   {
+    "name": "ready",
+    "unit": "1",
+    "attributes": [],
+    "holds": "1 when the unit is ready"
+   },
+   {
+    "name": "notices",
+    "unit": "{notice}",
+    "attributes": [],
+    "holds": "Faults that need an administrator although the unit still does its work"
+   },
+   {
+    "name": "certificate.remaining",
+    "unit": "s",
+    "attributes": [],
+    "holds": "Time until the certificate of the unit ends"
+   },
+   {
+    "name": "process.memory",
+    "unit": "By",
+    "attributes": [],
+    "holds": "Memory of the process"
+   },
+   {
+    "name": "process.tasks",
+    "unit": "{task}",
+    "attributes": [],
+    "holds": "Tasks of the process"
+   },
+   {
+    "name": "telemetry.lost",
+    "unit": "1",
+    "attributes": [
+     "kind"
+    ],
+    "holds": "Measurements, steps and lines the collector never got"
+   },
+   {
+    "name": "database.connections",
+    "unit": "{connection}",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit has a database",
+    "holds": "Connections in use, and how many there can be"
+   },
+   {
+    "name": "outbox.age",
+    "unit": "s",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit has a database",
+    "holds": "Time for which the oldest message waits that could not be sent"
+   },
+   {
+    "name": "events.published",
+    "unit": "{event}",
+    "attributes": [
+     "subject",
+     "outcome"
+    ],
+    "when": "The unit publishes events",
+    "holds": "Events the unit has given to the transport"
+   },
+   {
+    "name": "events.handled",
+    "unit": "{event}",
+    "attributes": [
+     "subject",
+     "outcome"
+    ],
+    "when": "The unit follows events",
+    "holds": "Events of other units, by what became of them"
+   },
+   {
+    "name": "events.delay",
+    "unit": "s",
+    "attributes": [
+     "subject"
+    ],
+    "when": "The unit follows events",
+    "holds": "Time from an event until the unit has handled it"
+   }
+  ]
+ }
+}

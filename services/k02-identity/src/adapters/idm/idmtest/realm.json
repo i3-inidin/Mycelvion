@@ -1,0 +1,17 @@
+{
+  "realm": "customer",
+  "displayName": "The customer's IDM in tests of K02",
+  "enabled": true,
+  "sslRequired": "all",
+  "registrationAllowed": false,
+  "groups": [
+    {
+      "name": "staff",
+      "attributes": { "group-id": ["g-staff"] },
+      "subGroups": [
+        { "name": "trade", "attributes": { "group-id": ["g-trade"] } },
+        { "name": "works", "attributes": { "group-id": ["g-works"] } }
+      ]
+    }
+  ]
+}

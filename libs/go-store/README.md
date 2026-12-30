@@ -51,6 +51,7 @@ A program with this library sets `tlsauth=pq` in the `godebug` block of its `go.
 - Health condition `database`, or notice with `store.Dispensable`: the server answers.
 - Each program instance changes the schema alone; others wait for it. The table `schema_version` says which steps ran.
 - `Relay.Waiting` is a condition for units with an outbox: since when the oldest message waits, and why.
+- The unit reports `database.connections` (in use, limit) and `outbox.age` to K15.
 
 ## Security notes
 

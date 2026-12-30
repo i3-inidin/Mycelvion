@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.openapi.yaml contracts/k03-decision.schemas.yaml by tools/contracts/generate.py",
  "contract": "k03.decision.v1",
- "version": "0.4.0",
+ "version": "0.7.0",
  "consumers": [
   "k01",
   "k02",
@@ -14,6 +14,7 @@
   "k12",
   "k13",
   "k14",
+  "k16",
   "k17",
   "k18",
   "k19"
@@ -945,8 +946,10 @@
       "enum": [
        "Document",
        "KnowledgeSpace",
+       "KnowledgeScope",
        "PersonalStore",
        "Model",
+       "ModelCatalogue",
        "Target",
        "Group",
        "Agent",
@@ -956,7 +959,8 @@
        "Secret",
        "HaltScope",
        "PolicySet",
-       "AuditScope"
+       "AuditScope",
+       "CostScope"
       ]
      },
      "id": {
@@ -992,6 +996,9 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 64
+     },
+     "responsible": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "readers": {
       "$ref": "#/$defs/k03-decision.GroupList"
@@ -1069,6 +1076,14 @@
     "type": "string",
     "pattern": "^[a-z][a-z0-9-]{0,62}$"
    },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
    "k03-decision.GroupList": {
     "description": "Groups by the object ID of the IDM (K02 LLD 6.3)",
     "type": "array",
@@ -1078,14 +1093,6 @@
      "minLength": 1,
      "maxLength": 256
     }
-   },
-   "k02-identity.Pseudonym": {
-    "$ref": "#/$defs/k02-access-token.Pseudonym"
-   },
-   "k02-access-token.Pseudonym": {
-    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
-    "type": "string",
-    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
    "k03-decision.ActionType": {
     "description": "For the actions package.write, package.change and package.delete: the action type of the package, e.g. hr.leave-request (ADR-0023)\n",

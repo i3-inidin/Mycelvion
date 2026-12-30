@@ -53,26 +53,50 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.compose(ctx, "up", "--detach"); err != nil {
 		return err
 	}
-	return s.await(ctx)
+	return s.await(ctx, s.installation.Units)
 }
 
-// await waits until every unit answers with the certificate of its name.
-func (s *Stand) await(ctx context.Context) error {
+// Pause ends units, as if their machines were gone, while everything else goes on.
+func (s *Stand) Pause(ctx context.Context, units []installation.Unit) error {
+	return s.compose(ctx, append([]string{"stop", "--timeout", "10"}, places(units)...)...)
+}
+
+// Resume starts units again after a Pause. It returns when they answer.
+func (s *Stand) Resume(ctx context.Context, units []installation.Unit) error {
+	if err := s.compose(ctx, append([]string{"start"}, places(units)...)...); err != nil {
+		return err
+	}
+	return s.await(ctx, units)
+}
+
+// places returns the containers of units.
+func places(units []installation.Unit) []string {
+	var names []string
+	for _, unit := range units {
+		names = append(names, unit.Places()...)
+	}
+	return names
+}
+
+// await waits until units answer with the certificates of their names.
+func (s *Stand) await(ctx context.Context, units []installation.Unit) error {
 	own, err := s.Identity(ctx, administrator)
 	if err != nil {
 		return err
 	}
-	for _, unit := range s.installation.Units {
+	for _, unit := range units {
 		dialer := tls.Dialer{Config: own.ClientTLS(unit.Workload)}
-		err := retry(ctx, func() error {
-			connection, err := dialer.DialContext(ctx, "tcp", s.host(unit.Workload)+":"+port)
+		for _, place := range unit.Places() {
+			err := retry(ctx, func() error {
+				connection, err := dialer.DialContext(ctx, "tcp", s.host(place)+":"+port)
+				if err != nil {
+					return err
+				}
+				return connection.Close()
+			})
 			if err != nil {
-				return err
+				return fmt.Errorf("%s does not answer: %w", place, err)
 			}
-			return connection.Close()
-		})
-		if err != nil {
-			return fmt.Errorf("%s does not answer: %w", unit.Name, err)
 		}
 	}
 	return nil
@@ -85,9 +109,17 @@ func (s *Stand) prepare() error {
 		"programs/" + databaseName, "programs/" + eventsName, "programs/" + administrator,
 	}
 	for _, unit := range s.installation.Units {
-		directories = append(directories, "identity/"+unit.Workload, "enrolment/"+unit.Workload)
+		for _, place := range unit.Places() {
+			directories = append(directories, "identity/"+place, "enrolment/"+place)
+			for _, each := range unit.Volumes {
+				directories = append(directories, kept(place, each))
+			}
+		}
 		if unit.Database {
 			directories = append(directories, "database/"+unit.Workload)
+		}
+		if unit.Configuration != "" {
+			directories = append(directories, "configuration/"+unit.Workload)
 		}
 	}
 	for _, each := range directories {
@@ -108,13 +140,16 @@ func (s *Stand) prepare() error {
 		if unit.Database {
 			files["database/"+unit.Workload+"/password"] = []byte(rand.Text())
 		}
+		if unit.Configuration != "" {
+			files["configuration/"+unit.Workload+"/configuration.json"] = unit.Document
+		}
 	}
 	for name, text := range files {
 		if err := os.WriteFile(s.path(name), text, 0o600); err != nil {
 			return err
 		}
 	}
-	return nil
+	return s.writeFiles()
 }
 
 // certify gives the programs that are not ours their certificates from K22, as files they can read.
