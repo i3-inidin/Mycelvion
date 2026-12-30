@@ -3,16 +3,20 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/fulltext"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/journal"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/originals"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/administration"
+	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/retrieval"
 )
 
 // version is set when the image is built.
@@ -37,18 +41,23 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	service := &administration.Service{
-		Chain: kernel.Evidence(), Classes: kernel.Catalogues(), Problems: api.Catalogue,
+	chain, classes, decisions := kernel.Evidence(), kernel.Catalogues(), kernel.Decisions()
+	changes := &administration.Service{Chain: chain, Classes: classes, Problems: api.Catalogue}
+	questions := &retrieval.Service{
+		Index: fulltext.Open(base), Rights: decisions, Chain: chain, Classes: classes,
+		Originals: originals.NewKeeper(kernel.Keys(false), originals.Open(base), api.Catalogue),
+		Problems:  api.Catalogue, Log: base.Log,
 	}
-	decisions, settings := kernel.Decisions(), kernel.Guarded(kernel.Halts(false))
+	settings := kernel.Guarded(kernel.Halts(false))
 	database, err := records.Open(ctx, base)
 	if err != nil {
 		return nil, err
 	}
-	service.Records, service.Journal = database, journal.Attach(base, database, bus)
+	changes.Records, changes.Journal, questions.Records = database, journal.Attach(base, database, bus), database
+	handlers := api.Administration(database, decisions, changes)
+	maps.Copy(handlers, api.Questions(questions))
 	settings.Provided = []server.Provided{
-		{Contract: api.Retrieval, Handlers: api.Administration(database, decisions, service)},
-		{Contract: api.Availability},
+		{Contract: api.Retrieval, Handlers: handlers}, {Contract: api.Availability},
 	}
 	return base.Serve(settings)
 }

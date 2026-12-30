@@ -8,3 +8,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
 - Sources and knowledge spaces: set up, change, stop, start and list them, with the right of K03, proof and event.
+- Questions by words, answered with passages that K03 allows and the evidence chain has; passages and originals for citations.

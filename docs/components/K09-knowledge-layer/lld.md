@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.17 (what a passage is and what the indexes hold of it 2.1, 9; work that waits, fails or is given up 3.1, 8; removal after a deletion 3.4; reading of texts 3.1, 12; changes without new content 3.1, rights that come late 3.2, names of stored originals 2.1, 3.1, signature towards their store 9; changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 30 Dec 2026, draft 0.18 (what a token reaches, what an index returns, single decisions and completeness 4.1 to 4.3; what a passage is and what the indexes hold of it 2.1, 9; work that waits, fails or is given up 3.1, 8; removal after a deletion 3.4; reading of texts 3.1, 12; changes without new content 3.1, rights that come late 3.2, names of stored originals 2.1, 3.1, signature towards their store 9; changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml) with [`k09-retrieval.schemas.yaml`](../../../contracts/k09-retrieval.schemas.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml), [`k09-errors.yaml`](../../../contracts/k09-errors.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -242,7 +242,7 @@ sequenceDiagram
   K05->>R: POST /v1/retrievals (query, purpose, token aud k09)
   R->>R: fix snapshot (index generation, rights versions, deletion watermark)
   par index
-    R->>I: hybrid search (BM25 + vectors), area partition, pre-filter by groups
+    R->>I: hybrid search (BM25 + vectors), area partition, sources in reach
   and live
     R->>C: live search with exchanged token or OBO assertion
   end
@@ -254,10 +254,12 @@ sequenceDiagram
 ```
 
 1. **Snapshot:** the request fixes index generation, rights versions and deletion watermark. Every later step uses only this snapshot (Mnemosarch `QueryEpoch`): one transaction on the metadata resolves all hits of the indexes to objects, current revisions and rights, and a hit that it does not know, or knows only as an old revision, is dropped.
-2. **Search:** BM25 and vector search in the area's partitions, each returning up to 4 × `top_k` passages. A **pre-filter** on the principal's groups reduces work but is only an optimisation: the authoritative check is step 4. K09 embeds the question with the model of the generation; if it cannot, words alone are searched (`mode=fulltext`).
+2. **Search:** BM25 and vector search in the area's partitions, limited to the sources in reach of the question. Each returns up to 200 passages, whatever `top_k` is, because K03 can deny any of them. There is no pre-filter by the groups of the person: their token does not name them, and only K03 decides with them (step 4). K09 embeds the question with the model of the generation; if it cannot, words alone are searched (`mode=fulltext`).
 3. **Live search** for sources in `live_only` or `taken_over` with live enabled, in parallel, with a deadline (default 2 s). For On-Behalf-Of (interactive runs only), K09 obtains the user assertion from K02 (`/v1/user-assertions`, with an agent for its plan step) and the connector performs OBO; for scheduled runs it uses the narrowed application permission on the signer's own resources; for MCP and REST it exchanges the token (K02 LLD 5.4). If the person's session has ended, the live source counts as not answered (`partial`).
 4. **Decision and freshness:** K03 `DecideBatch` with action `read` over all hits; each item carries area, data class, readers, reader persons and source of the snapshot's rights version. Then each allowed index hit from a `taken_over` source whose rights are stale, older than its data class allows, or whose data class requires a live check, is checked through the connector's `liveCheck` in the person's context within the deadline; items the source does not confirm are dropped (3.2, ADR-0035). For a stale item K03 is asked with the readers it had before the revocation was reported: the live check can only take a right away, never give one. A hit that K03 denies never reaches the source, which saves calls and keeps the time of the answer free of hints. Live hits carry the source's own check as `source` and are still decided by K03 for area, purpose and data class.
 5. **Release:** denied hits are dropped without trace in the response; the deletion log is checked once more; `f.retrieval.evidence` (version 2, with `rights_check` and, for index rights, `rights_age_s`) is written per released hit; then the response is returned.
+
+**What a token reaches.** A token with the scope `read:knowledge` reaches all sources of its area; with `read:space/<id>` it reaches only those of the knowledge spaces it names. K09 checks this itself for a person, because K03 looks at the scope only when an agent acts. A question for a space outside of the scope is refused as `forbidden.denied`; without such a question, sources out of reach look as if they did not exist. A stopped source is out of reach for everybody (2.4).
 
 **What the decision is asked with.** An item is a `Document` with the ID of the object; several passages of one object are one item. For a hit of the live search the item names the person as its only reader: the source has decided about reading, K03 decides about area, purpose, data class and agent rules.
 
@@ -273,11 +275,13 @@ Each hit is **evidence**: passage text, anchor (object, revision, range), source
 | `partial` | At least one source did not answer (named by source type only, never with counts) |
 | `unavailable` | No source answered |
 
+The value follows from the sources in reach of the question, never from hits. A source did not answer if an index that holds it did not answer in time, if its first full sync is not complete, if its connector never reported or has been silent for longer than its rights may age, or if it should have been asked live and said nothing. A question that reaches no source is answered `complete`. The value does not speak about single items whose text still waits or cannot be read (3.1).
+
 No counts of total hits, denied hits or hidden documents are returned (Mnemosarch pattern). `mode` says how the index was searched: `hybrid`, `fulltext` only by words, `vector` only by vectors.
 
 ### 4.3 Citation
 
-`GET /v1/passages/{id}` returns a passage again under the same checks (K03 single decision), for citations shown later. `GET /v1/objects/{id}/revisions/{n}/content` returns the original only under the purposes `answer-question`, `act-on-behalf` and `audit`, after the same checks, and is evidenced. An object the person may not read and one that does not exist look the same (404).
+`GET /v1/passages/{id}` returns a passage again under the same checks, for citations shown later. K03 is asked with a batch of one item, so that the evidence names the decision as it does for a question. A passage of an earlier revision comes with the title and link of that revision, opened from its sealed description. A passage that the metadata know but the index has lost, or has with another text, is an error of K09 (`internal.bad_response`), not a missing passage. `GET /v1/objects/{id}/revisions/{n}/content` returns the original only under the purposes `answer-question`, `act-on-behalf` and `audit`, after the same checks, and is evidenced. An object the person may not read and one that does not exist look the same (404, at the next full half second).
 
 ---
 
@@ -391,7 +395,10 @@ Where the code knowingly differs from this design (guideline 4).
 |---|---|---|
 | `rights_mode: row_owner` (3.2) | Setting up such a source answers `k09.unavailable.not_built` | K02 has no way from the value of an IdP attribute to a person; taken as it is, the item would have no owner |
 | Originals belong to a revision (2.1) | When the unit ends between storing an original and committing its revision, the sealed original stays in the store. Nothing looks for such leftovers | Its key is nowhere, so nobody can open it; it costs space |
-| Embeddings (3.1, step 5) | Only full text is derived | Vectors come with K10 |
+| Embeddings (3.1, step 5), vector search, rank fusion, rerank (4.1) | Only full text is derived and searched; every answer says `mode=fulltext` | Vectors come with K10 |
+| Live search and live check (4.1, steps 3 and 4) | No source is asked. One that should have been counts as one that did not answer; an item that needs the confirmation of its source is left out, and `getPassage` and `getOriginal` answer `unavailable.not_built` for it if the source could be asked | The connectors come later |
+| Questions of agents (4.1, 5) | `k09.unavailable.not_built` | The step of a task plan has to be consumed first, which comes with the agents of stage 2 |
+| Statements as evidence (4.2) | `statements_only` finds nothing | Statements are not built |
 | Text in pictures (1) | Tika runs without Tesseract. A scanned document has no text, and nobody finds it by its content | The smaller image of Tika comes without Tesseract, and which languages to read is a decision of the operator |
 | A new generation of the indexes (7) | Each area has its first generation. Nothing builds another one yet, also not after the loss of an index | It needs an operation for administrators, and a count of the work that is left for the old one |
 | Work that was given up (3.1) | Only a new delivery of the item orders it again | No contract has an operation for it |
