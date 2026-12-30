@@ -9,8 +9,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 )
 
-// health is Health in the contract. The times of checkpoint and time stamp are absent, because this unit
-// does not know them.
+// health is Health in the contract.
 type health struct {
 	Acceptor string  `json:"acceptor"`
 	Log      string  `json:"log"`

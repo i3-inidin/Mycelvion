@@ -101,8 +101,8 @@ func TestAPartOpensOnlyWhereItWasSealed(t *testing.T) {
 // expired is a key that was held for too long.
 type expired struct{ personal.Keys }
 
-func (e expired) New(ctx context.Context, ring keys.Ring, area wire.Area, binding string) (personal.Key, error) {
-	made, err := e.Keys.New(ctx, ring, area, binding)
+func (e expired) New(ctx context.Context, ring keys.Ring, binding string) (personal.Key, error) {
+	made, err := e.Keys.New(ctx, ring, binding)
 	made.Cipher = old{}
 	return made, err
 }

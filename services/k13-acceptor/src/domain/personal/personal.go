@@ -27,8 +27,8 @@ var ErrOutdated = errors.New("the keys of the personal parts are outdated")
 // Keys gives out data keys; it is K18.
 type Keys interface {
 	// New returns a data key under a ring, which it creates when it is needed for the first time. The
-	// area is that of the entry. The binding must be the same when the key is opened.
-	New(ctx context.Context, ring keys.Ring, area wire.Area, binding string) (Key, error)
+	// binding must be the same when the key is opened.
+	New(ctx context.Context, ring keys.Ring, binding string) (Key, error)
 	// Open returns the data key of a stored part.
 	Open(ctx context.Context, part entry.PersonalPart, binding string) (Cipher, error)
 }
@@ -68,7 +68,7 @@ func Prepare(ctx context.Context, from Keys, draft intake.Draft) (Parts, error) 
 		ring := keys.Ring{
 			Purpose: purpose, Holder: wire.Pseudonym(person.Pseudonym), Year: made.year, Retention: draft.Retention,
 		}
-		key, err := from.New(ctx, ring, draft.Entry.Area, draft.Entry.Type)
+		key, err := from.New(ctx, ring, draft.Entry.Type)
 		if err != nil {
 			return Parts{}, err
 		}

@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.15.0
+version: 0.16.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -163,6 +163,8 @@ system_purposes:
   - id: system.provisioning
     description: >
       Take over people and groups from the customer's IDM, and keep the connection to it (K02 LLD 6)
+  - id: system.checkpoint
+    description: Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)
 scope_patterns:
   # Resource part of a delegation scope <mode>:<resource> (K03 LLD 3.2). Closed list: K02
   # refuses other patterns when a delegation is created. covers: what a request's resource

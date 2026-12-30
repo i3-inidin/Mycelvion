@@ -31,7 +31,7 @@ func TestARingIsCreatedWhenItIsNeeded(t *testing.T) {
 		class string
 		rings int
 	}{{"standard", 1}, {"standard", 1}, {"long", 2}} {
-		made, err := own.New(ctx, ringOf(test.class), "sales", "h.approval")
+		made, err := own.New(ctx, ringOf(test.class), "h.approval")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,7 +60,7 @@ func TestWithoutK18ThereIsNoKey(t *testing.T) {
 	own, k18 := open(t)
 	ctx := servicetest.Run(t)
 	k18.Fail("halted.provider")
-	_, errNew := own.New(ctx, ringOf("standard"), "sales", "h.approval")
+	_, errNew := own.New(ctx, ringOf("standard"), "h.approval")
 	_, errOpen := own.Open(ctx, entry.PersonalPart{Key: "k13.person/x@1", WrappedKey: []byte("x")}, "h.approval")
 	for _, err := range []error{errNew, errOpen} {
 		if halted, isProblem := problem.As(err); !isProblem || halted.Code != "k13.halted.keys" {

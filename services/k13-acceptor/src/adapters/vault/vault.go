@@ -6,7 +6,6 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
 )
@@ -24,7 +23,7 @@ func New(service *keys.Service) Vault {
 // New implements personal.Keys. Only K18 knows which rings exist, so K13 asks for the key first and
 // creates the ring when there is none. The ring of a person belongs to no area, because a person can
 // have several (contract k18.key-service.v1).
-func (v Vault) New(ctx context.Context, ring keys.Ring, _ wire.Area, binding string) (personal.Key, error) {
+func (v Vault) New(ctx context.Context, ring keys.Ring, binding string) (personal.Key, error) {
 	made, err := v.service.NewDataKey(ctx, ring.Purpose, ring.ID(), binding)
 	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
 		if err := v.service.CreateRing(ctx, ring); err != nil {

@@ -57,7 +57,8 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	verifier, keys, settings := kernel.Verifier(), vault.New(kernel.Keys(false)), config.Read(base.Settings)
+	verifier, decisions := kernel.Verifier(), kernel.Decisions()
+	keys, settings := vault.New(kernel.Keys(false)), config.Read(base.Settings)
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -74,7 +75,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	base.Go("chain", func(ctx context.Context) error { return errors.Join(evidence.Run(ctx), log.Close()) })
 	base.Health.Add("chain", evidence.Ready)
 	base.Go("heartbeat", heartbeat.New(evidence, sender(bus), base.Log).Run)
-	answers := api.New(base.Name, epoch, intake.NewRules(api.Types), evidence)
+	answers := api.New(base.Name, epoch, intake.NewRules(api.Types), evidence, decisions)
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{answers.Provided()}, Verifier: verifier, Recorder: answers, BodyLimit: bodyLimit,
 	})
