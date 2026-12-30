@@ -16,3 +16,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Description of the unit for whoever runs it.
 - Way of a person from K01 to the IDM and back with a code: pushed requests, registered addresses and scopes, values that are good once, the same browser, and who may come in with a sign-in.
 - Sessions: a code gives K01 an access token and an id_token, and the id_token every further token until the person signs out, is idle for too long, or loses their access. Metadata for clients.
+- Unit `directory`: the customer's IDM pushes its people over SCIM 2.0, with a bearer token of which K02 has only the hash. `MYCELVION_K02_UNIT` says which unit an instance is.
+- The manager of a person in the facts for decisions.

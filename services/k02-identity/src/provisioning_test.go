@@ -135,7 +135,7 @@ func TestWhoIsPushedMayUseThePlatform(t *testing.T) {
 	if answer := pusher.signIn(pusher.browser(home), nil); answer.Get("code") == "" {
 		t.Fatalf("K01 reads %v", answer)
 	}
-	if person := pusher.door.found(); person.Pseudonym != ada || fmt.Sprint(person.Areas) != "[works]" {
+	if person := pusher.found(); person.Pseudonym != ada || fmt.Sprint(person.Areas) != "[works]" {
 		t.Errorf("signed in as %+v", person)
 	}
 }
