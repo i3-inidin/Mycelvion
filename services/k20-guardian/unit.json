@@ -1,0 +1,12 @@
+{
+  "unit": "k20-guardian",
+  "workload": "k20",
+  "provides": [
+    "k20.guardian.v1"
+  ],
+  "calls": [
+    "k13.evidence.v1",
+    "k14.halt.v1"
+  ],
+  "configuration": "k20.configuration.v1"
+}
