@@ -8,7 +8,8 @@ itself affect every unit of the language concerned.
 
 Usage: tools/ci/changed_units.py --base <commit> [--all]
 Prints one line per language, ready for $GITHUB_OUTPUT: go=["libs/go-problem", ...], and one with
-the services whose container image has to be built again: images=["services/k05-assistant", ...]
+the services whose container image has to be built again: images=["services/k05-assistant", ...].
+The last line says whether the whole platform has to run (ADR-0043): platform=true or platform=false
 """
 
 import argparse
@@ -32,6 +33,12 @@ GLOBAL_TRIGGERS = {
 }
 # The shared Dockerfiles and their scripts; a change to them affects every image.
 IMAGES = "tools/containers/"
+# A change to what connects the units, or to the trust kernel, affects the whole platform. A change
+# inside any other service affects only that service.
+PLATFORM = re.compile(
+    r"contracts/|libs/|tools/(stand|containers|ci)/|\.github/workflows/units\.yml|\.go-version"
+    r"|rust-toolchain\.toml|services/[^/]+/unit\.json|services/(k02|k03|k13|k14|k18|k22)-"
+)
 LOCAL_DEPENDENCY = re.compile(
     r"""=>\s+(\.\.?/\S+)              # go.mod: replace <module> => ../../libs/x
       | path\s*=\s*"(\.\.?/[^"]+)"    # Cargo.toml: x = { path = "../../libs/x" }
@@ -116,6 +123,8 @@ def main() -> None:
         names = sorted(unit for unit in selected if units[unit] == language)
         print(f"{language}={json.dumps(names)}")
     print(f"images={json.dumps(images(units, selected, changed))}")
+    platform = everything or any(PLATFORM.match(path) for path in changed)
+    print(f"platform={json.dumps(platform)}")
 
 
 if __name__ == "__main__":
