@@ -5,7 +5,7 @@
 | **Version** | 16 Dec 2026, draft 0.2 (crossings without K20, ADR-0033) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-task-plans.md](lld-task-plans.md) · **Part 5** [lld-agents.md](lld-agents.md) |
 | **Decisions** | [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester) |
-| **Contracts** | `ServiceAccount*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml), `/v1/service-accounts` in [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), claim `ins` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), entity `ServiceAccount` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); evidence `k02.service-account` |
+| **Contracts** | `ServiceAccount*` in [`k02-identity.agents.schemas.yaml`](../../../contracts/k02-identity.agents.schemas.yaml), `/v1/service-accounts` in [`k02-identity.accounts.yaml`](../../../contracts/k02-identity.accounts.yaml), claim `ins` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), entity `ServiceAccount` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); evidence `k02.service-account` |
 
 ---
 

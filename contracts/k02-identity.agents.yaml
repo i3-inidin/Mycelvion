@@ -1,0 +1,257 @@
+# Path items /v1/agents* and /v1/runtimes* of k02-identity.openapi.yaml (k02.identity.v1), moved here
+# to keep the contract within the size target (guideline 2.2). Versioned with k02-identity.openapi.yaml.
+# Licence: AGPL-3.0-only
+runtimes:
+  post:
+    tags: [Runtimes]
+    operationId: startRuntime
+    summary: Register an agent runtime with its ephemeral public key
+    description: Caller authenticates via mTLS with the deployment's K22 certificate; no access token needed.
+    security:
+      - mtls: []
+    x-mycelvion-consumers: [k06]
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/RuntimeStart" }
+    responses:
+      "201":
+        description: Runtime registered
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Runtime" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+runtimes-runtime:
+  parameters:
+    - { name: runtime, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  get:
+    tags: [Runtimes]
+    operationId: getRuntime
+    description: "Get runtime. Returns: runtime."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Runtime
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Runtime" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+  delete:
+    tags: [Runtimes]
+    operationId: stopRuntime
+    summary: Stop (by the runtime itself) or kill (by K14 or the responsible person)
+    description: "Stop (by the runtime itself) or kill (by K14 or the responsible person)."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - name: reason
+        in: query
+        required: true
+        schema: { type: string, enum: [stopped, killed] }
+    responses:
+      "204": { description: Stopped; all tokens of the runtime are on the revocation list }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents:
+  get:
+    tags: [Agents]
+    operationId: listAgents
+    description: "List agents. Returns: agent definitions visible to the caller."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - { name: area, in: query, required: false, schema: { $ref: "common.yaml#/$defs/Area" } }
+      - { name: state, in: query, required: false, schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentState" } }
+    responses:
+      "200":
+        description: Agent definitions visible to the caller
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinition" }
+  post:
+    tags: [Agents]
+    operationId: createAgent
+    summary: Create an agent definition (state draft); only people
+    description: "Create an agent definition (state draft); only people."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinitionNew" }
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinition" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+  get:
+    tags: [Agents]
+    operationId: getAgent
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    x-mycelvion-consumers: [k01, k03, k04, k05, k06, k07, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20, k21]
+    summary: One agent definition, with those who answer for it
+    description: >
+      An agent definition with its owner and responsible person. Without a token only K21 asks, on its
+      own account (purpose system.incidents), to find who answers for an agent that something was
+      reported about.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Agent definition
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinition" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+  patch:
+    tags: [Agents]
+    operationId: changeAgent
+    summary: Change owner, responsible person, ceiling, scopes or state
+    description: "Change owner, responsible person, ceiling, scopes or state."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+      - { name: If-Match, in: header, required: true, schema: { type: string } }
+    requestBody:
+      required: true
+      content:
+        application/merge-patch+json:
+          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinitionChange" }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/AgentDefinition" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent-deployments:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+  post:
+    tags: [Agents]
+    operationId: createDeployment
+    description: "Create deployment. Returns: created."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.schemas.yaml#/$defs/DeploymentNew" }
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/Deployment" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+agents-agent-reassignments:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+  post:
+    tags: [Agents]
+    operationId: proposeReassignment
+    summary: Propose a new owner or responsible person (area administrator; K02 LLD 6.5)
+    description: "Propose a new owner or responsible person (area administrator; K02 LLD 6.5)."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ReassignmentNew" }
+    responses:
+      "201":
+        description: Proposed; takes effect when a second area administrator confirms
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Reassignment" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+agents-agent-reassignments-reassignment-confirmation:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+    - { name: reassignment, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  post:
+    tags: [Agents]
+    operationId: confirmReassignment
+    summary: Confirm or reject; never by the proposer, never with an agent token
+    description: "Confirm or reject; never by the proposer, never with an agent token."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [decision]
+            properties:
+              decision: { type: string, enum: [confirm, reject] }
+    responses:
+      "200":
+        description: Decided
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Reassignment" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+agents-agent-reviews:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Agent"
+  post:
+    tags: [Agents]
+    operationId: recordReview
+    summary: Record a qualification or oversight review by a person
+    description: "Record a qualification or oversight review by a person."
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ReviewNew" }
+    responses:
+      "201":
+        description: Recorded
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/Review" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

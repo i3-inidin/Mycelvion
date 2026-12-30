@@ -4,6 +4,7 @@
 |---|---|
 | **Version** | 31 Dec 2026, draft 0.1 (moved here from part 1, sections 5.3, 5.5 and 6.5) |
 | **Part 1** | [lld.md](lld.md) · **Part 2** [lld-task-plans.md](lld-task-plans.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) |
+| **Contracts** | [`k02-identity.agents.yaml`](../../../contracts/k02-identity.agents.yaml) with [`k02-identity.agents.schemas.yaml`](../../../contracts/k02-identity.agents.schemas.yaml), [`k02-identity.delegations.yaml`](../../../contracts/k02-identity.delegations.yaml); evidence `k02.agent`, `k02.delegation`, `k02.runtime` |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0022](../../decisions/ADR-0022.md) (access modes) |
 
 ---
