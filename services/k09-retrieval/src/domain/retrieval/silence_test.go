@@ -35,7 +35,7 @@ func TestRightsMustBeFreshEnough(t *testing.T) {
 			stage := newArea()
 			source := stage.addSource("graph")
 			found := stage.add(t, source, "Trips are free.")
-			found.object.DataClass, source.Live = each.class, each.kind == live
+			source.DataClassDefault, source.Live = each.class, each.kind == live
 			if each.kind == mapped {
 				source.Mode, found.object.Rights, found.rights = knowledge.Mapped, 0, knowledge.Rights{}
 			}
@@ -76,10 +76,11 @@ func TestCompletenessSpeaksAboutSources(t *testing.T) {
 	stopped := func(source *knowledge.Source, _ *knowledge.Sync) { source.Stopped = true }
 	onlyLive := func(source *knowledge.Source, _ *knowledge.Sync) { source.Mode = knowledge.LiveOnly }
 	alsoLive := func(source *knowledge.Source, _ *knowledge.Sync) { source.Live = true }
+	mute := func(source *knowledge.Source, _ *knowledge.Sync) { source.Live, source.Standard = true, "files" }
 	unfinished := func(_ *knowledge.Source, sync *knowledge.Sync) { sync.LastFullSync = wire.Timestamp{} }
 	unheard := func(_ *knowledge.Source, sync *knowledge.Sync) { *sync = knowledge.Sync{} }
 	silent := func(_ *knowledge.Source, sync *knowledge.Sync) { sync.Reported = time.Now().Add(-5 * time.Hour) }
-	git := []string{"git"}
+	webdav := []string{"webdav"}
 	for name, each := range map[string]struct {
 		mode     retrieval.Mode
 		change   func(source *knowledge.Source, sync *knowledge.Sync)
@@ -88,12 +89,13 @@ func TestCompletenessSpeaksAboutSources(t *testing.T) {
 		missing  []string
 	}{
 		"both":                      {mode: auto, expected: complete},
-		"the first sync goes on":    {auto, unfinished, false, partial, git},
-		"one never reported":        {auto, unheard, false, partial, git},
-		"one is silent":             {auto, silent, false, partial, git},
+		"the first sync goes on":    {auto, unfinished, false, partial, webdav},
+		"one never reported":        {auto, unheard, false, partial, webdav},
+		"one is silent":             {auto, silent, false, partial, webdav},
 		"one is stopped":            {auto, stopped, false, complete, nil},
-		"one only answers itself":   {auto, onlyLive, false, partial, git},
-		"one could answer itself":   {auto, alsoLive, false, partial, git},
+		"one only answers itself":   {auto, onlyLive, false, partial, webdav},
+		"one could answer itself":   {auto, alsoLive, false, partial, webdav},
+		"nobody can ask one":        {auto, mute, false, complete, nil},
 		"the question wants no one": {index, alsoLive, false, complete, nil},
 		"nor one that must":         {index, onlyLive, false, complete, nil},
 		"only the sources":          {live, alsoLive, false, unavailable, nil},
@@ -104,7 +106,7 @@ func TestCompletenessSpeaksAboutSources(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				stage := newArea()
 				stage.add(t, stage.addSource("graph"), "Trips are free.")
-				second := stage.addSource("git")
+				second := stage.addSource("webdav")
 				if each.change != nil {
 					sync := stage.syncs[second.ID]
 					each.change(second, &sync)

@@ -2,15 +2,15 @@
 
 ## Purpose
 
-Takes in what connectors deliver: items with their rights, changed rights, deletions, and how far the synchronisation of a source is. It seals and stores the originals and proves every change before it applies. Its workers then read the texts, put their passages into the full-text index, and take what was deleted out of every store. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md) 2.1 and 3.1 to 3.4.
+Takes in what connectors deliver: items with their rights, changed rights, deletions, and how far the synchronisation of a source is. It seals and stores the originals and proves every change before it applies. Its workers then read the texts, put their passages with their vectors into the two indexes, and take what was deleted out of every store. Design: [HLD](../../docs/components/K09-knowledge-layer/hld.md), [LLD](../../docs/components/K09-knowledge-layer/lld.md) 2.1 and 3.1 to 3.4.
 
-Not built yet: embeddings for the search by meaning, and text in pictures.
+Not built yet: text in pictures, and a new generation of the indexes.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.ingest.v1` | 0.7 | provided |
+| `k09.ingest.v1` | 0.8 | provided; what connectors do with it is in [part 2 of the LLD](../../docs/components/K09-knowledge-layer/lld-connectors.md) |
 | `k09.events.v1` | 0.2 | published: `k09.original.ingested`, `k09.original.deleted`, `k09.derivative.invalidated`, `k09.source.state` |
 | `k02.identity.v1` | 0.19 | called for the pseudonyms of the people in the rights of an item (`resolvePeople`) |
 | `k03.decision.v1` | 0.6 | called for the catalogue of data classes and labels |

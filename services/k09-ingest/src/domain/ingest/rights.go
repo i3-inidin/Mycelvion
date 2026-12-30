@@ -30,6 +30,9 @@ type Rights struct {
 type Applied struct {
 	Version int `json:"rights_version"`
 	Unknown int `json:"unknown_persons"`
+	// SourceVersion is that of the content K09 has. When the source has another one, its connector delivers
+	// the item.
+	SourceVersion string `json:"source_version,omitzero"`
 	// Evidence is there when the rights are new.
 	Evidence *wire.EvidenceRef `json:"evidence,omitzero"`
 }
@@ -171,7 +174,9 @@ func (s *Service) applyRights(ctx context.Context, now state, wanted readers) (*
 		return nil, err
 	}
 	object := *now.object
-	applied := &Applied{Version: version(now.source, rights), Unknown: wanted.unknown}
+	applied := &Applied{
+		Version: version(now.source, rights), Unknown: wanted.unknown, SourceVersion: now.revision.SourceVersion,
+	}
 	if isNew {
 		entry, err := wanted.entry(object.ID, rights.Version)
 		if err != nil {

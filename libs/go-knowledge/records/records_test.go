@@ -81,8 +81,12 @@ func TestASourceComesBackAsItWasSaved(t *testing.T) {
 		"name":      func() (*knowledge.Source, error) { return database.SourceNamed(ctx, area, "wiki") },
 		"connector": func() (*knowledge.Source, error) { return database.SourceOf(ctx, "k09-connector-wiki") },
 	} {
-		if found, err := find(); err != nil || found == nil || !reflect.DeepEqual(*found, saved) {
-			t.Errorf("by %s: %+v, %v", name, found, err)
+		found, err := find()
+		if err != nil || found == nil || time.Since(found.Changed) > time.Minute {
+			t.Fatalf("by %s: %+v, %v", name, found, err)
+		}
+		if found.Changed = saved.Changed; !reflect.DeepEqual(*found, saved) {
+			t.Errorf("by %s: %+v", name, found)
 		}
 	}
 	if found, err := database.SourceNamed(ctx, "other", "wiki"); err != nil || found != nil {
@@ -127,7 +131,7 @@ func TestReportsOfConnectors(t *testing.T) {
 		t.Errorf("before the first report: %+v, %v", sync, err)
 	}
 	report := knowledge.Sync{
-		DeltaToken: "17", LastFullSync: wire.Now(), OpenContainers: []string{"guests"},
+		DeltaToken: "17", LastFullSync: wire.Now(), LeftOut: 3, OpenContainers: []string{"guests"},
 		Subscriptions: []knowledge.Subscription{{ID: "s1", Expires: wire.Now()}},
 	}
 	if err := database.SaveSync(ctx, wiki.ID, report); err != nil {

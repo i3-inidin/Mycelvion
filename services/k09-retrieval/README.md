@@ -10,7 +10,7 @@ Built so far are questions by words and by meaning with passages as evidence, pa
 
 | Contract | Version | Role |
 |---|---|---|
-| `k09.retrieval.v1` | 0.12 | provided: `retrieve`, `getPassage`, `getOriginal`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace` |
+| `k09.retrieval.v1` | 0.13 | provided: `retrieve`, `getPassage`, `getOriginal`, `listSources`, `configureSource`, `changeSource`, `listSpaces`, `configureSpace` |
 | `k09.availability.v1` | 0.2 | provided |
 | `k09.events.v1` | 0.2 | published: `k09.source.state` |
 | `k03.decision.v1` | 0.6 | called for the rights `read` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |

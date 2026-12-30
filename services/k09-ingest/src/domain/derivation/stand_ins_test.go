@@ -18,10 +18,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/derivation"
 )
 
-var problems = problem.Shared("k09")
+var problems = api.Catalogue
 
 // waiting is a piece of work in the queue.
 type waiting struct {

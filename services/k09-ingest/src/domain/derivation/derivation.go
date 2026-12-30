@@ -39,6 +39,7 @@ type Records interface {
 	PutBack(ctx context.Context, job knowledge.Job, setback knowledge.Setback) error
 	Pending(ctx context.Context) (map[knowledge.Work]knowledge.Pending, error)
 
+	Source(ctx context.Context, id wire.ID) (*knowledge.Source, error)
 	Item(ctx context.Context, id wire.ID) (*knowledge.Object, error)
 	Revision(ctx context.Context, object wire.ID, number int) (*knowledge.Revision, error)
 

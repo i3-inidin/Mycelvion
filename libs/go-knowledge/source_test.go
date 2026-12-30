@@ -42,6 +42,7 @@ func TestContradictionsAreNamed(t *testing.T) {
 		"no mapping top":  func(s *knowledge.Source) { s.Labels = "top" },
 		"no data class":   func(s *knowledge.Source) { s.DataClassDefault = "top" },
 		"never kept":      func(s *knowledge.Source) { s.DataClassDefault = "personal-special" },
+		"nobody can ask":  func(s *knowledge.Source) { s.Mode, s.Standard = knowledge.LiveOnly, "git" },
 		"longer than PT1H": func(s *knowledge.Source) {
 			s.MaxRightsAge = wire.Duration(2 * time.Hour)
 		},
@@ -115,6 +116,21 @@ func TestAMappingNamesTheReadersOfAContainer(t *testing.T) {
 	delete(source.Mapping, "*")
 	if readers := source.ReadersOf("wiki"); len(readers) != 0 {
 		t.Errorf("container nobody mapped: %v", readers)
+	}
+}
+
+func TestOnlySomeStandardsAnswerLive(t *testing.T) {
+	for standard, expected := range map[string]bool{
+		"graph": true, "webdav": true, "odata": true, "rest": true, "mcp": true,
+		"imap": false, "git": false, "s3": false, "files": false,
+	} {
+		source := knowledge.Source{Standard: standard}
+		if source.AsksLive() {
+			t.Errorf("%s: it is asked although nobody wants it", standard)
+		}
+		if source.Live = true; source.AsksLive() != expected {
+			t.Errorf("%s: asked live: %v", standard, !expected)
+		}
 	}
 }
 

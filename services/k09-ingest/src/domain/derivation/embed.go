@@ -26,6 +26,7 @@ const (
 // shown is an item with its passages in force, as the metadata have them at one moment.
 type shown struct {
 	*subject
+	source   *knowledge.Source
 	in       knowledge.Partition
 	passages []knowledge.KnownPassage
 	// complete says whether the passages have everything of the original.
@@ -94,6 +95,10 @@ func (s *Service) shown(ctx context.Context, job knowledge.Job) (found *shown, e
 		if err != nil || of == nil {
 			return err
 		}
+		source, err := s.Records.Source(ctx, of.object.Source)
+		if err != nil || source == nil {
+			return err
+		}
 		in, err := s.Records.Partition(ctx, of.object.Area)
 		if err != nil {
 			return err
@@ -106,7 +111,7 @@ func (s *Service) shown(ctx context.Context, job knowledge.Job) (found *shown, e
 		if err != nil {
 			return err
 		}
-		found = &shown{subject: of, in: in, passages: passages}
+		found = &shown{subject: of, source: source, in: in, passages: passages}
 		found.complete = slices.ContainsFunc(made, func(each knowledge.Derivative) bool {
 			return each.Kind == knowledge.FulltextIndex && each.Partition.Generation == in.Generation &&
 				slices.Contains(each.Inputs, of.input()) && each.Complete
@@ -152,7 +157,11 @@ func (s *Service) fill(ctx context.Context, of *shown, passages []knowledge.Know
 		}
 		entries[index], texts[index] = entry, said(entry)
 	}
-	made, err := s.ask(ctx, of.in, of.object.DataClass, texts)
+	class, err := s.classOf(of)
+	if err != nil {
+		return false, err
+	}
+	made, err := s.ask(ctx, of.in, class, texts)
 	if err != nil {
 		return false, err
 	}

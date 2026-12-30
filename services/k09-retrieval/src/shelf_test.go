@@ -56,7 +56,9 @@ func furnishWith(t *testing.T, more func(around *stage)) *shelf {
 	made := &shelf{stage: prepare(t), source: knowledge.Source{
 		ID: wire.NewID(), Area: area, Name: "files", Standard: "graph", Connector: "k09-connector-files", IDM: "main",
 		Mode: knowledge.TakenOver, MappingVersion: 1, Evidence: somewhere,
-		Settings: knowledge.Settings{DataClassDefault: "internal", Writers: knowledge.Curated},
+		Settings: knowledge.Settings{
+			Labels: "microsoft-purview", DataClassDefault: "internal", Writers: knowledge.Curated,
+		},
 	}}
 	maps.Copy(made.settings, knowledgetest.StartOriginals(t, made.Installation))
 	maps.Copy(made.settings, knowledgetest.StartSearch(t, made.Installation))
@@ -102,8 +104,8 @@ func (s *shelf) put(
 		s.t.Fatal(err)
 	}
 	item := knowledge.Object{
-		ID: wire.NewID(), Source: s.source.ID, Area: area, Name: string(wire.NewID()), DataClass: "internal",
-		Revision: 1, Rights: 1, Described: name, Confirmed: time.Now(), Evidence: somewhere,
+		ID: wire.NewID(), Source: s.source.ID, Area: area, Name: string(wire.NewID()), Revision: 1, Rights: 1,
+		Described: name, Confirmed: time.Now(), Evidence: somewhere,
 	}
 	rights := knowledge.NewRights(nil, []wire.Pseudonym{employee}, "")
 	rights.Version, rights.Evidence = 1, somewhere

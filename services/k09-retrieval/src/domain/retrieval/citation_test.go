@@ -42,7 +42,7 @@ func TestWhatMustNotBeSeenDoesNotExist(t *testing.T) {
 		"of a stopped source": func(stage *standIns, _ *paper) { stage.sources[0].Stopped = true },
 		"in another space":    func(stage *standIns, _ *paper) { stage.sources[0].Space = "team" },
 		"with changed rights": func(_ *standIns, cited *paper) { cited.object.Rights = 2 },
-		"restricted":          func(_ *standIns, cited *paper) { cited.object.DataClass = "restricted" },
+		"restricted":          func(stage *standIns, _ *paper) { stage.sources[0].DataClassDefault = "restricted" },
 		"deleted during the decision": func(stage *standIns, cited *paper) {
 			stage.meanwhile = func() { cited.object = nil }
 			stage.faults = map[string]error{"get": errors.New("gone"), "content": errors.New("gone")}
@@ -90,8 +90,8 @@ func TestAReasonThatIsNoSecret(t *testing.T) {
 		change func(stage *standIns, cited *paper)
 		code   string
 	}{
-		"the source must confirm": {func(stage *standIns, cited *paper) {
-			cited.object.DataClass, stage.sources[0].Live = "restricted", true
+		"the source must confirm": {func(stage *standIns, _ *paper) {
+			stage.sources[0].DataClassDefault, stage.sources[0].Live = "restricted", true
 		}, "k09.unavailable.not_built"},
 		"the index lost the text": {func(_ *standIns, cited *paper) { cited.entry = nil }, "k09.internal.bad_response"},
 		"the index has another text": {func(_ *standIns, cited *paper) {

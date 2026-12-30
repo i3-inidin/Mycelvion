@@ -123,6 +123,25 @@ func TestARefusalHoldsForAllItemsOfTheClass(t *testing.T) {
 	})
 }
 
+func TestAnItemHasTheClassThatFollowsNow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		parts := newPassages(t, 1)
+		parts.in.Model, parts.source.DataClassDefault = "words/1", "confidential"
+		parts.work(t, time.Second)
+		parts.expect(t, slices.Concat([]string{
+			"known p1", "read entries p1", "ask words/1 confidential 1", "add 1 of 1", "hold a.txt", "keep p1 in 1",
+		}, vectored[8:])...)
+		unknown := newPassages(t, 1)
+		unknown.in.Model, unknown.object.Label = "words/1", "Secretive"
+		unknown.work(t, time.Second)
+		unknown.expect(t, "known p1", "read entries p1")
+		wanted := knowledge.Setback{Failure: "k09.invalid.label", Pause: 24 * time.Hour, Excused: true}
+		if len(unknown.setbacks) != 1 || unknown.setbacks[0] != wanted {
+			t.Errorf("setbacks %+v", unknown.setbacks)
+		}
+	})
+}
+
 func TestWithoutAnyModelNothingElseIsTried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		parts := newPassages(t, 2)

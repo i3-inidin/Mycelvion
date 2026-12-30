@@ -171,7 +171,7 @@ func (r release) evidence(place wire.EvidenceRef) Evidence {
 			Standard: r.item.source.Standard, Link: r.described.Link, Trust: r.item.trust(r.known.MediaType),
 		},
 		Modified: wire.At(r.known.Modified), Language: passage.Language, Route: fromIndex,
-		DataClass: r.item.DataClass, RightsVersion: r.item.rightsVersion(), RightsCheck: fromIndex, Score: r.score,
+		DataClass: r.item.class.ID, RightsVersion: r.item.rightsVersion(), RightsCheck: fromIndex, Score: r.score,
 		Evidence: place,
 	}
 }

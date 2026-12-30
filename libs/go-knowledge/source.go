@@ -52,6 +52,9 @@ const (
 	mail = "message/rfc822"
 )
 
+// unasked are the standards whose sources nobody can ask in the name of a person (K09 LLD 3.2).
+var unasked = []string{"imap", "git", "s3", "files"}
+
 // Settings is what an administrator can change about a source later. The JSON names are those of
 // k09.retrieval.v1.
 type Settings struct {
@@ -86,6 +89,8 @@ type Source struct {
 	// MappingVersion counts the mappings; it is the rights version of every item of a mapped source.
 	MappingVersion int  `json:"-"`
 	Stopped        bool `json:"-"`
+	// Changed is when it was last changed.
+	Changed time.Time `json:"-"`
 	// Evidence is the entry about the last change.
 	Evidence wire.EvidenceRef `json:"evidence"`
 }
@@ -110,13 +115,21 @@ func (s *Source) Check(classes *catalogue.Catalogue) error {
 		return fmt.Errorf("data_class_default: the catalogue has no data class %s", s.DataClassDefault)
 	}
 	if s.Mode == LiveOnly {
-		return nil
+		return s.checkLive()
 	}
 	if class.LiveCheck == catalogue.LiveOnly {
 		return fmt.Errorf("data_class_default: content of the class %s is never kept", class.ID)
 	}
 	if s.Mode == TakenOver && s.MaxRightsAge > class.MaxRightsAge {
 		return fmt.Errorf("max_rights_age: longer than %s, the limit of the class %s", class.MaxRightsAge, class.ID)
+	}
+	return nil
+}
+
+// checkLive says why a source cannot be one that is only asked.
+func (s *Source) checkLive() error {
+	if slices.Contains(unasked, s.Standard) {
+		return fmt.Errorf("rights_mode live_only: nobody can ask a source with the standard %s", s.Standard)
 	}
 	return nil
 }
@@ -149,6 +162,12 @@ func (s *Source) MaxAge(class catalogue.Class) time.Duration {
 		return own
 	}
 	return limit
+}
+
+// AsksLive reports whether the source is asked in the name of a person: an administrator wants it, and
+// the standard of the source has a way for it.
+func (s *Source) AsksLive() bool {
+	return s.Live && !slices.Contains(unasked, s.Standard)
 }
 
 // ReadersOf returns the groups that the mapping gives a container.

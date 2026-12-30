@@ -74,7 +74,7 @@ func TestWhoLosesARightLosesItAtOnce(t *testing.T) {
 	taken, first := stage.put("Trips are free.", nil)
 	stale, second := stage.put("Trips are long.", nil)
 	restricted, third := stage.put("Trips are few.", func(object *knowledge.Object, _ *knowledge.Rights) {
-		object.DataClass = "restricted"
+		object.Label = "Highly Confidential"
 	})
 	if found := stage.ask(employee, "trips"); len(found.Evidence) != 2 {
 		t.Fatalf("found %+v", found.Evidence)

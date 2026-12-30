@@ -102,7 +102,7 @@ func (s *Service) items(ctx context.Context, from *stock, ids []wire.ID) (map[wi
 		if !reached || object.Area != from.in.Area {
 			continue
 		}
-		class, known := from.classes.Class(object.DataClass)
+		class, known := source.ClassOf(object.Label, from.classes)
 		if !known || class.LiveCheck == catalogue.LiveOnly {
 			// K03 would refuse a question with it, so that nobody would get anything.
 			s.Log.ErrorContext(ctx, "item has a data class nobody may keep", slog.String("id", string(id)))
@@ -122,7 +122,7 @@ func (i *item) document() decision.Resource {
 		groups, persons = i.source.ReadersOf(i.Container), nil
 	}
 	attributes := map[string]any{
-		"area": i.Area, "data_class": i.DataClass, "source": i.Source, "readers": groups, "reader_persons": persons,
+		"area": i.Area, "data_class": i.class.ID, "source": i.Source, "readers": groups, "reader_persons": persons,
 	}
 	if i.readers.Owner != "" {
 		attributes["owner"] = i.readers.Owner
@@ -153,7 +153,7 @@ func (i *item) current(now time.Time) bool {
 	case i.source.Mode == knowledge.Mapped || i.class.LiveCheck == catalogue.Never:
 		return true
 	case i.class.LiveCheck == catalogue.WhenAvailable:
-		return !i.source.Live
+		return !i.source.AsksLive()
 	}
 	return false
 }

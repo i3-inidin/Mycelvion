@@ -100,9 +100,11 @@ func TestOnlyWhatIsInForceIsFound(t *testing.T) {
 		"deleted":                  func(_ *standIns, lost *paper) { lost.object = nil },
 		"of a stopped source":      func(stage *standIns, _ *paper) { stage.sources[1].Stopped = true },
 		"of another area":          func(_ *standIns, lost *paper) { lost.object.Area = "finance" },
-		"of an unknown data class": func(_ *standIns, lost *paper) { lost.object.DataClass = "secretive" },
-		"that nobody may keep":     func(_ *standIns, lost *paper) { lost.object.DataClass = "personal-special" },
+		"of an unknown data class": func(_ *standIns, lost *paper) { lost.object.Label = "Secretive" },
 		"denied":                   func(stage *standIns, lost *paper) { stage.denied = append(stage.denied, lost) },
+		"that nobody may keep": func(stage *standIns, _ *paper) {
+			stage.sources[1].DataClassDefault = "personal-special"
+		},
 		"deleted during the decision": func(stage *standIns, lost *paper) {
 			stage.meanwhile = func() { lost.object = nil }
 		},

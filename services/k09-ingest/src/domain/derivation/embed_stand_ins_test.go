@@ -26,6 +26,7 @@ var described = knowledge.Description{Title: "Rules"}
 
 // meaning is what these stand-ins share.
 type meaning struct {
+	source   knowledge.Source
 	in       knowledge.Partition
 	passages []knowledge.KnownPassage
 	entries  map[wire.ID]knowledge.Entry
@@ -55,10 +56,11 @@ func newPassages(t *testing.T, count int) *standIns {
 	if err != nil {
 		t.Fatal(err)
 	}
-	parts.object.Described, parts.object.DataClass = name, "internal"
+	parts.object.Described = name
 	parts.meaning = meaning{
 		in: knowledge.Partition{Area: "sales", Generation: 1}, entries: map[wire.ID]knowledge.Entry{},
 		vectors: map[wire.ID]bool{}, answering: func(context.Context) {},
+		source: knowledge.Source{Settings: knowledge.Settings{DataClassDefault: "internal"}},
 	}
 	for position := range count {
 		passage := knowledge.Passage{
@@ -89,6 +91,8 @@ func names(passages []wire.ID) string {
 	}
 	return strings.Join(all, " ")
 }
+
+func (r records) Source(context.Context, wire.ID) (*knowledge.Source, error) { return &r.source, nil }
 
 func (r records) Partition(context.Context, wire.Area) (knowledge.Partition, error) { return r.in, nil }
 

@@ -104,7 +104,7 @@ func (s *standIns) addSource(standard string) *knowledge.Source {
 	return made
 }
 
-// add adds an internal item with one passage. The index finds the items in the order of their adding.
+// add adds an item without a label and with one passage. The index finds the items in the order of their adding.
 func (s *standIns) add(t *testing.T, to *knowledge.Source, text string) *paper {
 	t.Helper()
 	described := knowledge.Description{Title: "About " + text, Link: "https://files.example.org/" + text}
@@ -127,7 +127,7 @@ func (s *standIns) add(t *testing.T, to *knowledge.Source, text string) *paper {
 	known.Text, known.Path = "", ""
 	made := &paper{
 		object: &knowledge.Object{
-			ID: object, Source: to.ID, Area: area, DataClass: "internal", Revision: 1, Rights: 1,
+			ID: object, Source: to.ID, Area: area, Revision: 1, Rights: 1,
 			Described: name, Confirmed: time.Now(),
 		},
 		rights: knowledge.Rights{

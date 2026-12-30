@@ -44,6 +44,20 @@ func (s *Service) model(ctx context.Context, in knowledge.Partition) (knowledge.
 	return s.Records.ChooseModel(ctx, in)
 }
 
+// classOf returns the data class that an item has now. With a label that nobody can translate any more it
+// has none, and until that changes nobody finds it anyway.
+func (s *Service) classOf(of *shown) (string, error) {
+	classes, err := s.Classes.Catalogue()
+	if err != nil {
+		return "", err
+	}
+	class, known := of.source.ClassOf(of.object.Label, classes)
+	if !known {
+		return "", &postponed{nextTurn, s.Problems.New("invalid.label")}
+	}
+	return class.ID, nil
+}
+
 // ask gets the vectors of texts for the indexes of an area. The gateway proves every call that it refuses,
 // and nothing that this unit does changes its answer. So one refusal holds for all items of the area with
 // the same class, and they get their next turn a day later. Until then their words lead to them.

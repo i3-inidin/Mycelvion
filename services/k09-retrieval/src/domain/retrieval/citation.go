@@ -121,7 +121,7 @@ func (s *Service) open(
 		return nil, err
 	case !allowed.allows(wanted):
 		return nil, s.unseen(ctx, came)
-	case !wanted.current(time.Now()) && wanted.source.Live:
+	case !wanted.current(time.Now()) && wanted.source.AsksLive():
 		return nil, s.Problems.New("unavailable.not_built", problem.WithDetail("the source must confirm the right"))
 	case !wanted.current(time.Now()):
 		return nil, s.unseen(ctx, came)

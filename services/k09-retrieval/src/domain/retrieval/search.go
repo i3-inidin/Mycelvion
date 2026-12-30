@@ -151,7 +151,7 @@ func (s *search) confirmed(wanted *item) bool {
 	if wanted.current(s.now) {
 		return true
 	}
-	if wanted.source.Live {
+	if wanted.source.AsksLive() {
 		s.silent[wanted.source.Standard] = true
 	}
 	return false
@@ -172,7 +172,7 @@ func (s *search) coverage() (Completeness, []string) {
 			}
 		}
 		// The search in sources is not built yet, so none of them answers.
-		if s.question.Mode != OnlyIndex && (source.Mode == knowledge.LiveOnly || source.Live) {
+		if s.question.Mode != OnlyIndex && (source.Mode == knowledge.LiveOnly || source.AsksLive()) {
 			asked++
 			missing[source.Standard] = true
 		}
