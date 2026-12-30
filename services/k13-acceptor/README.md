@@ -4,7 +4,7 @@
 
 Takes entries into the evidence chain, keeps them in the log and answers for them ([K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 1.1). It is the unit that every other component calls; its certificate carries the name `k13`.
 
-Built so far: the rules for entries, the chain, which is the only writer of the log, and its two stores. The unit cannot be started yet.
+Built so far: writing entries. Every other operation answers `k13.unavailable.not_built`, and so does an entry with personal parts.
 
 | Package | Task |
 |---|---|
@@ -13,27 +13,35 @@ Built so far: the rules for entries, the chain, which is the only writer of the 
 | `src/domain/chain` | Places, `previous`, repeats, confirmation, and what happens after a failure |
 | `src/adapters/tree` | The log: entries and Merkle tree as files, written by Tessera |
 | `src/adapters/index` | The index in PostgreSQL |
+| `src/api` | The operations of the contract, and the entries K13 writes about its own refusals |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.3 | provided, except for checkpoints and audit packages |
+| `k13.evidence.v1` | 0.3 | provided, except for checkpoints (`k13-checkpoint`) and audit packages (`k13-package`) |
 | `k13.event-types.v1` | 0.34 | decides which entries are taken |
+| `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 
 ## Run locally
 
-Not yet.
+The unit runs in a container with the other units of an installation. It needs K22, a PostgreSQL database and a volume. It starts and works without K02: only calls with a token have to wait for it (I-23).
 
 ## Test
 
-`go test ./...` in this directory. The tests of the index start PostgreSQL in a container and need Docker. The tests of the chain run it over stores in memory that fail before, during and after every step, and restart it at any time.
+`go test ./...` in this directory. The tests of the index and of the whole unit start PostgreSQL in a container and need Docker. The tests of the chain run it over stores in memory that fail before, during and after every step, and restart it at any time. The tests of the unit write with the library that every component uses, and take the database, the volume and K02 away.
 
 ## Configuration
 
-None yet.
+Besides the settings of every unit ([go-service](../../libs/go-service/README.md)), of its database ([go-store](../../libs/go-store/README.md)) and of the check of tokens ([go-trust](../../libs/go-trust/README.md): `K02_ADDRESS`, `ISSUER`), with the prefix `MYCELVION_K13_`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MYCELVION_K13_LOG_DIR` | – | Directory of the log, on a volume that belongs to this unit alone |
 
 ## Operations
+
+The unit is ready when index and log agree and both can be written; without entries it tries that every 5 seconds. One log line for each request, without content. The messages of Tessera have the attribute `library`.
 
 How a write goes: the chain collects the submissions that wait, gives their entries places, records them with their content in the index in one transaction, appends them to the log and confirms them. The content stays in the index until the next round, so a round that did not reach the log is finished at the next start. After any failure nobody gets a confirmation until index and log agree again; nothing is buffered.
 
@@ -45,4 +53,5 @@ The chain halts with the reason `log` when a store does not work and goes on by 
 
 - An entry's source is the name in the caller's certificate, its principal and actor are those of the forwarded token. Only K02 and K14 may name people without one.
 - Reasons for a refusal name fields, never their values.
+- A component that may not write a type, or that names a person without that person's token, is refused, and K13 records that as `system.refused` in its own chain. If it cannot, it answers with a halt.
 - An entry whose content no longer matches its leaf stops the chain as soon as it is read.

@@ -9,7 +9,10 @@ godebug (
 )
 
 require (
+	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-store v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-trust v0.0.0
@@ -17,6 +20,7 @@ require (
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/transparency-dev/merkle v0.0.2
 	github.com/transparency-dev/tessera v1.0.4
+	k8s.io/klog/v2 v2.130.1
 )
 
 require (
@@ -25,10 +29,7 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect
-	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0 // indirect
-	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0 // indirect
-	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.2 // indirect
@@ -44,7 +45,6 @@ require (
 	golang.org/x/mod v0.41.0 // indirect
 	golang.org/x/sync v0.23.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
-	k8s.io/klog/v2 v2.130.1 // indirect
 )
 
 replace (

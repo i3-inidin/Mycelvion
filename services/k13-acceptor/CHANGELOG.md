@@ -9,3 +9,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Rules for entries: type and fields from the catalogue, writers per type, principal and actor from the token.
 - The chain, the only writer of the log: places, `previous`, repeats, batches that are taken together or not at all, and how log and index come together after a failure.
 - The log as files on a volume, written by Tessera, and the index in PostgreSQL.
+- `writeEntry` and `writeBatch`, with an entry for every call that is refused.
