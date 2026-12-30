@@ -169,8 +169,8 @@ A halted installation must be able to come back. During a halt of any scope, als
 | Item | Value |
 |---|---|
 | Nodes | 3 (Raft), spread over zones where available; 5 are possible, a single one only for development |
-| Latency | Halt effective p99 ≤ 2 s |
-| One node lost | Nothing changes; replace the node, also with an empty volume, before another one is taken away |
+| Latency | Halt effective p99 ≤ 2 s. Measured in CI with three nodes and nine crossings on one machine, from the order of a person until a crossing refuses the call: half within 45 ms, 99 of 100 within 75 ms, the longest 76 ms (50 orders) |
+| One node lost or cut off from the others | Nothing halts. A crossing that was connected to it takes another one, and a halt ordered in the meantime reaches it later: after 12 to 14 s in the same measurement, and in no case does it work longer than 30 s without a current state. An order without an answer is repeated with the same key. Replace the node, also with an empty volume, before another one is taken away |
 | Loss of majority | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert |
 | K13 down | Halts work, and `evidence_missing` stops everything; journal queued and forwarded later, gap marked. K03 gives no decisions without K13, so what holds without K03 holds here too |
 | K03 down | Remembered roles for halting; releases need K03 |
@@ -198,7 +198,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 
 ## 6. Tests
 
-Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, restart from disk, a node without its files, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K03 and K18 down, follow-up actions idempotent, gap in the journal.
+Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, a node gone without a word, restart from disk, a node without its files, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K03 and K18 down, follow-up actions idempotent, gap in the journal. The time from an order until every crossing refuses the call is measured in every run, with all nodes and with one lost or cut off.
 
 ---
 

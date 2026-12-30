@@ -71,24 +71,36 @@ func TestJournal(t *testing.T) {
 	i.reports([]string{"journal"})
 }
 
+// itself is the end of a change that K14 has made without people.
+const itself = " " + string(halts.Itself)
+
 // chained waits until the evidence chain has these changes by people, in this order.
 func (i *installation) chained(want ...string) {
 	i.Helper()
 	i.eventually("the entries "+strings.Join(want, ", "), func() (bool, any) {
-		var found []string
-		for _, entry := range i.kernel.Chain.Entries("") {
-			var fields struct {
-				Change string `json:"change"`
-			}
-			if err := json.Unmarshal(entry.Fields, &fields); err != nil {
-				i.Fatal(err)
-			}
-			if entry.Source == "k14" && entry.Principal != halts.Itself {
-				found = append(found, entry.Type+" "+fields.Change+" "+string(entry.Principal))
-			}
-		}
+		found := slices.DeleteFunc(i.changes(), func(change string) bool {
+			return strings.HasSuffix(change, itself)
+		})
 		return slices.Equal(found, want), found
 	})
+}
+
+// changes returns the entries of K14 in the evidence chain: their types, what changed, and who did it.
+func (i *installation) changes() []string {
+	i.Helper()
+	var found []string
+	for _, entry := range i.kernel.Chain.Entries("") {
+		var fields struct {
+			Change string `json:"change"`
+		}
+		if err := json.Unmarshal(entry.Fields, &fields); err != nil {
+			i.Fatal(err)
+		}
+		if entry.Source == "k14" {
+			found = append(found, entry.Type+" "+fields.Change+" "+string(entry.Principal))
+		}
+	}
+	return found
 }
 
 // open reports whether the only follow-up of a halt is not done yet.

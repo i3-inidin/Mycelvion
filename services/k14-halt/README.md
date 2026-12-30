@@ -38,12 +38,14 @@ The unit runs in a container with the other units of an installation; it needs K
 `go test ./...` in this directory. The tests with events start NATS in a container and need Docker.
 
 - Rules: every command of a test goes to a node that has been running all the time and to one that was restored from a snapshot; both must have the same book afterwards.
-- Nodes: up to three nodes run in one process with real certificates and files. The tests stop them, cut them off from the others (`replicatest`) and take their files away.
+- Nodes: up to three nodes run in one process with real certificates and files. The tests stop them, cut them off from the others and take their files away. The network between them, and from other components to them, belongs to the tests (`replicatest`).
 - Orders: a book in memory, with K03 and K18 played by the test, also when they do not answer.
 - Watchers: against a clock that only the test moves, with a K13 and a K18 that go, come back, say that they are halted, or lose only their way to K14. The events also come over a real transport.
 - Couriers: against the same clock, with receivers that are away, refuse a single thing, or come back. Every kind of entry goes to a K13 that checks it against its catalogue, every kind of event over a real transport, every scope against the contract of K19.
 - Interface: the state goes to the client library that all components use, and two people halt and release the installation over real connections. The questions to K03 and the signatures of K18 are checked against their contracts.
 - The unit runs against stand-ins of the trust kernel, and every operation of its contract is checked.
+- Failures: three instances with other components that follow the halts. Each instance is once gone without a word and replaced by one with an empty volume, or cut off from the others; then the majority is lost, all start again, and K13, K18 and K03 are away.
+- `go test -v -run 'TestReach|TestInstance' ./src` writes down how long it takes until every component knows a halt.
 
 ## Configuration
 
