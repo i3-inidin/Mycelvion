@@ -1,0 +1,301 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k12-experience.schemas"
+title: "Data types of k12.experience.v1"
+description: >
+  Schemas of k12-experience.openapi.yaml, kept apart from it because of the size target (guideline
+  2.2). Part of k12.experience.v1; versioned with it.
+x-mycelvion-contract: k12.experience.v1
+$defs:
+  Code:
+    description: A word of a contract, e.g. a task type, a route or an error code; never a text
+    type: string
+    pattern: "^[a-z0-9][a-z0-9._-]{0,63}$"
+  Reference:
+    description: Names something of another component, with its version if it has one; never content
+    type: string
+    maxLength: 256
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+  CustomerRef:
+    description: Reference of a customer in the systems of the operator, never a name
+    type: string
+    minLength: 1
+    maxLength: 64
+  Text:
+    description: What the person wants the platform to remember, in their own words
+    type: string
+    minLength: 1
+    maxLength: 1000
+  Level:
+    type: string
+    enum: [organisation, team, user_customer, user_general]
+  PersonalLevel:
+    description: "user_customer: for one customer; user_general: always"
+    type: string
+    enum: [user_customer, user_general]
+  Status:
+    type: string
+    enum: [proposal, proven, reviewed, withdrawn, expired]
+
+  # Runs
+  Part:
+    description: One thing that happened in the run. Everything but content_read is a signal to learn from (I-10).
+    type: object
+    required: [origin, kind]
+    properties:
+      origin:
+        type: string
+        enum: [agent_action, tool_response, user_feedback, target_reconciliation, content_read]
+      kind:
+        description: "passage: content that was read, and only that"
+        type: string
+        enum: [step, tool_call, error, correction, draft, outcome, passage]
+      code:
+        description: >
+          How it ended. For kind outcome the word of the sender's own contract, from K05 answered,
+          unavailable or abstained.<reason>; for kind error the error code.
+        $ref: "#/$defs/Code"
+      ref:
+        description: "The tool, or for a passage its identifier"
+        $ref: "#/$defs/Reference"
+      object:
+        description: >
+          Only for a passage: the original or statement it belongs to (anchor.object of K09). When K09
+          deletes it, K12 removes object, ref and evidence of the part (I-09); the part itself stays.
+        $ref: "common.yaml#/$defs/Id"
+      source:
+        description: "Only for a passage: where it comes from, as K09 names it (source.standard)"
+        $ref: "#/$defs/Code"
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  SentPart:
+    description: >
+      A part as a component sends it. The sender decides which origins are possible: K05 and K06
+      agent_action and content_read, K09 tool_response and content_read, K10 tool_response, K11
+      tool_response and target_reconciliation. What a person says comes only through addFeedback. Any
+      other origin is k12.forbidden.origin.
+    allOf:
+      - $ref: "#/$defs/Part"
+      - if:
+          properties: { kind: { const: passage } }
+        then:
+          required: [object]
+          properties: { origin: { const: content_read } }
+        else:
+          properties:
+            origin: { enum: [agent_action, tool_response, user_feedback, target_reconciliation] }
+            object: false
+            source: false
+  RunRecord:
+    description: >
+      What happened in a run as its sender saw it, in codes and references. The sender comes from the
+      certificate; person, agent and area come from the access token.
+    type: object
+    required: [run, task, parts]
+    properties:
+      run: { $ref: "common.yaml#/$defs/Id", description: "The run of the call (Mycelvion-Run), which the entry l.recorded names" }
+      task: { $ref: "#/$defs/Code", description: "Task type; what is counted is counted by it, never by person (ADR-0009)" }
+      route: { $ref: "#/$defs/Code", description: "How something was reached: api, mcp, live or index" }
+      tool_versions:
+        description: Tools the run used, with the version of each
+        type: object
+        maxProperties: 100
+        propertyNames: { pattern: "^[a-z0-9][a-z0-9._/-]{0,127}$" }
+        additionalProperties: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$" }
+      parts:
+        type: array
+        maxItems: 500
+        items: { $ref: "#/$defs/SentPart" }
+      entries_used: { $ref: "#/$defs/EntryList" }
+  EntryList:
+    description: Entries of K12 that shaped the result
+    type: array
+    maxItems: 200
+    uniqueItems: true
+    items: { $ref: "common.yaml#/$defs/Id" }
+  Recorded:
+    type: object
+    required: [evidence]
+    properties:
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  FeedbackClass:
+    type: string
+    enum: [helpful, wrong, incomplete, outdated]
+  Feedback:
+    type: object
+    required: [class]
+    properties:
+      class: { $ref: "#/$defs/FeedbackClass" }
+      answer: { $ref: "common.yaml#/$defs/Id" }
+      correction:
+        description: >
+          What the person says instead. K12 keeps it encrypted as long as the run record; it goes with
+          the first original that the answer used and that is deleted.
+        type: string
+        minLength: 1
+        maxLength: 4000
+      entries_used: { $ref: "#/$defs/EntryList" }
+
+  # Recall and entries
+  RecallRequest:
+    type: object
+    required: [task, levels]
+    properties:
+      task: { $ref: "#/$defs/Code" }
+      tool: { $ref: "#/$defs/Reference" }
+      customer_ref: { $ref: "#/$defs/CustomerRef", description: Without it no entry for a customer applies }
+      levels:
+        description: Where to look. The caller names every level, so that none is left out without a word.
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { $ref: "#/$defs/Level" }
+  Recall:
+    description: >
+      What is known for a task. An empty list of entries means that there are none only when the answer
+      is complete.
+    type: object
+    required: [completeness, entries]
+    properties:
+      completeness:
+        description: "partial: some of the levels could not be looked up; unavailable: none of them"
+        type: string
+        enum: [complete, partial, unavailable]
+      missing:
+        description: Levels that could not be looked up. Whoever uses the answer says so to the person.
+        type: array
+        items:
+          type: object
+          required: [level, code]
+          properties:
+            level: { $ref: "#/$defs/Level" }
+            code: { type: string, pattern: "^k12\\.[a-z]+\\.[a-z0-9_]+$", description: "Why, e.g. k12.halted.keys" }
+      entries:
+        description: >
+          In the order in which they apply: what is meant for the customer before what is meant always,
+          and the newer before the older. Where two contradict each other, the first one counts.
+        type: array
+        items: { $ref: "#/$defs/Entry" }
+  Entry:
+    type: object
+    required: [id, level, kind, text, status, origin]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      level: { $ref: "#/$defs/Level" }
+      kind: { type: string, enum: [procedure, fact, failure, preference] }
+      text: { type: string }
+      status: { $ref: "#/$defs/Status" }
+      origin: { type: string, enum: [generated, instruction] }
+      scope:
+        type: object
+        properties:
+          area: { $ref: "common.yaml#/$defs/Area" }
+          tool: { $ref: "#/$defs/Reference" }
+          customer_ref: { $ref: "#/$defs/CustomerRef" }
+          group: { type: string }
+      created: { $ref: "common.yaml#/$defs/Timestamp" }
+      changed: { $ref: "common.yaml#/$defs/Timestamp" }
+      tool_version: { type: string }
+      effect_class:
+        description: What the entry can steer; sets its thresholds, review and expiry (K12 LLD 3.3.1). Only ever raised
+        type: string
+        enum: [answer, internal_write, external_effect]
+      reviewers: { type: integer, minimum: 0, description: Number of distinct reviewers so far }
+      counters:
+        type: object
+        properties:
+          successes: { type: integer }
+          failures: { type: integer }
+          principals: { type: integer }
+          days: { type: integer }
+          helpful: { type: integer }
+          harmful: { type: integer }
+      expires: { $ref: "common.yaml#/$defs/Timestamp" }
+  Instruction:
+    type: object
+    required: [text, level]
+    properties:
+      text: { $ref: "#/$defs/Text" }
+      level: { $ref: "#/$defs/PersonalLevel" }
+      customer_ref: { $ref: "#/$defs/CustomerRef", description: "The customer it is for; only and always with user_customer" }
+    if:
+      properties: { level: { const: user_customer } }
+    then: { required: [customer_ref] }
+    else: { properties: { customer_ref: false } }
+  EntryChange:
+    type: object
+    minProperties: 1
+    properties:
+      text: { $ref: "#/$defs/Text" }
+      share_up:
+        description: >
+          Consent to move the content of this entry up a level (stage 2). Until then true is
+          k12.unavailable.not_built, and no entry moves.
+        type: boolean
+
+  # Reports and data requests
+  ReportBy:
+    description: "outcome: how runs ended; source: where the content they used came from; feedback: what people said"
+    type: string
+    enum: [outcome, source, feedback]
+  Report:
+    type: object
+    required: [by, from, to, rows, withheld]
+    properties:
+      by: { $ref: "#/$defs/ReportBy" }
+      from: { type: string, format: date }
+      to: { type: string, format: date }
+      rows:
+        type: array
+        items:
+          type: object
+          required: [task, value, runs]
+          properties:
+            task: { $ref: "#/$defs/Code" }
+            value: { $ref: "#/$defs/Code" }
+            runs: { type: integer, minimum: 1 }
+      other:
+        description: Runs of all rows that have too few people behind them
+        type: integer
+        minimum: 1
+      withheld:
+        description: True when too few people are behind all of it, so that not even other is shown
+        type: boolean
+  RunExport:
+    description: Run records of one person, for the answer to an access request
+    type: object
+    required: [records, personal_entries]
+    properties:
+      personal_entries:
+        description: >
+          Number of entries in the personal store. Only the person can open them (I-13); K01 gives them to
+          the person with listMyMemory.
+        type: integer
+        minimum: 0
+      records:
+        type: array
+        items:
+          type: object
+          required: [id, time, area, sender, run, task, parts]
+          properties:
+            id: { $ref: "common.yaml#/$defs/Id" }
+            time: { $ref: "common.yaml#/$defs/Timestamp" }
+            area: { $ref: "common.yaml#/$defs/Area" }
+            sender: { type: string, pattern: "^k[0-9]{2}$" }
+            agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+            run: { $ref: "common.yaml#/$defs/Id" }
+            task: { $ref: "#/$defs/Code" }
+            route: { $ref: "#/$defs/Code" }
+            tool_versions: { type: object, additionalProperties: { type: string } }
+            parts: { type: array, items: { $ref: "#/$defs/Part" } }
+            entries_used: { $ref: "#/$defs/EntryList" }
+            feedback:
+              type: object
+              required: [class, time]
+              properties:
+                class: { $ref: "#/$defs/FeedbackClass" }
+                time: { $ref: "common.yaml#/$defs/Timestamp" }
+                answer: { $ref: "common.yaml#/$defs/Id" }
+                correction: { type: string }
+      next:
+        description: Value of after for the records that follow; missing at the end
+        $ref: "common.yaml#/$defs/Id"
