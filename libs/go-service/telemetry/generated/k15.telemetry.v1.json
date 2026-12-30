@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
@@ -11,7 +11,7 @@
   "x-mycelvion-consumers": [
    "all"
   ],
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person].\n",
   "sender": [
    {
@@ -361,6 +361,16 @@
     ],
     "when": "The unit follows events",
     "holds": "Time from an event until the unit has handled it"
+   },
+   {
+    "name": "budgets.used",
+    "unit": "1",
+    "attributes": [
+     "area",
+     "kind"
+    ],
+    "when": "The unit is k16-budget",
+    "holds": "Share of a budget of an area that is used in the running period, 1 when all of it is. The kind is hard or soft with the period, e.g. hard-month. Budgets of groups, agents and people are not measured"
    }
   ]
  }
