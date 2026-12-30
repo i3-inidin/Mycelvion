@@ -2,35 +2,61 @@
 
 ## Purpose
 
-Handles requests of data subjects and gives works councils and data protection their views. Design: [HLD](../../docs/components/K17-codetermination-privacy/hld.md), [LLD](../../docs/components/K17-codetermination-privacy/lld.md).
+Handles requests of data subjects, keeps legal holds, and gives works councils and data protection their views. Design: [HLD](../../docs/components/K17-codetermination-privacy/hld.md), [LLD](../../docs/components/K17-codetermination-privacy/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k17.unavailable.not_built` until it is built.
+| Part of the design | State |
+|---|---|
+| Legal holds with two people, register, answers to holders, reviews (LLD 3.1) | built |
+| Requests of people, their deadline and decisions (LLD 3, 3.3) | `k17.unavailable.not_built` |
+| Destruction of keys, proof package (LLD 3.4) | `k17.unavailable.not_built` |
+| Fact sheet, records of processing, pilot mode (LLD 4 and 5) | `k17.unavailable.not_built` |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.5 | provided |
-| `k17.events.v1` | 0.2 | published |
-| `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k17.privacy.v1` | 0.6 | provided |
+| `k17.events.v1` | 0.3 | published |
+| `k17.holders.v1` | 0.2 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
+| `k02.identity.v1` | – | called: whether a person can be named in an area |
+| `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K02, K13 and K14.
+The unit runs in a container with the other units of an installation; it needs K22, K02, K03, K13 and K18, a PostgreSQL database and the event transport.
 
 ## Test
 
-`go test ./...` in this directory; no containers. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts.
+`go test ./...` in this directory; the tests start PostgreSQL and NATS in containers. The rules of legal holds are tested without anything else (`src/domain`). The tests in `src` run the whole unit: stand-ins answer for the trust kernel and for the directory of K02, and a consumer follows the events. Its clock belongs to the test. One test checks every operation of the contracts.
 
 ## Configuration
 
-Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K17_`.
+The settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)) and of the database ([go-store](../../libs/go-store/README.md)), with the prefix `MYCELVION_K17_`, and:
+
+| Setting | Meaning |
+|---|---|
+| `FACTS_ADDRESS` | Where K02 answers questions about people, if its directory is a unit of its own; otherwise `K02_ADDRESS` |
 
 ## Operations
 
-Health as in every unit. One log line per request, without content.
+Health as in every unit. Notices that need somebody although the unit works:
+
+| Notice | Meaning |
+|---|---|
+| `reviews of legal holds: legal holds to review: <n>` | The review date of so many holds has passed. They stay in force. Two people release a hold, or one of them rejects the release because the hold is still needed |
+| `reviews of legal holds: they wait: <reason>` | The last look at the review dates has failed; the next one follows after a minute |
+| `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
+
+Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Holders get their answers as long as the database answers; without an answer they delete nothing.
+
+One log line per request, without content.
 
 ## Security notes
 
-- A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
-- The unit keeps no data.
+- A call needs the certificate of a consumer of the contract, and the token of the person behind it where the contract says so. K03 decides about the person (`legal-hold.read`, `legal-hold.manage`), always for the area of the token. A hold of another area is answered like one that does not exist.
+- Nobody confirms their own proposal, neither of a hold nor of its release. An attempt is in the evidence chain.
+- A change takes effect only after K13 has taken its entry. The entry has the holders, the number of people and the hash of the justification, never the case or a person.
+- Case references and justifications are sealed with `k17.data` before they reach the database. Pseudonyms are in the clear there, because holders ask with them.
+- A holder learns the ID of a hold, its holders and since when, and only with the purpose `system.data-requests`.
+- An answer to a repeated request is read from the database again and shows the state of now; only the ID of the hold is remembered.
+- No log line and no measurement names a person.

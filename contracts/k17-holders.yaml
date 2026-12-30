@@ -5,6 +5,8 @@
 # holds       what it keeps about a person, in words for the person and the data protection officer
 # access      what it hands over (GDPR Art. 15)
 # erasure     what it does to erase (GDPR Art. 17)
+# first       K17 asks it before all others in an erasure: when it has erased the person, nobody can act
+#             under the pseudonym any more, and nothing new comes to the others (K17 LLD 3.3)
 # export      where K17 gets the pages of an export: an operation of the holder's own contract that
 #             takes the request in its path and an optional "after", and answers a JSON object whose
 #             "next", if there is one, starts the following page (K17 LLD 3.2)
@@ -12,7 +14,7 @@
 #             per person, or per person, year and retention class of the evidence chain (K13 LLD 2.3)
 x-mycelvion-contract: k17.holders.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
   The components that keep personal data. K17 asks each of them in every request and never says that a
   request is complete before all have confirmed. A component that begins to keep personal data adds
@@ -28,6 +30,7 @@ holders:
     erasure: >-
       The data key of the directory entry is destroyed, delegations and standing orders end; the
       pseudonym stays without a name so that it is never used again
+    first: true
     rings:
       - { purpose: k02.order, per: person }
   - component: k05

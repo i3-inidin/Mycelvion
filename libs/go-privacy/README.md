@@ -39,15 +39,17 @@ A duty runs in one transaction with what the library notes about the request, so
 | `LeavesOpen(note, proof, objects…)` | The controller decides about the rest. The note is a fixed text without content or names |
 | `GoesOn(then, proof)` | There is more to do, now or later; the proofs of all steps are confirmed together |
 
+K17 asks for an erasure a second time when K02 has erased the person only after the component had confirmed. The duty runs once more then and erases what has come since; the confirmation has the proofs of both times. Every asking has a number, which the library names to K17, so that a late confirmation never counts for a new asking.
+
 A step has 25 seconds. An error leaves the request as it was; the same step comes again after five seconds.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.5 | `confirm` and `checkLegalHolds` called |
-| `k17.events.v1` | 0.2 | `k17.request.opened`, `resumed`, `completed` and `rejected` followed |
-| `k17.holders.v1` | 0.1 | registry, part of the program |
+| `k17.privacy.v1` | 0.6 | `confirm` and `checkLegalHolds` called |
+| `k17.events.v1` | 0.3 | `k17.request.opened`, `resumed`, `completed` and `rejected` followed |
+| `k17.holders.v1` | 0.2 | registry, part of the program |
 | `k15.telemetry.v1` | 0.12 | `data-requests.waiting`, `data-requests.confirmed` |
 
 ## Run locally
@@ -70,7 +72,7 @@ The unit also has the settings of [go-store](../go-store/README.md) and [go-even
 
 - Health notice `data requests`: how many requests the component has tried in vain, since when, and the last reason. The unit still does its work.
 - Without an answer of K17 nothing is deleted. The request waits in the database and is tried again every five seconds; one that fails does not hold up the others.
-- A request that K17 sends again is confirmed again with the same result. Several instances of a unit share the work.
+- A request that K17 sends again is confirmed again with the same result; only a new round (`k17.request.resumed`) makes the component act again. Several instances of a unit share the work.
 - A request goes 30 days after K17 has said that it is complete, or as soon as the controller refuses it. K17 fetches exports for seven days after the end.
 - Log lines and measurements name requests by their identifier and never the person.
 

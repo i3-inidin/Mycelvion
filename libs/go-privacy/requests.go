@@ -33,20 +33,25 @@ type row struct {
 	Task
 
 	state  state
+	round  int
 	asked  int
 	begun  bool
 	failed bool
 	said   confirmation
 }
 
-const columns = "request::text, kind, subject, due, state, asked, begun, failed IS NOT NULL, confirmation"
+const columns = "request::text, kind, subject, due, state, round, asked, begun, failed IS NOT NULL, confirmation"
 
 const (
-	// accept keeps a request that K17 has sent. K17 sends one again when it misses the confirmation, or
-	// when no legal hold keeps the data any more.
-	accept = `INSERT INTO privacy_request (request, kind, subject, due) VALUES ($1, $2, $3, $4)
-ON CONFLICT (request) DO UPDATE SET asked = privacy_request.asked + 1, next = now(), state = CASE privacy_request.state
-  WHEN 'held' THEN 'waiting' WHEN 'confirmed' THEN 'answered' ELSE privacy_request.state END`
+	// accept keeps a request that K17 has sent. K17 sends one again when it misses the confirmation; then
+	// a component that has acted only confirms again. In a new round it acts again: no legal hold keeps the
+	// data any more, or something may have come since the confirmation.
+	accept = `INSERT INTO privacy_request (request, kind, subject, due, round) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (request) DO UPDATE SET asked = privacy_request.asked + 1, next = now(),
+  state = CASE WHEN excluded.round > privacy_request.round OR privacy_request.state = 'held' THEN 'waiting'
+    WHEN privacy_request.state = 'confirmed' THEN 'answered' ELSE privacy_request.state END,
+  round = greatest(excluded.round, privacy_request.round),
+  begun = privacy_request.begun AND privacy_request.confirmation->>'result' IS DISTINCT FROM 'nothing_held'`
 	end  = "UPDATE privacy_request SET ended = coalesce(ended, now()) WHERE request = $1"
 	drop = "DELETE FROM privacy_request WHERE request = $1"
 
@@ -78,7 +83,7 @@ func find(ctx context.Context, tx pgx.Tx, query string, arguments ...any) (row, 
 	var limit time.Time
 	var said []byte
 	err := tx.QueryRow(ctx, query, arguments...).Scan(
-		&request, &kind, &subject, &limit, &reached, &found.asked, &found.begun, &found.failed, &said)
+		&request, &kind, &subject, &limit, &reached, &found.round, &found.asked, &found.begun, &found.failed, &said)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return row{}, false, nil
 	}

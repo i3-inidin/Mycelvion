@@ -159,6 +159,11 @@ rules:
     rotation_days: 365
     max_per_second: 20
     continues: [halt]
+  - purpose: k17.data
+    wrap: [k17]
+    unwrap: [k17]
+    rotation_days: 365
+    max_per_second: 500
   - purpose: k17.proof
     algorithms: [EdDSA, ML-DSA-65]
     sign: [k17]
