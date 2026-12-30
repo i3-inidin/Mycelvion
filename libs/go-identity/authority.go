@@ -69,14 +69,7 @@ func newAuthority(address, installation string, settings *tls.Config) (*authorit
 	}
 	return &authority{
 		prefix: strings.TrimSuffix(base.String(), "/") + "/v1/tenants/" + url.PathEscape(installation) + "/",
-		client: &http.Client{
-			Timeout: 30 * time.Second,
-			Transport: &http.Transport{
-				TLSClientConfig:     settings,
-				ForceAttemptHTTP2:   true,
-				TLSHandshakeTimeout: 10 * time.Second,
-			},
-		},
+		client: &http.Client{Timeout: 30 * time.Second, Transport: transport(settings)},
 	}, nil
 }
 

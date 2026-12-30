@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"time"
 )
@@ -17,6 +18,10 @@ const maxHeader = 64 << 10
 // quiet is how long nothing may come on a connection before its other end is asked whether it is still
 // there, and also how long that end has to answer.
 const quiet = 5 * time.Second
+
+// opening is how long it may take to reach the host of a component, and as long again to check the
+// component. Go divides the first between all addresses of the host.
+const opening = 10 * time.Second
 
 // ErrWrongPeer is returned when the peer is a component of the installation, but not the one called.
 var ErrWrongPeer = errors.New("another component answered")
@@ -89,15 +94,21 @@ func Peer(state *tls.ConnectionState) (Name, bool) {
 	return name, err == nil
 }
 
-// Transport returns an HTTP transport for calls to one component. It gives up a connection whose other
-// end is gone without a word, as after a loss of power; otherwise all calls would go on waiting for that
-// end, although another instance of the component could answer them.
+// Transport returns an HTTP transport for calls to one component.
 func (i *Identity) Transport(component string) *http.Transport {
+	return transport(i.ClientTLS(component))
+}
+
+// transport gets calls away from an instance that is gone without a word, as after a loss of power, to
+// another one that can answer them: it gives up a connection whose other end is silent, and it does not
+// wait for one address of a host until there is no time left for the others.
+func transport(settings *tls.Config) *http.Transport {
 	return &http.Transport{
-		TLSClientConfig:        i.ClientTLS(component),
+		DialContext:            (&net.Dialer{Timeout: opening}).DialContext,
+		TLSClientConfig:        settings,
 		ForceAttemptHTTP2:      true,
 		HTTP2:                  &http.HTTP2Config{SendPingTimeout: quiet, PingTimeout: quiet},
-		TLSHandshakeTimeout:    10 * time.Second,
+		TLSHandshakeTimeout:    opening,
 		IdleConnTimeout:        90 * time.Second,
 		MaxIdleConnsPerHost:    16,
 		MaxResponseHeaderBytes: maxHeader,
