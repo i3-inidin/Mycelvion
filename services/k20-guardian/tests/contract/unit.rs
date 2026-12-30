@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use k20_guardian::api;
 use mycelvion_callctx::Call;
-use mycelvion_contract::Cause;
+use mycelvion_contract::{Cause, with_causes};
 use mycelvion_service::{Client, Input, Provider, Settings, run};
 use mycelvion_trust::halt::Scope;
 use mycelvion_trust::local_kernel::LocalKernel;
@@ -92,6 +92,9 @@ async fn a_guardian_without_a_valid_document_does_not_start() {
     // Any file that is no document of a guardian.
     let other = concat!(env!("CARGO_MANIFEST_DIR"), "/unit.json");
     let ended = watch(&kernel, other, async |_| {}).await;
-    let fault = ended.unwrap_err().to_string();
-    assert!(fault.contains("the configuration of the guardian"), "{fault}");
+    let fault = with_causes(ended.unwrap_err().as_ref());
+    assert!(
+        fault.contains("the configuration of the guardian"),
+        "{fault}"
+    );
 }

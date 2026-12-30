@@ -18,7 +18,5 @@ pub const ERRORS: &[u8] = include_bytes!("api/generated/k20.errors.v1.json");
 /// Returns [`Unusable`] when the generated contract cannot be read.
 pub fn provided() -> Result<Provided, Unusable> {
     let provided = Provided::new(CONTRACT)?;
-    Ok(provided
-        .during_halt("getProfile")
-        .during_halt("listProbes"))
+    Ok(provided.during_halt("getProfile").during_halt("listProbes"))
 }
