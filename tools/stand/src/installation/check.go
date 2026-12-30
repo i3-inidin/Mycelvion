@@ -36,6 +36,7 @@ func (i *Installation) check() error {
 			faults.add("%s has the workload of another component", unit.Name)
 		}
 		faults.parts(unit)
+		faults.database(unit)
 		faults.contracts(unit)
 		faults.configuration(unit)
 		faults.programs(unit)
@@ -63,6 +64,18 @@ func (f *faults) parts(unit Unit) {
 	}
 	if unit.Configuration != "" && unit.Configuration != first.Configuration {
 		f.add("the part %s of %s has another configuration than its first unit", unit.Part, unit.Name)
+	}
+}
+
+// database checks that a unit shares the database of another one only within its component.
+func (f *faults) database(unit Unit) {
+	has := func(each Unit) bool { return each.Workload == unit.DatabaseOf && each.Keeper == each.Workload }
+	if unit.DatabaseOf == "" {
+		return
+	}
+	if componentOf(unit.DatabaseOf) != unit.Component() || !slices.ContainsFunc(f.units.Units, has) {
+		f.add("%s works with the database of %s, which is no unit of its component that has one",
+			unit.Name, unit.DatabaseOf)
 	}
 }
 
@@ -117,7 +130,7 @@ func (f *faults) programs(unit Unit) {
 	if unit.Program == nil {
 		return
 	}
-	if len(unit.contracts()) > len(unit.Calls) || len(unit.Volumes) > 0 || unit.Database || unit.Outside != "" {
+	if len(unit.contracts()) > len(unit.Calls) || len(unit.Volumes) > 0 || unit.Keeper != "" || unit.Outside != "" {
 		f.add("%s is a program, so all it can do in the installation is to be asked and to call", unit.Name)
 	}
 	if len(f.units.Users(unit.Workload)) == 0 {

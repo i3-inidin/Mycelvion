@@ -236,6 +236,21 @@
         "companion": false
        }
       }
+     },
+     {
+      "if": {
+       "required": [
+        "database_of"
+       ]
+      },
+      "then": {
+       "properties": {
+        "database": false,
+        "part": false,
+        "program": false,
+        "companion": false
+       }
+      }
      }
     ],
     "properties": {
@@ -290,8 +305,12 @@
       }
      },
      "database": {
-      "description": "The unit has a database of its own",
+      "description": "The unit has a database of its own. All units of a program have that of the first one.",
       "type": "boolean"
+     },
+     "database_of": {
+      "description": "The unit works with the database of another unit of its component, named by the name in the certificate of that one. This is for units whose tables are in a library that both use, such as the two of K09. No unit reaches the database of another component.\n",
+      "$ref": "#/$defs/k18-unit.Workload"
      },
      "volumes": {
       "description": "Directories of the unit that outlive its container",

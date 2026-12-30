@@ -67,7 +67,7 @@ func (i *Installation) readUnits(repository fs.FS) error {
 		}
 	}
 	for index := range i.Units {
-		i.Units[index].First = first[i.Units[index].Name]
+		i.Units[index].Keeper = i.Units[index].keeper(first[i.Units[index].Name])
 	}
 	return nil
 }

@@ -12,7 +12,7 @@
     "k18.key-service.v1"
   ],
   "publishes": "k09.events.v1",
-  "database": true,
+  "database_of": "k09",
   "programs": [
     "k09-originals",
     "k09-extraction",

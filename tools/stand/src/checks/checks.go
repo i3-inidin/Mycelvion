@@ -35,8 +35,9 @@ func Names() []string {
 }
 
 // judge looks at the answer of a unit and says what is wrong with it. Allowed says whether the
-// contract names the caller; there is no refusal when the unit did what was asked.
-type judge func(allowed bool, refusal *problem.Problem) error
+// contract names the caller; there is no refusal when the unit did what was asked. A program that is not
+// ours has no operation.
+type judge func(operation *contract.Operation, allowed bool, refusal *problem.Problem) error
 
 // round is one call of every operation as every caller.
 type round struct {
@@ -136,7 +137,7 @@ func (r *round) program(ctx context.Context, unit installation.Unit) {
 	}
 	refusal, err := r.request(ctx, unit, names[0])
 	if err == nil {
-		err = r.judge(false, refusal)
+		err = r.judge(nil, false, refusal)
 	}
 	r.done(unit, "a request as "+names[0], err)
 }
@@ -221,5 +222,5 @@ func (r *round) call(
 	if err != nil {
 		return err
 	}
-	return r.judge(allows(operation, caller), refusal)
+	return r.judge(operation, allows(operation, caller), refusal)
 }
