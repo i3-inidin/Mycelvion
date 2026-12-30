@@ -2,9 +2,14 @@
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
  "version": "0.10.0",
- "consumers": [],
+ "consumers": [
+  "all"
+ ],
  "content": {
   "contract": "k03.catalogues.v1",
+  "x-mycelvion-consumers": [
+   "all"
+  ],
   "version": "0.10.0",
   "data_classes": [
    {

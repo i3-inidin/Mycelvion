@@ -5,6 +5,7 @@
 # Legal points are operator information, not legal advice and not a go-live condition.
 # Licence: AGPL-3.0-only
 contract: k18.feature-catalogue.v1
+x-mycelvion-consumers: [all]
 version: 0.3.0
 licence: AGPL-3.0-only
 features:

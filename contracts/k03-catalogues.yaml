@@ -3,6 +3,7 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
+x-mycelvion-consumers: [all]
 version: 0.10.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.

@@ -19,6 +19,44 @@ jobs:
         run: python3 -m pip install --user pyyaml==6.0.3 jsonschema==4.26.0
       - name: Parse contracts, validate JSON Schemas, resolve $ref and Markdown links, check indexes
         run: python3 tools/check_contracts.py
+      - name: Check identifier, version, consumers and callers of every contract
+        run: python3 tools/contracts/declarations.py
+
+  compatibility:
+    name: contract changes and versions
+    runs-on: ubuntu-latest
+    env:
+      OASDIFF_VERSION: 1.46.0
+      OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+      BUF_VERSION: 1.76.0
+      BUF_SHA256: a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Install the pinned comparison tools
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/oasdiff.tar.gz" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/buf" \
+            "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-x86_64"
+          sha256sum --check --strict <<EOF
+          ${OASDIFF_SHA256}  $RUNNER_TEMP/oasdiff.tar.gz
+          ${BUF_SHA256}  $RUNNER_TEMP/buf
+          EOF
+          mkdir -p "$HOME/bin"
+          tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$HOME/bin" oasdiff
+          install -m 0755 "$RUNNER_TEMP/buf" "$HOME/bin/buf"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          python3 -m pip install --user pyyaml==6.0.3
+      - name: Test the comparison
+        env:
+          PYTHONPATH: tools/contracts
+        run: python3 -m unittest discover -s tools/contracts/tests
+      - name: Compare with the contracts of the base
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: tools/contracts/check-compatibility.sh "$BASE"
 
   lint:
     name: OpenAPI and AsyncAPI lint

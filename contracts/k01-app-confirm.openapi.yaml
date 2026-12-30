@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.1.0"
+  version: "0.2.0"
   description: "Interface that an operator's customer app backend implements so that k01-front can\
     \ ask a customer to confirm a conversation in the operator's own app (ADR-0031, K01 LLD part 2,\
     \ 3.1). Mycelvion runs no app and sends no push messages. Called by k01-front over the egress\
@@ -22,6 +22,9 @@ servers:
   variables:
     app_backend:
       default: app-backend.example.com
+security:
+- mtls: []
+- backendCredential: []
 tags:
 - name: Confirmations
 paths:
@@ -74,3 +77,12 @@ paths:
                 properties:
                   state: { type: string, enum: [pending, confirmed, declined, expired] }
                   chosen: { type: string, pattern: "^[0-9]{2}$", description: "Number the customer picked; required when confirmed" }
+components:
+  securitySchemes:
+    mtls:
+      type: mutualTLS
+      description: Certificate of k01-front that the operator's backend trusts.
+    backendCredential:
+      type: http
+      scheme: bearer
+      description: Credential the operator's backend has given k01-front; k01-front holds it as a K18 secret (ADR-0038).
