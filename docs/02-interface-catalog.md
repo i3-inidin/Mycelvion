@@ -150,7 +150,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k08.builder.v1` | K08 | K01, K04, K21 | OpenAPI | draft (stage 2), [file](../contracts/k08-builder.openapi.yaml) |
 | `k08.test-case.v1` | K08 | K08, K21 | JSON Schema | draft (stage 2), [file](../contracts/k08-test-case.schema.yaml) |
 | `k08.events.v1` | K08 | K04, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k08-events.asyncapi.yaml) |
-| `k19.action-token.v1` (from `capability.v1`) | K19 | K02, K11, K14, K20 | OpenAPI | draft (stage 2), [file](../contracts/k19-action-token.openapi.yaml) |
+| `k19.action-token.v1` (from `capability.v1`) | K19 | K11, K14, K20 | OpenAPI | draft (stage 2), [file](../contracts/k19-action-token.openapi.yaml) |
 | `k19.action-token-claims.v1` | K19 | K11, K20, targets | JSON Schema | draft (stage 2), [file](../contracts/k19-action-token.schema.yaml) |
 | `k19.events.v1` | K19 | K11, K15, K20, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k19-events.asyncapi.yaml) |
 | `k11.action.v1` | K11 | K01, K02, K06, K07, K12, K20, K21 | OpenAPI | draft (stage 2), [file](../contracts/k11-action.openapi.yaml) |
