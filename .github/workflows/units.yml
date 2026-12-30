@@ -1,5 +1,7 @@
 # Checks, builds and tests the services, libraries and tools a change touches (guideline 5).
 # Only the changed units and what depends on them run; a change to a toolchain or to CI runs all.
+# Units share jobs: GitHub runs only a few jobs at a time, and what the units have in common is then
+# installed and compiled once (tools/ci/changed_units.py).
 name: units
 
 on:
@@ -9,6 +11,11 @@ on:
 
 permissions:
   contents: read
+
+# Naming the shell makes GitHub set pipefail: a step fails when any part of a pipe fails.
+defaults:
+  run:
+    shell: bash
 
 concurrency:
   group: units-${{ github.ref }}
@@ -34,6 +41,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Test the scripts that share and check the units
+        run: python3 -m unittest discover --start-directory tools/ci/tests
       - id: plan
         name: List the units this change affects
         env:
@@ -41,22 +50,23 @@ jobs:
         run: python3 tools/ci/changed_units.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
 
   go:
-    name: go ${{ matrix.unit }}
+    name: go ${{ matrix.job.name }}
     needs: plan
     if: needs.plan.outputs.go != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        unit: ${{ fromJSON(needs.plan.outputs.go) }}
+        job: ${{ fromJSON(needs.plan.outputs.go) }}
+    env:
+      UNITS: ${{ matrix.job.units }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: .go-version
-          cache-dependency-path: |
-            ${{ matrix.unit }}/go.mod
-            ${{ matrix.unit }}/go.sum
+          cache: false
       - name: Install the pinned linter and vulnerability checker
         run: |
           archive="golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64"
@@ -71,10 +81,10 @@ jobs:
       - name: Install the contract generator's dependency
         run: python3 -m pip install --user --quiet pyyaml==6.0.3
       - name: Run the Go checks
-        run: tools/ci/check-go.sh "${{ matrix.unit }}"
+        run: tools/ci/check-units.sh go $UNITS
       - name: Offer corrected files as a patch
         if: failure()
-        run: tools/ci/collect-fixes.sh "${{ matrix.unit }}"
+        run: tools/ci/collect-fixes.sh $UNITS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -84,21 +94,37 @@ jobs:
           retention-days: 3
 
   rust:
-    name: rust ${{ matrix.unit }}
+    name: rust ${{ matrix.job.name }}
     needs: plan
     if: needs.plan.outputs.rust != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        unit: ${{ fromJSON(needs.plan.outputs.rust) }}
+        job: ${{ fromJSON(needs.plan.outputs.rust) }}
+    env:
+      UNITS: ${{ matrix.job.units }}
+      # All crates of the job compile into one directory, so that they share what they depend on.
+      CARGO_TARGET_DIR: /tmp/target
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: rustup toolchain install && rustc --version
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Restore the crates of others that an earlier run compiled
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        env:
+          TOOLCHAIN: rust-${{ hashFiles('rust-toolchain.toml') }}
         with:
-          workspaces: ${{ matrix.unit }}
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ${{ env.CARGO_TARGET_DIR }}
+          key: ${{ env.TOOLCHAIN }}-${{ matrix.job.name }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ env.TOOLCHAIN }}-${{ matrix.job.name }}-
+            ${{ env.TOOLCHAIN }}-
       - name: Install the pinned supply chain checker
         run: |
           name="cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl"
@@ -111,10 +137,17 @@ jobs:
       - name: Install the contract generator's dependency
         run: python3 -m pip install --user --quiet pyyaml==6.0.3
       - name: Run the Rust checks
-        run: tools/ci/check-rust.sh "${{ matrix.unit }}"
+        run: tools/ci/check-units.sh rust $UNITS
+      - name: Leave only the crates of others for the next run
+        run: |
+          for unit in $UNITS; do
+            name=$(cargo metadata --manifest-path "$unit/Cargo.toml" --no-deps --format-version 1 | jq -r '.packages[].name')
+            cargo clean --manifest-path "$unit/Cargo.toml" --package "$name"
+          done
+          du -sh "$CARGO_TARGET_DIR"
       - name: Offer corrected files as a patch
         if: failure()
-        run: tools/ci/collect-fixes.sh "${{ matrix.unit }}"
+        run: tools/ci/collect-fixes.sh $UNITS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
