@@ -5,7 +5,7 @@ title: "K11 rulebook (contract k11.rulebook.v1)"
 description: >
   Rule documents, their life, what K11 signs, and what a rule sees when it is evaluated
   (K11 LLD 3.2). K20 reads the prohibitions from K11, checks both signatures and evaluates them
-  with its own evaluator on its own facts (K20 LLD 2). Version 0.1.0.
+  with its own evaluator on its own facts (K20 LLD 2). Version 0.1.1.
 x-mycelvion-contract: k11.rulebook.v1
 x-mycelvion-consumers: [k01, k08, k20]
 $ref: "#/$defs/RuleDocument"
@@ -237,13 +237,19 @@ $defs:
             type: array
             items: { type: string, enum: [archive, encrypted, executable, mismatch, sensitive_name] }
       amounts:
-        description: Amounts of money in the text
+        description: Amounts of money in the text, a number next to the mark of a currency
         type: object
         required: [count, largest_cents]
         additionalProperties: false
         properties:
-          count: { type: integer, minimum: 0 }
-          largest_cents: { type: integer, minimum: 0, description: Largest one in cents of its currency; 0 without any }
+          count: { type: integer, minimum: 0, description: Different amounts }
+          largest_cents:
+            description: >
+              Largest one in hundredths of its currency; 0 without any, and 2^53 - 1 for everything
+              above. Where a number can be read in two ways, the larger one counts.
+            type: integer
+            minimum: 0
+            maximum: 9007199254740991
       personal_data:
         type: object
         required: [count, classes]

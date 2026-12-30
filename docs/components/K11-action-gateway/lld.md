@@ -155,6 +155,8 @@ Each step is stored before the next one begins, and no transaction stays open du
 |---|---|---|
 | Account numbers | IBAN with the structure of its country and right check digits: plain; with up to 8 marks between two signs; over ends of lines and from the subject into the body; in Base64, also of Base64; in German and English number words | Paraphrases, pictures, references, other encodings and languages, letters of other alphabets that only look alike |
 | Recipients | How many, how many of them in the domains of the organisation, and the domains of the others. A subdomain is internal only if it is listed | Forwarding rules and lists behind an address |
+| Amounts | A number next to the sign, code or name of a currency, in German, English or Swiss form, also in thousands, millions and billions. If it can be read in two ways, the larger amount counts | Amounts in words, numbers without a currency, currencies that are not listed in the code |
+| Personal data | Addresses of mailboxes; telephone numbers with the code of a country, with the zero before the area, or behind a word such as "Tel."; national numbers of Estonia, Lithuania, Germany (tax and pension insurance), Austria and Switzerland by form and check digit; account numbers as above | Names, addresses of houses, descriptions of people, numbers of other countries. A country is added with its cases in the corpus first |
 
 ### 3.3 Signed decision
 
@@ -303,6 +305,6 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for account numbers and recipients (3.2) | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments (3.2) | Built part by part, the rules before what uses them |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |
