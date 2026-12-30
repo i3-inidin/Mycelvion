@@ -21,3 +21,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - A connection that is set up while a unit ends no longer holds it for 20 seconds.
+- An answer without a body no longer leaves the warning `answer not sent` in the log.
