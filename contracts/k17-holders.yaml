@@ -45,9 +45,14 @@ holders:
       These objects are erased with everything derived from them; objects of others that mention the
       person are listed for the decision of the controller
   - component: k12
-    holds: Personal store and references in run records
-    access: Entries of the personal store
-    erasure: References in run records are removed; the keys of the personal store are destroyed
+    holds: Personal store, run records and feedback
+    access: >-
+      Run records with the feedback of the person, and the number of entries in their personal store;
+      only the person can open these entries, in K01
+    erasure: >-
+      The personal store is deleted and its keys are destroyed; run records stay as numbers without the
+      person, the run, the agent and every reference
+    export: { contract: k12.experience.v1, operation: exportRuns }
     rings:
       - { purpose: k12.user, per: person }
   - component: k13
