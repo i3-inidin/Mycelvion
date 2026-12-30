@@ -55,8 +55,8 @@ sequenceDiagram
 
 | Error from K02 | What the person sees |
 |---|---|
-| `access_denied` | Page `forbidden.denied`. The reason is in K02's evidence entry |
-| `login_required` | K01 begins again with a fresh sign-in (`prompt=login`). If K02 says the same after that, the page `forbidden.denied` |
+| `access_denied` | Page `forbidden.sign_in`. The reason is in K02's evidence entry, and K01 adds none: anybody can open `/signed-in` with this error |
+| `login_required` | K01 begins again with a fresh sign-in (`prompt=login`). If K02 says the same after that, the page `forbidden.sign_in` |
 | `temporarily_unavailable`, `server_error` | Page `unavailable.provider` |
 | A state that belongs to no attempt of this browser | Page `invalid.sign_in`; K01 does not ask K02 at all |
 
@@ -96,7 +96,7 @@ K01 writes `k01.session` with `ended` for the first, with `expired` for the othe
 
 ## 4. What leaves the installation
 
-**Errors** are problems (RFC 9457) with only `type`, `title`, `status`, `code`, `class` and `retryable`. K01 removes origin, hops and the reference to the evidence entry (ADR-0042). Only an error of the class `invalid` says in `detail` which field does not fit, because the caller has to correct it. Every denial has the code `k01.forbidden.denied`, whatever its reason is. The two exceptions tell nothing about rights: `forbidden.signed_out` and `forbidden.foreign_page`.
+**Errors** are problems (RFC 9457) with only `type`, `title`, `status`, `code`, `class` and `retryable`. K01 removes origin, hops and the reference to the evidence entry (ADR-0042). Only an error of the class `invalid` says in `detail` which field does not fit, because the caller has to correct it. Every denial has the code `k01.forbidden.denied`, whatever its reason is. The three exceptions tell nothing about rights inside the platform: `forbidden.signed_out`, `forbidden.sign_in` and `forbidden.foreign_page`.
 
 **The reference for support** is the run in the header `Mycelvion-Run`. An administrator finds the whole chain with it.
 
