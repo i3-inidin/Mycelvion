@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Detectors for account numbers in five forms, recipients outside the organisation, amounts of money and personal data, checked against a corpus for K20 as well. No operation uses them yet.
 - The check of a rule document: what its module in Rego may define, read and call, and its tests (`k11.rulebook.v1` 0.2). No operation uses it yet.
 - The combination of the rules in force into one decision, and five rules of the product: about account numbers, open invoices, recipients outside, large payments and repeated attempts. No operation uses them yet.
+- The rules for the attempts of a plan step and for referrals: an attempt gets one action token at most, a second one follows only a first one that did nothing or whose tool does the same request only once, and a confirmation is about exactly one action. No operation uses them yet.
 
 ### Changed
 

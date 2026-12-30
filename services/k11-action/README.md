@@ -10,6 +10,8 @@ Every operation answers `k11.unavailable.not_built` until it is built; identity,
 |---|---|
 | `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
 | `installation` | What is connected: targets, tools and the domains of the organisation (LLD 2.5) |
+| `declaration` | What K11 decides about an action, for which attempt of a plan step, and when an attempt is used up (LLD 3.1 and 3.5) |
+| `referral` | Actions that wait for a person: what a confirmation is bound to and how long it counts (LLD 3.4) |
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
 | `rulebook` | The rules: what the module of one may do, its tests, how the rules in force become one decision, and those of the product in `shipped` (LLD 3.2) |
 
