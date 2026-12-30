@@ -26,6 +26,8 @@ None; the service passes `Enrolment` (name, address of K22, credential, bundle k
 
 With `Enrolment::state`, certificate and key survive a restart of the process in a file on the unit's own memory file system; without it a restarted unit needs a new credential. `Identity::run` renews after two thirds of the certificate's life and refreshes the bundle every 10 minutes and the lists every 5. `Identity::degraded` says what is out of date.
 
+A client asks a connection on which nothing has come for 5 seconds whether its other end is still there, and gives it up without an answer in the next 5. So calls get to another instance soon when a host is gone without a word. A new connection goes to the first address of a host at which the component proves its name. All addresses share 10 seconds, so an instance that does not answer does not hide the others.
+
 ## Security notes
 
 - The bundle key comes with the package. The key inside K22's answer is never used.

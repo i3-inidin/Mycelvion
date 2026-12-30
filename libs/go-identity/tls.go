@@ -89,15 +89,20 @@ func Peer(state *tls.ConnectionState) (Name, bool) {
 	return name, err == nil
 }
 
-// Transport returns an HTTP transport for calls to one component. It gives up a connection whose other
-// end is gone without a word, as after a loss of power; otherwise all calls would go on waiting for that
-// end, although another instance of the component could answer them.
+// Transport returns an HTTP transport for calls to one component.
 func (i *Identity) Transport(component string) *http.Transport {
+	return transport(i.ClientTLS(component))
+}
+
+// transport gets calls away from an instance that is gone without a word, as after a loss of power, to
+// another one that can answer them: it gives up a connection whose other end is silent, and it opens a
+// new one to an instance that answers.
+func transport(settings *tls.Config) *http.Transport {
 	return &http.Transport{
-		TLSClientConfig:        i.ClientTLS(component),
+		DialTLSContext:         dial(settings),
+		TLSClientConfig:        settings, // the same that dial reads for every connection
 		ForceAttemptHTTP2:      true,
 		HTTP2:                  &http.HTTP2Config{SendPingTimeout: quiet, PingTimeout: quiet},
-		TLSHandshakeTimeout:    10 * time.Second,
 		IdleConnTimeout:        90 * time.Second,
 		MaxIdleConnsPerHost:    16,
 		MaxResponseHeaderBytes: maxHeader,
