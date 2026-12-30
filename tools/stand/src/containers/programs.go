@@ -1,0 +1,69 @@
+// Programs that are not ours. Each has a network it shares only with its companion, so that the
+// companion is the only way to it, and only the rights its description asks for (K18 LLD 5.1).
+
+package containers
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+)
+
+// addProgram adds a program, the companion before it, and the volume with its data.
+func (s *Stand) addProgram(content *file, unit installation.Unit) {
+	content.Networks[unit.Workload] = network{Internal: true}
+	content.Services[unit.Workload] = s.companion(unit)
+	program := s.program(unit)
+	if unit.Program.Data != "" {
+		content.Volumes[unit.Workload] = struct{}{}
+		owner := unit.Workload + "-owner"
+		content.Services[owner] = s.owner(unit)
+		program.After = map[string]condition{owner: {"service_completed_successfully"}}
+	}
+	content.Services[unit.Workload+"-program"] = program
+}
+
+// companion returns the container before a program. It has the name and the certificate of the program.
+func (s *Stand) companion(program installation.Unit) service {
+	unit := *s.installation.Companion
+	unit.Workload = program.Workload
+	described := s.unit(unit, 0)
+	described.Networks[program.Workload] = attachment{}
+	described.Environment["MYCELVION_K18_PROGRAM"] = program.Workload
+	for name, value := range map[string]string{
+		"PROGRAM_ADDRESS": program.Workload + "-program:" + strconv.Itoa(program.Program.Port),
+		"PROGRAM_CALLERS": strings.Join(s.installation.Users(program.Workload), ","),
+		"PROGRAM_HEALTH":  program.Program.Health,
+	} {
+		described.Environment[setting(program, name)] = value
+	}
+	return described
+}
+
+// program returns the container of a program.
+func (s *Stand) program(unit installation.Unit) service {
+	given := unit.Program
+	described := service{
+		Image: given.Image, User: given.User, Command: given.Arguments, Environment: given.Environment,
+		Temporary: given.Temporary, ReadOnly: given.Writable == "", Dropped: []string{"ALL"},
+		Security: []string{"no-new-privileges:true"}, Memory: fmt.Sprintf("%dm", given.Memory), Processes: 2048,
+		Networks: map[string]attachment{unit.Workload: {}},
+	}
+	if given.Data != "" {
+		described.Volumes = []volume{{Type: "volume", Source: unit.Workload, Target: given.Data}}
+	}
+	return described
+}
+
+// owner returns a container that gives the volume of a program to the user of the program and ends.
+// The storage of a real installation does the same when it creates a volume.
+func (s *Stand) owner(unit installation.Unit) service {
+	return service{
+		Image: databaseImage, User: "0:0", Entry: []string{"chown", unit.Program.User, "/data"},
+		Volumes:     []volume{{Type: "volume", Source: unit.Workload, Target: "/data"}},
+		NetworkMode: "none", ReadOnly: true, Dropped: []string{"ALL"}, Added: []string{"CHOWN"},
+		Security: []string{"no-new-privileges:true"}, Memory: "64m", Processes: 8,
+	}
+}

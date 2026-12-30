@@ -80,6 +80,10 @@ func (r *round) done(unit installation.Unit, what string, fault error) {
 // unit calls all operations of one unit as every component that may call them and as one that may
 // not.
 func (r *round) unit(ctx context.Context, unit installation.Unit) {
+	if unit.Program != nil {
+		r.program(ctx, unit)
+		return
+	}
 	peers := map[string]*peer{}
 	defer func() {
 		for _, each := range peers {
@@ -104,6 +108,39 @@ func (r *round) unit(ctx context.Context, unit installation.Unit) {
 			}
 		}
 	}
+}
+
+// program sends a request to a program that is not ours, as a component that does not use it. What
+// the program answers its users is no contract of ours.
+func (r *round) program(ctx context.Context, unit installation.Unit) {
+	stranger := "k01"
+	if unit.Component() == stranger {
+		stranger = "k02"
+	}
+	refusal, err := r.request(ctx, unit, stranger)
+	if err == nil {
+		err = r.judge(false, refusal)
+	}
+	r.done(unit, "a request as "+stranger, err)
+}
+
+// request sends a plain request and returns the problem in its answer. Any other answer is an error.
+func (r *round) request(ctx context.Context, unit installation.Unit, caller string) (*problem.Problem, error) {
+	as, err := r.peer(ctx, unit, caller)
+	if err != nil {
+		return nil, err
+	}
+	defer as.transport.CloseIdleConnections()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.stand.Address(unit.Workload), nil)
+	if err != nil {
+		return nil, err
+	}
+	response, err := as.transport.RoundTrip(request)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = response.Body.Close() }()
+	return problem.Read(response)
 }
 
 // allows reports whether a caller may use an operation.

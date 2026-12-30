@@ -55,14 +55,47 @@ func New(units *installation.Installation, directory, tag string, callers []stri
 	}
 }
 
-// names returns every workload that gets a certificate, in a fixed order.
+// names returns everything that has an address or a certificate, in a fixed order.
 func (s *Stand) names() []string {
 	names := append([]string{databaseName, eventsName, administrator}, s.callers...)
 	for _, each := range s.installation.Units {
-		names = append(names, each.Workload)
+		names = append(names, each.Places()...)
 	}
 	slices.Sort(names)
 	return slices.Compact(names)
+}
+
+// components says for whom K22 makes credentials, in the form its stand-in reads. A unit whose
+// instances know each other gets one for each of them.
+func (s *Stand) components() string {
+	names := append([]string{databaseName, eventsName, administrator}, s.callers...)
+	several := map[string]int{}
+	for _, each := range s.installation.Units {
+		names = append(names, each.Workload)
+		several[each.Workload] = each.Instances
+	}
+	slices.Sort(names)
+	var entries []string
+	for _, name := range slices.Compact(names) {
+		switch {
+		case name == Authority:
+		case several[name] > 0:
+			entries = append(entries, fmt.Sprintf("%s:%d", name, several[name]))
+		default:
+			entries = append(entries, name)
+		}
+	}
+	return strings.Join(entries, ",")
+}
+
+// place returns the name of the container that answers for a workload, the first of several.
+func (s *Stand) place(workload string) string {
+	for _, each := range s.installation.Units {
+		if each.Workload == workload {
+			return each.Places()[0]
+		}
+	}
+	return workload
 }
 
 // path returns a place in the directory of the stand.
@@ -72,7 +105,7 @@ func (s *Stand) path(parts ...string) string {
 
 // Address returns the address at which this machine reaches a unit.
 func (s *Stand) Address(workload string) string {
-	return "https://" + s.host(workload) + ":" + port
+	return "https://" + s.host(s.place(workload)) + ":" + port
 }
 
 // Identity lets the stand act as a workload. For a running unit it uses a copy of the certificate the
@@ -86,7 +119,7 @@ func (s *Stand) Identity(ctx context.Context, workload string) (*identity.Identi
 	state := s.path("acting", workload+".pem")
 	isIt := func(each installation.Unit) bool { return each.Workload == workload }
 	if _, err := os.Stat(state); err != nil && slices.ContainsFunc(s.installation.Units, isIt) {
-		kept, err := os.ReadFile(s.path("identity", workload, "identity.pem"))
+		kept, err := os.ReadFile(s.path("identity", s.place(workload), "identity.pem"))
 		if err != nil {
 			return nil, fmt.Errorf("%s has no certificate yet: %w", workload, err)
 		}

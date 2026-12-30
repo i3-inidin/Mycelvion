@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
@@ -29,9 +30,10 @@ const (
 
 // file is the part of the Compose format the stand uses.
 type file struct {
-	Name     string             `json:"name"`
-	Networks map[string]network `json:"networks"`
-	Services map[string]service `json:"services"`
+	Name     string              `json:"name"`
+	Networks map[string]network  `json:"networks"`
+	Services map[string]service  `json:"services"`
+	Volumes  map[string]struct{} `json:"volumes,omitzero"`
 }
 
 type network struct {
@@ -42,16 +44,24 @@ type network struct {
 type service struct {
 	Image       string                `json:"image"`
 	User        string                `json:"user"`
+	Entry       []string              `json:"entrypoint,omitzero"`
 	Command     []string              `json:"command,omitzero"`
 	Environment map[string]string     `json:"environment,omitzero"`
 	Volumes     []volume              `json:"volumes,omitzero"`
-	Networks    map[string]attachment `json:"networks"`
+	Networks    map[string]attachment `json:"networks,omitzero"`
+	NetworkMode string                `json:"network_mode,omitzero"`
+	After       map[string]condition  `json:"depends_on,omitzero"`
 	Temporary   []string              `json:"tmpfs,omitzero"`
 	ReadOnly    bool                  `json:"read_only"`
 	Dropped     []string              `json:"cap_drop"`
+	Added       []string              `json:"cap_add,omitzero"`
 	Security    []string              `json:"security_opt"`
 	Memory      string                `json:"mem_limit"`
 	Processes   int                   `json:"pids_limit"`
+}
+
+type condition struct {
+	Condition string `json:"condition"`
 }
 
 type volume struct {
@@ -62,7 +72,8 @@ type volume struct {
 }
 
 type attachment struct {
-	Address string `json:"ipv4_address,omitzero"`
+	Address string   `json:"ipv4_address,omitzero"`
+	Aliases []string `json:"aliases,omitzero"`
 }
 
 // compose returns the file for the whole installation.
@@ -73,14 +84,21 @@ func (s *Stand) composeFile() ([]byte, error) {
 			Internal: true, IPAM: map[string]any{"config": []map[string]string{{"subnet": subnet}}},
 		}},
 		Services: map[string]service{databaseName: s.database(), eventsName: s.events()},
+		Volumes:  map[string]struct{}{},
 	}
 	for _, unit := range s.installation.Units {
-		described := s.unit(unit)
-		if unit.Outside != "" {
-			described.Networks[outside] = attachment{}
-			content.Networks[outside] = network{}
+		if unit.Program != nil {
+			s.addProgram(&content, unit)
+			continue
 		}
-		content.Services[unit.Workload] = described
+		for index, place := range unit.Places() {
+			described := s.unit(unit, index)
+			if unit.Outside != "" {
+				described.Networks[outside] = attachment{}
+				content.Networks[outside] = network{}
+			}
+			content.Services[place] = described
+		}
 	}
 	return json.Marshal(content, json.Deterministic(true), jsontext.Multiline(true))
 }
@@ -95,47 +113,77 @@ func (s *Stand) container(name, image string) service {
 	}
 }
 
-// unit returns the container of one of our units with its settings and only its own directories.
-func (s *Stand) unit(unit installation.Unit) service {
-	described := s.container(unit.Workload, "mycelvion/"+unit.Name+":"+s.tag)
+// unit returns the container of one instance of a unit with its settings and only its own directories.
+func (s *Stand) unit(unit installation.Unit, index int) service {
+	place := unit.Places()[index]
+	described := s.container(place, "mycelvion/"+unit.Name+":"+s.tag)
+	if unit.Instances > 0 {
+		described.Networks[platform] = attachment{Address: s.host(place), Aliases: []string{unit.Workload}}
+	}
 	described.Environment = map[string]string{}
-	for name, value := range s.settings(unit) {
-		described.Environment["MYCELVION_"+strings.ToUpper(unit.Component())+"_"+name] = value
+	for name, value := range s.settings(unit, index) {
+		described.Environment[setting(unit, name)] = value
 	}
 	if unit.Workload == Authority {
 		described.Volumes = []volume{s.mount("authority", "/data/authority"), s.mount("enrolment", "/data/enrolment")}
 		return described
 	}
 	described.Volumes = []volume{
-		s.input("enrolment/"+unit.Workload, "/run/enrolment"), s.mount("identity/"+unit.Workload, "/run/identity"),
+		s.input("enrolment/"+place, "/run/enrolment"), s.mount("identity/"+place, "/run/identity"),
 	}
 	if unit.Database {
 		described.Volumes = append(described.Volumes, s.input("database/"+unit.Workload, "/run/database"))
 	}
+	for _, each := range unit.Volumes {
+		described.Volumes = append(described.Volumes, s.mount(kept(place, each), inside(each)))
+	}
 	return described
 }
 
-// settings returns the settings of a unit without the prefix of its component. All of them follow
-// from its description.
-func (s *Stand) settings(unit installation.Unit) map[string]string {
+// setting returns the full name of a setting of a unit.
+func setting(unit installation.Unit, name string) string {
+	return "MYCELVION_" + strings.ToUpper(unit.Component()) + "_" + name
+}
+
+// kept returns where the stand keeps a directory of a unit that outlives its container, and inside
+// where the unit finds it.
+func kept(place string, volume installation.Volume) string {
+	return "data/" + place + "/" + strings.ToLower(volume.Setting)
+}
+
+func inside(volume installation.Volume) string {
+	return "/data/" + strings.ToLower(volume.Setting)
+}
+
+// settings returns the settings of an instance of a unit without the prefix of its component. All of
+// them follow from its description.
+func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings := map[string]string{"INSTALLATION": Name, "PROFILE": "development"}
 	if unit.Workload == Authority {
 		settings["AUTHORITY_DIR"], settings["CREDENTIAL_DIR"] = "/data/authority", "/data/enrolment"
-		names := slices.DeleteFunc(s.names(), func(name string) bool { return name == Authority })
-		settings["COMPONENTS"] = strings.Join(names, ",")
+		settings["COMPONENTS"] = s.components()
 		return settings
 	}
-	settings["K22_ADDRESS"] = "https://" + Authority + ":" + port
+	settings["K22_ADDRESS"] = addressOf(Authority)
 	settings["K22_CREDENTIAL_FILE"] = "/run/enrolment/credential"
 	settings["K22_BUNDLE_KEY_FILE"] = "/run/enrolment/bundle-key.pem"
 	settings["STATE_DIR"] = "/run/identity"
 	for _, name := range unit.Calls {
 		provider := s.installation.Provider(name)
-		address := "https://" + provider + ":" + port
-		settings[strings.ToUpper(strings.ReplaceAll(provider, "-", "_"))+"_ADDRESS"] = address
+		settings[addressSetting(provider)] = addressOf(provider)
 		if name == "k02.identity.v1" {
-			settings["ISSUER"] = address
+			settings["ISSUER"] = addressOf(provider)
 		}
+	}
+	for _, program := range unit.Programs {
+		settings[addressSetting(program)] = addressOf(program)
+	}
+	for _, each := range unit.Volumes {
+		settings[each.Setting] = inside(each)
+	}
+	if unit.Instances > 0 {
+		settings["INSTANCE"] = strconv.Itoa(index + 1)
+		settings["INSTANCES"] = strings.Join(unit.Places(), ":"+port+",") + ":" + port
 	}
 	if unit.UsesEvents() {
 		settings["EVENTS_ADDRESS"] = eventsName + ":4222"
@@ -146,6 +194,16 @@ func (s *Stand) settings(unit installation.Unit) map[string]string {
 		settings["DATABASE_USER"], settings["DATABASE_PASSWORD_FILE"] = name, "/run/database/password"
 	}
 	return settings
+}
+
+// addressOf returns the address at which units reach a workload, and addressSetting the setting that
+// holds it.
+func addressOf(workload string) string {
+	return "https://" + workload + ":" + port
+}
+
+func addressSetting(workload string) string {
+	return strings.ToUpper(strings.ReplaceAll(workload, "-", "_")) + "_ADDRESS"
 }
 
 // database returns PostgreSQL with post-quantum TLS only. A client needs a certificate of the

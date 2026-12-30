@@ -67,6 +67,46 @@ func TestConnectionsFollowFromTheDescriptions(t *testing.T) {
 	}
 }
 
+// The descriptions of a companion, a program and a unit that uses it.
+const (
+	before = `{"unit": "k18-companion", "provides": [], "calls": ["k13.evidence.v1"], "companion": true}`
+	cache  = `{"unit": "k05-cache", "workload": "k05-cache", "provides": [], "calls": [], "program": {
+		"image": "example.org/cache:1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		"user": "1000:1000", "port": 6000, "health": "/", "memory": 64}}`
+	usesCache = `{"unit": "k05-assistant", "workload": "k05", "provides": [], "calls": [],
+		"programs": ["k05-cache"]}`
+)
+
+func TestAProgramBelongsToTheUnitsThatUseIt(t *testing.T) {
+	loaded, err := load(t, map[string]string{
+		"k18-companion": before, "k05-cache": cache, "k05-assistant": usesCache,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if users := loaded.Users("k05-cache"); len(users) != 1 || users[0] != "k05" {
+		t.Errorf("the program is used by %q", users)
+	}
+	if loaded.Companion == nil || loaded.Contract("k13.evidence.v1") == nil {
+		t.Error("the companion or its contract is missing")
+	}
+	other := `{"unit": "k06-controller", "workload": "k06", "provides": [], "calls": [], "programs": ["k05-cache"]}`
+	open := strings.Replace(cache, `"calls": []`, `"calls": [], "database": true`, 1)
+	second := strings.Replace(before, "k18-companion", "k18-second", 1)
+	for fault, units := range map[string]map[string]string{
+		"no unit uses the program k05-cache":                  {"k18-companion": before, "k05-cache": cache},
+		"nothing can stand before the program k05-cache":      {"k05-cache": cache, "k05-assistant": usesCache},
+		"k05-assistant uses k05-cache, which is no program":   {"k18-companion": before, "k05-assistant": usesCache},
+		"k06-controller uses k05-cache, which is no program":  {"k05-cache": cache, "k06-controller": other},
+		"k05-cache is a program, so nothing but its companio": {"k05-cache": open},
+		"k18-companion and k18-second both stand before prog": {"k18-companion": before, "k18-second": second},
+	} {
+		if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), fault) {
+			t.Errorf("got %v, not %q", err, fault)
+		}
+	}
+}
+
 func TestConnectionsThatNoContractAllowsAreFaults(t *testing.T) {
 	const assistant = `{"unit": "k05-assistant", "workload": "k05", "provides": ["k05.assistant.v1"], "calls": []}`
 	for name, wrong := range map[string]struct{ unit, text, fault string }{
