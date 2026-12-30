@@ -4,6 +4,7 @@ package policy
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -12,16 +13,6 @@ import (
 
 // absence is a question only the feature-bound rule of the default tier permits.
 const absence = "manager reads a direct report's absence"
-
-// find returns a case of the contract by its name.
-func find(t *testing.T, examples []Example, name string) Example {
-	t.Helper()
-	index := slices.IndexFunc(examples, func(example Example) bool { return example.Name == name })
-	if index < 0 {
-		t.Fatalf("no case %q", name)
-	}
-	return examples[index]
-}
 
 // areaSet returns a set with one rule for the area.
 func areaSet(t *testing.T, product *Shipped, name, rule string) *Set {
@@ -45,14 +36,13 @@ func combine(t *testing.T, product *Shipped, featureOn func(string) bool, area .
 
 func TestRuleAppliesOnlyWhileItsFeatureIsOn(t *testing.T) {
 	product := shipped(t)
-	examples, entities := cases(t, product.Schema)
-	question := find(t, examples, absence).Request
+	asked := question(t, product, absence)
 	with, without := combine(t, product, on), combine(t, product, off)
-	if result := with.Evaluate(question, entities); !result.Allowed ||
+	if result := with.Evaluate(asked, product.Entities); !result.Allowed ||
 		!slices.Equal(result.Rules, []string{"default.team.absence-read"}) {
 		t.Errorf("feature on: %+v", result)
 	}
-	if result := without.Evaluate(question, entities); result.Allowed || len(result.Rules) != 0 {
+	if result := without.Evaluate(asked, product.Entities); result.Allowed || len(result.Rules) != 0 {
 		t.Errorf("feature off: %+v", result)
 	}
 	if with.Version == without.Version {
@@ -62,17 +52,17 @@ func TestRuleAppliesOnlyWhileItsFeatureIsOn(t *testing.T) {
 
 func TestAreaLeavesOutDefaultRulesButNoOthers(t *testing.T) {
 	product := shipped(t)
-	examples, entities := cases(t, product.Schema)
 	set := &Set{Name: "sales", Tier: Area, Version: 1, Disabled: []string{
 		"default.read.source-rights-groups", "baseline.principal.inactive",
 	}}
 	narrowed := combine(t, product, off, set)
-	reads := find(t, examples, "person reads document via group").Request
-	if result := narrowed.Evaluate(reads, entities); result.Allowed {
+	reads := question(t, product, "person reads document via group")
+	if result := narrowed.Evaluate(reads, product.Entities); result.Allowed {
 		t.Errorf("disabled rule still permits: %+v", result)
 	}
-	suspended := find(t, examples, "suspended person").Request
-	if result := narrowed.Evaluate(suspended, entities); !slices.Contains(result.Rules, "baseline.principal.inactive") {
+	suspended := question(t, product, "suspended person")
+	if result := narrowed.Evaluate(suspended, product.Entities); !slices.Contains(result.Rules,
+		"baseline.principal.inactive") {
 		t.Errorf("rule of the baseline is gone: %+v", result)
 	}
 }
@@ -103,6 +93,23 @@ func TestVersionNamesTheRules(t *testing.T) {
 	}
 }
 
+func TestTooManyRulesHaveNoRoomInTheEvidence(t *testing.T) {
+	product := shipped(t)
+	var text strings.Builder
+	for number := range maxRules {
+		text.WriteString(`@id("sales.` + strconv.Itoa(number) + `") @reason("test")
+			permit (principal, action, resource);`)
+	}
+	rules, err := product.Schema.ReadRules("sales", Area, []byte(text.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := &Set{Name: "sales", Tier: Area, Version: 1, Rules: rules}
+	if _, err := product.Combine([]*Set{set}, off); err == nil {
+		t.Error("combined more rules than an entry can name")
+	}
+}
+
 func TestTwoSetsCannotHaveTheSameRule(t *testing.T) {
 	product := shipped(t)
 	set := areaSet(t, product, "sales", `permit (principal, action, resource);`)
@@ -115,19 +122,19 @@ func TestTwoSetsCannotHaveTheSameRule(t *testing.T) {
 // would skip it and allow the question because of the other rule.
 func TestRuleThatCannotBeEvaluatedDenies(t *testing.T) {
 	product := shipped(t)
-	examples, entities := cases(t, product.Schema)
+	entities := product.Entities
 	combination := combine(t, product, off, areaSet(t, product, "sales",
 		`forbid (principal, action, resource is Mycelvion::Target)
 		 when { resource has owner && resource.owner.state != "active" };`))
-	question := find(t, examples, "person changes own calendar").Request
-	target := entities[question.Resource]
+	asked := question(t, product, "person changes own calendar")
+	target := entities[asked.Resource]
 	attributes := target.Attributes.Map()
 	attributes["owner"] = Entity("Person", "p-nobody")
 	attributes["kind"] = cedar.String("directory")
 	target.Attributes = cedar.NewRecord(attributes)
-	entities[question.Resource] = target
-	question.Action = Action("read")
-	result := combination.Evaluate(question, entities)
+	entities[asked.Resource] = target
+	asked.Action = Action("read")
+	result := combination.Evaluate(asked, entities)
 	if result.Allowed || len(result.Rules) != 0 {
 		t.Errorf("result %+v", result)
 	}

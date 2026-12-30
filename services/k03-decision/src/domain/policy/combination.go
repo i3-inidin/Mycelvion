@@ -11,6 +11,10 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// maxRules is how many rules can permit, and how many can forbid: an entry in the evidence names every
+// rule that determined the result, and it has room for so many (K13 LLD 2.2).
+const maxRules = 200
+
 // Combination holds the rules in force in an area. It never changes, so any number of questions can
 // use it at the same time.
 type Combination struct {
@@ -29,7 +33,7 @@ func (s *Shipped) Combine(area []*Set, featureOn func(feature string) bool) (*Co
 	for _, set := range area {
 		disabled = append(disabled, set.Disabled...)
 	}
-	left := []string{}
+	left, permits := []string{}, 0
 	for _, set := range append([]*Set{s.Baseline, s.Default}, area...) {
 		for _, rule := range set.Rules {
 			if _, taken := combined.rules[cedar.PolicyID(rule.ID)]; taken {
@@ -41,7 +45,13 @@ func (s *Shipped) Combine(area []*Set, featureOn func(feature string) bool) (*Co
 				continue
 			}
 			combined.rules[cedar.PolicyID(rule.ID)] = rule.policy
+			if rule.policy.Effect() == cedar.Permit {
+				permits++
+			}
 		}
+	}
+	if forbids := len(combined.rules) - permits; max(permits, forbids) > maxRules {
+		return nil, fmt.Errorf("%d rules permit and %d forbid; there can be %d of each", permits, forbids, maxRules)
 	}
 	var err error
 	combined.Version, err = s.version(area, left)

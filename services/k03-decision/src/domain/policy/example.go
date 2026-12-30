@@ -1,9 +1,10 @@
-// Examples: questions with the answer the rules must give, in the format of
-// contracts/k03-policies/tests. Every policy set brings some (K03 LLD 5.2).
+// Examples: questions with the answer the rules must give. Every policy set brings some, and the
+// contract has those of the shipped sets (K03 LLD 5.2, contracts/k03-policies/tests).
 
 package policy
 
 import (
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"strings"
@@ -11,38 +12,27 @@ import (
 	"github.com/cedar-policy/cedar-go"
 )
 
-// Example is a question with the answer it must get.
+// Allow and Deny are the answers an example can expect.
+const (
+	Allow = "allow"
+	Deny  = "deny"
+)
+
+// Example is a question with the answer it must get (PolicyTest of k03.decision.v1). Principal and
+// resource are written as in Cedar but without the namespace, e.g. Person::"p-anna"; the context is
+// JSON in Cedar's format.
 type Example struct {
-	Name    string
-	Allowed bool
-	Request cedar.Request
+	Name      string         `json:"name"`
+	Expected  string         `json:"expected"`
+	Principal string         `json:"principal"`
+	Action    string         `json:"action"`
+	Resource  string         `json:"resource"`
+	Context   jsontext.Value `json:"context"`
 }
 
-// NewExample builds an example and checks its question against the entity model. The question is
-// principal, action and resource; principal and resource are written as in Cedar but without the
-// namespace, e.g. Person::"p-anna". The context is JSON in Cedar's format.
-func (s *Schema) NewExample(name string, allowed bool, question [3]string, context []byte) (Example, error) {
-	example := Example{Name: name, Allowed: allowed}
-	request := &example.Request
-	if err := request.Principal.UnmarshalCedar([]byte(namespace + question[0])); err != nil {
-		return Example{}, fmt.Errorf("example %q: principal %.80q: %w", name, question[0], err)
-	}
-	request.Action = Action(question[1])
-	if err := request.Resource.UnmarshalCedar([]byte(namespace + question[2])); err != nil {
-		return Example{}, fmt.Errorf("example %q: resource %.80q: %w", name, question[2], err)
-	}
-	if err := json.Unmarshal(context, &request.Context); err != nil {
-		return Example{}, fmt.Errorf("example %q: context: %w", name, err)
-	}
-	if err := s.validator.Request(*request); err != nil {
-		return Example{}, fmt.Errorf("example %q: %w", name, err)
-	}
-	return example, nil
-}
-
-// ReadExamples reads the format of cases.tsv: expected result, name, principal, action, resource and
+// readExamples reads the format of cases.tsv: expected answer, name, principal, action, resource and
 // context, separated by tabs. Lines that begin with # are comments.
-func (s *Schema) ReadExamples(text []byte) ([]Example, error) {
+func readExamples(text []byte) ([]Example, error) {
 	var examples []Example
 	for line := range strings.Lines(string(text)) {
 		line = strings.TrimRight(line, "\r\n")
@@ -53,13 +43,30 @@ func (s *Schema) ReadExamples(text []byte) ([]Example, error) {
 		if len(fields) != 6 || fields[0] != "ALLOW" && fields[0] != "DENY" {
 			return nil, fmt.Errorf("example %.80q is not in the format of cases.tsv", line)
 		}
-		example, err := s.NewExample(fields[1], fields[0] == "ALLOW", [3]string(fields[2:5]), []byte(fields[5]))
-		if err != nil {
-			return nil, err
-		}
-		examples = append(examples, example)
+		examples = append(examples, Example{
+			Name: fields[1], Expected: strings.ToLower(fields[0]), Principal: fields[2], Action: fields[3],
+			Resource: fields[4], Context: jsontext.Value(fields[5]),
+		})
 	}
 	return examples, nil
+}
+
+// Question returns the question of an example. It must fit the entity model.
+func (s *Schema) Question(example Example) (cedar.Request, error) {
+	question := cedar.Request{Action: Action(example.Action)}
+	if err := question.Principal.UnmarshalCedar([]byte(namespace + example.Principal)); err != nil {
+		return cedar.Request{}, fmt.Errorf("example %q: principal %.80q: %w", example.Name, example.Principal, err)
+	}
+	if err := question.Resource.UnmarshalCedar([]byte(namespace + example.Resource)); err != nil {
+		return cedar.Request{}, fmt.Errorf("example %q: resource %.80q: %w", example.Name, example.Resource, err)
+	}
+	if err := json.Unmarshal(example.Context, &question.Context); err != nil {
+		return cedar.Request{}, fmt.Errorf("example %q: context: %w", example.Name, err)
+	}
+	if err := s.validator.Request(question); err != nil {
+		return cedar.Request{}, fmt.Errorf("example %q: %w", example.Name, err)
+	}
+	return question, nil
 }
 
 // ReadEntities reads the entities of examples in Cedar's JSON format and checks them against the model.
@@ -76,12 +83,24 @@ func (s *Schema) ReadEntities(text []byte) (cedar.EntityMap, error) {
 	return entities, nil
 }
 
-// Check asks the rules an example and returns an error when they answer differently.
+// Check asks the rules an example and returns an error when they answer differently, or when one of
+// them cannot be evaluated.
 func (c *Combination) Check(example Example, entities cedar.EntityGetter) error {
-	result := c.Evaluate(example.Request, entities)
-	if result.Allowed == example.Allowed && len(result.Faults) == 0 {
-		return nil
+	question, err := c.schema.Question(example)
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("example %q: allowed is %t and must be %t; rules %v, faults %v",
-		example.Name, result.Allowed, example.Allowed, result.Rules, result.Faults)
+	result := c.Evaluate(question, entities)
+	switch {
+	case len(result.Faults) > 0:
+		return fmt.Errorf("example %q: rule %s cannot be evaluated: %s",
+			example.Name, result.Faults[0].Rule, result.Faults[0].Reason)
+	case result.Allowed && example.Expected != Allow:
+		return fmt.Errorf("example %q: allowed by %s", example.Name, strings.Join(result.Rules, ", "))
+	case !result.Allowed && example.Expected != Deny && len(result.Rules) == 0:
+		return fmt.Errorf("example %q: denied, because no rule permits it", example.Name)
+	case !result.Allowed && example.Expected != Deny:
+		return fmt.Errorf("example %q: denied by %s", example.Name, strings.Join(result.Rules, ", "))
+	}
+	return nil
 }

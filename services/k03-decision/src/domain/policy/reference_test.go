@@ -108,8 +108,9 @@ func TestReferenceAgrees(t *testing.T) {
 	cli.file("policies.cedar", text)
 	cli.file("schema.cedarschema", schemaText)
 	cli.compareChecks(combination.schema)
-	cli.compareCases(combination)
-	cli.compareQuestions(combination)
+	product := shipped(t)
+	cli.compareExamples(combination, product)
+	cli.compareQuestions(combination, product.Entities)
 }
 
 // compareChecks lets both check rules that fit the entity model and rules that do not. A rule that can
@@ -142,18 +143,17 @@ func (r cedarCLI) compareChecks(schema *Schema) {
 	}
 }
 
-// compareCases lets both decide the cases of the contract, with exactly the same rules.
-func (r cedarCLI) compareCases(combination *Combination) {
-	examples, entities := cases(r.t, combination.schema)
-	r.json("entities.json", entities)
-	for _, example := range examples {
-		question := example.Request
-		r.json("context.json", question.Context)
+// compareExamples lets both decide the examples of the contract, with exactly the same rules.
+func (r cedarCLI) compareExamples(combination *Combination, product *Shipped) {
+	r.json("entities.json", product.Entities)
+	for _, example := range product.Examples {
+		asked := question(r.t, product, example.Name)
+		r.json("context.json", asked.Context)
 		output, _ := r.ask("authorize", "--verbose", "--schema", r.path("schema.cedarschema"),
 			"--policies", r.path("policies.cedar"), "--entities", r.path("entities.json"),
-			"--principal", question.Principal.String(), "--action", question.Action.String(),
-			"--resource", question.Resource.String(), "--context", r.path("context.json"))
-		result := combination.Evaluate(question, entities)
+			"--principal", asked.Principal.String(), "--action", asked.Action.String(),
+			"--resource", asked.Resource.String(), "--context", r.path("context.json"))
+		result := combination.Evaluate(asked, product.Entities)
 		if allowed, rules := answer(output); allowed != result.Allowed || !slices.Equal(rules, result.Rules) {
 			r.t.Errorf("%s: %+v, the reference says:\n%s", example.Name, result, output)
 		}
@@ -161,8 +161,7 @@ func (r cedarCLI) compareCases(combination *Combination) {
 }
 
 // compareQuestions lets both answer many made-up questions: decision, rules and errors.
-func (r cedarCLI) compareQuestions(combination *Combination) {
-	_, entities := cases(r.t, combination.schema)
+func (r cedarCLI) compareQuestions(combination *Combination, entities cedar.EntityMap) {
 	r.json("everything.json", withGroups(combination.schema, entities))
 	tests := make([]referenceTest, questions)
 	maker := newMaker(combination.schema, entities)

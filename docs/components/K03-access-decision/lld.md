@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.12 (deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 30 Dec 2026, draft 0.13 (names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -208,11 +208,16 @@ stateDiagram-v2
   superseded --> active: rollback
 ```
 
-1. **Propose:** an area administrator submits Cedar text and test cases. K03 validates against the schema (strict mode), runs the test cases of this set and those in which a rule of the baseline denies, both against the combination that would apply in the area, and refuses the proposal if any fails (`k03.invalid.policy_set`). Cases of the default tier are left out, because an area may narrow it. The proposer sees the details (this is the only place where K03 explains a denial to a non-reviewer).
+1. **Propose:** an area administrator submits Cedar text and test cases. K03 validates against the schema (strict mode), runs the test cases of this set and those in which a rule of the baseline denies, both against the combination that would apply in the area, and refuses the proposal if any fails (`k03.invalid.policy_set`). Cases of the default tier are left out, because an area may narrow it. The proposer sees the details, at most 50 (this is the only place where K03 explains a denial to a non-reviewer).
+   - The names `baseline` and `default` and what begins with them and a dot belong to the shipped sets. A name belongs to one area for good.
+   - The cases of the contract and their entities are part of the program. A proposal can add entities for its own cases, but not change a shipped one, because a reader would not expect it.
+   - In one area at most 200 rules can permit and 200 can forbid: an evidence entry names every determining rule and has room for so many (K13 LLD 2.2).
 2. **Approve:** a second person with `policy.approve` on the area, not the proposer, reads the version (`getPolicySet`) and approves with a justification. They can reject it as well, and the proposer can withdraw it, as long as it is not active. If the proposal is marked `co_determination` (monitoring of employees; customer side, e.g. works council), the installation can require an additional approval role.
 3. **Shadow (recommended):** the new version is evaluated next to the active one without effect; the shadow report counts newly allowed and newly denied decisions per action and rule, without resource names.
 4. **Activate:** when every running instance has loaded the new combination, K03 signs the set (K18, key `k03.policy`), writes `k03.policy-set` to K13, and only then switches. A version can only replace the active version it was based on (`k03.conflict.version`). The combined **policy version** of an area is `<baseline>.<default>.<hash over the rules in force there>`; every decision names it.
 5. **Rollback:** reactivating the previous version is the same step with mode `rollback`.
+
+**Rights and proof.** K03 asks itself (3.1) whether somebody may read, propose, approve or reject, so these questions are in the evidence like any other. Whether a version exists is only said to somebody who has the right in its area. Every step is in the evidence chain before it is stored. If the store fails in between, the chain has a step that did not take place, never the reverse.
 
 Policy sets are also kept in the installation's GitOps repository (ADR-0017); the API and Git are reconciled, with Git as the record and the API as the approval path.
 

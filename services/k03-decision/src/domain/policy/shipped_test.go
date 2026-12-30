@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -67,25 +68,27 @@ func everything(t *testing.T) (*Combination, []byte) {
 	return combination, text
 }
 
-// cases returns the examples of the contract with their entities.
-func cases(t *testing.T, schema *Schema) ([]Example, cedar.EntityMap) {
+// question returns the question of an example of the contract.
+func question(t *testing.T, product *Shipped, name string) cedar.Request {
 	t.Helper()
-	examples, err := schema.ReadExamples(read(t, "contracts/k03-policies/tests/cases.tsv"))
+	index := slices.IndexFunc(product.Examples, func(example Example) bool { return example.Name == name })
+	if index < 0 {
+		t.Fatalf("no example %q", name)
+	}
+	found, err := product.Schema.Question(product.Examples[index])
 	if err != nil {
 		t.Fatal(err)
 	}
-	entities, err := schema.ReadEntities(read(t, "contracts/k03-policies/tests/entities.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return examples, entities
+	return found
 }
 
 func TestTheProgramHoldsTheFilesOfTheContract(t *testing.T) {
 	for name, held := range map[string][]byte{
-		"contracts/k03-policy.cedarschema":      schemaText,
-		"contracts/k03-policies/baseline.cedar": baselineText,
-		"contracts/k03-policies/default.cedar":  defaultText,
+		"contracts/k03-policy.cedarschema":           schemaText,
+		"contracts/k03-policies/baseline.cedar":      baselineText,
+		"contracts/k03-policies/default.cedar":       defaultText,
+		"contracts/k03-policies/tests/cases.tsv":     examplesText,
+		"contracts/k03-policies/tests/entities.json": entitiesText,
 	} {
 		if !bytes.Equal(read(t, name), held) {
 			t.Errorf("copy %s to services/k03-decision/src/domain/policy/generated/", name)
@@ -103,17 +106,33 @@ func TestShippedSets(t *testing.T) {
 	}
 }
 
-func TestEveryCaseOfTheContract(t *testing.T) {
+func TestEveryExampleOfTheContract(t *testing.T) {
 	combination, _ := everything(t)
-	examples, entities := cases(t, combination.schema)
-	if len(examples) < 80 {
-		t.Fatalf("%d cases; the contract has more", len(examples))
+	product := shipped(t)
+	if len(product.Examples) < 80 {
+		t.Fatalf("%d examples; the contract has more", len(product.Examples))
 	}
-	for _, example := range examples {
+	for _, example := range product.Examples {
 		t.Run(example.Name, func(t *testing.T) {
-			if err := combination.Check(example, entities); err != nil {
+			if err := combination.Check(example, product.Entities); err != nil {
 				t.Error(err)
 			}
 		})
+	}
+}
+
+func TestTheBaselineHasExamplesThatHoldEverywhere(t *testing.T) {
+	product := shipped(t)
+	found, err := product.Forbidden()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) < 20 {
+		t.Errorf("only %d examples", len(found))
+	}
+	for _, example := range found {
+		if example.Expected != Deny {
+			t.Errorf("%s is denied by the baseline but expected to be allowed", example.Name)
+		}
 	}
 }

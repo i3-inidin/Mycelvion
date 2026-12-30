@@ -57,6 +57,8 @@ type Set struct {
 	Version int
 	// Hash names the content of the set.
 	Hash wire.Hash
+	// Text has the rules as they were written; only the shipped sets keep it.
+	Text string
 	// Disabled are the rules of the default tier that do not apply in the area of this set.
 	Disabled []string
 	Rules    []Rule
