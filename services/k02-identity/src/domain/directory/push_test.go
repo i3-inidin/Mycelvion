@@ -60,7 +60,8 @@ func TestSomebodyIsPushedIntoTheDirectory(t *testing.T) {
 			t.Fatal(err)
 		}
 		people := directorytest.NewPeople()
-		own := directory.New(people, directorytest.Vault{}, areas, directory.Rules{issuer: {GroupsPushed: test.pushed}})
+		rules := directory.Rules{issuer: {Pushed: true, GroupsPushed: test.pushed}}
+		own := directory.New(people, directorytest.Vault{}, areas, rules)
 		var first wire.Pseudonym
 		if test.before != nil {
 			test.before(own)
@@ -91,7 +92,7 @@ func TestAPushChangesWhatItSays(t *testing.T) {
 	// While the push is decided, the person is suspended by somebody else.
 	people.Before = func() {
 		people.Before = nil
-		observe(t, own, ada(directory.Reconcile, false, "a"))
+		observe(t, own, ada(directory.SCIM, false, "a"))
 	}
 	person, err := own.Revise(t.Context(), subject, rename)
 	if err != nil || person.State != directory.Suspended || len(person.Groups) != 1 {
@@ -162,7 +163,8 @@ func TestOnlyASignInTellsGroupsThatAreNotPushed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	own := directory.New(directorytest.NewPeople(), directorytest.Vault{}, areas, directory.Rules{issuer: {}})
+	rules := directory.Rules{issuer: {Pushed: true}}
+	own := directory.New(directorytest.NewPeople(), directorytest.Vault{}, areas, rules)
 	first := enrol(t, own, ada("", true).Subject, profile("ada"))
 	seen := ada("", true, "a", "b")
 	seen.Names.Display = "Somebody else"

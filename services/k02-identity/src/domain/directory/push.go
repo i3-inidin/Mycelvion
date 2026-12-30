@@ -19,7 +19,7 @@ type Profile struct {
 	Manager wire.Pseudonym
 }
 
-// Enrol brings in somebody whom an IDM has created. Somebody whom a sign-in or the reconciler has
+// Enrol brings in somebody whom an IDM has created. Somebody whom a sign-in or a listing has
 // brought is taken over, and somebody who had left comes back, each under the same pseudonym. Whom
 // SCIM has brought already is ErrKnown: two people with the same subject must never become one.
 func (d *Directory) Enrol(ctx context.Context, subject Subject, profile Profile) (*Person, error) {
@@ -58,15 +58,15 @@ func (d *Directory) Revise(
 	})
 }
 
-// describe returns a person after a push. From now on SCIM keeps them current. If the IDM pushes its
-// groups, those that came on another way end here: the IDM pushes the right ones again, and a group
-// that it does not push would otherwise stay for ever.
+// describe returns a person after a push. From now on SCIM keeps them current. If only the IDM tells the
+// groups from now on, those that came on another way end here: the IDM pushes the right ones again, and a
+// group that it does not push would otherwise stay for ever.
 func (d *Directory) describe(ctx context.Context, before *Person, profile Profile) (*Person, error) {
 	if err := profile.Names.check(); err != nil {
 		return nil, err
 	}
-	after, groups := *before, before.Groups
-	if before.Source != SCIM && d.rules[before.Subject.Issuer].GroupsPushed {
+	after, groups, rule := *before, before.Groups, d.rules[before.Subject.Issuer]
+	if before.Source != SCIM && rule.GroupsPushed && !rule.Listed {
 		groups = nil
 	}
 	d.join(&after, groups)

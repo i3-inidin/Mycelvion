@@ -16,11 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/push"
 )
 
-const (
-	// purpose is that of the runs in which an IDM changes the directory.
-	purpose   = "system.provisioning"
-	mediaType = "application/scim+json"
-)
+const mediaType = "application/scim+json"
 
 var (
 	//go:embed generated/k02.scim.v1.json
@@ -76,7 +72,7 @@ func (s *Service) caller(request *http.Request) (callctx.Call, error) {
 	if err != nil {
 		return callctx.Call{}, err
 	}
-	call := callctx.NewCall(purpose)
+	call := callctx.NewCall(directory.Purpose)
 	call.Caller = idm.ID
 	return call, nil
 }

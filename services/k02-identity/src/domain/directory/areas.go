@@ -1,5 +1,5 @@
-// What the groups of the IDM decide: the areas of people (K02 LLD 3.3, ADR-0024), and who may come in
-// with a first sign-in (6.2); and who tells the groups of a person (6.1).
+// What the configuration decides about the people of an IDM: their areas (K02 LLD 3.3, ADR-0024), who may
+// come in without being pushed (6.2), and who keeps them current (6.1 to 6.3).
 
 package directory
 
@@ -64,12 +64,23 @@ type Rules map[string]Rule
 
 // Rule says how the directory follows one IDM.
 type Rule struct {
-	// Allowed are the groups whose members come in with their first sign-in. Without any, a sign-in
-	// brings nobody new.
+	// Allowed are the groups whose members may use the platform although the IDM does not push them: they
+	// come in with a listing or with their first sign-in.
 	Allowed []string
-	// GroupsPushed says that the IDM pushes its groups over SCIM. If it does not, only a sign-in tells
-	// the groups of somebody whom SCIM keeps current.
-	GroupsPushed bool
+	// Pushed says that the IDM pushes its people over SCIM, GroupsPushed that it pushes its groups as well.
+	Pushed, GroupsPushed bool
+	// Listed says that K02 reads the people of the IDM and their groups at regular intervals.
+	Listed bool
+}
+
+// keeper returns who keeps a person current: whoever has brought them, as long as the configuration still
+// has this way. Otherwise their sign-ins do, until SCIM or a listing takes them over.
+func (r Rules) keeper(person *Person) Source {
+	rule := r[person.Subject.Issuer]
+	if (person.Source == SCIM && rule.Pushed) || (person.Source == Reconcile && rule.Listed) {
+		return person.Source
+	}
+	return SignIn
 }
 
 // allow reports whether one of the groups of a person at an IDM is allowed.
