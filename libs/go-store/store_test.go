@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -18,6 +19,8 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 )
@@ -138,6 +141,33 @@ func TestAnOutageIsReportedAndEnds(t *testing.T) {
 	if found := count(t, opened); found != 1 {
 		t.Errorf("%d notes after the outage", found)
 	}
+}
+
+// A unit that needs its database is not ready without it; one that goes on says so in a notice.
+func TestAnOutageIsAReasonOrANotice(t *testing.T) {
+	installation, units := servicetest.New(t), map[string]*unit.Health{}
+	for name, options := range map[string][]store.Option{"needed": nil, "dispensable": {store.Dispensable}} {
+		_, err := unittest.Run(t, installation, "k09", storetest.Settings(t, installation),
+			func(ctx context.Context, base *unit.Base) error {
+				units[name] = base.Health
+				_, err := store.Open(ctx, base, nil, "", options...)
+				return err
+			})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	named := func(texts []string) bool {
+		return slices.ContainsFunc(texts, func(text string) bool { return strings.HasPrefix(text, "database: ") })
+	}
+	storetest.Outage(t, func() {
+		for name, health := range units {
+			report := health.Report()
+			if named(report.Reasons) != (name == "needed") || named(report.Notices) != (name == "dispensable") {
+				t.Errorf("%s: reasons %v, notices %v", name, report.Reasons, report.Notices)
+			}
+		}
+	})
 }
 
 func TestSchemaMovesForwardOnce(t *testing.T) {
