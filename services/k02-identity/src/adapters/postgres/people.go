@@ -30,8 +30,12 @@ const saveTime = 10 * time.Second
 // The statements about people. A cut-off lies one second ahead: tokens carry whole seconds, and one
 // may be issued while the change is on its way.
 const (
+	// A manager who has left is none; the reference stays for the case that they come back.
 	person = `SELECT pseudonym, issuer, coalesce(subject, ''), state, source, areas,
-  coalesce(names_key, ''), names_wrapped, names, revoked_before, version, clock_timestamp(),
+  coalesce(names_key, ''), names_wrapped, names, user_index,
+  coalesce((SELECT m.pseudonym FROM person m
+    WHERE m.pseudonym = person.manager AND m.state IN ('active', 'suspended')), ''),
+  revoked_before, version, created, updated, clock_timestamp(),
   ARRAY(SELECT group_id FROM membership WHERE person = pseudonym ORDER BY group_id)
 FROM person `
 	personBySubject   = person + "WHERE issuer = $1 AND subject = $2"
@@ -40,16 +44,17 @@ FROM person `
 	cutOffTime = "date_trunc('milliseconds', clock_timestamp()) + interval '1 second'"
 
 	insertPerson = `INSERT INTO person (pseudonym, issuer, subject, state, source, areas,
-  names_key, names_wrapped, names, revoked_before, version)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN $10 THEN ` + cutOffTime + ` END, $11::bigint + 1)
-RETURNING revoked_before, version, clock_timestamp()`
+  names_key, names_wrapped, names, user_index, manager, revoked_before, version)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, nullif($11::text, ''),
+  CASE WHEN $12 THEN ` + cutOffTime + ` END, $13::bigint + 1)
+RETURNING revoked_before, version, created, updated, clock_timestamp()`
 
 	updatePerson = `UPDATE person SET state = $4, source = $5, areas = $6,
-  names_key = $7, names_wrapped = $8, names = $9,
-  revoked_before = CASE WHEN $10 THEN ` + cutOffTime + ` ELSE revoked_before END,
+  names_key = $7, names_wrapped = $8, names = $9, user_index = $10, manager = nullif($11::text, ''),
+  revoked_before = CASE WHEN $12 THEN ` + cutOffTime + ` ELSE revoked_before END,
   version = version + 1, updated = now()
-WHERE pseudonym = $1 AND issuer = $2 AND subject = $3 AND version = $11
-RETURNING revoked_before, version, clock_timestamp()`
+WHERE pseudonym = $1 AND issuer = $2 AND subject = $3 AND version = $13
+RETURNING revoked_before, version, created, updated, clock_timestamp()`
 )
 
 // Migrations returns the steps of the schema.
@@ -98,12 +103,9 @@ func (d *Directory) Now(ctx context.Context) (now time.Time, err error) {
 // read returns the person a query finds, or nil.
 func (d *Directory) read(ctx context.Context, query string, arguments ...any) (*directory.Person, error) {
 	var found directory.Person
-	var names directory.SealedNames
-	var cutOff *time.Time
-	err := d.store.Read(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, query, arguments...).Scan(
-			&found.Pseudonym, &found.Subject.Issuer, &found.Subject.ID, &found.State, &found.Source, &found.Areas,
-			&names.Key, &names.Wrapped, &names.Data, &cutOff, &found.Version, &found.AsOf, &found.Groups)
+	err := d.store.Read(ctx, func(tx pgx.Tx) (err error) {
+		found, err = scanPerson(tx.QueryRow(ctx, query, arguments...))
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -111,18 +113,33 @@ func (d *Directory) read(ctx context.Context, query string, arguments ...any) (*
 	if err != nil {
 		return nil, err
 	}
+	return &found, nil
+}
+
+// scanPerson reads a row of the statement person.
+func scanPerson(row pgx.Row) (directory.Person, error) {
+	var found directory.Person
+	var names directory.SealedNames
+	var cutOff *time.Time
+	err := row.Scan(
+		&found.Pseudonym, &found.Subject.Issuer, &found.Subject.ID, &found.State, &found.Source, &found.Areas,
+		&names.Key, &names.Wrapped, &names.Data, &names.Index, &found.Manager,
+		&cutOff, &found.Version, &found.Created, &found.Updated, &found.AsOf, &found.Groups)
 	if names.Key != "" {
 		found.Names = &names
 	}
 	if cutOff != nil {
 		found.RevokedBefore = *cutOff
 	}
-	return &found, nil
+	return found, err
 }
 
 // Save implements directory.People. The change, the cut-off of tokens and the records for the
 // evidence chain are one transaction.
 func (d *Directory) Save(ctx context.Context, change directory.Change) (*directory.Person, error) {
+	if err := d.journal.Ready(ctx); err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, saveTime)
 	defer cancel()
 	saved := change.After
@@ -165,8 +182,9 @@ func savePerson(ctx context.Context, tx pgx.Tx, change directory.Change, saved *
 	var cutOff *time.Time
 	err := tx.QueryRow(ctx, statement,
 		string(saved.Pseudonym), saved.Subject.Issuer, saved.Subject.ID, string(saved.State), string(saved.Source),
-		list(saved.Areas), string(saved.Names.Key), saved.Names.Wrapped, saved.Names.Data, change.CutsOff(), version,
-	).Scan(&cutOff, &saved.Version, &saved.AsOf)
+		list(saved.Areas), string(saved.Names.Key), saved.Names.Wrapped, saved.Names.Data, saved.Names.Index,
+		string(saved.Manager), change.CutsOff(), version,
+	).Scan(&cutOff, &saved.Version, &saved.Created, &saved.Updated, &saved.AsOf)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return directory.ErrMeanwhile
 	}

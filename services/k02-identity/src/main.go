@@ -4,12 +4,15 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"maps"
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	settings "github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
@@ -22,6 +25,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/push"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
@@ -33,12 +37,44 @@ const tokenPurpose = "k02.access-token"
 var version = "development"
 
 func main() {
-	os.Exit(unit.Main(component(), os.Args[1:]))
+	own, err := component(settings.New("k02", os.LookupEnv).Optional("UNIT", tokenUnit))
+	if err != nil {
+		slog.New(slog.NewJSONHandler(os.Stdout, nil)).Error("ended with an error", "component", "k02", "error", err)
+		os.Exit(1)
+	}
+	os.Exit(unit.Main(own, os.Args[1:]))
 }
 
-// component describes the unit that answers the contract k02.identity.v1.
-func component() unit.Component {
-	return unit.Component{Workload: "k02", Version: version, Catalogue: api.Catalogue, Build: build}
+// The units of K02 (K02 LLD 7.1). They are the same program and share a database; each has a certificate
+// under its own name and answers its own contract.
+const (
+	tokenUnit     = "token"
+	directoryUnit = "directory"
+)
+
+// component describes one of the units.
+func component(name string) (unit.Component, error) {
+	switch name {
+	case tokenUnit:
+		return describe("k02", serve), nil
+	case directoryUnit:
+		return describe("k02-directory", serveDirectory), nil
+	}
+	return unit.Component{}, fmt.Errorf("K02 has no unit %q", name)
+}
+
+// describe returns a unit by the name in its certificate and what it does with the parts.
+func describe(workload string, answer func(*unit.Base, *parts) (unit.Handler, error)) unit.Component {
+	return unit.Component{
+		Workload: workload, Version: version, Catalogue: api.Catalogue,
+		Build: func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+			made, err := connect(ctx, base)
+			if err != nil {
+				return nil, err
+			}
+			return answer(base, made)
+		},
+	}
 }
 
 // parts is what the units of K02 share.
@@ -54,7 +90,11 @@ type parts struct {
 	sessions    *signin.Sessions
 	services    tokens.Services
 	clients     signin.Clients
-	idms        []*idm.Connection
+	connections []config.Connection
+	pushing     *push.Connections
+	// idms are the connections over which people sign in; only the unit that answers
+	// k02.identity.v1 opens them.
+	idms []*idm.Connection
 }
 
 // tokenKeys returns the keys that verify access tokens.
@@ -83,6 +123,10 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if made.clients, err = chosen.SignInClients(); err != nil {
 		return nil, err
 	}
+	if made.pushing, err = chosen.PushingIDMs(); err != nil {
+		return nil, err
+	}
+	made.connections = chosen.Connections
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -96,29 +140,24 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made.people = postgres.NewDirectory(database, made.journal)
 	made.revocations, made.tickets = postgres.NewRevocations(database), postgres.NewTickets(database)
 	made.sessions = signin.NewSessions(made.tickets, postgres.NewSessions(database), chosen.SessionLimits())
-	made.directory = directory.New(made.people, names.New(made.keys), areas, chosen.AllowedGroups())
-	made.idms, err = openIDMs(base, made, chosen.Connections)
-	return made, err
+	vault := names.New(made.keys, postgres.NewIndexKey(database))
+	made.directory = directory.New(made.people, vault, areas, chosen.DirectoryRules())
+	return made, nil
 }
 
-// build connects the unit.
-func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
-	made, err := connect(ctx, base)
-	if err != nil {
-		return nil, err
-	}
-	return serve(base, made)
-}
-
-// serve answers the contract with the parts. K02 asks for no halt state: administrators must be able
+// serve answers the contract k02.identity.v1. K02 asks for no halt state: administrators must be able
 // to sign in to end a halt, and every crossing checks halts itself (K02 LLD 7.4).
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
+	if err := openIDMs(base, made); err != nil {
+		return nil, err
+	}
 	issuer := tokens.NewIssuer(tokens.Settings{
 		Address: made.address, Services: made.services, Directory: made.people, Sessions: made.sessions,
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
 		Keys: made.tokenKeys, Cutoffs: made.revocations,
 	})
 	handlers := api.Directory(made.people, made.services, made.revocations)
+	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))
 	maps.Copy(handlers, api.SignIn(made.provider(), base.Log))

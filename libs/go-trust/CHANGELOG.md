@@ -41,3 +41,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
+- The stand-in for K18 has a key that exists only on request not before its component has asked for it.
