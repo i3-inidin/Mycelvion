@@ -8,7 +8,7 @@ info:
   tags:
   - name: k08
     description: "K08 Agent builder"
-  version: "0.1.0"
+  version: "0.1.1"
   description: "K08 events (K08 LLD, sections 4 to 6), as CloudEvents 1.0.\n"
   license:
     name: AGPL-3.0-only
@@ -137,7 +137,7 @@ components:
                 entry:
                   $ref: "common.yaml#/$defs/Id"
                 version:
-                  type: string
+                  $ref: "k04-registry.schemas.yaml#/$defs/SemVer"
                 incident:
                   $ref: "common.yaml#/$defs/Id"
                 test_run:
@@ -162,7 +162,7 @@ components:
                 entry:
                   $ref: "common.yaml#/$defs/Id"
                 version:
-                  type: string
+                  $ref: "k04-registry.schemas.yaml#/$defs/SemVer"
                 incident:
                   $ref: "common.yaml#/$defs/Id"
                 test_run:
@@ -183,6 +183,6 @@ components:
                 entry:
                   $ref: "common.yaml#/$defs/Id"
                 version:
-                  type: string
+                  $ref: "k04-registry.schemas.yaml#/$defs/SemVer"
                 test_run:
                   $ref: "common.yaml#/$defs/Id"
