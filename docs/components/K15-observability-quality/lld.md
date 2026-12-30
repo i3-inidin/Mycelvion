@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.6 (the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines; halts as a measurement) |
+| **Version** | 30 Dec 2026, draft 0.7 (the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; halts as a measurement; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines; budgets of areas as a measurement) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -71,6 +71,7 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 | `events.published`, `events.handled` | subject, outcome | Events given to the transport; events of other units, by what became of them |
 | `events.delay` | subject | Time from an event until the unit has handled it |
 | `halts.in-force`, `halts.age` | kind | Only K14: halts in force by their scope, and seconds since the oldest of them was ordered |
+| `budgets.used` | area, kind | Only K16: share of a budget of an area that is used in the running period; kind is e.g. `hard-month` |
 
 ---
 
@@ -86,7 +87,7 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 | Certificate and key expiry | < 7 days for keys and external certificates; for K22 component certificates (24 h): renewal missed or revocation list older than the K22 LLD allows |
 | Step token refusals | Crossings refuse step tokens (`t.step` with `refused`) above the baseline |
 | Telemetry drops | Allow-list drops or `telemetry.lost` rising |
-| Budget | Area budget at 90 % |
+| Budget | Area budget at 90 %: `mycelvion.k16.budgets.used` ≥ 0.9 |
 
 ---
 

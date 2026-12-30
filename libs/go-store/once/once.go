@@ -31,6 +31,7 @@ const (
 	recall = "SELECT content, answer FROM once WHERE caller = $1 AND operation = $2 AND key = $3"
 	forget = `DELETE FROM once WHERE ctid = ANY (ARRAY(SELECT ctid FROM once
 		WHERE created < now() - interval '24 hours' LIMIT 10 FOR UPDATE SKIP LOCKED))`
+	erase = "DELETE FROM once WHERE $1 = ANY (string_to_array(caller, ' '))"
 )
 
 // place is where a request is remembered.
@@ -87,6 +88,13 @@ func Do(
 		return nil, err
 	}
 	return answer, nil
+}
+
+// Erase removes what is remembered of the requests of a person whose data is erased, and reports whether
+// there was anything. A repeat of one of them would be carried out as a new request.
+func Erase(ctx context.Context, tx pgx.Tx, person wire.Pseudonym) (bool, error) {
+	erased, err := tx.Exec(ctx, erase, string(person))
+	return erased.RowsAffected() > 0, err
 }
 
 // caller returns who sent a key: the component and, when there is one, the person or agent behind it.
