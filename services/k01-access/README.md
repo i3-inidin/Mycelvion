@@ -19,9 +19,9 @@ What is not there yet: access tokens of people's own programs, and everything be
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.5 | provided at both doors: outside for people, inside for K06; every operation answers `k01.unavailable.not_built` |
+| `k01.api.v1` | 0.6 | provided at both doors: outside for people, inside for K06; every operation answers `k01.unavailable.not_built` |
 | `k01.web.v1` | 0.2 | provided at the outer door |
-| `k02.identity.v1` | 0.19 | called: `pushAuthorization`, `token`, `endSession`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
+| `k02.identity.v1` | 0.22 | called: `pushAuthorization`, `token`, `endSession`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
 

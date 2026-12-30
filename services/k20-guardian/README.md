@@ -13,7 +13,7 @@ The unit has two listeners: one for its contract, and one for the requests to th
 | `k20.guardian.v1` | 0.5 | provided |
 | `k20.errors.v1` | 0.1 | the errors of the unit |
 | `k20.configuration.v1` | 0.1 | the document of the operator |
-| `k11.action-types.v1` | 0.5 | the parameters of the action types of the product; compiled in |
+| `k11.action-types.v1` | 0.6 | the parameters of the action types of the product; compiled in |
 | `k11.receipt.v1` | 0.3 | checked on every request |
 | `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
 | `k19.action-token-claims.v1` | 0.4 | checked on every request |

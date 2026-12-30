@@ -14,7 +14,7 @@ Built so far are questions by words and by meaning with passages as evidence, pa
 | `k09.availability.v1` | 0.2 | provided |
 | `k09.events.v1` | 0.2 | published: `k09.source.state` |
 | `k03.decision.v1` | 0.6 | called for the rights `read` and `knowledge.manage` and for the catalogues, with [go-trust](../../libs/go-trust/README.md) |
-| `k10.model.v1` | 0.4 | called for the vector of a question (`embed`), on behalf of its person |
+| `k10.model.v1` | 0.5 | called for the vector of a question (`embed`), on behalf of its person |
 | `k18.key-service.v1` | 0.6 | called to open originals and the titles of earlier revisions |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 

@@ -45,7 +45,7 @@ A stream ends when its caller leaves, its deadline passes, the unit stops, or a 
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.4 | the codes above |
-| `k15.telemetry.v1` | 0.14 | embedded: the names and values that may leave a unit |
+| `k15.telemetry.v1` | 0.16 | embedded: the names and values that may leave a unit |
 | Interface catalogue, sections 2 to 5 | 1.9 | implemented |
 
 ## Run locally

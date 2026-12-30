@@ -33,7 +33,7 @@ if err := front.Check(area); err != nil { // k06.forbidden.feature_off
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.features.v1` | 0.3 | called: `getFeatureState` with the purpose `system.feature-state` |
+| `k18.features.v1` | 0.4 | called: `getFeatureState` with the purpose `system.feature-state` |
 | `k18.events.v1` | 0.5 | watched: `k18.feature` on `mycelvion.k18.operations` |
 | `k18.feature-catalogue.v1` | 0.4 | shipped with the library: the features and who enforces them |
 

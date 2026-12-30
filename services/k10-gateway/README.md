@@ -14,9 +14,9 @@ Built so far are the catalogue (providers, models with their quality results, an
 | `k10.configuration.v1` | 0.2 | read at the start |
 | `k10.events.v1` | 0.2 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality` |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
-| `k04.registry.v1` | 0.8 | called: `checkAdmission` for models |
+| `k04.registry.v1` | 0.10 | called: `checkAdmission` for models |
 | `k04.events.v1` | 0.2 | watched: changes of admissions and entries, which end kept answers early |
-| `k02.identity.v1` | 0.21 | called: `getFacts` for the groups of a person, if an area has rules for groups |
+| `k02.identity.v1` | 0.22 | called: `getFacts` for the groups of a person, if an area has rules for groups |
 | `k10.provider.v1` | 0.2 | called: `generateAt` and `embedAt` of [k10-adapter](../k10-adapter/README.md), the only unit that reaches providers |
 | `k16.budget.v1` | 0.3 | called: `reserve`, `commit`, `release` |
 | – | – | called: the interface of the Presidio analyzer, [k10-masking](../k10-masking/README.md), a program that is not ours |
