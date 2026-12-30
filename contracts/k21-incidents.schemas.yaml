@@ -70,6 +70,11 @@ $defs:
         allOf: [{ $ref: "#/$defs/RuleVersion" }]
       scope: { $ref: "#/$defs/HaltScope" }
       target: { $ref: "#/$defs/Name" }
+      entry:
+        description: >
+          revalidate: entry of the agent in the registry (K04), where the responsible person lets it run
+          again. It is missing until K04 has been asked.
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
       halt:
         description: The halt at K14, where people release it; closing the incident does not
         allOf: [{ $ref: "common.yaml#/$defs/Id" }]

@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k21.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: >
   Errors of reporting and incidents (K21 LLD 2). Codes that every component has are in
   error-reasons.yaml. The codes of a consequence that failed are noted on the incident as well.
@@ -15,6 +15,17 @@ errors:
     admin_message: >
       Only an agent can be revalidated. Halt a tool or an action type at K14, or close the incident.
     alert: none
+  - code: invalid.no_entry
+    status: 400
+    title: The registry does not have the agent
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      K02 does not know the agent, or names no entry of the registry for it, so K04 cannot block it until
+      it has passed its tests. The agent may still run: halt it at K14 if it must not, and correct its
+      registration.
+    evidence: true
+    alert: page
   - code: invalid.rule
     status: 400
     title: The rule cannot work
