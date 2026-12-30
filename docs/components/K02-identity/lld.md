@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.9 (people behind the IDs of a source 3.1, user context of a person without an agent 5.6; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 30 Dec 2026, draft 0.10 (findings for K21 7.2; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **HLD** | [hld.md](hld.md) |
@@ -327,6 +327,8 @@ Performance target: token exchange p95 ≤ 30 ms without K18 latency, ≤ 60 ms 
 ### 7.2 Evidence and events (outbox)
 
 Every change and every token exchange writes its K13 entry **before** the response (I-03). Directory changes use an outbox table in the same transaction; a sender writes to K13 and then publishes the event. If K13 is unavailable, exchanges fail with `503 k02.halted.evidence`; sign-ins too. SCIM writes are accepted and queued for at most 5 minutes, because refusing them would lose revocations from the IDM; revocations take effect locally at once.
+
+What needs a person goes to K21 as the event `k02.finding`: an orphaned agent with the end of its grace period, its reassignment or the end of the period (6.5), a changed trust anchor (8), a missing mapped group (6.3), a drift between the group for standing orders and the scope at Exchange (5.6), and a refused plan or step ([part 2](lld-task-plans.md), 4). It names the agent, the connection or the plan, never a person. K21 finds out who answers for the agent with `getAgent`, on its own account.
 
 ### 7.3 Configuration
 

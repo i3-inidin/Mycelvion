@@ -103,13 +103,13 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k13.events.v1` | K13 | K14, K15, K17, K18, K21 | AsyncAPI | draft, [file](../contracts/k13-events.asyncapi.yaml) |
 | `k13.event-types.v1` | K13 | all writers | YAML catalogue | draft, [file](../contracts/k13-event-types.yaml), [part 2](../contracts/k13-event-types.operations.yaml) |
 | `k02.access-token.v1` (OIDC provider, token exchange, token claims) | K02 | all | OIDC, OpenAPI, JSON Schema | draft, [endpoints](../contracts/k02-identity.openapi.yaml), [claims](../contracts/k02-access-token.schema.yaml) |
-| `k02.identity.v1` (agents, delegations, task grants, task plans, standing orders, order keys, runtimes, facts, session-bound user assertions) | K02 | K01, K03, K04, K05, K06, K07, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20; revocation list: all | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml), [plans](../contracts/k02-identity.plans.yaml) |
-| `k02.events.v1` | K02 | K01, K03, K06, K07, K09, K10, K11, K12, K14, K15, K17, K19, K20 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |
+| `k02.identity.v1` (agents, delegations, task grants, task plans, standing orders, order keys, runtimes, facts, session-bound user assertions) | K02 | K01, K03, K04, K05, K06, K07, K09, K10, K11, K12, K14, K15, K16, K17, K19, K20; who answers for an agent: also K21; revocation list: all | OpenAPI | draft, [file](../contracts/k02-identity.openapi.yaml), [plans](../contracts/k02-identity.plans.yaml) |
+| `k02.events.v1` | K02 | K01, K03, K06, K07, K09, K10, K11, K12, K14, K15, K17, K19, K20, K21 | AsyncAPI | draft, [file](../contracts/k02-events.asyncapi.yaml) |
 | SCIM 2.0 (users, groups) | K02 | customer IDM | RFC 7643, RFC 7644 | draft, K02 LLD 6.1 |
 | `k04.registry.v1` (entries, versions, admissions, check, skills, agent directory) | K04 | K01, K02, K03, K06, K07, K08, K10, K11, K12, K16, K20, K21 | OpenAPI | draft (minimal in stage 1), [file](../contracts/k04-registry.openapi.yaml) |
 | `k04.events.v1` | K04 | K02, K03, K06, K07, K08, K10, K11, K12, K15, K20, K21 | AsyncAPI | draft, [file](../contracts/k04-events.asyncapi.yaml) |
 | `k04.manifest.v1` (what a version says about itself, per kind) | K04 | K06, K07, K08, K11, K12, K20 | JSON Schema | draft, [file](../contracts/k04-manifest.schema.yaml) |
-| `k03.decision.v1` | K03 | K01, K04, K05, K07, K09, K10, K11, K12, K13, K14, K16, K17, K18, K19 | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k03-decision.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k03/v1/decision.proto) |
+| `k03.decision.v1` | K03 | K01, K04, K05, K07, K09, K10, K11, K12, K13, K14, K16, K17, K18, K19, K21 | OpenAPI and gRPC | draft, [OpenAPI](../contracts/k03-decision.openapi.yaml), [gRPC](../contracts/proto/mycelvion/k03/v1/decision.proto) |
 | `k03.policy-schema.v1` | K03 | policy authors, K11 (action types) | Cedar schema | draft, [file](../contracts/k03-policy.cedarschema), policy sets in [`k03-policies/`](../contracts/k03-policies/) |
 | `k03.catalogues.v1` (purposes, data classes) | K03 | all | YAML, served by the API | draft, [file](../contracts/k03-catalogues.yaml) |
 | `k03.events.v1` | K03 | K01, K05, K09, K10, K11, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k03-events.asyncapi.yaml) |
@@ -160,7 +160,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k11.events.v1` | K11 | K06, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
 | `k20.guardian.v1` (status, rules, probes) | K20 | K11, K15, K17, K21 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |
 | `k20.events.v1` | K20 | K11, K14, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k20-events.asyncapi.yaml) |
-| `k21.incidents.v1` | K21 | K01, K08, K15, K17 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
+| `k21.incidents.v1` (incidents, reports of people, rules, obligations) | K21 | K01, K08, K17 | OpenAPI | draft (stage 2), [file](../contracts/k21-incidents.openapi.yaml) |
 | `k21.report.v1` | K21 | K01, K04, K08, K11, K14, K15, K20 | AsyncAPI | draft (stage 2), [file](../contracts/k21-report.asyncapi.yaml) |
 
 Every LLD change that touches an interface updates this catalogue. `k18.operations.v1` is still planned; it follows with the K18 operations runbook.

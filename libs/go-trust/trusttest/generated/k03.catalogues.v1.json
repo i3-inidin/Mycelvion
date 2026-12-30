@@ -1,11 +1,11 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.10.0",
+ "version": "0.11.0",
  "consumers": [],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "data_classes": [
    {
     "id": "public",
@@ -246,6 +246,10 @@
    {
     "id": "system.admissions",
     "description": "Ask what is admitted, and read entries and manifests (K04)"
+   },
+   {
+    "id": "system.incidents",
+    "description": "Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)\n"
    }
   ],
   "scope_patterns": [

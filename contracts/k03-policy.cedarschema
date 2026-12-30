@@ -1,5 +1,5 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.14.0 (administration of models,
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.15.0 (incidents; administration of models,
 // sources, knowledge spaces and costs; reading registry entries, the responsible person of an entry;
 // halt orders, reading policy sets, values that not every caller knows are optional).
 // Licence: AGPL-3.0-only
@@ -117,6 +117,11 @@ namespace Mycelvion {
   entity CostScope = {          // budgets, limits and cost reports of one area (K16 LLD 4)
     area: Area,
   };
+  entity Incident = {           // incident or obligation about an agent, a tool or the platform (K21 LLD 2)
+    area: Area,
+    owners: Set<Person>,        // who answers for the agent or tool; empty if only operations does
+  };
+  entity IncidentRules;         // the rules K21 reacts by, id "installation" (K21 LLD 2)
 
   type Delegation = {
     id: String,
@@ -261,6 +266,11 @@ namespace Mycelvion {
   action "cost.read", "cost.manage" appliesTo {   // see costs; set budgets and limits (K16 LLD 4)
     principal: [Person],
     resource: [CostScope],
+    context: RequestContext,
+  };
+  action "incident.read", "incident.manage" appliesTo {   // see and handle incidents and the rules (K21 LLD 2)
+    principal: [Person],
+    resource: [Incident, IncidentRules],
     context: RequestContext,
   };
   action "halt.order", "halt.release" appliesTo {   // kill switch (K14 LLD 3.2 to 3.4)

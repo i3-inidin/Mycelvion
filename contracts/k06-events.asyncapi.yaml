@@ -8,7 +8,7 @@ info:
   tags:
   - name: k06
     description: "K06 Agent runtime"
-  version: "0.2.0"
+  version: "0.3.0"
   description: "K06 events (K06 LLD, sections 2, 4 and 5), as CloudEvents 1.0. No content, only references.\n"
   license:
     name: AGPL-3.0-only
@@ -214,6 +214,9 @@ components:
               properties:
                 trigger:
                   $ref: "common.yaml#/$defs/Id"
+                agent:
+                  type: string
+                  description: Agent that the trigger starts; K21 tells its responsible person of a loop
                 reason:
                   type: string
                   enum:

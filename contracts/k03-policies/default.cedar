@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 3. Licence: AGPL-3.0-only
+// Version: 4. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -64,6 +64,22 @@ when { principal in Mycelvion::Group::"auditors" };
 @reason("K16 LLD 4: cost administrators see the costs of their area and set its budgets and limits")
 permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage"], resource is Mycelvion::CostScope)
 when { principal in Mycelvion::Group::"cost-admins" };
+
+// Incidents are about agents, tools and the platform, never about people (I-12, K21 LLD 2).
+@id("default.incident.owners-handle")
+@reason("who answers for an agent or a tool handles its incidents")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage"], resource is Mycelvion::Incident)
+when { resource.owners.contains(principal) };
+
+@id("default.incident.admins-handle")
+@reason("operations handles every incident of its area and sets the rules")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage"], resource)
+when { principal in Mycelvion::Group::"incident-admins" };
+
+@id("default.incident.auditors-read")
+@reason("internal audit and security see the incidents of their area and the rules")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"incident.read", resource)
+when { principal in Mycelvion::Group::"auditors" };
 
 // Halts and releases (K14 LLD 3.2 to 3.4). K14 asks for the second person of an installation halt.
 @id("default.halt.operators")
