@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
-// disable single rules per area, but not change the baseline. K03 LLD, section 5.2.
-// Licence: AGPL-3.0-only
+// disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
+// Version: 2. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -35,6 +35,29 @@ when { principal in Mycelvion::Group::"feature-admins" };
 @reason("ADR-0038: operator secret administrators; values stay write-only")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"secret.manage", resource is Mycelvion::Secret)
 when { principal in Mycelvion::Group::"secret-admins" };
+
+// Without these two rules nobody in a new installation could propose the first area policy or read
+// the evidence chain. The operator names the members in its IDM; both groups start empty.
+@id("default.policy.admins-manage")
+@reason("policy administrators of the area; a second one approves (baseline.policy.second-person)")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"policy.read", Mycelvion::Action::"policy.manage", Mycelvion::Action::"policy.approve"], resource is Mycelvion::PolicySet)
+when { principal in Mycelvion::Group::"policy-admins" };
+
+@id("default.audit.auditors-read")
+@reason("K13 LLD 5.1: internal audit and security read the entries of their area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"audit.read", resource is Mycelvion::AuditScope)
+when { principal in Mycelvion::Group::"auditors" };
+
+// Halts and releases (K14 LLD 3.2 to 3.4). K14 asks for the second person of an installation halt.
+@id("default.halt.operators")
+@reason("halt operators stop and release everything below the installation")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"halt.order", Mycelvion::Action::"halt.release"], resource is Mycelvion::HaltScope)
+when { principal in Mycelvion::Group::"halt-operators" && resource.scope != "installation" };
+
+@id("default.halt.installation")
+@reason("the role halt.installation stops and releases the whole installation")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"halt.order", Mycelvion::Action::"halt.release"], resource is Mycelvion::HaltScope)
+when { principal in Mycelvion::Group::"halt-installation" && resource.scope == "installation" };
 
 @id("default.registry.owner-manages")
 @reason("K04 owner")

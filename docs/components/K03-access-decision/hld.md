@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 30 Dec 2026, draft 0.2 (purposes of components; interfaces and consumers as in the contracts) |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K03, 3.1, 3.3, I-04, I-05, I-06, I-13, I-15, I-16, I-18, I-19; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0017](../../decisions/ADR-0017.md) (O-01, O-02); analysis 2.4 and 2.6 (Custos), 3 (Actarius), 4.2 (Mnemosarch); [K02 LLD](../K02-identity/lld.md), [K13 LLD](../K13-evidence-chain/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -16,7 +16,7 @@ K03 answers one question for every crossing: **may this principal, through this 
 - **Decisions** by role, attribute, relationship and purpose, in a **fixed order of checks** (Custos pattern). Deny beats allow (I-05).
 - **Delegated access:** for agents, the effective right is the intersection of the person's right, the delegation and the agent's admission (I-16). The agent never acts with its own rights.
 - **Per-hit checks** for retrieval: K09 sends its hits in batches and K03 decides per hit immediately before release (I-04).
-- **Catalogues:** the **purpose catalogue** (values of the `Mycelvion-Purpose` header) and the **data class catalogue** (I-19). Both belong to K03 and are read by every component.
+- **Catalogues:** the **purpose catalogue** (values of the `Mycelvion-Purpose` header, also those of calls a component makes on its own account) and the **data class catalogue** (I-19). Both belong to K03 and are read by every component.
 - **Policies:** versioned, signed policy sets with an owner. A baseline set shipped with the product cannot be weakened by customer policies. Changes need a second person and are evidenced before they take effect.
 - **Roles from the rulebook** (O-02, ADR-0017): roles such as `payment.approve` are K03 policies, not rulebook entries.
 - **Explanation:** every decision carries rule IDs and the policy version; authorised reviewers can see, per transaction, the rules of K03, K16 and K11 together (ADR-0017).
@@ -34,18 +34,19 @@ K03 answers one question for every crossing: **may this principal, through this 
 | Direction | Interface | Contract |
 |---|---|---|
 | Provided | Single decisions, batch decisions per hit, explanation, catalogues, policy management | `k03.decision.v1` (OpenAPI, gRPC for batches) |
-| Provided | Purpose and data class catalogues | `k03.catalogues.v1` (YAML, served by the API) |
+| Provided | Catalogues of purposes, data classes and delegation scopes | `k03.catalogues.v1` (YAML, served by the API) |
 | Provided | Entity model of the policies | `k03.policy-schema.v1` (Cedar schema) |
-| Provided | Events: policy activated, catalogue changed | `k03.events.v1` (AsyncAPI) |
+| Provided | Events: policy set changed, catalogue changed | `k03.events.v1` (AsyncAPI) |
 | Used | Facts about principals and delegations, revocations | `k02.identity.v1`, `k02.events.v1` |
-| Used | Agent and model admission | `k04.registry.v1` (planned) |
+| Used | Agent and model admission | `k04.registry.v1` |
 | Used | Evidence for every decision and policy change | `k13.evidence.v1` |
-| Used | Halt state | `k14.halt.v1` (planned) |
+| Used | Halt state | `k14.halt.v1` |
 | Used | Signing and verifying policy sets | `k18.key-service.v1` |
+| Used | Which operator features are on (ADR-0028) | `k18.features.v1` |
 
 ## 5. Dependencies
 
-K02, K13, K18; K04 and K14 once available. Consumers: K01, K05, K09, K10, K11, K12, K19.
+K02, K13, K14, K18; K04 for agents and models. Consumers: K01, K02, K04, K05, K07, K09 to K14, K17, K18, K19.
 
 ## 6. Invariants carried by K03
 
