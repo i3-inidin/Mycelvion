@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Changed
 
 - `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
+- Test tokens without a scope of their own have one of the form that K02 issues, `read:knowledge`.
 
 ### Fixed
 

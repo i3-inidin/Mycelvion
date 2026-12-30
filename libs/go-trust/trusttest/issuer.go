@@ -34,8 +34,8 @@ const (
 	issuedType  = "urn:ietf:params:oauth:token-type:access_token"
 	exchange    = "urn:ietf:params:oauth:grant-type:token-exchange"
 	defaultArea = "default"
-	// defaultScope is one of the scopes a token can have (contract k02.access-token.v1).
-	defaultScope = "knowledge:read"
+	// defaultScope has the form of every scope: what is allowed, and with what (K02 LLD 2.1).
+	defaultScope = "read:knowledge"
 )
 
 // Issuer issues access tokens.
