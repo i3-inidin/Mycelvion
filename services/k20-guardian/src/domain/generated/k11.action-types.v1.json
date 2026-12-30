@@ -10,12 +10,6 @@
  ],
  "content": {
   "contract": "k11.action-types.v1",
-  "x-mycelvion-consumers": [
-   "k03",
-   "k06",
-   "k16",
-   "k20"
-  ],
   "version": "0.5.0",
   "addresses": {
    "type": "string",
