@@ -93,21 +93,21 @@ func insert(ctx context.Context, tx pgx.Tx, token ledger.Token) error {
 	step := token.Claims.Step
 	_, err = tx.Exec(ctx, insertRow, string(token.Claims.ID), string(step.Plan), step.Number, step.Attempt,
 		string(token.State), string(token.Reason), token.Left, token.Claims.End(), claims, token.Key,
-		string(token.Request), string(token.Content), string(token.Run), texts(token.Reaches), token.Seen,
-		token.Authorized, token.SignedIn)
+		string(token.Request), string(token.Content), string(token.Run),
+		texts(token.Reaches, revocations.Reach.String), token.Seen, token.Authorized, token.SignedIn)
 	return err
 }
 
 // update writes what can change about a token.
 func update(ctx context.Context, tx pgx.Tx, token ledger.Token) error {
 	_, err := tx.Exec(ctx, updateRow, string(token.Claims.ID), string(token.State), string(token.Reason),
-		token.Left, token.Key, texts(token.Reaches))
+		token.Left, token.Key, texts(token.Reaches, revocations.Reach.String))
 	return err
 }
 
 // reachingTo returns the revocations that reach a token, whether they end it or not.
 func reachingTo(ctx context.Context, tx pgx.Tx, reaches []revocations.Reach) ([]revocations.Revocation, error) {
-	rows, err := tx.Query(ctx, revocationsReaching, texts(reaches))
+	rows, err := tx.Query(ctx, revocationsReaching, texts(reaches, revocations.Reach.String))
 	if err != nil {
 		return nil, err
 	}
@@ -126,11 +126,12 @@ func reachingTo(ctx context.Context, tx pgx.Tx, reaches []revocations.Reach) ([]
 	})
 }
 
-// texts returns reaches as the database keeps them.
-func texts(reaches []revocations.Reach) []string {
-	list := make([]string, len(reaches))
-	for index, each := range reaches {
-		list[index] = each.String()
+// texts returns values in the form in which the database takes them. A list without any is empty and
+// not NULL.
+func texts[T any](values []T, form func(T) string) []string {
+	list := make([]string, len(values))
+	for index, each := range values {
+		list[index] = form(each)
 	}
 	return list
 }

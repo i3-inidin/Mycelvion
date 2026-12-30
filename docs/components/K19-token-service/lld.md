@@ -222,4 +222,4 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| All operations | Every operation answers `not_built`. The rules of 1, 3.2, 4 and 5.2 and the ledger (7) that applies them exist and are tested | Built step by step: revocation, issue, use, epochs |
+| All operations | Every operation answers `not_built`. The rules of 1, 3.2, 4 and 5.2 and the ledger (7) that applies them exist and are tested | Built step by step: revoke, issue, use, events, epochs |

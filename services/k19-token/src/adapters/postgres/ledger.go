@@ -26,13 +26,15 @@ func Migrations() (fs.FS, error) {
 	return fs.Sub(migrations, "migrations")
 }
 
-// Journal proves what happens to tokens. What it writes belongs to the transaction of the change, so
-// the two cannot come apart.
+// Journal proves what happens to tokens, and tells others. What it writes belongs to the transaction of
+// the change, so the two cannot come apart.
 type Journal interface {
 	// Used says that a token was used up.
 	Used(ctx context.Context, tx pgx.Tx, token ledger.Token) error
 	// Replaced says that a token that never left K19 has made room for another one of its attempt.
 	Replaced(ctx context.Context, tx pgx.Tx, token ledger.Token) error
+	// Revoked says that a revocation has ended these tokens.
+	Revoked(ctx context.Context, tx pgx.Tx, by revocations.Revocation, ended []wire.ID) error
 }
 
 // Ledger keeps the tokens.

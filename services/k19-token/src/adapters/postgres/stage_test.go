@@ -6,6 +6,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sync"
 	"testing"
@@ -72,6 +73,13 @@ func (s *stage) now() time.Time {
 	return s.clock
 }
 
+// wait lets time pass.
+func (s *stage) wait(span time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.clock = s.clock.Add(span)
+}
+
 // breaks lets the journal fail from now on; nil ends that.
 func (s *stage) breaks(reason error) {
 	s.mu.Lock()
@@ -87,6 +95,12 @@ func (s *stage) Used(ctx context.Context, tx pgx.Tx, token ledger.Token) error {
 // Replaced implements postgres.Journal.
 func (s *stage) Replaced(ctx context.Context, tx pgx.Tx, token ledger.Token) error {
 	return s.write(ctx, tx, "replaced", token)
+}
+
+// Revoked implements postgres.Journal.
+func (s *stage) Revoked(ctx context.Context, tx pgx.Tx, by revocations.Revocation, ended []wire.ID) error {
+	text := fmt.Sprint(by.Reach, " ", by.Number, " ", len(ended))
+	return outbox.Put(ctx, tx, outbox.Message{ID: wire.NewID(), Kind: "revoked", Content: []byte(text)})
 }
 
 // write puts the identifier of a token into the outbox.
