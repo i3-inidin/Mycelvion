@@ -35,6 +35,18 @@ type Connection struct {
 	ID     string        `json:"id"`
 	Issuer string        `json:"issuer"`
 	Areas  []AreaOfGroup `json:"areas"`
+	// SignIn is nil when nobody signs in over the connection.
+	SignIn *SignIn `json:"sign_in"`
+}
+
+// SignIn is how K02 is a client of an IDM over OpenID Connect.
+type SignIn struct {
+	ClientID     string   `json:"client_id"`
+	TrustAnchor  string   `json:"trust_anchor"`
+	Discovery    string   `json:"discovery"`
+	Scopes       []string `json:"scopes"`
+	SubjectClaim string   `json:"subject_claim"`
+	GroupsClaim  string   `json:"groups_claim"`
 }
 
 // AreaOfGroup makes the members of a group members of an area.

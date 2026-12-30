@@ -40,6 +40,10 @@
       "items": {
        "$ref": "#/$defs/k02-configuration.AreaOfGroup"
       }
+     },
+     "sign_in": {
+      "description": "How its people sign in. Without it nobody signs in over this connection.",
+      "$ref": "#/$defs/k02-configuration.SignIn"
      }
     },
     "additionalProperties": false
@@ -62,6 +66,60 @@
      }
     },
     "additionalProperties": false
+   },
+   "k02-configuration.SignIn": {
+    "description": "K02 as a client of the IDM over OpenID Connect (K02 LLD part 4, section 1). K02 proves itself with a signature, so there is no secret here either.\n",
+    "type": "object",
+    "required": [
+     "client_id",
+     "trust_anchor"
+    ],
+    "properties": {
+     "client_id": {
+      "description": "Name under which the IDM's administrator has registered K02.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+     },
+     "trust_anchor": {
+      "description": "The certificates, in PEM, of the only authorities whose word K02 takes for the IDM's TLS certificate. An IDM behind another authority is refused until an administrator has checked it and has changed this text.\n",
+      "type": "string",
+      "pattern": "^-----BEGIN CERTIFICATE-----",
+      "maxLength": 65536
+     },
+     "discovery": {
+      "description": "Address of the IDM's metadata; without it, the place below the issuer that OpenID Connect Discovery names.\n",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "maxLength": 1024
+     },
+     "scopes": {
+      "description": "What K02 asks the IDM for besides openid; without them, profile and email. Only what brings names and groups belongs here.\n",
+      "type": "array",
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "pattern": "^[a-zA-Z0-9:/._-]+$",
+       "maxLength": 255
+      }
+     },
+     "subject_claim": {
+      "description": "Claim with the identifier that never changes at this IDM and is never given to somebody else; without it, sub. At Microsoft Entra ID it is oid.\n",
+      "$ref": "#/$defs/k02-configuration.Claim"
+     },
+     "groups_claim": {
+      "description": "Claim with the immutable identifiers of all groups of the person, nested ones included; without it, groups.\n",
+      "$ref": "#/$defs/k02-configuration.Claim"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-configuration.Claim": {
+    "type": "string",
+    "pattern": "^[a-zA-Z0-9:/._-]+$",
+    "maxLength": 255
    },
    "k02-configuration.Service": {
     "type": "object",
@@ -106,7 +164,7 @@
    },
    "document": {
     "title": "K02 configuration of an installation (contract k02.configuration.v1)",
-    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, and the components that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.2.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, and the components that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.3.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k02.configuration.v1",
     "x-mycelvion-consumers": [
      "k02"

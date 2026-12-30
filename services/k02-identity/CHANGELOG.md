@@ -12,3 +12,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Configuration of the installation as one checked document.
 - Tokens: client credentials for listed components, token exchange for the next component, verification keys.
 - Facts about the components that act on their own account.
+- Connection to the customer's IDM over OpenID Connect: pinned channel, metadata and keys, checks of the id_token, keys with which the IDM recognises K02.
+- Description of the unit for whoever runs it.

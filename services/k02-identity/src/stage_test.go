@@ -57,6 +57,12 @@ type stage struct {
 // start runs the unit and a consumer of its events.
 func start(t *testing.T) *stage {
 	t.Helper()
+	return startWith(t, configuration)
+}
+
+// startWith does the same with another configuration of the installation.
+func startWith(t *testing.T, configuration string) *stage {
+	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
 	carrier := eventstest.Start(t, made.Installation,
 		transport.Unit{Workload: "k02", Publishes: api.Events}, transport.Unit{Workload: "k03", Follows: follows})

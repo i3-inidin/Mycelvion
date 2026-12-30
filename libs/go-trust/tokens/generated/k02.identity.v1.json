@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.15.0",
+ "version": "0.16.0",
  "consumers": [
   "k01",
   "k03",
@@ -49,6 +49,23 @@
     },
     "503": {
      "application/problem+json": "op.jwks.503"
+    }
+   }
+  },
+  {
+   "id": "clientKeys",
+   "method": "GET",
+   "path": "/v1/client-keys",
+   "summary": "Keys with which K02 proves itself at the customer's IDM (private_key_jwt)",
+   "security": [],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/jwk-set+json": "op.clientKeys.200"
+    },
+    "503": {
+     "application/problem+json": "op.clientKeys.503"
     }
    }
   },
@@ -2088,6 +2105,23 @@
     }
    },
    "op.jwks.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.clientKeys.200": {
+    "type": "object",
+    "required": [
+     "keys"
+    ],
+    "properties": {
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     }
+    }
+   },
+   "op.clientKeys.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.authorize.parameter.response_type": {

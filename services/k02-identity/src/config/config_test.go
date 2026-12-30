@@ -12,7 +12,8 @@ import (
 const valid = `{
   "areas": ["trade", "works"],
   "connections": [
-    {"id": "staff", "issuer": "https://idm.example.org", "areas": [{"group": "g-1", "area": "works"}]},
+    {"id": "staff", "issuer": "https://idm.example.org", "areas": [{"group": "g-1", "area": "works"}],
+     "sign_in": {"client_id": "mycelvion", "trust_anchor": "-----BEGIN CERTIFICATE-----", "subject_claim": "oid"}},
     {"id": "partners", "issuer": "https://partners.example.org"}
   ],
   "services": [
@@ -28,6 +29,10 @@ func TestAValidConfigurationIsRead(t *testing.T) {
 	}
 	if len(read.Areas) != 2 || len(read.Connections) != 2 || read.Connections[0].Areas[0].Group != "g-1" {
 		t.Errorf("read %+v", read)
+	}
+	staff, partners := read.Connections[0].SignIn, read.Connections[1].SignIn
+	if staff == nil || staff.SubjectClaim != "oid" || partners != nil {
+		t.Errorf("sign-in %+v and %+v", staff, partners)
 	}
 	services, err := read.TokenServices()
 	if err != nil || len(services["s-k09-sharepoint"].Areas) != 1 || len(services["s-k12"].Areas) != 2 {
@@ -46,6 +51,8 @@ func TestAFaultyConfigurationIsRefused(t *testing.T) {
 		"same name":          {`"id": "partners"`, `"id": "staff"`},
 		"same issuer":        {`https://partners.example.org`, `https://idm.example.org`},
 		"issuer without TLS": {`https://partners.example.org`, `http://partners.example.org`},
+		"no trust anchor":    {`"-----BEGIN CERTIFICATE-----"`, `"idm.example.org"`},
+		"no name at the IDM": {`"client_id": "mycelvion", `, ``},
 		"no area":            {`["trade", "works"]`, `[]`},
 		"service twice":      {`"name": "k12"`, `"name": "k09-sharepoint"`},
 		"service nowhere":    {`"areas": ["works"]`, `"areas": ["nowhere"]`},

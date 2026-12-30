@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/names"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/postgres"
@@ -48,6 +49,7 @@ type parts struct {
 	people      *postgres.Directory
 	revocations *postgres.Revocations
 	services    tokens.Services
+	idms        map[string]*idm.Connection
 }
 
 // tokenKeys returns the keys that verify access tokens.
@@ -85,7 +87,8 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	changes.Attach(base)
 	made.people, made.revocations = postgres.NewDirectory(database, changes), postgres.NewRevocations(database)
 	made.directory = directory.New(made.people, names.New(made.keys), areas)
-	return made, nil
+	made.idms, err = openIDMs(base, made, chosen.Connections)
+	return made, err
 }
 
 // build connects the unit.
@@ -107,6 +110,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	})
 	handlers := api.Directory(made.people, made.services, made.revocations)
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
+	maps.Copy(handlers, api.ClientKeys(made.clientKeys))
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{{
 			Contract: api.Identity, Handlers: handlers, Forms: map[string]server.Form{"token": api.OAuth},

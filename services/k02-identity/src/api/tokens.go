@@ -1,4 +1,5 @@
-// The token endpoint and the keys to its tokens (K02 LLD 4 and 5; operations token and jwks).
+// The token endpoint and the keys that others verify with (K02 LLD 4 and 5; operations token, jwks
+// and clientKeys).
 
 package api
 
@@ -35,7 +36,7 @@ var grants = map[string]string{
 // laterFields are the fields of an exchange that belong to agents and to components in between.
 var laterFields = []string{"actor_token", "plan_step", "retry_of"}
 
-// Keys returns the verification keys of access tokens.
+// Keys returns the verification keys of one purpose.
 type Keys func(ctx context.Context) (jose.KeySet, error)
 
 // Tokens returns the handlers of the token service.
@@ -44,7 +45,12 @@ func Tokens(issuer *tokens.Issuer, keys Keys) server.Handlers {
 	return server.Handlers{"token": endpoint.token, "jwks": keys.publish}
 }
 
-// publish answers jwks.
+// ClientKeys returns the handler of the keys by which the customer's IDM recognises K02.
+func ClientKeys(keys Keys) server.Handlers {
+	return server.Handlers{"clientKeys": keys.publish}
+}
+
+// publish answers jwks and clientKeys.
 func (k Keys) publish(ctx context.Context, _ *server.Request) (*server.Answer, error) {
 	set, err := k(ctx)
 	if err != nil {

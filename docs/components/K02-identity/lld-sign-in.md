@@ -60,7 +60,7 @@ Classical algorithms towards an external party (guideline 7.6):
 
 | Exception | External party | Why | Where its use shows | Review |
 |---|---|---|---|---|
-| K02 **verifies** RS256 with RSA keys of at least 2,048 bits in id_tokens, and ES256, ES384 and EdDSA. It never signs with RSA. ML-DSA-65 is accepted as well | The customer's IDM | IDMs sign with RSA by default and none is known to offer ML-DSA | Field `algorithm` of the log line `somebody has signed in at the IDM` | 30 Jun 2027 |
+| K02 **verifies** RS256 with RSA keys of at least 2,048 bits in id_tokens, and ES256, ES384 and EdDSA. It never signs with RSA. ML-DSA-65 is accepted as well | The customer's IDM | IDMs sign with RSA by default and none is known to offer ML-DSA | Field `kind` of the log line `signature of the IDM accepted` | 30 Jun 2027 |
 | K02 **signs** its statement for the IDM with ES256 (`k02.external-token`) | The customer's IDM | IDMs do not verify ML-DSA | K18 records every use of the key | 30 Jun 2027 |
 
 What the design foresees and K02 cannot do yet:
