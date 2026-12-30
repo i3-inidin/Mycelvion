@@ -64,6 +64,15 @@ func Outage(t *testing.T, name string, during func()) {
 	during()
 }
 
+// confined returns the options of a container that has no more rights than a program of an installation
+// (K18 LLD 5.1): a user of its own, no privileges, and nothing it can write to but what is named.
+func confined(user string, more ...string) []string {
+	return append([]string{
+		"--user", user, "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL",
+		"--security-opt", "no-new-privileges:true",
+	}, more...)
+}
+
 // launch starts a program with the first test that needs it.
 func launch(t *testing.T, name, path string, wanted containertest.Program) *running {
 	t.Helper()

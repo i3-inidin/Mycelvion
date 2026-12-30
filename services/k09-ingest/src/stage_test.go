@@ -1,5 +1,6 @@
 // The stage of the tests: the running unit with a real database and a real store for originals, and a
-// simulated connector that delivers for a source. The trust kernel are stand-ins.
+// simulated connector that delivers for a source. The trust kernel are stand-ins. The workers and their
+// programs run only where a test needs them.
 
 package main
 
@@ -60,6 +61,8 @@ type wish struct {
 	settings map[string]string
 	// subjects are those of the events that K12 follows.
 	subjects []string
+	// derives lets the unit do the work for the search as well.
+	derives bool
 }
 
 // start sets up a source and runs the unit.
@@ -92,6 +95,12 @@ func start(t *testing.T, wanted wish) *stage {
 		maps.Copy(settings, made.events.Settings)
 	}
 	maps.Copy(settings, knowledgetest.StartOriginals(t, made.Installation))
+	settings["WORKERS"] = "0"
+	if wanted.derives {
+		settings["WORKERS"] = "2"
+		maps.Copy(settings, knowledgetest.StartExtraction(t, made.Installation))
+		maps.Copy(settings, knowledgetest.StartSearch(t, made.Installation))
+	}
 	maps.Copy(settings, wanted.settings)
 	made.unit = made.Start(component(), settings)
 	made.address = made.unit.Address()

@@ -131,14 +131,3 @@ type Deletion struct {
 	Time     time.Time
 	Evidence wire.EvidenceRef
 }
-
-// Work is something that has to be done for an object after a change.
-type Work string
-
-// The kinds of work.
-const (
-	// Derive makes text and passages of a revision.
-	Derive Work = "derive"
-	// Remove takes a deleted object out of every store.
-	Remove Work = "remove"
-)

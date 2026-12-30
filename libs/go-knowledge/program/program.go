@@ -135,11 +135,27 @@ func (p *Program) Call(ctx context.Context, wanted Request) (*Answer, error) {
 	case err != nil:
 		return nil, p.Failed(ctx, err)
 	case len(body) > largest:
-		return nil, p.Failed(ctx, fmt.Errorf("an answer of more than %d bytes", largest))
+		return nil, p.Unusable(fmt.Errorf("an answer of more than %d bytes", largest))
 	case response.StatusCode == http.StatusTooManyRequests:
 		return nil, p.problems.New("unavailable.overloaded", problem.WithCause(errors.New(p.name)))
 	}
 	return &Answer{response.StatusCode, body}, nil
+}
+
+// Refused reports an answer that is not the one that was asked for. A server error means that the program
+// does not work at the moment, and 429 that it has too much to do. With any other status it has not taken
+// the request, and would not take it again either.
+func (p *Program) Refused(ctx context.Context, status int, reason string) error {
+	err := fmt.Errorf("status %d, %s", status, reason)
+	if status >= http.StatusInternalServerError || status == http.StatusTooManyRequests {
+		return p.Failed(ctx, err)
+	}
+	return p.Unusable(err)
+}
+
+// Unusable reports that a program works, but that nothing can be done with its answer to this request.
+func (p *Program) Unusable(err error) error {
+	return p.problems.New("internal.bad_response", problem.WithCause(fmt.Errorf("%s: %w", p.name, err)))
 }
 
 // Failed reports that a program did not do what it was asked for. The reason goes to the log only.

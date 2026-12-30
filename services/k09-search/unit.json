@@ -1,0 +1,24 @@
+{
+  "unit": "k09-search",
+  "workload": "k09-search",
+  "provides": [],
+  "calls": [],
+  "program": {
+    "image": "opensearchproject/opensearch:3.10.1@sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108",
+    "user": "1000:1000",
+    "port": 9200,
+    "health": "/",
+    "arguments": [
+      "bash",
+      "-c",
+      "cp -r config /tmp/config && cp /etc/k09-search/opensearch.yml /tmp/config/ && sed -i /gc.log/d /tmp/config/jvm.options && OPENSEARCH_PATH_CONF=/tmp/config exec opensearch"
+    ],
+    "environment": {
+      "OPENSEARCH_JAVA_OPTS": "-Xms768m -Xmx768m -Dorg.bouncycastle.native.cpu_variant=java"
+    },
+    "data": "/usr/share/opensearch/data",
+    "temporary": ["/tmp"],
+    "files": "/etc/k09-search",
+    "memory": 2048
+  }
+}
