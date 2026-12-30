@@ -91,7 +91,8 @@ K11 calls `issue` with its signed decision, the question it asked K03, the key o
 ### 3.2 One token per attempt
 
 - An attempt of a plan step gets one token that leaves K19, whether it is used or not. After that every other request for the attempt is `k19.conflict.step_taken`.
-- A request that ended before step 9 has given nothing out. A later decision for the same attempt takes its place; the entry `h.token.revoked` with reason `replaced` closes it if K13 knows it already.
+- A request that ended before step 9 has given nothing out. A later decision for the same attempt takes its place; the entry `h.token.revoked` with reason `replaced` closes the earlier token.
+- As soon as the second attempt has asked, the first gets no token any more.
 - The same `Idempotency-Key` with the same request gets the same token once more: same `jti`, same claims, a new signature. K19 stores the claims, never the token, so nobody can take one out of the database.
 - **Attempt 2** names the `t.step` entry of the first attempt (`retry_of`). K11 has written that entry and says with its decision that the first attempt `failed`, or is `unresolved` on an idempotent tool (K11 LLD 3.1); K02 has checked the same before it issued a step token for attempt 2 (K02 LLD part 2, 5). What K19 knows itself is its ledger: as long as the token of the first attempt can still be used, the outcome is open and the answer is `k19.conflict.outcome_unresolved`. K11 revokes that token first.
 
@@ -221,4 +222,4 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| All of it | Every operation answers `not_built` | The contracts come first (I-21) |
+| All operations | Every operation answers `not_built`. The rules of 1, 3.2, 4 and 5.2 exist and are tested | Built step by step: ledger, issue, use, revocation |
