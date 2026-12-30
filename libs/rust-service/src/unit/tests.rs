@@ -1,5 +1,6 @@
 //! The start, the health and the end of a unit.
 
+mod entrances;
 #[cfg(feature = "local-installation")]
 mod reports;
 mod watched;

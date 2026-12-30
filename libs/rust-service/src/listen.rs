@@ -5,11 +5,14 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use http::Request;
+use bytes::Bytes;
+use http::{Request, Response};
+use http_body_util::Full;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto::Builder;
+use mycelvion_callctx::Pending;
 use mycelvion_identity::Acceptor;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
@@ -18,8 +21,6 @@ use tokio::time::{Instant, sleep, sleep_until, timeout};
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use tracing::warn;
-
-use crate::Server;
 
 /// The time limits of connections: for the headers of a request, for a connection without a
 /// request, and for everything that runs when the unit ends.
@@ -36,6 +37,23 @@ const MAX_CONNECTIONS: usize = 1024;
 /// The pause after a connection that the system could not hand over, e.g. for want of memory.
 const PAUSE: Duration = Duration::from_millis(100);
 
+/// Whoever answers the requests of a listener: the contracts of a unit, or a proxy that passes them
+/// on.
+pub trait Host: Send + Sync {
+    /// Answers a request. The caller is the name in the certificate of the peer. When the peer
+    /// leaves, the answer is dropped, so work that must not stop between two steps goes on beside
+    /// it.
+    fn respond(
+        self: Arc<Self>,
+        caller: Option<Arc<str>>,
+        request: Request<Incoming>,
+    ) -> Pending<'static, Response<Full<Bytes>>>;
+
+    /// Waits until all work has ended, also that whose callers have left. No request comes after
+    /// it.
+    fn finish(&self) -> Pending<'_, ()>;
+}
+
 /// Some requests had not ended when the time for the end of the unit was up.
 #[derive(Debug, thiserror::Error)]
 #[error("requests did not end within {} seconds", END.as_secs())]
@@ -50,7 +68,7 @@ pub struct Unfinished;
 pub async fn listen(
     listener: TcpListener,
     acceptor: Acceptor,
-    server: Arc<Server>,
+    host: Arc<dyn Host>,
     stop: CancellationToken,
 ) -> Result<(), Unfinished> {
     let mut web = Builder::new(TokioExecutor::new());
@@ -61,9 +79,9 @@ pub async fn listen(
     web.http2()
         .timer(TokioTimer::new())
         .max_header_list_size(MAX_HEADERS);
-    let host = Arc::new(Host {
+    let door = Arc::new(Door {
         acceptor,
-        server,
+        host,
         web,
         stop: stop.clone(),
     });
@@ -82,10 +100,10 @@ pub async fn listen(
             Ok((stream, _)) => {
                 // Without it small answers wait for more to send; failing to set it breaks nothing.
                 let _ = stream.set_nodelay(true);
-                let host = Arc::clone(&host);
+                let door = Arc::clone(&door);
                 connections.spawn(async move {
                     let _place = place;
-                    host.serve(stream).await;
+                    door.serve(stream).await;
                 });
             }
             Err(error) => {
@@ -98,20 +116,20 @@ pub async fn listen(
     connections.close();
     let ended = async {
         connections.wait().await;
-        host.server.finished().await;
+        door.host.finish().await;
     };
     timeout(END, ended).await.map_err(|_| Unfinished)
 }
 
 /// What all connections of a listener share.
-struct Host {
+struct Door {
     acceptor: Acceptor,
-    server: Arc<Server>,
+    host: Arc<dyn Host>,
     web: Builder<TokioExecutor>,
     stop: CancellationToken,
 }
 
-impl Host {
+impl Door {
     /// Secures a connection and serves it. If the unit ends first, the connection ends, too.
     async fn serve(&self, stream: TcpStream) {
         let peer = stream.peer_addr().map(|address| address.to_string());
@@ -136,10 +154,10 @@ impl Host {
     {
         let activity = Arc::new(Activity::default());
         let service = service_fn(|request: Request<Incoming>| {
-            let (server, caller) = (Arc::clone(&self.server), caller.clone());
             let busy = Busy::new(&activity);
+            let answer = Arc::clone(&self.host).respond(caller.clone(), request);
             async move {
-                let answer = server.answer(caller.as_deref(), request).await;
+                let answer = answer.await;
                 drop(busy);
                 Ok::<_, Infallible>(answer)
             }

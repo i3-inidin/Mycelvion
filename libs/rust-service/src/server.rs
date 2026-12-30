@@ -17,13 +17,15 @@ use bytes::Bytes;
 use http::Response;
 use http_body::Body;
 use http_body_util::Full;
-use mycelvion_callctx::{Call, Verifier};
+use hyper::body::Incoming;
+use mycelvion_callctx::{Call, Pending, Verifier};
 use mycelvion_contract::{Callers, Catalogue, Cause, Contract, Problem, Unusable, with_causes};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::timeout;
 use tokio_util::task::TaskTracker;
 use tracing::error;
 
+use crate::Host;
 use crate::telemetry::{Begin, Telemetry};
 
 pub use message::{Answer, Request};
@@ -165,12 +167,6 @@ impl Server {
         }
     }
 
-    /// Waits until all work has ended, also that whose callers have left.
-    pub(crate) async fn finished(&self) {
-        self.work.close();
-        self.work.wait().await;
-    }
-
     async fn handle<B>(&self, mut visit: Visit, request: http::Request<B>) -> Response<Full<Bytes>>
     where
         B: Body<Data = Bytes> + Send,
@@ -256,6 +252,21 @@ impl Server {
             Some(_) => problem,
             None => self.parts.catalogue.unexpected(problem),
         }
+    }
+}
+
+impl Host for Server {
+    fn respond(
+        self: Arc<Self>,
+        caller: Option<Arc<str>>,
+        request: http::Request<Incoming>,
+    ) -> Pending<'static, Response<Full<Bytes>>> {
+        Box::pin(async move { self.answer(caller.as_deref(), request).await })
+    }
+
+    fn finish(&self) -> Pending<'_, ()> {
+        self.work.close();
+        Box::pin(self.work.wait())
     }
 }
 

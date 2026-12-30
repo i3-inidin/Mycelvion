@@ -10,10 +10,11 @@ use mycelvion_identity::{Identity, Name, Refusal};
 use tokio::time::{Instant, sleep};
 use tracing::info;
 
+use super::entrance::{Entrance, open};
 use super::parts::Parts;
 use super::{Failed, Health};
 use crate::telemetry::Telemetry;
-use crate::{Client, Provider, Settings};
+use crate::{Client, Host, Provider, Settings};
 
 /// The time between two attempts while a unit waits for another one at its start.
 const PAUSE: Duration = Duration::from_secs(1);
@@ -36,6 +37,7 @@ pub struct Base {
     pub telemetry: Telemetry,
     pub(super) parts: Parts,
     pub(super) patience: Patience,
+    pub(super) entrances: Vec<Entrance>,
 }
 
 impl Base {
@@ -54,6 +56,26 @@ impl Base {
     /// returns why and ends the unit: without one of its parts a component must not look healthy.
     pub fn run(&self, name: &'static str, part: impl Future<Output = Cause> + Send + 'static) {
         self.parts.start(name, part);
+    }
+
+    /// Listens on an address of its own for requests that belong to no contract of the unit, such
+    /// as those a proxy passes on. Only components of the installation can connect. Requests are
+    /// taken as soon as the whole unit has started, and until it ends.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the address cannot be used.
+    pub async fn listen(&mut self, address: &str, host: Arc<dyn Host>) -> Result<(), Cause> {
+        let acceptor = self.identity.acceptor(true)?;
+        let listener = open(address).await?;
+        let own_address = listener.local_addr()?.to_string();
+        info!(address = own_address, "listening");
+        self.entrances.push(Entrance {
+            listener,
+            acceptor,
+            host,
+        });
+        Ok(())
     }
 
     /// Waits at the start until another component can be reached. Only a missing connection or a
