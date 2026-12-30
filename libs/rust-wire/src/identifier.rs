@@ -1,4 +1,5 @@
-//! Identifiers and hashes of common.yaml: `Id`, `Hash`, `Area`, `KeyRef` and `Pseudonym`.
+//! Identifiers and hashes of common.yaml: `Id`, `Hash`, `EvidenceRef`, `Area`, `KeyRef` and
+//! `Pseudonym`.
 
 use std::fmt;
 
@@ -88,6 +89,15 @@ impl Hash {
         }
         Self(text)
     }
+}
+
+/// Names an entry of the evidence chain (K13).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct EvidenceRef {
+    /// The place of the entry in the chain.
+    pub sequence: u64,
+    /// The hash of the entry.
+    pub hash: Hash,
 }
 
 /// An area within the installation (I-15).

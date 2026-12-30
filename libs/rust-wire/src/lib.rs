@@ -8,7 +8,7 @@ mod identifier;
 mod json;
 mod timestamp;
 
-pub use identifier::{Area, Hash, Id, KeyRef, Pseudonym};
+pub use identifier::{Area, EvidenceRef, Hash, Id, KeyRef, Pseudonym};
 pub use json::{canonical, read};
 pub use timestamp::Timestamp;
 
