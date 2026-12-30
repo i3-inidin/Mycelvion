@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 1.9 (names in telemetry `k15.telemetry.v1`; consumers of `k18.key-service.v1` per key catalogue; consumers per operation, reasons of refusals in the evidence chain; error chain, error catalogues and deadlines, ADR-0042; caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
+| **Version** | 30 Dec 2026, draft 1.10 (versions of drafts, what breaks and how CI checks it, sections 2 and 6; names in telemetry `k15.telemetry.v1`; consumers of `k18.key-service.v1` per key catalogue; consumers per operation, reasons of refusals in the evidence chain; error chain, error catalogues and deadlines, ADR-0042; caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -24,9 +24,13 @@ One contract is one file per component and interface: `contracts/<kNN>-<name>.<o
 
 ## 2. Identifier and versioning
 
-- Every contract has an identifier of the form `<component>.<interface>.v<major>`, e.g. `k18.key-service.v1`. It is stored in `info.x-mycelvion-contract`.
-- The document version follows SemVer. A **breaking change** increases the major version and gets a new path (`/v2/…`). The old major version stays alongside the new one for at least one release (n-1), so updates remain reversible (ADR-0002).
-- Non-breaking are: new optional fields, new operations, new error codes within existing classes. Receivers ignore unknown fields.
+- Every contract has an identifier of the form `<component>.<interface>.v<major>`, e.g. `k18.key-service.v1`. It is stored in `info.x-mycelvion-contract`, in files without `info` at the top.
+- The document version follows SemVer. It stands in `info.version` or, in catalogues, in `version`; JSON Schema and Cedar have no field for it, there the text says "Version 0.3.0.".
+- A **breaking change** increases the major version and gets a new path (`/v2/…`). The old major version stays alongside the new one for at least one release (n-1), so updates remain reversible (ADR-0002). In `contracts/` it is a second file with its own identifier.
+- **Below 1.0 a contract is a draft:** a breaking change raises its minor version and keeps its path. A contract becomes 1.0.0 when it is accepted (section 7).
+- Non-breaking are: new optional fields, new operations, new error codes within existing classes. Receivers ignore unknown fields. Where a schema closes an object (`additionalProperties: false`), its receivers refuse unknown fields, so a new field breaks those that hold the old version.
+- **Calls** break when a request the old version allows is refused, or when an answer holds what the old version does not know. **Events and documents** are kept, and they are read by older and by newer versions; they break in both directions. For evidence types only the writers count: K13 has to accept what the old version allows. A caller, a writer or a consumer that is no longer listed breaks as well.
+- The common types (`common.yaml`) have a version of their own. A change to one of them counts there and not in every contract that uses it.
 - Every component checks in CI that its code fulfils the contract version it declares (Keyportis pattern). A contract without a test counts as not fulfilled.
 - A contract above 500 lines keeps its data types in `<kNN>-<name>.schemas.yaml` (JSON Schema `$defs`) and, if still too long, groups of path items in `<kNN>-<name>.<group>.yaml`, both next to it and versioned with it (guideline 2.2).
 
@@ -76,7 +80,8 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 ## 6. CI checks
 
 - All contracts are linted (Spectral for OpenAPI and AsyncAPI, `buf lint` for Protobuf).
-- Breaking changes without a new major version fail (`oasdiff`, `buf breaking`).
+- A breaking change without the version of section 2 fails. Every pull request is compared with its base: OpenAPI by `oasdiff`, Protobuf by `buf breaking`, everything else by `tools/contracts/compatibility.py`. The summary of the job lists what breaks in which contract. What cannot be judged, such as another pattern, counts as breaking.
+- Every contract names its identifier, its version and its consumers, and every operation names its callers in one of the forms of section 3 (`tools/contracts/declarations.py`).
 - **Streams** (`text/event-stream`) list their events with `x-mycelvion-events` at the media type: name and schema of the data. Provider and caller check every event against it. A stream that can fail after it has begun has the event `error` with a `Problem`; it is the last one, and its reason goes into the evidence chain like that of any error answer. A halt ends a running stream too.
 - Every contract lists its consumers (`x-mycelvion-consumers`). An operation that only some of them may call, or more than them, states its own list; it then counts instead of the contract's. The provider refuses every other component (`forbidden.edge`). One contract test per consumer runs against the providing component.
 

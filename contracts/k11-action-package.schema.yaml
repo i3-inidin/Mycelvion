@@ -1,5 +1,6 @@
 # K11 action type package (contract k11.action-package.v1), ADR-0023, K11 LLD 2.3.
-# An installation's own action types, admitted with a K04 app entry. Licence: AGPL-3.0-only
+# An installation's own action types, admitted with a K04 app entry. Version 0.1.0.
+# Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k11-action-package.schema.yaml
 title: K11 action type package
