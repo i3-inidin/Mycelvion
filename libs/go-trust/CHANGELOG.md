@@ -14,3 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Access decisions of K03.
 - `trust.Connect`, which makes these connections from the settings of a unit.
 - Stand-ins for K02, K03 and K18, and a way to run a unit against all of them.
+
+### Fixed
+
+- Every unit of K02 and K14 can name the person of an entry, not only the one with the name of the component.

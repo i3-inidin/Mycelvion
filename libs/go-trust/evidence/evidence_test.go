@@ -77,6 +77,27 @@ func TestPersonalPartsStayApart(t *testing.T) {
 	}
 }
 
+func TestEveryUnitOfK02NamesPeople(t *testing.T) {
+	kernel, person := trusttest.New(t), wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp41")
+	calls := kernel.Client("k02-directory", evidence.Provider(kernel.Chain.Address), nil)
+	_, err := evidence.NewWriter("k02-directory", calls, servicetest.Catalogue(t, "k02")).Write(
+		servicetest.Run(t), evidence.Entry{
+			Type: "k02.person", Principal: person,
+			Fields: map[string]any{"change": "suspended", "source": "scim"},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry := kernel.Chain.Only(t, "k02.person"); entry.Principal != person || entry.Source != "k02-directory" {
+		t.Errorf("entry of %s about %q", entry.Source, entry.Principal)
+	}
+	for _, workload := range []string{"k03", "k020", "k03-k02"} {
+		if evidence.NamesPeople(workload) {
+			t.Errorf("%s may name people without their token", workload)
+		}
+	}
+}
+
 func TestSameKeyIsTheSameEntry(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	chain := writer(t, kernel, "k03")
