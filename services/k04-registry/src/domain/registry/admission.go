@@ -23,6 +23,13 @@ const (
 	Superseded   AdmissionState = "superseded"
 )
 
+// The events of an admission are its new states. Two of them have a name of their own when somebody does
+// not decide about a request.
+const (
+	Restored  Event = "restored"
+	Inherited Event = "inherited"
+)
+
 // Admission is one of them (Admission in the contract). An admission that is admitted, suspended or in
 // revalidation is in force: it is the one that counts for its entry and area.
 type Admission struct {
@@ -60,9 +67,9 @@ func (a Admission) runsHere() bool {
 	return a.About.Kind == Agent && a.Origin != External
 }
 
-// becomes returns the admission in another state.
+// becomes returns the admission in another state. An incident belongs to one change only.
 func (a Admission) becomes(state AdmissionState, reason string) Admission {
-	a.State, a.Reason, a.Changed = state, reason, wire.Now()
+	a.State, a.Reason, a.Incident, a.Changed = state, reason, "", wire.Now()
 	return a
 }
 

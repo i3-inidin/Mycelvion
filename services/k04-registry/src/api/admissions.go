@@ -33,6 +33,17 @@ func (a *Answers) decideAdmission(ctx context.Context, request *server.Request) 
 	})
 }
 
+// changeAdmissionState suspends, restores or revokes an admission.
+func (a *Answers) changeAdmissionState(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	var wanted registry.StateChange
+	if err := request.Decode(&wanted); err != nil {
+		return nil, err
+	}
+	return a.change(ctx, request, http.StatusOK, func(book registry.Book, by registry.Person) (any, error) {
+		return a.registry.ChangeState(ctx, book, by, wire.ID(request.Path["admission"]), wanted)
+	})
+}
+
 // listAdmissions answers with a page of admissions.
 func (a *Answers) listAdmissions(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	query := request.Query

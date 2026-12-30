@@ -32,8 +32,8 @@ import (
 
 const patience = 20 * time.Second
 
-// The people of the tests. The owner and the deputy answer for the entries; administrator and reviewer
-// are the registry administrators of the area works.
+// The people of the tests. The owner and the deputy answer for the entries. The area works has a registry
+// administrator and somebody who only admits; the foreigner is the administrator of the area trade.
 const (
 	owner     wire.Pseudonym = "p-aaaaaaaaaaaaaaaaaaaaaaaaaa"
 	deputy    wire.Pseudonym = "p-bbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -42,12 +42,13 @@ const (
 	colleague wire.Pseudonym = "p-eeeeeeeeeeeeeeeeeeeeeeeeee"
 	outsider  wire.Pseudonym = "p-ffffffffffffffffffffffffff"
 	reviewer  wire.Pseudonym = "p-gggggggggggggggggggggggggg"
+	foreigner wire.Pseudonym = "p-hhhhhhhhhhhhhhhhhhhhhhhhhh"
 )
 
 // areas says in which area somebody works.
 var areas = map[wire.Pseudonym]wire.Area{
 	owner: "works", deputy: "works", admin: "works", auditor: "works", colleague: "works", reviewer: "works",
-	outsider: "trade",
+	outsider: "trade", foreigner: "trade",
 }
 
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
@@ -106,15 +107,16 @@ func decide(asked trusttest.Asked) bool {
 	if asked.Acting != "" || about("area") != string(areas[asked.Subject]) {
 		return false
 	}
-	administers := asked.Subject == admin || asked.Subject == reviewer
+	administers := asked.Subject == admin || asked.Subject == foreigner
 	answers := about("owner") == who || about("responsible") == who || administers
+	admits := administers || asked.Subject == reviewer
 	switch registry.Action(asked.Action) {
 	case registry.Read:
-		return answers || asked.Subject == auditor
+		return answers || admits || asked.Subject == auditor
 	case registry.Manage:
 		return answers
 	case registry.Admit:
-		return administers && about("owner") != who && about("risk_class") != string(registry.High)
+		return admits && about("owner") != who && about("risk_class") != string(registry.High)
 	}
 	return false
 }

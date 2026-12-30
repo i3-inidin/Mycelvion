@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.openapi.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml by tools/contracts/generate.py",
  "contract": "k04.registry.v1",
- "version": "0.6.1",
+ "version": "0.6.2",
  "consumers": [
   "k01",
   "k02",
@@ -1716,7 +1716,12 @@
         "$ref": "#/$defs/common.Timestamp"
        },
        "reviewer": {
-        "$ref": "#/$defs/k02-identity.Pseudonym"
+        "description": "Who admitted, rejected or restored it last; nobody did when it was inherited",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         }
+        ]
        },
        "decided": {
         "$ref": "#/$defs/common.Timestamp"
@@ -1734,7 +1739,12 @@
         "description": "What was said at the last change"
        },
        "incident": {
-        "$ref": "#/$defs/common.Id"
+        "description": "Incident of K21 that led to the last change",
+        "allOf": [
+         {
+          "$ref": "#/$defs/common.Id"
+         }
+        ]
        },
        "changed": {
         "$ref": "#/$defs/common.Timestamp"

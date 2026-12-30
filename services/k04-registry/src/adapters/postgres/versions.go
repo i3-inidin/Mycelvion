@@ -24,6 +24,10 @@ WHERE entry = $1 AND major = $2 AND minor = $3 AND patch = $4`
 WHERE entry = $1 AND (major, minor, patch) < ($2, $3, $4)
 ORDER BY major DESC, minor DESC, patch DESC LIMIT $5`
 
+	versionBefore = "SELECT " + versionColumns + ` FROM version
+WHERE entry = $1 AND major = $2 AND minor = $3 AND patch < $4
+ORDER BY patch DESC LIMIT 1`
+
 	addVersion = "INSERT INTO version (" + versionColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)"
 )
 
@@ -85,4 +89,9 @@ func (b *book) AddVersion(ctx context.Context, entry registry.Entry, version reg
 		return err
 	}
 	return b.journal.Version(ctx, b.tx, entry, version)
+}
+
+// Before implements registry.Book.
+func (b *book) Before(ctx context.Context, entry wire.ID, number registry.Number) (*registry.Version, error) {
+	return one(ctx, b.tx, versionOf, versionBefore, string(entry), number.Major, number.Minor, number.Patch)
 }

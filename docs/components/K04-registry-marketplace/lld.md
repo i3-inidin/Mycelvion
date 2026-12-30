@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.13 (limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 30 Dec 2026, draft 0.14 (what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -65,7 +65,8 @@ What the schema cannot say, K04 checks besides it: name, version and purpose of 
 
 ### 2.2 Version rules
 
-- A **patch** version (text, description) inherits the admission of the previous version, evidenced. The previous version is the highest one below it with the same major and minor number. In every area where that version is admitted, the patch version takes over limits and end date, and the old admission is `superseded`.
+- A **patch** version (text, description) inherits the admission of the previous version, evidenced. The previous version is the highest one below it with the same major and minor number. In every area where that version is admitted, the patch version takes over limits and end date, and the old admission is `superseded`. The new one names it (`inherited from`) and has no reviewer of its own. An admission that is suspended or in revalidation is not taken over.
+- Text is the description, the instructions of an agent, the link to the model card and the version number inside a workflow. Everything else counts as a right, also the order of a list, because K04 compares canonical JSON and does not judge what a change means.
 - A patch version of an agent of the platform inherits only if K08 has tested it (3). A version of a `team` or `area` skill never inherits, because its text is all there is to review (4).
 - A **minor or major** version, or any change of tools, action types, models, data classes or autonomy, needs a new admission. A patch version with such a change is registered, but inherits nothing.
 - The previous admission stays until the new one is decided; at most one admitted version per (entry, area). The new one then replaces it (`superseded`).
@@ -116,7 +117,7 @@ K04 asks K03 about the entry with its kind, risk class, owner and responsible pe
 
 Duration, steps and parallel sessions that neither the manifest nor the admission names stay open, and the defaults of K06 hold (K06 LLD 2.1).
 
-**Changing the state of an admission.** Whoever may manage the entry or admit it can suspend and revoke, because both only take away. A suspended admission comes back like a new one: by a second person with `registry.admit`. A revoked, rejected, expired or superseded one never comes back. When an entry is retired, all its admissions are revoked.
+**Changing the state of an admission.** Whoever may manage the entry or admit it can suspend and revoke, because both only take away. A suspended admission comes back like a new one: by a second person with `registry.admit`, who then is its reviewer. A revoked, rejected, expired or superseded one never comes back. When an entry is retired, all its admissions are revoked.
 
 ### 3.1 Check
 

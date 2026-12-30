@@ -25,7 +25,8 @@ FROM admission JOIN version USING (entry, major, minor, patch)`
 	admissionByID  = admissions + " WHERE id = $1"
 	entryOfOne     = "SELECT entry FROM admission WHERE id = $1"
 	openAdmissions = admissions + `
-WHERE entry = $1 AND state IN ('proposed', 'admitted', 'suspended', 'revalidation')`
+WHERE entry = $1 AND state IN ('proposed', 'admitted', 'suspended', 'revalidation')
+ORDER BY id`
 	admissionsAfter = admissions + `
 WHERE area = $1 AND id > $2::text COLLATE "C" AND ($3::text = '' OR entry = $3) AND ($4::text = '' OR state = $4)
 ORDER BY id LIMIT $5`

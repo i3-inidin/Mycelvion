@@ -1,12 +1,12 @@
 package manifest_test
 
 import (
-	"encoding/json/v2"
 	"errors"
 	"maps"
 	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/manifest"
 )
 
@@ -49,17 +49,23 @@ var smallest = map[string]members{
 	},
 }
 
-// read reads the smallest manifest of a kind with some members changed; nil takes one away.
-func read(t *testing.T, kind string, changes members) (manifest.Manifest, error) {
+// text returns the smallest manifest of a kind with some members changed; nil takes one away.
+func text(t *testing.T, kind string, changes members) []byte {
 	t.Helper()
 	whole := maps.Clone(smallest[kind])
 	maps.Copy(whole, changes)
 	maps.DeleteFunc(whole, func(_ string, value any) bool { return value == nil })
-	text, err := json.Marshal(whole)
+	written, err := wire.Canonical(whole)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return manifest.Read(kind, "human", text)
+	return written
+}
+
+// read reads the smallest manifest of a kind with some members changed.
+func read(t *testing.T, kind string, changes members) (manifest.Manifest, error) {
+	t.Helper()
+	return manifest.Read(kind, "human", text(t, kind, changes))
 }
 
 func TestEveryKindSaysWhatTheRegistryNeeds(t *testing.T) {
@@ -98,6 +104,7 @@ func TestAManifestThatDoesNotFitItsKindIsRefused(t *testing.T) {
 		"a member that is missing":     {"agent", members{"models": nil}, "lacks models"},
 		"contacts":                     {"agent", members{"contacts": []string{}}, "unknown fields"},
 		"a session of years":           {"agent", members{"max_runtime": "P1Y"}, "max_runtime"},
+		"a session of nothing":         {"agent", members{"max_runtime": "PT0S"}, "max_runtime"},
 		"personal and organisational":  {"agent", members{"personal": true, "organisational": true}, "manifest"},
 		"people without what is done":  {"agent", members{"people_related": true}, "lacks about_people"},
 		"about people without saying":  {"agent", members{"about_people": []string{"absence"}}, "about_people"},

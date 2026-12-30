@@ -73,6 +73,9 @@ type Version struct {
 	TestRun   wire.ID        `json:"test_run,omitzero"`
 	Created   wire.Timestamp `json:"created"`
 	CreatedBy wire.Pseudonym `json:"created_by"`
+	// InheritedIn are the areas in which it took over an admission. Only the answer to its registration
+	// says so.
+	InheritedIn []wire.Area `json:"inherited_in,omitzero"`
 }
 
 // NewVersion is a version somebody wants to register (VersionNew in the contract).

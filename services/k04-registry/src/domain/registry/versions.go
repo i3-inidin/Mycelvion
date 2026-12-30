@@ -10,7 +10,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/manifest"
 )
 
-// AddVersion registers a version of an entry. Nothing of it can run until it is admitted.
+// AddVersion registers a version of an entry. Nothing of it can run until it is admitted, or takes over
+// the admissions of the version before it.
 func (r *Registry) AddVersion(
 	ctx context.Context, book Book, by Person, id wire.ID, wanted NewVersion,
 ) (Version, error) {
@@ -31,7 +32,11 @@ func (r *Registry) AddVersion(
 	if _, err := r.checkManifest(entry, version); err != nil {
 		return Version{}, err
 	}
-	return version, book.AddVersion(ctx, entry, version)
+	if err := book.AddVersion(ctx, entry, version); err != nil {
+		return Version{}, err
+	}
+	version.InheritedIn, err = r.inherit(ctx, book, entry, version)
+	return version, err
 }
 
 // checkManifest returns what the manifest of a version declares. It refuses one that does not fit its

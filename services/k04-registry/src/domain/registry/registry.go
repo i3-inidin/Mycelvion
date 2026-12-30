@@ -76,10 +76,14 @@ type Book interface {
 	AddVersion(ctx context.Context, entry Entry, version Version) error
 	// Version returns nil when the entry has no such version.
 	Version(ctx context.Context, entry wire.ID, number Number) (*Version, error)
+	// Before returns the highest version below a number that has the same major and minor number, or
+	// nil.
+	Before(ctx context.Context, entry wire.ID, number Number) (*Version, error)
 	// Admission returns an admission or nil. As long as this change goes on, nobody else can change it,
 	// its entry or another admission of the entry.
 	Admission(ctx context.Context, id wire.ID) (*Admission, error)
-	// Open returns the admissions of an entry that are proposed or in force, in every area.
+	// Open returns the admissions of an entry that are proposed or in force, in every area, in the order
+	// of their requests.
 	Open(ctx context.Context, entry wire.ID) ([]Admission, error)
 	// SaveAdmission keeps an admission, proves what happened to it and announces it. It returns the
 	// admission with its proof.

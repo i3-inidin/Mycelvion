@@ -53,6 +53,17 @@ func fields(t *testing.T, proof trusttest.Entry) string {
 	return fmt.Sprint(found)
 }
 
+// proofValue returns one field of a proof, or nothing.
+func proofValue(t *testing.T, proof trusttest.Entry, name string) string {
+	t.Helper()
+	var found map[string]any
+	if err := json.Unmarshal(proof.Fields, &found); err != nil {
+		t.Fatal(err)
+	}
+	value, _ := found[name].(string)
+	return value
+}
+
 func TestARegisteredEntryIsProvenThenAnnounced(t *testing.T) {
 	stage, listener := startWithEvents(t)
 	made := stage.register(entry(registry.Agent, nil))

@@ -45,6 +45,7 @@ func (a *Answers) Handlers() server.Handlers {
 		"listVersions": a.listVersions, "registerVersion": a.registerVersion, "getVersion": a.getVersion,
 		"listAdmissions": a.listAdmissions, "requestAdmission": a.requestAdmission,
 		"getAdmission": a.getAdmission, "decideAdmission": a.decideAdmission,
+		"changeAdmissionState": a.changeAdmissionState,
 	}
 }
 

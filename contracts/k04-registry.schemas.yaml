@@ -201,13 +201,17 @@ $defs:
           manifest_hash: { $ref: "common.yaml#/$defs/Hash" }
           requested_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           requested: { $ref: "common.yaml#/$defs/Timestamp" }
-          reviewer: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          reviewer:
+            description: Who admitted, rejected or restored it last; nobody did when it was inherited
+            allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
           decided: { $ref: "common.yaml#/$defs/Timestamp" }
           inherited_from:
             description: Admission of the version before it that this patch version took over
             allOf: [{ $ref: "common.yaml#/$defs/Id" }]
           reason: { type: string, description: What was said at the last change }
-          incident: { $ref: "common.yaml#/$defs/Id" }
+          incident:
+            description: Incident of K21 that led to the last change
+            allOf: [{ $ref: "common.yaml#/$defs/Id" }]
           changed: { $ref: "common.yaml#/$defs/Timestamp" }
           evidence:
             description: Entry of the last change; missing for a moment after a change that nobody asked for, e.g. expiry

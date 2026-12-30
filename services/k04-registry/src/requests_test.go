@@ -83,6 +83,15 @@ func deciding(by wire.Pseudonym, id wire.ID, changes members) request {
 	return request{by: by, operation: "decideAdmission", admission: id, body: said}
 }
 
+// admitted lets the deputy ask for the admission of a version, and the reviewer admit it.
+func (s *stage) admitted(of registry.Entry, number string) registry.Admission {
+	s.t.Helper()
+	var made registry.Admission
+	s.must(asking(deputy, of, number, nil), &made)
+	s.must(deciding(reviewer, made.ID, nil), &made)
+	return made
+}
+
 // admission reads an admission as an auditor.
 func (s *stage) admission(id wire.ID) registry.Admission {
 	s.t.Helper()
