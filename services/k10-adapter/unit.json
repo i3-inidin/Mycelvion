@@ -16,5 +16,6 @@
       "subject": "mycelvion.k18.secrets"
     }
   ],
+  "configuration": "k10.configuration.v1",
   "outside": "Providers of models on the operator's list of hosts"
 }

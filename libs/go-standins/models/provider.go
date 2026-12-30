@@ -1,7 +1,7 @@
-// A provider with the interface of OpenAI. The same question always gets the same answer, so that tests
-// of any component can say what has to come out.
-
-package providertest
+// Package models plays a provider of models with the interface of OpenAI. The same question always gets
+// the same answer, so that a test can say what has to come out, and the provider can also do what
+// providers do wrong. Who serves the handler decides where, and with which certificate.
+package models
 
 import (
 	"encoding/json/v2"

@@ -1,0 +1,44 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k10.configuration:0.1"
+title: "K10 configuration of an installation (contract k10.configuration.v1)"
+description: >
+  What the operator decides for K10: to which hosts outside of the installation calls may go, and whom
+  K10 trusts there (K10 LLD 1.2). One JSON document per installation, kept in version control and read
+  when a unit starts. {} is a configuration: an installation that calls only its own model servers.
+  What the providers and their models are is not said here but in the catalogue. The document never
+  contains a secret.
+  Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k10.configuration.v1
+x-mycelvion-consumers: [k10]
+type: object
+properties:
+  providers:
+    description: >
+      The hosts of providers. A call to any other host is refused, whatever the catalogue says, so an
+      administrator of the catalogue cannot send texts or a credential to a place of their own.
+    type: array
+    maxItems: 100
+    items: { $ref: "#/$defs/ProviderHost" }
+additionalProperties: false
+$defs:
+  ProviderHost:
+    type: object
+    required: [host, trust_anchor]
+    properties:
+      host:
+        description: >
+          Name of one host, with its port if that is not 443. There are no patterns. Every host is
+          there once.
+        type: string
+        pattern: "^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:[0-9]{1,5})?$"
+      trust_anchor:
+        description: >
+          The certificates, in PEM, of the only authorities whose word K10 takes for the TLS certificate
+          of this host. Those of other hosts and those of the operating system do not count.
+        $ref: "#/$defs/Certificates"
+    additionalProperties: false
+  Certificates:
+    description: One certificate in PEM, or several one after the other
+    type: string
+    pattern: "^-----BEGIN CERTIFICATE-----"
+    maxLength: 65536

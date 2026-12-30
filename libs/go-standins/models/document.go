@@ -1,6 +1,6 @@
 // The smallest document that fits a JSON Schema.
 
-package providertest
+package models
 
 import (
 	"encoding/json/v2"

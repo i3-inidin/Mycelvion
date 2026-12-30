@@ -1,0 +1,8 @@
+{
+  "providers": [
+    {
+      "host": "models.example.org",
+      "trust_anchor": "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n"
+    }
+  ]
+}

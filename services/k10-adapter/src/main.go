@@ -36,7 +36,7 @@ func component() unit.Component {
 
 // build connects the unit. It takes no access tokens, so it is ready without the revocations of K02.
 func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
-	settings, err := config.Read(base.Settings)
+	hosts, err := config.Read(base.Settings)
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +56,7 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	taken := base.Telemetry.Timer("providers.duration", telemetry.Provider, telemetry.Operation, telemetry.Code)
 	caller := &calls.Caller{
 		Families:    map[string]calls.Family{"openai-compatible": openai.Compatible, "mistral": openai.Mistral},
-		Ways:        outside.New(settings.Hosts, settings.Anchors, base.Identity, base.Catalogue),
+		Ways:        outside.New(hosts, base.Identity, base.Catalogue),
 		Credentials: credentials,
 		Catalogue:   base.Catalogue,
 		Observe: func(provider, operation, code string, took time.Duration) {

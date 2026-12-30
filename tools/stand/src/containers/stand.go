@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
 // Name is the name of the installation in every certificate.
@@ -57,7 +58,7 @@ func New(units *installation.Installation, directory, tag string, callers []stri
 
 // names returns everything that has an address or a certificate, in a fixed order.
 func (s *Stand) names() []string {
-	names := append([]string{databaseName, eventsName, administrator}, s.callers...)
+	names := append([]string{databaseName, eventsName, administrator, outside.CustomerName, edgeName}, s.callers...)
 	for _, each := range s.installation.Units {
 		names = append(names, each.Places()...)
 	}
