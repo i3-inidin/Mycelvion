@@ -1,11 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.11.0",
- "consumers": [],
+ "version": "0.16.0",
+ "consumers": [
+  "all"
+ ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.11.0",
+  "version": "0.16.0",
   "data_classes": [
    {
     "id": "public",
@@ -205,7 +207,7 @@
    },
    {
     "id": "system.revocations",
-    "description": "Follow the list of revoked identities of K02"
+    "description": "Follow the lists of revoked identities of K02 and of revoked action tokens of K19, and act on them\n"
    },
    {
     "id": "system.secret-read",
@@ -232,6 +234,10 @@
     "description": "Ask a component how it is (K15)"
    },
    {
+    "id": "system.program-call",
+    "description": "Call of a program that is not ours. Its companion sets this context, because the program knows none (K18 LLD 5.1)\n"
+   },
+   {
     "id": "system.ingest",
     "description": "Take over content, rights and deletions from a source: between the connectors and K09, and to look up the people a source names (K09 LLD 3)\n"
    },
@@ -248,8 +254,28 @@
     "description": "Ask what is admitted, and read entries and manifests (K04)"
    },
    {
+    "id": "system.incidents",
+    "description": "Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)\n"
+   },
+   {
+    "id": "system.action-check",
+    "description": "Ask K11 what it would say about an action, before a task plan is signed (K02) or for a proposed change (K08); nothing is decided or executed\n"
+   },
+   {
+    "id": "system.rulebook",
+    "description": "Read the rule documents in force from K11 (K20 LLD 2)"
+   },
+   {
+    "id": "system.tool-call",
+    "description": "Pass a decided and consumed action to the unit of K11 that holds the credential of the tool, or read the log of the target there (K11 LLD 4)\n"
+   },
+   {
     "id": "system.provisioning",
     "description": "Take over people and groups from the customer's IDM, and keep the connection to it (K02 LLD 6)\n"
+   },
+   {
+    "id": "system.checkpoint",
+    "description": "Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)"
    }
   ],
   "scope_patterns": [

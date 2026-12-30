@@ -10,7 +10,7 @@ Every feature is off until people with the right switch it on. Off takes one ste
 
 | Contract | Version | Role |
 |---|---|---|
-| `k18.features.v1` | 0.3 | provided |
+| `k18.features.v1` | 0.4 | provided |
 | `k18.feature-catalogue.v1` | 0.4 | shipped with the unit: the features and who enforces them |
 | `k18.events.v1` | 0.5 | published: `k18.feature` |
 | `k13.evidence.v1` | 0.6 | called: writes the entries `k18.feature` and finds them again |

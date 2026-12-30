@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-features.openapi.yaml by tools/contracts/generate.py",
  "contract": "k18.features.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k01",
   "k03",
@@ -1143,7 +1143,7 @@
    },
    "op.getFeatureState.parameter.Mycelvion-Purpose": {
     "type": "string",
-    "pattern": "^system\\."
+    "pattern": "^system\\.[a-z][a-z0-9-]{1,62}$"
    },
    "op.getFeatureState.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"

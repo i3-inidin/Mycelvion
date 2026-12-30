@@ -2,7 +2,9 @@
  "$comment": "@generated from contracts/k18-feature-catalogue.yaml by tools/contracts/generate.py",
  "contract": "k18.feature-catalogue.v1",
  "version": "0.4.0",
- "consumers": [],
+ "consumers": [
+  "all"
+ ],
  "content": {
   "contract": "k18.feature-catalogue.v1",
   "version": "0.4.0",

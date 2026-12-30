@@ -886,7 +886,8 @@
         "token_lifetime_s": {
          "type": "integer",
          "minimum": 30,
-         "maximum": 300
+         "maximum": 180,
+         "description": "Never longer than a step token"
         },
         "content": {
          "type": "array",
