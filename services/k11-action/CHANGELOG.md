@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
-- Errors of its own, callers per operation, and the exact forms of declarations, referrals and rules (`k11.action.v1` 0.7).
+- Errors of its own, callers per operation, and the exact forms of declarations, referrals and rules (`k11.action.v1` 0.8).
 - The configuration of an installation: its domains, its tools with their adapters and guardians, and its targets (`k11.configuration.v1` 0.1). The unit does not read it yet.
 - The types of actions and the normal form of parameters with its hashes, checked against the corpus K20 passes too. No operation uses them yet.
 - Detectors for account numbers in five forms, recipients outside the organisation, amounts of money and personal data, checked against a corpus for K20 as well. No operation uses them yet.
