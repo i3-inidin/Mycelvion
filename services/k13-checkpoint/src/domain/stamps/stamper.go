@@ -184,7 +184,7 @@ func (s *Stamper) add(ctx context.Context, state State, stamp Stamp) error {
 		return err
 	}
 	s.keep(stamp)
-	s.log.Info("time stamp received", "size", stamp.Size, "provider", stamp.Provider)
+	s.log.Info("time stamp received", "entries", stamp.Size, "provider", stamp.Provider)
 	if apart := stamp.Time.Sub(stamp.Received.Time).Abs(); apart > drift {
 		s.log.Warn("the clock of the authority is not ours", "provider", stamp.Provider, "ms", apart.Milliseconds())
 	}

@@ -125,14 +125,14 @@ func (c *Chain) finish(ctx context.Context, head Head, indexed uint64) (Head, er
 	if err := c.tree.Append(ctx, head.Size, contents); err != nil {
 		return Head{}, err
 	}
-	c.log.Info("last round finished", "entries", len(contents), "size", next.Size)
+	c.log.Info("last round finished", "count", len(contents), "entries", next.Size)
 	return next, nil
 }
 
 // catchUp records the entries that the index lacks.
 func (c *Chain) catchUp(ctx context.Context, head Head, size uint64) (Head, error) {
 	if head.Size < size {
-		c.log.Warn("index is rebuilt from the log", "indexed", head.Size, "size", size)
+		c.log.Warn("index is rebuilt from the log", "indexed", head.Size, "entries", size)
 	}
 	for head.Size < size {
 		next, err := c.restore(ctx, head, size)

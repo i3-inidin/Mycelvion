@@ -47,7 +47,7 @@ func (s *Signer) sign(ctx context.Context) error {
 	if last.Size > 0 {
 		err = s.compare(ctx, published, last, next)
 	} else if tree.Size >= enough {
-		s.log.Warn("there is no checkpoint yet although the tree is not new", "size", tree.Size)
+		s.log.Warn("there is no checkpoint yet although the tree is not new", "entries", tree.Size)
 	}
 	if err != nil {
 		return err
@@ -68,7 +68,7 @@ func (s *Signer) latest(ctx context.Context) (Signed, error) {
 		return Signed{}, err
 	}
 	if last.Epoch < s.proven.Epoch || (last.Epoch == s.proven.Epoch && last.Size < s.proven.Size) {
-		s.log.Error("the register has lost the last checkpoint and gets it back", "size", s.proven.Size)
+		s.log.Error("the register has lost the last checkpoint and gets it back", "entries", s.proven.Size)
 		if err := s.ports.Register.Add(ctx, last.Tree, s.proven); err != nil {
 			return Signed{}, err
 		}
@@ -145,7 +145,7 @@ func (s *Signer) add(ctx context.Context, after Tree, signed Signed) error {
 	}
 	s.proven = signed
 	s.keep(signed)
-	s.log.Info("checkpoint signed", "size", signed.Size)
+	s.log.Info("checkpoint signed", "entries", signed.Size)
 	s.send(ctx, "k13.checkpoint.created", struct {
 		Epoch uint64    `json:"epoch"`
 		Size  uint64    `json:"size"`
