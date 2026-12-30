@@ -2,6 +2,12 @@ module github.com/i3-inidin/Mycelvion/services/k22-standin
 
 go 1.27.0
 
+// Only post-quantum TLS in this process (guideline 7.6).
+godebug (
+	tlsauth=pq
+	tlskex=pq
+)
+
 require (
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0

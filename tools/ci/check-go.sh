@@ -31,6 +31,18 @@ tidy() {
   return 1
 }
 
+# A service speaks only post-quantum TLS; Go itself enforces it for the process (guideline 7.6).
+policy() {
+  case "$module" in services/*) ;; *) return 0 ;; esac
+  local setting
+  for setting in tlsauth=pq tlskex=pq; do
+    if ! grep -Eq "^(godebug|[[:space:]])[[:space:]]*$setting\$" go.mod; then
+      echo "go.mod does not set godebug $setting"
+      return 1
+    fi
+  done
+}
+
 formatted() {
   golangci-lint fmt --diff && return 0
   golangci-lint fmt
@@ -39,6 +51,7 @@ formatted() {
 
 run "generated files are current" "$root/tools/ci/check-generated.sh" "$module"
 run "module files are tidy" tidy
+run "TLS policy" policy
 run "formatting" formatted
 run "vet" go vet ./...
 run "lint" golangci-lint run ./...
