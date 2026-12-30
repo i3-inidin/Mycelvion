@@ -25,12 +25,15 @@ const (
   UNION SELECT person FROM counter WHERE ends < $3
 ) AS old ORDER BY starts_with(principal, 'p-'), principal`
 
-	forgetUsage = `DELETE FROM usage WHERE id IN
-  (SELECT id FROM usage WHERE principal = $1 AND at < $2 LIMIT $3)`
-	forgetReservations = `DELETE FROM reservation WHERE id IN
-  (SELECT id FROM reservation WHERE principal = $1 AND state <> 'open' AND ended < $2 LIMIT $3)`
-	forgetCounters = `DELETE FROM counter WHERE id IN
-  (SELECT id FROM counter WHERE person = $1 AND ends < $2 LIMIT $3)`
+	// Rows on which somebody works are left to them: another instance that deletes them too, or an
+	// erasure.
+	forgetUsage = `DELETE FROM usage WHERE id = ANY (ARRAY(
+  SELECT id FROM usage WHERE principal = $1 AND at < $2 LIMIT $3 FOR UPDATE SKIP LOCKED))`
+	forgetReservations = `DELETE FROM reservation WHERE id = ANY (ARRAY(
+  SELECT id FROM reservation WHERE principal = $1 AND state <> 'open' AND ended < $2
+  LIMIT $3 FOR UPDATE SKIP LOCKED))`
+	forgetCounters = `DELETE FROM counter WHERE id = ANY (ARRAY(
+  SELECT id FROM counter WHERE person = $1 AND ends < $2 LIMIT $3 FOR UPDATE SKIP LOCKED))`
 )
 
 // Holds knows whether a legal hold keeps what K16 has about a person.
