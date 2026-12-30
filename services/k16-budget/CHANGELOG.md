@@ -10,4 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Rules of budgets: exact amounts, periods by the calendar of the installation, which budgets apply to a call and
   whether it fits.
 - Reservations in a database: room in every budget that applies, commit, release and expiry, without overspending when
-  many calls come at the same time. No operation uses them yet.
+  many calls come at the same time.
+- Operations `reserve`, `getReservation`, `commit` and `release`; events about thresholds, exhausted budgets and new
+  periods; the entry `k16.budget` when a budget is exhausted. Budgets cannot be created yet.
+- Settings for the time zone, the address of K02's directory and the number of people behind a figure.

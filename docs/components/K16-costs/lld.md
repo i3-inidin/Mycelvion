@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 (amounts 2.1, commits, undefined limits, events 3.4, administration, FOCUS and data requests 4.1 to 4.3; cost caps for calls, ADR-0029) |
+| **Version** | 30 Dec 2026, draft 0.3 (amounts 2.1, commits, undefined limits, events 3.4, administration, FOCUS and data requests 4.1 to 4.3, deviations 8; cost caps for calls, ADR-0029) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k16-budget.openapi.yaml`](../../../contracts/k16-budget.openapi.yaml), [`k16-events.asyncapi.yaml`](../../../contracts/k16-events.asyncapi.yaml); errors in [`k16-errors.yaml`](../../../contracts/k16-errors.yaml); evidence types `k16.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -24,7 +24,7 @@
 |---|---|---|
 | `budget` | id, area, scope (`area`, `group`, `user`, `agent`), subject, amount per period, period (`day`, `week`, `month`), kind (`hard`, `soft`), thresholds (default 80 % and 100 %) | User budgets usually come from a group default ("each member of group X: 20 EUR per month"): scope `user` with subject `group:<id>`, and every member has a counter of their own |
 | `limit` | id, area, name (referenced by K11), unit (`count`, `amount_cents`), maximum per period, period, key (`agent`, `principal`, `agent+recipient`, …) | From O-02, e.g. `payments.daily-amount`, `mail.per-recipient-day` |
-| `counter` | budget or limit, period start, key, used, reserved, thresholds already announced, exhausted | One row per period and key; values of limit keys (recipients, targets) only as hashes; deleted 8 days after the period |
+| `counter` | budget or limit, period start, key, used, reserved, thresholds already announced, exhausted; for groups and agents the first people behind the amount, as many as a figure needs (section 4) | One row per period and key; values of limit keys (recipients, targets) only as hashes; deleted 8 days after the period |
 | `reservation` | id, component that made it, counters, amount, expires (lease, default 5 min), run, state (`open`, `committed`, `released`, `expired`) | Deleted 7 days after its end |
 | `usage` | time, area, groups of the person that have a budget in the area, principal pseudonym, agent, task type, model, tokens, cost, run | Raw records, one per committed call, with the time of its reservation; retention 13 months; per-person rows accessible only via K17 |
 
@@ -59,7 +59,7 @@ Front agents get cost caps per conversation, per verified domain or partner, per
 
 ### 3.3 Periods
 
-Periods are calendar-based in the installation's time zone (setting `MYCELVION_K16_TIME_ZONE`); a week starts on Monday. A day on which the clock changes has 23 or 25 hours, and the hour that comes twice has two counters. At period start, new counter rows are created lazily; event `k16.period.reset`.
+Periods are calendar-based in the installation's time zone (setting `MYCELVION_K16_TIME_ZONE`, default UTC); a week starts on Monday. A day on which the clock changes has 23 or 25 hours, and the hour that comes twice has two counters. At period start, new counter rows are created lazily; event `k16.period.reset`.
 
 ### 3.4 Events and entries
 
@@ -69,7 +69,7 @@ Periods are calendar-based in the installation's time zone (setting `MYCELVION_K
 | `k16.budget.exhausted` | A hard budget refuses for the first time in a period, or is used up |
 | `k16.period.reset` | A day, a week or a month begins |
 
-Every consumer receives every event. Nothing is therefore published about user budgets and group defaults: K01 reads a person's own state with `GET /v1/budgets?mine=true`. Thresholds of groups and agents are published only if at least five people are behind the amount (section 4). K13 gets `k16.budget` with `exhausted` for budgets of every scope; the entry names the budget, not the person. Events and these entries wait in the transaction of the change and are sent afterwards, so none is lost.
+Every consumer receives every event. Nothing is therefore published about user budgets and group defaults: K01 reads a person's own state with `GET /v1/budgets?mine=true`. Thresholds of groups and agents are published only if at least five people are behind the amount (section 4); one that is reached before follows as soon as there are enough. A person is behind an amount from the first commit on. K13 gets `k16.budget` with `exhausted` for budgets of every scope; the entry names the budget, not the person. Events and these entries wait in the transaction of the change and are sent afterwards, so none is lost.
 
 ---
 
@@ -132,7 +132,7 @@ Before K16 deletes rows of a person, for a request or at the end of retention, i
 | Throughput | 2,000 reservations/s per installation (standard profile) |
 | Hot counters | Group and area counters updated with `SELECT … FOR UPDATE` on one row per period; for > 500 calls/s per counter, soft budgets switch to sharded counters reconciled every second |
 | K16 down | K10 halts budgeted calls; optional grace allowance per instance (default 0) |
-| Lease expiry | Reservations of crashed callers are released after 5 min |
+| Lease expiry | Reservations of crashed callers are released after 5 min: whoever reads one sees `expired` at once, its room is free within a second |
 | K13 down | Limit checks for actions and changes of budgets and limits halt (I-03); budget reservations for models continue, because K10 writes `f.model` with cost anyway |
 | K02 down | Reservations for which the groups of a person matter halt as soon as the facts K16 has are over (10 s); without such budgets in the area nothing changes |
 | K03 down | Administration and reports halt; a person's own budgets, reservations and limit checks continue |
@@ -155,3 +155,13 @@ Concurrency (no overspend with 1,000 parallel reservations against one budget), 
 | L16-2 | Budget sharing for background jobs without a person | Charged to the area budget and the agent; a service account counts as itself in user budgets that name it |
 | L16-3 | Calls inside a larger reservation: K02 reserves for a filed plan (K02 LLD part 2), K06 for a session (stage 2), and K10 is to charge its calls to that | `reserve` gets an optional reservation to charge to; the part is taken from it and not reserved twice. With stage 2 |
 | L16-4 | Two reports whose ranges differ by one day show the usage of a group on that day, even if fewer than five people used something then | Reports by group only for whole weeks or months, if the works council asks for it |
+
+---
+
+## 8. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| Limits, administration, reports and data requests (3.2, 4) | The operations answer `not_built` | Built next |
+| Sharded counters for soft budgets above 500 calls/s (5) | Every counter is one row under a lock | A second way of counting needs a measurement that shows the first is too slow |
+| Caps of external channels (3.2a), reservations inside a larger one (L16-3) | Not built | They come with their callers, in stages 2 and 3 |

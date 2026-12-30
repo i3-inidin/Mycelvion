@@ -75,7 +75,7 @@ func NewLedger(database *store.Store, catalogue *problem.Catalogue, rules Rules)
 
 // Reply turns a reservation into the answer of the request. It runs in the transaction of the change,
 // so that a repeat of the request gets the same answer.
-type Reply func(made reservations.Reservation) *server.Answer
+type Reply = func(made reservations.Reservation) *server.Answer
 
 // Reserve takes room for a call in every budget in which its cost counts. When a hard one has too
 // little, nothing is taken, and the error is budgets.ErrNoRoom.

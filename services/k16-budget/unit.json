@@ -8,5 +8,6 @@
     "k02.identity.v1",
     "k13.evidence.v1"
   ],
-  "publishes": "k16.events.v1"
+  "publishes": "k16.events.v1",
+  "database": true
 }

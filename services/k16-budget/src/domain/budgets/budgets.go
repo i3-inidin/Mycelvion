@@ -95,17 +95,17 @@ func (b Budget) Counts(costs Attribution) (member string, applies bool) {
 	}
 }
 
+// NeedsPeople reports whether it depends on the people behind the amount who may know it. That is so
+// for groups and agents.
+func (b Budget) NeedsPeople() bool { return b.Scope == Group || b.Scope == Agent }
+
 // Shows reports whether others may know how much is used: never in a budget of people, and in one of
 // a group or an agent when enough people are behind the amount (K16 LLD 4).
 func (b Budget) Shows(count Count, least people.Least) bool {
-	switch b.Scope {
-	case Area:
-		return true
-	case User:
-		return false
-	default:
+	if b.NeedsPeople() {
 		return least.Shows(len(count.People))
 	}
+	return b.Scope == Area
 }
 
 // Fits reports whether an amount still fits into the budget. A soft one refuses nothing.
@@ -148,6 +148,7 @@ type Count struct {
 	Announced []int
 	// Exhausted says that others know that the budget refuses.
 	Exhausted bool
-	// People are the first people whose costs are in it, as many as a figure needs.
+	// People are the first people whose costs are in it, as many as a figure needs, if the budget
+	// needs them.
 	People []string
 }

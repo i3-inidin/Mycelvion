@@ -4,12 +4,18 @@ package main
 import (
 	"context"
 	"os"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/identity"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/config"
 )
 
 // version is set when the image is built.
@@ -24,16 +30,58 @@ func component() unit.Component {
 	return unit.Component{Workload: "k16", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build connects the unit. An operation without a handler answers that it is not built yet.
-func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
+// parts is what the unit consists of.
+type parts struct {
+	kernel  *trust.Kernel
+	journal *journal.Journal
+	ledger  *postgres.Ledger
+}
+
+// build connects the unit.
+func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+	made, err := connect(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	return serve(base, made)
+}
+
+// connect builds the parts from the settings of the unit.
+func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Events); err != nil {
+	chosen, err := config.Read(base.Settings)
+	if err != nil {
 		return nil, err
 	}
-	return base.Serve(kernel.Guarded(nil,
-		server.Provided{Contract: api.Budget},
-	))
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
+		return nil, err
+	}
+	steps, err := postgres.Migrations()
+	if err != nil {
+		return nil, err
+	}
+	database, err := store.Open(ctx, base, steps, "")
+	if err != nil {
+		return nil, err
+	}
+	notes := journal.New(database, kernel.Evidence(), bus, base.Log)
+	facts := kernel.Client(identity.Provider(chosen.FactsAddress))
+	return &parts{kernel: kernel, journal: notes, ledger: postgres.NewLedger(database, api.Catalogue, postgres.Rules{
+		Calendar: chosen.Calendar, Least: chosen.Least, Journal: notes, Now: time.Now,
+		Groups: identity.NewGroups(facts, api.Catalogue),
+	})}, nil
+}
+
+// serve answers the contract with the parts. An operation without a handler answers that it is not
+// built yet. The design of K16 names no halts: the components that ask it check them.
+func serve(base *unit.Base, made *parts) (unit.Handler, error) {
+	made.journal.Attach(base)
+	base.Go("expired reservations and periods", made.ledger.Run(base.Log))
+	return base.Serve(made.kernel.Guarded(nil, server.Provided{
+		Contract: api.Budget, Handlers: api.Reservations(made.ledger, made.ledger.Now),
+	}))
 }

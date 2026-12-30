@@ -166,7 +166,9 @@ func (l *Ledger) apply(ctx context.Context, tx pgx.Tx, by wire.Pseudonym, change
 		at.Used += money.Amount(due[at.id].Used)
 		at.Reserved += money.Amount(due[at.id].Reserved)
 		if due[at.id].Used > 0 && at.budget != nil {
-			at.People = l.Least.With(at.People, by)
+			if at.budget.NeedsPeople() {
+				at.People = l.Least.With(at.People, by)
+			}
 			if err := l.tell(ctx, tx, &at); err != nil {
 				return err
 			}

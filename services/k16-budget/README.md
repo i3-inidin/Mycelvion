@@ -4,33 +4,57 @@
 
 Reserves, counts and limits the costs and the number of actions. Design: [HLD](../../docs/components/K16-costs/hld.md), [LLD](../../docs/components/K16-costs/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k16.unavailable.not_built` until it is built.
+Built so far: reservations for the costs of calls, from the estimate to the commit, against the budgets of an area, its groups, its people and its agents. Every other operation answers `k16.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k16.budget.v1` | 0.3 | provided |
+| `k16.budget.v1` | 0.3 | provided: `reserve`, `getReservation`, `commit`, `release` |
 | `k16.events.v1` | 0.2 | published |
-| `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k02.identity.v1` | – | called: `getFacts` for the groups of a person; tokens through [go-trust](../../libs/go-trust/README.md) |
+| `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K02, K13 and K14.
+The unit runs in a container with the other units of an installation. It needs K22, K02, K13, a PostgreSQL database of its own and the event transport.
 
 ## Test
 
-`go test ./...` in this directory; no containers. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL and NATS in containers. K02 and K13 are stand-ins. The tests of the ledger set its clock, so midnight, the end of a month and the changes of the clock in spring and autumn are among them.
 
 ## Configuration
 
-Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K16_`.
+Besides the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the database ([go-store](../../libs/go-store/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), all with the prefix `MYCELVION_K16_`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MYCELVION_K16_TIME_ZONE` | `UTC` | Time zone in which days, weeks and months begin, e.g. `Europe/Tallinn`. After a change, running periods begin anew at the boundaries of the new zone |
+| `MYCELVION_K16_REPORT_PEOPLE` | 5 | How many people have to be behind a figure of a group or an agent before others see it; at least 3 |
+| `MYCELVION_K16_FACTS_ADDRESS` | `K02_ADDRESS` | Address of K02's directory, if the installation runs it apart |
 
 ## Operations
 
-Health as in every unit. One log line per request, without content.
+Health as in every unit. Two notices in the health report need an administrator although the unit still works:
+
+| Notice | Meaning |
+|---|---|
+| `evidence of budgets` | K13 does not take the entries about exhausted budgets. They follow as soon as it does |
+| `events of budgets` | The event transport does not take events. They follow later, in their order |
+
+What the callers get when something is missing:
+
+| Missing | Effect |
+|---|---|
+| K02 | Reservations halt in areas that have a budget for a group, after at most 10 seconds; elsewhere nothing changes |
+| K13 | Reservations that fit continue. A refusal is a halt, because it cannot be proven |
+| Database | Every operation answers `k16.unavailable.provider` |
+
+A refused call learns only `k16.forbidden.budget`. Which budget it was is in the log line of the request, under its run.
 
 ## Security notes
 
-- A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
-- The unit keeps no data.
+- A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so. Person, agent and area come from that token, never from the request.
+- Only the component that made a reservation can commit or release it; only its person can see it, in the same area.
+- The database has pseudonyms, groups with a budget, task types, models, amounts and token counts. It has no names and no content of calls.
+- Nothing about the budget of a person is published. What a group or an agent used is published only when enough people are behind it.
