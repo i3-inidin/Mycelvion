@@ -39,7 +39,7 @@ func drafts(keys ...string) []intake.Draft {
 // start runs a chain over a state until the test or stop ends it.
 func start(t *testing.T, over *state) (running *chain.Chain, stop func()) {
 	t.Helper()
-	running = chain.New(memoryIndex{over}, memoryTree{over}, over.people, slog.New(slog.DiscardHandler))
+	running = chain.New(1, over.ports(), slog.New(slog.DiscardHandler))
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() { ended <- running.Run(ctx) }()
@@ -251,6 +251,7 @@ func TestConfirmedEntriesSurviveEveryFailure(t *testing.T) {
 					running, stop := start(t, over)
 					hammer(t, running, seed, confirmed)
 					stop() // a restart at any time
+					over.sign()
 				}
 				over.chance = 0
 				_, stop := start(t, over)

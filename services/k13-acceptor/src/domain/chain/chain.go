@@ -76,15 +76,19 @@ type Place struct {
 
 // Chain takes entries one round after the other.
 type Chain struct {
-	index Index
-	tree  Tree
-	keys  personal.Keys
-	log   *slog.Logger
-	queue chan *submission
+	epoch       uint64
+	index       Index
+	tree        Tree
+	keys        personal.Keys
+	checkpoints Checkpoints
+	log         *slog.Logger
+	queue       chan *submission
 	// doubts takes what readers find wrong with log or index.
 	doubts chan error
-	// suspect repeats the check that found a contradiction, or is nil. Only the writer uses it.
-	suspect check
+	// suspect repeats the check that found a contradiction, or is nil. identified says that the log is the
+	// one that was signed last. Only the writer uses them.
+	suspect    check
+	identified bool
 
 	mu   sync.RWMutex
 	head Head
@@ -95,10 +99,12 @@ type Chain struct {
 	stopped chan struct{}
 }
 
-// New returns a chain that takes nothing until Run has brought index and log together.
-func New(index Index, tree Tree, keys personal.Keys, log *slog.Logger) *Chain {
+// New returns the chain of an epoch. It takes nothing until Run has compared the log with the last
+// checkpoint and brought index and log together.
+func New(epoch uint64, with Ports, log *slog.Logger) *Chain {
 	return &Chain{
-		index: index, tree: tree, keys: keys, log: log, queue: make(chan *submission), doubts: make(chan error, 1),
+		epoch: epoch, index: with.Index, tree: with.Tree, keys: with.Keys, checkpoints: with.Checkpoints, log: log,
+		queue: make(chan *submission), doubts: make(chan error, 1),
 		halt: &Halt{Log, errors.New("the log is being opened")}, since: time.Now(),
 	}
 }

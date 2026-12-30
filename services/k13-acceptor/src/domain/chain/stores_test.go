@@ -33,6 +33,8 @@ type state struct {
 	calls []string
 	// people has the keys of personal parts.
 	people *personaltest.Keys
+	// last answers for the last checkpoint. Without it there is none.
+	last func() (chain.Signed, error)
 
 	log      [][]byte
 	leaves   []wire.Hash
@@ -47,6 +49,13 @@ func newState(seed uint64) *state {
 		random: rand.New(rand.NewPCG(seed, 0)), //nolint:gosec // a test that can be repeated, no secret
 		keys:   map[chain.Key]uint64{}, contents: map[uint64][]byte{}, changed: map[uint64]bool{},
 		people: personaltest.New(),
+	}
+}
+
+// ports returns everything the chain works with.
+func (s *state) ports() chain.Ports {
+	return chain.Ports{
+		Index: memoryIndex{s}, Tree: memoryTree{s}, Keys: s.people, Checkpoints: memoryCheckpoints{s},
 	}
 }
 
@@ -248,7 +257,12 @@ func (t memoryTree) Root(_ context.Context, of uint64) (wire.Hash, error) {
 	if of > uint64(len(t.log)) || len(t.changed) > 0 {
 		return "", fmt.Errorf("tree of %d entries: %w", of, chain.ErrContradiction)
 	}
-	return wire.SHA256(bytes.Join(t.log[:of], nil)), nil
+	return rootOf(t.log[:of]), nil
+}
+
+// rootOf returns what stands for the root of a tree here.
+func rootOf(contents [][]byte) wire.Hash {
+	return wire.SHA256(bytes.Join(contents, nil))
 }
 
 func (t memoryTree) Inclusion(ctx context.Context, _, of uint64) ([]wire.Hash, error) {

@@ -1,0 +1,81 @@
+// Package signed asks k13-checkpoint for the checkpoint that was signed last (k13.checkpoints.v1). It
+// believes only what the two signatures of its note cover, so nobody can replace the log and the store of
+// the checkpoints together without the keys in K18 (K13 LLD 4.1).
+package signed
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
+)
+
+const (
+	// purpose is that of the call, signing that of the keys in K18.
+	purpose, signing = "system.checkpoint", "k13.checkpoint"
+	// timeout bounds the call. The chain asks again a moment later.
+	timeout = 3 * time.Second
+)
+
+//go:embed generated/k13.checkpoints.v1.json
+var contractText []byte
+
+// Contract is the interface of k13-checkpoint.
+var Contract = contract.MustLoad(contractText)
+
+// Provider describes k13-checkpoint for a client.
+func Provider(address string) client.Provider {
+	return client.Provider{
+		Workload: "k13-checkpoint", Address: address, Contract: Contract, Failure: "halted.log", Timeout: timeout,
+	}
+}
+
+// Checkpoints are those of one installation. They implement chain.Checkpoints.
+type Checkpoints struct {
+	installation string
+	calls        *client.Client
+	keys         *keys.Service
+}
+
+// New returns the checkpoints behind a client of k13-checkpoint; the keys are those of K18.
+func New(installation string, calls *client.Client, service *keys.Service) Checkpoints {
+	return Checkpoints{installation, calls, service}
+}
+
+// Latest implements chain.Checkpoints.
+func (c Checkpoints) Latest(ctx context.Context) (chain.Signed, error) {
+	ctx, cancel := callctx.With(ctx, callctx.NewCall(purpose))
+	defer cancel()
+	var last struct {
+		Note  string `json:"note"`
+		Epoch uint64 `json:"epoch"`
+	}
+	_, err := c.calls.Call(ctx, "latestCheckpoint", client.Input{}, &last)
+	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
+		return chain.Signed{}, chain.ErrUnsigned
+	}
+	if err != nil {
+		return chain.Signed{}, err
+	}
+	published, err := c.keys.KeySet(ctx, signing)
+	if err != nil {
+		return chain.Signed{}, err
+	}
+	origin := checkpoint.Origin(c.installation, last.Epoch)
+	said, err := checkpoint.Open([]byte(last.Note), origin, published.All()...)
+	if errors.Is(err, checkpoint.ErrInvalid) {
+		return chain.Signed{}, fmt.Errorf("%w: the last one: %w", chain.ErrContradiction, err)
+	}
+	if err != nil {
+		return chain.Signed{}, fmt.Errorf("check the last checkpoint: %w", err)
+	}
+	return chain.Signed{Epoch: last.Epoch, Size: said.Size, Root: said.Root}, nil
+}

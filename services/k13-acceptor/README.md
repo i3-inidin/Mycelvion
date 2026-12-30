@@ -16,6 +16,7 @@ Built so far: writing entries, also about people, reading them as the component 
 | `src/adapters/tree` | The log: entries and Merkle tree as files, written by Tessera |
 | `src/adapters/index` | The index in PostgreSQL |
 | `src/adapters/vault` | Rings and data keys of K18 |
+| `src/adapters/signed` | The last checkpoint of `k13-checkpoint`, with its signatures |
 | `src/api` | The operations of the contract, and the entries K13 writes about its own refusals |
 
 ## Contracts
@@ -25,17 +26,18 @@ Built so far: writing entries, also about people, reading them as the component 
 | `k13.evidence.v1` | 0.6 | provided, except for audit packages (`k13-package`) |
 | `k13.event-types.v1` | 0.37 | decides which entries are taken |
 | `k13.events.v1` | 0.3 | published: `k13.heartbeat` and `k13.halted` |
+| `k13.checkpoints.v1` | 0.2 | called once after every start: the last checkpoint |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 | `k03.decision.v1` | – | called through go-trust when a person reads: `audit.read` on an `AuditScope` |
-| `k18.key-service.v1` | – | called through go-trust for the keys of personal parts (purpose `k13.person`) |
+| `k18.key-service.v1` | – | called through go-trust for the keys of personal parts (purpose `k13.person`) and the public keys of checkpoints |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, a PostgreSQL database and a volume. It starts and works without K02, K03 and K18: only calls with a token need the first, people who read the second, and entries about people the third (I-23). It also works without the event transport, but then K14 hears nothing and asks for its health.
+The unit runs in a container with the other units of an installation. It needs K22, a PostgreSQL database, a volume and, after every start, `k13-checkpoint`: before the first entry it compares its log with the last checkpoint. If there is one, it also needs K18 at that moment, for the public keys of its signatures. From then on it works without both of them; only entries about people need K18. It starts and works without K02 and K03: only calls with a token need the first, and people who read the second (I-23). It also works without the event transport, but then K14 hears nothing and asks for its health.
 
 ## Test
 
-`go test ./...` in this directory. The tests of the index and of the whole unit start PostgreSQL and NATS in containers and need Docker. The tests of the chain run it over stores in memory that fail before, during and after every step, and restart it at any time. The tests of the unit write with the library that every component uses, and take the database, the volume, K02, K03 and K18 away.
+`go test ./...` in this directory. The tests of the index and of the whole unit start PostgreSQL and NATS in containers and need Docker. The tests of the chain run it over stores in memory that fail before, during and after every step, and restart it at any time. The tests of the unit write with the library that every component uses, and take the database, the volume, `k13-checkpoint`, K02, K03 and K18 away.
 
 ## Configuration
 
@@ -44,10 +46,11 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | Variable | Default | Meaning |
 |---|---|---|
 | `MYCELVION_K13_LOG_DIR` | – | Directory of the log, on a volume that belongs to this unit alone |
+| `MYCELVION_K13_K13_CHECKPOINT_ADDRESS` | – | Address of `k13-checkpoint` |
 
 ## Operations
 
-The unit is ready when index and log agree and both can be written; without entries it tries that every 5 seconds. One log line for each request, without content. The messages of Tessera have the attribute `origin`.
+The unit is ready when its log contains the last checkpoint, index and log agree and both can be written; without entries it tries the writing every 5 seconds. The log line `the log contains the tree of the last checkpoint` says up to which entry the log was compared after the start. One log line for each request, without content. The messages of Tessera have the attribute `origin`.
 
 How a write goes: the chain collects the submissions that wait, gives their entries places, records them with their content in the index in one transaction, appends them to the log and confirms them. The content stays in the index until the next round, so a round that did not reach the log is finished at the next start. After any failure nobody gets a confirmation until index and log agree again; nothing is buffered.
 
@@ -55,7 +58,9 @@ How a read goes: beside the chain, and only up to the last confirmed entry. It g
 
 The volume of the log has one directory for each epoch (`epoch-1`), a file `lock`, by which one process at a time writes the log, and a file `probe`, which is written when nobody else writes. In the directory of an epoch, `tile/` has the entries and hashes in the layout of C2SP `tlog-tiles`, and `.state/` the size of the tree. The file `checkpoint` is a note of Tessera for itself; it has no signature and proves nothing. Back up the volume and the database together; of the two, the volume is the one that cannot be made again.
 
-The chain halts with the reason `log` when a store does not work and goes on by itself as soon as it does. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other, and stays halted until they no longer do; K14 hears of that at once.
+The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do; K14 hears of that at once.
+
+After a restore, start `k13-checkpoint` with its own database first and do not restore that database together with the log unless it is lost, too: it is what shows that entries are missing. If the log halts with `consistency` and the readiness report says that it has fewer entries than the last checkpoint, or others, look for a newer backup of the volume. Do not delete the checkpoints; starting a new epoch (LLD 6.1) is not built yet.
 
 An entry about people gets its keys before it joins a round, so K18 slows down nobody else. Without K18 such an entry is answered with `k13.halted.keys`, and the chain goes on.
 
@@ -68,4 +73,5 @@ An entry about people gets its keys before it joins a round, so K18 slows down n
 - A component finds only its own entries; those of others are not there for it (404). To find them without a run it names one type and a time.
 - With a person's token K03 decides about the area before anything is read. The answer has only entries of that area and does not mention others, nor entries without an area (LLD, L13-5).
 - Tree and proofs hold only hashes. Proofs need no certificate, the unsigned tree only `k13-checkpoint` gets.
-- An entry that no longer fits the tree stops the chain as soon as it is read, and is not shown. So does a tree that does not contain the one before it. The tree at the start is taken as it is; `k13-checkpoint` compares it with the trees it has signed.
+- An entry that no longer fits the tree stops the chain as soon as it is read, and is not shown. So does a tree that does not contain the one before it, and at the start one that does not contain the tree of the last checkpoint. That checkpoint counts only with both its signatures, so whoever changes log and database of the checkpoints together still needs the keys in K18.
+- Without any checkpoint the log is taken as it is, because a new installation has none. `k13-checkpoint` writes a warning when such a log is not new.

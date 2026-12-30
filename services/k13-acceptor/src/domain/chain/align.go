@@ -1,4 +1,5 @@
-// How index and log come together after a start or a failure (K13 LLD 3.1 and 6.1).
+// How the chain finds out after a start or a failure whether it can go on: with the log that was signed
+// last, and with an index that says the same (K13 LLD 3.1, 4.1 and 6.1).
 
 package chain
 
@@ -15,10 +16,10 @@ const restoreSize = 1000
 
 // align returns the head from which the chain goes on.
 //
-// A round goes to the index first. So the index may be ahead of the log by the last round, and that
-// round is finished with the content the index still has. An index that is behind was restored or
-// created anew, and gets the entries from the log. Everything else is a contradiction: entries that
-// were confirmed are missing, or were replaced.
+// Nothing is written before it is clear that the log is the right one. A round goes to the index first.
+// So the index may be ahead of the log by the last round, and that round is finished with the content
+// the index still has. An index that is behind was restored or created anew, and gets the entries from
+// the log. Everything else is a contradiction: entries that were confirmed are missing, or were replaced.
 func (c *Chain) align(ctx context.Context) (Head, error) {
 	step, cancel := context.WithTimeout(ctx, stepLimit)
 	defer cancel()
@@ -32,6 +33,9 @@ func (c *Chain) align(ctx context.Context) (Head, error) {
 		}
 		c.suspect = nil
 	}
+	if err := c.identify(step, size); err != nil {
+		return Head{}, err
+	}
 	indexed, err := c.index.Size(step)
 	if err != nil {
 		return Head{}, err
@@ -44,6 +48,42 @@ func (c *Chain) align(ctx context.Context) (Head, error) {
 		return c.finish(step, head, indexed)
 	}
 	return c.catchUp(ctx, head, size)
+}
+
+// identify compares the log with the tree that was signed last. A log that does not contain that tree was
+// changed or comes from an older backup, and an entry in the place of a lost one would contradict what
+// others hold in their hands. Once is enough: as long as the process runs, the tree has to prove that it
+// contains the one seen before.
+func (c *Chain) identify(ctx context.Context, size uint64) error {
+	if c.identified {
+		return nil
+	}
+	last, err := c.checkpoints.Latest(ctx)
+	switch {
+	case errors.Is(err, ErrUnsigned):
+		c.log.Info("there is no checkpoint to compare the log with", "entries", size)
+		c.identified = true
+		return nil
+	case err != nil:
+		return fmt.Errorf("the log cannot be compared with the last checkpoint: %w", err)
+	case last.Epoch != c.epoch:
+		return fmt.Errorf("the log is that of epoch %d, the last checkpoint is about epoch %d: %w",
+			c.epoch, last.Epoch, ErrContradiction)
+	case last.Size > size:
+		return fmt.Errorf("the log has %d entries, the last checkpoint is about %d: %w",
+			size, last.Size, ErrContradiction)
+	}
+	root, err := c.tree.Root(ctx, last.Size)
+	if err != nil {
+		return err
+	}
+	if root != last.Root {
+		return fmt.Errorf("the first %d entries of the log are not those of the last checkpoint: %w",
+			last.Size, ErrContradiction)
+	}
+	c.log.Info("the log contains the tree of the last checkpoint", "entries", last.Size)
+	c.identified = true
+	return nil
 }
 
 // check looks at index and log. It returns nil when it finds no contradiction.

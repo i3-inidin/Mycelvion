@@ -27,7 +27,7 @@ func reasonOf(t *testing.T, err error) chain.Reason {
 func TestReadersSeeOnlyWhatIsConfirmed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		over := newState(1)
-		unknown := chain.New(memoryIndex{over}, memoryTree{over}, over.people, slog.New(slog.DiscardHandler))
+		unknown := chain.New(1, over.ports(), slog.New(slog.DiscardHandler))
 		if _, err := unknown.Entry(t.Context(), 0); reasonOf(t, err) != chain.Log {
 			t.Errorf("before index and log were compared: %v", err)
 		}

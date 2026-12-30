@@ -1,5 +1,6 @@
-// What the chain needs from its two stores: the log, which is the truth, and the index, which finds
-// entries and holds the content of a round until the log has it (K13 LLD 1 and 3.1).
+// What the chain needs from others: its two stores, the log, which is the truth, and the index, which
+// finds entries and holds the content of a round until the log has it (K13 LLD 1 and 3.1), the keys of
+// personal parts, and what was signed last.
 
 package chain
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
 )
 
 // ErrContradiction is wrapped when log, tree and index do not say the same. Nobody but K13 writes
@@ -18,6 +20,17 @@ var ErrContradiction = errors.New("the stores of the evidence chain contradict e
 // ErrIncomplete is wrapped when the index lacks entries that the chain has confirmed, for example after
 // a restore of the database. The writer fills it from the log.
 var ErrIncomplete = errors.New("the index lacks entries")
+
+// ErrUnsigned is returned when no tree of the installation was signed yet.
+var ErrUnsigned = errors.New("there is no checkpoint yet")
+
+// Ports are what a chain works with.
+type Ports struct {
+	Index       Index
+	Tree        Tree
+	Keys        personal.Keys
+	Checkpoints Checkpoints
+}
 
 // Key names an entry for repeats: the component that wrote it and its idempotency key.
 type Key struct {
@@ -84,4 +97,19 @@ type Tree interface {
 	Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error)
 	// Probe returns an error when the log cannot be written.
 	Probe(ctx context.Context) error
+}
+
+// Signed is a tree by what a signed checkpoint says about it.
+type Signed struct {
+	Epoch uint64
+	Size  uint64
+	Root  wire.Hash
+}
+
+// Checkpoints knows what was signed. It is kept apart from log and index, so that nobody who can change
+// these can also change what they are compared with (K13 LLD 1.1).
+type Checkpoints interface {
+	// Latest returns the tree that was signed last, or ErrUnsigned. The error wraps ErrContradiction
+	// when the signatures of the checkpoint do not hold.
+	Latest(ctx context.Context) (Signed, error)
 }

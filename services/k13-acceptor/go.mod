@@ -10,6 +10,7 @@ godebug (
 
 require (
 	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-checkpoint v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-events v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0
@@ -47,7 +48,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	golang.org/x/crypto v0.57.0 // indirect
 	golang.org/x/exp v0.0.0-20240325151524-a685a6edb6d8 // indirect
-	golang.org/x/mod v0.41.0 // indirect
+	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/sync v0.23.0 // indirect
 	golang.org/x/sys v0.48.0 // indirect
 	golang.org/x/text v0.42.0 // indirect
@@ -55,6 +56,7 @@ require (
 
 replace (
 	github.com/i3-inidin/Mycelvion/libs/go-callctx => ../../libs/go-callctx
+	github.com/i3-inidin/Mycelvion/libs/go-checkpoint => ../../libs/go-checkpoint
 	github.com/i3-inidin/Mycelvion/libs/go-contract => ../../libs/go-contract
 	github.com/i3-inidin/Mycelvion/libs/go-events => ../../libs/go-events
 	github.com/i3-inidin/Mycelvion/libs/go-identity => ../../libs/go-identity

@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/signed/signedtest"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree/treetest"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
@@ -36,8 +37,10 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 type acceptor struct {
 	*trusttest.Unit
 
-	t        *testing.T
-	kernel   *trusttest.Kernel
+	t      *testing.T
+	kernel *trusttest.Kernel
+	// signed stands in for k13-checkpoint.
+	signed   *signedtest.Register
 	settings map[string]string
 }
 
@@ -48,7 +51,9 @@ func prepare(t *testing.T) *acceptor {
 	settings := storetest.Settings(t, kernel.Installation)
 	settings["LOG_DIR"] = treetest.Volume(t)
 	settings["EVENTS_ADDRESS"] = "127.0.0.1:1" // nobody: entries are taken without the event transport
-	return &acceptor{t: t, kernel: kernel, settings: settings}
+	register := signedtest.New(t, kernel)
+	settings["K13_CHECKPOINT_ADDRESS"] = register.Address
+	return &acceptor{t: t, kernel: kernel, signed: register, settings: settings}
 }
 
 // start returns a unit that is ready.

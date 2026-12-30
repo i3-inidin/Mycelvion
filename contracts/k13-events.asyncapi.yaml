@@ -8,7 +8,7 @@ info:
   tags:
   - name: k13
     description: "K13 Evidence chain"
-  version: 0.3.0
+  version: 0.3.1
   description: >
     K13 events (K13 LLD, sections 3.2 and 4), as CloudEvents 1.0. Contain only
     sequence numbers, sizes and hashes. Several units of K13 send them; the source
@@ -127,9 +127,10 @@ components:
     Halted:
       name: k13.halted
       description: >
-        The evidence chain cannot be relied on. The acceptor sends it when the log fails or an entry
-        is not what was written, and k13-checkpoint when the tree does not contain the last
-        checkpoint. Each says it again every 5 seconds while it is true, the acceptor with its
+        The evidence chain cannot be relied on. The acceptor sends it when the log fails, when it
+        cannot compare the log with the last checkpoint after a start, and when an entry or the tree
+        is not what was written or signed; k13-checkpoint sends it when the tree does not contain the
+        last checkpoint. Each says it again every 5 seconds while it is true, the acceptor with its
         heartbeat, k13-checkpoint with this event. Each unit speaks for itself, so the halt lasts as
         long as one of them says so.
       payload:

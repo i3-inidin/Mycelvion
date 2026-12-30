@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Reading with the token of a person whom K03 lets read the evidence of the area (`audit.read`).
 - `treeHead`, `inclusionProof` and `consistencyProof`.
 - A comparison with the root of the tree for every entry and proof that is answered, and for every round with the tree before it.
+- A comparison of the log with the last signed checkpoint after every start, before the first entry is taken.
 - Personal parts: entries that say something about people, encrypted for each person.
 - `health`, the heartbeat and the event `k13.halted`.
 - The description of the unit (`unit.json`).
