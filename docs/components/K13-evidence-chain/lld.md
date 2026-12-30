@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.9 (personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 30 Dec 2026, draft 0.10 (`system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -64,7 +64,7 @@ flowchart LR
 |---|---|
 | `type`, `version` | Event type from the `k13.event-types.v1` catalogue; determines the allowed `fields` |
 | `time` | Time of acceptance by K13 (not the caller's; the caller's time may appear as a field) |
-| `source` | Component from the mTLS certificate (issued by K22), never from the request. Writers need no K02 token (I-23); when a person or agent is behind the entry, their pseudonyms come from the forwarded token |
+| `source` | Component from the mTLS certificate (issued by K22), never from the request. Writers need no K02 token (I-23); when a person or agent is behind the entry, their pseudonyms come from the forwarded token. Without a token only K02 and K14 may name a principal in the entry: K02 issues the tokens, and K14 works while K02 does not |
 | `area`, `run`, `purpose` | From the mandatory context |
 | `principal`, `actor` | Pseudonyms from K02 (`sub`, `act`); never real names |
 | `fields` | Only the fields allowed for the type: references, hashes, results, rule and version information |
@@ -81,6 +81,7 @@ The catalogue `contracts/k13-event-types.yaml` (with platform operation types in
 - Free text is allowed only in fields marked `personal` or explicitly `free_text_allowed`; the default is no.
 - New types come with the LLD of the writing component and raise the catalogue's minor version.
 - Prefixes: `f.` question, `w.` knowledge, `h.` action, `t.` task plan (ADR-0020), `l.` learning, `k02.` to `k22.` component-specific, `system.` operations.
+- Field types are identifiers, numbers, times, hashes and references in ASCII without spaces (`k13-event-types.yaml` defines each). A name or an address does not fit any of them.
 
 Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 
@@ -106,6 +107,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
 | `system.timestamp.gap` | K13 | Period without time stamp and reason |
+| `system.refused` | all | A call that ended without its result, if no other entry says why: operation, code, caller, origin (interface catalogue 5) |
 
 ### 2.3 Personal parts and erasure
 

@@ -7,8 +7,9 @@ A unit lists what it needs in the file contracts.txt in its directory, one line 
 
 OpenAPI files become a list of operations with self-contained schemas, AsyncAPI files a list of
 event types, JSON Schemas one self-contained schema, error catalogues a list of codes together with
-the shared reasons, and any other YAML file the same content as JSON. The files are written in place; CI fails when they differ from what
-is committed.
+the shared reasons, the catalogue of evidence types one schema per type, and any other YAML file the
+same content as JSON. The files are written in place; CI fails when they differ from what is
+committed.
 
 Usage: tools/contracts/generate.py [unit directory ...]   Licence: AGPL-3.0-only
 """
@@ -17,12 +18,15 @@ import json
 import sys
 from pathlib import Path
 
+from event_types import event_types
 from schemas import SchemaCollector
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CONTRACTS = ROOT / "contracts"
 METHODS = ("get", "put", "post", "delete", "patch", "head")
 JSON_SCHEMA = "https://json-schema.org/draft/2020-12/schema"
+CONSUMERS = "x-mycelvion-consumers"
+EVENTS = "x-mycelvion-events"
 
 
 def body(collector: SchemaCollector, path: Path, content: dict, name: str) -> dict:
@@ -33,6 +37,15 @@ def body(collector: SchemaCollector, path: Path, content: dict, name: str) -> di
         suffix = "" if index == 0 else f".{index + 1}"
         result[media_type] = collector.define(f"{name}{suffix}", path, schema)
     return result
+
+
+def stream_events(collector: SchemaCollector, path: Path, content: dict, name: str) -> dict:
+    """Return the schema name for the data of every event a stream can carry."""
+    events = content.get("text/event-stream", {}).get(EVENTS, {})
+    return {
+        event: collector.define(f"{name}.event.{event}", path, schema)
+        for event, schema in events.items()
+    }
 
 
 def parameters(collector: SchemaCollector, path: Path, nodes: list, name: str) -> list[dict]:
@@ -67,21 +80,26 @@ def operation(collector: SchemaCollector, source: tuple[Path, dict], place: tupl
             "required": bool(declared.get("required")),
             "content": body(collector, body_path, declared["content"], f"{name}.request"),
         }
-    responses = {}
+    responses, events = {}, {}
     for status, reference in node["responses"].items():
         response_path, declared = collector.follow(path, reference)
         content = declared.get("content", {})
         responses[str(status)] = body(collector, response_path, content, f"{name}.{status}")
+        events |= stream_events(collector, response_path, content, name)
     declared_parameters = [*item.get("parameters", []), *node.get("parameters", [])]
+    # Only an operation whose callers differ from those of the contract names its own.
+    consumers = {"consumers": node[CONSUMERS]} if CONSUMERS in node else {}
     return {
         "id": node["operationId"],
         "method": method.upper(),
         "path": url,
         "summary": " ".join(node.get("summary", "").split()),
         "security": node.get("security"),
+        **consumers,
         "parameters": parameters(collector, path, declared_parameters, f"{name}.parameter"),
         "request": request,
         "responses": responses,
+        **({"events": events} if events else {}),
     }
 
 
@@ -140,6 +158,8 @@ def generate(path: Path) -> dict:
         content = asyncapi(collector, path)
     elif "errors" in document:
         content = errors(collector, path)
+    elif "retention_classes" in document:
+        content = event_types(collector, path)
     elif "$schema" in document:
         content = {"schema": collector.define("document", path, document)}
     else:
@@ -147,9 +167,9 @@ def generate(path: Path) -> dict:
     information = document.get("info", document)
     result = {
         "$comment": f"@generated from {' '.join(collector.sources())} by tools/contracts/generate.py",
-        "contract": information.get("x-mycelvion-contract", ""),
+        "contract": information.get("x-mycelvion-contract", document.get("contract", "")),
         "version": str(information.get("version", "")),
-        "consumers": information.get("x-mycelvion-consumers", []),
+        "consumers": information.get(CONSUMERS, []),
         **content,
     }
     if collector.definitions:

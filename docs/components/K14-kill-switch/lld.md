@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.2 (halts of front agents during calls, ADR-0029) |
+| **Version** | 30 Dec 2026, draft 0.3 (events of the state stream; K03, K07 and K18 follow the state) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml); evidence types `k14.halt`, `k14.release` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -41,8 +41,8 @@ A front agent (ADR-0027) is halted with scope `agent`; the whole external entry 
 
 ### 3.1 State distribution
 
-- `GET /v1/state` returns all active halts and a monotonically increasing version (ETag); `GET /v1/state/stream` sends the same as Server-Sent Events on every change and a keep-alive every 5 s.
-- Crossings (K01, K05, K09, K10, K11, K19, K20) use the stream, falling back to polling every 2 s. If no fresh state (stream event, keep-alive or poll) arrives for **30 s**, the client library reports `halted` for every request (fail-closed).
+- `GET /v1/state` returns all active halts and a monotonically increasing version (ETag); `GET /v1/state/stream` sends the same as Server-Sent Events: an event `state` at the start and on every change, and an event `keepalive` with the current version every 5 s. A node that has lost the majority ends its streams, so a keep-alive always means that the state is current.
+- Crossings (K01, K05, K09, K10, K11, K19, K20) and the components that check halts themselves (K03, K06, K07, K18) use the stream, falling back to polling every 2 s. If no fresh state (stream event, keep-alive or poll) arrives for **30 s**, the client library reports `halted` for every request (fail-closed).
 
 ### 3.2 Halt
 

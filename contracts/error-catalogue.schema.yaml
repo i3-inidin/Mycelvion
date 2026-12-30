@@ -3,7 +3,7 @@ $id: "urn:mycelvion:contracts:error-catalogue:0.1"
 title: "Mycelvion: error catalogue of a component"
 description: >
   Format of the files <kNN>-errors.yaml and of error-reasons.yaml (ADR-0042). A component returns
-  only codes from its own catalogue and from the shared reasons. Version 0.1.0.
+  only codes from its own catalogue and from the shared reasons. Version 0.2.0.
   Licence AGPL-3.0-only.
 x-mycelvion-contract: errors.catalogue.v1
 x-mycelvion-consumers: [all]
@@ -63,6 +63,11 @@ $defs:
         description: What an administrator or operator learns, with what to check first.
         type: string
         maxLength: 400
+      evidence:
+        description: >
+          The component writes the reason into the evidence chain (system.refused) before it
+          answers, unless another entry of its own already holds it. Default false.
+        type: boolean
       alert:
         description: What K15 does with it.
         type: string

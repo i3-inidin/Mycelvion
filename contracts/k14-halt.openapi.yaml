@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
+  version: "0.3.0"
   description: "Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings\
     \ use the state stream or poll; without a fresh state for 30 seconds they halt (fail-closed). Halting\
     \ is not denying.\n"
@@ -15,12 +15,15 @@ info:
   x-mycelvion-contract: k14.halt.v1
   x-mycelvion-consumers:
   - k01
+  - k03
   - k05
   - k06
+  - k07
   - k09
   - k10
   - k11
   - k15
+  - k18
   - k19
   - k20
   - k21
@@ -76,7 +79,10 @@ paths:
         - mtls: []
           accessToken: []
       summary: Server-Sent Events with the full state on every change and a keep-alive every 5 seconds
-      description: "Server-Sent Events with the full state on every change and a keep-alive every 5 seconds."
+      description: >
+        Server-Sent Events. The first event and every change is an event "state"; every 5 seconds an
+        event "keepalive" carries the version of that state. A node of K14 that has lost the
+        majority ends its streams instead of keeping them alive.
       responses:
         "200":
           description: Stream of state and keepalive events
@@ -84,6 +90,11 @@ paths:
             text/event-stream:
               schema:
                 type: string
+              x-mycelvion-events:
+                state:
+                  $ref: "#/components/schemas/State"
+                keepalive:
+                  $ref: "#/components/schemas/KeepAlive"
   /v1/halts:
     get:
       tags:
@@ -331,6 +342,17 @@ components:
             $ref: "common.yaml#/$defs/Timestamp"
           released:
             $ref: "common.yaml#/$defs/Timestamp"
+    KeepAlive:
+      type: object
+      required:
+      - version
+      - issued
+      properties:
+        version:
+          type: integer
+          description: Version of the state that is still current
+        issued:
+          $ref: "common.yaml#/$defs/Timestamp"
     State:
       type: object
       required:

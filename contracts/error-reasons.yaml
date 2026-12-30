@@ -2,7 +2,7 @@
 # in front, e.g. k13.invalid.context. Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
 x-mycelvion-contract: errors.reasons.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.0
 description: Reasons shared by every component; the component's own reasons are in its <kNN>-errors.yaml.
 errors:
   - code: invalid.context
@@ -34,6 +34,7 @@ errors:
     status: 403
     title: Not allowed
     reaction: abort
+    evidence: true
     person_message: not_allowed
     admin_message: >
       The certificate or the access token did not pass the checks. The exact check is in the log
@@ -43,6 +44,7 @@ errors:
     status: 403
     title: Not allowed
     reaction: abort
+    evidence: true
     person_message: being_looked_at
     admin_message: >
       The calling component is not a consumer of this operation (contract, x-mycelvion-consumers).
@@ -52,6 +54,7 @@ errors:
     status: 403
     title: Not allowed
     reaction: abort
+    evidence: true
     person_message: not_allowed
     admin_message: >
       A right, a rule or a decision does not allow this. The exact reason is in the evidence entry of
@@ -137,6 +140,7 @@ errors:
     status: 501
     title: Not available yet
     reaction: abort
+    evidence: true
     person_message: not_available_yet
     admin_message: The operation is part of the contract, but this version of the component does not contain it yet.
     alert: none
@@ -144,6 +148,7 @@ errors:
     status: 502
     title: An answer inside the platform was not valid
     reaction: abort
+    evidence: true
     person_message: being_looked_at
     admin_message: >
       A provider's answer did not match its contract and was not used. Provider, operation and field
@@ -153,6 +158,7 @@ errors:
     status: 500
     title: Unexpected error
     reaction: abort
+    evidence: true
     person_message: being_looked_at
     admin_message: >
       An error the component does not know by name. Its text is in the component's log under the same

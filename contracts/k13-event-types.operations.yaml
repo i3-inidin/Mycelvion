@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.33.0
+version: 0.34.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -158,6 +158,16 @@ types:
       hierarchy: { type: code, values: [post-quantum, classical] }
       bundle_version: { type: number }
       manifest_hash: { type: hash }
+  # Why a call ended without its result, when no other entry of the component says so (interface
+  # catalogue 5: the caller learns only the class, the reason is in the evidence chain).
+  system.refused:
+    version: 1
+    writers: [all]
+    fields:
+      operation: { type: short_text, note: "operationId of the refused call" }
+      code: { type: code, note: "error code of the refusing component, e.g. k09.forbidden.edge" }
+      caller: { type: short_text, note: "workload name in the caller's certificate" }
+      origin: { type: code, note: "error code of the first cause, if another component is the cause" }
   system.timestamp.gap:
     version: 1
     writers: [k13]
