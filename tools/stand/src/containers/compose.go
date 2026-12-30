@@ -28,8 +28,8 @@ const (
 	firstHost = 10
 	// port is where every unit of ours answers.
 	port = "8443"
-	// identityContract is the contract of whoever issues the tokens. K02 and everybody who checks its
-	// tokens know it by the address that browsers use, which is the outer edge of K01.
+	// identityContract is the contract of whoever issues the tokens. All units of K02 and everybody who
+	// checks its tokens know it by the address that browsers use, which is the outer edge of K01.
 	identityContract = "k02.identity.v1"
 )
 
@@ -141,8 +141,8 @@ func (s *Stand) unit(unit installation.Unit, index int) service {
 	described.Volumes = []volume{
 		s.input("enrolment/"+place, "/run/enrolment"), s.mount("identity/"+place, "/run/identity"),
 	}
-	if unit.Database {
-		described.Volumes = append(described.Volumes, s.input("database/"+unit.Workload, "/run/database"))
+	if unit.Keeper != "" {
+		described.Volumes = append(described.Volumes, s.input("database/"+unit.Keeper, "/run/database"))
 	}
 	if unit.Configuration != "" {
 		described.Volumes = append(described.Volumes, s.input("configuration/"+unit.Workload, "/run/configuration"))
@@ -184,11 +184,15 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings["K22_CREDENTIAL_FILE"] = "/run/enrolment/credential"
 	settings["K22_BUNDLE_KEY_FILE"] = "/run/enrolment/bundle-key.pem"
 	settings["STATE_DIR"] = "/run/identity"
+	if unit.Part != "" {
+		settings["UNIT"] = unit.Part
+	}
 	for _, name := range unit.Calls {
 		provider := s.installation.Provider(name)
 		settings[addressSetting(provider)] = addressOf(provider)
 	}
-	if slices.Contains(slices.Concat(unit.Calls, unit.Provides), identityContract) {
+	issues := strings.HasPrefix(identityContract, unit.Component()+".")
+	if issues || slices.Contains(unit.Calls, identityContract) {
 		settings["ISSUER"] = "https://" + outside.PlatformHost
 	}
 	if unit.Configuration != "" {
@@ -204,7 +208,7 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	if unit.UsesEvents() {
 		settings["EVENTS_ADDRESS"] = eventsName + ":4222"
 	}
-	if unit.Database {
+	if unit.Keeper != "" {
 		name := databaseOf(unit)
 		settings["DATABASE_ADDRESS"], settings["DATABASE_NAME"] = databaseName+":5432", name
 		settings["DATABASE_USER"], settings["DATABASE_PASSWORD_FILE"] = name, "/run/database/password"

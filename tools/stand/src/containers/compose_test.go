@@ -219,7 +219,7 @@ func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 	content := composed(t, func(units *installation.Installation) {
 		for index := range units.Units {
 			if units.Units[index].Workload == "k09-ingest" {
-				units.Units[index].Database, units.Units[index].Configuration = true, "k09.configuration.v1"
+				units.Units[index].Configuration = "k09.configuration.v1"
 			}
 		}
 	})
@@ -231,20 +231,41 @@ func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 		"MYCELVION_K09_ISSUER":             "https://mycelvion.example.org",
 		"MYCELVION_K09_EVENTS_ADDRESS":     "k18-nats:4222",
 		"MYCELVION_K09_DATABASE_ADDRESS":   "k18-database:5432",
-		"MYCELVION_K09_DATABASE_NAME":      "k09_ingest",
+		"MYCELVION_K09_DATABASE_NAME":      "k09",
 		"MYCELVION_K09_CONFIGURATION_FILE": "/run/configuration/configuration.json",
 		"MYCELVION_K09_K11_ADDRESS":        "",
 		"MYCELVION_K09_DATABASE_PASSWORD":  "",
 	})
 	for _, each := range ingest.Volumes {
-		if !strings.HasSuffix(each.Source, "/k09-ingest") {
+		if !strings.HasSuffix(each.Source, "/k09-ingest") && !strings.HasSuffix(each.Source, "/database/k09") {
 			t.Errorf("the unit sees %s", each.Source)
 		}
 	}
+	// Both units of K09 work with the same tables.
+	hasSettings(t, content.Services["k09"], map[string]string{"MYCELVION_K09_DATABASE_NAME": "k09"})
 	hasSettings(t, content.Services["k02"], map[string]string{
 		"MYCELVION_K02_ISSUER": "https://mycelvion.example.org",
 	})
 	if _, has := content.Services["k07"].Environment["MYCELVION_K07_DATABASE_NAME"]; has {
 		t.Error("a unit without a database has settings for one")
+	}
+}
+
+func TestAFurtherUnitOfAProgramKnowsItsPart(t *testing.T) {
+	content := composed(t, func(*installation.Installation) {})
+	first, further := content.Services["k02"], content.Services["k02-directory"]
+	hasSettings(t, further, map[string]string{
+		"MYCELVION_K02_UNIT":               "directory",
+		"MYCELVION_K02_DATABASE_NAME":      "k02",
+		"MYCELVION_K02_CONFIGURATION_FILE": "/run/configuration/configuration.json",
+		"MYCELVION_K02_ISSUER":             "https://mycelvion.example.org",
+	})
+	hasSettings(t, first, map[string]string{"MYCELVION_K02_UNIT": "", "MYCELVION_K02_DATABASE_NAME": "k02"})
+	if further.Image != first.Image {
+		t.Errorf("the units run %s and %s", first.Image, further.Image)
+	}
+	password := volume{Type: "bind", Source: "/stand/database/k02", Target: "/run/database", ReadOnly: true}
+	if !slices.Contains(first.Volumes, password) || !slices.Contains(further.Volumes, password) {
+		t.Errorf("the units see %+v and %+v", first.Volumes, further.Volumes)
 	}
 }

@@ -84,7 +84,7 @@ func StartKeycloak(t *testing.T) *Keycloak {
 		ErrorLog: log.New(io.Discard, "", 0),
 	})
 	made.await()
-	made.create("", realm)
+	made.administer(http.MethodPost, "", realm)
 	return made
 }
 
@@ -95,8 +95,9 @@ func (k *Keycloak) Register(client Client) {
 	if err != nil {
 		k.t.Fatal(err)
 	}
-	k.create("/customer/clients", map[string]any{
+	k.administer(http.MethodPost, "/customer/clients", map[string]any{
 		"clientId": client.ID, "redirectUris": client.Redirects, "clientAuthenticatorType": "client-jwt",
+		"serviceAccountsEnabled": true, "fullScopeAllowed": false,
 		"attributes": map[string]string{
 			"use.jwks.string": "true", "jwks.string": string(keys),
 			"token.endpoint.auth.signing.alg": "ES256", "pkce.code.challenge.method": "S256",
@@ -109,6 +110,10 @@ func (k *Keycloak) Register(client Client) {
 				"user.attribute": groupAttribute, "aggregate.attrs": "true", "multivalued": "true",
 				"claim.name": "groups", "jsonType.label": "String", "id.token.claim": "true",
 			},
+		}, map[string]any{
+			// Keycloak's directory takes only tokens that are for it.
+			"name": "directory", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+			"config": map[string]string{"included.custom.audience": k.Directory(), "access.token.claim": "true"},
 		}},
 	})
 }
@@ -118,7 +123,7 @@ func (k *Keycloak) Hire(person Person) string {
 	k.t.Helper()
 	password := rand.Text()
 	first, last, _ := strings.Cut(person.Display, " ")
-	k.create("/customer/users", map[string]any{
+	k.administer(http.MethodPost, "/customer/users", map[string]any{
 		"username": person.User, "email": person.Email, "emailVerified": true, "enabled": true,
 		"firstName": first, "lastName": last, "groups": person.Groups,
 		"credentials": []any{map[string]any{"type": "password", "value": password, "temporary": false}},
@@ -144,25 +149,28 @@ func (k *Keycloak) await() {
 	}
 }
 
-// create adds something over Keycloak's interface for administrators. Content is JSON or becomes it.
-func (k *Keycloak) create(path string, content any) {
+// administer uses Keycloak's interface for administrators and returns the answer. Content is JSON or
+// becomes it.
+func (k *Keycloak) administer(method, path string, content any) []byte {
 	k.t.Helper()
 	text, isText := content.([]byte)
-	if !isText {
+	if !isText && content != nil {
 		var err error
 		if text, err = json.Marshal(content); err != nil {
 			k.t.Fatal(err)
 		}
 	}
-	request, err := http.NewRequest(http.MethodPost, k.Address+"/admin/realms"+path, bytes.NewReader(text))
+	request, err := http.NewRequest(method, k.Address+"/admin/realms"+path, bytes.NewReader(text))
 	if err != nil {
 		k.t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Bearer "+k.administrator())
-	if status, answer := k.ask(k.client.Do(request)); status != http.StatusCreated {
-		k.t.Fatalf("Keycloak answers %d to %s: %s", status, path, answer)
+	status, answer := k.ask(k.client.Do(request))
+	if status < http.StatusOK || status > http.StatusNoContent {
+		k.t.Fatalf("Keycloak answers %d to %s %s: %s", status, method, path, answer)
 	}
+	return answer
 }
 
 // administrator returns a token for the interface for administrators.

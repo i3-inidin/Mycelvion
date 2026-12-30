@@ -11,6 +11,10 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// Purpose is the purpose of what K02 does on its own account to follow an IDM (contract
+// k03.catalogues.v1).
+const Purpose = "system.provisioning"
+
 // attempts is how often a change is decided when others change the same person at the same time.
 const attempts = 3
 
@@ -74,7 +78,7 @@ func (d *Directory) SignIn(ctx context.Context, seen Observation) (*Person, erro
 	switch {
 	case err != nil:
 		return known, err
-	case person.Source == SignIn && !d.rules.allow(person.Subject.Issuer, person.Groups):
+	case d.rules.keeper(person) == SignIn && !d.rules.allow(person.Subject.Issuer, person.Groups):
 		return person, ErrNotAllowed
 	case len(person.Areas) == 0:
 		return person, ErrNoArea
@@ -99,18 +103,21 @@ func (d *Directory) Observe(ctx context.Context, seen Observation) (*Person, err
 
 // Remove records that the IDM has no such person any more.
 func (d *Directory) Remove(ctx context.Context, subject Subject, source Source) (*Person, error) {
-	return d.change(ctx, subject, source, func(before *Person) (*Person, error) {
-		if before == nil {
-			return nil, ErrUnknown
-		}
-		if before.State == Deprovisioned {
-			return before, nil
-		}
-		after := *before
-		after.State, after.Manager = Deprovisioned, ""
-		d.join(&after, nil)
-		return &after, nil
-	})
+	return d.change(ctx, subject, source, d.leave)
+}
+
+// leave returns a person who is not at the IDM any more.
+func (d *Directory) leave(before *Person) (*Person, error) {
+	if before == nil {
+		return nil, ErrUnknown
+	}
+	if before.State == Deprovisioned {
+		return before, nil
+	}
+	after := *before
+	after.State, after.Manager = Deprovisioned, ""
+	d.join(&after, nil)
+	return &after, nil
 }
 
 // change lets decide what a person is from now on, and saves it. Decide returns the same person
@@ -146,22 +153,20 @@ func (d *Directory) create(ctx context.Context, seen Observation) (*Person, erro
 }
 
 // update returns a known person after an observation. A sign-in never brings back who was suspended or
-// has left (K02 LLD 6.2), and about somebody whom SCIM or the reconciler keeps current it tells at
-// most the groups.
+// has left (K02 LLD 6.2). About somebody whom SCIM or a listing keeps current it tells at most the groups,
+// if nobody else does.
 func (d *Directory) update(ctx context.Context, before *Person, seen Observation) (*Person, error) {
-	after := *before
+	after, rule := *before, d.rules[before.Subject.Issuer]
 	switch {
 	case seen.Source == SignIn && before.State != Active:
 		return nil, ErrInactive
-	case seen.Source == SignIn && before.Source != SignIn:
-		if before.Source == SCIM && !d.rules[before.Subject.Issuer].GroupsPushed {
+	case seen.Source == SignIn && d.rules.keeper(before) != SignIn:
+		if !rule.GroupsPushed && !rule.Listed {
 			d.join(&after, seen.Groups)
 		}
 		return after.or(before), nil
-	case before.Source == SignIn:
-		after.Source = seen.Source
 	}
-	// SCIM and the reconciler look at the same IDM; which of them came last is no change.
+	after.Source = seen.Source
 	after.setActive(seen.Active)
 	d.join(&after, seen.Groups)
 	names, err := d.vault.Seal(ctx, before, seen.Names)

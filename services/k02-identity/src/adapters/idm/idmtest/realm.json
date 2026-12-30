@@ -4,13 +4,15 @@
   "enabled": true,
   "sslRequired": "all",
   "registrationAllowed": false,
+  "scimApiEnabled": true,
   "groups": [
     {
+      "id": "g-staff",
       "name": "staff",
       "attributes": { "group-id": ["g-staff"] },
       "subGroups": [
-        { "name": "trade", "attributes": { "group-id": ["g-trade"] } },
-        { "name": "works", "attributes": { "group-id": ["g-works"] } }
+        { "id": "g-trade", "name": "trade", "attributes": { "group-id": ["g-trade"] } },
+        { "id": "g-works", "name": "works", "attributes": { "group-id": ["g-works"] } }
       ]
     }
   ]

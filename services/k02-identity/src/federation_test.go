@@ -20,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm/idmtest"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 )
 
@@ -119,15 +120,15 @@ func TestWithoutAConnectionThereAreNoClientKeys(t *testing.T) {
 func TestK18IsAskedForTheKeyUntilItIsThere(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		asked := 0
-		key := &clientKey{fault: errNoKeyYet, create: func(ctx context.Context, purpose string) error {
-			if call, _ := callctx.From(ctx); call.Purpose != followPurpose || purpose != clientPurpose {
+		key := newClientKey(func(ctx context.Context, purpose string) error {
+			if call, _ := callctx.From(ctx); call.Purpose != directory.Purpose || purpose != clientPurpose {
 				t.Errorf("asks for %s with the purpose %q", purpose, call.Purpose)
 			}
 			if asked++; asked < 3 {
 				return errors.New("K18 does not answer")
 			}
 			return nil
-		}}
+		})
 		if key.State() == nil {
 			t.Error("the key is there before anybody has asked for it")
 		}
@@ -137,6 +138,10 @@ func TestK18IsAskedForTheKeyUntilItIsThere(t *testing.T) {
 		time.Sleep(keyPause + time.Second)
 		if key.State() == nil {
 			t.Error("there is no key, and nobody is told")
+		}
+		key.wait(ctx)
+		if asked != 3 {
+			t.Errorf("somebody went on after K18 was asked %d times", asked)
 		}
 		time.Sleep(time.Hour)
 		if err := key.State(); err != nil || asked != 3 {

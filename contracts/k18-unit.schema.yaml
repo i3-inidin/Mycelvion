@@ -1,5 +1,6 @@
 # K18 description of a unit (contract k18.unit.v1), ADR-0043, K18 LLD 5.1.
-# Every service has it as services/<kNN>-<unit>/unit.json.
+# Every service has it as services/<kNN>-<unit>/unit.json, and one unit.<part>.json for every further unit
+# of its program.
 # Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k18-unit.schema.yaml
@@ -11,14 +12,24 @@ description: >
   makes their connections from the descriptions and the contracts and gives a unit nothing else:
   addresses, rights on the event transport, network rules, a database. A description names no
   runtime, no address and no secret. Programs that are not ours have a description as well.
-  Version 0.6.0.
+  Version 0.7.0.
 type: object
 required: [unit, provides, calls]
 additionalProperties: false
-# Every unit has a name in its certificate; the companion has that of the program it stands before.
-if: { required: [companion] }
-then: { properties: { workload: false } }
-else: { required: [workload] }
+allOf:
+  # Every unit has a name in its certificate; the companion has that of the program it stands before, and
+  # a program that people start themselves needs none.
+  - if: { anyOf: [{ required: [companion] }, { required: [standalone] }] }
+    then: { properties: { workload: false } }
+    else: { required: [workload] }
+  - if: { required: [standalone] }
+    then:
+      properties: { unit: true, provides: { maxItems: 0 }, calls: { maxItems: 0 }, standalone: true }
+      additionalProperties: false
+  - if: { required: [part] }
+    then: { properties: { program: false, companion: false } }
+  - if: { required: [database_of] }
+    then: { properties: { database: false, part: false, program: false, companion: false } }
 properties:
   unit:
     description: Name of the directory and of the image
@@ -27,6 +38,14 @@ properties:
   workload:
     description: Name in the certificate (K22 LLD 3)
     $ref: "#/$defs/Workload"
+  part:
+    description: >
+      Which unit of its program this is. One program may run as several units, such as that of K02:
+      they have names, contracts and rights of their own, and the database and the configuration in
+      common. The first unit is described in unit.json and has no part, every further one beside it in
+      unit.<part>.json. A further unit reads its part in the setting MYCELVION_<KNN>_UNIT.
+    type: string
+    pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
   provides:
     description: Contracts whose operations the unit answers
     type: array
@@ -53,8 +72,14 @@ properties:
     uniqueItems: true
     items: { $ref: "#/$defs/Subject" }
   database:
-    description: The unit has a database of its own
+    description: The unit has a database of its own. All units of a program have that of the first one.
     type: boolean
+  database_of:
+    description: >
+      The unit works with the database of another unit of its component, named by the name in the
+      certificate of that one. This is for units whose tables are in a library that both use, such as
+      the two of K09. No unit reaches the database of another component.
+    $ref: "#/$defs/Workload"
   volumes:
     description: Directories of the unit that outlive its container
     type: array
@@ -101,6 +126,11 @@ properties:
     $ref: "#/$defs/Program"
   companion:
     description: The unit stands before programs, once for each, with the certificate of the program
+    const: true
+  standalone:
+    description: >
+      People start the program themselves, outside of the installation, as an auditor does with the
+      verifier of K13. It is built and shipped like the units, but no installation runs it.
     const: true
 $defs:
   Contract:

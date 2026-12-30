@@ -32,28 +32,44 @@ type Installation struct {
 // Load reads the units of a repository and checks that their connections fit the contracts.
 func Load(repository fs.FS) (*Installation, error) {
 	loaded := &Installation{contracts: map[string]*contract.Contract{}, providers: map[string]string{}}
-	paths, err := fs.Glob(repository, "services/*/unit.json")
-	if err != nil {
+	if err := loaded.readUnits(repository); err != nil {
 		return nil, err
-	}
-	for _, each := range paths {
-		unit, err := read(repository, each)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", each, err)
-		}
-		switch {
-		case !unit.Companion:
-			loaded.Units = append(loaded.Units, unit)
-		case loaded.Companion != nil:
-			return nil, fmt.Errorf("%s and %s both stand before programs", loaded.Companion.Name, unit.Name)
-		default:
-			loaded.Companion = &unit
-		}
 	}
 	if err := errors.Join(loaded.readContracts(repository), loaded.readGroups(repository)); err != nil {
 		return nil, err
 	}
 	return loaded, loaded.check()
+}
+
+// readUnits reads all descriptions. A program that people start themselves is left out.
+func (i *Installation) readUnits(repository fs.FS) error {
+	paths, err := fs.Glob(repository, "services/*/unit*.json")
+	if err != nil {
+		return err
+	}
+	first := map[string]string{}
+	for _, each := range paths {
+		unit, err := read(repository, each)
+		if err != nil {
+			return fmt.Errorf("%s: %w", each, err)
+		}
+		if unit.Part == "" {
+			first[unit.Name] = unit.Workload
+		}
+		switch {
+		case unit.Standalone:
+		case !unit.Companion:
+			i.Units = append(i.Units, unit)
+		case i.Companion != nil:
+			return fmt.Errorf("%s and %s both stand before programs", i.Companion.Name, unit.Name)
+		default:
+			i.Companion = &unit
+		}
+	}
+	for index := range i.Units {
+		i.Units[index].Keeper = i.Units[index].keeper(first[i.Units[index].Name])
+	}
+	return nil
 }
 
 // namedGroup finds the groups in the rules of K03.

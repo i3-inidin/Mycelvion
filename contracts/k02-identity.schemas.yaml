@@ -17,6 +17,10 @@ $defs:
       scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).
     type: string
     pattern: "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
+  Role:
+    description: Name of a role as the rules of K03 name it, such as policy-admins (K03 LLD 5.1)
+    type: string
+    pattern: "^[a-z][a-z0-9-]{0,62}$"
   Autonomy:
     type: string
     enum: [assist, supervised, unattended]
@@ -333,6 +337,10 @@ $defs:
         description: Area policy set version that grants the account its function rights (K03)
         type: string
       review_interval: { type: string, format: duration, description: At most P180D }
+      external:
+        description: For an agent that talks to people outside the organisation (ADR-0027)
+        type: boolean
+        default: false
   ServiceAccount:
     allOf:
       - $ref: "#/$defs/ServiceAccountNew"
@@ -501,28 +509,6 @@ $defs:
         items: { $ref: "#/$defs/Scope" }
       run: { $ref: "common.yaml#/$defs/Id" }
       expires: { $ref: "common.yaml#/$defs/Timestamp" }
-  Facts:
-    type: object
-    required: [principal, kind, state, areas, groups, as_of]
-    properties:
-      principal: { $ref: "#/$defs/Pseudonym" }
-      kind: { type: string, enum: [person, agent, service] }
-      state: { type: string, enum: [active, suspended, deprovisioned, erased, draft, retired] }
-      areas:
-        type: array
-        items: { $ref: "common.yaml#/$defs/Area" }
-      groups:
-        description: Group ids (no display names)
-        type: array
-        items: { type: string }
-      manager:
-        description: Pseudonym of the person's manager from the IDM (ADR-0026); persons only
-        allOf: [{ $ref: "#/$defs/Pseudonym" }]
-      revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
-      delegation:
-        description: Only if requested; the delegation's current state
-        $ref: "#/$defs/Delegation"
-      as_of: { $ref: "common.yaml#/$defs/Timestamp" }
   Health:
     type: object
     required: [token, directory, idm]

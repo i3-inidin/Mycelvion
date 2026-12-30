@@ -11,25 +11,27 @@ Built so far:
 - the connection to the IDM over OpenID Connect, with everything K02 checks there;
 - the way of a person from K01 to the IDM and back to K01 with a code;
 - the session of a person at K01, from the code to the sign-out;
-- the service at which the IDM pushes its people (SCIM 2.0).
+- the service at which the IDM pushes its people (SCIM 2.0);
+- the comparison with the directory of the IDM at regular intervals, which notices who has left.
 
-The program runs as one of several units, which share a database. `MYCELVION_K02_UNIT` says which one an instance is:
+The program runs as one of several units, which share a database. Each has a description of its own (`unit.json`, `unit.directory.json`, `unit.reconciler.json`), and `MYCELVION_K02_UNIT` says which one an instance is:
 
 | Unit | Certified as | Answers |
 |---|---|---|
 | `token` (without the setting) | `k02` | `k02.identity.v1`: everything that other components ask K02 |
 | `directory` | `k02-directory` | `k02.scim.v1`: what the customer's IDM pushes |
+| `reconciler` | `k02-reconciler` | Nothing; it compares the directory with what the customer's IDMs list |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.21 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.23 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.3 | published |
 | `k02.scim.v1` | 0.1 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
-| `k02.configuration.v1` | 0.6 | read at the start |
+| `k02.configuration.v1` | 0.8 | read at the start |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k15.telemetry.v1` | – | names of what the units report to K15, through [go-service](../../libs/go-service/README.md) |
 
@@ -49,7 +51,7 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MYCELVION_K02_UNIT` | `token` | Which unit the instance is: `token` or `directory` |
+| `MYCELVION_K02_UNIT` | `token` | Which unit the instance is: `token`, `directory` or `reconciler` |
 | `MYCELVION_K02_CONFIGURATION_FILE` | – | File with the configuration of the installation, the same for all units |
 | `MYCELVION_K02_ISSUER` | – | Public address of K02, which browsers and the IDM reach as well (see below); it is the issuer in every access token |
 
@@ -66,6 +68,16 @@ The configuration is a JSON document of the contract [`k02.configuration.v1`](..
 `services` lists the components that may act without a person, by the name in their certificate. A component that is not listed gets no token of its own.
 
 With several areas, each connection also says which groups lead to which area: `"areas": [{ "group": "<identifier at the IDM>", "area": "works" }]`.
+
+### Giving people a role of the platform
+
+Administrators, auditors and others with a special duty are recognised by a role, such as `policy-admins`; the rules of K03 name them all. A group at the IDM gives such a role to its members:
+
+```json
+"roles": [{ "group": "<identifier at the IDM>", "role": "policy-admins" }]
+```
+
+It belongs to a connection, like `areas`. With several areas, each entry also names the `area` in which the role holds; for two areas it needs two entries. An IDM whose group has the name of the role as its identifier needs no entry. As soon as one entry gives a role, a group that is only called like it does not give it any more.
 
 ### Letting people sign in
 
@@ -98,7 +110,7 @@ A connection over which people sign in also has `sign_in`:
 1. The IDM's administrator registers K02 with the redirect address `<ISSUER>/v1/callback/staff` and the keys from `<ISSUER>/v1/client-keys`, and lets the id_token carry the claims that [LLD part 4, 2](../../docs/components/K02-identity/lld-sign-in.md) lists. There is no password to exchange.
 2. `trust_anchor` has the certificates of the authority behind the IDM's TLS certificate. K02 trusts no other authority for this IDM. When the IDM moves to another one, nobody signs in until somebody has checked it and changed this text.
 3. **The IDM needs a certificate that is signed with ML-DSA, and TLS 1.3 with X25519MLKEM768.** An IDM that has neither gets a TLS proxy of the operator in front of the addresses K02 calls. Part 4 of the LLD, section "Deviations", says why, how, and until when.
-4. `allowed_groups` has the groups whose members come in with their first sign-in. Without it, only people whom SCIM or the reconciler has brought can sign in.
+4. `allowed_groups` has the groups whose members may use the platform although the IDM does not push them. They come in with their first sign-in or with the listing (see below). Without it, only people whom SCIM has brought can sign in.
 5. `subject_claim`, `groups_claim`, `scopes` and `discovery` are for IDMs that differ from the usual, e.g. `"subject_claim": "oid"`.
 
 ### Letting the IDM push its people
@@ -118,6 +130,19 @@ With SCIM, a change at the IDM has its effect at once: somebody who is disabled 
 4. `groups` says whether the IDM pushes its groups as well. If it does not, every sign-in brings the groups of a person up to date.
 5. Somebody who is pushed may use the platform and needs no allowed group. What the IDM pushes is decided there, by assigning people to the application.
 
+### Noticing who has left
+
+A sign-in does not say that somebody has left, and a push can get lost. So the unit `reconciler` reads at regular intervals who is still at the IDM. A connection for it has `sign_in` and `listing`:
+
+```json
+"listing": { "address": "https://idm.example.org/realms/staff/scim/v2" }
+```
+
+1. The IDM needs a directory over SCIM 2.0 that K02 may read. The IDM's administrator gives the client of the sign-in the right to read it; [LLD part 4, 2](../../docs/components/K02-identity/lld-sign-in.md) says how, step by step for Keycloak.
+2. **The identifiers must be those of a sign-in.** If the claim for the subject has another one than the `id` in the directory, it has to be there as `externalId`, and the listing has `"subject_attribute": "externalId"`. The groups count by the `value` that the directory gives them.
+3. The first comparison brings in everybody who is in one of the `allowed_groups`, and takes over whoever has already signed in. From then on a new group has its effect with the next comparison and not with the next sign-in. From people whom SCIM has brought, a listing only takes away.
+4. K02 compares every 15 minutes, or every `interval_minutes` (5 to 60). `scopes` is for an IDM that gives a token for its directory only when it is asked for a scope.
+
 ## Operations
 
 Health as in every unit. These notices in the health report need an administrator although the unit still works:
@@ -129,8 +154,22 @@ Health as in every unit. These notices in the health report need an administrato
 | `key for IDMs` | K18 has not made the key yet with which K02 proves itself at an IDM. K02 asks again every 10 seconds; until then nobody can finish a sign-in |
 | `sign-in over <connection>` | K02 cannot read the metadata or the keys of this IDM, or does not accept them. Nobody signs in over it; everything else works |
 | `SCIM of <connection>` | The last token of this IDM ends within 14 days, or has ended. After the end K02 takes nothing from this IDM, so somebody who is disabled there keeps their access here until the token is changed |
+| `comparison with <connection>` | The last comparison with this IDM has failed, or has left out people or groups. Until one succeeds, K02 learns from this IDM who has left only by a push. The text says why, see below |
 
 Each says since when and why. Nothing has to be repeated by hand: K02 tries again by itself.
+
+What the notice `comparison with <connection>` can say:
+
+| Text | What to do |
+|---|---|
+| `token for its directory: …` | The IDM does not take K02's statement (see `sign_in`), or does not let the client have a token of its own |
+| `… status 401` | The token is not good for the directory. At Keycloak the mapper for the audience is missing or has another address |
+| `… status 403` | K02 may not read people or groups there |
+| `… status 404` | There is no directory at the address. At Keycloak it is switched on for each realm |
+| `the listing of the IDM names nobody` | K02 does not believe it, because that would take the platform from everybody. At Keycloak the client has only the right to search |
+| `… see subject_attribute in the configuration` | The listing has other identifiers than the sign-ins (step 2 above) |
+| `groups of the configuration that the IDM does not have: …` | Their members stay in them for 24 hours. Then a group that leads to an area or lets people in takes that away. Correct the identifier in the configuration, or remove it |
+| `people not compared, because …` | Those people keep what they have. The text says how many and why |
 
 When somebody cannot sign in, K01 learns only what the person can do now. The log line `sign-in refused` has the reason and the run, the evidence entry `k02.sign-in` the same; [LLD part 4, 3](../../docs/components/K02-identity/lld-sign-in.md) explains each reason. The line `sign-in not possible` means that something K02 needs did not answer. A person who sees a page of K02 itself finds the run on it.
 
@@ -146,6 +185,7 @@ A component that gets no token learns only an error of OAuth. The reason is in t
 - A person is known by issuer and immutable subject. The same e-mail address with another subject is another person.
 - A sign-in never brings back somebody whom SCIM, the reconciler or an administrator has suspended or removed.
 - A change that takes the platform away from somebody cuts off all their tokens in the same transaction.
+- Nobody loses the platform because an IDM does not answer or gives an unclear answer, and a listing that names nobody is not believed.
 - The unit `directory` takes requests without a certificate, because no IDM has one of the platform. Only the bearer token of a connection opens it, and a token sees only the people of its own IDM. A certificate of a component opens nothing here.
 - The token of an IDM is at the IDM only. K02 has its hash, so neither the configuration nor the database gives anybody the means to push.
 - To find somebody by their user name, the database has a keyed hash of it, under a data key of its own that K18 wraps. The names themselves are only in the sealed document.
@@ -155,5 +195,5 @@ A component that gets no token learns only an error of OAuth. The reason is in t
 - No code leaves before the sign-in is in the evidence chain.
 - The id_token stands for the session and is worth something only to the unit of K01 that it is made out to. K01 keeps it sealed and never gives it to a browser. K02 looks up the session, the person and their cut-off for every token.
 - A code that comes a second time ends the session it began. There are no refresh tokens.
-- K02 takes from an IDM only what the pinned channel brings and what holds against the checks of LLD part 4, 1. It keeps none of the IDM's tokens.
+- K02 takes from an IDM only what the pinned channel brings and what holds against the checks of LLD part 4, 1. It drops the IDM's tokens of a sign-in at once. The unit `reconciler` has a token of its own for the directory of the IDM, only in memory and only to read.
 - RS256 is accepted in id_tokens of the IDM and nowhere else; it is a registered exception (LLD part 4, "Deviations").

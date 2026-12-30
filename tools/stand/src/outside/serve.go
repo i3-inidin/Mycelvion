@@ -28,7 +28,7 @@ const (
 	// innerPort is where the customer's program answers inside the customer's network.
 	innerPort = "8080"
 	// keysPath is where the outer edge of K01 shows the keys of K02.
-	keysPath = "/v1/client-keys"
+	keysPath = "GET /v1/client-keys"
 	// headerWait bounds how long a request may take to begin.
 	headerWait = 5 * time.Second
 )
@@ -63,7 +63,7 @@ func Customer(ctx context.Context, directory string) error {
 		return err
 	}
 	inner := http.NewServeMux()
-	inner.Handle("GET "+keysPath, keys)
+	inner.Handle(keysPath, keys)
 	plain := &http.Server{
 		Addr: ":" + innerPort, Handler: inner, ReadHeaderTimeout: headerWait, ErrorLog: server.ConnectionLog(log),
 	}
@@ -80,27 +80,52 @@ func Customer(ctx context.Context, directory string) error {
 	return err
 }
 
-// Edge answers as the outer edge of K01 until the context ends, as far as signing in needs it: it lets
-// browsers and the identity provider through to K02. The transport is the one of K01, inside the
-// address of K02. It goes when K01 is there.
-func Edge(ctx context.Context, directory string, transport http.RoundTripper, inside string) error {
+// Door is what the outer edge of K01 lets through to one unit.
+type Door struct {
+	// Requests are the requests, as net/http writes them, Address and Transport the way to the unit.
+	Requests  []string
+	Address   string
+	Transport http.RoundTripper
+}
+
+// What the outer edge lets through: people who sign in, and the identity provider that needs the keys of
+// K02 for that; and the identity provider that brings its people.
+var (
+	SigningIn = []string{"GET /v1/authorize", "GET /v1/callback/", keysPath}
+	Bringing  = []string{"/scim/v2/"}
+)
+
+// Edge answers as the outer edge of K01 until the context ends, as far as people have to sign in. It goes
+// when K01 is there.
+func Edge(ctx context.Context, directory string, doors []Door) error {
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 	own, ownErr := shown(directory)
-	target, targetErr := url.Parse(inside)
-	if err := errors.Join(ownErr, targetErr); err != nil {
+	inside, insideErr := waysThrough(doors, log)
+	if err := errors.Join(ownErr, insideErr); err != nil {
 		return err
-	}
-	through := &httputil.ReverseProxy{
-		Rewrite:   func(request *httputil.ProxyRequest) { request.SetURL(target) },
-		Transport: transport, ErrorLog: server.ConnectionLog(log),
-	}
-	doors := http.NewServeMux()
-	for _, path := range []string{"/v1/authorize", "/v1/callback/", keysPath} {
-		doors.Handle("GET "+path, through)
 	}
 	listener, err := net.Listen("tcp", ":443") //nolint:gosec // its container has only the networks it needs
 	if err != nil {
 		return err
 	}
-	return server.Listen(ctx, listener, own, doors, log)
+	return server.Listen(ctx, listener, own, inside, log)
+}
+
+// waysThrough passes every request on to the unit whose door is open for it. Every other one ends here.
+func waysThrough(doors []Door, log *slog.Logger) (http.Handler, error) {
+	ways := http.NewServeMux()
+	for _, each := range doors {
+		target, err := url.Parse(each.Address)
+		if err != nil {
+			return nil, err
+		}
+		through := &httputil.ReverseProxy{
+			Rewrite:   func(request *httputil.ProxyRequest) { request.SetURL(target) },
+			Transport: each.Transport, ErrorLog: server.ConnectionLog(log),
+		}
+		for _, request := range each.Requests {
+			ways.Handle(request, through)
+		}
+	}
+	return ways, nil
 }

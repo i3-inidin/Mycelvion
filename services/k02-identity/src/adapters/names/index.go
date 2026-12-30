@@ -1,12 +1,11 @@
 // The search index: the IDM asks for a person by their user name, which is in the database only in
-// sealed form (K02 LLD 6.1).
+// sealed form (K02 LLD 6.1). Its key also makes the fingerprints of names.
 
 package names
 
 import (
 	"context"
 	"errors"
-	"strings"
 	"sync"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
@@ -25,7 +24,7 @@ type IndexKey interface {
 	Store(ctx context.Context, key wire.KeyRef, wrapped []byte) error
 }
 
-// index makes the values by which people are found.
+// index makes values that say no more about a text than whether it is the same.
 type index struct {
 	keys   *keys.Service
 	stored IndexKey
@@ -34,12 +33,10 @@ type index struct {
 	open *keys.DataKey
 }
 
-// of returns the value for a user name at an issuer. The same name at another issuer has another value,
-// so that the index does not say whether two people have the same name.
-func (i *index) of(ctx context.Context, issuer, user string) ([]byte, error) {
+// of returns the value of a text at a place. The same text at another place has another value.
+func (i *index) of(ctx context.Context, text, place string) ([]byte, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	text, place := strings.ToLower(user), indexPlace+"/"+issuer
 	if i.open != nil {
 		value, err := i.open.Index(text, place)
 		if !errors.Is(err, keys.ErrExpired) {

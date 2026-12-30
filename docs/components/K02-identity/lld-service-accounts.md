@@ -22,7 +22,7 @@ The account holds rights, never credentials. System credentials (Graph applicati
 | Table | Main fields | Notes |
 |---|---|---|
 | `service_account` | pseudonym (`sa-` + 26 characters), name, area, owner, deputy, purpose, rights_ref (area policy set version), review_interval (≤ 180 days), review_due, state `requested / active / suspended / retired / rejected`, approved_by[2] | Owner and deputy are active persons of the area, never the same person |
-| `service_account_user` | account, kind `group / person`, ref (IDM group object id or pseudonym) | K02 keeps the effective members as a K02-managed group `sa-<id>-users`, given to K03 as `ServiceAccount.users` |
+| `service_account_user` | account, kind `group / person`, ref (IDM group object id or pseudonym) | K02 keeps the effective members as a K02-managed group `sa-<id>-users`, given to K03 as `ServiceAccount.users` (part 1, 3.5) |
 | `agent_definition.service_account` | pseudonym | An organisational agent is bound to exactly one account; it never receives person delegations |
 
 ## 3. Lifecycle

@@ -3,17 +3,22 @@
 package idm_test
 
 import (
+	"context"
+	"fmt"
+	"maps"
 	"net/url"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm/idmtest"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 )
 
-func TestPeopleSignInWithKeycloak(t *testing.T) {
+func TestK02WorksWithKeycloak(t *testing.T) {
 	t.Parallel()
 	there, own := idmtest.StartKeycloak(t), newExternal(t)
 	there.Register(own.client(t))
@@ -22,8 +27,15 @@ func TestPeopleSignInWithKeycloak(t *testing.T) {
 	})
 	connection := connect(t, settings(there.Issuer, there.Anchor), own)
 	await(t, connection, "")
-	browser := idmtest.NewBrowser(t, home, there.Way())
+	subject := signsIn(t, there, connection, password)
+	there.Open(clientID)
+	lists(t, there, connection.Listing(idm.ListingSettings{Address: there.Directory()}), subject)
+}
 
+// signsIn lets Ada sign in in every way that K02 asks for, and returns who she is at Keycloak.
+func signsIn(t *testing.T, there *idmtest.Keycloak, connection *idm.Connection, password string) string {
+	t.Helper()
+	browser := idmtest.NewBrowser(t, home, there.Way())
 	first := attempt()
 	stays(t, browser.Open(begin(t, connection, first)))
 	stays(t, browser.Login(ada.User, "wrong"))
@@ -45,6 +57,60 @@ func TestPeopleSignInWithKeycloak(t *testing.T) {
 	again, err := complete(t, connection, fresh, browser.Login(ada.User, password))
 	if err != nil || again.Subject != said.Subject || again.SignedIn.Before(said.SignedIn) {
 		t.Errorf("after a new sign-in %+v, %v", again, err)
+	}
+	return said.Subject.ID
+}
+
+// lists checks that Keycloak's directory says the same about people and groups as a sign-in, and what it
+// says about those who cannot sign in.
+func lists(t *testing.T, there *idmtest.Keycloak, own *idm.Listing, subject string) {
+	t.Helper()
+	for _, user := range []string{"grace", "root"} {
+		there.Hire(idmtest.Person{
+			User: user, Display: "Some One", Email: user + "@example.org", Groups: []string{"/staff"},
+		})
+	}
+	there.Disable("grace")
+	there.Promote("root")
+	people, err := own.People(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, grace := map[string]string{}, ""
+	for _, each := range people {
+		slices.Sort(each.Groups)
+		active := "silent"
+		if each.Active != nil {
+			active = strconv.FormatBool(*each.Active)
+		}
+		found[each.Names.User] = fmt.Sprintf("%s %v %s %s", active, each.Groups, each.Names.Display, each.Names.Email)
+		if each.Subject == "" || (each.Subject == subject) != (each.Names.User == ada.User) {
+			t.Errorf("%s has the identifier %q", each.Names.User, each.Subject)
+		}
+		if each.Names.User == "grace" {
+			grace = each.Subject
+		}
+	}
+	if expected := map[string]string{
+		"ada":   "true [g-staff g-works] Ada Example ada@example.org",
+		"grace": "false [g-staff] Some One grace@example.org",
+		// Keycloak says no more about somebody who may administrate it.
+		"root": "silent []  ",
+	}; !maps.Equal(found, expected) {
+		t.Errorf("listed %q", found)
+	}
+	there.Dismiss("grace")
+	for _, test := range []struct {
+		ask      func(ctx context.Context, id string) (bool, error)
+		id       string
+		expected bool
+	}{
+		{own.HasPerson, subject, true}, {own.HasPerson, grace, false},
+		{own.HasGroup, "g-staff", true}, {own.HasGroup, "g-works", true}, {own.HasGroup, "g-gone", false},
+	} {
+		if says, err := test.ask(t.Context(), test.id); err != nil || says != test.expected {
+			t.Errorf("asked for %s: %v, %v", test.id, says, err)
+		}
 	}
 }
 
