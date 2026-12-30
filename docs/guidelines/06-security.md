@@ -32,9 +32,11 @@ Mycelvion decides who may act for whom, holds an organisation's knowledge and ex
 ## 6.4 Dependencies and supply chain
 
 - Every dependency is pinned through a lock file, has a licence compatible with AGPL-3.0 (ADR-0011) and is checked for known vulnerabilities in CI.
+- `tools/supply-chain` looks at everything that comes from others: lock files, actions, base images and the programs that are not ours. For each it writes a bill of materials (CycloneDX), looks for known vulnerabilities and compares the licences with one list for all languages, `licenses.allow` in [`tools/rust/deny.toml`](../../tools/rust/deny.toml). A single package with another licence needs an entry that names it, and ADR-0041 says why it may stay. A pull request looks at what it changes; once a week everything on `main` is built and looked at again.
+- A known vulnerability **MUST** go before the change is merged when a version without it exists and it is rated high, critical or not rated yet, and always when it is known to be exploited. Every other finding is listed in the summary of the run. An entry in [`exceptions.toml`](../../tools/supply-chain/exceptions.toml) lets a finding through for at most 90 days and says why nobody can use it against us.
 - A new runtime dependency is named and justified in the pull request. Prefer the standard library and dependencies already in use.
-- Container images are built from pinned, minimal base images (distroless or equivalent), are rebuilt at least weekly and are scanned.
-- Every release produces an SBOM (CycloneDX) and a cryptography bill of materials (CBOM, chapter 7.6), and its artefacts are signed. The target is SLSA build level 3.
+- Container images are built from pinned, minimal base images (distroless or equivalent), are rebuilt at least weekly and are scanned. A pinned image changes only when somebody raises its digest; the weekly run lists the pins for which a newer build exists.
+- Every release produces an SBOM (CycloneDX) and a cryptography bill of materials (CBOM, chapter 7.6), and its artefacts are signed. The target is SLSA build level 3. CI keeps the bill of materials and a statement of origin (SLSA provenance) of every image it looks at; the statement is not signed, because the signature belongs to the release and its key is never in CI (K18 LLD 5.2).
 - CI actions are pinned to a commit hash, and workflows run with the minimal `permissions`.
 
 ## 6.5 Vulnerabilities and incidents
@@ -46,3 +48,5 @@ Mycelvion decides who may act for whom, holds an organisation's knowledge and ex
 ## 6.6 Review
 
 A pull request that touches authentication, authorisation, cryptography, the evidence chain, tokens or the action path needs a second reviewer who checks it against this chapter and chapter 7. Coding agents **MUST** flag such changes in the pull request description (chapter 8).
+
+[`.github/CODEOWNERS`](../../.github/CODEOWNERS) names the paths, and GitHub asks their owners for a review. It never asks the author of a pull request, so the rule needs a second person with write access.
