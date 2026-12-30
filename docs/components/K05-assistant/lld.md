@@ -164,7 +164,7 @@ A list of conversations opens one key per title, eight at a time. A key is not k
 
 ### 3.2 Deletion
 
-A conversation ends when the person deletes it, 30 days after the last question, or by an erasure request (3.3). The steps are the same, and an instance takes them up again whenever they were interrupted:
+A conversation ends when the person deletes it, or 30 days after the last question. The steps are the same, and an instance takes them up again whenever they were interrupted (an erasure request takes all conversations at once, 3.3):
 
 1. The conversation is **closed**: from this moment nobody can open or continue it.
 2. K05 asks K17 whether a legal hold with holder `k05` covers the person (K17 LLD 3.1). With a hold, or without an answer, the content stays as it is, sealed, and K05 asks again every minute (setting). The health report says so when K17 does not answer.
@@ -177,13 +177,15 @@ After a restore the database may hold conversations again that were destroyed. A
 
 ### 3.3 Requests about personal data
 
-K05 is a holder of K17 (K17 LLD 3). It follows `k17.request.opened`, keeps the request until 30 days after its due date and answers on its own account with purpose `system.data-requests`:
+K05 is a holder of K17. What every holder does the same way is in [`libs/go-privacy`](../../../libs/go-privacy/README.md): it takes the requests from the events, keeps them, asks for legal holds before an erasure, and confirms the result on K05's own account until K17 has it (K17 LLD 3.2). K05 does this:
 
 | Kind | What K05 does | Confirmation |
 |---|---|---|
-| Access | Offers the conversations, also closed ones that still exist, to K17 under `GET /v1/data-requests/{request}/conversations` | `done` with this address, or `nothing_held` |
-| Erasure | Closes all conversations of the person and deletes them (3.2) | `done` with the entries, `nothing_held`, or `refused_legal_hold` and later `done` |
+| Access | Offers the conversations of the person in all areas, also closed ones that still exist, to K17 under `GET /v1/data-requests/{request}/conversations`, one at a time and the oldest first | `done` with this address, or `nothing_held` |
+| Erasure | Deletes all conversations of the person with their data keys, up to 200 in one step. Each step has one entry `k05.conversation` with `destroyed`, the reason `erasure`, the request and the conversations | `done` with the entries, `nothing_held`, or `refused_legal_hold` and later `done` |
 | Rectification, objection | Nothing: a conversation shows what was asked and answered; the person can delete it or rate the answer | `partial` with this note, or `nothing_held` |
+
+While a legal hold with holder `k05` covers the person, an erasure changes nothing: the person still has their conversations and can delete each of them (3.2). During a halt, and until a restored database has caught up with the evidence chain, every request waits, and the health report says so.
 
 ### 3.4 Deleted originals (I-09)
 
@@ -309,5 +311,5 @@ What the code does differently from this document, or does not do yet:
 
 | Section | Deviation |
 |---|---|
-| 3.3, 3.4 | Requests about personal data and deleted originals are not built |
+| 3.4 | What rests on deleted originals is not taken out yet |
 | 5 | Questions of agents are not built: a token of an agent or of a service account gets `k05.unavailable.not_built` for a question, and `k05.forbidden.denied` for conversations |

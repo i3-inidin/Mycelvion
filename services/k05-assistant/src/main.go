@@ -9,6 +9,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -20,8 +21,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/models"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/postgres"
-	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/privacy"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/reports"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/requests"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/schedule"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/config"
@@ -30,8 +31,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/line"
 )
 
-// others is how many requests that are no questions the unit takes at a time.
-const others = 256
+const (
+	// others is how many requests that are no questions the unit takes at a time.
+	others = 256
+	// holdTime bounds a question to K17 about legal holds. A person who deletes a conversation waits for it.
+	holdTime = 2 * time.Second
+)
 
 // version is set when the image is built.
 var version = "development"
@@ -48,6 +53,8 @@ func component() unit.Component {
 // parts is what the unit consists of.
 type parts struct {
 	kernel   *trust.Kernel
+	bus      *events.Bus
+	database *store.Store
 	halts    server.Gate
 	journal  *journal.Journal
 	kept     *postgres.Store
@@ -64,7 +71,15 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	gate := endGate{made.halts, made.finisher}
 	made.endConversations(base, gate, chosen.DeletionPause)
+	desk := &requests.Desk{Kept: made.kept, Proofs: made.journal, Gate: gate}
+	if err := desk.Open(base, privacy.Parts{
+		Calls:    made.kernel.Client(privacy.Provider(chosen.PrivacyAddress)),
+		Database: made.database, Bus: made.bus, Own: api.Assistant,
+	}); err != nil {
+		return nil, err
+	}
 	handlers := api.Conversations(made.kept, made.finisher, base.Log)
+	maps.Copy(handlers, api.Exports(desk))
 	maps.Copy(handlers, made.questions(ctx, base, gate, chosen))
 	maps.Copy(handlers, api.Ratings(made.kept, made.memory, base.Log))
 	settings := made.kernel.Guarded(gate, server.Provided{Contract: api.Assistant, Handlers: handlers})
@@ -89,18 +104,23 @@ func connect(ctx context.Context, base *unit.Base, chosen config.Config) (*parts
 	if err != nil {
 		return nil, err
 	}
-	database, err := store.Open(ctx, base, steps, "")
+	database, err := store.Open(ctx, base, steps, "", privacy.Tables())
 	if err != nil {
 		return nil, err
 	}
-	made := &parts{kernel: kernel, halts: kernel.Halts(false)}
+	office := privacy.Provider(chosen.PrivacyAddress)
+	office.Timeout = holdTime
+	holds, err := privacy.NewHolds(base.Name.Component, kernel.Client(office))
+	if err != nil {
+		return nil, err
+	}
+	made := &parts{kernel: kernel, bus: bus, database: database, halts: kernel.Halts(false)}
 	made.journal = journal.New(kernel.Evidence(), kernel.Written(), base.Catalogue)
 	announcer := announcements.New(database, bus, base.Log)
 	announcer.Attach(base)
 	made.kept = postgres.New(database, kernel.Keys(false), announcer, chosen.Questions)
 	made.memory = experience.New(kernel.Client(experience.Provider(chosen.MemoryAddress)), base.Catalogue)
-	office := privacy.New(kernel.Client(privacy.Provider(chosen.PrivacyAddress)))
-	made.finisher = endings.New(made.kept, office, made.journal, chosen.Retention)
+	made.finisher = endings.New(made.kept, holds, made.journal, chosen.Retention)
 	return made, nil
 }
 

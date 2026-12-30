@@ -62,6 +62,14 @@ type Turn struct {
 	Answer      answers.Answer
 }
 
+// Export is a conversation for a person who wants to know everything about them; without an ID there is none.
+type Export struct {
+	Conversation Conversation
+	Turns        []Turn
+	// More says that there are later ones.
+	More bool
+}
+
 // Notice is what other components get to know of an answer besides its outcome: classes and numbers, never a
 // text.
 type Notice struct {

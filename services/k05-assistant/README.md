@@ -4,7 +4,7 @@
 
 Answers questions of people and agents from sources it has checked. Design: [HLD](../../docs/components/K05-assistant/hld.md), [LLD](../../docs/components/K05-assistant/lld.md).
 
-Built are the conversations (begin, list, read, delete, retention, legal holds), the questions of people with their answers, as one document or as a stream, the preferences of people, and their feedback. Requests about personal data and questions of agents are not built; their operations answer `k05.unavailable.not_built`.
+Built are the conversations (begin, list, read, delete, retention, legal holds), the questions of people with their answers, as one document or as a stream, the preferences of people, their feedback, and what people can ask for their data: to get all their conversations, and to have them erased. Questions of agents are not built; their operations answer `k05.unavailable.not_built`.
 
 | Package | What it does |
 |---|---|
@@ -29,7 +29,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/adapters/journal` | Entries of the evidence chain |
 | `src/adapters/announcements` | Events for K12 and K15, through the outbox |
 | `src/adapters/reports` | Measurements, and a log line for what did not work |
-| `src/adapters/privacy` | Questions to K17 |
+| `src/adapters/requests` | What K17 asks for people: conversations for an access request, and erasure |
 | `src/adapters/schedule` | Work that no request asks for |
 | `src/api` | The operations of the contract |
 | `tests/standin` | Stand-ins for the components that K05 asks, for tests only |
@@ -38,17 +38,17 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 
 | Contract | Version | Role |
 |---|---|---|
-| `k05.assistant.v1` | 0.5 | provided |
+| `k05.assistant.v1` | 0.6 | provided |
 | `k05.events.v1` | 0.2 | published |
 | `k09.retrieval.v1` | 0.12 | called: evidence |
 | `k10.model.v1` | 0.4 | called: plans, answers, checks |
 | `k12.experience.v1` | 0.4 | called: preferences, feedback |
-| `k17.privacy.v1` | 0.5 | called: legal holds |
+| `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | 0.5, 0.2, 0.2 | legal holds and requests of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1`, `k03.decision.v1` (data classes), `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K02, K03, K13, K14, K18 and a PostgreSQL database. It also starts without K09, K10, K12 and K17: then it answers no question, knows no preferences, and destroys no content.
+The unit runs in a container with the other units of an installation; it needs K22, K02, K03, K13, K14, K18 and a PostgreSQL database. It also starts without K09, K10, K12 and K17: then it answers no question, knows no preferences, destroys no content, and carries out no request of a person.
 
 ## Test
 
@@ -83,6 +83,7 @@ Health as in every unit. One log line per request, without content. Nothing says
 | `preferences.unread` (`code`) | Answers without the preferences of their person, by the error code of the cause |
 | `questions.waiting` | Questions in line |
 | `conversations.ended` | Ended conversations whose content is still there; legal holds count too |
+| `data-requests.waiting` (`kind`), `data-requests.confirmed` (`kind`, `outcome`) | Requests of people that K17 waits for, and what it was told |
 
 | Sign | Meaning | What to do |
 |---|---|---|
@@ -93,6 +94,7 @@ Health as in every unit. One log line per request, without content. Nothing says
 | Notice `events of answers` | The event transport does not take the events; they wait in the outbox | Look at the event transport |
 | Not ready: `evidence of ended conversations` | The unit reads from K13 which conversations have ended, in case the database was restored; until then every call gets `k05.halted.evidence` | Look at K13 |
 | Notice `ended conversations` | The content of ended conversations stays, because K17 does not say whether a legal hold covers it, or because the end could not be proven | Look at K17 and K13; the unit tries again by itself |
+| Notice `data requests` | What K17 asks for people waits: K17 or K13 does not answer, or there is a halt; the notice has the reason | Look at the component in it; the unit tries again by itself |
 | Log line `the database had conversations that have ended` | A restored database had conversations that were deleted later; they are gone again | Nothing |
 
 ## Security notes
@@ -105,4 +107,5 @@ Health as in every unit. One log line per request, without content. Nothing says
 - The preferences of a person come from K12 with the token of that person, and only the model that writes gets them, as words of the person. In the evidence chain are the IDs of the entries.
 - An agent gets no answer yet: its step token has to be checked and used up first.
 - Nothing that a model writes goes out unchecked. A claim needs passages that K09 released for this question, and a second model that sees nothing but the claim and those passages has to find it in them.
+- Only K17 gets the conversations of somebody, for an access request that it has announced with an event, and they leave the unit in the moment in which it asks. An erasure takes all conversations of a person; the entry in the evidence chain names the request and not the person.
 - The content of an ended conversation goes only when K17 has said that no legal hold covers the person, and only after an entry in the evidence chain.

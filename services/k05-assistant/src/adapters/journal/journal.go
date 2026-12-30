@@ -33,13 +33,15 @@ func New(chain *evidence.Writer, written *evidence.Reader, catalogue *problem.Ca
 	return &Journal{chain, written, catalogue}
 }
 
-// conversationFields are those of k05.conversation.
+// conversationFields are those of k05.conversation. An erasure has several conversations and its request, every
+// other change has one.
 type conversationFields struct {
-	Conversation wire.ID        `json:"conversation"`
-	Change       string         `json:"change"`
-	Reason       endings.Reason `json:"reason"`
-	Questions    int            `json:"questions"`
-	Request      wire.ID        `json:"request,omitzero"`
+	Conversation  wire.ID        `json:"conversation,omitzero"`
+	Conversations []wire.ID      `json:"conversations,omitempty"`
+	Change        string         `json:"change"`
+	Reason        endings.Reason `json:"reason"`
+	Questions     int            `json:"questions"`
+	Request       wire.ID        `json:"request,omitzero"`
 }
 
 // Closed implements endings.Chain.
@@ -56,9 +58,20 @@ func (j *Journal) Destroyed(ctx context.Context, ending endings.Ending) error {
 // it is another run.
 func (j *Journal) end(ctx context.Context, change string, ending endings.Ending) error {
 	_, err := j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: conversationFields{
-		ending.Conversation, change, ending.Reason, ending.Questions, ending.Request,
+		Conversation: ending.Conversation, Change: change, Reason: ending.Reason, Questions: ending.Questions,
 	}})
 	return err
+}
+
+// Erased writes that the content of conversations goes because K17 has asked for it. One entry names all of
+// them, at most 200.
+func (j *Journal) Erased(ctx context.Context, request wire.ID, gone []endings.Ending) (wire.EvidenceRef, error) {
+	fields := conversationFields{Change: destroyed, Reason: endings.Erasure, Request: request}
+	for _, each := range gone {
+		fields.Conversations = append(fields.Conversations, each.Conversation)
+		fields.Questions += each.Questions
+	}
+	return j.chain.Write(ctx, evidence.Entry{Type: conversationType, Fields: fields})
 }
 
 // Endings implements endings.Chain.
@@ -73,9 +86,16 @@ func (j *Journal) Endings(
 		if fields.Change != closed && fields.Change != destroyed {
 			return nil
 		}
-		return take(endings.Ending{
-			Conversation: fields.Conversation, Reason: fields.Reason, Request: fields.Request,
-			Questions: fields.Questions, Recorded: true,
-		}, fields.Change == destroyed)
+		ended := fields.Conversations
+		if fields.Conversation != "" {
+			ended = []wire.ID{fields.Conversation}
+		}
+		for _, each := range ended {
+			ending := endings.Ending{Conversation: each, Reason: fields.Reason, Recorded: true}
+			if err := take(ending, fields.Change == destroyed); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 }

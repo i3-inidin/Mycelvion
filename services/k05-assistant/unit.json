@@ -16,5 +16,11 @@
     "k18.key-service.v1"
   ],
   "publishes": "k05.events.v1",
+  "follows": [
+    {
+      "contract": "k17.events.v1",
+      "subject": "mycelvion.k17.requests"
+    }
+  ],
   "database": true
 }

@@ -12,4 +12,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Entries for every question and its end, an event for every answer, measurements for the targets of ADR-0040, and limits for the length of a question, the questions of a conversation, the answers at a time and the time of one answer.
 - Preferences: an answer follows what its person has told K12 about the form of answers, and says when nobody knows it.
 - Feedback: people rate and correct their answers; it counts when K12 has taken it.
+- Requests about personal data: K17 gets all conversations of a person for an access request, and an erasure deletes them with an entry in the evidence chain. Legal holds and halts keep them until they end.
 - The end of conversations: at the wish of the person or after 30 days without a question, never against a legal hold, never without evidence, and again after a restore.
