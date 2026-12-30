@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.1 (connection to an IDM over OpenID Connect built) |
+| **Version** | 30 Dec 2026, draft 0.2 (way of a sign-in built up to the code, section 3; connection to an IDM over OpenID Connect built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -34,7 +34,7 @@ K02 is a client of the IDM over OpenID Connect: authorization code flow, PKCE (S
 
 K02 needs `auth_time` from every IDM: cut-offs compare the time of the sign-in (part 1, 6.4), and sensitive steps need a fresh one. An IDM that does not tell it is refused; K02 does not take the time of the token instead.
 
-If the IDM cannot be asked or does not recognise K02, that is no refusal of the person: the sign-in ends with `503 k02.unavailable.provider`, and the log has the IDM's error.
+If the IDM cannot be asked or does not recognise K02, that is no refusal of the person: K01 gets `temporarily_unavailable` (section 3), and the log has the IDM's error.
 
 **Keys for the IDM.** K02 signs its statement with `k02.external-token` in K18. The public keys are at `/v1/client-keys`. An IDM that reads them there (`jwks_uri`) notices a rotation, every 30 days, by itself.
 
@@ -54,7 +54,62 @@ The administrator gives the operator the issuer, the name of the client and the 
 
 **Keycloak.** Its own claim for groups has paths, which change when somebody renames a group. Instead, each group gets an attribute with its identifier, and a mapper of the type "User Attribute" with aggregated values writes this attribute of all groups, and of the groups above them, into the claim `groups`. For Active Directory and LDAP the group mapper of the user federation fills the attribute with `objectGUID` or `entryUUID`. The tests of K02 set up a real Keycloak in this way.
 
-## 3. Deviations
+## 3. The way of a sign-in
+
+K02 is the OpenID provider of K01 and of nobody else: authorization code flow with PKCE (S256), pushed requests (RFC 9126), and a code that is bound to K01's key (RFC 9449, 10).
+
+```mermaid
+sequenceDiagram
+  participant B as Browser of the person
+  participant K01 as K01 access
+  participant K02 as K02
+  participant IDM as Customer IDM
+  K01->>K02: POST /v1/par (redirect address, scope, state, PKCE, key), mTLS
+  K02-->>K01: request_uri
+  K01-->>B: redirect to K02
+  B->>K02: GET /v1/authorize (request_uri)
+  K02-->>B: cookie, redirect to the IDM
+  B->>IDM: sign-in
+  IDM-->>B: redirect to K02 with a code
+  B->>K02: GET /v1/callback/<connection> (code, state, iss)
+  K02->>IDM: code, PKCE, signed statement
+  IDM-->>K02: id_token
+  K02->>K02: checks of section 1, directory, may the person sign in?
+  K02->>K13: every earlier change of the directory, then k02.sign-in
+  K02-->>B: redirect to K01 with a code
+  B->>K01: code, state, iss
+```
+
+**What K01 may ask for** is in the configuration (part 1, 7.3): the redirect addresses, compared character by character, and the scopes of the tokens. The client is the component in the certificate. K02 refuses a parameter that it does not know, because ignoring it would look like agreement. K01 names the connection (`idp_hint`) if there are several; without a name the first one counts.
+
+**Values in the browser.** Three values pass through it: the `request_uri` (good for 60 s), the `state` for the IDM (10 min) and the code (60 s). Each is random and good once. K02's database has only their hashes, and what belongs to a value goes with its first use. So neither a second click nor a copied address continues a sign-in.
+
+**The same browser.** `authorize` sets a cookie (`__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`, 10 min), and `callback` wants it back. Otherwise somebody could begin a sign-in in their own browser and let another person finish it.
+
+**Fresh sign-in.** For steps that need one, K01 sends `max_age`, `prompt=login` or both. K02 passes them on to the IDM and checks the result itself, because the browser could remove them: the person must have signed in within `max_age`, and with `prompt=login` after the attempt began (tolerance 30 s).
+
+**Who may sign in.** When the IDM has said who somebody is, the directory decides. The reasons are in the log and in the evidence entry `k02.sign-in`; K01 learns only the error:
+
+| Reason | Who does not get in | Error for K01 |
+|---|---|---|
+| `idm_refused` | Whom the IDM has not signed in | `access_denied` |
+| `not_allowed` | Somebody new who is in none of the allowed groups (part 1, 6.2), and somebody who once came in over them and is in none any more | `access_denied` |
+| `inactive` | Somebody who is suspended or has left | `access_denied` |
+| `no_area` | Somebody whose groups lead to no area (part 1, 3.3) | `access_denied` |
+| `sign_in_time` | Somebody who signed in at the IDM too long ago | `login_required` |
+| `cut_off` | Somebody who signed in at the IDM before their access was cut off (part 1, 6.4) | `login_required` |
+| `other_idm`, `id_token`, `subject`, `groups`, `unusable` | Nobody can tell: the IDM's answer cannot be used, and an administrator has to look at the connection | `server_error` |
+| `other_browser` | A browser that has not begun this sign-in. It stays at a page of K02, because the sign-in belongs to somebody else | None |
+
+After `login_required` K01 starts again with `prompt=login`. If K13, K18, the database or the IDM does not answer, nobody is refused: K01 gets `temporarily_unavailable`, and because nothing was decided there is no entry.
+
+**Order.** The directory takes over what the IDM says. Then K02 waits until K13 has every earlier change of the directory, keeps the code, writes `k02.sign-in`, and only then sends the browser on. No code leaves without its entry.
+
+**One run.** Everything from the first call to the last redirect belongs to the run that K01 names in `pushAuthorization`, although a browser and an IDM are in between.
+
+**Paths for browsers.** Browsers cannot verify certificates with ML-DSA, and K02 has no outer edge of its own. K01's edge passes `/v1/authorize` and `/v1/callback/` on to K02, for the IDM also `/v1/client-keys`. The setting `ISSUER` of K02 is the address of this edge.
+
+## 4. Deviations
 
 Classical algorithms towards an external party (guideline 7.6):
 
@@ -69,4 +124,5 @@ What the design foresees and K02 cannot do yet:
 |---|---|---|
 | The IDM must show K02 a certificate that is signed with ML-DSA | A process built with Go 1.27 that reaches PostgreSQL with post-quantum certificates cannot accept classical ones anywhere else. For an IDM that has only a classical certificate, the operator puts a TLS proxy in front of the addresses that **K02** calls (metadata, keys, token): it has a certificate for the IDM's host name from an authority of the operator, which is then the trust anchor, and it checks the IDM's own certificate. The proxy sees what K02 and the IDM say to each other and needs the same protection as K02. Browsers do not go through it | Go 1.28, then classical certificates per connection as a registered exception |
 | Microsoft Entra ID and Google cannot be connected directly | Entra ID takes only RSA signatures or a shared secret from its clients. Google takes only a shared secret and tells neither when somebody signed in nor their groups. K18 has no RSA keys, and its contract for secrets does not know K02 | Decided, and built with K18 |
-| No SAML, no groups over an API of the IDM, no `max_age` from K01 | One piece after the other | They are built |
+| K01 cannot redeem a code yet | One piece after the other | Sessions are built |
+| No SAML, no groups over an API of the IDM | One piece after the other | They are built |

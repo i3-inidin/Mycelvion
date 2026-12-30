@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.16.0
+  version: 0.17.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -109,26 +109,95 @@ paths:
                     type: array
                     items: { type: object }
         "503": { $ref: "#/components/responses/Halted" }
+  /v1/par:
+    post:
+      tags: [OIDC]
+      operationId: pushAuthorization
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k01]
+      summary: Push the request for a sign-in (RFC 9126), authorization code flow with PKCE
+      description: >
+        K01 sends everything about a sign-in over its own connection; the browser of the person
+        carries only the returned request_uri to authorize, so nobody can read or change the request
+        there. The client is the component in the certificate. Its redirect addresses and scopes are
+        registered in the configuration (k02.configuration.v1). Everything up to the end of the
+        sign-in belongs to the run of this call. Errors follow RFC 6749 section 5.2.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/AuthorizationRequest" }
+      responses:
+        "201":
+          description: Request kept
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/PushedAuthorization" }
+        "400":
+          description: OAuth error (RFC 6749, 5.2)
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+        "401":
+          description: The client is not the component in the certificate, or is not registered
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503":
+          description: The request cannot be kept, or no IDM is connected
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
   /v1/authorize:
     get:
       tags: [OIDC]
       operationId: authorize
       security: []
-      summary: Authorization code flow with PKCE (only client K01); redirects to the customer's IDM
-      description: "Authorization code flow with PKCE (only client K01); redirects to the customer's IDM."
+      summary: Start of a sign-in in the browser of the person; redirects to the customer's IDM
+      description: >
+        K01 redirects the browser here with the request_uri from pushAuthorization, which is good
+        once. K02 sets a cookie by which it recognises the browser when it comes back from the IDM.
+        If the IDM cannot be asked, the browser goes back to K01 with the error
+        temporarily_unavailable. K01's outer edge passes this path and that of callback on to K02.
       parameters:
-        - { name: response_type, in: query, required: true, schema: { const: code } }
         - { name: client_id, in: query, required: true, schema: { type: string } }
-        - { name: redirect_uri, in: query, required: true, schema: { type: string, format: uri } }
-        - { name: scope, in: query, required: true, schema: { type: string } }
-        - { name: state, in: query, required: true, schema: { type: string } }
-        - { name: code_challenge, in: query, required: true, schema: { type: string } }
-        - { name: code_challenge_method, in: query, required: true, schema: { const: S256 } }
-        - { name: dpop_jkt, in: query, required: true, schema: { type: string } }
-        - { name: idp_hint, in: query, required: false, schema: { type: string } }
+        - { name: request_uri, in: query, required: true, schema: { type: string } }
       responses:
         "302":
-          description: Redirect to the IDM, or back to K01 with code or error
+          description: Redirect to the IDM, or back to K01 with an error
+        "400": { $ref: "#/components/responses/NoSignIn" }
+        "500": { $ref: "#/components/responses/NoSignIn" }
+        "503": { $ref: "#/components/responses/NoSignIn" }
+  /v1/callback/{connection}:
+    get:
+      tags: [OIDC]
+      operationId: callback
+      security: []
+      summary: Return of the browser from the customer's IDM; redirects to K01
+      description: >
+        Redirect address of K02 at the IDM; every connection has its own. K02 asks the IDM who the
+        person is and sends the browser back to the address in the pushed request: with code, state
+        and iss (RFC 9207), or with error, state and iss. The errors are access_denied (the person
+        may not sign in), login_required (K01 starts again with prompt=login), temporarily_unavailable
+        and server_error. The exact reason is in K13 (entry k02.sign-in) and in K02's log. A code is
+        good once and for 60 seconds.
+      parameters:
+        - { name: connection, in: path, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: iss, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "302":
+          description: Redirect to K01 with a code or an error
+        "400": { $ref: "#/components/responses/NoSignIn" }
+        "500": { $ref: "#/components/responses/NoSignIn" }
+        "503": { $ref: "#/components/responses/NoSignIn" }
   /v1/token:
     post:
       tags: [OIDC]
@@ -749,6 +818,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
+    NoSignIn:
+      description: The sign-in cannot go on here; a text for the person at the browser
+      content:
+        text/plain:
+          schema: { type: string }
     Halted:
       description: K13 or K18 unavailable; nothing was changed (I-03)
       content:

@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.11 (connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 30 Dec 2026, draft 0.12 (way of a sign-in built up to the code, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
-| **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up |
+| **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -195,7 +195,7 @@ sequenceDiagram
   participant K02 as K02
   participant IDM as Customer IDM
   U->>K01: open
-  K01->>K02: /authorize (code + PKCE, DPoP key of K01)
+  K01->>K02: /par (code + PKCE, DPoP key of K01), then /authorize in the browser
   K02->>IDM: OIDC or SAML redirect
   IDM-->>K02: id_token / assertion
   K02->>K02: check issuer against the pinned connection, map immutable subject to person, check state, JIT if new and allowed
@@ -205,7 +205,7 @@ sequenceDiagram
   K02-->>K01: access token (aud k01) + id_token (pseudonym only)
 ```
 
-What K02 checks at the IDM is in [part 4](lld-sign-in.md), 1. K01 then exchanges its own token for audience-specific tokens (`aud=k05`, …) via token exchange (5.4). K02 keeps the person's IDM session token in its session store in memory for the session only (5.6) and stores no refresh token (ADR-0020). Steps that change a delegation or sign a standing order need a sign-in at most 5 minutes old (`max_age=300`, `prompt=login`), with MFA where the IDM reports it (`acr`, `amr`).
+What K02 checks at the IDM is in [part 4](lld-sign-in.md), 1, each step between the browser, K01 and K02 in 3. K01 then exchanges its own token for audience-specific tokens (`aud=k05`, …) via token exchange (5.4). K02 keeps the person's IDM session token in its session store in memory for the session only (5.6) and stores no refresh token (ADR-0020). Steps that change a delegation or sign a standing order need a sign-in at most 5 minutes old (`max_age=300`, `prompt=login`), with MFA where the IDM reports it (`acr`, `amr`).
 
 ### 5.2 Teams
 
@@ -308,7 +308,7 @@ Other IDMs and targets (Google Workspace) use the equivalent: domain-wide delega
 
 **IDM types.** K02 speaks OIDC and SAML only. Active Directory and plain LDAP connect through the **bundled Keycloak as broker** (LDAP user federation), which speaks OIDC to K02 and passes `objectGUID` or `entryUUID` as the immutable subject; K02 has no LDAP client of its own.
 
-If an IDM does not support SCIM (or as a supplement), a person who signs in and is in an allowed group is created on the fly. Groups are taken from the token's `groups` claim or read via the IDM's API. JIT never re-activates a `deprovisioned` person; that requires SCIM or an admin.
+If an IDM does not support SCIM (or as a supplement), a person who signs in and is in an allowed group is created on the fly. The configuration names these groups per connection; without them a sign-in brings nobody new. Groups are taken from the token's `groups` claim or read via the IDM's API. As long as neither SCIM nor the reconciler keeps a person current, every sign-in does: it brings the groups up to date, and somebody who is in no allowed group any more cannot sign in. JIT never re-activates a `suspended` or `deprovisioned` person; that requires SCIM or an admin.
 
 ### 6.3 Reconciler
 
@@ -360,9 +360,9 @@ Changes of the directory take effect at once and are proven afterwards, because 
 
 ### 7.3 Configuration
 
-Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, group → area mapping, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope, and the components that may act on their own account, with their scopes and areas.
+Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, allowed groups (6.2), group → area mapping, the units of K01 over which people sign in, with their redirect addresses and scopes, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope, and the components that may act on their own account, with their scopes and areas.
 
-It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, or that maps a group or lists a component twice. Without a connection it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
+It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, or that maps a group or lists a component twice. Without a connection or without a unit of K01 it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
 
 ### 7.4 Halts
 
@@ -427,7 +427,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 
 | Difference to the design | Why | Until |
 |---|---|---|
-| Only people, their areas, the cut-off list and tokens of components are built; every other operation answers `501 k02.unavailable.not_built` | One piece after the other | The stage of the operation (ADR-0032) |
+| Only people, their areas, the cut-off list, tokens of components and the first part of the sign-in are built; every other operation answers `501 k02.unavailable.not_built` | One piece after the other | The stage of the operation (ADR-0032) |
 | `token` refuses codes, tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with the sign-in, with intermediaries and with agents | They are built |
 | Only the unit `k02` exists | SCIM and the reconciler come later | They are built |
-| Classical algorithms towards the IDM, and what an IDM must offer until Go 1.28 | [Part 4](lld-sign-in.md), 3 | See there |
+| Classical algorithms towards the IDM, and what an IDM must offer until Go 1.28 | [Part 4](lld-sign-in.md), section "Deviations" | See there |
