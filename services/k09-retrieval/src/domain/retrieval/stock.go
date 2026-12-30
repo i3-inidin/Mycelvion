@@ -1,0 +1,165 @@
+// What a question can reach: the sources of the area, and the items in them with their readers.
+
+package retrieval
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// stock is what a reader can reach, as the metadata know it at one moment.
+type stock struct {
+	in      knowledge.Partition
+	sources map[wire.ID]*origin
+	classes *catalogue.Catalogue
+}
+
+// origin is a source with what its connector reported.
+type origin struct {
+	knowledge.Source
+	sync knowledge.Sync
+}
+
+// stock returns the sources that the token of the reader and the spaces of a question leave. A source
+// that an administrator has stopped gives out nothing.
+func (s *Service) stock(ctx context.Context, reader Reader, spaces []string) (*stock, error) {
+	classes, err := s.Classes.Catalogue()
+	if err != nil {
+		return nil, err
+	}
+	in, err := s.Records.Partition(ctx, reader.Area)
+	if err != nil {
+		return nil, err
+	}
+	sources, err := s.Records.Sources(ctx, reader.Area)
+	if err != nil {
+		return nil, err
+	}
+	syncs, err := s.Records.Syncs(ctx, reader.Area)
+	if err != nil {
+		return nil, err
+	}
+	reached := &stock{in: in, sources: map[wire.ID]*origin{}, classes: classes}
+	for _, source := range sources {
+		inside := reader.Spaces == nil || slices.Contains(reader.Spaces, source.Space)
+		wanted := len(spaces) == 0 || slices.Contains(spaces, source.Space)
+		if inside && wanted && !source.Stopped {
+			reached.sources[source.ID] = &origin{source, syncs[source.ID]}
+		}
+	}
+	return reached, nil
+}
+
+// indexed returns the sources whose items are in the indexes.
+func (s *stock) indexed() []wire.ID {
+	ids := []wire.ID{}
+	for id, source := range s.sources {
+		if source.Mode != knowledge.LiveOnly {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// ready reports whether everything of a source should be in the indexes: its connector has delivered all
+// of it once and still reports.
+func (s *stock) ready(source *origin, now time.Time) bool {
+	class, _ := source.DefaultClass(s.classes)
+	return source.StateAt(now, source.sync, source.MaxAge(class)) == knowledge.Ready
+}
+
+// item is an object with everything that decides who may read it.
+type item struct {
+	knowledge.Object
+	source *origin
+	class  catalogue.Class
+	// readers are those that somebody read last. Their version is not Object.Rights while the source has
+	// reported a change that nobody has read yet.
+	readers knowledge.Rights
+}
+
+// items returns those of the objects that the reader can reach at all.
+func (s *Service) items(ctx context.Context, from *stock, ids []wire.ID) (map[wire.ID]*item, error) {
+	objects, err := s.Records.Items(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	readers, err := s.Records.LastRights(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	found := map[wire.ID]*item{}
+	for id, object := range objects {
+		source, reached := from.sources[object.Source]
+		if !reached || object.Area != from.in.Area {
+			continue
+		}
+		class, known := from.classes.Class(object.DataClass)
+		if !known || class.LiveCheck == catalogue.LiveOnly {
+			// K03 would refuse a question with it, so that nobody would get anything.
+			s.Log.ErrorContext(ctx, "item has a data class nobody may keep", slog.String("id", string(id)))
+			continue
+		}
+		found[id] = &item{object, source, class, readers[id]}
+	}
+	return found, nil
+}
+
+// document returns the item as K03 decides about it. For an item whose rights have changed it names the
+// readers from before: then only the source can still allow the reading, and nobody whom K03 denies gets
+// that far.
+func (i *item) document() decision.Resource {
+	groups, persons := i.readers.Groups, i.readers.Persons
+	if i.source.Mode == knowledge.Mapped {
+		groups, persons = i.source.ReadersOf(i.Container), nil
+	}
+	attributes := map[string]any{
+		"area": i.Area, "data_class": i.DataClass, "source": i.Source, "readers": groups, "reader_persons": persons,
+	}
+	if i.readers.Owner != "" {
+		attributes["owner"] = i.readers.Owner
+	}
+	return decision.Resource{Type: "Document", ID: string(i.ID), Attributes: attributes}
+}
+
+// rightsVersion returns the version of the rights that K03 decided with.
+func (i *item) rightsVersion() int {
+	if i.source.Mode == knowledge.Mapped {
+		return i.source.MappingVersion
+	}
+	return i.readers.Version
+}
+
+// age returns how long ago the source last confirmed the rights of the item.
+func (i *item) age(now time.Time) time.Duration {
+	return max(0, now.Sub(i.source.sync.Confirmed(i.Confirmed)))
+}
+
+// current reports whether the rights that K09 has are enough to give the item out (ADR-0035). If not,
+// only its source can say whether the person may read it.
+func (i *item) current(now time.Time) bool {
+	if i.readers.Version != i.Rights || i.age(now) > i.source.MaxAge(i.class) {
+		return false
+	}
+	switch {
+	case i.source.Mode == knowledge.Mapped || i.class.LiveCheck == catalogue.Never:
+		return true
+	case i.class.LiveCheck == catalogue.WhenAvailable:
+		return !i.source.Live
+	}
+	return false
+}
+
+// trust returns whether the content of a revision counts as untrusted input (ADR-0037).
+func (i *item) trust(mediaType string) knowledge.Trust {
+	origin := knowledge.Origin{Container: i.Container, MediaType: mediaType, ExternalAuthor: i.ExternalAuthor}
+	return i.source.TrustOf(origin, i.source.sync.OpenContainers)
+}
