@@ -20,6 +20,17 @@ func fromOutside(operation *contract.Operation) bool {
 	return operation.Callers() == contract.Anonymous || operation.Callers() == contract.External
 }
 
+// door calls at the outer door of a unit every operation that is meant for callers from outside.
+func (r *round) door(ctx context.Context, unit installation.Unit) {
+	for _, name := range unit.Provides {
+		for _, operation := range r.units.Contract(name).Operations() {
+			if fromOutside(operation) {
+				r.done(unit, operation.ID+" from outside", r.atDoor(ctx, unit, operation))
+			}
+		}
+	}
+}
+
 // atDoor calls an operation at the outer door of its unit.
 func (r *round) atDoor(ctx context.Context, unit installation.Unit, operation *contract.Operation) error {
 	way, err := r.stand.Way()

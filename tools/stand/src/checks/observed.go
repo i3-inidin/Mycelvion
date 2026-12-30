@@ -81,29 +81,23 @@ func observed(ctx context.Context, stand *containers.Stand, units *installation.
 			return err
 		}
 	}
-	for end := time.Now().Add(firstReports); ; {
-		alerts, err := alerted(ctx, stand)
+	var alerts, empty []string
+	err := until(ctx, firstReports, func() error {
+		var err error
+		alerts, err = alerted(ctx, stand)
 		for _, name := range alarming {
 			if !slices.Contains(alerts, name) {
 				err = errors.Join(err, fmt.Errorf("the alert %s does not arrive", name))
 			}
 		}
-		err = errors.Join(err, working(ctx, stand), look(ctx, stand, units))
-		var empty []string
-		if err == nil {
+		if err = errors.Join(err, working(ctx, stand), look(ctx, stand, units)); err == nil {
 			empty, err = shown(ctx, stand, units)
 		}
-		if err == nil || time.Now().After(end) {
-			fmt.Printf("telemetry of %d units; alerts: %v, panels with nothing to show: %q, faults: %v\n",
-				len(units.Units), alerts, empty, err)
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(time.Second):
-		}
-	}
+		return err
+	})
+	fmt.Printf("telemetry of %d units; alerts: %v, panels with nothing to show: %q, faults: %v\n",
+		len(units.Units), alerts, empty, err)
+	return err
 }
 
 // look says which units have not reported yet, what of the broken reports has not arrived, and what has
