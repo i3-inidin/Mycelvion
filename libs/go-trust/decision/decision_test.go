@@ -5,6 +5,7 @@ package decision_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -79,5 +80,36 @@ func TestWithoutADecisionNothingIsAllowed(t *testing.T) {
 	found, isProblem := problem.As(err)
 	if !isProblem || found.Code != "k09.halted.provider" {
 		t.Errorf("without K03: %v", err)
+	}
+}
+
+func TestTheCataloguesHoldOnlyWhileK03ConfirmsThem(t *testing.T) {
+	kernel := trusttest.New(t)
+	client, ctx := ask(t, kernel)
+	now := time.Now()
+	client.SetClock(func() time.Time { return now })
+	first, err := client.Catalogues(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	purpose, known := first.Purpose("answer-question")
+	if !known || !purpose.AgentsAllowed || len(purpose.DataClasses) == 0 || first.DataClasses[0].ID != "public" {
+		t.Errorf("purpose %+v of the catalogues %+v", purpose, first)
+	}
+	if _, known := first.Purpose("system.catalogues"); known {
+		t.Error("a purpose of components is one of people")
+	}
+	kernel.Rules.Fail("halted.provider")
+	if _, err := client.Catalogues(ctx); err != nil {
+		t.Errorf("within a minute: %v", err)
+	}
+	now = now.Add(time.Minute)
+	_, err = client.Catalogues(ctx)
+	if found, isProblem := problem.As(err); !isProblem || found.Code != "k09.halted.provider" {
+		t.Errorf("not confirmed: %v", err)
+	}
+	kernel.Rules.Fail("")
+	if again, err := client.Catalogues(ctx); err != nil || len(again.Purposes) != len(first.Purposes) {
+		t.Errorf("confirmed: %d purposes, %v", len(again.Purposes), err)
 	}
 }

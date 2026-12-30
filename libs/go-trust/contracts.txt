@@ -5,3 +5,4 @@ contracts/k14-halt.openapi.yaml -> halt/generated/k14.halt.v1.json
 contracts/k18-key-service.openapi.yaml -> keys/generated/k18.key-service.v1.json
 contracts/k02-identity.openapi.yaml -> tokens/generated/k02.identity.v1.json
 contracts/k03-decision.openapi.yaml -> decision/generated/k03.decision.v1.json
+contracts/k03-catalogues.yaml -> trusttest/generated/k03.catalogues.v1.json

@@ -4,6 +4,9 @@ package trusttest
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 	"slices"
 	"sync"
@@ -15,6 +18,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
+
+//go:embed generated/k03.catalogues.v1.json
+var cataloguesText []byte
 
 // Asked is a question with who asked it for whom.
 type Asked struct {
@@ -31,18 +37,25 @@ type Rules struct {
 	Address string
 
 	catalogue *problem.Catalogue
-	mu        sync.Mutex
-	allows    func(Asked) bool
-	asked     []Asked
-	failure   string
+	// shipped are the catalogues of the product, which every installation has at least.
+	shipped struct {
+		Content jsontext.Value `json:"content"`
+	}
+	mu      sync.Mutex
+	allows  func(Asked) bool
+	asked   []Asked
+	failure string
 }
 
 // startRules starts the stand-in; it denies everything.
 func startRules(kernel *Kernel) *Rules {
 	kernel.t.Helper()
 	rules := &Rules{catalogue: servicetest.Catalogue(kernel.t, "k03")}
+	if err := json.Unmarshal(cataloguesText, &rules.shipped); err != nil {
+		kernel.t.Fatal(err)
+	}
 	rules.Address = kernel.serve("k03", decision.Contract, server.Handlers{
-		"decide": rules.decide, "decideBatch": rules.decideBatch,
+		"decide": rules.decide, "decideBatch": rules.decideBatch, "getCatalogues": rules.getCatalogues,
 	})
 	return rules
 }
@@ -121,6 +134,20 @@ func (r *Rules) decideBatch(_ context.Context, request *server.Request) (*server
 	return server.JSON(http.StatusOK, map[string]any{
 		"id": wire.NewID(), "results": results, "policy_version": "test-1", "evidence": r.place(),
 	}), nil
+}
+
+// getCatalogues returns the catalogues of the product, or that the caller has them already.
+func (r *Rules) getCatalogues(_ context.Context, request *server.Request) (*server.Answer, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.failure != "" {
+		return nil, r.catalogue.New(r.failure)
+	}
+	tag := `"` + string(wire.SHA256(r.shipped.Content)) + `"`
+	if request.Header.Get("If-None-Match") == tag {
+		return server.Empty(http.StatusNotModified), nil
+	}
+	return server.JSON(http.StatusOK, r.shipped.Content).WithHeader("ETag", tag), nil
 }
 
 // place returns a reference as K03 returns it for its own entry. The stand-in writes none.

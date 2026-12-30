@@ -80,11 +80,13 @@ type Batch struct {
 type Client struct {
 	calls     *client.Client
 	catalogue *problem.Catalogue
+	now       func() time.Time
+	held      held
 }
 
 // NewClient returns a client of K03. The calls are for Provider and need a source of tokens.
 func NewClient(calls *client.Client, catalogue *problem.Catalogue) *Client {
-	return &Client{calls, catalogue}
+	return &Client{calls: calls, catalogue: catalogue, now: time.Now}
 }
 
 // Decide returns the decision. A denial is a decision and no error.
