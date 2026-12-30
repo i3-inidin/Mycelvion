@@ -8,5 +8,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
 - Conversations: begin, list, read and delete. Questions and answers are kept sealed with a data key for each conversation.
-- The plan of a question with a small model of K10, the search for its evidence in K09, and an answer whose every claim is checked against its passages. No operation uses them yet.
+- Questions of people, in a conversation or as the beginning of one: a plan by a small model of K10, evidence from K09, and an answer whose every claim is checked against its passages, as one document or as a stream of claims. Without enough evidence there is an abstention with its reason, and without a part that works an answer that says which one is missing.
+- Entries for every question and its end, an event for every answer, measurements for the targets of ADR-0040, and limits for the length of a question, the questions of a conversation, the answers at a time and the time of one answer.
 - The end of conversations: at the wish of the person or after 30 days without a question, never against a legal hold, never without evidence, and again after a restore.

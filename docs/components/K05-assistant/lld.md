@@ -136,9 +136,9 @@ If several apply, the first in this order counts: `not_allowed_model`, `no_evide
 
 ### 2.6 When an answer counts
 
-- `f.question` is written before anything else happens, `f.answer` before the answer leaves. A question that has the first entry always gets the second one, also when a part failed, a halt came or the caller left; `reason` then names the error.
+- `f.question` is written before anything else happens, `f.answer` before the answer leaves. A question that has the first entry always gets the second one, also when a part failed, a halt came, the caller left (`unavailable.deadline`) or the instance is told to stop; `reason` then names the error. The end has up to 10 s of its own for this, so it is also proven when the time of the answer is over.
 - In a stream claims go out before `f.answer`. They are verified and rest on passages that K09 has released with an entry each, but the answer is only what the event `done` holds, and `f.answer` is written before it (as in K10, I-03). After `error`, or without either event, the caller discards what it received.
-- The turn is stored before the answer leaves. An answer that could not be stored is not given, because it could neither be shown again nor rated.
+- The turn is stored before the answer leaves. An answer that could not be stored is not given, because it could neither be shown again nor rated. Abstentions and answers with `unavailable` are turns like all others; a question that ends with an error leaves none.
 - `answer_hash` covers the answer as the conversation keeps it (3.1), so it can be checked against an export.
 - Every answer says that an AI has made it (`made_by_ai`, hard limit H-04). The contract allows no answer without it; K01 shows the notice in the language of the person.
 
@@ -218,7 +218,7 @@ External agents and other people's agents do not call K05. They send an inbound 
 | Item | Value |
 |---|---|
 | Latency targets (p95, ADR-0040) | `simple`: first verified claim ≤ 3 s, complete ≤ 6 s; budget planning 0.6 s, retrieval 1.5 s, composition 2.0 s, verification 0.8 s, reserve 1.1 s. `complex`: first verified claim ≤ 5 s, complete ≤ 15 s; budget planning 0.8 s, retrieval 3.5 s (including live rights checks, ADR-0035), composition 6.0 s, verification 2.0 s, reserve 2.7 s. Verification runs in parallel per claim |
-| Streaming | Verified claims are streamed as they pass verification |
+| Streaming | Verified claims are streamed as they pass verification; a comment line at least every 5 s shows that the stream lives |
 | Instances | ≥ 3, stateless apart from the store |
 | Test set | Demo data set with questions, expected claims, expected abstentions; run nightly; results to K15 |
 
@@ -229,9 +229,9 @@ External agents and other people's agents do not call K05. They send an inbound 
 | Question | 8,000 characters | `k05.invalid.request` |
 | Questions of a conversation | 50 (setting, 1 to 200) | `k05.conflict.turns` |
 | Earlier turns that a model sees | The last 6, together 24,000 characters | Older ones are left out |
-| Answers in work at a time | 32 (setting, 1 to 500) | The question waits in line, before it is recorded |
+| Answers in work at a time | 32 (setting, 1 to 500) | The question waits in line, before it is recorded and before a stream begins |
 | Questions in line | 64 (setting, 0 to 5,000) | `k05.unavailable.overloaded` at once |
-| Time for one answer | 60 s (setting, 15 to 300 s), or the caller's deadline if that is earlier | `unavailable`, naming the part that was not done |
+| Time for one answer | 60 s (setting, 15 to 300 s) from the end of the waiting, or the caller's deadline if that is earlier | `unavailable`, naming the part that was not done |
 
 There is one deadline for the whole answer and none for single steps: a step that is slower than its budget is measured, not cut off. Only K09 gets its budget as `deadline_ms`, because it can say in time what is missing (`partial`).
 
@@ -299,6 +299,6 @@ What the code does differently from this document, or does not do yet:
 
 | Section | Deviation |
 |---|---|
-| 1, 2, 4 | Questions, answers and feedback are not built; their operations answer `not_built` |
+| 2, 4 | The preferences of K12 are not asked for, and an answer leaves out `memory`. Feedback is not built and answers `not_built` |
 | 3.3, 3.4 | Requests about personal data and deleted originals are not built |
-| 5 | A token of an agent or of a service account gets `k05.forbidden.denied` for conversations |
+| 5 | Questions of agents are not built: a token of an agent or of a service account gets `k05.unavailable.not_built` for a question, and `k05.forbidden.denied` for conversations |

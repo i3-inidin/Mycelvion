@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -40,17 +41,31 @@ type stage struct {
 	settings map[string]string
 	unit     *trusttest.Unit
 	database *store.Store
-	privacy  *standin.Privacy
+
+	knowledge *standin.Knowledge
+	models    *standin.Models
+	privacy   *standin.Privacy
 }
 
 // start runs the unit with an empty database.
 func start(t *testing.T) *stage {
 	t.Helper()
+	return startWith(t, nil)
+}
+
+// startWith is start with settings that differ from the usual ones.
+func startWith(t *testing.T, settings map[string]string) *stage {
+	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t}
+	made.knowledge = standin.StartKnowledge(t, made.Kernel)
+	made.models = standin.StartModels(t, made.Kernel)
 	made.privacy = standin.StartPrivacy(t, made.Kernel)
 	made.settings = storetest.Settings(t, made.Installation)
-	made.settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
-	made.settings["K17_ADDRESS"] = made.privacy.Address
+	maps.Copy(made.settings, map[string]string{
+		"EVENTS_ADDRESS": "127.0.0.1:1", "K09_ADDRESS": made.knowledge.Address, "K10_ADDRESS": made.models.Address,
+		"K17_ADDRESS": made.privacy.Address,
+	})
+	maps.Copy(made.settings, settings)
 	made.run()
 	steps, err := postgres.Migrations()
 	if err != nil {

@@ -4,7 +4,7 @@
 
 Answers questions of people and agents from sources it has checked. Design: [HLD](../../docs/components/K05-assistant/hld.md), [LLD](../../docs/components/K05-assistant/lld.md).
 
-Built are the conversations: begin, list, read, delete, retention and legal holds. The way of a question to its checked answer exists, but no operation uses it yet: the other operations answer `k05.unavailable.not_built`.
+Built are the conversations (begin, list, read, delete, retention, legal holds) and the questions of people with their answers, as one document or as a stream. Feedback, preferences, requests about personal data and questions of agents are not built; their operations answer `k05.unavailable.not_built`.
 
 | Package | What it does |
 |---|---|
@@ -25,6 +25,7 @@ Built are the conversations: begin, list, read, delete, retention and legal hold
 | `src/adapters/postgres` | Conversations in the database, sealed |
 | `src/adapters/journal` | Entries of the evidence chain |
 | `src/adapters/announcements` | Events for K12 and K15, through the outbox |
+| `src/adapters/reports` | Measurements, and a log line for what did not work |
 | `src/adapters/privacy` | Questions to K17 |
 | `src/adapters/schedule` | Work that no request asks for |
 | `src/api` | The operations of the contract |
@@ -39,11 +40,11 @@ Built are the conversations: begin, list, read, delete, retention and legal hold
 | `k09.retrieval.v1` | 0.12 | called: evidence |
 | `k10.model.v1` | 0.4 | called: plans, answers, checks |
 | `k17.privacy.v1` | 0.4 | called: legal holds |
-| `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k02.identity.v1`, `k03.decision.v1` (data classes), `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K02, K13, K14, K18 and a PostgreSQL database. It also starts without K17, and then destroys no content.
+The unit runs in a container with the other units of an installation; it needs K22, K02, K03, K13, K14, K18 and a PostgreSQL database. It also starts without K09, K10 and K17: then it answers no question, and destroys no content.
 
 ## Test
 
@@ -55,21 +56,36 @@ Settings have the prefix `MYCELVION_K05_`. Besides those of every unit ([go-serv
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `K17_ADDRESS` | – | Address of K17 |
+| `K09_ADDRESS`, `K10_ADDRESS`, `K17_ADDRESS` | – | Addresses of K09, K10 and K17 |
 | `QUESTIONS` | 50 | Questions that a conversation takes, 1 to 200 |
+| `ANSWERS` | 32 | Answers in work at a time, 1 to 500 |
+| `WAITING` | 64 | Questions that wait for one of these places, 0 to 5,000; further ones get `k05.unavailable.overloaded` |
+| `ANSWER_TIME` | 1m | Time for one answer, from the moment it has its place, 15s to 5m |
 | `RETENTION_DAYS` | 30 | Days that a conversation stays after its last question, 1 to 365 |
 | `DELETION_PAUSE` | 1m | Time between two rounds that delete what is due, up to 1h |
 
 ## Operations
 
-Health as in every unit. One log line per request, without content.
+Health as in every unit. One log line per request, without content. Nothing says who has asked.
+
+| Measurement `mycelvion.k05.…` | Meaning |
+|---|---|
+| `answers.duration` (`question_class`, `outcome`), `answers.first_claim` (`question_class`) | Time until the answer, and until its first checked claim; the class is `unknown` for a question that did not get a plan |
+| `answers.steps` (`kind`, `question_class`) | Time of `planning`, `retrieval`, `composition` and `verification`; the last one is the time that the checks take after the draft is complete |
+| `answers.late` (`kind`, `question_class`) | Answers that took longer than the targets of ADR-0040, `first_claim` or `complete` |
+| `claims.dropped` (`kind`) | Claims of a draft that do not count: `invented`, `unsupported`, `partial`, `outranked` |
+| `answers.abstained` (`kind`) | Abstentions by their reason |
+| `answers.impossible` (`kind`, `code`) | Questions without an answer because something did not work: what was missing, and the error code of its cause |
+| `questions.waiting` | Questions in line |
+| `conversations.ended` | Ended conversations whose content is still there; legal holds count too |
 
 | Sign | Meaning | What to do |
 |---|---|---|
+| Not ready: `catalogues` | K03 has not yet said which data classes there are; without them no text goes to a model | Look at K03 |
+| Log line `a question has no answer, because a part does not work` | The person has got an answer that says what is missing; the line has the error and its code | Look at the component in the code |
 | Notice `events of answers` | The event transport does not take the events; they wait in the outbox | Look at the event transport |
 | Not ready: `evidence of ended conversations` | The unit reads from K13 which conversations have ended, in case the database was restored; until then every call gets `k05.halted.evidence` | Look at K13 |
 | Notice `ended conversations` | The content of ended conversations stays, because K17 does not say whether a legal hold covers it, or because the end could not be proven | Look at K17 and K13; the unit tries again by itself |
-| `mycelvion.k05.conversations.ended` | Ended conversations whose content is still there; legal holds count too | Nothing, unless there is a notice |
 | Log line `the database had conversations that have ended` | A restored database had conversations that were deleted later; they are gone again | Nothing |
 
 ## Security notes
@@ -78,5 +94,7 @@ Health as in every unit. One log line per request, without content.
 - Questions, answers and titles are sealed with a data key for each conversation, which K18 wraps (`k05.data`). In the clear are pseudonym, area, channel, language, data classes, times and the IDs of the originals that were cited.
 - The text of sources is never stored.
 - What the assistant wants from a model is a constant of the program (`models.Instruction`). The words of the person are the last message; everything that others have written, earlier answers included, is context that K10 marks as data. The models get no tools.
+- A question is in the evidence chain before anything happens with it, and so is its end before the answer goes out, whatever the end is. The entries have hashes, references and classes, never a text.
+- An agent gets no answer yet: its step token has to be checked and used up first.
 - Nothing that a model writes goes out unchecked. A claim needs passages that K09 released for this question, and a second model that sees nothing but the claim and those passages has to find it in them.
 - The content of an ended conversation goes only when K17 has said that no legal hold covers the person, and only after an entry in the evidence chain.

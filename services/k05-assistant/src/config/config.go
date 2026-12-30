@@ -11,10 +11,14 @@ const day = 24 * time.Hour
 
 // Config has the settings of the unit besides those of the libraries.
 type Config struct {
-	// PrivacyAddress is where K17 is.
-	PrivacyAddress string
+	// KnowledgeAddress, ModelsAddress and PrivacyAddress are where K09, K10 and K17 are.
+	KnowledgeAddress, ModelsAddress, PrivacyAddress string
 	// Questions is how many a conversation takes.
 	Questions int
+	// Answers is how many are in work at a time, Waiting how many questions may stand in line behind them.
+	Answers, Waiting int
+	// AnswerTime is how long one answer may take.
+	AnswerTime time.Duration
 	// Retention is how long a conversation stays after its last question.
 	Retention time.Duration
 	// DeletionPause is the time between two rounds that delete what is due.
@@ -24,9 +28,14 @@ type Config struct {
 // Read reads the settings. The frame of the unit reports the faults that the reader finds.
 func Read(settings *config.Reader) Config {
 	return Config{
-		PrivacyAddress: settings.Address("K17_ADDRESS"),
-		Questions:      settings.Number("QUESTIONS", 50, 1, 200),
-		Retention:      time.Duration(settings.Number("RETENTION_DAYS", 30, 1, 365)) * day,
-		DeletionPause:  settings.Duration("DELETION_PAUSE", time.Minute, 100*time.Millisecond, time.Hour),
+		KnowledgeAddress: settings.Address("K09_ADDRESS"),
+		ModelsAddress:    settings.Address("K10_ADDRESS"),
+		PrivacyAddress:   settings.Address("K17_ADDRESS"),
+		Questions:        settings.Number("QUESTIONS", 50, 1, 200),
+		Answers:          settings.Number("ANSWERS", 32, 1, 500),
+		Waiting:          settings.Number("WAITING", 64, 0, 5000),
+		AnswerTime:       settings.Duration("ANSWER_TIME", time.Minute, 15*time.Second, 5*time.Minute),
+		Retention:        time.Duration(settings.Number("RETENTION_DAYS", 30, 1, 365)) * day,
+		DeletionPause:    settings.Duration("DELETION_PAUSE", time.Minute, 100*time.Millisecond, time.Hour),
 	}
 }

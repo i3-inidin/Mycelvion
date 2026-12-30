@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 	"time"
 
@@ -15,13 +16,21 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/announcements"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/knowledge"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/models"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/privacy"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/reports"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/schedule"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/asking"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/line"
 )
+
+// others is how many requests that are no questions the unit takes at a time.
+const others = 256
 
 // version is set when the image is built.
 var version = "development"
@@ -39,6 +48,7 @@ func component() unit.Component {
 type parts struct {
 	kernel   *trust.Kernel
 	halts    server.Gate
+	journal  *journal.Journal
 	kept     *postgres.Store
 	finisher *endings.Finisher
 }
@@ -52,9 +62,14 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	gate := endGate{made.halts, made.finisher}
 	made.endConversations(base, gate, chosen.DeletionPause)
-	return base.Serve(made.kernel.Guarded(gate, server.Provided{
-		Contract: api.Assistant, Handlers: api.Conversations(made.kept, made.finisher, base.Log),
-	}))
+	handlers := api.Conversations(made.kept, made.finisher, base.Log)
+	maps.Copy(handlers, made.questions(ctx, base, gate, chosen))
+	settings := made.kernel.Guarded(gate, server.Provided{Contract: api.Assistant, Handlers: handlers})
+	// A question keeps its request while it waits and while it is answered. The line bounds both, and it is
+	// the only one that sends a question away.
+	settings.InFlight = others + chosen.Answers + chosen.Waiting
+	settings.Streams = others + chosen.Answers
+	return base.Serve(settings)
 }
 
 // connect builds the parts from the settings of the unit.
@@ -76,13 +91,32 @@ func connect(ctx context.Context, base *unit.Base, chosen config.Config) (*parts
 		return nil, err
 	}
 	made := &parts{kernel: kernel, halts: kernel.Halts(false)}
+	made.journal = journal.New(kernel.Evidence(), kernel.Written(), base.Catalogue)
 	announcer := announcements.New(database, bus, base.Log)
 	announcer.Attach(base)
 	made.kept = postgres.New(database, kernel.Keys(false), announcer, chosen.Questions)
 	office := privacy.New(kernel.Client(privacy.Provider(chosen.PrivacyAddress)))
-	chain := journal.New(kernel.Evidence(), kernel.Written(), base.Catalogue)
-	made.finisher = endings.New(made.kept, office, chain, chosen.Retention)
+	made.finisher = endings.New(made.kept, office, made.journal, chosen.Retention)
 	return made, nil
+}
+
+// questions returns the operations with which somebody asks, and what answers them. The context is that of
+// the unit.
+func (p *parts) questions(
+	ctx context.Context, base *unit.Base, gate server.Gate, chosen config.Config,
+) server.Handlers {
+	waiting := line.New(chosen.Answers, chosen.Waiting)
+	inLine := base.Telemetry.Gauge("questions.waiting", "{question}")
+	base.Telemetry.Before(func() { inLine.Set(float64(waiting.Waiting())) })
+	return api.Questions(api.Desk{
+		Dialogues: p.kept, Line: waiting, Gate: gate, Time: chosen.AnswerTime, Stopping: ctx,
+		Assistant: asking.New(asking.Parts{
+			Models:  models.New(p.kernel.Client(models.Provider(chosen.ModelsAddress))),
+			Library: knowledge.New(p.kernel.Client(knowledge.Provider(chosen.KnowledgeAddress))),
+			Classes: p.kernel.Catalogues(), Chain: p.journal,
+			Reports: reports.New(base.Telemetry, base.Log, base.Catalogue),
+		}),
+	})
 }
 
 // endConversations starts the work on conversations that have ended. First comes what a restored database
