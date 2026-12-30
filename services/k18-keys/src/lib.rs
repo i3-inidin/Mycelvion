@@ -2,6 +2,7 @@
 //! Here is only what connects its parts.
 
 pub mod api;
+pub mod domain;
 
 use std::sync::Arc;
 

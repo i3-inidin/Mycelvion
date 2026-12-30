@@ -9,6 +9,9 @@ pub const CONTRACT: &[u8] = include_bytes!("api/generated/k18.key-service.v1.jso
 /// The generated error catalogue.
 pub const ERRORS: &[u8] = include_bytes!("api/generated/k18.errors.v1.json");
 
+/// The generated key rules, which every use of a key is checked with.
+pub const RULES: &[u8] = include_bytes!("api/generated/k18.key-rules.v1.json");
+
 /// Returns the contract with what is built of it. An operation without a handler answers that it is
 /// not built yet.
 ///

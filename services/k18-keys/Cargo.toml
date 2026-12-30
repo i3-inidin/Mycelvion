@@ -14,6 +14,9 @@ mycelvion-contract = { path = "../../libs/rust-contract" }
 mycelvion-jose-pq = { path = "../../libs/rust-jose-pq" }
 mycelvion-service = { path = "../../libs/rust-service" }
 mycelvion-trust = { path = "../../libs/rust-trust" }
+mycelvion-wire = { path = "../../libs/rust-wire" }
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.27"
 
 [dev-dependencies]
 bytes = "1.12.2"
