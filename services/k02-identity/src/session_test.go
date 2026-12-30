@@ -274,12 +274,8 @@ func TestAPersonWorksWithAccountsInKeycloak(t *testing.T) {
 	door := &door{stage: startWith(t, connected(t, there.Issuer, there.Anchor)), verifier: strings.Repeat("v", 43)}
 	door.own = door.key()
 	ctx := servicetest.Run(t)
-	keys, err := door.clientKeys(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
 	there.Register(idmtest.Client{
-		ID: "mycelvion", Redirects: []string{door.address + callbackPath + "staff"}, Keys: keys,
+		ID: "mycelvion", Redirects: []string{door.address + callbackPath + "staff"}, Keys: door.published(),
 	})
 	password := there.Hire(idmtest.Person{
 		User: "ada", Display: "Ada Example", Email: "ada@example.org", Groups: []string{"/staff/works"},

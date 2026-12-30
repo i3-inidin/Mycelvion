@@ -18,3 +18,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Sessions: a code gives K01 an access token and an id_token, and the id_token every further token until the person signs out, is idle for too long, or loses their access. Metadata for clients.
 - Unit `directory`: the customer's IDM pushes its people over SCIM 2.0, with a bearer token of which K02 has only the hash. `MYCELVION_K02_UNIT` says which unit an instance is.
 - The manager of a person in the facts for decisions.
+- Measurements and steps for K15, which say nothing about people.
+- `resolvePeople`: K09 finds the pseudonyms of the people whom a source names by their identifiers at the IDM.
+
+### Fixed
+
+- K02 asks K18 for the key by which IDMs recognise it, because K18 makes this key only on request. Until it is there, the health report says so.

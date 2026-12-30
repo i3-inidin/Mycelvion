@@ -1,4 +1,4 @@
-// How the IDM finds its people here (K02 LLD 6.1).
+// How the IDM finds its people here (K02 LLD 6.1), and K09 those whom a source names (3.1).
 
 package postgres
 
@@ -19,6 +19,8 @@ const (
 	countPeople   = "SELECT count(*) FROM person " + present
 	listPeople    = person + present + " ORDER BY pseudonym OFFSET $2 LIMIT $3"
 	peopleByIndex = person + present + " AND user_index = $2 ORDER BY pseudonym"
+	// Who was erased has no subject any more.
+	knownPeople = "SELECT subject, pseudonym FROM person WHERE issuer = $1 AND subject = ANY ($2)"
 )
 
 // userIndex is the name of the only search index.
@@ -45,6 +47,26 @@ func (d *Directory) List(
 		return err
 	})
 	return found, total, err
+}
+
+// Known implements api.Known.
+func (d *Directory) Known(
+	ctx context.Context, issuer string, subjects []string,
+) (map[string]wire.Pseudonym, error) {
+	known := map[string]wire.Pseudonym{}
+	err := d.store.Read(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, knownPeople, issuer, subjects)
+		if err != nil {
+			return err
+		}
+		var subject, pseudonym string
+		_, err = pgx.ForEachRow(rows, []any{&subject, &pseudonym}, func() error {
+			known[subject] = wire.Pseudonym(pseudonym)
+			return nil
+		})
+		return err
+	})
+	return known, err
 }
 
 // people returns everybody whom a query finds.

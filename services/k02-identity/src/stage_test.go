@@ -6,6 +6,8 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -20,10 +22,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
@@ -127,6 +131,31 @@ func (s *stage) observe(seen directory.Observation) directory.Person {
 		s.t.Fatal(err)
 	}
 	return *person
+}
+
+// call lets a component call an operation of K02; raw content is a form. It returns the error of OAuth or
+// the code of the problem.
+func (s *stage) call(ctx context.Context, component, operation string, input client.Input, answer any) string {
+	s.t.Helper()
+	if input.Raw != nil {
+		input.MediaType = "application/x-www-form-urlencoded"
+	}
+	_, err := s.Client(component, tokens.Provider(s.unit.Address()), nil).Call(ctx, operation, input, answer)
+	var declared *client.Declared
+	if errors.As(err, &declared) {
+		var said map[string]string
+		if err := json.Unmarshal(declared.Body, &said); err != nil {
+			s.t.Fatal(err)
+		}
+		return said["error"]
+	}
+	if received, answered := client.Received(err); answered {
+		return received.Code
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return ""
 }
 
 // ada returns what SCIM says about one person.

@@ -6,7 +6,7 @@ Knows who somebody is and issues the access tokens of the platform. The customer
 
 Built so far:
 
-- the directory: the people of the IDM under pseudonyms, their groups and areas, and the list of what was cut off;
+- the directory: the people of the IDM under pseudonyms, their groups and areas, whom a source of knowledge names, and the list of what was cut off;
 - the tokens of components: on their own account, and for the person whose request they work on;
 - the connection to the IDM over OpenID Connect, with everything K02 checks there;
 - the way of a person from K01 to the IDM and back to K01 with a code;
@@ -24,7 +24,7 @@ The program runs as one of several units, which share a database. `MYCELVION_K02
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.19 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.19 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.2 | published |
@@ -126,6 +126,7 @@ Health as in every unit. These notices in the health report need an administrato
 |---|---|
 | `evidence of changes` | K13 does not take the entries about people. Their changes are effective already; nobody else hears of them until K13 takes the entries |
 | `events of changes` | The event transport does not take events. Verifiers still learn within ten seconds from the list what was cut off |
+| `key for IDMs` | K18 has not made the key yet with which K02 proves itself at an IDM. K02 asks again every 10 seconds; until then nobody can finish a sign-in |
 | `sign-in over <connection>` | K02 cannot read the metadata or the keys of this IDM, or does not accept them. Nobody signs in over it; everything else works |
 | `SCIM of <connection>` | The last token of this IDM ends within 14 days, or has ended. After the end K02 takes nothing from this IDM, so somebody who is disabled there keeps their access here until the token is changed |
 
