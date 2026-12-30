@@ -25,6 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `door`: the outer door of a unit that people reach, with a certificate of its own and a log without the addresses of their devices.
 - A unit can tell a caller from outside with a code of its own what they have to do, such as signing in.
 - An answer names the run in the header `Mycelvion-Run` when the caller has not named one. Errors in a form of their own know the run too.
+- A handler can go on with an earlier run, such as that of a sign-in; its answers and errors name it.
 
 ### Changed
 

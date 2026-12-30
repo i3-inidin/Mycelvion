@@ -56,7 +56,8 @@ type Problem struct {
 	// RetryAfter travels as the HTTP header Retry-After, not in the body.
 	RetryAfter time.Duration `json:"-"`
 	// Run is the run in which the error occurred, for a form of the error that names it to a person. It
-	// never travels in the body.
+	// never travels in the body. A handler sets it only when it has gone on with an earlier run than that
+	// of its request.
 	Run wire.ID `json:"-"`
 
 	cause error

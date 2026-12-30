@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 //go:embed testdata/k09.push.v1.json
@@ -128,6 +129,33 @@ func TestACallerFromOutsideLearnsTheRun(t *testing.T) {
 		if record := <-running.records; answer.Header.Get(callctx.HeaderRun) != record.Run {
 			t.Errorf("%s: the answer does not name the run %q", proof, record.Run)
 		}
+	}
+}
+
+func TestAHandlerCanGoOnWithAnEarlierRun(t *testing.T) {
+	kept, earlier, refuse := &recorder{}, wire.NewID(), false
+	running := pushed(t, func(settings *server.Settings) {
+		settings.Recorder = kept
+		settings.Provided[0].Handlers["pushNote"] = func(context.Context, *server.Request) (*server.Answer, error) {
+			if !refuse {
+				return &server.Answer{Status: http.StatusNoContent, Run: earlier}, nil
+			}
+			failure := settings.Catalogue.New("forbidden.denied")
+			failure.Run = earlier
+			return nil, failure
+		}
+	})
+	for _, refuse = range []bool{false, true} {
+		answer := running.send("the right proof", `{"text":"a"}`)
+		if record := <-running.records; record.Run != string(earlier) {
+			t.Errorf("refused %t: the record has the run %q", refuse, record.Run)
+		}
+		if named := answer.Header.Get(callctx.HeaderRun); named != string(earlier) {
+			t.Errorf("refused %t: the answer names %q", refuse, named)
+		}
+	}
+	if len(kept.runs) != 1 || kept.runs[0] != earlier {
+		t.Errorf("the evidence has the runs %q", kept.runs)
 	}
 }
 

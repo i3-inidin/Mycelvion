@@ -167,6 +167,9 @@ func (s *Server) Provides() []*contract.Contract {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	record := Record{Operation: "unknown", Started: time.Now()}
 	answer, failure := s.process(r, &record)
+	if run := earlierRun(answer, failure); run != "" {
+		record.Run, record.call.Run = string(run), run
+	}
 	if failure != nil {
 		failure = s.recordRefusal(r.Context(), &record, failure)
 		answer = s.inOwnForm(record, failure)
