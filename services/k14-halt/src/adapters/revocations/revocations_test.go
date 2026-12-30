@@ -3,7 +3,6 @@ package revocations_test
 import (
 	"testing"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -19,8 +18,7 @@ func start(t *testing.T) (*revocationstest.Service, deliver.Revoke) {
 	t.Helper()
 	kernel := trusttest.New(t)
 	service := revocationstest.Start(t, kernel)
-	itself := kernel.Issuer.Session(callctx.Token{Subject: halts.Itself})
-	return service, revocations.At(kernel.Client("k14", revocations.Provider(service.Address), itself))
+	return service, revocations.At(kernel.Client("k14", revocations.Provider(service.Address), nil))
 }
 
 // of returns the follow-up of a halt.
@@ -45,7 +43,8 @@ func TestScopes(t *testing.T) {
 		}
 		orders := service.Orders()
 		want := revocationstest.Order{
-			Scope: string(each.Scope), Target: each.Target, Reason: "halt", Run: each.Origin.Run, Subject: halts.Itself,
+			Scope: string(each.Scope), Target: each.Target, Reason: "halt", Run: each.Origin.Run,
+			Purpose: "system.revocations",
 		}
 		if got := orders[len(orders)-1]; got != want {
 			t.Errorf("K19 was asked for %+v, expected %+v", got, want)
