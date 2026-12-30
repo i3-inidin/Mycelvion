@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Makes the contracts executable (I-21, [ADR-0042](../../docs/decisions/ADR-0042.md)): finds the operation of a request, says who may call it, and checks requests, answers and events against their schemas. Consumers: `go-service` and every Go unit that provides or uses a contract.
+Makes the contracts executable (I-21, [ADR-0042](../../docs/decisions/ADR-0042.md)): finds the operation of a request, says who may call it, and checks requests, answers, events and evidence entries against their schemas. Consumers: `go-service` and every Go unit that provides or uses a contract.
 
 ## Contracts
 

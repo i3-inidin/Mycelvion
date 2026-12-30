@@ -53,8 +53,9 @@ type Answer struct {
 	// Stream writes Server-Sent Events until it returns.
 	Stream func(events *Events) error
 
-	encoded []byte
-	call    callctx.Call
+	encoded   []byte
+	operation *contract.Operation
+	call      callctx.Call
 }
 
 // JSON returns an answer with a JSON body.
@@ -84,6 +85,7 @@ func (a *Answer) WithHeader(name, value string) *Answer {
 // prepare encodes the answer and checks it against the contract. A provider that breaks its own
 // contract is an error here, before any caller sees it.
 func (a *Answer) prepare(operation *contract.Operation) error {
+	a.operation = operation
 	if a.Stream != nil {
 		return nil
 	}

@@ -21,7 +21,7 @@ const resource = "contract.json"
 // everyone in a consumer list stands for all components.
 const everyone = "all"
 
-// Contract is one version of an OpenAPI or AsyncAPI contract.
+// Contract is one version of an OpenAPI or AsyncAPI contract, or of the catalogue of evidence types.
 type Contract struct {
 	// Name is the contract name, e.g. k13.evidence.v1.
 	Name    string
@@ -30,6 +30,7 @@ type Contract struct {
 	consumers  []string
 	operations []*Operation
 	events     map[string]*Event
+	evidence   map[string]*EvidenceType
 	schemas    map[string]*jsonschema.Schema
 	// document is the schema name of a contract that describes one JSON document, e.g. a token.
 	document string
@@ -37,13 +38,14 @@ type Contract struct {
 
 // document is the generated form.
 type document struct {
-	Contract   string         `json:"contract"`
-	Version    string         `json:"version"`
-	Consumers  []string       `json:"consumers"`
-	Operations []*Operation   `json:"operations"`
-	Events     []*Event       `json:"events"`
-	Schema     string         `json:"schema"`
-	Schemas    jsontext.Value `json:"schemas"`
+	Contract   string          `json:"contract"`
+	Version    string          `json:"version"`
+	Consumers  []string        `json:"consumers"`
+	Operations []*Operation    `json:"operations"`
+	Events     []*Event        `json:"events"`
+	Types      []*EvidenceType `json:"types"`
+	Schema     string          `json:"schema"`
+	Schemas    jsontext.Value  `json:"schemas"`
 }
 
 // Load reads a generated contract and compiles its schemas.
@@ -58,6 +60,7 @@ func Load(generated []byte) (*Contract, error) {
 		consumers:  parsed.Consumers,
 		operations: parsed.Operations,
 		events:     make(map[string]*Event, len(parsed.Events)),
+		evidence:   make(map[string]*EvidenceType, len(parsed.Types)),
 		schemas:    map[string]*jsonschema.Schema{},
 		document:   parsed.Schema,
 	}
@@ -72,26 +75,32 @@ func Load(generated []byte) (*Contract, error) {
 			return nil, fmt.Errorf("add schemas of %s: %w", loaded.Name, err)
 		}
 	}
-	if loaded.document != "" {
-		if err := loaded.compile(compiler, []string{loaded.document}); err != nil {
-			return nil, err
-		}
+	return loaded, loaded.compile(compiler, loaded.connect(parsed))
+}
+
+// connect gives every part of the contract its way back to the contract and returns the names of
+// the schemas they use.
+func (c *Contract) connect(parsed document) []string {
+	var names []string
+	if c.document != "" {
+		names = append(names, c.document)
 	}
 	for _, operation := range parsed.Operations {
-		operation.contract = loaded
+		operation.contract = c
 		operation.segments = strings.Split(operation.Path, "/")
-		if err := loaded.compile(compiler, operation.schemaNames()); err != nil {
-			return nil, err
-		}
+		names = append(names, operation.schemaNames()...)
 	}
 	for _, event := range parsed.Events {
-		event.contract = loaded
-		loaded.events[event.Message] = event
-		if err := loaded.compile(compiler, []string{event.Schema}); err != nil {
-			return nil, err
-		}
+		event.contract = c
+		c.events[event.Message] = event
+		names = append(names, event.Schema)
 	}
-	return loaded, nil
+	for _, evidence := range parsed.Types {
+		evidence.contract = c
+		c.evidence[evidence.Name] = evidence
+		names = append(names, evidence.schemaNames()...)
+	}
+	return names
 }
 
 // MustLoad is Load for a contract embedded in the program; a broken one is a build error.
@@ -133,11 +142,11 @@ func (c *Contract) Component() string {
 	return component
 }
 
-// AllowsCaller reports whether a component is a consumer of the contract. A workload such as
-// k09-connector-graph is a consumer when the list names its component or its group.
-func (c *Contract) AllowsCaller(workload string) bool {
+// includes reports whether a list of components contains a workload. A workload such as
+// k09-connector-graph is in the list when the list names its component or its group.
+func includes(list []string, workload string) bool {
 	component, _, _ := strings.Cut(workload, "-")
-	return slices.ContainsFunc(c.consumers, func(consumer string) bool {
+	return slices.ContainsFunc(list, func(consumer string) bool {
 		group := strings.TrimSuffix(consumer, "s")
 		return consumer == everyone || consumer == component || consumer == workload ||
 			(group != consumer && strings.HasPrefix(workload, group+"-"))

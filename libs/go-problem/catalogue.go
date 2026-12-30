@@ -36,6 +36,8 @@ type Entry struct {
 	PersonMessage string   `json:"person_message"`
 	AdminMessage  string   `json:"admin_message"`
 	Alert         string   `json:"alert"`
+	// Evidence says that the reason goes into the evidence chain before the answer leaves.
+	Evidence bool `json:"evidence"`
 }
 
 // Wait returns how long to wait before the single repeat of a wait_once error.

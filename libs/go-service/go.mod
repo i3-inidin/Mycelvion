@@ -8,10 +8,10 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0
 )
 
 require (
-	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	golang.org/x/text v0.14.0 // indirect
 )

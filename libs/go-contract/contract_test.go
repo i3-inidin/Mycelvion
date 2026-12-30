@@ -50,15 +50,77 @@ func TestMatchFindsOperationAndParameters(t *testing.T) {
 
 func TestConsumers(t *testing.T) {
 	list := &Contract{consumers: []string{"k01", "k09-connectors"}}
+	operation := &Operation{contract: list}
 	for workload, allowed := range map[string]bool{
 		"k01": true, "k01-front": true, "k09-connector-graph": true, "k09": false, "k02": false,
 	} {
-		if list.AllowsCaller(workload) != allowed {
+		if operation.AllowsCaller(workload) != allowed {
 			t.Errorf("%s: allowed is %v", workload, !allowed)
 		}
 	}
-	if !(&Contract{consumers: []string{"all"}}).AllowsCaller("k17") {
+	own := &Operation{contract: list, Consumers: []string{"k17"}}
+	if own.AllowsCaller("k01") || !own.AllowsCaller("k17") {
+		t.Error("the operation's own consumers do not count instead of the contract's")
+	}
+	if !(&Operation{contract: &Contract{consumers: []string{"all"}}}).AllowsCaller("k17") {
 		t.Error("a contract for all refuses k17")
+	}
+}
+
+func TestStreamCarriesOnlyTheEventsOfTheContract(t *testing.T) {
+	stream, _, ok := load(t, "k14.halt.v1").Match(http.MethodGet, "/v1/state/stream")
+	if !ok {
+		t.Fatal("no operation for the stream of the halt state")
+	}
+	state := `{"version":7,"issued":"2026-12-30T10:00:00.000Z","halts":[]}`
+	if err := stream.CheckEvent("state", []byte(state)); err != nil {
+		t.Errorf("a state is refused: %v", err)
+	}
+	if err := stream.CheckEvent("state", []byte(`{"version":7}`)); err == nil {
+		t.Error("a state without its halts is accepted")
+	}
+	if err := stream.CheckEvent("states", []byte(state)); err == nil {
+		t.Error("an event outside the contract is accepted")
+	}
+}
+
+func TestEvidenceTypesAcceptIdentifiersOnly(t *testing.T) {
+	catalogue := load(t, "k13.event-types.v1")
+	access, known := catalogue.EvidenceType("f.access")
+	if !known || !access.AllowsWriter("k03") || access.AllowsWriter("k05") || access.Retention != "standard" {
+		t.Fatalf("type f.access: %+v", access)
+	}
+	for fields, valid := range map[string]bool{
+		`{}`: true,
+		`{"decision":"allowed","rule":"k03:default.own.write@5","policy_version":"1.4.0a1"}`: true,
+		`{"resource":"k09:site-17/doc/4711@3","step":6}`:                                       true,
+		`{"decision":"maybe"}`:                        false,
+		`{"because":"no right"}`:                      false,
+		`{"resource":"Jane Example"}`:                 false,
+		`{"resource":"jane@example.com"}`:             false,
+		`{"policy_version":"see mail to jane"}`:       false,
+		`{"policy_version":"jane@example.com"}`:       false,
+		`{"rules":["default.org.read","two words"]}`:  false,
+		`{"delegation":"0193c9a1"}`:                   false,
+		`{"step":"6"}`:                                false,
+		`{"decision":"allowed","decision":"denied"}`:  false,
+	} {
+		if err := access.CheckFields([]byte(fields)); (err == nil) != valid {
+			t.Errorf("%s: %v", fields, err)
+		}
+	}
+	if err := access.CheckPersonal([]byte(`{"approver":"p-1"}`)); err == nil {
+		t.Error("a type without personal fields takes some")
+	}
+	approval, _ := catalogue.EvidenceType("h.approval")
+	if err := approval.CheckPersonal([]byte(`{"approver":"Jane Example"}`)); err != nil {
+		t.Errorf("personal text: %v", err)
+	}
+	if refused, known := catalogue.EvidenceType("system.refused"); !known || !refused.AllowsWriter("k21") {
+		t.Error("not every component can record a refusal")
+	}
+	if _, known := catalogue.EvidenceType("f.unknown"); known {
+		t.Error("an unknown type is known")
 	}
 }
 

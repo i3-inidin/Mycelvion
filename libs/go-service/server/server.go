@@ -10,8 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"runtime/debug"
+	"slices"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -38,6 +40,9 @@ type Handlers map[string]Handler
 type Provided struct {
 	Contract *contract.Contract
 	Handlers Handlers
+	// DuringHalt names operations that also run during a halt, because people need them to see or
+	// to end it.
+	DuringHalt []string
 }
 
 // Gate decides whether a call may start at all: the halt state of K14. It returns nil or a problem
@@ -52,9 +57,12 @@ type Settings struct {
 	Provided  []Provided
 	// Verifier checks access tokens. It is needed as soon as one operation takes a token.
 	Verifier *callctx.Verifier
-	// Gate is asked before every operation. Only parts of the trust kernel that must work during a
-	// halt have none.
+	// Gate is asked before every operation. Only components that must work during a halt, or that
+	// check halts themselves, have none.
 	Gate Gate
+	// Recorder writes the reason of a refusal into the evidence chain. Only the trust kernel below
+	// the evidence chain has none.
+	Recorder Recorder
 	// Log gets one line per request, without content.
 	Log *slog.Logger
 	// Observe gets a record of every request for metrics; it may be nil.
@@ -78,6 +86,8 @@ type Record struct {
 	// Origin is the code of the first cause when the error came from another component.
 	Origin   string
 	Duration time.Duration
+
+	call callctx.Call
 }
 
 // Server is an http.Handler for the contracts of one component.
@@ -91,9 +101,9 @@ type Server struct {
 // needs a verifier.
 func New(settings Settings) (*Server, error) {
 	for _, provided := range settings.Provided {
-		for id := range provided.Handlers {
+		for _, id := range slices.AppendSeq(slices.Clone(provided.DuringHalt), maps.Keys(provided.Handlers)) {
 			if _, found := provided.Contract.Operation(id); !found {
-				return nil, fmt.Errorf("handler for %s, which is not in %s", id, provided.Contract.Name)
+				return nil, fmt.Errorf("%s is not in %s", id, provided.Contract.Name)
 			}
 		}
 		for _, operation := range provided.Contract.Operations() {
@@ -147,6 +157,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	started := time.Now()
 	record := Record{Operation: "unknown"}
 	answer, failure := s.process(r, &record)
+	if failure != nil {
+		failure = s.recordRefusal(r.Context(), &record, failure)
+	}
 	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sendTimeout))
 	if failure != nil {
 		record.Status, record.Code = failure.Status, failure.Code
@@ -172,8 +185,9 @@ func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Pro
 		return nil, s.settings.Catalogue.New("invalid.not_found")
 	}
 	record.Operation = operation.ID
-	call, failure := s.admit(r, operation)
+	call, failure := s.admit(r, provided, operation)
 	record.Caller, record.Run, record.Trace = call.Caller, string(call.Run), call.Trace.ID
+	record.call = call
 	if failure != nil {
 		return nil, failure
 	}
@@ -224,22 +238,23 @@ func (s *Server) route(r *http.Request) (Provided, *contract.Operation, map[stri
 }
 
 // admit checks who is calling and in which context.
-func (s *Server) admit(r *http.Request, operation *contract.Operation) (callctx.Call, *problem.Problem) {
-	class := operation.Callers()
-	if class == contract.Anonymous {
-		return callctx.Call{}, nil
-	}
-	catalogue := s.settings.Catalogue
+func (s *Server) admit(
+	r *http.Request, provided Provided, operation *contract.Operation,
+) (callctx.Call, *problem.Problem) {
+	class, catalogue := operation.Callers(), s.settings.Catalogue
 	peer, known := identity.Peer(r.TLS)
+	if class == contract.Anonymous {
+		return anonymous(r.Header, peer.Component, known), nil
+	}
 	if !known {
 		return callctx.Call{}, catalogue.New("forbidden.identity",
 			problem.WithCause(errors.New("no component certificate")))
 	}
-	if !operation.Contract().AllowsCaller(peer.Component) {
-		return callctx.Call{Caller: peer.Component}, catalogue.New("forbidden.edge")
-	}
 	call, err := callctx.Read(r.Header)
 	call.Caller = peer.Component
+	if !operation.AllowsCaller(peer.Component) {
+		return call, catalogue.New("forbidden.edge")
+	}
 	if err != nil {
 		return call, catalogue.New("invalid.context", problem.WithDetail(err.Error()), problem.WithCause(err))
 	}
@@ -251,10 +266,24 @@ func (s *Server) admit(r *http.Request, operation *contract.Operation) (callctx.
 			return call, failure
 		}
 	}
-	if s.settings.Gate != nil {
+	if s.settings.Gate != nil && !slices.Contains(provided.DuringHalt, operation.ID) {
 		return call, s.settings.Gate.Check(call)
 	}
 	return call, nil
+}
+
+// anonymous returns the context of an operation that needs none. A component keeps its run; for
+// everybody else a new run starts, so that the work behind the operation can be followed.
+func anonymous(header http.Header, component string, known bool) callctx.Call {
+	if known {
+		if call, err := callctx.Read(header); err == nil {
+			call.Caller = component
+			return call
+		}
+	}
+	call := callctx.NewCall("system.anonymous")
+	call.Caller = component
+	return call
 }
 
 // admitToken verifies the access token of a call that needs or allows one.

@@ -18,7 +18,7 @@ A request passes these checks in this order; the first that fails gives the code
 |---|---|
 | The operation is in the contract | `invalid.not_found` |
 | The caller has a certificate of the installation | `forbidden.identity` |
-| The caller is a consumer of the contract | `forbidden.edge` |
+| The caller is a consumer of the operation, or of the contract if the operation names none | `forbidden.edge` |
 | Purpose, run and trace are there and well formed | `invalid.context` |
 | The deadline has not passed | `unavailable.deadline` |
 | The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
@@ -28,12 +28,14 @@ A request passes these checks in this order; the first that fails gives the code
 | The operation is built | `unavailable.not_built` |
 | The component's own answer matches the contract | `internal.unexpected` |
 
+The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`.
+
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `errors.reasons.v1` | 0.2 | the codes above |
-| Interface catalogue, sections 2 to 5 | 1.6 | implemented |
+| `errors.reasons.v1` | 0.3 | the codes above |
+| Interface catalogue, sections 2 to 5 | 1.7 | implemented |
 
 ## Run locally
 

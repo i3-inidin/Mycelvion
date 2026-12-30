@@ -5,9 +5,11 @@ package contract
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -38,9 +40,12 @@ type Operation struct {
 	Path       string                       `json:"path"`
 	Summary    string                       `json:"summary"`
 	Security   [][]string                   `json:"security"`
+	Consumers  []string                     `json:"consumers"`
 	Parameters []Parameter                  `json:"parameters"`
 	Request    *Body                        `json:"request"`
 	Responses  map[string]map[string]string `json:"responses"`
+	// Events lists the schema name for each event of a stream (x-mycelvion-events).
+	Events map[string]string `json:"events"`
 
 	contract *Contract
 	segments []string
@@ -81,6 +86,15 @@ func (o *Operation) Callers() Callers {
 	return External
 }
 
+// AllowsCaller reports whether a component may call the operation: it is a consumer of the
+// operation or, when the operation names none of its own, of the contract.
+func (o *Operation) AllowsCaller(workload string) bool {
+	if len(o.Consumers) > 0 {
+		return includes(o.Consumers, workload)
+	}
+	return includes(o.contract.consumers, workload)
+}
+
 // Contract returns the contract the operation belongs to.
 func (o *Operation) Contract() *Contract {
 	return o.contract
@@ -102,7 +116,7 @@ func (o *Operation) schemaNames() []string {
 			names = append(names, name)
 		}
 	}
-	return names
+	return slices.AppendSeq(names, maps.Values(o.Events))
 }
 
 // match compares the segments of a path with the path template.
@@ -259,6 +273,15 @@ func (o *Operation) CheckResponse(status int, contentType string, body []byte) e
 		return o.contract.checkJSON("answer", name, body)
 	}
 	return nil
+}
+
+// CheckEvent checks the data of one event of a stream.
+func (o *Operation) CheckEvent(name string, data []byte) error {
+	schema, known := o.Events[name]
+	if !known {
+		return &Fault{"stream", []string{fmt.Sprintf("event %.64s is not in the contract", name)}}
+	}
+	return o.contract.checkJSON("event", schema, data)
 }
 
 // isJSON reports whether a media type is JSON.

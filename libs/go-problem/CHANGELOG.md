@@ -6,5 +6,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
-- Problems with origin and hops, created only from a component's error catalogue.
+- Problems with origin and hops, created only from a component's error catalogue, which also says whose reason belongs into the evidence chain.
 - Reading and writing problems as HTTP answers.

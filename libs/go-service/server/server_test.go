@@ -20,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 //go:embed testdata/k09.test.v1.json
@@ -71,6 +72,18 @@ func start(t *testing.T, change func(*server.Settings)) *component {
 // call sends a request as a component and returns the status and the error code.
 func (c *component) call(caller, method, path, body string, change func(*http.Request)) (int, string) {
 	c.t.Helper()
+	status, received := c.exchange(caller, method, path, body, change)
+	if received == nil {
+		return status, ""
+	}
+	return status, received.Code
+}
+
+// exchange sends a request as a component and returns the status and the problem, if it is one.
+func (c *component) exchange(
+	caller, method, path, body string, change func(*http.Request),
+) (int, *problem.Problem) {
+	c.t.Helper()
 	request, err := http.NewRequestWithContext(c.t.Context(), method, c.address+path, strings.NewReader(body))
 	if err != nil {
 		c.t.Fatal(err)
@@ -90,13 +103,13 @@ func (c *component) call(caller, method, path, body string, change func(*http.Re
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode < http.StatusBadRequest {
-		return response.StatusCode, ""
+		return response.StatusCode, nil
 	}
 	received, err := problem.Read(response)
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	return response.StatusCode, received.Code
+	return response.StatusCode, received
 }
 
 func TestEveryCheckHasItsOwnCode(t *testing.T) {
@@ -174,6 +187,75 @@ func TestHaltedComponentStartsNothing(t *testing.T) {
 	}
 }
 
+func TestSomeOperationsRunDuringAHalt(t *testing.T) {
+	running := start(t, func(settings *server.Settings) {
+		settings.Gate = halted{settings.Catalogue}
+		settings.Provided[0].DuringHalt = []string{"readNote"}
+	})
+	if status, code := running.call("k05", "GET", "/v1/notes/1", "", nil); status != http.StatusOK {
+		t.Errorf("status %d, code %q", status, code)
+	}
+	if _, code := running.call("k05", "GET", "/v1/later", "", nil); code != "k09.halted.halt" {
+		t.Errorf("code %q", code)
+	}
+}
+
+func TestOperationsCanHaveCallersOfTheirOwn(t *testing.T) {
+	running := start(t, nil)
+	if _, code := running.call("k07", "GET", "/v1/changes/count", "", nil); code != "k09.unavailable.not_built" {
+		t.Errorf("the operation refuses its own consumer with %q", code)
+	}
+	if _, code := running.call("k05", "GET", "/v1/changes/count", "", nil); code != "k09.forbidden.edge" {
+		t.Errorf("a consumer of the contract gets %q", code)
+	}
+}
+
+// recorder keeps the refusals it gets, or cannot write.
+type recorder struct {
+	catalogue *problem.Catalogue
+	broken    bool
+	refusals  []server.Refusal
+	runs      []wire.ID
+}
+
+func (r *recorder) Refused(ctx context.Context, refusal server.Refusal) (wire.EvidenceRef, error) {
+	if r.broken {
+		return wire.EvidenceRef{}, r.catalogue.New("halted.evidence")
+	}
+	call, _ := callctx.From(ctx)
+	r.refusals, r.runs = append(r.refusals, refusal), append(r.runs, call.Run)
+	return wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}, nil
+}
+
+func TestTheReasonOfARefusalIsRecordedFirst(t *testing.T) {
+	kept := &recorder{}
+	running := start(t, func(settings *server.Settings) { settings.Recorder = kept })
+	_, refused := running.exchange("k07", "GET", "/v1/notes/1", "", nil)
+	record := <-running.records
+	want := server.Refusal{Operation: "readNote", Caller: "k07", Code: "k09.forbidden.edge"}
+	if len(kept.refusals) != 1 || kept.refusals[0] != want || string(kept.runs[0]) != record.Run {
+		t.Fatalf("recorded %+v in runs %v", kept.refusals, kept.runs)
+	}
+	if refused.Evidence == nil || refused.Evidence.Sequence != 7 {
+		t.Errorf("the answer refers to %v", refused.Evidence)
+	}
+	for _, path := range []string{"/v1/nothing", "/v1/notes/" + strings.Repeat("a", 30)} {
+		running.call("k05", "GET", path, "", nil)
+	}
+	if len(kept.refusals) != 1 {
+		t.Errorf("errors that need no entry were recorded: %+v", kept.refusals[1:])
+	}
+}
+
+func TestNoRefusalWithoutEvidence(t *testing.T) {
+	running := start(t, func(settings *server.Settings) {
+		settings.Recorder = &recorder{catalogue: settings.Catalogue, broken: true}
+	})
+	if _, code := running.call("k07", "GET", "/v1/notes/1", "", nil); code != "k09.halted.evidence" {
+		t.Errorf("code %q", code)
+	}
+}
+
 func TestTokensThatCannotBeVerifiedHalt(t *testing.T) {
 	running := start(t, func(settings *server.Settings) {
 		settings.Verifier.Keys = func(context.Context) (jose.KeySet, error) {
@@ -238,6 +320,9 @@ func TestStreamSendsEventsUntilTheCallerLeaves(t *testing.T) {
 		settings.Provided[0].Handlers["watchNotes"] = func(context.Context, *server.Request) (*server.Answer, error) {
 			return server.Stream(func(events *server.Events) error {
 				defer close(ended)
+				if events.Send("other", note{"first"}) == nil || events.Send("note", 7) == nil {
+					return errors.New("an event outside the contract was sent")
+				}
 				if err := errors.Join(events.Send("note", note{"first"}), events.KeepAlive()); err != nil {
 					return err
 				}
