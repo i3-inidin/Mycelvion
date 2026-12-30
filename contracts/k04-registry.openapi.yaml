@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.5.1
+  version: 0.6.3
   description: >
     Entries, versions, admissions, the admission check, skills, the agent directory and external
     agents (K04 LLD). Admission only restricts (I-16). Whoever owns an entry, wrote the version or
@@ -151,18 +151,27 @@ paths:
       operationId: listVersions
       x-mycelvion-consumers: [k01, k08]
       summary: Versions of an entry, newest first
-      description: Versions of an entry, newest first (K03 registry.read).
+      description: Versions of an entry with their manifests, newest first (K03 registry.read).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
+        - name: after
+          in: query
+          description: Continue after this version, the last one of the page before
+          schema: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" }
+        - name: limit
+          in: query
+          description: A page of the largest manifests still fits into one answer
+          schema: { type: integer, minimum: 1, maximum: 15, default: 10 }
       responses:
         "200":
-          description: Versions, newest first
+          description: Versions; fewer than the limit means that these are the last ones
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "k04-registry.schemas.yaml#/$defs/Version" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
     post:
@@ -439,7 +448,8 @@ paths:
       description: >
         Asked by components on their own account (purpose system.admissions) before something runs.
         Without a version the answer is about the admission in force. Something that is not registered
-        gets an answer too: it is not admitted.
+        gets an answer too: it is not admitted. A model can be registered for the installation and for
+        the area; what is suspended for one of them is not admitted, otherwise the entry of the area counts.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

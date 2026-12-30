@@ -79,6 +79,27 @@ func TestClassesBeginWithTheOneThatNeedsTheLeastProtection(t *testing.T) {
 	}
 }
 
+func TestPurposesAsShipped(t *testing.T) {
+	follower := follow(t, trusttest.New(t))
+	if err := follower.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	current, err := follower.Catalogue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if purpose, known := current.Purpose("answer-question"); !known || !purpose.AgentsAllowed ||
+		len(purpose.DataClasses) == 0 {
+		t.Errorf("answering questions is %+v", purpose)
+	}
+	if purpose, known := current.Purpose("operations"); !known || purpose.AgentsAllowed {
+		t.Errorf("operations are %+v", purpose)
+	}
+	if _, known := current.Purpose("system.catalogues"); known {
+		t.Error("a purpose of components is one of people")
+	}
+}
+
 func TestWithoutCataloguesTheComponentHalts(t *testing.T) {
 	kernel := trusttest.New(t)
 	kernel.Rules.Fail("halted.provider")

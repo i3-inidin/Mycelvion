@@ -127,7 +127,9 @@ $defs:
       models: { $ref: "#/$defs/Names" }
       data_classes: { $ref: "#/$defs/Names" }
       autonomy_ceiling: { type: string, enum: [assist, supervised, unattended] }
-      max_runtime: { type: string, format: duration, description: Of one session }
+      max_runtime:
+        description: Of one session
+        allOf: [{ $ref: "k07-definition.schema.yaml#/$defs/Duration" }]
       max_steps: { type: integer, minimum: 1, maximum: 1000, description: Of one session (K06 LLD 2.1) }
       max_sessions: { type: integer, minimum: 1, maximum: 1000, description: At the same time (K06 LLD 2.1) }
       contacts:
@@ -162,10 +164,13 @@ $defs:
       area: { $ref: "common.yaml#/$defs/Area" }
       limits: { $ref: "#/$defs/Limits" }
       valid_until:
-        description: Last day; at most 12 months ahead, 6 months for risk class high, which is also the default
+        description: >
+          Last day (UTC); at most 12 months after the request, 6 months for risk class high, which is
+          also the default
         type: string
         format: date
   AdmissionDecision:
+    description: Limits and valid_until belong to admit; a rejection leaves them as they were asked for
     type: object
     required: [decision, reason]
     properties:
@@ -196,13 +201,17 @@ $defs:
           manifest_hash: { $ref: "common.yaml#/$defs/Hash" }
           requested_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           requested: { $ref: "common.yaml#/$defs/Timestamp" }
-          reviewer: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          reviewer:
+            description: Who admitted, rejected or restored it last; nobody did when it was inherited
+            allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
           decided: { $ref: "common.yaml#/$defs/Timestamp" }
           inherited_from:
             description: Admission of the version before it that this patch version took over
             allOf: [{ $ref: "common.yaml#/$defs/Id" }]
           reason: { type: string, description: What was said at the last change }
-          incident: { $ref: "common.yaml#/$defs/Id" }
+          incident:
+            description: Incident of K21 that led to the last change
+            allOf: [{ $ref: "common.yaml#/$defs/Id" }]
           changed: { $ref: "common.yaml#/$defs/Timestamp" }
           evidence:
             description: Entry of the last change; missing for a moment after a change that nobody asked for, e.g. expiry
@@ -213,7 +222,8 @@ $defs:
     properties:
       admitted: { type: boolean }
       state:
-        description: State of the admission; none when there never was one
+        description: >
+          State of the admission; none when there never was one, expired as soon as its last day is over
         type: string
         enum: [none, proposed, admitted, suspended, revalidation, expired, revoked, rejected, superseded]
       entry: { $ref: "common.yaml#/$defs/Id" }
@@ -221,8 +231,10 @@ $defs:
       version: { $ref: "#/$defs/SemVer" }
       manifest_hash: { $ref: "common.yaml#/$defs/Hash" }
       risk_class: { $ref: "#/$defs/RiskClass" }
-      limits: { $ref: "#/$defs/Limits" }
-      max_age: { type: integer, minimum: 0, maximum: 60, description: Seconds }
+      limits:
+        description: Only when it is admitted
+        allOf: [{ $ref: "#/$defs/Limits" }]
+      max_age: { type: integer, minimum: 0, maximum: 60, description: Seconds for which the answer can be used }
   Skill:
     type: object
     required: [name, version, body, hash, scope]

@@ -1,3 +1,5 @@
 contracts/k04-registry.openapi.yaml -> src/api/generated/k04.registry.v1.json
 contracts/k04-events.asyncapi.yaml -> src/api/generated/k04.events.v1.json
 contracts/k04-errors.yaml -> src/api/generated/k04.errors.v1.json
+contracts/k04-manifest.schema.yaml -> src/domain/manifest/generated/k04.manifest.v1.json
+contracts/k08-builder.openapi.yaml -> src/adapters/testruns/generated/k08.builder.v1.json

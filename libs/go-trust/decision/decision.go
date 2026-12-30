@@ -101,7 +101,7 @@ type Client struct {
 
 // NewClient returns a client of K03. The calls are for Provider and need a source of tokens.
 func NewClient(calls *client.Client, catalogue *problem.Catalogue) *Client {
-	return &Client{calls, catalogue}
+	return &Client{calls: calls, catalogue: catalogue}
 }
 
 // Decide returns the decision. A denial is a decision and no error.

@@ -39,3 +39,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - A connection that is set up while a unit ends no longer holds it for 20 seconds.
 - A caller that leaves while the handler works is no error of the component: there is neither an entry of a refusal nor an alarm.
+- An answer without a body no longer leaves the warning `answer not sent` in the log.

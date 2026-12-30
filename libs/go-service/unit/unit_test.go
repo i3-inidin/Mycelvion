@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -145,6 +146,9 @@ func TestUnitServesAndEndsInOrder(t *testing.T) {
 	started.stop()
 	if err := <-started.ended; err != nil {
 		t.Errorf("ordered end gave %v", err)
+	}
+	if slices.Contains(started.log.Messages(), "answer not sent") {
+		t.Error("an answer without a body leaves a warning")
 	}
 	if err := started.probe(t); err == nil {
 		t.Error("health check of an ended unit succeeds")
