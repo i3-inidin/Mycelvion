@@ -1,0 +1,57 @@
+# k01-access
+
+## Purpose
+
+Lets people and their programs into the platform: the web application, MCP clients and the REST interface. It is the only unit they can reach. Design: [HLD](../../docs/components/K01-access/hld.md), [LLD](../../docs/components/K01-access/lld.md), sign-in, sessions and the outer door in its [part 4](../../docs/components/K01-access/lld-edge.md).
+
+Built so far:
+
+- the two doors: one for components of the platform, one for everybody outside;
+- the way of browsers and of the customer's IDM to K02;
+- errors that tell somebody outside what they can do, and nothing about the inside.
+
+Nobody can sign in yet. Until then, every request from outside that needs a person is answered with 401 `k01.forbidden.signed_out`.
+
+## Contracts
+
+| Contract | Version | Role |
+|---|---|---|
+| `k01.api.v1` | 0.5 | provided at both doors: outside for people, inside for K06; every operation answers `k01.unavailable.not_built` |
+| `k01.web.v1` | 0.1 | provided at the outer door; not built yet |
+| `k02.identity.v1` | 0.19 | called; `authorize`, `callback` and `clientKeys` are passed on to K02 |
+| `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+
+## Run locally
+
+The unit runs in a container with the other units of an installation. It needs K22, K02, K13 and K14, and a certificate for the outside.
+
+## Test
+
+`go test ./...` in this directory. The components it calls are the stand-ins of [go-trust](../../libs/go-trust/README.md), the browser is one of [go-service](../../libs/go-service/README.md).
+
+## Configuration
+
+Besides the settings of every unit ([go-service](../../libs/go-service/README.md)) and of the trust kernel ([go-trust](../../libs/go-trust/README.md)), all with the prefix `MYCELVION_K01_`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MYCELVION_K01_ISSUER` | – | Address of the outer door for people and the customer's IDM, e.g. `https://mycelvion.example.org`. K02 has the same setting with the same value |
+| `MYCELVION_K01_OUTSIDE_LISTEN` | `:8444` | Where the outer door is open |
+| `MYCELVION_K01_OUTSIDE_CERTIFICATE_FILE` | – | Certificate for the outer door with the ones above it and its key, in PEM form |
+
+**Browsers do not accept the certificate that this version needs.** It has to be signed with ML-DSA. Until K01 can show another one, a TLS proxy of the operator stands in front of the outer door. Part 4 of the LLD, section "Deviations", says why, how, and until when.
+
+## Operations
+
+Health as in every unit. The notice `certificate for the outside` says from 14 days before its end that the certificate ends, or why a new file cannot be used; K01 then goes on with the one it has. Replacing the file is enough, K01 reads it every minute.
+
+Somebody who reports an error has a reference, which is the run. It is on the page they saw or in the header `Mycelvion-Run`, and it leads to the log lines and evidence entries of all components.
+
+## Security notes
+
+- What comes in at the outer door never reaches what is meant for components, and the other way round.
+- Errors leave without their origin, the components they passed, and the reference to their evidence entry. The log has all of it.
+- An operation for people refuses strangers without an evidence entry, so that nobody outside can fill the evidence chain.
+- K02 gets only its own cookie from the browser. The cookies of K01 never leave K01.
+- The addresses of people's devices are neither in the log nor in the telemetry.
+- Every answer forbids other pages to show it, to read it, or to run scripts in it.

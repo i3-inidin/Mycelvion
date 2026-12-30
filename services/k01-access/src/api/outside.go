@@ -1,0 +1,68 @@
+// What callers from outside find at the outer door (K01 LLD part 4): the contracts of K01 itself, a few
+// operations of K02, and the place of the web application.
+
+package api
+
+import (
+	"maps"
+	"net/http"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+)
+
+// protection are the headers of every answer. The application consists only of files of K01, and no page
+// of somebody else may contain it or learn where somebody comes from.
+var protection = http.Header{
+	"Content-Security-Policy": {"default-src 'self'; base-uri 'none'; form-action 'self'; " +
+		"frame-ancestors 'none'; object-src 'none'"},
+	"Cross-Origin-Opener-Policy":   {"same-origin"},
+	"Cross-Origin-Resource-Policy": {"same-origin"},
+	"Referrer-Policy":              {"no-referrer"},
+	"Strict-Transport-Security":    {"max-age=31536000"},
+	"X-Content-Type-Options":       {"nosniff"},
+}
+
+// Outside returns the contracts of the outer door. The client calls K02, for what is passed on.
+func Outside(identity *client.Client) []server.Provided {
+	return []server.Provided{
+		{Contract: Web, Outside: signedOut, Forms: reduced(Web)},
+		{Contract: API, Outside: signedOut, Forms: reduced(API)},
+		{Contract: Identity, Handlers: passedOn(identity), Forms: map[string]server.Form{
+			"authorize": asText, "callback": asText, "clientKeys": asProblem,
+		}},
+	}
+}
+
+// reduced gives all errors of a contract the form that may leave the installation.
+func reduced(provided *contract.Contract) map[string]server.Form {
+	forms := map[string]server.Form{}
+	for _, operation := range provided.Operations() {
+		forms[operation.ID] = asProblem
+	}
+	return forms
+}
+
+// signedOut answers everybody who has neither a session nor an access token. They get a run, as their
+// reference for support.
+func signedOut(*http.Request) (callctx.Call, error) {
+	return callctx.NewCall("system.anonymous"), Catalogue.New("forbidden.signed_out")
+}
+
+// Front is what callers from outside meet first. It protects every answer with headers, and it stands
+// where the web application will be, which is not part of this version.
+func Front(rest http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		maps.Copy(w.Header(), protection)
+		if r.URL.Path != "/" {
+			rest.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNotImplemented)
+		_, _ = w.Write(rendered(page, "not_available_yet", ""))
+	})
+}

@@ -1,0 +1,14 @@
+{
+  "unit": "k01-access",
+  "workload": "k01",
+  "provides": [
+    "k01.api.v1",
+    "k01.web.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1",
+    "k14.halt.v1"
+  ],
+  "door": "people"
+}

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mycelvion</title>
+</head>
+<body>
+<main>
+<h1>Mycelvion</h1>
+<p>{{.German}}</p>
+<p lang="en">{{.English}}</p>
+{{with .Run}}<p>Referenz für Ihre Administration / <span lang="en">reference for your administrator</span>: <code>{{.}}</code></p>
+{{end}}</main>
+</body>
+</html>

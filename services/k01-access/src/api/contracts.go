@@ -1,0 +1,33 @@
+// Package api has the contracts of K01 and answers for them at both of its doors.
+package api
+
+import (
+	_ "embed"
+	"slices"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+)
+
+var (
+	//go:embed generated/k01.api.v1.json
+	apiText []byte
+	//go:embed generated/k01.web.v1.json
+	webText []byte
+	//go:embed generated/k01.errors.v1.json
+	errorsText []byte
+)
+
+var (
+	// API is the contract k01.api.v1, for the web application and for people's own programs.
+	API = contract.MustLoad(apiText)
+	// Web is the contract k01.web.v1, the sessions of the web application.
+	Web = contract.MustLoad(webText)
+	// Identity has the operations of K02 that browsers and the customer's IDM reach through K01.
+	Identity = tokens.Contract.Derive(func(operation *contract.Operation) bool {
+		return slices.Contains([]string{"authorize", "callback", "clientKeys"}, operation.ID)
+	})
+	// Catalogue has every error K01 can return.
+	Catalogue = problem.MustLoad("k01", errorsText)
+)

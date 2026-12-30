@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.1 |
+| **Version** | 30 Dec 2026, draft 0.2 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
 
-People reach only K01. Whoever calls from outside has no certificate of the installation, and what goes back is read by somebody the platform may not know. This part says who may call, how a session begins and ends, and what leaves the installation.
+People reach only K01. Whoever calls from outside has no certificate of the installation, and what goes back is read by somebody the platform may not know. This part says who may call, how a session begins and ends, what leaves the installation, and what the door to the outside is made of.
 
 ---
 
@@ -100,8 +100,48 @@ K01 writes `k01.session` with `ended` for the first, with `expired` for the othe
 
 **The reference for support** is the run in the header `Mycelvion-Run`. An administrator finds the whole chain with it.
 
-**Pages.** For the two paths that a browser opens by itself, an error is a page in German or English with the text for the person and the reference.
+**Pages.** For the paths that a browser opens by itself, an error is a page with the text for the person and the reference. It is in German and in English at the same time, because an error can come before anybody knows which one the person reads.
 
 **Headers** of every answer: `Content-Security-Policy` with `default-src 'self'`, without inline scripts and with `frame-ancestors 'none'`; `Strict-Transport-Security`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: no-referrer`; `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`.
 
 **Not signed in** is the status 401. It has the header `WWW-Authenticate` with the address of the protected resource metadata (RFC 9728), so that a program finds K02 by itself.
+
+## 5. The outer door
+
+K01 is one process with two listeners. What comes in at one never gets what the other offers:
+
+| | Inner door | Outer door |
+|---|---|---|
+| Who comes | Components, with a certificate of the installation | Anybody |
+| What K01 shows them | Its certificate from K22 | A certificate for its host name, from an authority that browsers and the customer's IDM trust |
+| What is there | `requestAgent` and `getAgentRequest` for K06 | `k01.web.v1`, `k01.api.v1`, `/mcp`, the application, and the paths of K02 below |
+| Who comes without a proof gets | `forbidden.edge` with an evidence entry, as from every component | `forbidden.signed_out`, without an entry: strangers must not be able to fill the evidence chain |
+
+**Encryption.** The outer door accepts TLS 1.3 with `X25519MLKEM768` and nothing else, not even for public data. The guideline (7.4) allows more, but every request here carries the cookie of a session or a token, and current browsers all have this key exchange.
+
+**The certificate** and its key are in a file that whoever gets certificates for the installation replaces. K01 reads it again every minute. The health report says 14 days before its end that somebody has to do something.
+
+**Addresses of devices** are personal data. K01 needs them for the connection and for nothing else: they are neither in its log nor in the telemetry nor in the evidence chain, and K01 passes none on.
+
+**The way to K02.** K02 has no address outside, but a sign-in needs three of its paths. K01 passes them on:
+
+| Path | Who calls it |
+|---|---|
+| `/v1/authorize` | The browser, after `/sign-in` |
+| `/v1/callback/{connection}` | The browser, when it comes from the customer's IDM |
+| `/v1/client-keys` | The customer's IDM, to verify the signature of K02 |
+
+- K02 gets the path, the query and its own cookie `__Host-k02-sign-in`. It gets no other header and no cookie of K01.
+- The browser gets the answer of K02 as it is: status, text, `Location`, `Set-Cookie` and `Cache-Control`. K01 decides nothing here.
+- When K02 does not answer, the browser gets a page of K01 that says so.
+
+For browsers and the IDM, K02 therefore has the address of K01. Both read it from the same setting `ISSUER`, so the address for the redirect after a sign-in, `<ISSUER>/signed-in`, needs no setting of its own.
+
+## 6. Deviations
+
+What the design foresees and K01 cannot do yet:
+
+| Difference | Why | Until |
+|---|---|---|
+| The outer door shows only a certificate that is signed with ML-DSA. Browsers do not accept one yet | Go 1.27 decides for a whole process whether classical signatures are allowed. PostgreSQL accepts the connection of a process only when they are not, and K01 keeps its sessions there. Whatever shows browsers an ES256 certificate must therefore be **another process, one without a database**: today a TLS proxy of the operator in front of the outer door. It has the certificate for the host name and reaches the door with TLS 1.3 and X25519MLKEM768; the certificate of the door is then from an authority of the operator, which the proxy trusts. The proxy sees cookies and tokens, so it needs the same protection as K01. It adds no address of a device, neither in a header nor in a log that leaves it | Go 1.28. Then K01 shows an ES256 certificate itself, as a registered exception for this one listener (guideline 7.6) |
+| The key of this certificate is in a file and not in K18 (`k01.edge-tls`) | K18 signs with this key, but nothing obtains a certificate for it yet | K01 signs its handshakes with K18 |

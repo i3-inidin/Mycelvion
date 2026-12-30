@@ -1,0 +1,11 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- The unit with its two doors: one for components of the platform, one for people and their programs.
+- The way of browsers and of the customer's IDM through the outer door to K02.
+- Answers for callers from outside that name neither a reason nor another component.
