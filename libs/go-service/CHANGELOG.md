@@ -20,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
 - `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from a closed list.
 - `eventstream`: the reader of Server-Sent Events, which only the client had so far, also for streams from outside.
+- `Events.StayAlive`: signs of life in a stream without news.
 
 ### Changed
 

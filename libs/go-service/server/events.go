@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -23,12 +24,18 @@ const (
 	gateInterval = time.Second
 )
 
-// Events writes to one stream.
+// Events writes to one stream. Several goroutines may use it at a time.
 type Events struct {
-	ctx        context.Context
-	operation  *contract.Operation
+	ctx       context.Context
+	operation *contract.Operation
+
+	mu         sync.Mutex
 	writer     http.ResponseWriter
 	controller *http.ResponseController
+
+	// working ends when the stream function has returned; signs are the comments of StayAlive.
+	working context.Context
+	signs   sync.WaitGroup
 }
 
 // Context carries the call. It ends when the caller disconnects, at the deadline of the call, when
@@ -55,8 +62,28 @@ func (e *Events) KeepAlive() error {
 	return e.write(": keep-alive\n\n")
 }
 
+// StayAlive writes such a comment after every pause until the stream function returns, so that the
+// caller can tell a stream without news from a lost connection.
+func (e *Events) StayAlive(pause time.Duration) {
+	e.signs.Go(func() {
+		ticker := time.NewTicker(pause)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-e.working.Done():
+				return
+			case <-ticker.C:
+				// The next event meets the same error, and a caller that has left ends the context.
+				_ = e.KeepAlive()
+			}
+		}
+	})
+}
+
 // write sends a text at once.
 func (e *Events) write(text string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	if err := e.controller.SetWriteDeadline(time.Now().Add(eventTimeout)); err != nil {
 		return fmt.Errorf("limit the time to send: %w", err)
 	}
@@ -118,8 +145,11 @@ func (s *Server) stream(
 	}
 	w.Header().Set("Content-Type", answer.MediaType)
 	w.WriteHeader(answer.Status)
-	events := &Events{ctx: ctx, operation: answer.operation, writer: w, controller: controller}
+	working, done := context.WithCancel(ctx)
+	events := &Events{ctx: ctx, operation: answer.operation, writer: w, controller: controller, working: working}
 	err := s.protected(answer.operation, func() error { return answer.Stream(events) })
+	done()
+	events.signs.Wait()
 	if err == nil || r.Context().Err() != nil {
 		return nil, err
 	}
