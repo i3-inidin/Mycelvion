@@ -38,6 +38,8 @@ K12 lets the platform get better from use **without learning about people and wi
 | Used | Answers and feedback | `k05.events.v1` |
 | Used | Statements (publish) | `k09.retrieval.v1`, later via K11 |
 | Used | User-bound keys | `k18.key-service.v1` |
+| Used | Data requests, legal holds | `k17.events.v1`, `k17.privacy.v1` |
+| Used | People who have left | `k02.events.v1` |
 | Used | Evidence | `k13.evidence.v1` |
 | Used | Decisions | `k03.decision.v1` |
 

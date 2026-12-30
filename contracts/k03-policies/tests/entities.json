@@ -80,6 +80,7 @@
  {"uid": {"type": "Mycelvion::HaltScope", "id": "area/finance"}, "attrs": {"scope": "area", "area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::Purpose", "id": "audit"}, "attrs": {"data_classes": ["public", "internal", "confidential", "restricted", "personal-special"], "paths": ["f"], "agents_allowed": false}, "parents": []},
  {"uid": {"type": "Mycelvion::Group", "id": "knowledge-admins"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::KnowledgeScope", "id": "area/sales"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::KnowledgeScope", "id": "source/handbook"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::KnowledgeScope", "id": "source/ledger"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []}
 ]

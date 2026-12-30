@@ -112,6 +112,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `t.step` | K01, K05, K09, K10, K11 | Plan, step, attempt, token `jti`, result (done, failed, unresolved, refused, blocked, unknown), reason, `idempotent` flag, actual duration; the entry a retry cites by sequence and hash (ADR-0034, ADR-0038) |
 | `k02.task-grant`, `k02.standing-order`, `k02.order-key`, `k02.user-assertion` | K02 | Mandate and grant; order signed, fired, refused or ended, with content hash; key enrolled or revoked; assertion released or refused for a plan step |
 | `l.recorded`, `l.feedback` | K12 | Run, tool version, outcome code, feedback (class only) |
+| `l.deletion` | K12 | What learning no longer holds: cause (original deleted, statement invalidated, erasure, retention, person left), object or request, number of run records, whether the personal store went |
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
 | `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |

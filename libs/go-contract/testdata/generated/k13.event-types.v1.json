@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.37.0",
+ "version": "0.38.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -177,6 +177,16 @@
    ],
    "retention": "standard",
    "fields": "type.l.feedback",
+   "persons": ""
+  },
+  {
+   "type": "l.deletion",
+   "version": 1,
+   "writers": [
+    "k12"
+   ],
+   "retention": "standard",
+   "fields": "type.l.deletion",
    "persons": ""
   },
   {
@@ -1515,6 +1525,34 @@
       "type": "string",
       "maxLength": 256,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.l.deletion": {
+    "type": "object",
+    "properties": {
+     "cause": {
+      "type": "string",
+      "enum": [
+       "original_deleted",
+       "statement_invalidated",
+       "erasure",
+       "retention",
+       "left"
+      ]
+     },
+     "object": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "records": {
+      "type": "number"
+     },
+     "personal_store": {
+      "type": "boolean"
      }
     },
     "additionalProperties": false
