@@ -61,7 +61,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}, base.Log)
 	stamper := stamps.New(settings.Interval, stamps.Ports{
 		Register: kept.Stamps(), Publish: sender(bus),
-		Authority: authorities.New(settings.Addresses, settings.Trusted),
+		Authority: authorities.New(settings.Authorities, settings.Trusted),
 	}, base.Log)
 	writer := evidence.NewWriter(workload, calls, base.Catalogue)
 	entries := kept.Stamps().Relay(base.Log, acceptor.Record(writer))

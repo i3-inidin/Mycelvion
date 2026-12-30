@@ -140,7 +140,9 @@ func prepare(t *testing.T) *stage {
 			"treeHead": k13.treeHead, "consistencyProof": k13.consistencyProof, "writeEntry": k13.writeEntry,
 		}}},
 	})
-	return &stage{t: t, kernel: kernel, k13: k13, settings: settings}
+	made := &stage{t: t, kernel: kernel, k13: k13, settings: settings}
+	made.configure(struct{}{}) // without time stamps
+	return made
 }
 
 // run starts the unit and waits until it is ready.

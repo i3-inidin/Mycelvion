@@ -23,6 +23,7 @@ The notes and the time stamps themselves are written and checked by [go-checkpoi
 | Contract | Version | Role |
 |---|---|---|
 | `k13.checkpoints.v1` | 0.2 | provided |
+| `k13.configuration.v1` | 0.1 | read at the start |
 | `k13.evidence.v1` | 0.6 | called: `treeHead`, `consistencyProof`, and `writeEntry` for `k13.timestamp`, `system.timestamp.gap` and refused calls |
 | `k13.events.v1` | 0.3 | published: `k13.checkpoint.created`, `k13.timestamp.received` and `k13.halted` |
 | `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to sign with the purpose `k13.checkpoint` |
@@ -30,7 +31,7 @@ The notes and the time stamps themselves are written and checked by [go-checkpoi
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22 and a PostgreSQL database of its own. It starts and answers without `k13-acceptor`, K18 and the event transport, and signs as soon as the first two answer. It works without an authority for time stamps, but says so.
+The unit runs in a container with the other units of an installation. It needs K22, a PostgreSQL database of its own and a configuration. It starts and answers without `k13-acceptor`, K18 and the event transport, and signs as soon as the first two answer. It works without an authority for time stamps, but says so. [`tests/configuration.json`](tests/configuration.json) is what the test installation gives it.
 
 ## Test
 
@@ -44,10 +45,25 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 |---|---|---|
 | `MYCELVION_K13_K13_ADDRESS` | – | Address of `k13-acceptor` |
 | `MYCELVION_K13_K18_ADDRESS` | – | Address of K18 |
-| `MYCELVION_K13_TIMESTAMP_ADDRESS` | none | Address of the time-stamping authority, `http` or `https`. Its host name is the name of the provider in the evidence chain, with at most 64 characters |
-| `MYCELVION_K13_TIMESTAMP_SECOND_ADDRESS` | none | Address of the authority that is asked when the first one gave no time stamp |
-| `MYCELVION_K13_TIMESTAMP_AUTHORITIES_FILE` | – | Certificates in PEM form that count, from the EU trusted list; needed with an address |
-| `MYCELVION_K13_TIMESTAMP_INTERVAL` | `15m` | Time between two time stamps, 5 to 60 minutes |
+| `MYCELVION_K13_CONFIGURATION_FILE` | – | File with the configuration of the installation |
+
+The configuration is a JSON document of the contract [`k13.configuration.v1`](../../contracts/k13-configuration.schema.yaml). It says where time stamps come from and holds no secret. `{}` is an installation without them:
+
+```json
+{
+  "time_stamps": {
+    "authorities": [{ "address": "http://stamps.example.org/tsa" }],
+    "certificates": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n",
+    "interval_minutes": 15
+  }
+}
+```
+
+| Part | Meaning |
+|---|---|
+| `authorities` | One time-stamping service or two. The second one is asked when the first one gave no time stamp. The host name is the name of the provider in the evidence chain. With `https` the service also needs a `trust_anchor`: the certificates of those whose word counts for its TLS certificate |
+| `certificates` | The certificates that count for time stamps, from the EU trusted list: those of the services or of who certifies them |
+| `interval_minutes` | Time between two time stamps, 5 to 60 minutes; without it 15 |
 
 Others reach this unit through a setting `K13_CHECKPOINT_ADDRESS` of their own; the name in its certificate is `k13-checkpoint`.
 
@@ -71,7 +87,7 @@ Notices in the readiness report about time stamps:
 
 | Notice | What happened | What to do |
 |---|---|---|
-| `time stamps` | No authority is set, or the last question brought no time stamp. The notice has the answer of each authority | Look at the authority, at the way to it, and at the file with certificates. The unit asks again every minute |
+| `time stamps` | No authority is set, or the last question brought no time stamp. The notice has the answer of each authority | Look at the authority, at the way to it, and at the certificates in the configuration. The unit asks again every minute |
 | `entries` | `k13-acceptor` does not take the entries about time stamps | Look at `k13-acceptor`. They wait in the database and are sent as soon as it takes them |
 
 In normal operation there are 96 time stamps a day, because the entry about each one is a new entry in the tree. A warning in the log says when the clock of an authority and ours are more than a minute apart.
@@ -84,6 +100,6 @@ The register has one row for each checkpoint, at most half a million a year with
 - The private keys never leave K18. The unit checks both signatures against the keys K18 publishes before it keeps a note.
 - Whoever can change the log and this database, but has no key of K18, is found at the next checkpoint at the latest. Whoever can use the keys as well is found only from outside, through time stamps and the witness.
 - With an empty register the unit signs the tree as it is, and writes a warning to its log if the tree has 10,000 entries or more. A lost register looks like a new installation from inside.
-- What leaves the installation is a SHA-256 of a checkpoint and a random number. Authorities are asked over HTTP without TLS, because theirs is classical where they have one (LLD 11); with `https` only those answer whose TLS is post-quantum. Somebody on the way can keep time stamps away, but cannot make one.
-- A time stamp counts only with a certificate from the file, or one that was certified by such a certificate. Whether it was revoked is not asked, so take a provider out of the file when it leaves the EU trusted list.
+- What leaves the installation is a SHA-256 of a checkpoint and a random number. Authorities are asked over HTTP without TLS, because theirs is classical where they have one (LLD 11); with `https` only those answer whose TLS is post-quantum and leads to the trust anchor of the configuration. Whom the system trusts does not count. Somebody on the way can keep time stamps away, but cannot make one.
+- A time stamp counts only with a certificate from the configuration, or one that was certified by such a certificate. Whether it was revoked is not asked, so take a provider out of the configuration when it leaves the EU trusted list.
 - Refused calls are recorded as `system.refused` through the acceptor. If that fails, the caller gets a halt instead of the refusal.

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json/v2"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -18,6 +19,20 @@ import (
 // noon is the time that the authority sees on its clock.
 var noon = time.Date(2026, time.December, 30, 12, 0, 0, 0, time.UTC)
 
+// configure gives the unit a configuration from its next start on.
+func (s *stage) configure(document any) {
+	s.t.Helper()
+	text, err := json.Marshal(document)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	name := filepath.Join(s.t.TempDir(), "configuration.json")
+	if err := os.WriteFile(name, text, 0o600); err != nil {
+		s.t.Fatal(err)
+	}
+	s.settings["CONFIGURATION_FILE"] = name
+}
+
 // asks lets the unit ask an authority from its next start on, and returns whom it trusts then.
 func (s *stage) asks(t *testing.T) *timestamp.Authorities {
 	t.Helper()
@@ -25,11 +40,9 @@ func (s *stage) asks(t *testing.T) *timestamp.Authorities {
 	authority.Change(timestamptest.Changes{Clock: func() time.Time { return noon }})
 	server := httptest.NewServer(authority)
 	t.Cleanup(server.Close)
-	certificates := filepath.Join(t.TempDir(), "authorities.pem")
-	if err := os.WriteFile(certificates, authority.Trusted, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s.settings["TIMESTAMP_ADDRESS"], s.settings["TIMESTAMP_AUTHORITIES_FILE"] = server.URL, certificates
+	s.configure(map[string]any{"time_stamps": map[string]any{
+		"authorities": []any{map[string]string{"address": server.URL}}, "certificates": string(authority.Trusted),
+	}})
 	trusted, err := timestamp.ParseAuthorities(authority.Trusted)
 	if err != nil {
 		t.Fatal(err)
