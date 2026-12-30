@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k04-registry.schemas.yaml contracts/k08-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k08.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k04",
   "k15",
@@ -133,6 +133,25 @@
            "passed",
            "failed"
           ]
+         },
+         "entry": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "should_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of the tests of should cases that passed"
+         },
+         "cost_cents": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Of all model calls of the agent and the judge"
+         },
+         "median_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Median duration of a test"
          },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
