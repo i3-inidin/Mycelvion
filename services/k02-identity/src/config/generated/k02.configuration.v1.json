@@ -44,6 +44,10 @@
      "sign_in": {
       "description": "How its people sign in. Without it nobody signs in over this connection.",
       "$ref": "#/$defs/k02-configuration.SignIn"
+     },
+     "scim": {
+      "description": "How the IDM pushes its people and groups (K02 LLD 6.1, contract k02.scim.v1). Without it K02 takes nothing that is pushed from this IDM.\n",
+      "$ref": "#/$defs/k02-configuration.Push"
      }
     },
     "additionalProperties": false
@@ -133,6 +137,46 @@
     "pattern": "^[a-zA-Z0-9:/._-]+$",
     "maxLength": 255
    },
+   "k02-configuration.Push": {
+    "type": "object",
+    "required": [
+     "tokens",
+     "groups"
+    ],
+    "properties": {
+     "tokens": {
+      "description": "The bearer tokens with which the IDM proves itself. Two are for the time in which one takes the place of the other.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "hash",
+        "valid_until"
+       ],
+       "properties": {
+        "hash": {
+         "description": "SHA-256 of the token. Only the IDM has the token itself; it has at least 256 random bits, so its hash does not give it away.\n",
+         "type": "string",
+         "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "valid_until": {
+         "description": "The last day of the token (UTC), at most 90 days ahead",
+         "type": "string",
+         "format": "date"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "groups": {
+      "description": "Whether the IDM pushes its groups as well. If it does, only SCIM changes the groups of its people. If it does not, every sign-in brings the groups of a person up to date.\n",
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false
+   },
    "k02-configuration.Client": {
     "type": "object",
     "required": [
@@ -216,7 +260,7 @@
    },
    "document": {
     "title": "K02 configuration of an installation (contract k02.configuration.v1)",
-    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, the components over which people sign in, and those that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.5.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, the components over which people sign in, and those that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.6.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k02.configuration.v1",
     "x-mycelvion-consumers": [
      "k02"
