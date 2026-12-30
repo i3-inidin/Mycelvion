@@ -31,6 +31,7 @@ const (
 	jsonType    = "application/json"
 	problemType = "application/problem+json"
 	formType    = "application/x-www-form-urlencoded"
+	streamType  = "text/event-stream"
 )
 
 // Operation is one operation of an OpenAPI contract.
@@ -271,6 +272,16 @@ func (o *Operation) CheckResponse(status int, contentType string, body []byte) e
 	}
 	if isJSON(mediaType) {
 		return o.contract.checkJSON("answer", name, body)
+	}
+	return nil
+}
+
+// CheckStream checks that an answer is the stream of events the contract describes.
+func (o *Operation) CheckStream(status int, contentType string) error {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	_, declared := o.Responses[strconv.Itoa(status)][streamType]
+	if err != nil || mediaType != streamType || !declared {
+		return &Fault{"answer", []string{"is not the stream of the contract"}}
 	}
 	return nil
 }

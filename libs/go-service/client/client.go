@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -96,14 +95,9 @@ type Output struct {
 // Call sends a request and decodes the answer into out, which may be nil. Every error is a problem
 // of the caller's own catalogue; the provider's code is its origin or its newest hop.
 func (c *Client) Call(ctx context.Context, id string, input Input, out any) (*Output, error) {
-	operation, found := c.provider.Contract.Operation(id)
-	call, inRun := callctx.From(ctx)
-	if !found || !inRun {
-		return nil, c.catalogue.New("internal.unexpected",
-			problem.WithCause(fmt.Errorf("call of %s without its contract or its run", id)))
-	}
-	if err := input.encode(); err != nil {
-		return nil, c.catalogue.New("internal.unexpected", problem.WithCause(err))
+	operation, call, err := c.prepare(ctx, id, &input)
+	if err != nil {
+		return nil, err
 	}
 	output, err := c.once(ctx, operation, call, input)
 	if wait, repeat := waitOnce(operation, input, err); repeat {
@@ -123,6 +117,22 @@ func (c *Client) Call(ctx context.Context, id string, input Input, out any) (*Ou
 		}
 	}
 	return output, nil
+}
+
+// prepare finds the operation and the run of a call and encodes its body.
+func (c *Client) prepare(
+	ctx context.Context, id string, input *Input,
+) (*contract.Operation, callctx.Call, error) {
+	operation, found := c.provider.Contract.Operation(id)
+	call, inRun := callctx.From(ctx)
+	if !found || !inRun {
+		return nil, call, c.catalogue.New("internal.unexpected",
+			problem.WithCause(fmt.Errorf("call of %s without its contract or its run", id)))
+	}
+	if err := input.encode(); err != nil {
+		return nil, call, c.catalogue.New("internal.unexpected", problem.WithCause(err))
+	}
+	return operation, call, nil
 }
 
 // waitOnce says whether the one predefined repeat is due: the provider named a time after which it
@@ -165,8 +175,19 @@ func (c *Client) once(
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode >= http.StatusBadRequest {
-		return nil, c.passOn(operation, response)
+		return nil, c.passOn(ctx, operation, response)
 	}
+	body, err := c.body(ctx, operation, response)
+	if err != nil {
+		return nil, err
+	}
+	return &Output{Status: response.StatusCode, Header: response.Header, Body: body}, nil
+}
+
+// body reads an answer and checks it against the contract.
+func (c *Client) body(
+	ctx context.Context, operation *contract.Operation, response *http.Response,
+) ([]byte, error) {
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer+1))
 	if err != nil {
 		return nil, c.unreachable(ctx, err)
@@ -177,7 +198,7 @@ func (c *Client) once(
 	if err := operation.CheckResponse(response.StatusCode, response.Header.Get("Content-Type"), body); err != nil {
 		return nil, c.badResponse(operation, err)
 	}
-	return &Output{Status: response.StatusCode, Header: response.Header, Body: body}, nil
+	return body, nil
 }
 
 // send builds and sends the request. The deadline it states is never later than the caller's own.
@@ -235,53 +256,4 @@ func (c *Client) authorize(
 		return c.catalogue.New("internal.unexpected", problem.WithCause(err))
 	}
 	return nil
-}
-
-// unreachable reports a provider that did not answer, or time that ran out.
-func (c *Client) unreachable(ctx context.Context, err error) error {
-	if call, inRun := callctx.From(ctx); inRun && !call.Deadline.IsZero() && !time.Now().Before(call.Deadline) {
-		return c.catalogue.New("unavailable.deadline", problem.WithCause(err))
-	}
-	return c.catalogue.New(c.provider.Failure,
-		problem.WithCause(fmt.Errorf("%s did not answer: %w", c.provider.Workload, err)))
-}
-
-// badResponse reports an answer that does not match the contract; it is not used.
-func (c *Client) badResponse(operation *contract.Operation, err error) error {
-	return c.catalogue.New("internal.bad_response",
-		problem.WithCause(fmt.Errorf("%s, %s: %w", c.provider.Workload, operation.ID, err)))
-}
-
-// passOn turns the provider's error into one of the caller, keeping origin and hops.
-func (c *Client) passOn(operation *contract.Operation, response *http.Response) error {
-	received, err := problem.Read(response)
-	if err != nil {
-		return c.badResponse(operation, err)
-	}
-	reason := c.provider.Failure
-	switch {
-	case received.Class == problem.Forbidden:
-		reason = "forbidden.denied"
-	case received.Class == problem.Invalid || received.Class == problem.Conflict:
-		// The caller's code decides what a refusal of its own request means; unhandled it is a defect.
-		reason = "internal.unexpected"
-	case received.HasReason("unavailable.not_built"):
-		reason = "unavailable.not_built"
-	case received.HasReason("unavailable.deadline"):
-		reason = "unavailable.deadline"
-	case received.Class == problem.Halted && reason == "unavailable.provider":
-		reason = "halted.provider"
-	}
-	return c.catalogue.New(reason, problem.Via(c.provider.Workload, operation.ID, received))
-}
-
-// Received returns the provider's own answer inside an error of Call, for callers that handle a
-// refusal such as a conflict themselves.
-func Received(err error) (*problem.Problem, bool) {
-	own, isProblem := problem.As(err)
-	if !isProblem {
-		return nil, false
-	}
-	var received *problem.Problem
-	return received, errors.As(own.Unwrap(), &received)
 }

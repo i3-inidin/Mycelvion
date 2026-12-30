@@ -7,4 +7,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - Purpose, run, trace and deadline of a call, in headers and in the Go context.
-- Verification of access tokens with proof of possession, replay protection and cut-off list.
+- Verification of access tokens with proof of possession, replay protection and cut-offs for everything a token names.
+- Proofs of possession for requests for a token, and the key such a proof was made with.

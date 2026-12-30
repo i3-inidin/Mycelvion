@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,14 +24,14 @@ const (
 	target = "https://k09.test/v1/retrievals?limit=5"
 )
 
-// cutoffs is a revocation list for tests.
+// cutoffs is a revocation list for tests, by kind and identifier.
 type cutoffs struct {
-	list map[wire.Pseudonym]time.Time
+	list map[string]time.Time
 	err  error
 }
 
-func (c cutoffs) RevokedBefore(_ context.Context, identity wire.Pseudonym) (time.Time, error) {
-	return c.list[identity], c.err
+func (c cutoffs) RevokedBefore(_ context.Context, kind, id string) (time.Time, error) {
+	return c.list[kind+"/"+id], c.err
 }
 
 // setup holds an issuer, a caller with its key, and a verifier.
@@ -110,6 +111,9 @@ func TestValidTokenGivesItsClaims(t *testing.T) {
 	if !token.HasScope("knowledge:read") || token.HasScope("knowledge:write") {
 		t.Error("the scope is read wrongly")
 	}
+	if len(strings.Split(token.Signed(), ".")) != 3 {
+		t.Error("the signed form is missing")
+	}
 	if none, err := s.verifier.Verify(httptest.NewRequest(http.MethodGet, target, nil)); none != nil || err != nil {
 		t.Errorf("a request without a token gave %v, %v", none, err)
 	}
@@ -183,13 +187,40 @@ func TestProofsThatFailACheckAreRefused(t *testing.T) {
 	}
 }
 
-func TestRevokedIdentitiesAndMissingListsEndTheCall(t *testing.T) {
+func TestEverythingATokenNamesCanBeRevoked(t *testing.T) {
+	s := newSetup(t)
+	claims := s.claimsNow()
+	claims.Actor = &Actor{Subject: agent, Runtime: wire.NewID()}
+	claims.Delegation, claims.Autonomy = wire.NewID(), "supervised"
+	claims.Step = &Step{Plan: wire.NewID(), Number: 1, Attempt: 1}
+	claims.Expires = claims.IssuedAt + 30
+	token := s.token(t, claims, tokenType, s.k02)
+	ago := func(seconds int64) time.Time { return time.Unix(claims.IssuedAt-seconds, 0) }
+	for name, each := range map[string]struct {
+		kind, id string
+		cutoff   time.Time
+		refused  bool
+	}{
+		"person after the sign-in":    {"principal", person, ago(300), true},
+		"person before the sign-in":   {"principal", person, ago(700), false},
+		"agent after the issue":       {"agent", agent, ago(-1), true},
+		"agent before the issue":      {"agent", agent, ago(1), false},
+		"runtime":                     {"runtime", string(claims.Actor.Runtime), ago(-1), true},
+		"delegation":                  {"delegation", string(claims.Delegation), ago(-1), true},
+		"area":                        {"area", "sales", ago(-1), true},
+		"task plan":                   {"task_plan", string(claims.Step.Plan), ago(-1), true},
+		"something the token has not": {"delegation", string(wire.NewID()), ago(-1), false},
+	} {
+		s.verifier.Cutoffs = cutoffs{list: map[string]time.Time{each.kind + "/" + each.id: each.cutoff}}
+		if _, err := s.verifier.Verify(s.request(t, token)); errors.Is(err, ErrToken) != each.refused {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestWithoutKeysOrListsNothingIsDecided(t *testing.T) {
 	s := newSetup(t)
 	token := s.token(t, s.claimsNow(), tokenType, s.k02)
-	s.verifier.Cutoffs = cutoffs{list: map[wire.Pseudonym]time.Time{person: time.Now().Add(-5 * time.Minute)}}
-	if _, err := s.verifier.Verify(s.request(t, token)); !errors.Is(err, ErrToken) {
-		t.Errorf("a sign-in from before the cut-off is accepted: %v", err)
-	}
 	s.verifier.Cutoffs = cutoffs{err: errors.New("list is an hour old")}
 	if _, err := s.verifier.Verify(s.request(t, token)); !errors.Is(err, ErrUnverifiable) {
 		t.Errorf("got %v without a cut-off list, want ErrUnverifiable", err)
@@ -197,6 +228,26 @@ func TestRevokedIdentitiesAndMissingListsEndTheCall(t *testing.T) {
 	s.verifier.Keys = func(context.Context) (jose.KeySet, error) { return jose.KeySet{}, errors.New("K18 is down") }
 	if _, err := s.verifier.Verify(s.request(t, token)); !errors.Is(err, ErrUnverifiable) {
 		t.Errorf("got %v without keys, want ErrUnverifiable", err)
+	}
+}
+
+func TestTheKeyOfAProofIsTheOneThatSignedIt(t *testing.T) {
+	s := newSetup(t)
+	request := httptest.NewRequest(http.MethodPost, "https://k02.test/v1/token", nil)
+	if err := Prove(t.Context(), request, s.caller); err != nil {
+		t.Fatal(err)
+	}
+	var proofs Proofs
+	key, err := proofs.Key(request, time.Now())
+	if err != nil || key.Thumbprint() != s.caller.Public().Thumbprint() {
+		t.Fatalf("key %s, %v", key.Thumbprint(), err)
+	}
+	if _, err := proofs.Key(request, time.Now()); !errors.Is(err, ErrToken) {
+		t.Errorf("a repeated proof is accepted: %v", err)
+	}
+	withToken := s.request(t, s.token(t, s.claimsNow(), tokenType, s.k02))
+	if _, err := proofs.Key(withToken, time.Now()); !errors.Is(err, ErrToken) {
+		t.Errorf("a proof for a token is accepted as one without: %v", err)
 	}
 }
 

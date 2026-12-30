@@ -1,0 +1,121 @@
+// Streams of Server-Sent Events: every event is checked against the contract before the caller sees
+// it, and a stream that falls silent counts as broken.
+
+package client
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+)
+
+// maxEvent bounds one event of a stream.
+const maxEvent = 4 << 20
+
+// errSilent ends a stream on which nothing came for too long.
+var errSilent = errors.New("the stream is silent")
+
+// Watch opens a stream and hands each event to onEvent, in order, until the stream ends. It always
+// returns an error: the provider's, that of onEvent, or that the stream broke, ended or was silent
+// for longer than the given time. An event the contract does not name is skipped, like an unknown
+// field.
+func (c *Client) Watch(
+	ctx context.Context, id string, input Input, silence time.Duration,
+	onEvent func(name string, data []byte) error,
+) error {
+	operation, call, err := c.prepare(ctx, id, &input)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	// Until the answer begins the time limit of the provider counts, afterwards the silence.
+	watchdog := time.AfterFunc(c.provider.Timeout, func() { cancel(errSilent) })
+	defer watchdog.Stop()
+	response, err := c.send(ctx, operation, call, input)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode >= http.StatusBadRequest {
+		return c.passOn(ctx, operation, response)
+	}
+	if err := operation.CheckStream(response.StatusCode, response.Header.Get("Content-Type")); err != nil {
+		return c.badResponse(operation, err)
+	}
+	watchdog.Reset(silence)
+	events := newEventReader(response.Body, func() { watchdog.Reset(silence) })
+	for {
+		name, data, err := events.next()
+		if err != nil {
+			return c.unreachable(ctx, errors.Join(err, context.Cause(ctx)))
+		}
+		if err := c.deliver(operation, name, data, onEvent); err != nil {
+			return err
+		}
+	}
+}
+
+// deliver checks an event and hands it on.
+func (c *Client) deliver(
+	operation *contract.Operation, name string, data []byte, onEvent func(name string, data []byte) error,
+) error {
+	if _, known := operation.Events[name]; !known {
+		return nil
+	}
+	if err := operation.CheckEvent(name, data); err != nil {
+		return c.badResponse(operation, err)
+	}
+	return onEvent(name, data)
+}
+
+// eventReader splits a stream into events.
+type eventReader struct {
+	lines *bufio.Scanner
+	alive func()
+}
+
+// newEventReader reads events; alive is called for every line, also for keep-alive comments.
+func newEventReader(stream io.Reader, alive func()) *eventReader {
+	lines := bufio.NewScanner(stream)
+	lines.Buffer(nil, maxEvent)
+	return &eventReader{lines, alive}
+}
+
+// next returns the next event. The end of the stream is an error.
+func (r *eventReader) next() (string, []byte, error) {
+	var name string
+	var data [][]byte
+	size := 0
+	for r.lines.Scan() {
+		r.alive()
+		field, value, _ := strings.Cut(r.lines.Text(), ":")
+		value = strings.TrimPrefix(value, " ")
+		switch field {
+		case "event":
+			name = value
+		case "data":
+			if size += len(value); size > maxEvent {
+				return "", nil, fmt.Errorf("event of more than %d bytes", maxEvent)
+			}
+			data = append(data, []byte(value))
+		case "":
+			// A comment also has no field name; only an empty line after data ends an event.
+			if r.lines.Text() == "" && len(data) > 0 {
+				return name, bytes.Join(data, []byte("\n")), nil
+			}
+		}
+	}
+	if err := r.lines.Err(); err != nil {
+		return "", nil, fmt.Errorf("read stream: %w", err)
+	}
+	return "", nil, errors.New("the stream ended")
+}

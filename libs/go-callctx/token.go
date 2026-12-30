@@ -73,11 +73,19 @@ type Token struct {
 	IssuedAt     int64          `json:"iat"`
 	Expires      int64          `json:"exp"`
 	ID           wire.ID        `json:"jti"`
+
+	signed string
 }
 
 // Confirmation binds a token to a key (RFC 7800, RFC 9449).
 type Confirmation struct {
 	Thumbprint string `json:"jkt"`
+}
+
+// Signed returns the token as it came in, for its exchange at K02. It is worthless without the key it
+// is bound to, but still never belongs into a log.
+func (t *Token) Signed() string {
+	return t.signed
 }
 
 // Agent returns the agent in the actor chain, if there is one.
@@ -100,11 +108,12 @@ func (t *Token) HasScope(scope string) bool {
 	return false
 }
 
-// Cutoffs tells from when on tokens of an identity are invalid (K02 LLD 6.4).
+// Cutoffs tells from when on tokens are invalid (K02 LLD 6.4).
 type Cutoffs interface {
-	// RevokedBefore returns the cut-off of an identity, or the zero time. It returns an error when
-	// the list is too old to decide.
-	RevokedBefore(ctx context.Context, identity wire.Pseudonym) (time.Time, error)
+	// RevokedBefore returns the cut-off of something a token names, or the zero time. The kind is
+	// that of the revocation list: principal, agent, runtime, delegation, area or task_plan. It
+	// returns an error when the list is too old to decide.
+	RevokedBefore(ctx context.Context, kind, id string) (time.Time, error)
 }
 
 // Verifier checks the token of a request for one component.
@@ -115,12 +124,12 @@ type Verifier struct {
 	Audience string
 	// Keys returns the verification keys of k02.access-token, at most five minutes old.
 	Keys func(ctx context.Context) (jose.KeySet, error)
-	// Cutoffs returns revoked identities.
+	// Cutoffs returns what was revoked.
 	Cutoffs Cutoffs
+	// Proofs checks the proofs of possession; its zero value is ready.
+	Proofs Proofs
 	// Clock is the time source; nil means the system clock.
 	Clock func() time.Time
-
-	proofs replays
 }
 
 // Verify returns the token of a request, or nil when the request has none.
@@ -137,9 +146,10 @@ func (v *Verifier) Verify(request *http.Request) (*Token, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := v.verifyProof(request, text, token.Confirmation.Thumbprint); err != nil {
+	if err := v.Proofs.verify(request, text, token.Confirmation.Thumbprint, v.now()); err != nil {
 		return nil, err
 	}
+	token.signed = text
 	return token, v.checkCutoffs(request.Context(), token)
 }
 
@@ -188,27 +198,54 @@ func (t *Token) checkTimes(now time.Time) error {
 	return nil
 }
 
-// checkCutoffs refuses a token when one of the identities in it was revoked after it was issued, or
-// after the sign-in it goes back to.
+// revocable is something a token names that K02 can revoke, with the time that must not be before
+// the cut-off.
+type revocable struct {
+	kind, id string
+	since    int64
+}
+
+// revocables lists everything in the token that can be revoked. For people the sign-in counts, for
+// everything else the issue of the token.
+func (t *Token) revocables() []revocable {
+	signedIn := t.IssuedAt
+	if t.AuthTime != 0 {
+		signedIn = min(signedIn, t.AuthTime)
+	}
+	list := []revocable{
+		{"principal", string(t.Subject), signedIn},
+		{"principal", string(t.Instructor), signedIn},
+		{"area", string(t.Area), t.IssuedAt},
+		{"delegation", string(t.Delegation), t.IssuedAt},
+	}
+	if t.Step != nil {
+		list = append(list, revocable{"task_plan", string(t.Step.Plan), t.IssuedAt})
+	}
+	for actor := t.Actor; actor != nil; actor = actor.Actor {
+		kind := "principal"
+		if actor.Subject.IsAgent() {
+			kind = "agent"
+		}
+		list = append(list,
+			revocable{kind, string(actor.Subject), t.IssuedAt},
+			revocable{"runtime", string(actor.Runtime), t.IssuedAt})
+	}
+	return list
+}
+
+// checkCutoffs refuses a token when something it names was revoked after it was issued, or after the
+// sign-in it goes back to.
 func (v *Verifier) checkCutoffs(ctx context.Context, token *Token) error {
-	identities := []wire.Pseudonym{token.Subject}
-	if token.Instructor != "" {
-		identities = append(identities, token.Instructor)
-	}
-	for actor := token.Actor; actor != nil; actor = actor.Actor {
-		identities = append(identities, actor.Subject)
-	}
-	since := token.IssuedAt
-	if token.AuthTime != 0 {
-		since = min(since, token.AuthTime)
-	}
-	for _, identity := range identities {
-		cutoff, err := v.Cutoffs.RevokedBefore(ctx, identity)
+	for _, each := range token.revocables() {
+		if each.id == "" {
+			continue
+		}
+		cutoff, err := v.Cutoffs.RevokedBefore(ctx, each.kind, each.id)
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrUnverifiable, err)
 		}
-		if !cutoff.IsZero() && time.Unix(since, 0).Before(cutoff) {
-			return fmt.Errorf("an identity in the token was revoked: %w", ErrToken)
+		if !cutoff.IsZero() && time.Unix(each.since, 0).Before(cutoff) {
+			return fmt.Errorf("the token's %s was revoked: %w", each.kind, ErrToken)
 		}
 	}
 	return nil

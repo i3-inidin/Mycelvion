@@ -72,4 +72,4 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 - The caller's name comes from its certificate, never from a header.
 - Limits: 1 MB per request, 256 requests and 256 streams at a time, 64 KB of headers and 16 KB per header; a unit can lower or raise the first three. A full unit refuses at once.
 - An error answer names the field that does not fit, never its value. The cause stays in the log.
-- A client uses an answer only when it matches the provider's contract, and does not follow redirects.
+- A client uses an answer only when it matches the provider's contract, and does not follow redirects. In a stream it checks every event and ends the stream when nothing comes for longer than the caller allows.
