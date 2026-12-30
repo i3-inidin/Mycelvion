@@ -169,7 +169,7 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		Keys: made.tokenKeys, Cutoffs: made.revocations,
 	})
 	handlers := api.Directory(
-		api.Known{People: made.people, Roles: made.roles, Services: made.services}, made.revocations)
+		api.Facts{People: made.people, Roles: made.roles, Services: made.services}, made.revocations)
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))

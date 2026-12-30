@@ -30,19 +30,19 @@ type Revocations interface {
 	Since(ctx context.Context, since time.Time) ([]directory.CutOff, time.Time, error)
 }
 
-// Known is where the facts about a principal come from: people from the directory, their roles and the
+// Facts is where the facts about a principal come from: people from the directory, their roles and the
 // services from the configuration.
-type Known struct {
+type Facts struct {
 	People   People
 	Roles    directory.Roles
 	Services tokens.Services
 }
 
 // Directory returns the handlers of the directory's operations.
-func Directory(known Known, revocations Revocations) server.Handlers {
+func Directory(facts Facts, revocations Revocations) server.Handlers {
 	return server.Handlers{
 		"getFacts": func(ctx context.Context, request *server.Request) (*server.Answer, error) {
-			found, err := known.facts(ctx, request)
+			found, err := facts.about(ctx, request)
 			if err != nil {
 				return nil, err
 			}
@@ -73,25 +73,25 @@ type roleInArea struct {
 	Area wire.Area `json:"area"`
 }
 
-// facts returns what is known about the principal of a request.
-func (k Known) facts(ctx context.Context, request *server.Request) (*principalFacts, error) {
+// about returns what is known about the principal of a request.
+func (f Facts) about(ctx context.Context, request *server.Request) (*principalFacts, error) {
 	if request.Query.Has("delegation") {
 		return nil, Catalogue.New("unavailable.not_built", problem.WithDetail("facts about a delegation"))
 	}
 	principal := wire.Pseudonym(request.Path["principal"])
-	if service, listed := k.Services[principal]; listed {
+	if service, listed := f.Services[principal]; listed {
 		return &principalFacts{
 			Principal: principal, Kind: "service", State: directory.Active, Areas: service.Areas, AsOf: wire.Now(),
 		}, nil
 	}
-	person, err := k.People.Get(ctx, principal)
+	person, err := f.People.Get(ctx, principal)
 	if err != nil {
 		return nil, err
 	}
 	if person == nil {
 		return nil, Catalogue.New("invalid.not_found")
 	}
-	roles, groups := k.Roles.Of(person)
+	roles, groups := f.Roles.Of(person)
 	answer := &principalFacts{
 		Principal: principal, Kind: "person", State: person.State,
 		Areas: person.Areas, Groups: groups, Manager: person.Manager, AsOf: wire.At(person.AsOf),
