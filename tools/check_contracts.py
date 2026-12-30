@@ -7,7 +7,9 @@ Checks (each failure is printed as "path: message"):
 3. Every "$ref" with a file part points to an existing file, and its JSON pointer resolves.
 4. Every relative link in Markdown files resolves to an existing file or directory.
 5. Every error catalogue matches contracts/error-catalogue.schema.yaml and names each code once.
-6. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
+6. No pattern in a contract looks ahead, looks behind or refers back; not every language can check
+   such a pattern.
+7. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
    every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
@@ -25,6 +27,8 @@ from jsonschema.exceptions import SchemaError
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP = {".git", "node_modules"}
+# Lookahead, lookbehind and references to a group; RE2 (Go, Rust) has none of them.
+UNPORTABLE = re.compile(r"\(\?<?[=!]|\\[1-9]")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 errors: list[str] = []
 
@@ -59,16 +63,16 @@ def resolve_pointer(document: object, pointer: str) -> bool:
     return True
 
 
-def refs(node: object) -> list[str]:
-    """Collect every "$ref" value in a parsed document."""
+def texts(node: object, key: str) -> list[str]:
+    """Collect every text a parsed document has under a key, e.g. "$ref"."""
     found: list[str] = []
     stack = [node]
     while stack:
         item = stack.pop()
         if isinstance(item, dict):
-            ref = item.get("$ref")
-            if isinstance(ref, str):
-                found.append(ref)
+            text = item.get(key)
+            if isinstance(text, str):
+                found.append(text)
             stack.extend(item.values())
         elif isinstance(item, list):
             stack.extend(item)
@@ -105,8 +109,11 @@ def check_contracts() -> None:
                 Draft202012Validator.check_schema(document)
             except SchemaError as exc:
                 fail(path, f"invalid JSON Schema: {exc.message}")
-        for ref in refs(document):
+        for ref in texts(document, "$ref"):
             check_ref(path.resolve(), document, ref, cache)
+        for pattern in texts(document, "pattern"):
+            if UNPORTABLE.search(pattern):
+                fail(path, f"pattern {pattern} cannot be checked in every language")
 
 
 def check_error_catalogues() -> None:
