@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
@@ -20,6 +21,9 @@ func enrolAtAuthority(ctx context.Context, name identity.Name, settings *config.
 		Name:       name,
 		Address:    settings.Address("K22_ADDRESS"),
 		Credential: strings.TrimSpace(string(settings.File("K22_CREDENTIAL_FILE"))),
+	}
+	if directory := settings.Optional("STATE_DIR", ""); directory != "" {
+		enrolment.State = filepath.Join(directory, "identity.pem")
 	}
 	key, err := ParseBundleKey(settings.File("K22_BUNDLE_KEY_FILE"))
 	if err := errors.Join(settings.Err(), err); err != nil {

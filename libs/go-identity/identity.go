@@ -30,6 +30,9 @@ type Enrolment struct {
 	Credential string
 	// BundleKey verifies the trust bundle; it comes with the package, never from K22.
 	BundleKey *mldsa.PublicKey
+	// State is a file on the unit's own memory file system that keeps certificate and key over a
+	// restart of the process, because the credential is valid once. Empty means: do not keep them.
+	State string
 }
 
 // Issuer creates the next certificate of a component; the K22 client, or the authority itself for
@@ -44,11 +47,13 @@ type Identity struct {
 	issue   Issuer
 	current atomic.Pointer[tls.Certificate]
 	overdue atomic.Bool
+	state   string
 }
 
-// Enrol gets the first certificate from K22. The trust bundle is loaded first, over a connection
-// that is not authenticated yet; that is safe because the bundle carries its own signature. The
-// credential is sent only after K22 has proved its name against that bundle.
+// Enrol gets the first certificate from K22, or goes on with the kept one after a restart. The trust
+// bundle is loaded first, over a connection that is not authenticated yet; that is safe because the
+// bundle carries its own signature. The credential is sent only after K22 has proved its name
+// against that bundle.
 func Enrol(ctx context.Context, enrolment Enrolment) (*Identity, error) {
 	unverified := &tls.Config{
 		MinVersion:         tls.VersionTLS13,
@@ -63,18 +68,11 @@ func Enrol(ctx context.Context, enrolment Enrolment) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
-	verified := &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: unverified.CurvePreferences}
-	verifyServer(verified, trust, authorityComponent)
-	proven, err := newAuthority(enrolment.Address, enrolment.Name.Installation, verified)
-	if err != nil {
-		return nil, err
-	}
-	created := &Identity{name: enrolment.Name, trust: trust}
-	created.issue = func(ctx context.Context, request string) (Issued, error) {
-		return proven.enrol(ctx, enrolment.Credential, request)
-	}
-	if err := created.Renew(ctx); err != nil {
-		return nil, fmt.Errorf("first certificate: %w", err)
+	created := &Identity{name: enrolment.Name, trust: trust, state: enrolment.State}
+	if unusable := created.restore(); unusable != nil {
+		if err := created.redeem(ctx, enrolment); err != nil {
+			return nil, fmt.Errorf("first certificate: %w", errors.Join(err, unusable))
+		}
 	}
 	// From here on every call to K22 uses the component's own certificate.
 	own, err := newAuthority(enrolment.Address, enrolment.Name.Installation, created.ClientTLS(authorityComponent))
@@ -83,6 +81,20 @@ func Enrol(ctx context.Context, enrolment Enrolment) (*Identity, error) {
 	}
 	created.issue, trust.source = own.renew, own
 	return created, nil
+}
+
+// redeem gets the first certificate with the single-use credential.
+func (i *Identity) redeem(ctx context.Context, enrolment Enrolment) error {
+	verified := &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}
+	verifyServer(verified, i.trust, authorityComponent)
+	proven, err := newAuthority(enrolment.Address, enrolment.Name.Installation, verified)
+	if err != nil {
+		return err
+	}
+	i.issue = func(ctx context.Context, request string) (Issued, error) {
+		return proven.enrol(ctx, enrolment.Credential, request)
+	}
+	return i.Renew(ctx)
 }
 
 // New creates an identity whose certificates come from the given issuer.
@@ -130,7 +142,7 @@ func (i *Identity) Renew(ctx context.Context) error {
 		return err
 	}
 	i.current.Store(certificate)
-	return nil
+	return i.keep(certificate)
 }
 
 // usable checks that K22 returned a certificate for the requested name and key, and pairs both.

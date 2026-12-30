@@ -24,12 +24,12 @@ None; the service passes `Enrolment` (name, address of K22, credential, bundle k
 
 ## Operations
 
-`Identity.Run` renews after two thirds of the certificate's life and refreshes the bundle every 10 minutes and the lists every 5. `Identity.Degraded` says what is out of date.
+With `Enrolment.State`, certificate and key survive a restart of the process in a file on the unit's own memory file system; without it a restarted unit needs a new credential. `Identity.Run` renews after two thirds of the certificate's life and refreshes the bundle every 10 minutes and the lists every 5. `Identity.Degraded` says what is out of date.
 
 ## Security notes
 
 - The bundle key comes with the package. The key inside K22's answer is never used.
 - Peers are known by their URI name, not by DNS name; the chain, the name, the algorithms, withdrawn authorities and the revocation list are checked on every connection.
 - Without a list younger than one hour a new peer is refused; a peer that was already checked stays connected at most until its certificate ends.
-- Certificate keys are created in the process and never leave it.
+- Certificate keys are created in the process and never leave the unit. The state file is readable by the unit's user only and belongs on a memory file system.
 - `localca` is for tests and for the profile `development` only.

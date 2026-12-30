@@ -9,3 +9,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Component names, enrolment with K22, renewal, trust bundle and revocation lists.
 - TLS settings for servers and clients with post-quantum algorithms only.
 - `localca`, a certificate authority for tests and for the development stand-in of K22.
+- Certificate and key can be kept over a restart of the process.

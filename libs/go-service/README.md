@@ -57,6 +57,7 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 | `MYCELVION_<KNN>_K22_ADDRESS` | – | https address of K22 |
 | `MYCELVION_<KNN>_K22_CREDENTIAL_FILE` | – | File with the single-use enrolment credential |
 | `MYCELVION_<KNN>_K22_BUNDLE_KEY_FILE` | – | PEM file with the key that verifies the trust bundle |
+| `MYCELVION_<KNN>_STATE_DIR` | none | Directory on a memory file system of this unit; keeps its certificate over a restart of the process |
 
 ## Operations
 

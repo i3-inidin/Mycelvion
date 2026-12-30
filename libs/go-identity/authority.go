@@ -83,7 +83,8 @@ func newAuthority(address, installation string, settings *tls.Config) (*authorit
 // Bundle implements Source.
 func (a *authority) Bundle(ctx context.Context) (SignedBundle, error) {
 	var bundle SignedBundle
-	return bundle, a.call(ctx, http.MethodGet, "bundles/"+PostQuantum, nil, &bundle)
+	err := a.call(ctx, http.MethodGet, "bundles/"+PostQuantum, nil, &bundle)
+	return bundle, err
 }
 
 // RevocationList implements Source.
@@ -106,13 +107,15 @@ func (a *authority) RevocationList(ctx context.Context, id string, partition int
 func (a *authority) enrol(ctx context.Context, credential, request string) (Issued, error) {
 	var issued Issued
 	body := enrolment{Credential: credential, Request: request, Profile: Profile}
-	return issued, a.call(ctx, http.MethodPost, "credential-enrolments", body, &issued)
+	err := a.call(ctx, http.MethodPost, "credential-enrolments", body, &issued)
+	return issued, err
 }
 
 // renew asks for the next certificate with the current one.
 func (a *authority) renew(ctx context.Context, request string) (Issued, error) {
 	var issued Issued
-	return issued, a.call(ctx, http.MethodPost, "certificates", renewal{Profile, request}, &issued)
+	err := a.call(ctx, http.MethodPost, "certificates", renewal{Profile, request}, &issued)
+	return issued, err
 }
 
 // call sends one request and decodes the answer.
