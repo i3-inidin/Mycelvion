@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.7.0
+  version: 0.7.1
   description: >
     Entries, versions, admissions, the admission check, skills, the agent directory and external
     agents (K04 LLD). Admission only restricts (I-16). Whoever owns an entry, wrote the version or
@@ -312,7 +312,8 @@ paths:
       description: >
         Refused for the owner of the entry (K03 baseline), for whoever asked for the admission and for
         whoever registered the version. The reviewer can narrow the limits and shorten the time, never
-        widen them. An admission replaces the one in force for the entry and the area.
+        widen them. An admission replaces the one in force for the entry and the area. An application
+        whose package has the namespace of another admitted one is refused.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -553,8 +554,8 @@ components:
     Conflict:
       description: >
         The state does not allow this, or the idempotency key belongs to another request
-        (k04.conflict.state, k04.conflict.subject_taken, k04.conflict.version_exists,
-        k04.conflict.not_passed, k04.conflict.revalidation_open)
+        (k04.conflict.state, k04.conflict.subject_taken, k04.conflict.namespace_taken,
+        k04.conflict.version_exists, k04.conflict.not_passed, k04.conflict.revalidation_open)
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }

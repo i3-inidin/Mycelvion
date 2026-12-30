@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.17 (steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 30 Dec 2026, draft 0.18 (when the namespace of a package is taken 2.1; stages of external agents 3.3 and of learned skills 4, L04-3, what is not built 9; steps and rules of a revalidation 3.2; when K08 is asked for the tests of an agent 2.2, 3; two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -62,7 +62,7 @@ The contract [`k04.manifest.v1`](../../../contracts/k04-manifest.schema.yaml) ha
 | `app` | standard app connected via K07: system, K09 connectors, action types (product types, or an action type package of the installation, ADR-0023, admitted with the app), inbound event types, workflow templates |
 | `workflow` | K07 workflow definition (steps, approvals, triggers), see [K07 LLD](../K07-workflows-apps/lld.md); its name is the subject and its version that of the registry |
 
-What the schema cannot say, K04 checks besides it: name, version and purpose of a workflow and name of a skill equal those of the entry and the version; data classes are in the catalogue of K03; an organisational agent has at least risk class `limited`, a people-related one `high`; the namespace of an action type package is neither a prefix of the product nor that of another admitted package, and everything the package adds is inside it (K11 LLD 2.3). The contacts of an agent are not in its manifest, because they are entries of one installation: the request names them, the reviewer narrows them. A tool is admitted at most for the autonomy that its class, its guardian and its outcome guarantee allow (K11 LLD 2.1 and 2.4).
+What the schema cannot say, K04 checks besides it: name, version and purpose of a workflow and name of a skill equal those of the entry and the version; data classes are in the catalogue of K03; an organisational agent has at least risk class `limited`, a people-related one `high`; the namespace of an action type package is no prefix of the product, and everything the package adds is inside it (K11 LLD 2.3). Whether another application has the namespace shows when somebody admits it: at most one application of the installation is in force with a namespace, a suspended one included (`k04.conflict.namespace_taken`). The contacts of an agent are not in its manifest, because they are entries of one installation: the request names them, the reviewer narrows them. A tool is admitted at most for the autonomy that its class, its guardian and its outcome guarantee allow (K11 LLD 2.1 and 2.4).
 
 ### 2.2 Version rules
 
@@ -146,7 +146,7 @@ The internal address book of agents: which agents exist, for whom they act, what
 - **Entries** are listed agent deployments: the admitted agent (K04 entry and version), the person it acts for (K02 deployment `person`; for a personal assistant one entry per personal instance), a handle (K02 deployment `handle`), purpose, a short description and `accepts` (kinds of request it answers, e.g. scheduling). A personal agent is listed only when its person turns listing on in K01; area agents (e.g. an HR assistant) are listed by their responsible person. **Organisational agents** (agent manifest `organisational: true`, bound to a K02 service account, ADR-0025) are shown only to people on the account's user list and to agents whose person is on it.
 - **Who may ask whom** is the intersection of three things: the caller's admission limit `contacts` (set by the reviewer), the K03 decision `agent.request` for the caller's person (default: listed, active agents of the installation; area rules may narrow it), and the receiver's inbound order or its person (K02 LLD part 2, 6.5).
 - `GET /v1/directory` returns only entries the caller may ask, filtered by those rules. Being listed is no promise to answer.
-- **External agents** (ADR-0027): each area keeps an allow-list of external agents (agent card URL, domain, signing key, highest data class to disclose; `/v1/areas/{area}/external-agents`, four eyes) that its agents may ask; the reviewer sets `contacts` to entries of that list. Front agents with `exposure: external` are not in the internal directory; their cards are published by K01.
+- **External agents** (ADR-0027, stage 3): each area keeps an allow-list of external agents (agent card URL, domain, signing key, highest data class to disclose; `/v1/areas/{area}/external-agents`, four eyes) that its agents may ask; the reviewer sets `contacts` to entries of that list. Front agents with `exposure: external` are not in the internal directory; their cards are published by K01.
 - **Across areas** (ADR-0024): the directory covers listed agents of all areas of the installation; asking an agent of another area is allowed by the baseline exception, unless that area's rules switch it off. The request gives no rights in the other area.
 - The directory is rebuilt from K04 admissions and K02 deployment events; a suspended agent or a revoked admission disappears within 10 s.
 
@@ -160,7 +160,7 @@ Components that run what is registered read entries and manifests on their own a
 
 ## 4. Skills
 
-- Published by the K12 publisher as action `skill.publish` through K11: K03, rulebook (skill text is content), token, evidence.
+- Published by the K12 publisher (stage 3, K12 LLD 3.4) as action `skill.publish` through K11: K03, rulebook (skill text is content), token, evidence.
 - `personal` skills are admitted for their owner immediately; `team` and `area` skills need review like any version.
 - **Area skills** (e.g. the company's writing rules or the new AI policy) are admitted **once** for all admitted agents of the area that declare the skill slot `area`; agents load the admitted version at session start. Because a skill is text only and never widens limits, this does not re-admit the agents; K08 runs a suite refresh in shadow (K08 LLD 6.1) and K04 withdraws the skill version if the refresh shows regressions.
 - A skill is text only. Tools it mentions must be admitted for the agent separately; a skill never widens limits.
@@ -183,6 +183,7 @@ Exports a version as a package: manifest, skill text, K08 test suite, signed wit
 | `k04.invalid.purpose` | Manifest declares a purpose outside the boundary of ADR-0026 |
 | `k04.invalid.limits` | Limits or end date are wider than allowed |
 | `k04.conflict.subject_taken` | Another active entry of the kind and area has this subject |
+| `k04.conflict.namespace_taken` | Another application that is in force has the namespace of this package |
 | `k04.conflict.version_exists` | Version already registered |
 | `k04.conflict.not_passed` | K08 has not passed exactly this version of an agent |
 | `k04.conflict.state` | Entry retired, admission already decided or ended, or already proposed |
@@ -206,6 +207,7 @@ Two instances, PostgreSQL (CloudNativePG). Each of them ends admissions whose la
 |---|---|---|
 | L04-1 | Trusted publishers for the marketplace | Stage 4: INIDIN as first publisher; customers add their own |
 | L04-2 | Mapping of risk class to EU AI Act categories | Risk class `high` when the agent's purpose falls under Annex III; K17 reviews the mapping |
+| L04-3 | No agent reaches K04 itself: the token of a step is made out to a crossing, K01 or K05 (K02 LLD part 2, 4). `listDirectory` and `getSkill` speak of agents that call, and nothing says which people may read a skill | K01 asks the directory for the person whose agent it is, and names the agent. K06 loads skills on its own account, with the check and `getVersion`; people read them as in 3.4 |
 
 ---
 
@@ -216,3 +218,7 @@ Two instances, PostgreSQL (CloudNativePG). Each of them ends admissions whose la
 | A change is effective and evidenced (3, step 4) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a change that did not take place; the caller got an error | K13 learns who decided only from the forwarded token, which K04 does not keep. The other order would let a change take effect without its proof (I-03) |
 | The check reads an index in memory that is rebuilt from events (1) | It reads the database, with an index for the question | An index in memory follows a change by the way of its event, so a revoked admission would count a little longer in one instance than in the other. The database answers within the target of the design, which a test measures with 20,000 admissions |
 | Owner and responsible person are people (2) | K04 checks the form of the pseudonym, not whether the person is still active | K02 has no operation that tells K04 |
+| Directory of agents (3.3) | Not built: `listDirectory` answers `k04.unavailable.not_built` | K02 has no agents and deployments yet. Nothing in its contract tells K04 which deployments there are, for whom, under which handle, and which of them are listed |
+| Allow-list of external agents (3.3) | Not built: `listExternalAgents` and `addExternalAgent` answer the same | Outward-facing agents come in stage 3 |
+| Skills (4) | People register and admit them like every other kind. Nothing takes over or withdraws what K12 has learned, and `getSkill` is not built | The publisher of K12 comes in stage 3 and needs K11, K19 and the K20 library guardian. Who may read a skill is open (L04-3) |
+| People-related agents (3, step 3) | They can be registered, but a request for their admission answers `k04.unavailable.not_built` | K17 has no operation yet that says whether its review is done. Without the review the feature switch alone must not let them in |

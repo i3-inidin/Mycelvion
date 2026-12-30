@@ -28,6 +28,13 @@ ORDER BY major DESC, minor DESC, patch DESC LIMIT $5`
 WHERE entry = $1 AND major = $2 AND minor = $3 AND patch < $4
 ORDER BY patch DESC LIMIT 1`
 
+	// claimNamespace lets one change at a time decide about a namespace.
+	claimNamespace = "SELECT pg_advisory_xact_lock(hashtextextended('namespace ' || $1::text, 0))"
+	namespaceTaken = `SELECT EXISTS (
+  SELECT FROM entry JOIN admission ON admission.entry = entry.id JOIN version USING (entry, major, minor, patch)
+  WHERE kind = 'app' AND entry.id <> $2 AND admission.state IN ('admitted', 'suspended', 'revalidation')
+    AND manifest::jsonb #>> '{package,namespace}' = $1)`
+
 	addVersion = "INSERT INTO version (" + versionColumns + ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)"
 )
 
@@ -94,4 +101,14 @@ func (b *book) AddVersion(ctx context.Context, entry registry.Entry, version reg
 // Before implements registry.Book.
 func (b *book) Before(ctx context.Context, entry wire.ID, number registry.Number) (*registry.Version, error) {
 	return one(ctx, b.tx, versionOf, versionBefore, string(entry), number.Major, number.Minor, number.Patch)
+}
+
+// NamespaceTaken implements registry.Book.
+func (b *book) NamespaceTaken(ctx context.Context, namespace string, entry wire.ID) (bool, error) {
+	if _, err := b.tx.Exec(ctx, claimNamespace, namespace); err != nil {
+		return false, err
+	}
+	var taken bool
+	err := b.tx.QueryRow(ctx, namespaceTaken, namespace, string(entry)).Scan(&taken)
+	return taken, err
 }

@@ -126,8 +126,32 @@ func (r *Registry) Decide(
 			return Admission{}, err
 		}
 	}
+	if err := r.mayUseNames(ctx, book, asked); err != nil {
+		return Admission{}, err
+	}
 	decided.State = Admitted
 	return r.admit(ctx, book, Event(Admitted), decided)
+}
+
+// mayUseNames refuses an application when another one has the namespace of its package. Every name of an
+// action type has one meaning in the whole installation (K11 LLD 2.3).
+func (r *Registry) mayUseNames(ctx context.Context, book Book, asked Admission) error {
+	if asked.About.Kind != App {
+		return nil
+	}
+	version, err := book.Version(ctx, asked.Entry, asked.Number)
+	if err != nil {
+		return err
+	}
+	declared, err := r.checkManifest(asked.About, *version)
+	if err != nil || declared.Namespace == "" {
+		return err
+	}
+	taken, err := book.NamespaceTaken(ctx, declared.Namespace, asked.Entry)
+	if err == nil && taken {
+		err = refuse(NamespaceTaken, "package: another application has the namespace "+declared.Namespace)
+	}
+	return err
 }
 
 // known returns an admission that a change is about.

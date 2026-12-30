@@ -4,7 +4,7 @@
 
 Keeps what may run on the platform: agents, models, tools, skills, knowledge spaces, apps and workflows, with their versions and with their admissions per area. Design: [HLD](../../docs/components/K04-registry-marketplace/hld.md), [LLD](../../docs/components/K04-registry-marketplace/lld.md).
 
-Built so far: the entries, with who answers for them, their versions, admissions by two people, what happens to an admission after that, the block of an agent because of an incident until K08 has tested it again, and the check with which components ask whether something may run. Every other operation answers `k04.unavailable.not_built`. So does a request for the admission of a people-related agent, because K17 is not connected yet.
+Built so far: the entries, with who answers for them, their versions, admissions by two people, what happens to an admission after that, the block of an agent because of an incident until K08 has tested it again, and the check with which components ask whether something may run. Not built are the directory of agents, the list of external agents, `getSkill`, and the admission of people-related agents; all of them answer `k04.unavailable.not_built`. The [LLD](../../docs/components/K04-registry-marketplace/lld.md) says in section 9 what each of them waits for.
 
 ## Contracts
 
