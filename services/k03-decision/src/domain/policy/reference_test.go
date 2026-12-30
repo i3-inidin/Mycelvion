@@ -104,7 +104,11 @@ func (r cedarCLI) json(name string, value any) {
 
 func TestReferenceAgrees(t *testing.T) {
 	cli := newCLI(t)
-	combination, text := everything(t)
+	sets, text := everything(t)
+	combination, err := sets.Apply(sets.Features)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cli.file("policies.cedar", text)
 	cli.file("schema.cedarschema", schemaText)
 	cli.compareChecks(combination.schema)

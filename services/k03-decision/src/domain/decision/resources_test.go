@@ -53,8 +53,12 @@ func TestEveryResourceGetsItsOwnResult(t *testing.T) {
 }
 
 func TestQuestionMustBeUnderstood(t *testing.T) {
-	entry := func(kind, id, attribute, value string) Resource {
-		return Resource{Type: kind, ID: id, Attributes: map[string]any{attribute: value}}
+	entry := func(kind, id string, attributes ...string) Resource {
+		made := Resource{Type: kind, ID: id, Attributes: map[string]any{}}
+		for pair := range slices.Chunk(attributes, 2) {
+			made.Attributes[pair[0]] = pair[1]
+		}
+		return made
 	}
 	incomplete, unknown := document("doc-2"), document("doc-2")
 	delete(incomplete.Attributes, "area")
@@ -68,8 +72,16 @@ func TestQuestionMustBeUnderstood(t *testing.T) {
 		{"store of somebody else", "personal.read", entry("PersonalStore", string(bob), "owner", string(anna))},
 		{"feature of another area", "feature.manage", entry("Feature", "people.x@finance", "area", "sales")},
 		{"credential of another owner", "secret.manage", entry("Secret", "k10/mail", "owner", "k11")},
-		{"halt of another scope", "halt.order", entry("HaltScope", "installation", "scope", "area")},
+		{"halt of another scope", "halt.order", entry("HaltScope", "installation", "scope", "tool")},
+		{"halt of another area", "halt.order", entry("HaltScope", "area/finance", "scope", "area", "area", "sales")},
+		{"halt of an area nobody names", "halt.order", entry("HaltScope", "area/finance", "scope", "area")},
 		{"evidence of another area", "audit.read", entry("AuditScope", "finance", "area", "sales")},
+		{"costs of another area", "cost.read", entry("CostScope", "finance", "area", "sales")},
+		{"data requests of another area", "privacy.manage", entry("PrivacyScope", "finance", "area", "sales")},
+		{"rule documents of another area", "rule.read", entry("RuleSet", "finance", "area", "sales")},
+		{"use of knowledge elsewhere", "knowledge.manage", entry("KnowledgeScope", "area/finance", "area", "sales")},
+		{"routing in an area nobody names", "model.manage", entry("ModelCatalogue", "area/finance")},
+		{"all models as those of an area", "model.manage", entry("ModelCatalogue", "installation", "area", "sales")},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			world := newWorld(t)

@@ -64,11 +64,7 @@ func (w *world) observe(area ...*policy.Set) *observed {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	rules, err := product.Combine(area, func(string) bool { return true })
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	made := &observed{rules: rules}
+	made := &observed{rules: combine(w.t, product, area...)}
 	w.shadows = append(w.shadows, made)
 	return made
 }

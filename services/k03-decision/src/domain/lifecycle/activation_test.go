@@ -14,7 +14,7 @@ import (
 
 func TestActivationGoesStepByStep(t *testing.T) {
 	world := newWorld(t)
-	world.versions = []Version{world.stored(proposal(), 1, Approved)}
+	world.versions, world.on = []Version{world.stored(proposal(), 1, Approved)}, []string{absences}
 	before, err := world.InForce("sales")
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +31,7 @@ func TestActivationGoesStepByStep(t *testing.T) {
 	if activated.State != Active || string(activated.Signature) != statement || activated.Evidence.Sequence != 7 {
 		t.Errorf("activated %+v", activated)
 	}
-	if !slices.Equal(world.order, []string{"prepare", "sign", "confirm sales 1", "prove"}) {
+	if !slices.Equal(world.order, []string{"prepare", "sign", "confirm sales 1", "prove", "settle"}) {
 		t.Errorf("order %q", world.order)
 	}
 	step := world.steps[0]

@@ -28,10 +28,13 @@ type Example struct {
 	Action    string         `json:"action"`
 	Resource  string         `json:"resource"`
 	Context   jsontext.Value `json:"context"`
+	// Features are the operator features that are on; all others are off.
+	Features []string `json:"features,omitzero"`
 }
 
-// readExamples reads the format of cases.tsv: expected answer, name, principal, action, resource and
-// context, separated by tabs. Lines that begin with # are comments.
+// readExamples reads the format of cases.tsv: expected answer, name, principal, action, resource, context
+// and, where the example needs some, operator features, separated by tabs. Lines that begin with # are
+// comments.
 func readExamples(text []byte) ([]Example, error) {
 	var examples []Example
 	for line := range strings.Lines(string(text)) {
@@ -40,13 +43,17 @@ func readExamples(text []byte) ([]Example, error) {
 			continue
 		}
 		fields := strings.Split(line, "\t")
-		if len(fields) != 6 || fields[0] != "ALLOW" && fields[0] != "DENY" {
+		if len(fields) != 6 && len(fields) != 7 || fields[0] != "ALLOW" && fields[0] != "DENY" {
 			return nil, fmt.Errorf("example %.80q is not in the format of cases.tsv", line)
 		}
-		examples = append(examples, Example{
+		example := Example{
 			Name: fields[1], Expected: strings.ToLower(fields[0]), Principal: fields[2], Action: fields[3],
 			Resource: fields[4], Context: jsontext.Value(fields[5]),
-		})
+		}
+		if len(fields) == 7 {
+			example.Features = strings.Fields(fields[6])
+		}
+		examples = append(examples, example)
 	}
 	return examples, nil
 }

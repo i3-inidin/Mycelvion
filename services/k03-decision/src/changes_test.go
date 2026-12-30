@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-features"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
@@ -25,11 +26,12 @@ import (
 // atOnce is much less than the ten seconds for which facts are used without an event.
 const atOnce = 4 * time.Second
 
-// watched is what the unit hears of K02 and K04.
+// watched is what the unit hears of K02, K04 and K18.
 var watched = []transport.Follow{
 	{Provider: identity.Events, Subject: identity.Persons},
 	{Provider: identity.Events, Subject: identity.Revocations},
 	{Provider: registry.Events, Subject: registry.Changes},
+	features.Watched,
 }
 
 // proof stands for the entry in the evidence chain that every event names.

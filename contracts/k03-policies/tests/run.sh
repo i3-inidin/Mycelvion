@@ -9,7 +9,8 @@ cat "$dir"/../*.cedar > "$policies"
 # A warning means a rule that can never apply, which is a mistake too.
 cedar validate --deny-warnings --schema "$schema" --schema-format cedar --policies "$policies" >/dev/null
 fail=0
-while IFS=$'\t' read -r expected name principal action resource context; do
+# Here every rule applies, as if all operator features were on, so nobody looks at the last column.
+while IFS=$'\t' read -r expected name principal action resource context _; do
   [[ "$expected" == \#* || -z "$expected" ]] && continue
   printf '%s' "$context" > "$ctx"
   out=$(cedar authorize --schema "$schema" --schema-format cedar --policies "$policies" \

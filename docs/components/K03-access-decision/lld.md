@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.20 (data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; decisions that were made before 10.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 30 Dec 2026, draft 0.22 (operator features in the rules of an area 5.1, 5.2, 8, 9; when an activation is answered 5.3; IDs and areas of rule sets and scopes 4.1; decisions that were made before 10.1; data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -153,7 +153,7 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 
 ### 4.1 Resources in a question
 
-The caller sends the attributes of the entity by their name in the schema. People are named by their pseudonym, groups and areas by their ID. K03 adds only facts about people (K02), also about others a rule looks at, e.g. the owner's manager. Where the ID repeats an attribute (`PersonalStore`, `Feature`, `Secret`, `HaltScope`, `AuditScope`), both must agree, because the evidence names only the ID.
+The caller sends the attributes of the entity by their name in the schema. People are named by their pseudonym, groups and areas by their ID. K03 adds only facts about people (K02), also about others a rule looks at, e.g. the owner's manager. Where the ID repeats an attribute (`PersonalStore`, `Feature`, `Secret`, `AuditScope`, `CostScope`, `PrivacyScope`, `RuleSet`; `HaltScope`, `KnowledgeScope` and `ModelCatalogue` when they name an area), both must agree, because the evidence names only the ID.
 
 | Type | ID | Mandatory attributes | Optional | Asked by |
 |---|---|---|---|---|
@@ -197,7 +197,7 @@ New product action types are added with K11's action catalogue (stage 2); each n
 
 Files: [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar), [`default.cedar`](../../../contracts/k03-policies/default.cedar), and an example area set [`example-area-finance.cedar`](../../../contracts/k03-policies/example-area-finance.cedar) that shows how the role `payment.approve` from the Actarius rulebook moves to K03 (O-02). Every policy carries `@id` and `@reason`; the ID is what appears in decisions and evidence. An annotation K03 does not know is refused: a misspelt `@feature` would otherwise be a rule that applies although its feature is off. The ID of a policy in an area set begins with the name of the set and a dot, so no two sets collide and nobody passes a rule off as one of the baseline. An area set applies only in its area, whatever its rules say: K03 combines the policies per area.
 
-**Feature-bound rules (ADR-0028):** a `permit` rule may carry `@feature("<feature>")` with an ID from the K18 feature catalogue (e.g. `default.team.absence-read` with `people.manager-absence-read`). K03 compiles the policy set per area without the rules whose feature is off there, recompiles on the event `k18.feature`, and treats an unknown state as off. Only `permit` rules are feature-bound, so switching off can only narrow. Hard limits are `forbid` rules in the baseline and never carry `@feature`. The rule `default.feature.admins-manage` lets the group `feature-admins` of the area switch features; `baseline.admin.no-agent` keeps agents out.
+**Feature-bound rules (ADR-0028):** a `permit` rule may carry `@feature("<feature>")` with a feature that K03 enforces according to the K18 feature catalogue (e.g. `default.team.absence-read` with `people.manager-absence-read`). K03 refuses a proposal with any other, because K18 would never tell it that such a feature is on. For every question K03 leaves out the rules whose feature is off in the area at that moment; a feature whose state is unknown is off. So a switch counts from the next question on. Only `permit` rules are feature-bound, so switching off can only narrow. Hard limits are `forbid` rules in the baseline and never carry `@feature`. The rule `default.feature.admins-manage` lets the group `feature-admins` of the area switch features; `baseline.admin.no-agent` keeps agents out.
 
 ### 5.2 Lifecycle
 
@@ -218,14 +218,15 @@ stateDiagram-v2
 1. **Propose:** an area administrator submits Cedar text and test cases. K03 validates against the schema (strict mode), runs the test cases of this set and those in which a rule of the baseline denies, both against the combination that would apply in the area, and refuses the proposal if any fails (`k03.invalid.policy_set`). Cases of the default tier are left out, because an area may narrow it. The proposer sees the details, at most 50 (this is the only place where K03 explains a denial to a non-reviewer).
    - The names `baseline` and `default` and what begins with them and a dot belong to the shipped sets. A name belongs to one area for good.
    - The cases of the contract and their entities are part of the program. A proposal can add entities for its own cases, but not change a shipped one, because a reader would not expect it.
-   - In one area at most 200 rules can permit and 200 can forbid: an evidence entry names every determining rule and has room for so many (K13 LLD 2.2).
+   - A test case names the operator features that are on for it; all others are off. So a set shows what its feature-bound rules do in both states.
+   - In one area at most 200 rules can permit and 200 can forbid, with every feature on: an evidence entry names every determining rule and has room for so many (K13 LLD 2.2).
 2. **Approve:** a second person with `policy.approve` on the area, not the proposer, reads the version (`getPolicySet`) and approves with a justification. They can reject it as well, and the proposer can withdraw it, as long as it is not active. If the proposal is marked `co_determination` (monitoring of employees; customer side, e.g. works council), the installation can require an additional approval role.
 3. **Shadow (recommended):** the new version is evaluated next to the active one without effect; the shadow report counts newly allowed and newly denied decisions per action and rule, without resource names.
    - Every instance compares after the answer has left, one question at a time, so an answer neither waits for the shadow version nor depends on it. Only what reaches step 6 is compared: the steps before do not depend on policies.
    - At most 2,000 resources wait for their comparison in an instance. What is more, and questions for which K02 does not answer about a person whom only the shadow version looks for, are counted as skipped. A report with many skipped decisions says little.
-   - The instances look for shadow versions every 5 s and add their numbers to the report as often. They need no agreement about it (5.3). Other sets of the area can change meanwhile: each version is always compared with the rules in force at that moment, so every difference comes from this version alone.
+   - The instances look for shadow versions every 5 s and add their numbers to the report as often. They need no agreement about it (5.3). Other sets of the area and operator features can change meanwhile: each version is always compared with the rules in force at that moment and with the same features on, so every difference comes from this version alone.
    - A set has one version in shadow mode at a time, and it must be based on the active one. Its report stays when it becomes active or is rejected, until the next version of the set goes into shadow mode.
-4. **Activate:** the checks of step 1 run again, because other sets of the area may have changed. When every running instance has loaded the new combination (5.3), K03 signs the version (K18, key `k03.policy`), writes `k03.policy-set` to K13, and only then switches. A version can only replace the active version it was based on (`k03.conflict.version`). The combined **policy version** of an area is `<baseline>.<default>.<hash over the rules in force there>`; every decision names it. K03 signs the canonical JSON (RFC 8785) of set, area, version and hash, and every instance checks that signature before it uses the rules.
+4. **Activate:** the checks of step 1 run again, because other sets of the area may have changed. When every running instance has loaded the new combination (5.3), K03 signs the version (K18, key `k03.policy`), writes `k03.policy-set` to K13, and only then switches. A version can only replace the active version it was based on (`k03.conflict.version`). The combined **policy version** of an area is `<baseline>.<default>.<hash over the rules in force there>`; every decision names it. The hash covers the sets and the rules that are left out, so the version also changes when a feature is switched that a rule belongs to. K03 signs the canonical JSON (RFC 8785) of set, area, version and hash, and every instance checks that signature before it uses the rules.
 5. **Rollback:** a version that was in force before comes back by the same step with mode `rollback`, under the same conditions and with a new signature.
 
 **Rights and proof.** K03 asks itself (3.1) whether somebody may read, propose, approve or reject, so these questions are in the evidence like any other. Whether a version exists is only said to somebody who has the right in its area. Every step is in the evidence chain before it is stored. If the store fails in between, the chain has a step that did not take place, never the reverse.
@@ -238,7 +239,7 @@ Each instance decides from memory, so all of them have to change the rules toget
 
 1. Every instance looks at the plan once a second, and every 100 ms while a version is being prepared. It loads that version beside the rules in force, without any effect, and says so.
 2. When all have said so, K03 signs the version. One transaction then makes sure that nobody is missing, writes the evidence, changes the states and raises the generation. If an instance is still missing after 10 s, nothing changes (`k03.halted.policy_version`). One version is prepared at a time (`k03.conflict.state`).
-3. Each instance takes over the rules of the new generation and says so. As soon as nobody is behind, the event leaves. Events about other steps do not wait and can overtake it.
+3. Each instance takes over the rules of the new generation and says so. As soon as nobody is behind, the event leaves, and whoever activated the version gets the answer. Events about other steps do not wait and can overtake it.
 
 | An instance that | does |
 |---|---|
@@ -250,7 +251,7 @@ Each instance decides from memory, so all of them have to change the rules toget
 | starts | load and check all areas before it joins; it does not start without one of them |
 | ends | leave, so nobody waits for it |
 
-After a switch an instance therefore decides by the old rules for normally less than a second and never longer than 5 s; the event says that this is over. Somebody has to restore the store when an area halts: K03 does not go back to other rules by itself.
+After a switch an instance therefore decides by the old rules for normally less than a second and never longer than 5 s. If an instance says nothing in this time, the answer to the activation leaves nevertheless, because that instance has stopped deciding, and only the event waits. So whoever has the answer can rely on the new rules, whichever instance decides next. Somebody has to restore the store when an area halts: K03 does not go back to other rules by itself.
 
 ---
 
@@ -289,6 +290,7 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 | Admissions | Loaded on demand from `k04.registry.v1` `/v1/check`, cached as long as K04 says, ≤ 60 s, invalidated by `k04.admission.changed` at once. A model without a name that K04 could have registered is not admitted |
 | Evidence | Written through K13's gRPC write path; batches of decisions from the same instance are grouped with `WriteBatch` within 5 ms |
 | Policies | In memory in every instance. All have loaded a new version before it comes into force, and the event leaves when all decide with it (5.3). An instance that is behind, or cannot know whether it is, answers `503` |
+| Operator features | The state from `k18.features.v1` is asked for every 20 s and after every event `k18.feature` that switches something on; an answer counts for 60 s. What an event switches off is off at once ([go-features](../../../libs/go-features/README.md)) |
 | Configuration | GitOps; profile values only |
 
 ---
@@ -302,7 +304,7 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 | K14 unreachable for 30 s | Halt (K14 contract) |
 | K13 unreachable | Halt (I-03) |
 | Policy store unreachable | Running instances decide by the rules in memory for 4.5 minutes and then halt (`halted.policy_version`), because others could have changed them (5.3). Policy sets can neither be read nor changed |
-| K18 unreachable | Decisions go on; no activation; an instance that starts waits, if an area has rules of its own |
+| K18 unreachable | Decisions go on; no activation; an instance that starts waits, if an area has rules of its own. After 60 s without the state of the operator features all of them are off |
 | Instances on different policy versions | Only while they take over new rules: normally less than a second, never longer than 5 s (5.3) |
 | Invalid policy reaches activation | Impossible by schema validation and tests; if the evaluator still errors at runtime, the request is denied (`rule_error`) and K15 alerts. Cedar itself would skip the rule and might allow |
 
@@ -376,5 +378,4 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | Receivers ignore unknown members (interface catalogue 2) | K03 refuses them | Each could be the one that restricts (2) |
 | Step 4 checks agent, delegation and plan step | Every token with an actor and every service account is denied with `agents_closed` | K02 does not offer these facts yet |
 | Changes of catalogues (6), administration as its own deployment (1) | The shipped catalogues apply; the unit that decides also answers the operations about policy sets | L03-9; one unit is enough for the size of these operations |
-| Feature-bound rules follow the state of K18 (5.1) | They never apply | Nothing asks K18 yet; unknown is off |
 | An explanation names the decisions of K16 and K11 in the same run (`related`, ADR-0017) | The member is absent | K03 can read only its own entries; K13 does not show entries to people yet |

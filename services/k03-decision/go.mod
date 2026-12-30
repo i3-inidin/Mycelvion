@@ -13,6 +13,7 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-events v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-features v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
@@ -44,6 +45,7 @@ replace (
 	github.com/i3-inidin/Mycelvion/libs/go-callctx => ../../libs/go-callctx
 	github.com/i3-inidin/Mycelvion/libs/go-contract => ../../libs/go-contract
 	github.com/i3-inidin/Mycelvion/libs/go-events => ../../libs/go-events
+	github.com/i3-inidin/Mycelvion/libs/go-features => ../../libs/go-features
 	github.com/i3-inidin/Mycelvion/libs/go-identity => ../../libs/go-identity
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq => ../../libs/go-jose-pq
 	github.com/i3-inidin/Mycelvion/libs/go-problem => ../../libs/go-problem

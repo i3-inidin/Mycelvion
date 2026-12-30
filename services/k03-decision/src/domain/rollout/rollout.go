@@ -69,6 +69,8 @@ type Store interface {
 	Missing(ctx context.Context, preparation string) ([]string, error)
 	// End ends a preparation, if it lasts.
 	End(ctx context.Context, preparation string) error
+	// Behind reports whether an instance has not said yet that it decides by the rules in force.
+	Behind(ctx context.Context) (bool, error)
 
 	// InForce returns the versions in force in all areas with their content, and their generation.
 	InForce(ctx context.Context) ([]lifecycle.Version, int64, error)

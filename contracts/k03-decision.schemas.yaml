@@ -398,8 +398,9 @@ $defs:
       policies:
         description: >
           Cedar policy text. Every policy needs @id, beginning with the name of the set and a dot, and
-          @reason; a permit may carry @feature (ADR-0028). Any other annotation is refused. An empty
-          text ends the rules of the set.
+          @reason. A permit may carry @feature with an operator feature that K03 enforces
+          (k18.feature-catalogue.v1): it applies only while that is on in the area (ADR-0028). Any
+          other annotation is refused. An empty text ends the rules of the set.
         type: string
         maxLength: 262144
       disabled_defaults:
@@ -438,6 +439,14 @@ $defs:
       action: { $ref: "#/$defs/Action" }
       resource: { $ref: "#/$defs/EntityText" }
       context: { type: object }
+      features:
+        description: >
+          Operator features that are on in this case; all others are off. Only features that K03
+          enforces.
+        type: array
+        maxItems: 20
+        uniqueItems: true
+        items: { $ref: "k18-features.openapi.yaml#/components/schemas/FeatureId" }
   EntityText:
     description: An entity without the namespace, e.g. Person::"p-anna"
     type: string

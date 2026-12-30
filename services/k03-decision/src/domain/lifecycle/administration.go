@@ -50,6 +50,7 @@ type Administration struct {
 	Checker   *Checker
 	Decider   Decider
 	Rules     decision.Rules
+	Switches  policy.Switches
 	Store     Store
 	Evidence  Evidence
 	Instances Instances

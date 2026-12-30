@@ -20,7 +20,10 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
 
-// shelf is a Store in memory.
+// absences is the only operator feature here.
+const absences = "people.manager-absence-read"
+
+// shelf is a Store in memory, and knows the operator features.
 type shelf struct {
 	t        *testing.T
 	checker  *lifecycle.Checker
@@ -31,6 +34,8 @@ type shelf struct {
 	// reports has what was counted, by the name of the set.
 	reports map[string]decision.Comparison
 	failure error
+	// on are the features that are on in every area.
+	on []string
 }
 
 // inTime runs a test in simulated time with these versions in the store. An instance looks at them.
@@ -40,17 +45,24 @@ func inTime(t *testing.T, test func(store *shelf), versions ...lifecycle.Version
 	if err != nil {
 		t.Fatal(err)
 	}
-	checker, err := lifecycle.NewChecker(product)
+	checker, err := lifecycle.NewChecker(product, []string{absences})
 	if err != nil {
 		t.Fatal(err)
 	}
 	synctest.Test(t, func(t *testing.T) {
 		store := &shelf{t: t, checker: checker, versions: versions, reports: map[string]decision.Comparison{}}
-		store.watching = NewVersions(store, checker)
+		store.watching = NewVersions(store, checker, store)
 		go func() { _ = store.watching.Run(t.Context()) }()
 		synctest.Wait()
 		test(store)
 	})
+}
+
+// On implements policy.Switches.
+func (s *shelf) On(wire.Area) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.on
 }
 
 // in returns the versions of a state.
@@ -103,7 +115,11 @@ func (s *shelf) beside(inForce ...lifecycle.Version) []decision.Shadow {
 // name returns the name of the rules in the area sales with these versions in force.
 func (s *shelf) name(inForce ...lifecycle.Version) string {
 	s.t.Helper()
-	rules, err := s.checker.Combine(inForce)
+	sets, err := s.checker.With(inForce)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	rules, err := sets.Apply(s.On("sales"))
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -151,6 +167,23 @@ func TestAShadowDiffersFromTheRulesInForceInOneSet(t *testing.T) {
 		store.set(nil, next)
 		has(nil, next)
 	}, active, next, desk)
+}
+
+// No difference may come from a feature that was switched between two looks.
+func TestAShadowAppliesTheFeaturesOfTheRulesInForce(t *testing.T) {
+	next := stored(t, "sales", 1, lifecycle.Shadow)
+	inTime(t, func(store *shelf) {
+		store.mu.Lock()
+		store.on = []string{absences}
+		store.mu.Unlock()
+		if found := store.beside(); len(found) != 0 {
+			t.Errorf("%d versions are compared without the feature", len(found))
+		}
+		store.set(nil, next)
+		if found := store.beside(); len(found) != 1 || found[0].Rules().Version != store.name(next) {
+			t.Errorf("%d versions are compared with the feature", len(found))
+		}
+	}, next)
 }
 
 func TestNumbersReachTheReportOnce(t *testing.T) {

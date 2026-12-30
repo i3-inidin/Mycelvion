@@ -162,7 +162,7 @@ func TestHaltCoversActionTypesButNotItsOwnEnd(t *testing.T) {
 	world.halted = errors.New("halted")
 	world.people[anna].Groups = []string{"halt-operators"}
 	call.Purpose, call.Caller = "operations", "k14"
-	scope := Resource{Type: "HaltScope", ID: "area/sales", Attributes: map[string]any{"scope": "area"}}
+	scope := Resource{Type: "HaltScope", ID: "area/sales", Attributes: map[string]any{"scope": "area", "area": "sales"}}
 	for _, action := range []string{"halt.order", "halt.release"} {
 		decision := world.decide(call, Question{Action: action, Resources: []Resource{scope}})
 		if finding := decision.Findings[0]; !finding.Allowed {
