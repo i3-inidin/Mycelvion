@@ -69,13 +69,27 @@ func (s *stage) begin(more map[string]string) {
 	s.t.Helper()
 	settings := map[string]string{
 		"EVENTS_ADDRESS": "127.0.0.1:1", "K18_ADDRESS": s.vault.address, "TELEMETRY_INTERVAL": "1s",
-		"PROVIDER_HOSTS": s.site.Host, "PROVIDER_ANCHORS_FILE": file(s.t, s.site.Anchor),
 	}
+	maps.Copy(settings, allowing(s.t, map[string][]byte{s.site.Host: s.site.Anchor}))
 	maps.Copy(settings, more)
 	s.unit = s.Start(component(), settings)
 	s.gateway = s.Client("k10", client.Provider{
 		Workload: "k10-adapter", Address: s.unit.Address(), Contract: api.Provider, Timeout: patience,
 	}, nil)
+}
+
+// allowing is the setting of an operator who allows calls to some hosts, each with its trust anchor.
+func allowing(t *testing.T, hosts map[string][]byte) map[string]string {
+	t.Helper()
+	providers := []map[string]string{}
+	for host, anchor := range hosts {
+		providers = append(providers, map[string]string{"host": host, "trust_anchor": string(anchor)})
+	}
+	text, err := json.Marshal(map[string]any{"providers": providers})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return map[string]string{"CONFIGURATION_FILE": file(t, text)}
 }
 
 // file writes a file that lasts as long as the test.

@@ -90,7 +90,10 @@ func TestWhatComesInsteadOfAnAnswer(t *testing.T) {
 }
 
 func TestOnlyHostsOfTheOperatorAreCalled(t *testing.T) {
-	s := start(t, map[string]string{"PROVIDER_HOSTS": "models.example.org, api.example.org:8443"})
+	s := prepare(t)
+	s.begin(allowing(t, map[string][]byte{
+		"models.example.org": s.site.Anchor, "api.example.org:8443": s.site.Anchor,
+	}))
 	got := s.ask(s.run(), s.question("some-model", "Hello"), nil)
 	if got.code() != "k10.forbidden.provider_host" || got.refusal.Evidence == nil {
 		t.Errorf("refused with %+v", got.refusal)
@@ -100,9 +103,10 @@ func TestOnlyHostsOfTheOperatorAreCalled(t *testing.T) {
 	}
 }
 
+// An authority counts only for the host it is named with.
 func TestAProviderNeedsATrustedCertificate(t *testing.T) {
-	other := site.Start(t, models.New(""))
-	s := start(t, map[string]string{"PROVIDER_ANCHORS_FILE": file(t, other.Anchor)})
+	s, other := prepare(t), site.Start(t, models.New(""))
+	s.begin(allowing(t, map[string][]byte{s.site.Host: other.Anchor, other.Host: s.site.Anchor}))
 	got := s.ask(s.run(), s.question("some-model", "Hello"), nil)
 	if got.code() != "k10.unavailable.provider_failed" || len(s.provider.Questions()) != 0 {
 		t.Errorf("code %q after %d questions", got.code(), len(s.provider.Questions()))
@@ -112,7 +116,7 @@ func TestAProviderNeedsATrustedCertificate(t *testing.T) {
 // A model server of the installation stands behind a companion. It needs neither the list of the
 // operator nor a credential.
 func TestModelServersOfTheInstallation(t *testing.T) {
-	s := start(t, map[string]string{"PROVIDER_HOSTS": ""})
+	s := start(t, allowing(t, nil))
 	model := httptest.NewServer(models.New(""))
 	defer model.Close()
 	target := map[string]any{

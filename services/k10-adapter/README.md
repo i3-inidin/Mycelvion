@@ -16,6 +16,7 @@ The gateway `k10-gateway` has decided everything before: which model gets the ca
 | Contract | Version | Role |
 |---|---|---|
 | `k10.provider.v1` | 0.2 | provided, for `k10` only |
+| `k10.configuration.v1` | 0.1 | read at the start |
 | `k18.secrets.v1` | 0.1 | called: credentials of the providers |
 | `k18.events.v1` | 0.5 | watched: a credential has changed |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
@@ -34,12 +35,31 @@ In addition to the settings of every unit ([go-service](../../libs/go-service/RE
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MYCELVION_K10_PROVIDER_HOSTS` | none | Hosts of providers to which calls may go, separated by commas, each with its port if that is not 443. No patterns. Without a host only model servers of the installation can be called |
-| `MYCELVION_K10_PROVIDER_ANCHORS_FILE` | – | Certificates in PEM form of the authorities that count for these hosts; needed as soon as there is a host. Those of the operating system never count |
+| `MYCELVION_K10_CONFIGURATION_FILE` | – | File with the configuration of the installation |
+
+The configuration is a JSON document of the contract [`k10.configuration.v1`](../../contracts/k10-configuration.schema.yaml). It names the hosts of providers to which calls may go, and holds no secret. `{}` is an installation that calls only its own model servers:
+
+```json
+{
+  "providers": [
+    {
+      "host": "api.example.com",
+      "trust_anchor": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n"
+    }
+  ]
+}
+```
+
+| Part | Meaning |
+|---|---|
+| `host` | One host, with its port if that is not 443. No patterns |
+| `trust_anchor` | Certificates in PEM form of the authorities that count for this host, one after the other. Those of other hosts and those of the operating system never count |
+
+The unit does not start with a document that breaks the contract, that names a host twice, or whose anchor is not the certificate of an authority. The log says which part it is.
 
 ## Operations
 
-- **A provider needs three things:** its host in the setting above and in the rules of the network, its credential in K18 under `secret/k10-adapter/<name>`, and its entry in the catalogue of the gateway, which names both.
+- **A provider needs three things:** its host in the configuration above and in the rules of the network, its credential in K18 under `secret/k10-adapter/<name>`, and its entry in the catalogue of the gateway, which names both.
 - **Certificates of providers** have to be post-quantum (LLD 11, Deviations). In front of a provider without one the operator puts a TLS proxy that checks the certificate of the provider and shows one with ML-DSA for the same host name.
 - **A new credential** goes into K18. The unit uses it as soon as K18 has said so, at the latest after an hour.
 - One log line per call. A refusal names the host, the status and, if the provider gives them, the kind and the field, never a text of the provider.
