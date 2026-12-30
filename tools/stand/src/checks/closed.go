@@ -25,8 +25,9 @@ func inKernel(unit installation.Unit) bool {
 	return unit.Workload == "k18"
 }
 
-// memory is how long a unit may go on with the last halt state it got (ADR-0014).
-const memory = 30 * time.Second
+// memory is how long a unit may go on with what it last heard from the trust kernel: the halt state holds
+// for 30 seconds (ADR-0014), the list of what K02 has revoked for one minute.
+const memory = time.Minute
 
 // Closed ends the trust kernel for a while and checks that no other unit does anything without it
 // (I-03): every operation answers every caller with a halt. It neither does what was asked, nor does it
@@ -55,7 +56,7 @@ func Closed(ctx context.Context, stand *containers.Stand, units *installation.In
 	}
 	faults := calls()
 	if faults != nil {
-		// An operation that needs nothing of the kernel but the halt state still works for a while.
+		// An operation that asks the kernel nothing for itself still works for a while.
 		time.Sleep(time.Until(ended.Add(memory)))
 		faults = calls()
 	}
