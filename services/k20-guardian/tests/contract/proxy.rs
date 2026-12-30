@@ -72,6 +72,16 @@ async fn pay(around: &Around, unit: &Unit) -> Told {
     unit.sender.send(payment(around, &call)).await
 }
 
+/// Sends the payment again and again, because the guardian learns of a halt a moment later.
+async fn pay_until_halted(around: &Around, unit: &Unit) -> Told {
+    loop {
+        let told = pay(around, unit).await;
+        if told.body["code"] != "k20.unavailable.not_built" {
+            return told;
+        }
+    }
+}
+
 /// Returns what stands in the only entry about a request that was stopped.
 fn entry(around: &Around) -> Value {
     let entries = around.kernel.chain.entries("h.guardian");
@@ -162,16 +172,8 @@ async fn a_halt_stops_the_payment() {
     let ended = around.watch(CONFIGURATION, async |unit: Unit| {
         unit.is_ready().await;
         around.kernel.halts.set(&[(Scope::Tool, "erp-payments")]);
-        // The guardian learns of it a moment later.
-        let halted = async {
-            loop {
-                let told = pay(&around, &unit).await;
-                if told.body["code"] != "k20.unavailable.not_built" {
-                    return told;
-                }
-            }
-        };
-        let told = timeout(Duration::from_secs(10), halted).await.unwrap();
+        let told = pay_until_halted(&around, &unit);
+        let told = timeout(Duration::from_secs(10), told).await.unwrap();
         let body = stopped(told, "k20.halted.halt");
         assert_eq!(body["token"], Value::Null, "nobody has read it");
         let entry = entry(&around);
