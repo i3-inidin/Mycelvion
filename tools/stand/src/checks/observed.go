@@ -86,6 +86,10 @@ func look(ctx context.Context, stand *containers.Stand, units *installation.Inst
 	if err != nil {
 		return err
 	}
+	lines, err := logged(ctx, stand)
+	if err != nil {
+		return err
+	}
 	said, err := stand.Said(ctx, collector)
 	if err != nil {
 		return err
@@ -96,7 +100,7 @@ func look(ctx context.Context, stand *containers.Stand, units *installation.Inst
 			faults = append(faults, fmt.Errorf("%s does not report to K15", unit.Name))
 		}
 	}
-	for kind, kept := range map[string]string{"metrics": series, "traces": said, "logs": said} {
+	for kind, kept := range map[string]string{"metrics": series, "traces": said, "logs": lines} {
 		if !strings.Contains(kept, kind+"-kept") {
 			faults = append(faults, fmt.Errorf("K15 has not kept what is allowed in %s", kind))
 		}

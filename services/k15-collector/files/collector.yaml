@@ -76,7 +76,12 @@ exporters:
     timeout: 5s
     sending_queue: { enabled: false }
     retry_on_failure: { enabled: false }
-  # Until K15 has all its stores, steps and lines arrive only in the log of this container.
+  otlp_http/logs:
+    endpoint: http://companion:8480/k15-logs/otlp
+    timeout: 5s
+    sending_queue: { enabled: false }
+    retry_on_failure: { enabled: false }
+  # Until K15 has a store for them, steps arrive only in the log of this container.
   debug:
     verbosity: normal
 service:
@@ -86,4 +91,4 @@ service:
   pipelines:
     metrics: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [otlp_http/metrics] }
     traces: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [debug] }
-    logs: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [debug] }
+    logs: { receivers: [otlp], processors: [memory_limiter, transform], exporters: [otlp_http/logs] }

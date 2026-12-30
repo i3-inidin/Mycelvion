@@ -17,8 +17,9 @@ import (
 const (
 	// collector is the program that takes the telemetry of all units. It uses every store.
 	collector = "k15-collector"
-	// metricStore keeps the measurements.
+	// metricStore keeps the measurements, logStore the log lines.
 	metricStore = "k15-metrics"
+	logStore    = "k15-logs"
 	// maxAnswer bounds what a store may answer.
 	maxAnswer = 64 << 20
 )
@@ -40,26 +41,43 @@ func deliver(ctx context.Context, stand *containers.Stand, unit, kind, report st
 // measured returns all series of the store for measurements as a text, and who has sent them.
 func measured(ctx context.Context, stand *containers.Stand) (string, []string, error) {
 	every := url.Values{"match[]": {`{__name__=~".+"}`}}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		stand.Address(metricStore)+"/api/v1/series?"+every.Encode(), nil)
-	if err != nil {
-		return "", nil, err
-	}
-	content, err := exchange(stand, collector, metricStore, request)
+	text, err := ask(ctx, stand, metricStore, "/api/v1/series?"+every.Encode())
 	if err != nil {
 		return "", nil, err
 	}
 	var answer struct {
 		Series []map[string]string `json:"data"`
 	}
-	if err := json.Unmarshal(content, &answer); err != nil {
+	if err := json.Unmarshal([]byte(text), &answer); err != nil {
 		return "", nil, fmt.Errorf("read the answer of %s: %w", metricStore, err)
 	}
 	var senders []string
 	for _, each := range answer.Series {
 		senders = append(senders, each["service_name"])
 	}
-	return string(content), senders, nil
+	return text, senders, nil
+}
+
+// logged returns the names of all who have sent lines to the store for them, and the line of the broken
+// report with everything it has with it.
+func logged(ctx context.Context, stand *containers.Stand) (string, error) {
+	senders, err := ask(ctx, stand, logStore, "/loki/api/v1/label/service_name/values")
+	if err != nil {
+		return "", err
+	}
+	line := url.Values{"query": {`{service_name=~".+"} | run="logs-kept"`}}
+	found, err := ask(ctx, stand, logStore, "/loki/api/v1/query_range?"+line.Encode())
+	return senders + found, err
+}
+
+// ask puts a question to a store and returns the text of its answer.
+func ask(ctx context.Context, stand *containers.Stand, store, question string) (string, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, stand.Address(store)+question, nil)
+	if err != nil {
+		return "", err
+	}
+	content, err := exchange(stand, collector, store, request)
+	return string(content), err
 }
 
 // exchange sends a request to a program as one of its users and returns the answer.

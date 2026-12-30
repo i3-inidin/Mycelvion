@@ -29,8 +29,9 @@ The programs that are not ours run as units behind companions ([K18 LLD](../K18-
 |---|---|---|
 | [`k15-collector`](../../../services/k15-collector/README.md) | OpenTelemetry Collector | every unit |
 | [`k15-metrics`](../../../services/k15-metrics/README.md) | Prometheus | `k15-collector` |
+| [`k15-logs`](../../../services/k15-logs/README.md) | Grafana Loki, one process | `k15-collector` |
 
-The collector brings every report to its store and keeps nothing itself. It has no queue and tries nothing twice: the unit gets the answer of the store, keeps what was not taken, and sends it again (2.1). So there is one place where telemetry waits, and one that counts what is lost.
+The collector brings every report to its store and keeps nothing itself. It has no queue and tries nothing twice: the unit gets the answer of the store. When the store is away or busy, the unit keeps its report and sends it again (2.1); what a store refuses is lost, and the unit counts it. So there is one place where telemetry waits, and one that counts what is lost.
 
 ---
 
@@ -126,5 +127,5 @@ What the code does differently from the sections above, and what it does not do 
 | Section | Deviation |
 |---|---|
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
-| 1 | Logs and traces have no store yet; the collector writes them into the log of its container |
+| 1 | Traces have no store yet; the collector writes them into the log of its container |
 | 2 | The collector does not count yet what it drops |

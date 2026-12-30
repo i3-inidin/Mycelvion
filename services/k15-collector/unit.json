@@ -3,7 +3,7 @@
   "workload": "k15-collector",
   "provides": [],
   "calls": [],
-  "programs": ["k15-metrics"],
+  "programs": ["k15-logs", "k15-metrics"],
   "program": {
     "image": "otel/opentelemetry-collector:0.167.0@sha256:5aa3a4501ec3748a48ec7bc1558ce8803d8250f3f859cd8fbc789f3f771dac83",
     "user": "10001:10001",
