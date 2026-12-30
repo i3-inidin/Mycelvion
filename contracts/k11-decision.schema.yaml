@@ -1,0 +1,56 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k11.decision:0.1"
+title: "K11 signed decision (contract k11.decision.v1)"
+description: >
+  Claims of the decision K11 signs when a declaration has passed every step before the token
+  (K11 LLD 3.1 and 3.3): a JWS in compact form with typ mycelvion-decision+jwt, ML-DSA-65, K18
+  purpose k11.decision. K19 takes from it what its token says about the action, because its own
+  request names only the declaration (K19 LLD 1 and 3), and compares the rest with the access token
+  and with K03 and K16. K11 signs no refusal and no referral, so a signature always means allow.
+  Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k11.decision.v1
+x-mycelvion-consumers: [k19]
+type: object
+required:
+  [jti, iat, exp, result, declaration, sub, area, purpose, stp, action, tool, target, mode, params,
+   lifetime_s, k03, k16, policy, rulebook, rules]
+additionalProperties: false
+properties:
+  jti: { $ref: "common.yaml#/$defs/Id", description: "ID of the decision; decisions.k11 of the token" }
+  iat: { type: integer }
+  exp: { type: integer, description: "iat + 60; K19 refuses an older decision, as it does for K03" }
+  result: { const: allow }
+  declaration: { $ref: "common.yaml#/$defs/Id" }
+  sub: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym", description: Principal of the declaration }
+  act:
+    description: Who declared for the principal; an agent, or the component that runs a workflow step
+    $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
+  del: { $ref: "common.yaml#/$defs/Id", description: Delegation the agent acts under }
+  area: { $ref: "common.yaml#/$defs/Area" }
+  purpose: { type: string, maxLength: 64 }
+  stp:
+    description: Attempt of the plan step the declaration belongs to, as in the access token
+    $ref: "k02-access-token.schema.yaml#/properties/stp"
+  action: { type: string, pattern: "^[a-z][a-z0-9_.-]{0,62}$" }
+  tool: { type: string, maxLength: 256, description: "Tool with version, e.g. mail-gateway@1.4.0" }
+  target: { type: string, maxLength: 256, description: "Target of the plan step, e.g. smtp:mailbox/invoices" }
+  mode:
+    description: Access mode of the action type (ADR-0022); the token of K19 says write for all of them
+    type: string
+    enum: [write, change, delete]
+  params: { $ref: "common.yaml#/$defs/Hash", description: Hash of the normalised parameters (K11 LLD 2.2) }
+  lifetime_s:
+    description: Longest lifetime of a token for this action type, in seconds; K19 may only shorten it
+    type: integer
+    minimum: 30
+    maximum: 180
+  k03: { $ref: "common.yaml#/$defs/Id", description: Decision of K03 this one rests on }
+  k16: { $ref: "common.yaml#/$defs/Id", description: Reservation of K16 this one rests on }
+  approval: { $ref: "common.yaml#/$defs/Id", description: "Referral a person confirmed, if a rule demanded one" }
+  policy: { type: string, maxLength: 64, description: Policy version K03 decided with }
+  rulebook: { type: string, maxLength: 64, description: Version of the rulebook that was applied }
+  rules:
+    description: Rules that had a say, as <id>@<version>; empty when none spoke
+    type: array
+    maxItems: 200
+    items: { type: string, maxLength: 80 }

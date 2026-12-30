@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.37.0",
+ "version": "0.39.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -435,7 +435,7 @@
   },
   {
    "type": "h.declaration",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k11"
    ],
@@ -445,7 +445,7 @@
   },
   {
    "type": "h.decision",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k11"
    ],
@@ -495,7 +495,7 @@
   },
   {
    "type": "h.execution",
-   "version": 3,
+   "version": 4,
    "writers": [
     "k11"
    ],
@@ -505,7 +505,7 @@
   },
   {
    "type": "h.reconciliation",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k11"
    ],
@@ -2534,13 +2534,23 @@
      },
      "target": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
      "params_hash": {
       "$ref": "#/$defs/common.Hash"
      },
      "delegation": {
       "$ref": "#/$defs/common.Id"
+     },
+     "plan": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "step": {
+      "type": "number"
+     },
+     "attempt": {
+      "type": "number"
      }
     },
     "additionalProperties": false
@@ -2568,6 +2578,13 @@
        "rulebook",
        "approval"
       ]
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "referral": {
+      "$ref": "#/$defs/common.Id"
      },
      "rules": {
       "type": "array",
@@ -2760,8 +2777,7 @@
       "$ref": "#/$defs/common.Hash"
      },
      "target_ref": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+      "$ref": "#/$defs/common.Hash"
      },
      "user_context": {
       "type": "string",
@@ -2794,8 +2810,7 @@
       "$ref": "#/$defs/common.Id"
      },
      "target_ref": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+      "$ref": "#/$defs/common.Hash"
      }
     },
     "additionalProperties": false

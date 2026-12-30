@@ -8,13 +8,14 @@ info:
   tags:
   - name: k11
     description: "K11 Action gateway"
-  version: "0.3.1"
-  description: "K11 findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain references\
-    \ and codes, never content.\n"
+  version: "0.5.0"
+  description: "K11 referrals, findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain\
+    \ references and codes, never content.\n"
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k11.events.v1
   x-mycelvion-consumers:
+  - k01
   - k06
   - k12
   - k15
@@ -43,6 +44,11 @@ channels:
     messages:
       executed:
         $ref: "#/components/messages/ExecutionDone"
+  approvals:
+    address: mycelvion.k11.approvals
+    messages:
+      referral:
+        $ref: "#/components/messages/ReferralChanged"
 operations:
   publishFindings:
     action: send
@@ -54,6 +60,11 @@ operations:
     description: "K11 publishes these events on mycelvion.k11.outcomes: executed."
     channel:
       $ref: "#/channels/outcomes"
+  publishApprovals:
+    action: send
+    description: "K11 publishes these events on mycelvion.k11.approvals: referral."
+    channel:
+      $ref: "#/channels/approvals"
 components:
   schemas:
     CloudEvent:
@@ -80,6 +91,45 @@ components:
         data:
           type: object
   messages:
+    ReferralChanged:
+      name: k11.referral.changed
+      description: >
+        A declaration waits for a person, or that person has decided, or the time ran out. K01 shows it to
+        those who may decide; K06 wakes the session that waits for it (K06 LLD 2).
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required:
+              - referral
+              - declaration
+              - run
+              - area
+              - action
+              - state
+              - expires
+              properties:
+                referral:
+                  $ref: "common.yaml#/$defs/Id"
+                declaration:
+                  $ref: "common.yaml#/$defs/Id"
+                run:
+                  $ref: "common.yaml#/$defs/Id"
+                area:
+                  $ref: "common.yaml#/$defs/Area"
+                action:
+                  type: string
+                state:
+                  type: string
+                  enum:
+                  - pending
+                  - confirmed
+                  - rejected
+                  - expired
+                expires:
+                  $ref: "common.yaml#/$defs/Timestamp"
     ContentRejected:
       name: k11.content.rejected
       description: Rulebook or detectors rejected content of a declaration or execution
@@ -114,6 +164,9 @@ components:
                   $ref: "common.yaml#/$defs/EvidenceRef"
     ExecutionUnresolved:
       name: k11.execution.unresolved
+      description: >
+        The outcome of an execution is not known (pending), or was found out later. What it was and who
+        did it are there if K11 still knows them, so that K21 finds who answers for it.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -128,6 +181,16 @@ components:
                   $ref: "common.yaml#/$defs/Id"
                 token:
                   $ref: "common.yaml#/$defs/Id"
+                run:
+                  $ref: "common.yaml#/$defs/Id"
+                agent:
+                  type: string
+                tool:
+                  type: string
+                action:
+                  type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
                 resolved_as:
                   type: string
                   enum:
@@ -143,6 +206,9 @@ components:
                   - person
     ReconciliationFinding:
       name: k11.reconciliation.finding
+      description: >
+        What the observer found when it compared the log of a target with the receipts (K11 LLD 5);
+        action_after_block is a target action for an execution that a guardian blocked
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -161,6 +227,11 @@ components:
                   - action_without_receipt
                   - receipt_without_action
                   - content_mismatch
+                  - action_after_block
+                action:
+                  type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
                 target_ref:
                   type: string
                 receipt:
