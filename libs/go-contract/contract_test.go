@@ -93,17 +93,17 @@ func TestEvidenceTypesAcceptIdentifiersOnly(t *testing.T) {
 	for fields, valid := range map[string]bool{
 		`{}`: true,
 		`{"decision":"allowed","rule":"k03:default.own.write@5","policy_version":"1.4.0a1"}`: true,
-		`{"resource":"k09:site-17/doc/4711@3","step":6}`:                                       true,
-		`{"decision":"maybe"}`:                        false,
-		`{"because":"no right"}`:                      false,
-		`{"resource":"Jane Example"}`:                 false,
-		`{"resource":"jane@example.com"}`:             false,
-		`{"policy_version":"see mail to jane"}`:       false,
-		`{"policy_version":"jane@example.com"}`:       false,
-		`{"rules":["default.org.read","two words"]}`:  false,
-		`{"delegation":"0193c9a1"}`:                   false,
-		`{"step":"6"}`:                                false,
-		`{"decision":"allowed","decision":"denied"}`:  false,
+		`{"resource":"k09:site-17/doc/4711@3","step":6}`:                                     true,
+		`{"decision":"maybe"}`:                       false,
+		`{"because":"no right"}`:                     false,
+		`{"resource":"Jane Example"}`:                false,
+		`{"resource":"jane@example.com"}`:            false,
+		`{"policy_version":"see mail to jane"}`:      false,
+		`{"policy_version":"jane@example.com"}`:      false,
+		`{"rules":["default.org.read","two words"]}`: false,
+		`{"delegation":"0193c9a1"}`:                  false,
+		`{"step":"6"}`:                               false,
+		`{"decision":"allowed","decision":"denied"}`: false,
 	} {
 		if err := access.CheckFields([]byte(fields)); (err == nil) != valid {
 			t.Errorf("%s: %v", fields, err)

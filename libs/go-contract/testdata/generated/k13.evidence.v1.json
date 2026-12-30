@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-evidence.openapi.yaml by tools/contracts/generate.py",
  "contract": "k13.evidence.v1",
- "version": "0.2.0",
+ "version": "0.2.1",
  "consumers": [
   "k01",
   "k02",
@@ -704,17 +704,18 @@
     "properties": {
      "type": {
       "type": "string",
-      "pattern": "^(f|w|h|l|k[0-9]{2}|system)\\.[a-z0-9_.-]+$"
+      "pattern": "^(f|w|h|t|l|k[0-9]{2}|system)\\.[a-z0-9_.-]+$"
      },
      "version": {
       "type": "integer",
       "minimum": 1
      },
      "principal": {
-      "description": "Pseudonym; must match the access token's sub, otherwise K13 sets it",
+      "description": "Pseudonym of the person or service account behind the entry. K13 takes it from the forwarded access token; a value given here must match it. Without a token only K02 and K14 may name one: K02 issues the tokens, and K14 works while K02 does not.\n",
       "type": "string"
      },
      "actor": {
+      "description": "Pseudonym of the agent that acts, by the same rule",
       "type": "string"
      },
      "fields": {
