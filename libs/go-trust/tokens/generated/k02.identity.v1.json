@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.13.0",
+ "version": "0.16.0",
  "consumers": [
   "k01",
   "k03",
@@ -1818,6 +1818,7 @@
    ],
    "consumers": [
     "k03",
+    "k10",
     "k17"
    ],
    "parameters": [

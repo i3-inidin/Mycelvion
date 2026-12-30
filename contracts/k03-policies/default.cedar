@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 2. Licence: AGPL-3.0-only
+// Version: 3. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -20,6 +20,11 @@ when { resource.owner == principal };
 @id("default.model.use")
 @reason("model access")
 permit (principal, action == Mycelvion::Action::"model.use", resource is Mycelvion::Model);
+
+@id("default.model.admins-manage")
+@reason("K10 LLD 5.1: model administrators keep providers and models, and the routing rules of their area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"model.manage", resource is Mycelvion::ModelCatalogue)
+when { principal in Mycelvion::Group::"model-admins" };
 
 @id("default.write.space-writers")
 @reason("space rights")

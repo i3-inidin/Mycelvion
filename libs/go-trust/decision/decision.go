@@ -52,6 +52,15 @@ type Question struct {
 	AmountCents  int64    `json:"amount_cents,omitzero"`
 	SecondPerson bool     `json:"second_person,omitzero"`
 	TaskGrant    wire.ID  `json:"task_grant,omitzero"`
+	Session      *Session `json:"session,omitzero"`
+}
+
+// BatchQuestion is one action on many resources; the other members apply to every one.
+type BatchQuestion struct {
+	Action    string     `json:"action"`
+	Items     []Resource `json:"items"`
+	DataClass string     `json:"data_class,omitzero"`
+	Session   *Session   `json:"session,omitzero"`
 }
 
 // Decision is the answer of K03 with the entry that proves it.
@@ -112,18 +121,23 @@ func (c *Client) Require(ctx context.Context, question Question) error {
 
 // DecideAll decides an action for many resources with the same policy version (I-04).
 func (c *Client) DecideAll(ctx context.Context, action string, resources []Resource) (Batch, error) {
-	if len(resources) == 0 || len(resources) > maxBatch {
+	return c.DecideBatch(ctx, BatchQuestion{Action: action, Items: resources})
+}
+
+// DecideBatch is DecideAll for a question with more than an action, such as a data class.
+func (c *Client) DecideBatch(ctx context.Context, question BatchQuestion) (Batch, error) {
+	asked := len(question.Items)
+	if asked == 0 || asked > maxBatch {
 		return Batch{}, c.catalogue.New("internal.unexpected",
-			problem.WithCause(fmt.Errorf("decision for %d resources", len(resources))))
+			problem.WithCause(fmt.Errorf("decision for %d resources", asked)))
 	}
-	body := map[string]any{"action": action, "items": resources}
 	var decided Batch
-	if _, err := c.calls.Call(ctx, "decideBatch", client.Input{Body: body}, &decided); err != nil {
+	if _, err := c.calls.Call(ctx, "decideBatch", client.Input{Body: question}, &decided); err != nil {
 		return Batch{}, err
 	}
-	if len(decided.Results) != len(resources) {
+	if len(decided.Results) != asked {
 		return Batch{}, c.catalogue.New("internal.bad_response",
-			problem.WithCause(fmt.Errorf("k03 decided %d of %d resources", len(decided.Results), len(resources))))
+			problem.WithCause(fmt.Errorf("k03 decided %d of %d resources", len(decided.Results), asked)))
 	}
 	return decided, nil
 }
