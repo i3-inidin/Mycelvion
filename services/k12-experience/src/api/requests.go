@@ -16,6 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/people"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/reports"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/runs"
 )
 
@@ -39,6 +40,7 @@ type recorded struct {
 var refusals = map[error]string{
 	runs.ErrOrigin: "forbidden.origin", entries.ErrFull: "conflict.full",
 	entries.ErrOther: "conflict.idempotency", entries.ErrUnknown: "invalid.not_found",
+	reports.ErrPeriod: "invalid.request",
 }
 
 // refusal returns the error of the contract for an error of the domain, and any other as it is.

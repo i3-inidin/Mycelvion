@@ -31,6 +31,9 @@ const (
 	helper wire.Pseudonym = "a-01h2xcejqtf2nbrexx3vqjhp51"
 )
 
+// nowhere is an address at which nobody answers.
+const nowhere = "127.0.0.1:1"
+
 // stage is the running unit with everything around it.
 type stage struct {
 	*trusttest.Kernel
@@ -43,8 +46,9 @@ type stage struct {
 	clock time.Time
 }
 
-// start runs the unit at noon in the middle of a month.
-func start(t *testing.T) *stage {
+// start runs the unit at noon in the middle of a month. Nobody answers for K09 and the event transport
+// unless something prepares the stage for them.
+func start(t *testing.T, prepare ...func(s *stage, settings map[string]string)) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, clock: time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)}
 	made.Rules.Allow(func(trusttest.Asked) bool { return true })
@@ -56,14 +60,17 @@ func start(t *testing.T) *stage {
 	if made.database, err = storetest.OpenWith(t, made.Installation, settings, steps); err != nil {
 		t.Fatal(err)
 	}
-	settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
+	settings["EVENTS_ADDRESS"], settings["K09_ADDRESS"] = nowhere, "https://"+nowhere
+	for _, each := range prepare {
+		each(made, settings)
+	}
 	own := component()
 	own.Build = func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		connected, err := connect(ctx, base)
 		if err != nil {
 			return nil, err
 		}
-		connected.now = made.now
+		connected.now, connected.pause = made.now, 50*time.Millisecond
 		return serve(base, connected)
 	}
 	made.unit = made.Start(own, settings)

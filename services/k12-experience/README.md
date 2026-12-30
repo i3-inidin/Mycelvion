@@ -10,9 +10,11 @@ Built so far: run records of the components, the feedback of a person about the 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k12.experience.v1` | 0.5 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry` |
+| `k12.experience.v1` | 0.5 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry`, `runsReport` |
 | `k12.events.v1` | 0.2 | published |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k09.retrieval.v1` | 0.11 | called: `listDeletions` |
+| `k09.events.v1` | 0.2 | followed: deleted originals and invalidated statements |
 
 ## Run locally
 
@@ -24,23 +26,31 @@ The unit runs in a container with the other units of an installation. It needs K
 
 ## Configuration
 
-Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the database ([go-store](../../libs/go-store/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K12_`.
+The settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the database ([go-store](../../libs/go-store/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K12_`, and:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MYCELVION_K12_K09_ADDRESS` | – | Address of K09, whose deletion log the unit reads |
+| `MYCELVION_K12_REPORT_PEOPLE` | 5 | How many people have to be behind a figure in a report; at least 5, at most 1,000 |
 
 ## Operations
 
-Health as in every unit. One log line per request, without content. One notice in the health report needs an administrator although the unit still works:
+Health as in every unit. One log line per request, without content. Notices in the health report need an administrator although the unit still works:
 
 | Notice | Meaning |
 |---|---|
 | `hash keys` | K18 does not answer. Runs are still recorded for people whom the unit knows already |
+| `events` | The event transport does not answer, or a deletion could not be handled. It waits and is tried again |
+| `deletions` | For two days the unit could not compare its records with the deletion log of K09, normally every night at 2:00 UTC |
 
 What the callers get when something is missing:
 
 | Missing | Effect |
 |---|---|
-| K13 | Nothing is recorded: `k12.halted.evidence` |
+| K13 | Nothing is recorded: `k12.halted.evidence`. Deletions wait, because each is proven first |
 | K03 | Nobody gets into a personal store: `k12.halted.provider`. Recording goes on |
 | K18 | The first record of an area or of a person in a year, and a correction, are refused, and personal stores stay closed: `k12.halted.keys`. A recall names every level that it could not look up. A person can still delete an entry, and all other runs are recorded |
+| K09 | Nothing for callers. Deletions wait |
 | Database | Every operation answers `k12.unavailable.provider` |
 
 ## Security notes
@@ -49,4 +59,6 @@ What the callers get when something is missing:
 - Person, agent and area come from the token, never from the request. The sender of a record is the component in the certificate, and what it can say about a run is fixed for each component.
 - The database has keyed hashes instead of people, and what a person writes is sealed by K18. A run record has codes and references, never content.
 - **Personal store (I-13):** what a person keeps is sealed with a data key that K18 unwraps only for a request with this person's token. An administrator with the whole database cannot read it, and neither can K12 on its own. The unit keeps no unwrapped key and never logs an entry. K03 decides about every access, and its decision is the proof.
+- What K09 deletes goes from the run records as well, with the corrections people gave to these runs (I-09): with the event at once, and again with the nightly comparison.
+- A report has numbers only, and none that fewer than five people are behind (I-12). A person who has different hashes in two years counts once.
 - Only the person themself can give feedback, and only about their own run. Nobody learns whether there is a run of somebody else.
