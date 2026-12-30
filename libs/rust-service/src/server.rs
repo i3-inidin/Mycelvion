@@ -9,6 +9,7 @@ mod message;
 mod provided;
 mod refused;
 mod report;
+mod visit;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,18 +18,21 @@ use bytes::Bytes;
 use http::Response;
 use http_body::Body;
 use http_body_util::Full;
-use mycelvion_callctx::{Call, Verifier};
+use hyper::body::Incoming;
+use mycelvion_callctx::{Call, Pending, Verifier};
 use mycelvion_contract::{Callers, Catalogue, Cause, Contract, Problem, Unusable, with_causes};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::timeout;
 use tokio_util::task::TaskTracker;
 use tracing::error;
 
-use crate::telemetry::{Begin, Telemetry};
+use crate::Host;
+use crate::telemetry::Telemetry;
 
 pub use message::{Answer, Request};
 pub use provided::{Outcome, Provided};
 pub use refused::{Recorder, RefusedCall};
+pub use visit::{Accounts, Visit};
 
 /// The requests a server works on at a time; every server has limits (guideline 6).
 const PLACES: usize = 256;
@@ -75,15 +79,7 @@ pub struct Server {
     parts: Parts,
     places: Arc<Semaphore>,
     work: TaskTracker,
-    telemetry: Telemetry,
-}
-
-/// What is known about a request while it passes the checks.
-struct Visit {
-    operation: String,
-    /// The name in the caller's certificate.
-    caller: Option<String>,
-    call: Option<Call>,
+    accounts: Accounts,
 }
 
 impl Server {
@@ -104,17 +100,20 @@ impl Server {
                 return Err(Mismatch(reason));
             }
         }
+        let catalogue = Arc::clone(&parts.catalogue);
+        let accounts = Accounts::new(catalogue, parts.recorder.clone(), Telemetry::default());
         Ok(Self {
             parts,
             places: Arc::new(Semaphore::new(PLACES)),
             work: TaskTracker::new(),
-            telemetry: Telemetry::default(),
+            accounts,
         })
     }
 
     /// Measures every request from now on.
-    pub(crate) fn reporting_to(self, telemetry: Telemetry) -> Self {
-        Self { telemetry, ..self }
+    pub(crate) fn reporting_to(mut self, telemetry: Telemetry) -> Self {
+        self.accounts = self.accounts.reporting_to(telemetry);
+        self
     }
 
     /// Limits the requests the server works on at a time. One more is refused at once.
@@ -150,11 +149,7 @@ impl Server {
         B::Error: Into<Cause>,
     {
         let server = Arc::clone(self);
-        let visit = Visit {
-            operation: "unknown".to_owned(),
-            caller: caller.map(str::to_owned),
-            call: None,
-        };
+        let visit = Visit::new("unknown", caller);
         let work = async move { server.handle(visit, request).await };
         match self.work.spawn(work).await {
             Ok(answer) => answer,
@@ -165,24 +160,22 @@ impl Server {
         }
     }
 
-    /// Waits until all work has ended, also that whose callers have left.
-    pub(crate) async fn finished(&self) {
-        self.work.close();
-        self.work.wait().await;
-    }
-
     async fn handle<B>(&self, mut visit: Visit, request: http::Request<B>) -> Response<Full<Bytes>>
     where
         B: Body<Data = Bytes> + Send,
         B::Error: Into<Cause>,
     {
-        let begin = Begin::now();
-        let mut outcome = self.pass(&mut visit, request).await;
-        if let Err(problem) = outcome {
-            outcome = Err(self.record(&visit, problem).await);
+        match self.pass(&mut visit, request).await {
+            Ok(answer) => {
+                self.accounts.answered(&visit, answer.status());
+                answer.into_response()
+            }
+            Err(problem) => {
+                let problem = self.accounts.record(&visit, problem).await;
+                self.accounts.failed(&visit, &problem);
+                sent(&problem)
+            }
         }
-        self.report(&visit, begin, &outcome);
-        outcome.map_or_else(|problem| sent(&problem), Answer::into_response)
     }
 
     /// Takes a request through all checks to its handler.
@@ -212,7 +205,7 @@ impl Server {
             return Err(self.problem("unavailable.not_built"));
         };
         let answer = self.run(work, place, limit, visit).await;
-        let answer = answer.map_err(|problem| self.own(problem))?;
+        let answer = answer.map_err(|problem| own(&self.parts.catalogue, problem))?;
         match answer.check(operation) {
             Ok(()) => Ok(answer),
             Err(reason) => Err(self.parts.catalogue.unexpected(reason)),
@@ -249,13 +242,28 @@ impl Server {
     fn problem(&self, code: &str) -> Problem {
         self.parts.catalogue.problem(code)
     }
+}
 
-    /// Lets only problems of the component's own catalogue leave.
-    fn own(&self, problem: Problem) -> Problem {
-        match self.parts.catalogue.entry_of(&problem) {
-            Some(_) => problem,
-            None => self.parts.catalogue.unexpected(problem),
-        }
+/// Lets only problems of the component's own catalogue leave.
+fn own(catalogue: &Catalogue, problem: Problem) -> Problem {
+    match catalogue.entry_of(&problem) {
+        Some(_) => problem,
+        None => catalogue.unexpected(problem),
+    }
+}
+
+impl Host for Server {
+    fn respond(
+        self: Arc<Self>,
+        caller: Option<Arc<str>>,
+        request: http::Request<Incoming>,
+    ) -> Pending<'static, Response<Full<Bytes>>> {
+        Box::pin(async move { self.answer(caller.as_deref(), request).await })
+    }
+
+    fn finish(&self) -> Pending<'_, ()> {
+        self.work.close();
+        Box::pin(self.work.wait())
     }
 }
 

@@ -6,7 +6,7 @@ use mycelvion_contract::{Problem, with_causes};
 use mycelvion_wire::EvidenceRef;
 use tracing::error;
 
-use super::{Server, Visit};
+use super::{Accounts, Visit, own};
 
 /// A call that ended without its result.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,14 +32,14 @@ pub trait Recorder: Send + Sync {
     ) -> Pending<'a, Result<Option<EvidenceRef>, Problem>>;
 }
 
-impl Server {
+impl Accounts {
     /// Records the reason of a problem when its code asks for it and no entry of the handler holds
     /// it yet. If the entry cannot be written, the component halts instead of refusing without a
-    /// trace (I-03).
-    pub(super) async fn record(&self, visit: &Visit, problem: Problem) -> Problem {
-        let entry = self.parts.catalogue.entry_of(&problem);
+    /// trace (I-03): the problem that comes back is the one to answer with.
+    pub async fn record(&self, visit: &Visit, problem: Problem) -> Problem {
+        let entry = self.catalogue.entry_of(&problem);
         let is_needed = entry.is_some_and(|entry| entry.needs_evidence);
-        let (Some(recorder), Some(call)) = (&self.parts.recorder, &visit.call) else {
+        let (Some(recorder), Some(call)) = (&self.recorder, &visit.call) else {
             return problem;
         };
         if !is_needed || problem.evidence().is_some() {
@@ -69,7 +69,7 @@ impl Server {
                     error = reason,
                     "refusal without evidence"
                 );
-                self.own(failure)
+                own(&self.catalogue, failure)
             }
         }
     }

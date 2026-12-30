@@ -12,5 +12,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Client that calls by contract, keeps the origin of errors, repeats at most once, and follows streams of events.
 - A provider can have its own code for the case that it refuses the caller.
 - Start, settings, health, log and orderly end of a unit.
+- A second listener for requests that belong to no contract, and the same accounts for them.
 - Reports to K15: measurements, steps of runs and log lines, with the names of `k15.telemetry.v1`.
 - `local_installation`, with which tests let components call each other over real connections. Several installations can share an authority.

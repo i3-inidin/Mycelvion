@@ -4,6 +4,7 @@
 
 mod base;
 mod enrol;
+mod entrance;
 mod health;
 mod log;
 mod observe;
@@ -17,18 +18,18 @@ use std::time::Duration;
 use mycelvion_callctx::Pending;
 use mycelvion_contract::{Catalogue, Cause, with_causes};
 use mycelvion_identity::{Identity, Name, Refusal};
-use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 
-use crate::{Server, Settings, listen};
+use crate::{Server, Settings};
 
 pub use base::Base;
 pub use health::Health;
 
 use base::Patience;
+use entrance::{Entrance, open, serve};
 use observe::{Reporting, Reports};
 use parts::Parts;
 
@@ -177,9 +178,7 @@ where
     let (parts, reports) = (Parts::new(&stop), Reports::default());
     let started = stop.run_until_cancelled(start(component, settings, &parts, &reports));
     let outcome = match started.await {
-        Some(Ok((listener, identity, server))) => {
-            serve(listener, &identity, server, stop.clone()).await
-        }
+        Some(Ok(entrances)) => serve(entrances, &stop).await,
         Some(Err(error)) => Err(error),
         None => Ok(()),
     };
@@ -195,25 +194,13 @@ where
     outcome
 }
 
-/// Serves the contracts of a started unit.
-async fn serve(
-    listener: TcpListener,
-    identity: &Identity,
-    server: Arc<Server>,
-    stop: CancellationToken,
-) -> Result<(), Cause> {
-    let acceptor = identity.acceptor(!server.allows_anonymous())?;
-    listen(listener, acceptor, server, stop).await?;
-    Ok(())
-}
-
-/// Goes through the start of a unit.
+/// Goes through the start of a unit and returns its listeners.
 async fn start<B>(
     component: Component<B>,
     mut settings: Settings,
     parts: &Parts,
     reports: &Reports,
-) -> Result<(TcpListener, Arc<Identity>, Arc<Server>), Cause>
+) -> Result<Vec<Entrance>, Cause>
 where
     B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
 {
@@ -261,6 +248,7 @@ where
         telemetry: telemetry.clone(),
         parts: parts.clone(),
         patience,
+        entrances: Vec::new(),
     };
     let built = (component.build)(&mut base).await;
     let failed = |reason: Cause| Failed::new(format!("start {}", component.workload), reason);
@@ -272,16 +260,12 @@ where
     health.started(server.contracts());
     let own_address = listener.local_addr()?.to_string();
     info!(address = own_address, profile = base.profile, "ready");
-    Ok((listener, identity, server))
-}
-
-/// Opens the listener. An address without a host means every address of the machine.
-async fn open(address: &str) -> Result<TcpListener, Failed> {
-    let opened = match address.strip_prefix(':') {
-        Some(port) => TcpListener::bind(format!("[::]:{port}")).await,
-        None => TcpListener::bind(address).await,
-    };
-    opened.map_err(|error| Failed::new(format!("open listener on {address}"), error))
+    base.entrances.push(Entrance {
+        listener,
+        acceptor: identity.acceptor(!server.allows_anonymous())?,
+        host: server,
+    });
+    Ok(base.entrances)
 }
 
 /// Renews certificate, bundle and lists until the unit ends.
