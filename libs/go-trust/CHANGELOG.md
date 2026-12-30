@@ -24,6 +24,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
 - `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
+- The stand-in for K02 signs people in and keeps their sessions, for the tests of K01.
 
 ### Changed
 
