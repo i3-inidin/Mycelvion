@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"net/http"
 	"strings"
@@ -15,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
@@ -22,12 +25,14 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/retention"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
 )
 
@@ -39,6 +44,9 @@ const (
 
 // nowhere is an address at which nobody answers.
 const nowhere = "127.0.0.1:1"
+
+// place is an entry of somebody else in the evidence chain.
+var place = wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}
 
 // stage is the running unit with everything around it.
 type stage struct {
@@ -91,18 +99,53 @@ func start(t *testing.T, prepare ...func(s *stage, settings map[string]string)) 
 	return made
 }
 
-// carry connects the unit with a real event transport, on which K09 and K17 can speak.
+// carry connects the unit with a real event transport, on which K02, K09 and K17 can speak.
 func (s *stage) carry(settings map[string]string) *eventstest.Transport {
 	s.t.Helper()
 	carrier := eventstest.Start(s.t, s.Installation,
 		transport.Unit{Workload: "k12", Publishes: api.Events, Follows: []transport.Follow{
+			{Provider: retention.Events, Subject: retention.Persons},
 			{Provider: knowledge.Events, Subject: knowledge.Originals},
 			{Provider: knowledge.Events, Subject: knowledge.Derivatives},
 			{Provider: privacy.Events, Subject: privacy.Subject},
 		}},
+		transport.Unit{Workload: "k02", Publishes: retention.Events},
 		transport.Unit{Workload: "k09-ingest", Publishes: knowledge.Events}, privacytest.Publisher)
 	maps.Copy(settings, carrier.Settings())
 	return carrier
+}
+
+// joins connects another component with the event transport.
+func (s *stage) joins(
+	carrier *eventstest.Transport, workload string, own *contract.Contract,
+) (bus *events.Bus) {
+	s.t.Helper()
+	connect := func(_ context.Context, base *unit.Base) (err error) {
+		bus, err = events.Connect(base, own)
+		return err
+	}
+	if _, err := unittest.Run(s.t, s.Installation, workload, carrier.Settings(), connect); err != nil {
+		s.t.Fatal(err)
+	}
+	return bus
+}
+
+// publish sends an event of another component.
+func publish(t *testing.T, bus *events.Bus, kind string, data map[string]any) {
+	t.Helper()
+	data["evidence"] = place
+	event, err := bus.New(wire.NewID(), kind, data)
+	if err == nil {
+		err = bus.Publish(t.Context(), event)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// noticed reports whether the health report of the unit has a notice.
+func (s *stage) noticed(name string) bool {
+	return strings.Contains(fmt.Sprint(s.unit.Report().Notices), name)
 }
 
 // now is the clock of the unit, and set changes it.
@@ -118,9 +161,13 @@ func (s *stage) set(moment time.Time) {
 	s.clock = moment
 }
 
-// session has the claims of a person in the area sales, or of an agent that acts for the person.
+// session has the claims of a person in the area sales, or of an agent that acts for the person. A service
+// account has its task from Ben.
 func session(person wire.Pseudonym, agents ...wire.Pseudonym) callctx.Token {
 	claims := callctx.Token{Subject: person, Area: "sales"}
+	if person.IsServiceAccount() {
+		claims.Instructor = ben
+	}
 	for _, agent := range agents {
 		claims.Actor, claims.Delegation = &callctx.Actor{Subject: agent, Runtime: wire.NewID()}, wire.NewID()
 		claims.Step, claims.Autonomy = &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1}, "supervised"

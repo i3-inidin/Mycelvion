@@ -3,16 +3,17 @@
 package main
 
 import (
-	"fmt"
 	"maps"
 	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy/privacytest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/retention"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/runs"
 )
@@ -22,14 +23,18 @@ type office struct {
 	*privacytest.K17
 	*stage
 
-	runs map[wire.Pseudonym][]string
+	// identity is the voice of K02.
+	identity *events.Bus
+	runs     map[wire.Pseudonym][]string
 }
 
 func opens(t *testing.T) *office {
 	t.Helper()
 	made := &office{runs: map[wire.Pseudonym][]string{}}
 	made.stage = start(t, func(s *stage, settings map[string]string) {
-		made.K17 = privacytest.Start(t, s.Installation, s.carry(settings), "k12")
+		carrier := s.carry(settings)
+		made.K17 = privacytest.Start(t, s.Installation, carrier, "k12")
+		made.identity = s.joins(carrier, "k02", retention.Events)
 		maps.Copy(settings, made.Settings())
 		settings["TELEMETRY_INTERVAL"] = "1s"
 	})
@@ -40,8 +45,7 @@ func opens(t *testing.T) *office {
 // an entry in their store.
 func (o *office) give(t *testing.T, person wire.Pseudonym) {
 	t.Helper()
-	key := fmt.Sprint(person, len(o.runs[person]))
-	run, _, code := o.records(o.client("k05", person, helper), key, answered())
+	run, _, code := o.records(o.client("k05", person, helper), string(wire.NewID()), answered())
 	if code == "" {
 		said := map[string]any{"class": "wrong", "correction": "It says 12"}
 		_, code = o.rates(o.client("k05", person), run, "one", said)

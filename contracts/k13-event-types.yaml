@@ -204,7 +204,7 @@ types:
     fields:
       cause: { type: code, values: [original_deleted, statement_invalidated, erasure, retention, left] }
       object: { type: id, note: "the original or statement K09 has deleted" }
-      request: { type: id, note: "the request of K17" }
+      request: { type: id, note: "the request of K17, or the process with which K18 destroys the ring of somebody who has left" }
       records: { type: number, note: "run records that lost references or were deleted" }
       personal_store: { type: boolean, note: "the personal store of the person went as well" }
   l.entry:

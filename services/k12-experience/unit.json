@@ -15,6 +15,10 @@
   "publishes": "k12.events.v1",
   "follows": [
     {
+      "contract": "k02.events.v1",
+      "subject": "mycelvion.k02.persons"
+    },
+    {
       "contract": "k09.events.v1",
       "subject": "mycelvion.k09.originals"
     },

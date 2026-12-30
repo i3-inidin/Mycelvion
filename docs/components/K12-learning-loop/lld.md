@@ -153,9 +153,9 @@ Not even the data protection officer gets the entries of a personal store: I-13 
 
 **Legal holds** (K17 LLD 3.1): before K12 deletes something of a person, for a request, at the end of retention or after they have left, it asks K17. Data under a hold stays; a request is then confirmed with `refused_legal_hold` and completed when the hold is gone. Without an answer of K17 the data stays too, and the health of the unit says so. K17 answers for a pseudonym, but run records have only hashes. K12 therefore keeps the pseudonym of every hash once, sealed under `k12.data`, and opens it only for this question.
 
-**End of retention:** every night K12 deletes run records older than 13 months, and the hash keys of a year with the last record that used them.
+**End of retention:** every night at 02:00 UTC K12 deletes run records older than 13 months with their feedback, in steps of 1,000, each proven with `l.deletion` before it is done. What a service account has done, and the numbers that an erasure has left, belong to no person, so no legal hold can cover them. The pseudonyms behind the hashes and the hash key of a year go with the last record that used them. A night that fails is tried again every ten minutes; after two days the health of the unit says so.
 
-**People who have left:** when K02 reports `k02.person.deprovisioned`, nobody can open the personal store any more. 30 days later K12 deletes it and has K18 destroy the ring, unless the person is active again by then.
+**People who have left:** when K02 reports `k02.person.deprovisioned`, nobody can open the personal store any more. 30 days later K12 proves the end with `l.deletion`, has K18 destroy the ring and deletes the store, unless K02 has reported the person as provisioned or active again by then. Their run records stay until the end of retention.
 
 ---
 
@@ -220,5 +220,5 @@ Origin enforcement (content read never counts), reader frame (a shared entry is 
 
 | Design | Code | Reason |
 |---|---|---|
-| Everything in stage 1 | Run records and feedback (3.1), the personal store (2.3), recalling from it (3.2), the deletions of K09 (3.5), the requests of people (3.6) and the reports (4.1) are built. The end of retention and people who have left (3.6) are not, and every other operation answers `not_built` | Built next, in small steps |
+| Everything in stage 1 | Run records and feedback (3.1), the personal store (2.3), recalling from it (3.2), the deletions of K09 (3.5), the requests of people, the end of retention and people who have left (3.6) and the reports (4.1) are built; every other operation answers `not_built` | Built next, in small steps |
 | Answers and feedback from `k05.events.v1` (HLD 4) | K12 does not follow these events | They name no person and no reference, and everything in them is in the run record and the feedback that K05 sends |

@@ -20,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/pseudonyms"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/requests"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/retention"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/config"
 )
@@ -108,6 +109,19 @@ func follow(base *unit.Base, made *parts, settings config.Config) (*requests.Des
 	})
 }
 
+// retain lets the unit delete what it may not keep any longer.
+func retain(base *unit.Base, made *parts, stores *personal.Stores, settings config.Config) error {
+	holds, err := privacy.NewHolds("k12", made.kernel.Client(privacy.Provider(settings.Privacy)))
+	if err != nil {
+		return err
+	}
+	keeper := &retention.Keeper{
+		Holds: holds, Seals: made.box, Proofs: made.chain, Stores: stores, Store: made.store,
+		Log: base.Log, Now: made.now, Pause: made.pause,
+	}
+	return keeper.Attach(base, made.bus)
+}
+
 // serve answers the contract with the parts. An operation without a handler answers that it is not
 // built yet. The design of K12 names no halts: the components that ask it check them.
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
@@ -118,13 +132,15 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	stores := personal.New(made.keys, made.store, made.now)
+	if err := retain(base, made, stores, settings); err != nil {
+		return nil, err
+	}
 	handlers := api.Runs(api.Recorder{
 		Hashes: made.hashes, Records: made.store, Seals: made.box, Proofs: made.chain, Now: made.now,
 	})
 	rights := made.kernel.Decisions()
-	maps.Copy(handlers, api.Personal(api.Memory{
-		Rights: rights, Stores: personal.New(made.keys, made.store, made.now),
-	}))
+	maps.Copy(handlers, api.Personal(api.Memory{Rights: rights, Stores: stores}))
 	maps.Copy(handlers, api.Reports(api.Reporter{Rights: rights, Counts: made.store, Least: settings.Least}))
 	maps.Copy(handlers, api.Exports(desk))
 	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Experience, Handlers: handlers}))
