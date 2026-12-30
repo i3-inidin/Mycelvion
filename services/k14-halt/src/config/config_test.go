@@ -42,6 +42,27 @@ func TestObservation(t *testing.T) {
 	}
 }
 
+// The operator can only shorten the times of the design.
+func TestSilence(t *testing.T) {
+	settings := map[string]string{"DATA_DIR": "/data"}
+	found, err := all(development, settings)
+	if err != nil || found.EvidenceSilence != 30*time.Second || found.KeysSilence != time.Minute {
+		t.Errorf("settings %+v, %v", found, err)
+	}
+	settings["EVIDENCE_SILENCE"], settings["KEYS_SILENCE"] = "15s", "20s"
+	found, err = all(development, settings)
+	if err != nil || found.EvidenceSilence != 15*time.Second || found.KeysSilence != 20*time.Second {
+		t.Errorf("settings %+v, %v", found, err)
+	}
+	settings["EVIDENCE_SILENCE"], settings["KEYS_SILENCE"] = "31s", "5s"
+	_, err = all(development, settings)
+	for _, name := range []string{"EVIDENCE_SILENCE", "KEYS_SILENCE"} {
+		if err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s is accepted: %v", name, err)
+		}
+	}
+}
+
 func TestSingleInstance(t *testing.T) {
 	found, err := read(development, map[string]string{"DATA_DIR": "/data"})
 	if err != nil {

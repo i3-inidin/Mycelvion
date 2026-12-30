@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"maps"
 	"net/http"
 	"testing"
 
@@ -32,19 +33,21 @@ const release = "k14.release"
 type installation struct {
 	*testing.T
 	kernel  *trusttest.Kernel
+	unit    *trusttest.Unit
 	address string
 	people  map[wire.Pseudonym]*client.Client
 }
 
-// newInstallation starts a single node.
-func newInstallation(t *testing.T) *installation {
+// newInstallation starts a single node with some settings besides the usual ones of a test.
+func newInstallation(t *testing.T, special map[string]string) *installation {
 	t.Helper()
 	kernel := trusttest.New(t)
 	kernel.Rules.Allow(func(asked trusttest.Asked) bool { return asked.Subject != cleo })
 	started := &installation{T: t, kernel: kernel, people: map[wire.Pseudonym]*client.Client{}}
-	started.address = kernel.Start(component(), map[string]string{
-		"DATA_DIR": t.TempDir(), "RAFT_LISTEN": "127.0.0.1:0",
-	}).Address()
+	all := settings(t)
+	maps.Copy(all, special)
+	started.unit = kernel.Start(component(), all)
+	started.address = started.unit.Address()
 	for _, person := range []wire.Pseudonym{anna, bert, cleo} {
 		started.people[person] = kernel.Client("k01",
 			client.Provider{Workload: "k14", Address: started.address, Contract: api.Halt},
@@ -99,16 +102,22 @@ func (i *installation) expect(
 	return found
 }
 
-// stops returns what the halts in force stop, as every component sees it.
-func (i *installation) stops() []string {
+// state returns the halts in force as every component sees them.
+func (i *installation) state() halt.State {
 	i.Helper()
 	var state halt.State
 	calls := i.kernel.Client("k09", halt.Provider(i.address), nil)
 	if _, err := calls.Call(servicetest.Run(i.T), "getState", client.Input{}, &state); err != nil {
 		i.Fatal(err)
 	}
+	return state
+}
+
+// stops returns what the halts in force stop.
+func (i *installation) stops() []string {
+	i.Helper()
 	var effects []string
-	for _, each := range state.Halts {
+	for _, each := range i.state().Halts {
 		effects = append(effects, each.Effect)
 	}
 	return effects
@@ -128,7 +137,7 @@ var consent = map[string]string{"justification": "the offers are corrected"}
 // Two people halt the installation and release it again. Every component sees it, and both signatures of
 // K18 cover the release.
 func TestTwoPeople(t *testing.T) {
-	i := newInstallation(t)
+	i := newInstallation(t, nil)
 	id := i.expect(anna, "orderHalt", "", wish(halts.Installation, ""), "pending").ID
 	if effects := i.stops(); len(effects) != 0 {
 		t.Errorf("one person stops %v", effects)
@@ -175,7 +184,7 @@ func TestTwoPeople(t *testing.T) {
 
 // Halting works while K03 and K18 are away; a release waits for both.
 func TestWithoutTheOthers(t *testing.T) {
-	i := newInstallation(t)
+	i := newInstallation(t, nil)
 	first := i.expect(anna, "orderHalt", "", wish(halts.Tool, "mail/send"), "active").ID
 	i.kernel.Rules.Fail("halted.provider")
 	second := i.expect(anna, "orderHalt", "", wish(halts.Tool, "crm/update"), "active").ID

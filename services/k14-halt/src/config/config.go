@@ -23,6 +23,11 @@ const (
 	longest = 24 * time.Hour
 	// longestMinutes is the longest observation that k14.halt.v1 knows.
 	longestMinutes = 1440
+	// The times without a sign of life are those of the design at most (LLD 3.5). A shorter one than
+	// this would leave no time to ask more than once.
+	shortestSilence = 15 * time.Second
+	evidenceSilence = 30 * time.Second
+	keysSilence     = time.Minute
 )
 
 // always is the end of the permission in development, where nodes without data come together by
@@ -36,6 +41,8 @@ type Settings struct {
 	// Minutes is how long a released halt is observed if nobody says it, and InstallationMinutes the
 	// same for a halt of the installation.
 	Minutes, InstallationMinutes int
+	// EvidenceSilence and KeysSilence are how long K13 and K18 may give no sign of life.
+	EvidenceSilence, KeysSilence time.Duration
 }
 
 // Read returns the settings of a unit in a profile. The error has what only this component checks; the
@@ -62,6 +69,8 @@ func Read(reader *config.Reader, profile string) (Settings, error) {
 		Cluster:             cluster,
 		Minutes:             reader.Number("OBSERVATION_MINUTES", 15, 1, longestMinutes),
 		InstallationMinutes: reader.Number("OBSERVATION_INSTALLATION_MINUTES", 60, 1, longestMinutes),
+		EvidenceSilence:     reader.Duration("EVIDENCE_SILENCE", evidenceSilence, shortestSilence, evidenceSilence),
+		KeysSilence:         reader.Duration("KEYS_SILENCE", keysSilence, shortestSilence, keysSilence),
 	}, errors.Join(small, mixed, unclear)
 }
 

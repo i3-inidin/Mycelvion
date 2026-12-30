@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.5 (exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; difference between a missing component and a missing transport, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 30 Dec 2026, draft 0.6 (exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -97,15 +97,21 @@ Requires either two different people whom K03 allows to halt the installation (s
 
 ### 3.5 Watchers
 
-| Signal | Rule |
-|---|---|
-| K13, heartbeat or direct answer | No sign of life for 30 s, or K13 says that it is halted → system halt `evidence_missing`, effect `stop` |
-| K18, direct answer | Unavailable or halted for 60 s → system halt `keys_unavailable`, effect `read_only` (reads that need no new keys continue) |
+These are all things that K14 does by itself. The operator can shorten the times, never lengthen them; what happens then is fixed.
 
-- **A missing transport is not a missing component.** Heartbeats come over the event transport. When none has come for 10 s, K14 asks K13 directly every 5 s. Only when that fails too is there no sign of life. If K13 answers and its heartbeats still do not arrive, nothing halts; K14 reports the fault of the transport to its operator.
-- The operator can shorten both times, never lengthen them.
-- When the signal is back, the halt moves to `observation` by itself; when it is missing again, the same halt returns to `active`.
-- After a start and after a change of the leader the time starts anew, because nobody has listened before.
+| What K14 sees | When | What it does | How it ends |
+|---|---|---|---|
+| K13 gives no sign of life: no heartbeat comes and it does not answer | 30 s (`EVIDENCE_SILENCE`, at least 15 s) | System halt `evidence_missing`, effect `stop` | K13 takes entries again → observation, then over |
+| K13 says that it is halted, in an event or in an answer | At once | The same | The same |
+| K18 does not answer, or answers that it is halted | 60 s (`KEYS_SILENCE`, at least 15 s) | System halt `keys_unavailable`, effect `read_only`: reads that need no new keys go on | K18 answers that it works → observation, then over |
+| No heartbeat of K13 comes, but it answers that it works | 10 s | Nothing halts; the fault is one of the transport | The next heartbeat |
+| K15 finds an anomaly | At once | A halt in observation returns to `active` (3.4) | People release it again |
+
+- **Everything of that is visible:** in the log, in the list of halts with its reason, as an entry in the evidence chain and as an event. As long as something is missing, the health report of the node that asks says what and why.
+- **A missing transport is not a missing component.** Heartbeats come over the event transport. When none has come for 10 s, K14 asks K13 directly every 5 s. Only when that fails too is there no sign of life.
+- A sign of life counts for the time at which it was given. A heartbeat that was held up on its way says nothing about now.
+- When a component is back, its halt moves to `observation` by itself, for the usual time (3.4); when it is missing again, the same halt returns to `active`.
+- Every node hears the heartbeats, but only the leader asks, halts and ends a halt. After a start and after a change of the leader the times begin anew, because this node has not asked before.
 
 ### 3.6 Follow-ups and events
 

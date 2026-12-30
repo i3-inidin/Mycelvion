@@ -190,7 +190,7 @@ func (c *cluster) leader() (leader string, others []string) {
 	c.Helper()
 	c.eventually("a node leads", func() bool {
 		for name, node := range c.nodes {
-			if node.leads() != 0 {
+			if node.Leads() != 0 {
 				leader = name
 			}
 		}

@@ -1,18 +1,23 @@
-// Command k14-halt is the kill switch. It keeps the halts the same on every node and tells every
-// component what is halted (K14 LLD).
+// Command k14-halt is the kill switch. It keeps the halts the same on every node, tells every component
+// what is halted, and halts the installation itself when the trust kernel is missing (K14 LLD).
 package main
 
 import (
 	"context"
 	"os"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/permits"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/replica"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/signals"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/orders"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/watch"
 )
 
 // releasePurpose is the purpose of the keys that sign releases (K18 LLD 3).
@@ -51,6 +56,9 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	base.Go("node", node.Run)
 	base.Health.Add("majority", node.Current)
+	if err := watchers(base, kernel, node, settings); err != nil {
+		return nil, err
+	}
 	people := &orders.Service{
 		Ledger:       node,
 		Authority:    permits.Authority{Decisions: kernel.Decisions()},
@@ -61,4 +69,26 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	guarded := kernel.Guarded(nil, api.New(node, people).Provided())
 	guarded.InFlight, guarded.Streams = callers, callers
 	return base.Serve(guarded)
+}
+
+// watchers lets the node hear and ask K13, ask K18, and hear what K15 finds.
+func watchers(base *unit.Base, kernel *trust.Kernel, node *replica.Node, settings config.Settings) error {
+	bus, err := events.Connect(base, nil)
+	if err != nil {
+		return err
+	}
+	start := func(name string, component watch.Component) *watch.Watcher {
+		watcher := watch.New(component, node, settings.Minutes, base.Log)
+		base.Go("watch the "+name, watcher.Run)
+		base.Health.AddNotice(name, watcher.Fault) // the node itself does its work
+		return watcher
+	}
+	k13 := kernel.Client(evidence.Provider(base.Settings.Address("K13_ADDRESS")))
+	k18 := kernel.Client(keys.Provider(base.Settings.Address("K18_ADDRESS")))
+	chain := start("evidence chain", watch.Evidence(settings.EvidenceSilence, signals.AskEvidence(k13)))
+	start("keys", watch.Keys(settings.KeysSilence, signals.AskKeys(k18)))
+	if err := signals.Hear(bus, chain); err != nil {
+		return err
+	}
+	return signals.Follow(bus, node)
 }

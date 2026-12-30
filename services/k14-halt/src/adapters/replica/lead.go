@@ -80,8 +80,8 @@ func (n *Node) establish() error {
 	return nil
 }
 
-// leads returns the term in which this node leads and has every command of earlier leaders, or zero.
-func (n *Node) leads() uint64 {
+// Leads returns the term in which this node leads and has every command of earlier leaders, or zero.
+func (n *Node) Leads() uint64 {
 	term := n.raft.CurrentTerm()
 	if n.raft.State() != raft.Leader || n.established.Load() != term {
 		return 0
@@ -104,7 +104,7 @@ func (n *Node) found() error {
 // write puts a command into the log. Its result counts only when a majority has it.
 func (n *Node) write(command halts.Command) (applied, error) {
 	switch {
-	case n.leads() == 0:
+	case n.Leads() == 0:
 		return applied{}, errNotLeader
 	case command.Found == nil && !n.machine.founded():
 		return applied{}, errNotFormed
@@ -128,7 +128,7 @@ func (n *Node) write(command halts.Command) (applied, error) {
 // verify says how far the log is. Only the leader knows, and only after a majority has confirmed that
 // it still leads: everything that any node has confirmed to anybody is at or before that place.
 func (n *Node) verify() (progress, error) {
-	term := n.leads()
+	term := n.Leads()
 	if term == 0 {
 		return progress{}, errNotLeader
 	}
@@ -142,7 +142,7 @@ func (n *Node) verify() (progress, error) {
 	if err := n.raft.VerifyLeader().Error(); err != nil {
 		return progress{}, fmt.Errorf("confirm the leadership: %w", err)
 	}
-	if n.leads() != term {
+	if n.Leads() != term {
 		return progress{}, errNotLeader
 	}
 	return progress{Cluster: n.name(), Position: position}, nil

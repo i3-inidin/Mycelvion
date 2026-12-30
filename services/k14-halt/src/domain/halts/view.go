@@ -51,6 +51,21 @@ func (b *Book) State(issued wire.Timestamp) State {
 	return state
 }
 
+// Signalled returns where the halt for a missing component stands, or nothing if none is in force.
+func (b *Book) Signalled(reason Code) Phase {
+	if record := b.systemHalt(reason); record != nil {
+		return record.State
+	}
+	return ""
+}
+
+// Observes reports whether a finding of K15 could bring a halt back.
+func (b *Book) Observes() bool {
+	return slices.ContainsFunc(b.Records, func(record *Record) bool {
+		return record.State == Observation && record.Scope != System
+	})
+}
+
 // Halt returns one halt with its signed release.
 func (b *Book) Halt(id wire.ID) (Halt, bool) {
 	record := b.find(id)

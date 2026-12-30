@@ -1,2 +1,4 @@
 contracts/k14-halt.openapi.yaml -> src/api/generated/k14.halt.v1.json
 contracts/k14-errors.yaml -> src/api/generated/k14.errors.v1.json
+contracts/k13-events.asyncapi.yaml -> src/adapters/signals/generated/k13.events.v1.json
+contracts/k15-events.asyncapi.yaml -> src/adapters/signals/generated/k15.events.v1.json
