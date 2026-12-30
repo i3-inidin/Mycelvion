@@ -212,6 +212,15 @@ types:
     fields:
       class: { type: code, values: [helpful, wrong, incomplete, outdated] }
       answer: { type: ref }
+  l.deletion:
+    version: 1
+    writers: [k12]
+    fields:
+      cause: { type: code, values: [original_deleted, statement_invalidated, erasure, retention, left] }
+      object: { type: id, note: "the original or statement K09 has deleted" }
+      request: { type: id, note: "the request of K17" }
+      records: { type: number, note: "run records that lost references or were deleted" }
+      personal_store: { type: boolean, note: "the personal store of the person went as well" }
   l.entry:
     version: 1
     writers: [k12]

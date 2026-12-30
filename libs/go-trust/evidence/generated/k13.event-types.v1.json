@@ -190,6 +190,16 @@
    "persons": ""
   },
   {
+   "type": "l.deletion",
+   "version": 1,
+   "writers": [
+    "k12"
+   ],
+   "retention": "standard",
+   "fields": "type.l.deletion",
+   "persons": ""
+  },
+  {
    "type": "l.entry",
    "version": 1,
    "writers": [
@@ -1581,6 +1591,34 @@
       "type": "string",
       "maxLength": 256,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.l.deletion": {
+    "type": "object",
+    "properties": {
+     "cause": {
+      "type": "string",
+      "enum": [
+       "original_deleted",
+       "statement_invalidated",
+       "erasure",
+       "retention",
+       "left"
+      ]
+     },
+     "object": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "records": {
+      "type": "number"
+     },
+     "personal_store": {
+      "type": "boolean"
      }
     },
     "additionalProperties": false

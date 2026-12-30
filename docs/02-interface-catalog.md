@@ -146,7 +146,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k01.voice.v1` (voice adapter protocol, one WebSocket per call) | K01 | Voice adapters per telephony provider family | AsyncAPI | draft (stage 4), [file](../contracts/k01-voice.asyncapi.yaml) |
 | `k01.voice-lines.v1` (voice line administration) | K01 | K01 web BFF (administration views) | OpenAPI | draft (stage 4), [file](../contracts/k01-voice-lines.openapi.yaml) |
 | `k01.events.v1` (`k01.handover` to the K07 hook intake) | K01 | K07 | AsyncAPI | draft (stage 3), [file](../contracts/k01-events.asyncapi.yaml) |
-| `k12.experience.v1` | K12 | K01, K05, K06, K09, K10, K11, K17 | OpenAPI | draft, [file](../contracts/k12-experience.openapi.yaml) |
+| `k12.experience.v1` (run records, feedback, recall, personal memory, reports, data requests) | K12 | K01, K05, K06, K09, K10, K11, K17 | OpenAPI | draft, [file](../contracts/k12-experience.openapi.yaml) |
 | `k12.events.v1` | K12 | K04, K05, K09, K15, K21 | AsyncAPI | draft, [file](../contracts/k12-events.asyncapi.yaml) |
 | `k06.runtime.v1` | K06 | K01, K07, K15 | OpenAPI | draft (stage 2), [file](../contracts/k06-runtime.openapi.yaml) |
 | `k06.events.v1` | K06 | K01, K07, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k06-events.asyncapi.yaml) |

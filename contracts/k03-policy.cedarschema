@@ -71,7 +71,7 @@ namespace Mycelvion {
     data_class: String,
     writers: Set<Group>,
   };
-  entity KnowledgeScope = {     // what of the knowledge layer is administered, id "source/<id>" or "space/<id>" (K09 LLD 2)
+  entity KnowledgeScope = {     // what of the knowledge is administered: "source/<id>" or "space/<id>" (K09 LLD 2), "area/<area>" (K12 LLD 4.1)
     area: Area,
   };
   entity PersonalStore = {
@@ -238,7 +238,7 @@ namespace Mycelvion {
     resource: [RegistryEntry],
     context: RequestContext,
   };
-  action "knowledge.manage" appliesTo { // set up sources and knowledge spaces, map their rights (K09 LLD 2)
+  action "knowledge.manage" appliesTo { // set up sources and knowledge spaces, map their rights (K09 LLD 2); reports about their use (K12 LLD 4.1)
     principal: [Person],
     resource: [KnowledgeScope],
     context: RequestContext,

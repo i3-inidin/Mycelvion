@@ -159,7 +159,7 @@ The caller sends the attributes of the entity by their name in the schema. Peopl
 |---|---|---|---|---|
 | `Document` | K09 object ID | `area`, `data_class`, `source`, `readers`, `reader_persons` | `owner` | K09 |
 | `KnowledgeSpace` | Space ID | `area`, `data_class`, `writers` | | K09, K12 |
-| `KnowledgeScope` | `source/<id>` or `space/<id>` | `area` | | K09 |
+| `KnowledgeScope` | `source/<id>` or `space/<id>`; `area/<area>` for the reports about the use of knowledge | `area` | | K09, K12 |
 | `PersonalStore` | Pseudonym of the person | `owner` | | K12 |
 | `Model` | Model ID | `data_classes`, `location` | | K10 |
 | `ModelCatalogue` | `installation` (providers and models) or `area/<area>` (its routing rules) | | `area` | K10 |
