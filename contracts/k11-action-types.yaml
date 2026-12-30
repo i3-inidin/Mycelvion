@@ -1,19 +1,21 @@
 # K11 action type catalogue (contract k11.action-types.v1), K11 LLD 2.
 # Each action type is also a Cedar action in k03-policy.cedarschema (under execute or approve).
 # Installation types come from packages (k11-action-package.schema.yaml, ADR-0023).
-# content: parameters checked by detectors and guardians.
+# content: parameters checked by detectors and guardians, everything in which text can leave.
 # recipients: parameters with the addresses the action reaches; they are the keys recipient and
 #   recipient_domain of K16's limits and the recipients of the detectors.
 # amount: parameter with the amount K03 and the rules look at.
 # derived: defaults that follow from the declaration; a declared value has to be the same.
 # limits: quantities reported to K16, a number or the parameter that holds it.
 # Parameters are normalised once at declaration (defaults applied, unknown fields rejected, optional
-# members without content left out, NFC strings) before hashing; see K11 LLD 2.2. Texts that become
-# headers or names have no control characters, so that nothing can hide a second header in them.
+# members without content left out, NFC strings) before hashing; see K11 LLD 2.2 and the cases in
+# k11-parameter-corpus.yaml. Texts that become headers or names have no control characters, so that
+# nothing can hide a second header in them. Times and dates exist in the calendar: a rule that cannot
+# read one would not speak.
 # Licence: AGPL-3.0-only
 contract: k11.action-types.v1
 x-mycelvion-consumers: [k03, k06, k16, k20]
-version: 0.4.0
+version: 0.5.0
 addresses:
   # Only the plain form: no display name, quoted part, comment or address of a machine, because two
   # programs could read those differently. Domains with other letters are in their ASCII form.
@@ -64,7 +66,7 @@ types:
     mode: write
     tool_class: B
     token_lifetime_s: 120
-    content: [content]
+    content: [location, name, content]
     limits:
       file.writes-per-agent-day: 1
     parameters:
@@ -85,7 +87,7 @@ types:
     mode: write
     tool_class: B
     token_lifetime_s: 120
-    content: [subject, body]
+    content: [subject, body, location]
     recipients: [attendees]
     limits:
       calendar.events-per-agent-day: 1
@@ -96,8 +98,14 @@ types:
         subject: { type: string, maxLength: 255, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
         body: { type: string, maxLength: 20000 }
         # Both in UTC and whole seconds, e.g. 2027-01-04T09:00:00Z.
-        start: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
-        end: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+        start:
+          type: string
+          format: date-time
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        end:
+          type: string
+          format: date-time
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
         attendees: { type: array, maxItems: 100, uniqueItems: true, items: { $ref: "#/addresses" } }
         location: { type: string, maxLength: 255, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
       additionalProperties: false
@@ -127,7 +135,7 @@ types:
     mode: write
     tool_class: A
     token_lifetime_s: 120
-    content: [note]
+    content: [inputs, note]
     limits:
       workflow.starts-per-agent-day: 1
     parameters:
@@ -164,7 +172,7 @@ types:
           pattern: "^[A-Za-z0-9._/-]+$"
           description: "Creditor id in the ERP, never a free IBAN"
         reference: { type: string, maxLength: 140, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
-        execution_date: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        execution_date: { type: string, format: date, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
       additionalProperties: false
   payment.approve:
     mode: write
@@ -194,7 +202,7 @@ types:
         version: { type: string, pattern: "^\\d+\\.\\d+\\.\\d+$" }
         body: { type: string, maxLength: 200000, description: SKILL.md text (front matter and instructions) }
         scope: { type: string, enum: [personal, team, area] }
-        expires: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        expires: { type: string, format: date, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
         sources:
           type: array
           minItems: 1

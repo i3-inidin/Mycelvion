@@ -1,0 +1,50 @@
+{
+  "settings": {
+    "index": {
+      "number_of_shards": 1,
+      "auto_expand_replicas": "0-1",
+      "refresh_interval": "1s"
+    },
+    "analysis": {
+      "filter": {
+        "edges": { "type": "pattern_replace", "pattern": "^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$", "replacement": "" },
+        "something": { "type": "length", "min": 1 }
+      },
+      "analyzer": {
+        "identifier": { "type": "custom", "tokenizer": "whitespace", "filter": ["edges", "something", "lowercase"] }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "object": { "type": "keyword" },
+      "source": { "type": "keyword" },
+      "current": { "type": "boolean" },
+      "language": { "type": "keyword" },
+      "position": { "type": "integer" },
+      "revision": { "type": "integer", "index": false, "doc_values": false },
+      "start": { "type": "integer", "index": false, "doc_values": false },
+      "end": { "type": "integer", "index": false, "doc_values": false },
+      "page": { "type": "integer", "index": false, "doc_values": false },
+      "link": { "type": "keyword", "index": false, "doc_values": false },
+      "path": { "type": "text" },
+      "title": {
+        "type": "text",
+        "fields": {
+          "german": { "type": "text", "analyzer": "german" },
+          "english": { "type": "text", "analyzer": "english" },
+          "identifier": { "type": "text", "analyzer": "identifier" }
+        }
+      },
+      "text": {
+        "type": "text",
+        "fields": {
+          "german": { "type": "text", "analyzer": "german" },
+          "english": { "type": "text", "analyzer": "english" },
+          "identifier": { "type": "text", "analyzer": "identifier" }
+        }
+      }
+    }
+  }
+}

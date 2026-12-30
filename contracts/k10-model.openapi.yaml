@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
+  version: "0.5.1"
   description: "Provider-neutral generation, embeddings, reranking and speech, and catalogue administration (K10\
     \ LLD). Every call is filtered by data class (K03 model.use), admission (K04) and budget (K16) before\
     \ any model is chosen, and evidenced (f.model) before the answer is final. Prompts and answers are\
@@ -270,7 +270,8 @@ paths:
       operationId: health
       description: >
         State of the instance that answers, with the circuit breaker of every provider it has
-        called. Only for K15: who the providers are is nobody else's business.
+        called; degraded means that one of them is not closed. During a halt it is refused like
+        every other operation. Only for K15: who the providers are is nobody else's business.
       x-mycelvion-consumers: [k15]
       security:
       - mtls: []
@@ -284,12 +285,12 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [state, providers]
                 properties:
                   state:
                     type: string
                     enum:
                     - ready
-                    - halted
                     - degraded
                   providers:
                     type: object

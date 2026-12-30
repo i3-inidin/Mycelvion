@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -46,8 +47,12 @@ type Event struct {
 	Proven bool
 }
 
+// patience is how long a change may wait for its entry before K02 takes no more changes (K02 LLD 7.2).
+const patience = 5 * time.Minute
+
 // Journal writes records and sends them.
 type Journal struct {
+	store   *store.Store
 	chain   *evidence.Writer
 	bus     *events.Bus
 	entries *outbox.Relay
@@ -56,7 +61,7 @@ type Journal struct {
 
 // New returns the journal over a database.
 func New(database *store.Store, chain *evidence.Writer, bus *events.Bus, log *slog.Logger) *Journal {
-	made := &Journal{chain: chain, bus: bus}
+	made := &Journal{store: database, chain: chain, bus: bus}
 	made.entries = outbox.NewStep(database, log, entryKind, made.prove)
 	made.events = outbox.NewStep(database, log, eventKind, made.publish)
 	return made
@@ -69,6 +74,20 @@ func (j *Journal) Attach(base *unit.Base) {
 	base.Health.AddNotice("events of changes", j.events.Waiting)
 	base.Go("evidence of changes", j.entries.Run)
 	base.Go("events of changes", j.events.Run)
+}
+
+// Ready reports whether a change may be made now. While the entry of an earlier one has been waiting for
+// too long, nothing changes until it is written; the error says why it is not.
+func (j *Journal) Ready(ctx context.Context) error {
+	var since time.Time
+	err := j.store.Read(ctx, func(tx pgx.Tx) (err error) {
+		since, err = outbox.Since(ctx, tx, entryKind)
+		return err
+	})
+	if err != nil || since.IsZero() || time.Since(since) < patience {
+		return err
+	}
+	return j.entries.Flush(ctx)
 }
 
 // waiting is a record in the outbox, with the run it belongs to.

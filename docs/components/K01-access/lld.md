@@ -2,11 +2,12 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.7 (A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 30 Dec 2026, draft 0.8 (part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
-| **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Part 4** | [lld-edge.md](lld-edge.md): callers from outside, sign-in and sessions of the web application, what leaves the installation |
+| **Contracts** | [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml), [`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json); evidence types `k01.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -42,11 +43,13 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 
 ### 2.1 Web
 
-1. The browser opens the app; the BFF has no session and redirects to K02 `/v1/authorize` (code flow, PKCE, `dpop_jkt` of the BFF instance key).
-2. K02 federates to the customer's IDM; the BFF receives the code and exchanges it (K02 LLD 5.1).
-3. The BFF creates a session (random 256-bit ID in an HTTP-only, Secure, SameSite=Strict cookie, idle 30 min, absolute 8 h) and stores the person's access token reference encrypted.
+1. The browser opens the app. Without a session the app leads to K01 `/sign-in`, and K01 to K02 `/v1/authorize` (code flow, pushed request, PKCE, `dpop_jkt`).
+2. K02 federates to the customer's IDM; the BFF receives the code and exchanges it (K02 LLD part 4).
+3. The BFF creates a session (random 256-bit ID in an HTTP-only, Secure, SameSite=Strict cookie, idle 30 min, absolute 8 h) and stores K02's id_token sealed. [Part 4](lld-edge.md), 2 and 3, has the details.
 4. For each frontend call, the channel core exchanges the session's token for one with the needed audience (`k05`, `k09`, …), adds `Mycelvion-Purpose` (from the view: `answer-question`, `personal-memory`, `audit`, …) and a new `Mycelvion-Run`.
 5. Sign-out deletes the session and its tokens and tells K02, which drops the person's session token from its session store; interactive plans of that person can then no longer use On-Behalf-Of (K02 LLD 5.6).
+
+The app uses `k01.web.v1` for its session and `k01.api.v1` for everything a person's program can do as well.
 
 **Administration views** (role-dependent): areas and mappings, policies, registry and admissions, budgets, legal holds, and **Features** for members of `feature-admins` (operator feature switches, ADR-0028, K18 LLD part 2, 4.3): the activation warning as a full page, the phrase field without prefill or paste, the confirm button disabled until every field is filled.
 
@@ -63,7 +66,7 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 ### 2.3 MCP
 
 - Endpoint `/mcp` with Streamable HTTP transport (MCP 2025-11-25).
-- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01-mcp` via code flow with PKCE. The MCP server serves people's own clients; tokens with an agent in the actor chain are refused, because agents use single-use step tokens addressed to the crossing itself (agents ask K05 through an assistant step, K02 LLD part 2, 4.1). Dynamic client registration is off by default; clients are registered by an administrator with a **client class**: `person_client` (a program the person drives, e.g. a script or an IDE) or `ai_client` (an AI application that plans and calls tools itself, e.g. a desktop assistant). Tokens of an `ai_client` carry an `act` claim with the client's agent identity, get read-only tools only (`ask`, `search`, `cite`), and the client is listed in K04 like an agent (kind `agent`, origin `external`), so that it is visible, reviewable and can be stopped by K14.
+- **Authorization:** K01 publishes protected resource metadata (RFC 9728) naming K02 as authorization server. Clients obtain tokens with audience `k01` (part 4, 1) via code flow with PKCE. The MCP server serves people's own clients; tokens with an agent in the actor chain are refused, because agents use single-use step tokens addressed to the crossing itself (agents ask K05 through an assistant step, K02 LLD part 2, 4.1). Dynamic client registration is off by default; clients are registered by an administrator with a **client class**: `person_client` (a program the person drives, e.g. a script or an IDE) or `ai_client` (an AI application that plans and calls tools itself, e.g. a desktop assistant). Tokens of an `ai_client` carry an `act` claim with the client's agent identity, get read-only tools only (`ask`, `search`, `cite`), and the client is listed in K04 like an agent (kind `agent`, origin `external`), so that it is visible, reviewable and can be stopped by K14.
 - **Tools** ([`k01-mcp-tools.json`](../../../contracts/k01-mcp-tools.json)):
 
 | Tool | Calls | Scope needed |
@@ -78,7 +81,7 @@ All Go parts ship in one binary with four deployments (`k01-web`, `k01-mcp`, `k0
 
 ### 2.4 REST
 
-`k01.api.v1` exposes the same functions as the web app for programs: ask, conversations, search, cite, own delegations and their reviews, own budget, own data requests, and the agent functions of 2.7 (personal instance, tasks with their plans, referrals, standing orders, order keys, inbox, activity, agent directory). OAuth with DPoP; tokens with audience `k01-api`.
+`k01.api.v1` exposes the same functions as the web app for programs: ask, conversations, search, cite, own delegations and their reviews, own budget, own data requests, and the agent functions of 2.7 (personal instance, tasks with their plans, referrals, standing orders, order keys, inbox, activity, agent directory). OAuth with DPoP; tokens with audience `k01` (part 4, 1).
 
 ### 2.5 Slack (stage 2) and A2A (stage 3)
 
@@ -160,7 +163,7 @@ If the installation is in pilot mode, K01 shows a banner, limits access to pilot
 ## 7. Security
 
 - No tokens or session IDs in logs; no content in logs.
-- Uniform error pages; denial reasons are never shown (only abstention classes and halts).
+- Uniform error pages; denial reasons are never shown (only abstention classes and halts). What an error may say outside is in part 4, 4.
 - File uploads are not accepted in stage 1 (knowledge enters only through K09 sources). From stage 2 a person may hand a file to one agent session: it is a single-use input of that session only, marked untrusted (it sets `untrusted_input`, K06 LLD 4), scanned like mail attachments, never indexed or stored after the session.
 - Dependency allow-list for the frontend; SBOM; no CDN.
 
@@ -179,3 +182,4 @@ End-to-end tests per channel (web, Teams test tenant, MCP conformance against th
 | L01-1 | Teams SDK choice (Teams SDK or Microsoft 365 Agents SDK) | Check at implementation; adapter interface stays the same |
 | L01-2 | MCP dynamic client registration | Off by default; enable per installation only with K03 policy for registered client types |
 | L01-3 | Passkeys | Sign-in passkeys only via the IDM (Keycloak or the customer's). The order key passkey is a separate WebAuthn credential that only signs standing orders; K01 runs the browser ceremony, K02 stores the public key; it never authenticates a session |
+| L01-4 | People's own programs and MCP clients cannot get a token yet: K02 is the OpenID provider of K01's units only, and its tokens are bound to an ML-DSA-65 key, which common clients do not have | Decide with K02: registration of clients with their class (2.3), and either a small companion program that holds the key on the person's device, or a registered exception (guideline 7.6) |

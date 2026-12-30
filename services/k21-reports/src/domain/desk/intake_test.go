@@ -1,0 +1,135 @@
+package desk
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
+)
+
+const agent wire.Pseudonym = "a-01h2xcejqtf2nbrexx3vqjhp41"
+
+// noon is the time of the first signal in the tests.
+var noon = time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)
+
+// memory keeps the ledger of a test. A change takes effect without a transaction.
+type memory struct {
+	rules []rules.InForce
+	steps []Step
+}
+
+func (m *memory) Within(_ context.Context, work func(ledger Ledger) error) error { return work(m) }
+func (m *memory) Lock(context.Context, string) error                             { return nil }
+
+func (m *memory) Known(_ context.Context, signal wire.ID) (bool, error) {
+	return slices.ContainsFunc(m.steps, func(each Step) bool { return each.Signal.ID == signal }), nil
+}
+
+func (m *memory) RulesFor(_ context.Context, kind signals.Kind) ([]rules.InForce, error) {
+	if len(m.rules) == 0 {
+		return nil, errors.New("no rules")
+	}
+	return slices.DeleteFunc(slices.Clone(m.rules), func(each rules.InForce) bool {
+		return each.Rule.Pattern.Kind != kind
+	}), nil
+}
+
+func (m *memory) Earlier(_ context.Context, group string, since time.Time, count int) ([]time.Time, error) {
+	var found []time.Time
+	for _, each := range slices.Backward(m.steps) {
+		if each.Signal.Group() == group && !each.Signal.Time.Before(since) && len(found) < count {
+			found = append(found, each.Signal.Time.Time)
+		}
+	}
+	return found, nil
+}
+
+func (m *memory) Newest(_ context.Context, group string) (*incidents.Incident, error) {
+	for _, each := range slices.Backward(m.steps) {
+		if each.Signal.Group() == group {
+			return &each.Incident, nil
+		}
+	}
+	return nil, nil
+}
+
+func (m *memory) Save(_ context.Context, step Step) error {
+	m.steps = append(m.steps, step)
+	return nil
+}
+
+// block returns a signal about an action of the agent.
+func block(action string, at time.Time) signals.Signal {
+	return signals.Signal{
+		ID: wire.NewID(), Source: "k20", Kind: signals.GuardianBlock, Time: wire.At(at),
+		Subject: signals.Subject{Agent: agent, ActionType: action},
+	}
+}
+
+// halting is a rule that halts the action type from the second block on.
+func halting() rules.InForce {
+	return rules.InForce{Version: 1, Setting: rules.Setting{State: rules.Active, Rule: rules.Rule{
+		ID: "halting", Pattern: rules.Pattern{Kind: signals.GuardianBlock, Threshold: 2, WindowHours: 24},
+		Severity: rules.High, Consequences: []rules.Consequence{rules.Halt}, HaltScope: signals.ActionType,
+	}}}
+}
+
+// taken lets the signals come and returns what was kept.
+func taken(t *testing.T, all ...signals.Signal) []Step {
+	t.Helper()
+	kept := &memory{rules: []rules.InForce{halting()}}
+	for _, each := range all {
+		if err := NewIntake(kept, 24*time.Hour).Take(t.Context(), each); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return kept.steps
+}
+
+func TestASignalThatComesAgainCountsOnce(t *testing.T) {
+	signal := block("mail.send", noon)
+	if steps := taken(t, signal, signal); len(steps) != 1 || len(steps[0].Changes) != 1 {
+		t.Errorf("steps %+v", steps)
+	}
+}
+
+func TestSignalsOfAGroupShareAnIncidentForAWhile(t *testing.T) {
+	steps := taken(t, block("mail.send", noon), block("mail.send", noon.Add(20*time.Hour)),
+		block("mail.send", noon.Add(45*time.Hour)))
+	first, second, third := steps[0].Incident, steps[1].Incident, steps[2].Incident
+	if first.ID != second.ID || second.Severity != rules.High || len(second.Consequences) != 1 {
+		t.Errorf("the second signal: %+v after %+v", second, first)
+	}
+	if third.ID == second.ID || third.Severity != rules.Low || third.Signals != 1 {
+		t.Errorf("a signal a day later %+v", third)
+	}
+}
+
+func TestAConsequenceWithoutATargetIsAnIncidentOfItsOwn(t *testing.T) {
+	steps := taken(t, block("", noon), block("", noon))
+	if len(steps) != 3 {
+		t.Fatalf("%d steps", len(steps))
+	}
+	about, failure := steps[1].Incident, steps[2]
+	if halt := about.Consequences[0]; halt.State != incidents.Failed || halt.Code == "" {
+		t.Errorf("the halt %+v", halt)
+	}
+	if failure.Signal.Kind != signals.ConsequenceFailed || failure.Incident.ID == about.ID ||
+		failure.Signal.Reference != string(about.ID) {
+		t.Errorf("the failure %+v", failure)
+	}
+}
+
+func TestWithoutRulesASignalHasToComeAgain(t *testing.T) {
+	kept := &memory{}
+	err := NewIntake(kept, time.Hour).Take(t.Context(), block("mail.send", noon))
+	if err == nil || len(kept.steps) != 0 {
+		t.Errorf("error %v, kept %+v", err, kept.steps)
+	}
+}

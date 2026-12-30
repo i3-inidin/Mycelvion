@@ -72,9 +72,10 @@ type Program struct {
 	// Everyone says that every unit uses the program.
 	Everyone bool `json:"everyone"`
 	// Files is the directory in which the program finds the files of its service, Content what they
-	// hold, by their paths below that directory.
+	// hold, by their paths below that directory. Checks are the commands that say whether they fit.
 	Files   string            `json:"files"`
 	Content map[string][]byte `json:"-"`
+	Checks  [][]string        `json:"checks"`
 }
 
 // Component returns the number of the component the unit belongs to, e.g. k13.

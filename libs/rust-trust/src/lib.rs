@@ -17,9 +17,9 @@ use crate::evidence::Writer;
 use crate::halt::Follower;
 use crate::revocations::Revocations;
 
-/// The components that are ready without K02, because K02 or the way to halt the platform depends
-/// on them. Their health only mentions what is missing.
-const BEFORE_IDENTITY: [&str; 4] = ["k13", "k14", "k18", "k22"];
+/// The components that are ready without K02 and K14, because these two or the way to halt the
+/// platform depend on them. Their health only mentions what is missing.
+const BEFORE_THE_REST: [&str; 4] = ["k13", "k14", "k18", "k22"];
 
 /// Makes the connections of one unit. Each method reads the address it needs from the settings; a
 /// missing one ends the start together with every other fault of the settings.
@@ -48,8 +48,8 @@ impl<'a> Kernel<'a> {
     }
 
     /// Follows the halt state as long as the unit runs; without a current state the unit is not
-    /// ready. The setting is `K14_ADDRESS`. A component that takes part in actions (K11, K19, K20)
-    /// says so.
+    /// ready, unless K14 needs it first. The setting is `K14_ADDRESS`. A component that takes part
+    /// in actions (K11, K19, K20) says so.
     ///
     /// # Errors
     ///
@@ -61,8 +61,7 @@ impl<'a> Kernel<'a> {
         let follower = Arc::new(follower);
         self.base.run("halt state", Arc::clone(&follower).run());
         let watched = Arc::clone(&follower);
-        let is_known = move || watched.outdated();
-        self.base.health.add("halt state", is_known);
+        self.watch("halt state", move || watched.outdated());
         Ok(follower)
     }
 
@@ -77,13 +76,21 @@ impl<'a> Kernel<'a> {
         let list = Arc::new(Revocations::new(self.client(provider)?));
         self.base.run("revocations", Arc::clone(&list).run());
         let watched = Arc::clone(&list);
-        let is_known = move || watched.outdated();
-        if BEFORE_IDENTITY.contains(&self.base.name.number()) {
-            self.base.health.add_notice("revocations", is_known);
-        } else {
-            self.base.health.add("revocations", is_known);
-        }
+        self.watch("revocations", move || watched.outdated());
         Ok(list)
+    }
+
+    /// Shows in the health of the unit what is missing.
+    fn watch(
+        &self,
+        name: &'static str,
+        missing: impl Fn() -> Option<String> + Send + Sync + 'static,
+    ) {
+        if BEFORE_THE_REST.contains(&self.base.name.number()) {
+            self.base.health.add_notice(name, missing);
+        } else {
+            self.base.health.add(name, missing);
+        }
     }
 
     fn client(&self, provider: Provider) -> Result<Client, Cause> {

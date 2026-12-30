@@ -1,0 +1,361 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k11-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k11.events.v1",
+ "version": "0.6.0",
+ "consumers": [
+  "k01",
+  "k06",
+  "k12",
+  "k15",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k11.content.rejected",
+   "subject": "mycelvion.k11.findings",
+   "schema": "event.findings.rejected"
+  },
+  {
+   "message": "k11.execution.unresolved",
+   "subject": "mycelvion.k11.findings",
+   "schema": "event.findings.unresolved"
+  },
+  {
+   "message": "k11.reconciliation.finding",
+   "subject": "mycelvion.k11.findings",
+   "schema": "event.findings.reconciliation"
+  },
+  {
+   "message": "k11.execution.done",
+   "subject": "mycelvion.k11.outcomes",
+   "schema": "event.outcomes.executed"
+  },
+  {
+   "message": "k11.referral.changed",
+   "subject": "mycelvion.k11.approvals",
+   "schema": "event.approvals.referral"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k11-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k11\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.findings.rejected": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "declaration",
+         "agent",
+         "action",
+         "rules"
+        ],
+        "properties": {
+         "declaration": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string"
+         },
+         "action": {
+          "type": "string"
+         },
+         "rules": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          }
+         },
+         "stage": {
+          "type": "string",
+          "enum": [
+           "decision",
+           "execution"
+          ]
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.findings.unresolved": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "execution",
+         "token"
+        ],
+        "properties": {
+         "execution": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "token": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string"
+         },
+         "tool": {
+          "type": "string"
+         },
+         "action": {
+          "type": "string"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         },
+         "resolved_as": {
+          "type": "string",
+          "enum": [
+           "pending",
+           "done",
+           "not_executed",
+           "unknown"
+          ]
+         },
+         "resolved_by": {
+          "type": "string",
+          "enum": [
+           "target",
+           "observer",
+           "person"
+          ]
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.findings.reconciliation": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "tool",
+         "finding"
+        ],
+        "properties": {
+         "tool": {
+          "type": "string"
+         },
+         "finding": {
+          "type": "string",
+          "enum": [
+           "action_without_receipt",
+           "receipt_without_action",
+           "content_mismatch",
+           "action_after_block"
+          ]
+         },
+         "action": {
+          "type": "string"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         },
+         "target_ref": {
+          "type": "string"
+         },
+         "receipt": {
+          "$ref": "#/$defs/common.Id"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.outcomes.executed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "execution",
+         "action",
+         "tool",
+         "state"
+        ],
+        "properties": {
+         "execution": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "action": {
+          "type": "string"
+         },
+         "tool": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "done",
+           "not_executed",
+           "blocked",
+           "failed"
+          ]
+         },
+         "block_reason": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "event.approvals.referral": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "referral",
+         "declaration",
+         "run",
+         "area",
+         "action",
+         "state",
+         "expires"
+        ],
+        "properties": {
+         "referral": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "declaration": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "area": {
+          "$ref": "#/$defs/common.Area"
+         },
+         "action": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "pending",
+           "confirmed",
+           "rejected",
+           "expired"
+          ]
+         },
+         "expires": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

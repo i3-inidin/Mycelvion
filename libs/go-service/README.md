@@ -9,6 +9,8 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `unit` | Start, settings, enrolment, health, orderly end |
 | `server` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
+| `answers` | Keeps answers of another component for as long as it allows, and asks once for all calls that need the same |
+| `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands between a program that is not ours and the installation, in both directions, with the identity of the program |
 | `telemetry` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
@@ -35,14 +37,14 @@ A request passes these checks in this order; the first that fails gives the code
 
 The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain.
 
-A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
+A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. With `Events.StayAlive` it sends a sign of life while there is no news. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.4 | the codes above |
-| `k15.telemetry.v1` | 0.5 | embedded: the names and values that may leave a unit |
+| `k15.telemetry.v1` | 0.11 | embedded: the names and values that may leave a unit |
 | Interface catalogue, sections 2 to 5 | 1.9 | implemented |
 
 ## Run locally
@@ -69,14 +71,15 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 | `MYCELVION_<KNN>_K22_BUNDLE_KEY_FILE` | – | PEM file with the key that verifies the trust bundle |
 | `MYCELVION_<KNN>_STATE_DIR` | none | Directory on a memory file system of this unit; keeps its certificate over a restart of the process |
 | `MYCELVION_<KNN>_K15_COLLECTOR_ADDRESS` | none | https address of the collector of K15; without it nobody observes the unit, and its health report says so |
-| `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Longest time between two reports to the collector, 1 second to 5 minutes |
+| `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Longest time between two reports to the collector, 1 second to 1 minute |
 
 ## Operations
 
 - `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
 - One log line per request: operation, caller, run, trace, status, duration, code and origin. Never content.
 - An attribute whose name is not in the contract `k15.telemetry.v1` does not get into the log. The line names it in `left_out`. A new name is added to the contract first.
-- Every unit reports to K15: `requests.duration` by operation, caller and code; `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`.
+- Every unit reports to K15: `requests.duration` by operation, caller, code and what K15 does with the code (`alert`, from the error catalogue); `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `clock.error`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`. It leaves out a level that it does not know at the moment (`Gauge.Forget`), so that nobody takes an old one for the current one.
+- `clock.error` is the largest error that the clock of the machine can have, as the kernel says. It stays small as long as something sets the clock by a time server, and grows by a second in 33 minutes when nobody does.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
 - During the start `/readyz` names the component the unit waits for. When a part of the unit ends, the unit ends and names the part.
 - `notices` in the health report are faults that need an administrator although the unit still does its work, e.g. a missing connection to the event transport.
@@ -88,4 +91,5 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 - An error answer names the field that does not fit, never its value. The cause stays in the log, where pseudonyms of people and e-mail addresses are covered.
 - A companion lets in only the workloads that use its program and records everyone else. It tells the program the caller in the header `Mycelvion-Caller`, whatever the caller has written there. It is the only way to the program; whoever runs the program makes sure of that.
 - `server.ListenPlain` is the only listener without TLS. It is for the calls of a program to its companion, at an address that nobody else reaches.
+- Answers that are kept are asked for on the component's own account, never with the token of the person whose call needs them first, because others get them too.
 - A client uses an answer only when it matches the provider's contract, and does not follow redirects. In a stream it checks every event and ends the stream when nothing comes for longer than the caller allows.

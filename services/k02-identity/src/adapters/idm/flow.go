@@ -85,7 +85,7 @@ func (c *Connection) Complete(
 	}
 	made, err := c.statement(payload, attempt)
 	if err == nil {
-		c.log.InfoContext(ctx, "signature of the IDM accepted", "kind", algorithm)
+		c.log.InfoContext(ctx, "signature of the IDM accepted", "algorithm", algorithm)
 	}
 	return made, err
 }

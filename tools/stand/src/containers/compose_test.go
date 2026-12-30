@@ -233,7 +233,7 @@ func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 		"MYCELVION_K09_DATABASE_ADDRESS":   "k18-database:5432",
 		"MYCELVION_K09_DATABASE_NAME":      "k09_ingest",
 		"MYCELVION_K09_CONFIGURATION_FILE": "/run/configuration/configuration.json",
-		"MYCELVION_K09_K03_ADDRESS":        "",
+		"MYCELVION_K09_K11_ADDRESS":        "",
 		"MYCELVION_K09_DATABASE_PASSWORD":  "",
 	})
 	for _, each := range ingest.Volumes {
@@ -244,7 +244,7 @@ func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 	hasSettings(t, content.Services["k02"], map[string]string{
 		"MYCELVION_K02_ISSUER": "https://mycelvion.example.org",
 	})
-	if _, has := content.Services["k05"].Environment["MYCELVION_K05_DATABASE_NAME"]; has {
+	if _, has := content.Services["k07"].Environment["MYCELVION_K07_DATABASE_NAME"]; has {
 		t.Error("a unit without a database has settings for one")
 	}
 }

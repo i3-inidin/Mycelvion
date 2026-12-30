@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json/v2"
-	"errors"
 	"maps"
 	"net/http"
 	"net/url"
@@ -19,7 +18,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
-	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm/idmtest"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
@@ -37,25 +35,29 @@ type door struct {
 	verifier string
 }
 
-// newDoor runs the unit with an IDM.
-func newDoor(t *testing.T, there *idmtest.IDM) *door {
+// newDoor runs the unit with an IDM. More is what the configuration says about the connection besides
+// the sign-in.
+func newDoor(t *testing.T, there *idmtest.IDM, more map[string]any) *door {
 	t.Helper()
-	made := &door{stage: startWith(t, connected(t, there.Address, there.Anchor)), idm: there}
+	made := &door{stage: startWith(t, connectedWith(t, there.Address, there.Anchor, more)), idm: there}
 	made.own, made.verifier = made.key(), rand.Text()+rand.Text()
 	return made
 }
 
+// openDoor returns a door at which somebody has signed in at the IDM.
 func openDoor(t *testing.T) *door {
 	t.Helper()
+	return openDoorWith(t, nil)
+}
+
+// openDoorWith does the same, with more about the connection.
+func openDoorWith(t *testing.T, more map[string]any) *door {
+	t.Helper()
 	there := idmtest.New(t)
-	made := newDoor(t, there)
+	made := newDoor(t, there, more)
 	made.wait("the connection to the IDM", func() bool { return made.idms[0].State() == nil })
-	keys, err := made.clientKeys(servicetest.Run(t))
-	if err != nil {
-		t.Fatal(err)
-	}
 	there.Register(idmtest.Client{
-		ID: "mycelvion", Redirects: []string{made.address + callbackPath + "staff"}, Keys: keys,
+		ID: "mycelvion", Redirects: []string{made.address + callbackPath + "staff"}, Keys: made.published(),
 	})
 	made.enter("g-staff", "g-works")
 	return made
@@ -83,31 +85,6 @@ func (d *door) push(ctx context.Context, component string, change url.Values) (u
 	}
 	failure = d.call(ctx, component, "pushAuthorization", client.Input{Raw: []byte(form.Encode())}, &answer)
 	return answer.URI, failure
-}
-
-// call lets a component call an operation of K02 with a form or without a body. It returns the error
-// of OAuth or the code of the problem.
-func (d *door) call(ctx context.Context, component, operation string, input client.Input, answer any) string {
-	d.t.Helper()
-	if input.Raw != nil {
-		input.MediaType = "application/x-www-form-urlencoded"
-	}
-	_, err := d.Client(component, tokens.Provider(d.unit.Address()), nil).Call(ctx, operation, input, answer)
-	var declared *client.Declared
-	if errors.As(err, &declared) {
-		var said map[string]string
-		if err := json.Unmarshal(declared.Body, &said); err != nil {
-			d.t.Fatal(err)
-		}
-		return said["error"]
-	}
-	if received, answered := client.Received(err); answered {
-		return received.Code
-	}
-	if err != nil {
-		d.t.Fatal(err)
-	}
-	return ""
 }
 
 // start returns the address to which K01 sends a browser.
@@ -150,7 +127,7 @@ func (s *stage) outside() map[string]http.RoundTripper {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	return map[string]http.RoundTripper{outside.Host: edge{s.stranger(), inside.Host}}
+	return map[string]http.RoundTripper{outside.Host: edge{s.stranger("k02"), inside.Host}}
 }
 
 // signIn takes a browser all the way and returns what K01 reads when it comes back.

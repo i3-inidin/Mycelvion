@@ -6,6 +6,8 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -20,10 +22,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
@@ -53,6 +57,8 @@ type stage struct {
 	t        *testing.T
 	unit     *trusttest.Unit
 	database map[string]string
+	// settings are those of every unit of K02.
+	settings map[string]string
 	heard    *heard
 }
 
@@ -67,25 +73,21 @@ func startWith(t *testing.T, configuration string) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
 	carrier := eventstest.Start(t, made.Installation,
-		transport.Unit{Workload: "k02", Publishes: api.Events}, transport.Unit{Workload: "k03", Follows: follows})
+		transport.Unit{Workload: "k02", Publishes: api.Events},
+		transport.Unit{Workload: "k02-directory", Publishes: api.Events},
+		transport.Unit{Workload: "k03", Follows: follows})
 	file := filepath.Join(t.TempDir(), "configuration.json")
 	if err := os.WriteFile(file, []byte(configuration), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	made.database = storetest.Settings(t, made.Installation)
-	settings := map[string]string{"CONFIGURATION_FILE": file}
-	maps.Copy(settings, carrier.Settings())
-	maps.Copy(settings, made.database)
-	own := component()
-	own.Build = func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
-		connected, err := connect(ctx, base)
-		if err != nil {
-			return nil, err
-		}
+	made.settings = map[string]string{"CONFIGURATION_FILE": file}
+	maps.Copy(made.settings, carrier.Settings())
+	maps.Copy(made.settings, made.database)
+	made.unit = made.Start(describe("k02", func(base *unit.Base, connected *parts) (unit.Handler, error) {
 		made.parts = connected
 		return serve(base, connected)
-	}
-	made.unit = made.Start(own, settings)
+	}), made.settings)
 	made.unit.Address()
 	if _, err := unittest.Run(t, made.Installation, "k03", carrier.Settings(), made.heard.follow); err != nil {
 		t.Fatal(err)
@@ -93,10 +95,10 @@ func startWith(t *testing.T, configuration string) *stage {
 	return made
 }
 
-// stranger returns a way to the unit for somebody who has no certificate.
-func (s *stage) stranger() *http.Transport {
+// stranger returns a way to a unit for somebody who has no certificate.
+func (s *stage) stranger(workload string) *http.Transport {
 	s.t.Helper()
-	way := s.Identity("k12").Transport("k02")
+	way := s.Identity("k12").Transport(workload)
 	way.TLSClientConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 		return &tls.Certificate{}, nil
 	}
@@ -129,6 +131,31 @@ func (s *stage) observe(seen directory.Observation) directory.Person {
 		s.t.Fatal(err)
 	}
 	return *person
+}
+
+// call lets a component call an operation of K02; raw content is a form. It returns the error of OAuth or
+// the code of the problem.
+func (s *stage) call(ctx context.Context, component, operation string, input client.Input, answer any) string {
+	s.t.Helper()
+	if input.Raw != nil {
+		input.MediaType = "application/x-www-form-urlencoded"
+	}
+	_, err := s.Client(component, tokens.Provider(s.unit.Address()), nil).Call(ctx, operation, input, answer)
+	var declared *client.Declared
+	if errors.As(err, &declared) {
+		var said map[string]string
+		if err := json.Unmarshal(declared.Body, &said); err != nil {
+			s.t.Fatal(err)
+		}
+		return said["error"]
+	}
+	if received, answered := client.Received(err); answered {
+		return received.Code
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return ""
 }
 
 // ada returns what SCIM says about one person.

@@ -68,7 +68,7 @@ func (k *Keys) wait(ctx context.Context) error {
 }
 
 // New implements personal.Keys.
-func (k *Keys) New(ctx context.Context, ring keys.Ring, _ wire.Area, binding string) (personal.Key, error) {
+func (k *Keys) New(ctx context.Context, ring keys.Ring, binding string) (personal.Key, error) {
 	if err := k.wait(ctx); err != nil {
 		return personal.Key{}, err
 	}

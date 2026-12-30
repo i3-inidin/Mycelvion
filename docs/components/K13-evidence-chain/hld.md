@@ -32,7 +32,8 @@
 | Direction | Interface | Contract |
 |---|---|---|
 | Provided | Write entries (single and batched), read, search | `k13.evidence.v1` (OpenAPI and gRPC) |
-| Provided | Checkpoints, inclusion and consistency proofs, tree tiles for verifiers | `k13.evidence.v1`, tiles per C2SP `tlog-tiles` |
+| Provided | Checkpoints | `k13.checkpoints.v1`, notes per C2SP `tlog-checkpoint` |
+| Provided | Inclusion and consistency proofs, tree tiles for verifiers | `k13.evidence.v1`, tiles per C2SP `tlog-tiles` |
 | Provided | Audit packages | `k13.evidence.v1` |
 | Provided | Events: checkpoint created, time stamp received, writing halted, heartbeat | `k13.events.v1` |
 | Provided | Catalogue of event types with allowed fields | `k13.event-types.v1` |

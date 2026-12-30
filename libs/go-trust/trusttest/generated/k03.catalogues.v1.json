@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.14.0",
+ "version": "0.16.0",
  "consumers": [
   "all"
  ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.14.0",
+  "version": "0.16.0",
   "data_classes": [
    {
     "id": "public",
@@ -268,6 +268,14 @@
    {
     "id": "system.tool-call",
     "description": "Pass a decided and consumed action to the unit of K11 that holds the credential of the tool, or read the log of the target there (K11 LLD 4)\n"
+   },
+   {
+    "id": "system.provisioning",
+    "description": "Take over people and groups from the customer's IDM, and keep the connection to it (K02 LLD 6)\n"
+   },
+   {
+    "id": "system.checkpoint",
+    "description": "Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)"
    }
   ],
   "scope_patterns": [

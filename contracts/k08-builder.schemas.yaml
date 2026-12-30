@@ -72,6 +72,7 @@ $defs:
     - subject
     - reason
     - state
+    - manifest_hash
     properties:
       id:
         $ref: "common.yaml#/$defs/Id"
@@ -138,6 +139,9 @@ $defs:
             type: number
       manifest_hash:
         $ref: "common.yaml#/$defs/Hash"
+        description: >
+          Hash of the manifest that was tested: SHA-256 over its canonical JSON (RFC 8785), as K04
+          computes it for a version. K04 admits an agent only when both are equal.
       warnings:
         type: array
         description: Coverage rules in their warning period (K08 LLD 5)

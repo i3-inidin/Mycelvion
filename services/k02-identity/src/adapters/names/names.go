@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
@@ -16,22 +15,30 @@ import (
 const purpose = "k02.data"
 
 // Vault seals and opens names. It implements directory.Vault.
-type Vault struct{ keys *keys.Service }
+type Vault struct {
+	keys  *keys.Service
+	index *index
+}
 
-// New returns a vault that uses the keys of the unit.
-func New(service *keys.Service) *Vault {
-	return &Vault{keys: service}
+// New returns a vault that uses the keys of the unit. The stored key is the one of the search index.
+func New(service *keys.Service, stored IndexKey) *Vault {
+	return &Vault{keys: service, index: &index{keys: service, stored: stored}}
 }
 
 // Seal implements directory.Vault.
 func (v *Vault) Seal(
-	ctx context.Context, person wire.Pseudonym, names directory.Names, before *directory.SealedNames,
+	ctx context.Context, person *directory.Person, names directory.Names,
 ) (*directory.SealedNames, error) {
-	key, known, err := v.open(ctx, person, before)
+	before := person.Names
+	key, known, err := v.open(ctx, person)
 	if err != nil {
 		return nil, err
 	}
-	if before != nil && known == names {
+	index, err := v.Index(ctx, person.Subject.Issuer, names.User)
+	if err != nil {
+		return nil, err
+	}
+	if before != nil && known == names && (before.Index == nil) == (index == nil) {
 		return before, nil
 	}
 	text, err := json.Marshal(names)
@@ -42,14 +49,27 @@ func (v *Vault) Seal(
 	if err != nil {
 		return nil, fmt.Errorf("seal names: %w", err)
 	}
-	return &directory.SealedNames{Key: key.Key, Wrapped: key.Wrapped, Data: data}, nil
+	return &directory.SealedNames{Key: key.Key, Wrapped: key.Wrapped, Data: data, Index: index}, nil
+}
+
+// Open implements directory.Vault.
+func (v *Vault) Open(ctx context.Context, person *directory.Person) (directory.Names, error) {
+	_, names, err := v.open(ctx, person)
+	return names, err
+}
+
+// Index implements directory.Vault. Without a user name there is nothing to find.
+func (v *Vault) Index(ctx context.Context, issuer, user string) ([]byte, error) {
+	if user == "" {
+		return nil, nil
+	}
+	return v.index.of(ctx, issuer, user)
 }
 
 // open returns the key of a person and the names under it. A person without names gets a new key.
-func (v *Vault) open(
-	ctx context.Context, person wire.Pseudonym, sealed *directory.SealedNames,
-) (*keys.DataKey, directory.Names, error) {
+func (v *Vault) open(ctx context.Context, person *directory.Person) (*keys.DataKey, directory.Names, error) {
 	var names directory.Names
+	sealed := person.Names
 	if sealed == nil {
 		key, err := v.keys.NewDataKey(ctx, purpose, "", place(person))
 		return key, names, err
@@ -69,6 +89,6 @@ func (v *Vault) open(
 }
 
 // place says to whom a key and what it seals belong, so that nothing opens in another row.
-func place(person wire.Pseudonym) string {
-	return "person/" + string(person) + "/names"
+func place(person *directory.Person) string {
+	return "person/" + string(person.Pseudonym) + "/names"
 }

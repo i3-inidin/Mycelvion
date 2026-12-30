@@ -123,7 +123,7 @@ pub(crate) fn keep(path: &Path, text: &str) -> Result<(), Refusal> {
 }
 
 /// Returns the certificate request of a component in PEM.
-fn request_for(name: &Name, key: &KeyPair) -> Result<String, Refusal> {
+pub(crate) fn request_for(name: &Name, key: &KeyPair) -> Result<String, Refusal> {
     let uri = Ia5String::try_from(name.to_string()).map_err(|error| unusable(&error))?;
     let mut params = CertificateParams::default();
     params.distinguished_name = DistinguishedName::new();

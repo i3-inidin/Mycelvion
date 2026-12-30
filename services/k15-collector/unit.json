@@ -12,6 +12,7 @@
     "arguments": ["--config=/etc/collector/collector.yaml"],
     "everyone": true,
     "files": "/etc/collector",
+    "checks": [["/otelcol", "validate", "--config=/etc/collector/collector.yaml"]],
     "memory": 256
   }
 }

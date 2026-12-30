@@ -4,6 +4,8 @@
 package containers
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -110,6 +112,23 @@ func (s *Stand) writeFiles() error {
 		}
 	}
 	return nil
+}
+
+// checkFiles lets every program say whether it understands its files. Nothing starts before all do.
+func (s *Stand) checkFiles(ctx context.Context) error {
+	var faults []error
+	for _, unit := range s.installation.Units {
+		if unit.Program == nil {
+			continue
+		}
+		for _, command := range unit.Program.Checks {
+			check := []string{"run", "--rm", "--no-deps", "-T", "--entrypoint", command[0], unit.Workload + "-program"}
+			if err := s.compose(ctx, slices.Concat(check, command[1:])...); err != nil {
+				faults = append(faults, fmt.Errorf("%s does not accept its files: %w", unit.Name, err))
+			}
+		}
+	}
+	return errors.Join(faults...)
 }
 
 // owner returns a container that gives the volume of a program to the user of the program and ends.

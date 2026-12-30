@@ -26,8 +26,12 @@ FORMS = {
     "either": [{"mtls"}, {"mtls", "accessToken"}],
     "everybody": [],
 }
-# Websites, external agents and partners call these (ADR-0027, ADR-0031), or the operator provides them.
-OUTER_EDGE = {"k01.external.v1", "k01.verification.v1", "k01.app-confirm.v1"}
+# Browsers and programs of the organisation's people and its identity provider call these (ADR-0004), or
+# websites, external agents and partners (ADR-0027, ADR-0031), or the operator provides them.
+OUTER_EDGE = {
+    "k01.api.v1", "k01.web.v1", "k02.scim.v1",
+    "k01.external.v1", "k01.verification.v1", "k01.app-confirm.v1",
+}
 
 
 def operations(contract: Contract) -> Iterator[tuple[str, list[dict] | None]]:

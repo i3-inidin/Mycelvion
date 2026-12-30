@@ -29,6 +29,7 @@ type Administration interface {
 	Activate(
 		ctx context.Context, call callctx.Call, set string, number int, change lifecycle.Change,
 	) (*lifecycle.Version, error)
+	Report(ctx context.Context, call callctx.Call, set string) (*lifecycle.Report, error)
 }
 
 // Once carries out a request with an Idempotency-Key one time and answers a repeat with the first answer.
@@ -154,7 +155,8 @@ func (a *Answers) rejectPolicySet(ctx context.Context, request *server.Request) 
 	return settle(ctx, request, a.Policies.Reject)
 }
 
-// activatePolicySet puts an approved version into force, or one that was in force before.
+// activatePolicySet puts an approved version into shadow mode or into force, or one into force that was
+// there before. The modes of the contract are the changes.
 func (a *Answers) activatePolicySet(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	var asked struct {
 		Version int              `json:"version"`
@@ -162,9 +164,6 @@ func (a *Answers) activatePolicySet(ctx context.Context, request *server.Request
 	}
 	if err := request.Decode(&asked); err != nil {
 		return nil, err
-	}
-	if asked.Mode != lifecycle.ToActivate && asked.Mode != lifecycle.ToRollBack {
-		return nil, Catalogue.New("unavailable.not_built")
 	}
 	activated, err := a.Policies.Activate(ctx, request.Call, request.Path["set"], asked.Version, asked.Mode)
 	if err != nil {

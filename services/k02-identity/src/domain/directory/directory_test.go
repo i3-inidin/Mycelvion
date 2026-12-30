@@ -3,7 +3,6 @@
 package directory_test
 
 import (
-	"context"
 	"errors"
 	"regexp"
 	"slices"
@@ -12,67 +11,21 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory/directorytest"
 )
 
 const issuer = "https://idm.example.org"
 
-// memory keeps people and the kinds of their changes.
-type memory struct {
-	people map[directory.Subject]directory.Person
-	kinds  []directory.Kind
-	// before runs ahead of every Save, to change something at the same time.
-	before func()
-}
-
-// Find implements directory.People.
-func (m *memory) Find(_ context.Context, subject directory.Subject) (*directory.Person, error) {
-	person, known := m.people[subject]
-	if !known {
-		return nil, nil
-	}
-	return &person, nil
-}
-
-// Save implements directory.People.
-func (m *memory) Save(_ context.Context, change directory.Change) (*directory.Person, error) {
-	if m.before != nil {
-		m.before()
-	}
-	known, version := m.people[change.After.Subject], int64(0)
-	if change.Before != nil {
-		version = change.Before.Version
-	}
-	if known.Version != version {
-		return nil, directory.ErrMeanwhile
-	}
-	change.After.Version++
-	m.people[change.After.Subject] = change.After
-	m.kinds = append(m.kinds, change.Kinds()...)
-	return &change.After, nil
-}
-
-// plain is a vault that seals nothing.
-type plain struct{ failure error }
-
-// Seal implements directory.Vault.
-func (p plain) Seal(
-	_ context.Context, _ wire.Pseudonym, names directory.Names, before *directory.SealedNames,
-) (*directory.SealedNames, error) {
-	if before != nil && string(before.Data) == names.Display {
-		return before, p.failure
-	}
-	return &directory.SealedNames{Data: []byte(names.Display)}, p.failure
-}
-
-// start returns a directory with one area and one allowed group, and its memory.
-func start(t *testing.T) (*directory.Directory, *memory) {
+// start returns a directory with one area and one allowed group, and its memory. The IDM pushes its groups.
+func start(t *testing.T) (*directory.Directory, *directorytest.People) {
 	t.Helper()
 	areas, err := directory.NewAreas([]wire.Area{"default"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	people := &memory{people: map[directory.Subject]directory.Person{}}
-	return directory.New(people, plain{}, areas, directory.Allowed{issuer: {"g-staff"}}), people
+	people := directorytest.NewPeople()
+	rules := directory.Rules{issuer: {Allowed: []string{"g-staff"}, GroupsPushed: true}}
+	return directory.New(people, directorytest.Vault{}, areas, rules), people
 }
 
 // ada returns what a source says about one person.
@@ -98,8 +51,10 @@ func TestOnlyTheSubjectSaysWhoSomebodyIs(t *testing.T) {
 	first := observe(t, own, ada(directory.SCIM, true))
 	renamed := ada(directory.SCIM, true)
 	renamed.Names.Display = "Ada L."
-	if again := observe(t, own, renamed); again.Pseudonym != first.Pseudonym || string(again.Names.Data) != "Ada L." {
-		t.Errorf("a new name made %s out of %s", again.Pseudonym, first.Pseudonym)
+	again := observe(t, own, renamed)
+	names, err := own.Names(t.Context(), &again)
+	if err != nil || again.Pseudonym != first.Pseudonym || names.Display != "Ada L." {
+		t.Errorf("a new name made %s out of %s, called %q, %v", again.Pseudonym, first.Pseudonym, names.Display, err)
 	}
 	for _, other := range []directory.Subject{{Issuer: issuer, ID: "7f1d"}, {Issuer: issuer + "/2", ID: "7f1c"}} {
 		seen := ada(directory.SCIM, true)
@@ -160,9 +115,9 @@ func TestWhatFollowsFromAnObservation(t *testing.T) {
 			for _, seen := range test.seen {
 				last = observe(t, own, seen)
 			}
-			if !slices.Equal(people.kinds, test.kinds) || last.State != test.state || last.Source != test.source ||
+			if !slices.Equal(people.Kinds, test.kinds) || last.State != test.state || last.Source != test.source ||
 				len(last.Groups) != test.groups {
-				t.Errorf("changes %v, %s from %s with groups %v", people.kinds, last.State, last.Source, last.Groups)
+				t.Errorf("changes %v, %s from %s with groups %v", people.Kinds, last.State, last.Source, last.Groups)
 			}
 		})
 	}
@@ -184,11 +139,11 @@ func TestASignInBringsNobodyBack(t *testing.T) {
 		if err := end(own); err != nil {
 			t.Fatal(err)
 		}
-		changes := len(people.kinds)
+		changes := len(people.Kinds)
 		if _, err := own.Observe(t.Context(), ada(directory.SignIn, true)); !errors.Is(err, directory.ErrInactive) {
 			t.Errorf("%s: %v", name, err)
 		}
-		if len(people.kinds) != changes {
+		if len(people.Kinds) != changes {
 			t.Errorf("%s: the sign-in changed something", name)
 		}
 	}
@@ -207,8 +162,8 @@ func TestSomebodyWhoLeftStaysUnderTheSamePseudonym(t *testing.T) {
 		t.Error("the person came back as somebody else")
 	}
 	expected := []directory.Kind{directory.PersonProvisioned, directory.PersonDeprovisioned, directory.PersonChanged}
-	if !slices.Equal(people.kinds, expected) {
-		t.Errorf("changes %v", people.kinds)
+	if !slices.Equal(people.Kinds, expected) {
+		t.Errorf("changes %v", people.Kinds)
 	}
 	unknown := directory.Subject{Issuer: issuer, ID: "nobody"}
 	if _, err := own.Remove(t.Context(), unknown, directory.SCIM); !errors.Is(err, directory.ErrUnknown) {
@@ -219,19 +174,19 @@ func TestSomebodyWhoLeftStaysUnderTheSamePseudonym(t *testing.T) {
 func TestAChangeAtTheSameTimeIsNotOverwritten(t *testing.T) {
 	own, people := start(t)
 	observe(t, own, ada(directory.SCIM, true))
-	people.before = func() {
-		people.before = nil
+	people.Before = func() {
+		people.Before = nil
 		observe(t, own, ada(directory.SCIM, false))
 	}
 	if person := observe(t, own, ada(directory.SCIM, true, "a")); person.Version != 3 {
 		t.Errorf("version %d", person.Version)
 	}
 	others := 0
-	people.before = func() {
+	people.Before = func() {
 		others++
-		other := people.people[ada(directory.SCIM, true).Subject]
+		other := people.All[ada(directory.SCIM, true).Subject]
 		other.Version++
-		people.people[other.Subject] = other
+		people.All[other.Subject] = other
 	}
 	if _, err := own.Observe(t.Context(), ada(directory.SCIM, true, "b")); !errors.Is(err, directory.ErrMeanwhile) {
 		t.Errorf("after %d attempts: %v", others, err)
@@ -255,8 +210,8 @@ func TestWhatCannotBeUsedChangesNothing(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if len(people.people) != 0 {
-		t.Errorf("%d people", len(people.people))
+	if len(people.All) != 0 {
+		t.Errorf("%d people", len(people.All))
 	}
 }
 
@@ -265,10 +220,10 @@ func TestWithoutASealedNameNobodyIsKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	people, failure := &memory{people: map[directory.Subject]directory.Person{}}, errors.New("no key")
-	own := directory.New(people, plain{failure}, areas, nil)
+	people, failure := directorytest.NewPeople(), errors.New("no key")
+	own := directory.New(people, directorytest.Vault{Failure: failure}, areas, nil)
 	_, err = own.Observe(t.Context(), ada(directory.SCIM, true))
-	if !errors.Is(err, failure) || len(people.people) != 0 {
-		t.Errorf("%d people, %v", len(people.people), err)
+	if !errors.Is(err, failure) || len(people.All) != 0 {
+		t.Errorf("%d people, %v", len(people.All), err)
 	}
 }

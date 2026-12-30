@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.7 (exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 30 Dec 2026, draft 0.7 (exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-tool.openapi.yaml`](../../../contracts/k11-tool.openapi.yaml), [`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -58,14 +58,15 @@ The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml
 
 Parameters are normalised **once**, at declaration, so that K11, K19, K20 and the approver all see the same values:
 
-1. The declaration API validates the parameters against the action type's schema. Every write type has `additionalProperties: false`; unknown fields are rejected, never dropped. The schemas allow each value in one form only, so that nobody can read it differently: addresses without display names, quotes or comments, times in UTC and whole seconds, no control characters in texts that become a header or a name.
-2. It applies the schema defaults and the derived defaults the action type names (`derived`; for `mail.send`, `from` = the target of the declaration). A declared value of a derived member has to be the same. An optional member whose value is an empty list or an empty text is left out, because a translator cannot tell it from a missing one. Strings are converted to Unicode NFC; numbers must lie in the I-JSON range (RFC 7493).
-3. The normalised parameters are stored with the declaration. From then on only they are used: by the rulebook, shown to the approver, hashed and executed.
-4. `params` = SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K19 LLD 1).
-5. `content_hash` = SHA-256 over the RFC 8785 canonical JSON of `{"params": <normalised parameters>, "bodies": [<SHA-256 of each content body>]}`. Bodies are the payloads K11 adds and the agent never passes (e.g. attachments fetched from K09), in the order of the action type's `content` list and, within it, array order.
-6. Tool adapters build the request only from the normalised parameters, the bodies and fixed constants of the action type; they never add or change a field that carries meaning. They never use batching endpoints (e.g. Microsoft Graph `$batch`): one request per action.
+1. **Read:** one JSON object as RFC 7493 wants it: no member twice, no half characters. A number is at most 2^53 - 1 in size and keeps its value as a double. Names an agent makes up (`inputs` of `workflow.start`) are in Unicode NFC.
+2. **Complete:** texts are converted to NFC. An optional member that is an empty list or an empty text is left out, because a translator cannot tell it from a missing one; if the schema has a default for it, it stays as declared. Then the schema defaults apply to missing members, and the derived defaults the action type names (`derived`; for `mail.send`, `from` = the target of the declaration). A declared value of a derived member has to be the same.
+3. **Check:** the result has to match the action type's schema, formats of times and dates included. Every write type has `additionalProperties: false`; unknown fields are rejected, never dropped. The schemas allow each value in one form only, so that nobody can read it differently: addresses without display names, quotes or comments, times in UTC and whole seconds, no control characters in texts that become a header or a name.
+4. The normalised parameters are stored with the declaration. From then on only they are used: by the rulebook, shown to the approver, hashed and executed.
+5. `params` = SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K19 LLD 1).
+6. `content_hash` = SHA-256 over the RFC 8785 canonical JSON of `{"params": <normalised parameters>, "bodies": [<SHA-256 of each content body, as sha256:<hex>>]}`. Bodies are the payloads K11 adds and the agent never passes (e.g. attachments fetched from K09), in the order of the action type's `content` list and, within it, array order.
+7. Tool adapters build the request only from the normalised parameters, the bodies and fixed constants of the action type; they never add or change a field that carries meaning. They never use batching endpoints (e.g. Microsoft Graph `$batch`): one request per action.
 
-For each action type and protocol, one shared corpus checks that the K11 adapter's request, read back by the K20 translator, yields the same `params` and `content_hash` (K20 LLD 2.1).
+The cases in [`k11-parameter-corpus.yaml`](../../../contracts/k11-parameter-corpus.yaml) say what comes out; K11 and the translators of K20 both have to pass them. For each action type and protocol, one shared corpus checks that the K11 adapter's request, read back by the K20 translator, yields the same `params` and `content_hash` (K20 LLD 2.1).
 
 ### 2.3 Action type packages (ADR-0023)
 
@@ -91,15 +92,16 @@ The tool classes say what the target can prove; the **outcome guarantee** in the
 
 ### 2.5 Tools and targets
 
-An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target. It never says what a target is: whose it is, in which area, how sensitive. The operator does, in the configuration of K11, one entry per target:
+An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target. It never says what a target is: whose it is, in which area, how sensitive. The operator does, in the configuration of K11 ([`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml)), one entry per target:
 
 | Entry | Meaning |
 |---|---|
 | Name | `<system>:<resource>`, the text a task plan names, e.g. `graph:mailbox/self` or `erp:company-01`. `self` is the principal's own resource |
 | Tool | The tool that reaches it; a declaration with another tool is denied |
 | Kind, area, data class | The attributes K03 decides with ([K03 LLD](../K03-access-decision/lld.md) 4.1). A target `self` belongs to the area of the call, and its owner is the principal |
+| Resource | What the tool calls the target, e.g. the address of a mailbox. Only the adapter needs it |
 
-A target that is not listed does not exist for K11. The domains of the organisation (which recipients are internal) are part of the same configuration.
+A target that is not listed does not exist for K11. The same configuration says over which adapter and through which guardian a tool is reached, and which domains belong to the organisation (which recipients are internal). Protocol, endpoint, tool class and outcome guarantee come from the manifest of the admitted version at K04.
 
 ---
 
@@ -206,6 +208,30 @@ sequenceDiagram
 - **Guardian block:** a guardian answers a block with `403` and a problem body that carries the reason code and the token `jti` (K20 LLD 2). The execution becomes `blocked` with `block_reason` and K11 writes `t.step` with result `blocked` (ADR-0038); the token stays consumed and the step is never retried; the K16 reservation is released. K11 trusts the block only when K20's `k20.blocked` event or `h.guardian` entry for that `jti` arrives within the reconciliation window; otherwise the execution is treated as `unresolved`. The step closes the plan; the agent may declare again only under a new plan, and the rulebook sees the earlier block as a history fact.
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
 
+### 4.1 Adapters
+
+| Unit | Has | Has not |
+|---|---|---|
+| `k11-action` (certificate `k11`) | API, decision, rulebook, approvals, executor, PostgreSQL | A credential of a tool, a way out of the installation |
+| `k11-adapter-<protocol>` | The credentials (`secret/k11-adapter-<protocol>/<tool>`), the way to the tools of its protocol | A database, a say in what is sent |
+| `k11-observer` | The schedule of the reconciliation (5) | A credential, a way out |
+
+As in K10 (LLD 1.1), the unit that decides cannot reach a tool by itself, and the unit that can knows no rules. The gateway calls an adapter over [`k11.tool.v1`](../../../contracts/k11-tool.openapi.yaml) with its certificate and the purpose `system.tool-call`: one decided and consumed action. The adapter keeps nothing, repeats nothing, follows the halts of K14 itself, and connects only to a guardian (with the certificates of the installation) or to hosts on the operator's list.
+
+**What an answer means.** The adapter knows whether anything has left it, the gateway does not. So:
+
+| Answer | Meaning | Execution |
+|---|---|---|
+| An error (problem) | Nothing was sent | `failed` |
+| `done` | The tool has confirmed the action | `done` |
+| `failed` | The tool has refused it, e.g. status 4xx, or 5xx before the content was handed over | `failed` |
+| `blocked` | A guardian has stopped it | `blocked`, under the condition above |
+| `unresolved`, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
+
+**What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
+
+**SMTP** (`mail.send`): TLS from the first byte (RFC 8314). One message with one transaction: when the server refuses one recipient, the adapter ends the transaction, and nobody gets the mail. The two headers are longer than a line may be, so they are folded after every 76 characters, and the reader removes all white space from their values. A guardian answers a block, which HTTP answers with `403` and a problem, with the status `554 5.7.1` and the text `mycelvion-block <reason> <token jti>`. The message ID is `<<token jti>@<domain of the sender>>`; it is the `target_ref` of the execution.
+
 ---
 
 ## 5. H5: observer
@@ -262,3 +288,13 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | L11-1 | Exact Actarius code to adopt | Declaration, adjudication, grant consumption and executor packages; review at implementation with origin and commit noted |
 | L11-2 | Detectors in K11 and K20 | Two independent implementations (Go here, Rust in K20) tested against one shared corpus (K20 LLD) |
 | L11-3 | Approvals in Teams | Adaptive Card via K01's Teams adapter |
+
+---
+
+## 10. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2) | Built part by part, the rules before what uses them |
+| Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
+| Action type packages (2.3) | Not loaded | They come with the packages of K04 |

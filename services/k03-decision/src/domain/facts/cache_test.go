@@ -176,15 +176,16 @@ func TestOldFactsLeaveTheMemory(t *testing.T) {
 		if _, err := cache.About(t.Context(), bob); err != nil {
 			t.Fatal(err)
 		}
-		if _, kept := cache.entries[anna]; kept || len(cache.entries) != 1 {
-			t.Errorf("%d entries", len(cache.entries))
+		entries := cache.memory.entries
+		if _, kept := entries[anna]; kept || len(entries) != 1 {
+			t.Errorf("%d entries", len(entries))
 		}
 		for index := range maxEntries {
-			cache.entries[wire.Pseudonym(rune(index))] = &entry{asked: time.Now()}
+			entries[wire.Pseudonym(rune(index))] = &entry[*Principal]{asked: time.Now()}
 		}
 		state(t, cache)
-		if len(cache.entries) >= maxEntries {
-			t.Errorf("%d entries", len(cache.entries))
+		if len(entries) >= maxEntries {
+			t.Errorf("%d entries", len(entries))
 		}
 	})
 }

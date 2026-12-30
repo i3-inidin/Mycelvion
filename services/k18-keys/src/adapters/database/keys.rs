@@ -1,0 +1,145 @@
+//! The table of key versions (K18 LLD 2).
+
+use mycelvion_callctx::Pending;
+use mycelvion_contract::Cause;
+use mycelvion_wire::{KeyRef, Timestamp};
+use time::OffsetDateTime;
+use tokio_postgres::Row;
+use tokio_postgres::types::Type;
+
+use super::{Database, Parameter, answered, refusal};
+use crate::domain::Refusal;
+use crate::domain::keys::{KeyTable, KeyVersion, Kind, Published, reference};
+
+const VERSION: &str = "SELECT * FROM keys WHERE key = $1 AND version = $2";
+
+const CURRENT: &str = "SELECT * FROM keys WHERE key = $1
+    ORDER BY (active_from <= $2 AND (replaced_at IS NULL OR replaced_at > $2)
+        AND locked_at IS NULL AND destroyed_at IS NULL) DESC, version DESC
+    LIMIT 1";
+
+const OF_PURPOSES: &str = "SELECT * FROM keys
+    WHERE purpose = ANY($1) AND public_key IS NOT NULL AND destroyed_at IS NULL
+    ORDER BY key, version DESC";
+
+const OF_KEY: &str = "SELECT * FROM keys
+    WHERE key = $1 AND public_key IS NOT NULL AND destroyed_at IS NULL
+    ORDER BY version DESC";
+
+/// Adds a version and ends the one before it at the same moment.
+const ADD: &str = "WITH added AS (
+        INSERT INTO keys (key, version, purpose, algorithm, store, store_id, public_key, created,
+            active_from)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        ON CONFLICT DO NOTHING RETURNING key, version, active_from
+    ), replaced AS (
+        UPDATE keys SET replaced_at = added.active_from FROM added
+        WHERE keys.key = added.key AND keys.version < added.version AND keys.replaced_at IS NULL
+    )
+    SELECT count(*) FROM added";
+
+impl KeyTable for Database {
+    fn outage(&self) -> Option<String> {
+        Self::outage(self)
+    }
+
+    fn version<'a>(
+        &'a self,
+        reference: &'a KeyRef,
+    ) -> Pending<'a, Result<Option<KeyVersion>, Refusal>> {
+        Box::pin(async move {
+            let Some(version) = number(reference) else {
+                return Ok(None);
+            };
+            let session = self.session().await?;
+            let named: [Parameter<'_>; 2] =
+                [(&reference.key(), Type::TEXT), (&version, Type::INT4)];
+            let found = answered(session.query_typed_opt(VERSION, &named)).await?;
+            found.as_ref().map(read).transpose()
+        })
+    }
+
+    fn current<'a>(
+        &'a self,
+        key: &'a str,
+        now: Timestamp,
+    ) -> Pending<'a, Result<Option<KeyVersion>, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let named: [Parameter<'_>; 2] = [(&key, Type::TEXT), (&now.time(), Type::TIMESTAMPTZ)];
+            let found = answered(session.query_typed_opt(CURRENT, &named)).await?;
+            found.as_ref().map(read).transpose()
+        })
+    }
+
+    fn published<'a>(
+        &'a self,
+        wanted: Published<'a>,
+    ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
+        Box::pin(async move {
+            let session = self.session().await?;
+            let (statement, named): (&str, Parameter<'_>) = match &wanted {
+                Published::Purposes(purposes) => (OF_PURPOSES, (purposes, Type::TEXT_ARRAY)),
+                Published::Key(key) => (OF_KEY, (key, Type::TEXT)),
+            };
+            let found = answered(session.query_typed(statement, &[named])).await?;
+            found.iter().map(read).collect()
+        })
+    }
+
+    fn add<'a>(&'a self, version: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>> {
+        Box::pin(async move {
+            let KeyVersion { reference, .. } = version;
+            let Some(number) = number(reference) else {
+                return Err(Refusal::Defect(format!("no version in {reference}").into()));
+            };
+            let session = self.session().await?;
+            let values: [Parameter<'_>; 9] = [
+                (&reference.key(), Type::TEXT),
+                (&number, Type::INT4),
+                (&reference.purpose(), Type::TEXT),
+                (&version.kind.algorithm(), Type::TEXT),
+                (&version.store, Type::TEXT),
+                (&version.store_id, Type::TEXT),
+                (&version.public_key, Type::BYTEA),
+                (&version.created.time(), Type::TIMESTAMPTZ),
+                (&version.active_from.time(), Type::TIMESTAMPTZ),
+            ];
+            let added = answered(session.query_typed_one(ADD, &values)).await?;
+            let count: i64 = added.try_get(0).map_err(refusal)?;
+            Ok(count == 1)
+        })
+    }
+}
+
+/// Returns the number of a version as the table has it.
+fn number(reference: &KeyRef) -> Option<i32> {
+    i32::try_from(reference.version()?).ok()
+}
+
+/// Reads a row. What does not fit was not written by this program.
+fn read(row: &Row) -> Result<KeyVersion, Refusal> {
+    parse(row).map_err(Refusal::Defect)
+}
+
+fn parse(row: &Row) -> Result<KeyVersion, Cause> {
+    let kind = Kind::parse(row.try_get("algorithm")?);
+    let version: i32 = row.try_get("version")?;
+    let time = |name: &str| row.try_get(name).map(Timestamp::at);
+    let time_if_any = |name: &str| {
+        let time = row.try_get::<_, Option<OffsetDateTime>>(name);
+        time.map(|time| time.map(Timestamp::at))
+    };
+    Ok(KeyVersion {
+        reference: reference(row.try_get("key")?, u32::try_from(version)?)?,
+        kind: kind.ok_or("an unknown algorithm in the table of keys")?,
+        store: row.try_get("store")?,
+        store_id: row.try_get("store_id")?,
+        public_key: row.try_get("public_key")?,
+        created: time("created")?,
+        active_from: time("active_from")?,
+        replaced_at: time_if_any("replaced_at")?,
+        locked_at: time_if_any("locked_at")?,
+        destroyed_at: time_if_any("destroyed_at")?,
+    })
+}

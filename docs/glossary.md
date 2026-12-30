@@ -12,6 +12,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Approval | Freigabe | What an agent holds: permission to obtain a right for a mandate, never the right itself; only crossings hold credentials (I-22) |
 | Agent directory | Agenten-Adressbuch | K04 list of agents that may be asked, for whom they act and what they answer (ADR-0022) |
 | Action type package | Aktionstyp-Paket | An installation's own action types (e.g. `hr.leave-request`) with parameters, routes and kinds, admitted with a K04 app (ADR-0023) |
+| Admission | Zulassung | The decision of a second person that one version of a registry entry may be used in one area, within limits and until a day; it only restricts (K04, I-16) |
 | Area | Bereich | A strictly separated partition within one installation (formerly "tenant"), e.g. a legal entity; departments are groups, not areas (ADR-0024) |
 | Audit package | Prüfpaket | Signed export of evidence entries with proofs, for auditors and authorities |
 | Authoritative / reviewed / proven / proposal | maßgeblich / geprüft / bewährt / Vorschlag | The four statuses of a knowledge or memory entry |
@@ -55,6 +56,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Proof package | Nachweispaket | Signed archive that shows how a data request was carried out: confirmations of all holders, destruction certificates and entries of the evidence chain (K17 LLD 3.4) |
 | Purpose | Zweck | The declared purpose of a call, checked by K03 |
 | Reaction | Reaktion | The one predefined behaviour a caller shows for an error code: abort, halt, wait once, queue or person (ADR-0042) |
+| Registry entry | Registereintrag | An agent, model, tool, skill, knowledge space, app or workflow that K04 knows, with the people who answer for it, its risk class and its versions |
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |
 | Run | Lauf | One question, action or background job, identified by a run ID |
@@ -62,6 +64,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Service account | Dienstkonto | Non-person principal of one area that holds a function's rights for an organisational agent; owned by an accountable lead with a deputy, used by a list of people (ADR-0025) |
 | Standing order | Dauerauftrag | Recurring task, or rule for answering inbound requests, that the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020, ADR-0022) |
 | Step token | Schritt-Token | Single-use access token for one step of a task plan and one target; lifetime from the estimate, capped at 30 s for reads and 180 s for model calls and writes |
+| Subject (of a registry entry) | Bezeichner | The name under which other components ask K04 about an entry, e.g. the ID in the model catalogue of K10 (K04 LLD 2.3) |
 | Switchable feature | Abschaltbare Funktion | A feature whose use may be legally restricted depending on country, jurisdiction or time; listed in the K18 feature catalogue and off in a new installation (ADR-0028) |
 | Task plan | Arbeitsplan | List of all steps of a mandate (crossing, target, scope, estimated duration), checked by K02 and signed by K18; closed when the task ends |
 | Voice adapter | Sprachadapter | Small process per telephony provider family that translates the provider's calls and audio into `k01.voice.v1`; runs inside the installation (ADR-0029) |

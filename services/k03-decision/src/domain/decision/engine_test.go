@@ -74,12 +74,9 @@ func TestEveryStepCanDeny(t *testing.T) {
 			call.Token.Subject = front
 			world.people[front] = &facts.Principal{ID: front, State: "active", Areas: []string{"sales"}}
 		}, StepDelegation, AgentsClosed},
-		{"model", func(_ *world, _ *callctx.Call, question *Question) {
-			question.Action, question.DataClass = "model.use", "internal"
-			question.Resources[0] = Resource{Type: "Model", ID: "m-1", Attributes: map[string]any{
-				"data_classes": []any{"internal"}, "location": "eu",
-			}}
-		}, StepAdmission, AdmissionClosed},
+		{"model that nobody admitted", func(_ *world, _ *callctx.Call, question *Question) {
+			*question = models("internal", "small-1")
+		}, StepAdmission, ModelNotAdmitted},
 		{"another area", func(_ *world, _ *callctx.Call, question *Question) {
 			question.Resources[0].Attributes["area"] = "finance"
 		}, StepPolicies, RuleForbids},
@@ -115,12 +112,13 @@ func TestFailureIsNeverADenial(t *testing.T) {
 		"no current policies": func(world *world) { world.noRules = broken },
 		"halt":                func(world *world) { world.halted = broken },
 		"no facts":            func(world *world) { world.noFacts = broken },
+		"no registry":         func(world *world) { world.noRegistry = broken },
 		"no evidence":         func(world *world) { world.noEvidence = broken },
 	} {
 		t.Run(name, func(t *testing.T) {
 			world := newWorld(t)
 			change(world)
-			decision, err := world.engine.Decide(t.Context(), callOf(anna), reading(document("doc-1")))
+			decision, err := world.engine.Decide(t.Context(), callOf(anna), models("internal", "large-3"))
 			if !errors.Is(err, broken) || decision.ID != "" {
 				t.Errorf("decision %+v, error %v", decision, err)
 			}

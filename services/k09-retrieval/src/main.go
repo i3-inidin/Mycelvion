@@ -6,10 +6,13 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/journal"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/administration"
 )
 
 // version is set when the image is built.
@@ -25,16 +28,27 @@ func component() unit.Component {
 }
 
 // build connects the unit. An operation without a handler answers that it is not built yet.
-func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
+func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Events); err != nil {
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
 		return nil, err
 	}
-	return base.Serve(kernel.Guarded(kernel.Halts(false),
-		server.Provided{Contract: api.Retrieval},
-		server.Provided{Contract: api.Availability},
-	))
+	service := &administration.Service{
+		Chain: kernel.Evidence(), Classes: kernel.Catalogues(), Problems: api.Catalogue,
+	}
+	decisions, settings := kernel.Decisions(), kernel.Guarded(kernel.Halts(false))
+	database, err := records.Open(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	service.Records, service.Journal = database, journal.Attach(base, database, bus)
+	settings.Provided = []server.Provided{
+		{Contract: api.Retrieval, Handlers: api.Administration(database, decisions, service)},
+		{Contract: api.Availability},
+	}
+	return base.Serve(settings)
 }

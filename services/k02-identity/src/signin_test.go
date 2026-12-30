@@ -135,7 +135,7 @@ func TestNoCodeLeavesWithoutItsEntry(t *testing.T) {
 func TestK01LearnsThatTheIDMIsGone(t *testing.T) {
 	there := idmtest.New(t)
 	there.Stop()
-	door := newDoor(t, there)
+	door := newDoor(t, there, nil)
 	if answer := door.signIn(door.browser(home), nil); answer.Get("error") != "temporarily_unavailable" {
 		t.Errorf("K01 reads %v", answer)
 	}

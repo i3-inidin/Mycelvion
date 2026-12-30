@@ -8,6 +8,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory/directorytest"
 )
 
 func TestWhoMaySignIn(t *testing.T) {
@@ -36,8 +37,8 @@ func TestWhoMaySignIn(t *testing.T) {
 		}
 		seen := ada("", false, test.groups...)
 		person, err := own.SignIn(t.Context(), seen)
-		if !errors.Is(err, test.refused) || (person != nil) != test.known || (len(people.people) == 1) != test.known {
-			t.Errorf("%s: %+v, %v, %d people", name, person, err, len(people.people))
+		if !errors.Is(err, test.refused) || (person != nil) != test.known || (len(people.All) == 1) != test.known {
+			t.Errorf("%s: %+v, %v, %d people", name, person, err, len(people.All))
 		}
 	}
 }
@@ -48,10 +49,10 @@ func TestSomebodyWithoutAnAreaCannotSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	people := &memory{people: map[directory.Subject]directory.Person{}}
-	own := directory.New(people, plain{}, areas, directory.Allowed{issuer: {"g-staff"}})
+	people, rules := directorytest.NewPeople(), directory.Rules{issuer: {Allowed: []string{"g-staff"}}}
+	own := directory.New(people, directorytest.Vault{}, areas, rules)
 	if person, err := own.SignIn(t.Context(), ada("", false, "g-staff")); !errors.Is(err, directory.ErrNoArea) ||
-		person != nil || len(people.people) != 0 {
+		person != nil || len(people.All) != 0 {
 		t.Errorf("new without an area: %+v, %v", person, err)
 	}
 	person, err := own.SignIn(t.Context(), ada("", false, "g-staff", "g-works"))

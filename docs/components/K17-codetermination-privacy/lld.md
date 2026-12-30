@@ -32,7 +32,7 @@ The registry is the contract [`k17.holders.v1`](../../../contracts/k17-holders.y
 | K09 | Objects whose content is about the person, as identified by the request (e.g. the person's own mailbox items, documents they own) | Search by the person's identifiers in their own items | Objects erased (K09 LLD 3.4), derivatives invalidated |
 | K12 | Personal store, run records | Export of personal entries | Run records' references removed. Ring `k12.user/<pseudonym>` (3.4) |
 | K13 | Personal parts of entries | Audit package with personal parts for this person (approval needed) | Index of the person removed. Rings `k13.person/<pseudonym>/<year>/<class>` (3.4) |
-| K16 | Usage records | Own usage | Rows deleted after budget period |
+| K16 | Usage records, reservations, counters | Own usage | Rows deleted at once; sums without a person stay |
 
 Two components are not asked:
 

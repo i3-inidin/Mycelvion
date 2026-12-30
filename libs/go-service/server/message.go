@@ -163,6 +163,10 @@ func (a *Answer) send(w http.ResponseWriter) error {
 		w.Header().Set("Content-Type", a.MediaType)
 	}
 	w.WriteHeader(a.Status)
+	if len(a.encoded) == 0 {
+		// Even an empty body is an error of HTTP/2 where the status allows none.
+		return nil
+	}
 	_, err := w.Write(a.encoded) //nolint:gosec // of the declared media type, and never sniffed
 	return err
 }

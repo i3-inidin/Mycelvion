@@ -17,8 +17,9 @@ import (
 )
 
 const (
-	// firstReports bounds how long it may take until every unit has reported.
-	firstReports = 30 * time.Second
+	// firstReports bounds how long it may take until every unit has reported and every rule of the alerts
+	// has been worked out. Those that look back for days have their turn once a minute.
+	firstReports = 90 * time.Second
 	// smuggled marks what a report brings along although it must not.
 	smuggled = "smuggled"
 	// brokenTrace is the trace of the broken unit.
@@ -28,9 +29,8 @@ const (
 // mute are the units that cannot report yet: the library of the units in Rust sends no telemetry.
 var mute = []string{"k18"}
 
-// broken holds one report of each kind from a unit that filters nothing: it has a name that is not on
-// the list, a person, a text where a name belongs, and it pretends to be another unit. Only the names
-// that end in "-kept" may arrive.
+// broken holds one report of each kind from a unit that filters nothing: it has names that are not on
+// the list, a person, a text where a name belongs, and it pretends to be another unit.
 var broken = map[string]string{
 	"metrics": `{"resourceMetrics": [{"resource": ` + sender + `, "scopeMetrics": [{"scope": ` + scope + `,
 		"metrics": [{"name": "mycelvion.stand.check", "gauge": {"dataPoints": [{"asInt": "1",
@@ -61,8 +61,20 @@ const (
 		{"key": "agent", "value": {"stringValue": "p-smuggled000000000000000001"}}`
 )
 
-// observed checks what K15 has after a while: reports of every unit, and nothing of what a broken unit
-// has smuggled in.
+// arrived says what K15 has of each broken report, as its store writes it: what is allowed, and the mark
+// of the collector for everything it has taken away.
+var arrived = map[string][]string{
+	"metrics": {"metrics-kept", `"dropped":"4"`},
+	"traces":  {"traces-kept", `"dropped","value":{"intValue":"4"}`},
+	"logs":    {"logs-kept", `"dropped":"3"`},
+}
+
+// alarming names the alerts that must fire now: the broken reports bring something that K15 does not take,
+// and without a trust kernel all units answer with errors that need somebody at once.
+var alarming = []string{"SeriousError", "TelemetryDropped"}
+
+// observed checks what K15 has after a while: reports of every unit, the alerts that follow from them, and
+// nothing of what a broken unit has smuggled in.
 func observed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	for kind, report := range broken {
 		report = strings.ReplaceAll(report, "NOW", strconv.FormatInt(time.Now().UnixNano(), 10))
@@ -71,10 +83,16 @@ func observed(ctx context.Context, stand *containers.Stand, units *installation.
 		}
 	}
 	for end := time.Now().Add(firstReports); ; {
-		err := look(ctx, stand, units)
+		alerts, err := alerted(ctx, stand)
+		for _, name := range alarming {
+			if !slices.Contains(alerts, name) {
+				err = errors.Join(err, fmt.Errorf("the alert %s does not fire", name))
+			}
+		}
+		err = errors.Join(err, look(ctx, stand, units))
 		if err == nil || time.Now().After(end) {
-			fmt.Printf("telemetry of %d units, without %v, which cannot report yet; faults: %v\n",
-				len(units.Units)-len(mute), mute, err)
+			fmt.Printf("telemetry of %d units, without %v, which cannot report yet; alerts: %v, faults: %v\n",
+				len(units.Units)-len(mute), mute, alerts, err)
 			return err
 		}
 		select {
@@ -107,8 +125,10 @@ func look(ctx context.Context, stand *containers.Stand, units *installation.Inst
 		}
 	}
 	for kind, kept := range map[string]string{"metrics": series, "traces": steps, "logs": lines} {
-		if !strings.Contains(kept, kind+"-kept") {
-			faults = append(faults, fmt.Errorf("K15 has not kept what is allowed in %s", kind))
+		for _, part := range arrived[kind] {
+			if !strings.Contains(kept, part) {
+				faults = append(faults, fmt.Errorf("K15 does not have %s in its %s", part, kind))
+			}
 		}
 		if strings.Contains(kept, smuggled) {
 			faults = append(faults, fmt.Errorf("K15 has something in its %s that it must not have", kind))

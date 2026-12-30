@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.2.0
+  version: 0.4.0
   description: >
     Operator feature switches (K18 LLD part 2, ADR-0028). Switchable features are listed in
     contract k18.feature-catalogue.v1; hard limits have no switch. People administer them through
@@ -312,7 +312,7 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema: { type: string, pattern: "^system\\." }
+      schema: { type: string, pattern: "^system\\.[a-z][a-z0-9-]{1,62}$" }
     Run:
       name: Mycelvion-Run
       in: header
@@ -386,7 +386,10 @@ components:
           type: integer
           minimum: 1
         changed: { $ref: "common.yaml#/$defs/Timestamp" }
-        changed_by: { type: string, description: Pseudonym of the person }
+        changed_by: { type: string, description: Pseudonym of the person who decided it }
+        confirmed_by:
+          description: Pseudonym of the second person, if the activation needed one
+          type: string
         reason: { type: string }
         jurisdictions: { $ref: "#/components/schemas/Jurisdictions" }
         warning_hash: { $ref: "common.yaml#/$defs/Hash" }

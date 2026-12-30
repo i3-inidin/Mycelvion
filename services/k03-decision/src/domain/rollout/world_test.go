@@ -190,13 +190,11 @@ func approved(t *testing.T, area wire.Area, number int) lifecycle.Version {
 		Policies: fmt.Sprintf(`@id("%s.read") @reason("version %d")
 permit (principal, action == Mycelvion::Action::"read", resource is Mycelvion::Document);`, area, number),
 	}}
-	text, err := wire.Canonical(map[string]any{
-		"set": made.Set, "area": made.Area, "policies": made.Policies, "disabled_defaults": made.Disabled,
-	})
+	hash, err := made.Digest()
 	if err != nil {
 		t.Fatal(err)
 	}
-	made.Hash = wire.SHA256(text)
+	made.Hash = hash
 	statement, err := made.Statement()
 	if err != nil {
 		t.Fatal(err)
