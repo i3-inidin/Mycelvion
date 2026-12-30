@@ -38,6 +38,7 @@ const (
 	codeGrant    = "authorization_code"
 	furtherGrant = "urn:ietf:params:oauth:grant-type:token-exchange"
 	sessionType  = "urn:ietf:params:oauth:token-type:id_token"
+	accessType   = "urn:ietf:params:oauth:token-type:access_token"
 )
 
 // callers calls the units of a running stand.
@@ -60,34 +61,46 @@ func (c callers) client(ctx context.Context, as, name string, tokens client.Toke
 	}, own.Transport(provider), problem.Shared(component), tokens), nil
 }
 
-// person is somebody who has signed in, with what K01 keeps of the session: its id_token, and the key to
-// which all tokens are bound. It implements client.Tokens.
-type person struct {
-	id      wire.Pseudonym
-	session string
-
+// holder is a component at the token endpoint of K02, with the key to which its tokens are bound.
+type holder struct {
 	key     *jose.LocalSigner
 	calls   *client.Client
 	address string
 }
 
-// signIn takes somebody through the sign-in at the customer's identity provider. All of it belongs to the
-// run of the context.
-func (c callers) signIn(ctx context.Context, name string) (*person, error) {
+// holder returns a component that has no token yet.
+func (c callers) holder(ctx context.Context, as string) (*holder, error) {
 	key, keyErr := jose.GenerateLocalSigner()
-	calls, callsErr := c.client(ctx, entrance, identityContract, nil)
+	calls, callsErr := c.client(ctx, as, identityContract, nil)
 	if err := errors.Join(keyErr, callsErr); err != nil {
 		return nil, err
 	}
-	made := &person{key: key, calls: calls, address: c.stand.Address(c.units.Provider(identityContract))}
+	return &holder{key, calls, c.stand.Address(c.units.Provider(identityContract))}, nil
+}
+
+// person is somebody who has signed in at K01, which keeps the id_token of the session. It implements
+// client.Tokens.
+type person struct {
+	*holder
+	id      wire.Pseudonym
+	session string
+}
+
+// signIn takes somebody through the sign-in at the customer's identity provider. All of it belongs to the
+// run of the context.
+func (c callers) signIn(ctx context.Context, name string) (*person, error) {
+	at, err := c.holder(ctx, entrance)
+	if err != nil {
+		return nil, err
+	}
 	verifier, state := rand.Text()+rand.Text(), rand.Text()
 	challenge := sha256.Sum256([]byte(verifier))
 	var pushed struct {
 		Request string `json:"request_uri"`
 	}
-	_, err := calls.Call(ctx, "pushAuthorization", client.Input{MediaType: formType, Raw: []byte(url.Values{
+	_, err = at.calls.Call(ctx, "pushAuthorization", client.Input{MediaType: formType, Raw: []byte(url.Values{
 		"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {outside.Home}, "scope": {"openid"},
-		"state": {state}, "nonce": {rand.Text()}, "dpop_jkt": {key.Public().Thumbprint()},
+		"state": {state}, "nonce": {rand.Text()}, "dpop_jkt": {at.key.Public().Thumbprint()},
 		"code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"},
 	}.Encode())}, &pushed)
 	if err != nil {
@@ -97,15 +110,15 @@ func (c callers) signIn(ctx context.Context, name string) (*person, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the sign-in of %s: %w", name, err)
 	}
-	_, made.session, err = made.ask(ctx, url.Values{
+	_, session, err := at.ask(ctx, url.Values{
 		"grant_type": {codeGrant}, "client_id": {clientID}, "redirect_uri": {outside.Home},
 		"code": {code}, "code_verifier": {verifier},
 	})
 	if err != nil {
 		return nil, err
 	}
-	made.id, err = subjectOf(made.session)
-	return made, err
+	id, err := subjectOf(session)
+	return &person{at, id, session}, err
 }
 
 // visit lets the browser of a person go through a sign-in and returns the code that it brings back.
@@ -140,12 +153,12 @@ func (c callers) visit(ctx context.Context, name, request, state string) (string
 
 // ask sends a form to the token endpoint with a proof of the key. It returns the access token, and the
 // id_token if K02 gives one.
-func (p *person) ask(ctx context.Context, form url.Values) (access, session string, err error) {
-	proof, err := http.NewRequestWithContext(ctx, http.MethodPost, p.address+"/v1/token", http.NoBody)
+func (h *holder) ask(ctx context.Context, form url.Values) (access, session string, err error) {
+	proof, err := http.NewRequestWithContext(ctx, http.MethodPost, h.address+"/v1/token", http.NoBody)
 	if err != nil {
 		return "", "", err
 	}
-	if err := callctx.Prove(ctx, proof, p.key); err != nil {
+	if err := callctx.Prove(ctx, proof, h.key); err != nil {
 		return "", "", err
 	}
 	name := http.CanonicalHeaderKey(callctx.HeaderProof)
@@ -153,7 +166,7 @@ func (p *person) ask(ctx context.Context, form url.Values) (access, session stri
 		Access  string `json:"access_token"`
 		Session string `json:"id_token"`
 	}
-	_, err = p.calls.Call(ctx, "token", client.Input{
+	_, err = h.calls.Call(ctx, "token", client.Input{
 		Header: http.Header{name: {proof.Header.Get(name)}}, MediaType: formType, Raw: []byte(form.Encode()),
 	}, &answer)
 	return answer.Access, answer.Session, err

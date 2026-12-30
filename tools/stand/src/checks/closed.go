@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
@@ -53,8 +54,9 @@ func Closed(ctx context.Context, stand *containers.Stand, units *installation.In
 		return err
 	}
 	ended := time.Now()
+	tokens := func(string) client.Tokens { return unchecked{signer} }
 	calls := func() error {
-		return (&round{stand: stand, units: units, tokens: unchecked{signer}, judge: halted}).run(ctx, outer)
+		return (&round{stand: stand, units: units, tokens: tokens, judge: halted}).run(ctx, outer)
 	}
 	faults := calls()
 	if faults != nil {

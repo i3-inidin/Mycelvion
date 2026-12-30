@@ -23,6 +23,7 @@ const usage = `stand [flags] edges          shows who calls and follows whom, fr
 stand [flags] start          starts all units from their images
 stand [flags] check closed   checks that nothing works without the trust kernel
 stand [flags] check path     checks the way of two people through the trust kernel
+stand [flags] check wiring   checks that every component reaches every operation it may call
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
 
@@ -103,6 +104,8 @@ func check(
 		return checks.Closed(ctx, stand, units)
 	case "path":
 		return checks.Path(ctx, stand, units)
+	case "wiring":
+		return checks.Wired(ctx, stand, units)
 	default:
 		return fmt.Errorf("unknown check %q", name)
 	}
