@@ -13,6 +13,6 @@
     },
     "temporary": ["/tmp"],
     "files": "/etc/presidio",
-    "memory": 2048
+    "memory": 1280
   }
 }

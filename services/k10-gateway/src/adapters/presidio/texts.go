@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	// pieceSize is the longest text in bytes that the program gets as one. batchSize bounds one request.
+	// pieceSize bounds in bytes a text that the program gets as one, and all texts of a request together. The
+	// program reads one request after the other, so with longer ones a short text would wait too long.
 	pieceSize = 50_000
-	batchSize = 200_000
 	// largest bounds an answer of the program.
 	largest = 16 << 20
 )
@@ -62,9 +62,9 @@ func cut(text string) int {
 // batches puts pieces together for one request each.
 func batches(pieces []piece) [][]piece {
 	var together [][]piece
-	size := batchSize
+	size := pieceSize
 	for _, each := range pieces {
-		if size += len(each.text); size > batchSize {
+		if size += len(each.text); size > pieceSize {
 			together, size = append(together, nil), len(each.text)
 		}
 		last := len(together) - 1

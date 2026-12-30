@@ -17,3 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `listUsableModels`: the models that a person or agent may use for a data class, by the catalogue, the rules of the area, the admissions of K04 and the decision of K03.
 - The catalogue: providers, models, quality results and routing rules, with the right `model.manage`, evidence, events, and revisions against lost updates.
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
+
+### Fixed
+
+- An analyzer that reads a long text no longer counts as out of order. It gets at most 50,000 bytes at a time, so that others are answered in between.

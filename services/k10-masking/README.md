@@ -6,17 +6,18 @@ Finds personal data in the texts of model calls, so that [k10-gateway](../k10-ga
 
 This is a program that is not ours: the [Presidio](https://github.com/data-privacy-stack/presidio) analyzer, licence MIT, with the language model `en_core_web_lg` of spaCy, licence MIT. `unit.json` says how it runs, `files/analyzer.yaml` what it looks for. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k10-masking`.
 
-**It lowers the risk and proves nothing.** Patterns and a language model recognise personal data, and both can overlook some: a rare name, a number without its name, a hint that only a reader understands. The tests ask for at least 95 percent of every kind, which leaves up to five in a hundred. So a mask never allows a model anything: what a model may get is decided before, by the data class of the call. If a text must not leave the installation, its data class says so, not this program.
+**It lowers the risk and proves nothing.** Patterns and a language model recognise personal data, and both can overlook some: a rare name, a number without its name, a hint that only a reader understands. The tests ask for at least 95 percent of every kind in invented sentences, and that is an easy test: the makers of the language model found 93 percent of the persons in texts of their own. So a mask never allows a model anything: what a model may get is decided before, by the data class of the call. If a text must not leave the installation, its data class says so, not this program.
 
 ## Limits
 
 | Limit | Value |
 |---|---|
 | Size | The image has 517 MB compressed |
-| Memory | About 1 GB for one worker with its language model, an estimate that nobody has measured. The container may use 2 GB |
-| Language | English. In a text of another language it finds only what has a pattern: numbers, e-mail and postal addresses, names after `Herr` or `Frau` |
+| Memory | One worker holds 770 MB with its language model, and needs up to 950 MB while it reads the longest text (measured in CI). The container may use 1,280 MB; a test fails if the worker holds more than three quarters of that |
+| Time | About 35,000 bytes per second in CI: 60 ms for 2,000 bytes, 1.5 s for 50,000. Every language in the configuration of the installation is a search of its own |
+| Language | English. In German texts it finds reliably only what has a pattern: numbers, e-mail and postal addresses, names after `Herr` or `Frau` |
 | Requests at a time | One; the others wait. Every further worker (`WORKERS`) needs as much memory as the first |
-| Length of a text | 1,000,000 characters. The gateway sends pieces of at most 50,000 bytes |
+| Length of a request | 1,000,000 characters for a text. The gateway sends at most 50,000 bytes at a time: a request four times as long broke off with this limit of memory, and the others would wait for seconds |
 | Addresses | Streets in English, German and Estonian, and any street with number, postcode and city |
 | Numbers of identity documents | With their name before them, in English or German. A number alone says nobody whose it is, and the program cannot tell it from an order number |
 
@@ -24,8 +25,19 @@ Cities, companies and dates alone count as no personal data.
 
 ## Not built yet
 
-- **German.** The published image has no language model for it, and the network of the program leads nowhere. It takes an image of our own: this one with the model `de_core_news_lg` (MIT) in it. Then `files/analyzer.yaml` gets `de` in `supported_languages` and in `models`. Until then the gateway refuses calls that need a mask, unless the operator says that all texts are English (`masking.languages` in the configuration `k10.configuration.v1`).
+- **German.** The published image has no language model for it, and the network of the program leads nowhere, so a model has to come with the installation: in an image of our own, or as files beside the program (`model_name` can be a path). Until then the gateway refuses calls that need a mask, unless the operator says that all texts are English (`masking.languages` in the configuration `k10.configuration.v1`).
 - Patterns of single areas, e.g. for customer numbers.
+
+Which model, was measured in CI on 31 Dec 2026 with the test sets for English (35 names) and German (37 names). All models are those of spaCy 3.8, licence MIT:
+
+| Models | Memory held | English: names found, other words taken for names | German: the same |
+|---|---|---|---|
+| `en_core_web_lg` and `de_core_news_lg` | 1,590 MB | 35, 0 | 36, 0 |
+| `en_core_web_md` and `de_core_news_md` | 660 MB | 35, 0 | 36, 2 |
+| `en_core_web_sm` and `de_core_news_sm` | 280 MB | 33, 0 | 37, 4 |
+| `xx_ent_wiki_sm`, one model for several languages | 380 MB | 35, 2 | 37, 2 |
+
+These are the numbers if each text is read by the model of its language. The model of the other language does harm: `en_core_web_lg` takes 39 words and phrases in the German texts for names, such as `Freitag` or `Rufen Sie`. One model for several languages avoids that and reads every text only once, so it is the proposal (K10 LLD, L10-6). None of them was made for Estonian; that needs a test set of its own.
 
 ## Before a new version
 
