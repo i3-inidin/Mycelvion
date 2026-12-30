@@ -27,10 +27,11 @@
       "pattern": "^(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
      },
      "status": {
-      "description": "HTTP status of the answer.",
+      "description": "HTTP status of the answer. Only K01 has 401, for somebody outside the installation who has not proven who they are.\n",
       "type": "integer",
       "enum": [
        400,
+       401,
        403,
        404,
        409,
@@ -72,7 +73,8 @@
        "queued",
        "being_looked_at",
        "not_available_yet",
-       "changed_meanwhile"
+       "changed_meanwhile",
+       "sign_in"
       ]
      },
      "admin_message": {
@@ -129,7 +131,7 @@
    },
    "document": {
     "title": "Mycelvion: error catalogue of a component",
-    "description": "Format of the files <kNN>-errors.yaml and of error-reasons.yaml (ADR-0042). A component returns only codes from its own catalogue and from the shared reasons. Version 0.3.0. Licence AGPL-3.0-only.\n",
+    "description": "Format of the files <kNN>-errors.yaml and of error-reasons.yaml (ADR-0042). A component returns only codes from its own catalogue and from the shared reasons. Version 0.4.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "errors.catalogue.v1",
     "x-mycelvion-consumers": [
      "all"
