@@ -177,6 +177,12 @@ func TestAMissingGroupIsReportedBeforeItCounts(t *testing.T) {
 	if _, failure := lister.goOn(ctx, first.Identity); failure != "invalid_grant" || len(lister.found().Areas) != 0 {
 		t.Errorf("after a day: %q, %+v", failure, lister.found())
 	}
+	// Somebody is told about the group once, although every comparison finds it missing.
+	lister.expect("k02.person.provisioned", "k02.person.changed", "k02.finding", "k02.person.changed")
+	told := lister.heard.data(t, "k02.finding")
+	if told["finding"] != "mapped_group_missing" || told["reference"] != "staff" || told["evidence"] == nil {
+		t.Errorf("told %v", told)
+	}
 }
 
 func TestInstancesShareTheWork(t *testing.T) {

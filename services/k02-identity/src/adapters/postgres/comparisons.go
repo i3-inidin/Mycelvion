@@ -35,6 +35,7 @@ WHERE issuer = $1`
 	peoplePresent = "SELECT subject, source FROM person " + present
 	groupsHeld    = `SELECT group_id FROM missing_group
 WHERE issuer = $1 AND since > clock_timestamp() - make_interval(secs => $2)`
+	tellMissing = "UPDATE missing_group SET told = true WHERE issuer = $1 AND NOT told"
 )
 
 // Comparisons is the ledger of the comparisons. It implements reconcile.Ledger.
@@ -137,14 +138,25 @@ func (c *Comparisons) Settle(ctx context.Context) {
 	_ = c.journal.CatchUp(ctx)
 }
 
-// Finish implements reconcile.Ledger.
+// Finish implements reconcile.Ledger. The finding that a group is missing goes to the other components with
+// the first comparison that is recorded without the group, and never again while it is missing.
 func (c *Comparisons) Finish(ctx context.Context, connection reconcile.Connection, result reconcile.Result) error {
 	err := c.store.Write(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, finishComparison, connection.Issuer, result.Failed, result.Notice, soon.Seconds())
 		if err != nil || !result.Recorded {
 			return err
 		}
-		return c.journal.Put(ctx, tx, journal.OfComparison(connection, result))
+		record := journal.OfComparison(connection, result)
+		if result.MissingGroup {
+			news, err := tx.Exec(ctx, tellMissing, connection.Issuer)
+			if err != nil {
+				return err
+			}
+			if news.RowsAffected() > 0 {
+				record.Events = append(record.Events, journal.MissingGroup(connection))
+			}
+		}
+		return c.journal.Put(ctx, tx, record)
 	})
 	if err == nil {
 		c.mark(connection.Issuer, false)

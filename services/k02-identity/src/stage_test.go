@@ -44,10 +44,12 @@ const (
 	patience = 20 * time.Second
 )
 
-// follows are the events of K02 that K03 gets.
+// follows are the events of K02 that the consumer of the tests gets. In an installation several components
+// share them.
 var follows = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k02.persons"},
 	{Provider: api.Events, Subject: "mycelvion.k02.revocations"},
+	{Provider: api.Events, Subject: "mycelvion.k02.findings"},
 }
 
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
