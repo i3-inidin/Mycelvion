@@ -39,11 +39,13 @@ func hasSettings(t *testing.T, container service, expected map[string]string) {
 }
 
 func TestEveryContainerIsShutIn(t *testing.T) {
+	outward := map[string]bool{}
 	content := composed(t, func(units *installation.Installation) {
 		for index := range units.Units {
 			if units.Units[index].Workload == "k10" {
 				units.Units[index].Outside = "model providers"
 			}
+			outward[units.Units[index].Workload] = units.Units[index].Outside != ""
 		}
 	})
 	if !content.Networks[platform].Internal {
@@ -64,7 +66,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 		if !inside || !each.ReadOnly {
 			t.Errorf("%s is not closed or not in the network of the platform: %+v", name, each)
 		}
-		if _, reaches := each.Networks[outside]; reaches != (name == "k10") {
+		if _, reaches := each.Networks[outside]; reaches != outward[name] {
 			t.Errorf("%s reaches the outside: %v", name, reaches)
 		}
 		address := each.Networks[platform].Address
@@ -154,26 +156,30 @@ func TestInstancesKnowEachOther(t *testing.T) {
 func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 	content := composed(t, func(units *installation.Installation) {
 		for index := range units.Units {
-			units.Units[index].Database = units.Units[index].Workload == "k09-ingest"
+			if units.Units[index].Workload == "k09-ingest" {
+				units.Units[index].Database, units.Units[index].Configuration = true, "k09.configuration.v1"
+			}
 		}
 	})
 	ingest := content.Services["k09-ingest"]
 	hasSettings(t, ingest, map[string]string{
-		"MYCELVION_K09_INSTALLATION":      "test",
-		"MYCELVION_K09_K22_ADDRESS":       "https://k22:8443",
-		"MYCELVION_K09_K13_ADDRESS":       "https://k13:8443",
-		"MYCELVION_K09_ISSUER":            "https://k02:8443",
-		"MYCELVION_K09_EVENTS_ADDRESS":    "k18-nats:4222",
-		"MYCELVION_K09_DATABASE_ADDRESS":  "k18-database:5432",
-		"MYCELVION_K09_DATABASE_NAME":     "k09_ingest",
-		"MYCELVION_K09_K11_ADDRESS":       "",
-		"MYCELVION_K09_DATABASE_PASSWORD": "",
+		"MYCELVION_K09_INSTALLATION":       "test",
+		"MYCELVION_K09_K22_ADDRESS":        "https://k22:8443",
+		"MYCELVION_K09_K13_ADDRESS":        "https://k13:8443",
+		"MYCELVION_K09_ISSUER":             "https://k02:8443",
+		"MYCELVION_K09_EVENTS_ADDRESS":     "k18-nats:4222",
+		"MYCELVION_K09_DATABASE_ADDRESS":   "k18-database:5432",
+		"MYCELVION_K09_DATABASE_NAME":      "k09_ingest",
+		"MYCELVION_K09_CONFIGURATION_FILE": "/run/configuration/configuration.json",
+		"MYCELVION_K09_K11_ADDRESS":        "",
+		"MYCELVION_K09_DATABASE_PASSWORD":  "",
 	})
 	for _, each := range ingest.Volumes {
 		if !strings.HasSuffix(each.Source, "/k09-ingest") {
 			t.Errorf("the unit sees %s", each.Source)
 		}
 	}
+	hasSettings(t, content.Services["k02"], map[string]string{"MYCELVION_K02_ISSUER": "https://k02:8443"})
 	if _, has := content.Services["k05"].Environment["MYCELVION_K05_DATABASE_NAME"]; has {
 		t.Error("a unit without a database has settings for one")
 	}

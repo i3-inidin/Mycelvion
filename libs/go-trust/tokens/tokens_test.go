@@ -94,6 +94,19 @@ func TestThePersonStaysTheSubjectOfTheNextToken(t *testing.T) {
 	}
 }
 
+// A token for a step of a task plan lives shorter than that of a person; a longer one is refused.
+func TestAnAgentHasATokenForItsStep(t *testing.T) {
+	const agent = wire.Pseudonym("a-01h2xcejqtf2nbrexx3vqjhp44")
+	kernel := trusttest.New(t)
+	call := receive(t, kernel, "k11", kernel.Issuer.Session(callctx.Token{
+		Subject: person, Actor: &callctx.Actor{Subject: agent}, Delegation: wire.NewID(), Autonomy: "supervised",
+		Step: &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
+	}))
+	if found, _ := call.Token.Agent(); found != agent || call.Token.Step == nil {
+		t.Errorf("token %+v", call.Token)
+	}
+}
+
 func TestAComponentGetsATokenOfItsOwn(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	call, _ := callctx.From(ctx)

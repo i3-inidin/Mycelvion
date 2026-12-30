@@ -46,6 +46,9 @@ type Provided struct {
 	// Forms holds the errors of operations whose contract declares a form of its own for them. Log
 	// and evidence chain get the problem all the same.
 	Forms map[string]Form
+	// Outside is for operations whose contract names a way of proof that the platform does not have,
+	// such as the bearer token with which the customer's IDM pushes its people.
+	Outside Outside
 }
 
 // Gate decides whether a call may start at all: the halt state of K14. It returns nil or a problem
@@ -143,7 +146,7 @@ func New(settings Settings) (*Server, error) {
 func (s *Server) AllowsAnonymous() bool {
 	for _, provided := range s.settings.Provided {
 		for _, operation := range provided.Contract.Operations() {
-			if operation.Callers() == contract.Anonymous {
+			if operation.Callers() == contract.Anonymous || provided.fromOutside(operation) {
 				return true
 			}
 		}
@@ -256,6 +259,9 @@ func (s *Server) admit(
 	if class == contract.Anonymous {
 		return anonymous(r.Header, peer.Component, known), nil
 	}
+	if provided.fromOutside(operation) {
+		return s.admitFromOutside(r, provided, operation)
+	}
 	if !known {
 		return callctx.Call{}, catalogue.New("forbidden.identity",
 			problem.WithCause(errors.New("no component certificate")))
@@ -276,10 +282,17 @@ func (s *Server) admit(
 			return call, failure
 		}
 	}
+	return call, s.checkHalt(provided, operation, call)
+}
+
+// checkHalt returns the problem of a halt that stops a call, or nil.
+func (s *Server) checkHalt(
+	provided Provided, operation *contract.Operation, call callctx.Call,
+) *problem.Problem {
 	if gate := s.gate(provided, operation); gate != nil {
-		return call, gate.Check(call)
+		return gate.Check(call)
 	}
-	return call, nil
+	return nil
 }
 
 // gate returns the gate of an operation, or nil for one that runs whatever is halted.

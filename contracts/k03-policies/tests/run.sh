@@ -6,7 +6,8 @@ dir=$(cd "$(dirname "$0")" && pwd)
 schema="$dir/../../k03-policy.cedarschema"
 policies=$(mktemp); ctx=$(mktemp); trap 'rm -f "$policies" "$ctx"' EXIT
 cat "$dir"/../*.cedar > "$policies"
-cedar validate --schema "$schema" --schema-format cedar --policies "$policies" >/dev/null
+# A warning means a rule that can never apply, which is a mistake too.
+cedar validate --deny-warnings --schema "$schema" --schema-format cedar --policies "$policies" >/dev/null
 fail=0
 while IFS=$'\t' read -r expected name principal action resource context; do
   [[ "$expected" == \#* || -z "$expected" ]] && continue

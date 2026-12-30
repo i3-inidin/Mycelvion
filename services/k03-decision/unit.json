@@ -1,0 +1,25 @@
+{
+  "unit": "k03-decision",
+  "workload": "k03",
+  "provides": [
+    "k03.decision.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1",
+    "k14.halt.v1",
+    "k18.key-service.v1"
+  ],
+  "publishes": "k03.events.v1",
+  "watches": [
+    {
+      "contract": "k02.events.v1",
+      "subject": "mycelvion.k02.persons"
+    },
+    {
+      "contract": "k02.events.v1",
+      "subject": "mycelvion.k02.revocations"
+    }
+  ],
+  "database": true
+}

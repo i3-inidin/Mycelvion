@@ -30,6 +30,8 @@ GLOBAL_TRIGGERS = {
     ".golangci.yml": ("go",),
     "rust-toolchain.toml": ("rust",),
     "tools/rust/": ("rust",),
+    ".rustfmt.toml": ("rust",),
+    ".clippy.toml": ("rust",),
     ".nvmrc": ("typescript",),
 }
 # A change to what connects the units, or to the trust kernel, affects the whole platform. A change

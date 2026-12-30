@@ -97,17 +97,25 @@ func (r *round) unit(ctx context.Context, unit installation.Unit) {
 				continue
 			}
 			for _, caller := range r.callers(unit, operation) {
-				var err error
-				if peers[caller] == nil {
-					peers[caller], err = r.peer(ctx, unit, caller)
-				}
-				if err == nil {
-					err = r.call(ctx, unit, operation, caller, peers[caller])
-				}
-				r.done(unit, operation.ID+" as "+caller, err)
+				r.done(unit, operation.ID+" as "+caller, r.as(ctx, peers, unit, operation, caller))
 			}
 		}
 	}
+}
+
+// as calls one operation as one caller, over the connections the caller already has, if there are any.
+func (r *round) as(
+	ctx context.Context, peers map[string]*peer, unit installation.Unit, operation *contract.Operation,
+	caller string,
+) error {
+	if peers[caller] == nil {
+		made, err := r.peer(ctx, unit, caller)
+		if err != nil {
+			return err
+		}
+		peers[caller] = made
+	}
+	return r.call(ctx, unit, operation, caller, peers[caller])
 }
 
 // program sends a request to a program that is not ours, as a component that does not use it. What

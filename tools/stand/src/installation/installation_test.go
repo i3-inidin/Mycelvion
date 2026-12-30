@@ -20,7 +20,8 @@ var contracts = []string{
 	"services/k05-assistant/src/api/generated/k05.events.v1.json",
 }
 
-// load reads an installation with the given descriptions and the real contracts.
+// load reads an installation with the given descriptions and the real contracts. A name with a slash is
+// that of another file of a service.
 func load(t *testing.T, units map[string]string) (*installation.Installation, error) {
 	t.Helper()
 	files := fstest.MapFS{}
@@ -32,7 +33,10 @@ func load(t *testing.T, units map[string]string) (*installation.Installation, er
 		files[name] = &fstest.MapFile{Data: text}
 	}
 	for name, text := range units {
-		files["services/"+name+"/unit.json"] = &fstest.MapFile{Data: []byte(text)}
+		if !strings.Contains(name, "/") {
+			name += "/unit.json"
+		}
+		files["services/"+name] = &fstest.MapFile{Data: []byte(text)}
 	}
 	return installation.Load(files)
 }
@@ -124,6 +128,34 @@ func TestAProgramForEveryoneBringsItsFiles(t *testing.T) {
 			string(unit.Program.Content["collector.yaml"]), "receivers:") {
 			t.Errorf("the collector has the files %v", unit.Program.Content)
 		}
+	}
+}
+
+func TestADocumentConfiguresAUnitOnlyWhenItFitsTheContract(t *testing.T) {
+	const (
+		configured = `{"unit": "k05-assistant", "workload": "k05", "provides": [], "calls": [],
+			"configuration": "k05.configuration.v1"}`
+		form = `{"contract": "k05.configuration.v1", "version": "0.1.0", "consumers": ["k05"], "schema": "document",
+			"schemas": {"$defs": {"document": {"type": "object", "required": ["areas"]}}}}`
+		place = "k05-assistant/tests/configuration.json"
+	)
+	files := map[string]string{
+		"k05-assistant": configured, "k05-assistant/src/config/generated/k05.configuration.v1.json": form,
+	}
+	if _, err := load(t, files); err == nil || !strings.Contains(err.Error(), place) {
+		t.Errorf("without a document: %v", err)
+	}
+	files[place] = `{"area": "works"}`
+	if _, err := load(t, files); err == nil || !strings.Contains(err.Error(), "configuration.json of k05-assistant") {
+		t.Errorf("with a document of another form: %v", err)
+	}
+	files[place] = `{"areas": ["works"]}`
+	loaded, err := load(t, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(loaded.Units[0].Document); text != files[place] {
+		t.Errorf("the unit gets %s", text)
 	}
 }
 

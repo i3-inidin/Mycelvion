@@ -1,0 +1,199 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k03-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k03.events.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "k01",
+  "k02",
+  "k05",
+  "k08",
+  "k09",
+  "k10",
+  "k11",
+  "k12",
+  "k15",
+  "k17",
+  "k19"
+ ],
+ "events": [
+  {
+   "message": "k03.policy-set.changed",
+   "subject": "mycelvion.k03.policies",
+   "schema": "event.policies.changed"
+  },
+  {
+   "message": "k03.catalogue.changed",
+   "subject": "mycelvion.k03.catalogues",
+   "schema": "event.catalogues.changed"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k03-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k03\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.policies.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k03-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "set",
+         "tier",
+         "version",
+         "state",
+         "policy_version",
+         "evidence"
+        ],
+        "properties": {
+         "set": {
+          "type": "string"
+         },
+         "tier": {
+          "type": "string",
+          "enum": [
+           "baseline",
+           "default",
+           "area"
+          ]
+         },
+         "area": {
+          "$ref": "#/$defs/common.Area"
+         },
+         "version": {
+          "type": "integer"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "proposed",
+           "approved",
+           "shadow",
+           "active",
+           "superseded",
+           "rejected"
+          ]
+         },
+         "policy_version": {
+          "description": "Combined policy version now in effect in the area of the set",
+          "type": "string"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.catalogues.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k03-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "catalogue",
+         "etag",
+         "evidence"
+        ],
+        "properties": {
+         "catalogue": {
+          "type": "string",
+          "enum": [
+           "purposes",
+           "data_classes",
+           "label_mapping"
+          ]
+         },
+         "etag": {
+          "type": "string"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -8,7 +8,7 @@ info:
   tags:
   - name: k18
     description: "K18 Keys package operations"
-  version: 0.4.0
+  version: 0.5.0
   description: >
     K18 events (K18 LLD, sections 4.6, 4.7, 4.8, 6.1, 6.2; part 2, feature switches; part 3, secrets), as CloudEvents 1.0
     (structured mode, JSON). Never contain key material, content or real names.
@@ -95,11 +95,10 @@ components:
           - properties:
               data:
                 type: object
-                required: [key, purpose, area]
+                required: [key, purpose]
                 properties:
                   key: { $ref: "common.yaml#/$defs/KeyRef" }
                   purpose: { type: string }
-                  area: { $ref: "common.yaml#/$defs/Area" }
                   ring: { type: string }
     KeyRotated:
       name: k18.key.rotated

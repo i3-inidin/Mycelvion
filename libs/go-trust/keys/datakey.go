@@ -6,6 +6,8 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"strconv"
@@ -36,6 +38,7 @@ type DataKey struct {
 	Wrapped []byte
 
 	aead  cipher.AEAD
+	root  []byte
 	until time.Time
 }
 
@@ -96,7 +99,11 @@ func (s *Service) dataKey(key wire.KeyRef, wrapped, plaintext []byte, until time
 	if err != nil {
 		return nil, s.defect(err)
 	}
-	return &DataKey{Key: key, Wrapped: wrapped, aead: aead, until: until}, nil
+	root, err := hkdf.Extract(sha256.New, plaintext, []byte("index"))
+	if err != nil {
+		return nil, s.defect(err)
+	}
+	return &DataKey{Key: key, Wrapped: wrapped, aead: aead, root: root, until: until}, nil
 }
 
 // Seal encrypts data. The place, e.g. table, row and field, is not secret but must be the same when
@@ -120,6 +127,16 @@ func (k *DataKey) Open(sealed []byte, place string) ([]byte, error) {
 	return data, nil
 }
 
+// Index returns a value by which something can be found that is stored only in sealed form: the same
+// text at the same place gives the same index, and without the key an index says nothing about its
+// text. An index needs a data key of its own, one for everything that is searched together.
+func (k *DataKey) Index(text, place string) ([]byte, error) {
+	if !time.Now().Before(k.until) {
+		return nil, ErrExpired
+	}
+	return hkdf.Expand(sha256.New, k.root, place+"\x00"+text, sha256.Size)
+}
+
 // Ring names keys that are destroyed together, normally those of one person (K18 LLD 4.5 and 4.8).
 type Ring struct {
 	Purpose string
@@ -139,20 +156,31 @@ func (r Ring) ID() string {
 	return name
 }
 
-// CreateRing creates a ring in an area. A ring that exists already is no error, so that two first
-// writes at the same time are safe.
-func (s *Service) CreateRing(ctx context.Context, ring Ring, area wire.Area) error {
+// CreateRing creates a ring. One that exists already is no error, so that two first writes at the
+// same time are safe.
+func (s *Service) CreateRing(ctx context.Context, ring Ring) error {
 	type holder struct {
 		Holder    wire.Pseudonym `json:"holder"`
 		Year      int            `json:"year,omitzero"`
 		Retention string         `json:"retention,omitzero"`
 	}
-	body := struct {
-		Purpose string    `json:"purpose"`
-		Area    wire.Area `json:"area"`
-		Ring    holder    `json:"ring"`
-	}{ring.Purpose, area, holder{ring.Holder, ring.Year, ring.Retention}}
-	ctx, cancel := account(ctx, ring.Purpose)
+	return s.create(ctx, ring.Purpose, struct {
+		Purpose string `json:"purpose"`
+		Ring    holder `json:"ring"`
+	}{ring.Purpose, holder{ring.Holder, ring.Year, ring.Retention}})
+}
+
+// CreateKey creates the key of a purpose that exists only on request of its component, such as
+// k02.external-token (K18 LLD 3). One that exists already is no error.
+func (s *Service) CreateKey(ctx context.Context, purpose string) error {
+	return s.create(ctx, purpose, struct {
+		Purpose string `json:"purpose"`
+	}{purpose})
+}
+
+// create asks K18 for a key or ring.
+func (s *Service) create(ctx context.Context, purpose string, body any) error {
+	ctx, cancel := account(ctx, purpose)
 	defer cancel()
 	_, err := s.calls.Call(ctx, "createKey", client.Input{Body: body}, nil)
 	if received, answered := client.Received(err); answered && received.Class == problem.Conflict {
