@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
@@ -32,7 +33,7 @@ const memory = time.Minute
 // Closed ends the trust kernel for a while and checks that no other unit does anything without it
 // (I-03): every operation answers every caller with a halt. It neither does what was asked, nor does it
 // refuse for a reason that is missing in the evidence chain. Only the telemetry works, so that somebody
-// notices. K22 goes on, because the callers of this check get their certificates from it.
+// notices, and what the design lets go on. K22 goes on, because the callers of this check get their certificates from it.
 func Closed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	signer, err := jose.GenerateLocalSigner()
 	if err != nil {
@@ -63,9 +64,17 @@ func Closed(ctx context.Context, stand *containers.Stand, units *installation.In
 	return errors.Join(faults, observed(ctx, stand, units), stand.Resume(ctx, inner))
 }
 
+// goesOn reports whether the design lets an operation answer without the trust kernel. Components read the
+// state of the features meanwhile: a halt switches nothing off, and it changes nothing (K18 LLD part 2, 4.4).
+func goesOn(operation *contract.Operation) bool {
+	return operation != nil && operation.Contract().Name == "k18.features.v1" && operation.ID == "getFeatureState"
+}
+
 // halted is the judge of a stand without a trust kernel.
-func halted(_ bool, refusal *problem.Problem) error {
+func halted(operation *contract.Operation, allowed bool, refusal *problem.Problem) error {
 	switch {
+	case refusal == nil && allowed && goesOn(operation):
+		return nil
 	case refusal == nil:
 		return errors.New("the unit did what was asked")
 	case refusal.Class != problem.Halted:
