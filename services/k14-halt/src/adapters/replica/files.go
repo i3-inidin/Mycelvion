@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -114,6 +115,13 @@ func raftLog(log *slog.Logger) hclog.Logger {
 	return logger
 }
 
+// names are what raft calls the things for which the logs of all components have one name.
+var names = map[string]string{
+	"peer": "node", "candidate": "node", "server-id": "node", "leader-id": "node", "last-leader-id": "node",
+	"leader-address": "address", "last-leader-addr": "address", "server-addr": "address",
+	"current-term": "term",
+}
+
 // Accept implements hclog.SinkAdapter. What raft calls an error is one attempt that failed; it goes on
 // trying, twice a second. Whether that helps is a matter of Node.Current.
 func (j *journalist) Accept(_ string, level hclog.Level, message string, arguments ...any) {
@@ -124,12 +132,21 @@ func (j *journalist) Accept(_ string, level hclog.Level, message string, argumen
 	if level > hclog.Info {
 		severity = slog.LevelWarn
 	}
-	for index, argument := range arguments {
+	j.log.Log(context.Background(), severity, "raft: "+message, translated(arguments)...)
+}
+
+// translated returns the names and values of a message as the unit logs them.
+func translated(arguments []any) []any {
+	result := slices.Clone(arguments)
+	for index, argument := range result {
 		if format, isFormat := argument.(hclog.Format); isFormat {
-			arguments[index] = fmt.Sprintf(format[0].(string), format[1:]...)
+			result[index] = fmt.Sprintf(format[0].(string), format[1:]...)
+		}
+		if name, isText := argument.(string); isText && index%2 == 0 && names[name] != "" {
+			result[index] = names[name]
 		}
 	}
-	j.log.Log(context.Background(), severity, "raft: "+message, arguments...)
+	return result
 }
 
 // repeats reports whether the message was logged a short time ago. Its first argument, which is
