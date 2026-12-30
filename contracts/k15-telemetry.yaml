@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.11.0
+version: 0.12.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -195,3 +195,10 @@ own:
       Share of a budget of an area that is used in the running period, 1 when all of it is. The kind is
       hard or soft with the period, e.g. hard-month. Budgets of groups, agents and people are not
       measured
+  - name: k17.data-requests.delayed
+    form: level
+    unit: "{request}"
+    attributes: [kind, provider]
+    holds: >-
+      Requests of people that a holder has not confirmed after 14 days, by the kind of the request and by
+      the holder

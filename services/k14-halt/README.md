@@ -29,7 +29,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k13.events.v1` | 0.3 | watched: `k13.heartbeat` and `k13.halted` |
 | `k15.events.v1` | 0.1 | followed: `k15.anomaly` |
-| `k15.telemetry.v1` | 0.11 | names of the measurements `halts.in-force`, `halts.age` and `outbox.age` |
+| `k15.telemetry.v1` | 0.12 | names of the measurements `halts.in-force`, `halts.age` and `outbox.age` |
 
 ## Run locally
 
