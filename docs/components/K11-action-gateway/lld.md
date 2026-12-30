@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.7 (exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 30 Dec 2026, draft 0.7 (exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-tool.openapi.yaml`](../../../contracts/k11-tool.openapi.yaml), [`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -91,15 +91,16 @@ The tool classes say what the target can prove; the **outcome guarantee** in the
 
 ### 2.5 Tools and targets
 
-An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target. It never says what a target is: whose it is, in which area, how sensitive. The operator does, in the configuration of K11, one entry per target:
+An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target. It never says what a target is: whose it is, in which area, how sensitive. The operator does, in the configuration of K11 ([`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml)), one entry per target:
 
 | Entry | Meaning |
 |---|---|
 | Name | `<system>:<resource>`, the text a task plan names, e.g. `graph:mailbox/self` or `erp:company-01`. `self` is the principal's own resource |
 | Tool | The tool that reaches it; a declaration with another tool is denied |
 | Kind, area, data class | The attributes K03 decides with ([K03 LLD](../K03-access-decision/lld.md) 4.1). A target `self` belongs to the area of the call, and its owner is the principal |
+| Resource | What the tool calls the target, e.g. the address of a mailbox. Only the adapter needs it |
 
-A target that is not listed does not exist for K11. The domains of the organisation (which recipients are internal) are part of the same configuration.
+A target that is not listed does not exist for K11. The same configuration says over which adapter and through which guardian a tool is reached, and which domains belong to the organisation (which recipients are internal). Protocol, endpoint, tool class and outcome guarantee come from the manifest of the admitted version at K04.
 
 ---
 
@@ -205,6 +206,30 @@ sequenceDiagram
   Each resolution writes `h.execution` (version 3, `resolved_by`) and a second `t.step` for the same attempt: `done`, `failed` with reason `not_executed`, or `unknown`. After `failed` the agent may use the step's one retry; `unknown` closes the step and the plan without a retry, the agent reports to the person, and K21 opens an incident. A second failure closes the plan (K02 LLD part 2, 5). Every unresolved execution is an event to K21, with run, agent, tool and action type, so that K21 finds who answers for it.
 - **Guardian block:** a guardian answers a block with `403` and a problem body that carries the reason code and the token `jti` (K20 LLD 2). The execution becomes `blocked` with `block_reason` and K11 writes `t.step` with result `blocked` (ADR-0038); the token stays consumed and the step is never retried; the K16 reservation is released. K11 trusts the block only when K20's `k20.blocked` event or `h.guardian` entry for that `jti` arrives within the reconciliation window; otherwise the execution is treated as `unresolved`. The step closes the plan; the agent may declare again only under a new plan, and the rulebook sees the earlier block as a history fact.
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
+
+### 4.1 Adapters
+
+| Unit | Has | Has not |
+|---|---|---|
+| `k11-action` (certificate `k11`) | API, decision, rulebook, approvals, executor, PostgreSQL | A credential of a tool, a way out of the installation |
+| `k11-adapter-<protocol>` | The credentials (`secret/k11-adapter-<protocol>/<tool>`), the way to the tools of its protocol | A database, a say in what is sent |
+| `k11-observer` | The schedule of the reconciliation (5) | A credential, a way out |
+
+As in K10 (LLD 1.1), the unit that decides cannot reach a tool by itself, and the unit that can knows no rules. The gateway calls an adapter over [`k11.tool.v1`](../../../contracts/k11-tool.openapi.yaml) with its certificate and the purpose `system.tool-call`: one decided and consumed action. The adapter keeps nothing, repeats nothing, follows the halts of K14 itself, and connects only to a guardian (with the certificates of the installation) or to hosts on the operator's list.
+
+**What an answer means.** The adapter knows whether anything has left it, the gateway does not. So:
+
+| Answer | Meaning | Execution |
+|---|---|---|
+| An error (problem) | Nothing was sent | `failed` |
+| `done` | The tool has confirmed the action | `done` |
+| `failed` | The tool has refused it, e.g. status 4xx, or 5xx before the content was handed over | `failed` |
+| `blocked` | A guardian has stopped it | `blocked`, under the condition above |
+| `unresolved`, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
+
+**What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
+
+**SMTP** (`mail.send`): TLS from the first byte (RFC 8314). One message with one transaction: when the server refuses one recipient, the adapter ends the transaction, and nobody gets the mail. The two headers are longer than a line may be, so they are folded after every 76 characters, and the reader removes all white space from their values. A guardian answers a block, which HTTP answers with `403` and a problem, with the status `554 5.7.1` and the text `mycelvion-block <reason> <token jti>`. The message ID is `<<token jti>@<domain of the sender>>`; it is the `target_ref` of the execution.
 
 ---
 
