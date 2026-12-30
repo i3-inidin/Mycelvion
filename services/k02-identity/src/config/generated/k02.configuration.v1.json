@@ -41,6 +41,15 @@
        "$ref": "#/$defs/k02-configuration.AreaOfGroup"
       }
      },
+     "roles": {
+      "description": "Groups whose members have a role of the platform, such as policy-admins (K02 LLD 3.4). Without an entry for a role, a group has it whose identifier is the name of the role.\n",
+      "type": "array",
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k02-configuration.RoleOfGroup"
+      }
+     },
      "sign_in": {
       "description": "How its people sign in. Without it nobody signs in over this connection.",
       "$ref": "#/$defs/k02-configuration.SignIn"
@@ -82,6 +91,31 @@
     "type": "string",
     "minLength": 1,
     "maxLength": 256
+   },
+   "k02-configuration.RoleOfGroup": {
+    "type": "object",
+    "required": [
+     "group",
+     "role"
+    ],
+    "properties": {
+     "group": {
+      "$ref": "#/$defs/k02-configuration.Group"
+     },
+     "role": {
+      "$ref": "#/$defs/k02-identity.Role"
+     },
+     "area": {
+      "description": "The area in which the members have the role. With several areas every entry names one.",
+      "$ref": "#/$defs/common.Area"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.Role": {
+    "description": "Name of a role as the rules of K03 name it, such as policy-admins (K03 LLD 5.1)",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
    },
    "k02-configuration.SignIn": {
     "description": "K02 as a client of the IDM over OpenID Connect (K02 LLD part 4, section 1). K02 proves itself with a signature, so there is no secret here either.\n",
@@ -311,7 +345,7 @@
    },
    "document": {
     "title": "K02 configuration of an installation (contract k02.configuration.v1)",
-    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, the components over which people sign in, and those that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.7.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, the components over which people sign in, and those that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.8.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k02.configuration.v1",
     "x-mycelvion-consumers": [
      "k02"

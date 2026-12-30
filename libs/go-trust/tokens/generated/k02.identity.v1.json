@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.21.0",
+ "version": "0.22.0",
  "consumers": [
   "k01",
   "k03",
@@ -1978,7 +1978,7 @@
    "id": "getFacts",
    "method": "GET",
    "path": "/v1/facts/{principal}",
-   "summary": "Facts about a principal for K03 decisions (state, groups, areas, delegation)",
+   "summary": "Facts about a principal for K03 decisions (state, groups, roles, areas, delegation)",
    "security": [
     [
      "mtls"
@@ -5228,10 +5228,29 @@
       }
      },
      "groups": {
-      "description": "Group ids (no display names)",
+      "description": "Group ids (no display names), and the names of those roles that hold in every area of the person\n",
       "type": "array",
       "items": {
        "type": "string"
+      }
+     },
+     "roles": {
+      "description": "The roles that the configuration gives the groups of the person, each with an area in which it holds (K02 LLD 3.4); persons only\n",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "role",
+        "area"
+       ],
+       "properties": {
+        "role": {
+         "$ref": "#/$defs/k02-identity.Role"
+        },
+        "area": {
+         "$ref": "#/$defs/common.Area"
+        }
+       }
       }
      },
      "manager": {
@@ -5253,6 +5272,11 @@
       "$ref": "#/$defs/common.Timestamp"
      }
     }
+   },
+   "k02-identity.Role": {
+    "description": "Name of a role as the rules of K03 name it, such as policy-admins (K03 LLD 5.1)",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
    },
    "op.getFacts.200": {
     "$ref": "#/$defs/k02-identity.Facts"

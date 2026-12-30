@@ -1,12 +1,12 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k02.configuration:0.7"
+$id: "urn:mycelvion:contracts:k02.configuration:0.8"
 title: "K02 configuration of an installation (contract k02.configuration.v1)"
 description: >
   What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to
   the customer's IDM, the components over which people sign in, and those that may act without a
   person. One JSON document per installation, kept in version control and read when a unit starts. It
   never contains a secret.
-  Version 0.7.0. Licence AGPL-3.0-only.
+  Version 0.8.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.configuration.v1
 x-mycelvion-consumers: [k02]
 type: object
@@ -81,6 +81,14 @@ $defs:
         type: array
         maxItems: 1000
         items: { $ref: "#/$defs/AreaOfGroup" }
+      roles:
+        description: >
+          Groups whose members have a role of the platform, such as policy-admins (K02 LLD 3.4). Without
+          an entry for a role, a group has it whose identifier is the name of the role.
+        type: array
+        maxItems: 1000
+        uniqueItems: true
+        items: { $ref: "#/$defs/RoleOfGroup" }
       sign_in:
         description: How its people sign in. Without it nobody signs in over this connection.
         $ref: "#/$defs/SignIn"
@@ -228,6 +236,16 @@ $defs:
     properties:
       group: { $ref: "#/$defs/Group" }
       area: { $ref: "common.yaml#/$defs/Area" }
+    additionalProperties: false
+  RoleOfGroup:
+    type: object
+    required: [group, role]
+    properties:
+      group: { $ref: "#/$defs/Group" }
+      role: { $ref: "k02-identity.schemas.yaml#/$defs/Role" }
+      area:
+        description: The area in which the members have the role. With several areas every entry names one.
+        $ref: "common.yaml#/$defs/Area"
     additionalProperties: false
   Group:
     description: Immutable identifier of the group at the IDM, never its name.
