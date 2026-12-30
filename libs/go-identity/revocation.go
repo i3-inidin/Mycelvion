@@ -54,6 +54,7 @@ func (t *Trust) refreshLists(ctx context.Context) error {
 func (t *Trust) loadList(ctx context.Context, key listKey) error {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
+	asked := t.now()
 	der, err := t.source.RevocationList(ctx, key.authority, key.partition)
 	if err != nil {
 		return fmt.Errorf("load revocation list %s/%d: %w", key.authority, key.partition, err)
@@ -67,6 +68,21 @@ func (t *Trust) loadList(ctx context.Context, key listKey) error {
 	if !t.signedByAuthority(parsed) || parsed.Number == nil || !parsed.NextUpdate.After(t.now()) {
 		return fmt.Errorf("revocation list %s/%d is not valid: %w", key.authority, key.partition, ErrNoFreshList)
 	}
+	previous := t.lists[key]
+	if previous != nil && parsed.Number.Cmp(previous.number) < 0 {
+		// A load that was already under way when the newer list arrived was only overtaken by it.
+		if asked.Before(previous.loaded) {
+			return nil
+		}
+		return fmt.Errorf("revocation list %s/%d went back: %w", key.authority, key.partition, ErrNoFreshList)
+	}
+	t.lists[key] = t.follow(previous, parsed)
+	return nil
+}
+
+// follow returns the list that takes the place of the previous one, if there is one. Whoever was
+// checked against that one stays known.
+func (t *Trust) follow(previous *list, parsed *x509.RevocationList) *list {
 	fresh := &list{
 		number:  parsed.Number,
 		expires: parsed.NextUpdate,
@@ -74,10 +90,7 @@ func (t *Trust) loadList(ctx context.Context, key listKey) error {
 		revoked: map[string]bool{},
 		seen:    map[string]time.Time{},
 	}
-	if previous := t.lists[key]; previous != nil && previous.number != nil {
-		if parsed.Number.Cmp(previous.number) < 0 {
-			return fmt.Errorf("revocation list %s/%d went back: %w", key.authority, key.partition, ErrNoFreshList)
-		}
+	if previous != nil {
 		for serial, end := range previous.seen {
 			if end.After(t.now()) {
 				fresh.seen[serial] = end
@@ -87,8 +100,7 @@ func (t *Trust) loadList(ctx context.Context, key listKey) error {
 	for _, entry := range parsed.RevokedCertificateEntries {
 		fresh.revoked[entry.SerialNumber.Text(16)] = true
 	}
-	t.lists[key] = fresh
-	return nil
+	return fresh
 }
 
 // signedByAuthority reports whether one of the authorities of the bundle signed the list.
