@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.11.0
+  version: 0.12.0
   description: >
     Retrieval, passages and originals, statements and source administration of K09
     (K09 LLD, sections 2 and 4). Every released hit has been decided by K03 per hit and
@@ -245,7 +245,8 @@ paths:
       summary: Change, stop or start a source
       description: >
         Change, stop or start a source (K03 action knowledge.manage). A member that is missing keeps its
-        value; a mapping replaces the whole one before it and applies from then on to every item.
+        value, and remove takes one away; a mapping replaces the whole one before it and applies from
+        then on to every item.
       parameters:
         - { name: source, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
         - $ref: "#/components/parameters/Purpose"

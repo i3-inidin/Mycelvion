@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.13 (units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 30 Dec 2026, draft 0.14 (changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml) with [`k09-retrieval.schemas.yaml`](../../../contracts/k09-retrieval.schemas.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml), [`k09-errors.yaml`](../../../contracts/k09-errors.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -109,7 +109,17 @@ A source belongs to one space or to none. A token for `read:knowledge` covers bo
 
 An administrator of the area sets up a source with `POST /v1/sources` and a space with `PUT /v1/spaces/{space}`, through K01. K03 decides `knowledge.manage` on `KnowledgeScope` `source/<id>` or `space/<id>`; agents never can. Each change is evidenced (`k09.source`, `k09.space`) before it applies. The connector's deployment follows through GitOps and holds the certificate that the source names as `connector`: only this workload delivers for the source, whatever source it names in a call.
 
-K09 refuses a configuration that contradicts itself (`k09.invalid.source`): `trust: internal` with `writers: external` (ADR-0037), `mapped` without a mapping, a maximum rights age above that of the source's default data class (ADR-0035), or a data class and a label mapping the catalogue does not have. A stopped source delivers nothing, and nothing of it is released.
+K09 refuses a configuration that contradicts itself (`k09.invalid.source`): `trust: internal` with `writers: external` (ADR-0037), `mapped` without a mapping, a maximum rights age above that of the source's default data class (ADR-0035), or a data class and a label mapping the catalogue does not have. The name and the connector of a source are its own. A stopped source delivers nothing, and nothing of it is released.
+
+A change names only what it changes: a missing member keeps its value, `remove` takes a setting away, and a mapping replaces the whole one before it, for every item at once. A source can always be stopped, also one that does not fit the catalogue any more. The entry `k09.source` has a hash over all settings (`mapping_hash`), so that a configuration can be proven later. A request that changes nothing leaves no entry.
+
+| State of a source | Meaning |
+|---|---|
+| `configured` | Its connector has not reported yet |
+| `syncing` | The connector has reported, but no full sync is complete |
+| `ready` | In step with its source |
+| `degraded` | The connector has been silent for longer than the rights of the source may age, so its content drops out (3.2) |
+| `stopped` | An administrator has stopped it |
 
 ---
 
@@ -349,3 +359,13 @@ Own errors ([`k09-errors.yaml`](../../../contracts/k09-errors.yaml)): `invalid.l
 | L09-3 | Embedding model per data class | Decided by K10 routing; K09 stores model id per collection |
 | L09-4 | Rights for OData and REST sources beyond `mapped` | Per customer source in the connector configuration |
 | L09-5 | Originals store at site A (Azure) | S3-compatible gateway or Blob adapter; check in the K18 deployment design |
+
+---
+
+## 12. Deviations
+
+Where the code knowingly differs from this design (guideline 4).
+
+| Design | Code | Why |
+|---|---|---|
+| `rights_mode: row_owner` (3.2) | Setting up such a source answers `k09.unavailable.not_built` | K02 has no way from the value of an IdP attribute to a person; taken as it is, the item would have no owner |
