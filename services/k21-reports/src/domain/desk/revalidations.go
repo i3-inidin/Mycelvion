@@ -21,11 +21,22 @@ const (
 	CheckBlock Duty = "unconfirmed revalidations"
 )
 
-// The codes of revalidations that could not be carried out.
+// The codes of revalidations that could not be carried out. With the last two nothing went wrong: K04
+// rightly leaves such an agent as it is, so they are no incident of their own.
 const (
 	noEntry      = "k21.invalid.no_entry"
 	notConfirmed = "k21.unavailable.not_confirmed"
+	notAdmitted  = "k21.conflict.not_admitted"
+	noTests      = "k21.invalid.no_tests"
 )
+
+// Standing is how the registry sees an agent now.
+type Standing struct {
+	// Idle says that the agent does not run, because its admission is suspended or over.
+	Idle bool
+	// Outside says that the agent runs outside the platform, so K08 has no tests for it.
+	Outside bool
+}
 
 // Admission is what K04 tells about the admission of an agent.
 type Admission struct {
@@ -75,10 +86,29 @@ func (d *Duties) askBlock(ctx context.Context, ledger Ledger, work Work) (Result
 		return Result{}, d.fail(ctx, ledger, *incident, block)
 	}
 	block.Entry = entry
+	if code := d.spared(ctx, block); code != "" {
+		block.State, block.Code = incidents.Failed, code
+	}
 	return Result{}, progress(ctx, ledger, incident.ID, block)
 }
 
-// checkBlock ends a revalidation that K04 has not confirmed: the agent may still run.
+// spared returns the code for an agent that K04 does not block, because it does not run or has no tests.
+// Without an answer nobody knows that, so the agent counts as one that runs and has to be blocked.
+func (d *Duties) spared(ctx context.Context, block incidents.Taken) string {
+	standing, err := d.intake.directory.Standing(ctx, wire.Pseudonym(block.Target))
+	switch {
+	case err != nil:
+		return ""
+	case standing.Idle:
+		return notAdmitted
+	case standing.Outside:
+		return noTests
+	}
+	return ""
+}
+
+// checkBlock ends a revalidation that K04 has not confirmed. The agent may still run then, unless K04 had
+// nothing to block.
 func (d *Duties) checkBlock(ctx context.Context, ledger Ledger, work Work) (Result, error) {
 	incident, block, err := requested(ctx, ledger, work)
 	if err != nil || incident == nil {
@@ -86,6 +116,10 @@ func (d *Duties) checkBlock(ctx context.Context, ledger Ledger, work Work) (Resu
 	}
 	block.State, block.Code = incidents.Failed, notConfirmed
 	if incident.State == incidents.Closed {
+		return Result{}, progress(ctx, ledger, incident.ID, block)
+	}
+	if code := d.spared(ctx, block); code != "" {
+		block.Code = code
 		return Result{}, progress(ctx, ledger, incident.ID, block)
 	}
 	return Result{}, d.fail(ctx, ledger, *incident, block)
@@ -140,7 +174,7 @@ func (i *Intake) Admitted(ctx context.Context, said Admission) error {
 }
 
 // blocked keeps that the revalidation of an incident is in force, or that it has ended. One that came too
-// late is in force all the same.
+// late is in force all the same. K04 takes an incident once, so its answer counts for the last request.
 func blocked(
 	ctx context.Context, ledger Ledger, id, entry wire.ID, state incidents.Progress,
 ) error {
@@ -152,18 +186,18 @@ func blocked(
 	if state == incidents.Ended {
 		from = []incidents.Progress{incidents.Done}
 	}
-	block, found := held.Consequence(func(each incidents.Taken) bool {
-		return each.Consequence == rules.Revalidate && each.Entry == entry && slices.Contains(from, each.State)
-	})
-	if !found {
-		return nil
-	}
-	block.State, block.Code = state, ""
-	next, changes := held.With(block, time.Now())
-	if next.State != incidents.Open {
-		if err := ledger.Meet(ctx, obligations.AcknowledgeIncident, string(id)); err != nil {
-			return err
+	for _, block := range slices.Backward(held.Consequences) {
+		if block.Consequence != rules.Revalidate || block.Entry != entry || !slices.Contains(from, block.State) {
+			continue
 		}
+		block.State, block.Code = state, ""
+		next, changes := held.With(block, time.Now())
+		if next.State != incidents.Open {
+			if err := ledger.Meet(ctx, obligations.AcknowledgeIncident, string(id)); err != nil {
+				return err
+			}
+		}
+		return ledger.Change(ctx, next, changes)
 	}
-	return ledger.Change(ctx, next, changes)
+	return nil
 }

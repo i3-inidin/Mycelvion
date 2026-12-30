@@ -1,5 +1,6 @@
 // Package directory asks who answers for an agent or a tool (K21 LLD 2, step 4): K02 knows it for agents,
-// K04 for tools and for every entry of the registry. K02 also knows which entry an agent has.
+// K04 for tools and for every entry of the registry. K02 also knows which entry an agent has, and K04
+// whether that is admitted.
 package directory
 
 import (
@@ -16,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/desk"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
@@ -27,6 +29,11 @@ const (
 	registryPurpose = "system.admissions"
 	// allEntries is more than the entries of one tool: it has one for each area.
 	allEntries = "200"
+	// retesting is the state of an admission that an incident blocks until the tests have passed. K04 takes
+	// further incidents for it.
+	retesting = "revalidation"
+	// external is the origin of an agent that runs outside the platform.
+	external = "external"
 )
 
 //go:embed generated/k04.registry.v1.json
@@ -118,6 +125,31 @@ func (d *Directory) Keepers(ctx context.Context, entry wire.ID) (incidents.Answe
 		return incidents.Answerable{}, err
 	}
 	return summary([]answering{found}), nil
+}
+
+// Standing implements desk.Directory. K04 answers for an area, and K02 knows that of the agent.
+func (d *Directory) Standing(ctx context.Context, agent wire.Pseudonym) (desk.Standing, error) {
+	call, _ := callctx.From(ctx)
+	call.Token, call.Purpose = nil, incidents.Purpose
+	known, err := d.agent(ctx, call, string(agent))
+	if err != nil || known == nil {
+		return desk.Standing{}, err
+	}
+	call.Purpose = registryPurpose
+	ctx, cancel := callctx.With(ctx, call)
+	defer cancel()
+	var found struct {
+		Admitted bool   `json:"admitted"`
+		State    string `json:"state"`
+		Origin   string `json:"origin"`
+	}
+	query := url.Values{"kind": {"agent"}, "subject": {known.Entry}, "area": {string(known.Area)}}
+	if _, err := d.entries.Call(ctx, "checkAdmission", client.Input{Query: query}, &found); err != nil {
+		return desk.Standing{}, err
+	}
+	return desk.Standing{
+		Idle: !found.Admitted && found.State != retesting, Outside: found.Origin == external,
+	}, nil
 }
 
 // agent asks K02 about an agent. It returns nil for one that K02 does not know.

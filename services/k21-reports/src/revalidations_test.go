@@ -104,3 +104,46 @@ func TestARuleSendsAnAgentToItsTestsAgain(t *testing.T) {
 		t.Errorf("proven %q", found)
 	}
 }
+
+func TestWhatK04DoesNotBlockIsNoIncident(t *testing.T) {
+	stage, traffic := startWithEvents(t)
+	traffic.tell("k20", "k20.blocked", blocked("mail.send"))
+	id := stage.opened(1).ID
+	for index, one := range []struct{ state, origin, code string }{
+		{"suspended", "human", "k21.conflict.not_admitted"}, {"admitted", "external", "k21.invalid.no_tests"},
+	} {
+		stage.register.admit(one.state, one.origin)
+		stage.must(retested(owner, id), nil)
+		stage.wait("the end with "+one.code, func() bool { return len(traffic.blocks("failed")) == index+1 })
+		found := stage.listed(owner, nil)
+		_, said := found[0].Consequence(func(each incidents.Taken) bool { return each.Code == one.code })
+		if len(found) != 1 || !said || found[0].State != incidents.Open {
+			t.Errorf("incidents %+v", found)
+		}
+	}
+	if asked := traffic.blocks("requested"); len(asked) != 0 {
+		t.Errorf("K04 was asked: %v", asked)
+	}
+}
+
+func TestASilentK04IsAnIncidentOnlyWhenTheAgentMayRun(t *testing.T) {
+	const timeIsOver = "UPDATE due SET at = now() WHERE duty = 'unconfirmed revalidations'"
+	stage, traffic := startWithEvents(t)
+	traffic.tell("k20", "k20.blocked", blocked("mail.send"))
+	id := stage.opened(1).ID
+	ask := func(times int) {
+		stage.must(retested(owner, id), nil)
+		stage.wait("the event that asks K04", func() bool { return len(traffic.blocks("requested")) == times })
+	}
+	ask(1)
+	stage.register.admit("suspended", "human")
+	stage.change(timeIsOver)
+	stage.wait("the end without an incident", func() bool { return len(traffic.blocks("failed")) == 1 })
+	stage.register.admit("admitted", "human")
+	ask(2)
+	stage.change(timeIsOver)
+	failed := stage.opened(2)
+	if failed.Kind != signals.ConsequenceFailed || failed.Severity != rules.Critical || failed.Agent != agent {
+		t.Errorf("incident %+v", failed)
+	}
+}

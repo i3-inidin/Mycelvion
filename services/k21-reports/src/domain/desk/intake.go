@@ -71,6 +71,8 @@ type Directory interface {
 	WhoAnswers(ctx context.Context, part signals.Part, name string) (incidents.Answerable, error)
 	// Entry returns the entry of an agent in the registry; it is empty when the agent has none.
 	Entry(ctx context.Context, agent wire.Pseudonym) (wire.ID, error)
+	// Standing says how the registry sees an agent now.
+	Standing(ctx context.Context, agent wire.Pseudonym) (Standing, error)
 	// Keepers returns those who answer for an entry of the registry.
 	Keepers(ctx context.Context, entry wire.ID) (incidents.Answerable, error)
 }

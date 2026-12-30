@@ -45,12 +45,13 @@ func (i Incident) With(taken Taken, now time.Time) (Incident, []Change) {
 }
 
 // Revalidate returns the incident after a person has asked for the tests of its agent. It is false when
-// the incident is closed, or when they were asked for before and that is not over.
+// the incident is closed, or when they were asked for before and that has not failed: K04 takes an incident
+// once.
 func (i Incident) Revalidate(now time.Time) (Incident, Change, bool) {
-	open := i.has(func(each Taken) bool {
-		return each.Consequence == rules.Revalidate && (each.State == Requested || each.State == Done)
+	before := i.has(func(each Taken) bool {
+		return each.Consequence == rules.Revalidate && each.State != Failed
 	})
-	if open || i.State == Closed {
+	if before || i.State == Closed {
 		return i, Change{}, false
 	}
 	made := Taken{

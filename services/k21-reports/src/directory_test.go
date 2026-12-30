@@ -29,6 +29,8 @@ type register struct {
 	silent bool
 	// responsible is the responsible person of the agent.
 	responsible wire.Pseudonym
+	// standing and origin are what K04 says about the admission of the agent.
+	standing, origin string
 }
 
 // startRegister starts both and returns the settings with their addresses.
@@ -36,6 +38,7 @@ func startRegister(t *testing.T, kernel *trusttest.Kernel) (*register, map[strin
 	t.Helper()
 	made := &register{
 		identity: servicetest.Catalogue(t, "k02"), registry: servicetest.Catalogue(t, "k04"), responsible: deputy,
+		standing: "admitted", origin: "human",
 	}
 	return made, map[string]string{
 		"FACTS_ADDRESS": kernel.Serve("k02", server.Settings{
@@ -49,6 +52,7 @@ func startRegister(t *testing.T, kernel *trusttest.Kernel) (*register, map[strin
 			Provided: []server.Provided{{
 				Contract: directory.Registry, Handlers: server.Handlers{
 					"listEntries": made.listEntries, "getEntry": made.getEntry,
+					"checkAdmission": made.checkAdmission,
 				},
 			}},
 		}),
@@ -67,6 +71,13 @@ func (r *register) handOver(to wire.Pseudonym) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.responsible = to
+}
+
+// admit lets K04 say something else about the admission of the agent.
+func (r *register) admit(state, origin string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.standing, r.origin = state, origin
 }
 
 // away returns the error of a silent component, or nil.
@@ -119,6 +130,22 @@ func (r *register) getEntry(_ context.Context, request *server.Request) (*server
 	found := entry("crm", "active", owner, deputy)
 	found["id"] = request.Path["entry"]
 	return server.JSON(http.StatusOK, found), nil
+}
+
+// checkAdmission answers the operation of the same name.
+func (r *register) checkAdmission(_ context.Context, request *server.Request) (*server.Answer, error) {
+	if err := r.away(r.registry); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	state := r.standing
+	if query := request.Query; query.Get("subject") != registered || query.Get("area") != "works" {
+		state = "none"
+	}
+	return server.JSON(http.StatusOK, map[string]any{
+		"admitted": state == "admitted", "state": state, "origin": r.origin, "max_age": 60,
+	}), nil
 }
 
 // entry returns an entry of a tool in the area of its owner.

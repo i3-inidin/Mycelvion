@@ -1,6 +1,7 @@
 package desk
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -103,5 +104,91 @@ func TestAnAgentWithoutAnEntryCannotBeBlocked(t *testing.T) {
 	if block, failures := kept.state(t, ask); block.State != incidents.Failed || block.Code != noEntry ||
 		failures != 1 {
 		t.Errorf("block %+v, %d failures", block, failures)
+	}
+}
+
+func TestAnAgentThatK04RightlyDoesNotBlockIsNoFailure(t *testing.T) {
+	for _, one := range []struct {
+		says     registry
+		code     string
+		failures int
+	}{
+		{registry{register: known, standing: Standing{Idle: true}}, notAdmitted, 0},
+		{registry{register: known, standing: Standing{Outside: true}}, noTests, 0},
+		{registry{register: known}, notConfirmed, 1},
+		{registry{register: known, err: errors.New("no answer")}, notConfirmed, 1},
+	} {
+		kept, ask, check := revalidating(t)
+		done(t, NewDuties(NewIntake(kept, known, hourly), nil), kept, ask)
+		done(t, NewDuties(NewIntake(kept, one.says, hourly), nil), kept, check)
+		block, failures := kept.state(t, ask)
+		if block.State != incidents.Failed || block.Code != one.code || failures != one.failures {
+			t.Errorf("K04 says %+v, %v: %+v, %d failures", one.says.standing, one.says.err, block, failures)
+		}
+	}
+}
+
+func TestK04IsAskedOnlyForWhatItCanBlock(t *testing.T) {
+	kept, ask, check := revalidating(t)
+	suspended := registry{register: known, standing: Standing{Idle: true}}
+	duties := NewDuties(NewIntake(kept, suspended, hourly), nil)
+	done(t, duties, kept, ask)
+	if block, failures := kept.state(t, ask); block.State != incidents.Failed || block.Code != notAdmitted ||
+		failures != 0 {
+		t.Errorf("a suspended agent: %+v, %d failures", block, failures)
+	}
+	before := len(kept.steps)
+	if done(t, duties, kept, check); len(kept.steps) != before {
+		t.Errorf("the check has changed something: %+v", kept.steps[before:])
+	}
+	kept, ask, _ = revalidating(t)
+	silent := registry{register: known, err: errors.New("no answer")}
+	done(t, NewDuties(NewIntake(kept, silent, hourly), nil), kept, ask)
+	if block, _ := kept.state(t, ask); block.State != incidents.Requested || block.Entry != registered {
+		t.Errorf("without an answer of K04: %+v", block)
+	}
+}
+
+func TestAnIncidentLeadsToOneRevalidation(t *testing.T) {
+	incident := incidents.Incident{State: incidents.Acknowledged, Subject: signals.Subject{Agent: agent}}
+	for state, allowed := range map[incidents.Progress]bool{
+		incidents.Requested: false, incidents.Done: false, incidents.Ended: false, incidents.Failed: true,
+	} {
+		incident.Consequences = []incidents.Taken{{ID: wire.NewID(), Consequence: rules.Revalidate, State: state}}
+		if _, _, again := incident.Revalidate(noon); again != allowed {
+			t.Errorf("after one that is %s: %t", state, again)
+		}
+	}
+}
+
+func TestALateAnswerIsForTheLastRequest(t *testing.T) {
+	kept, ask, check := revalidating(t)
+	taking := NewIntake(kept, known, hourly)
+	duties := NewDuties(taking, nil)
+	done(t, duties, kept, ask)
+	done(t, duties, kept, check)
+	about := kept.steps[0].Incident.ID
+	failed, err := kept.Incident(t.Context(), about)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, change, _ := failed.Revalidate(noon)
+	if err := kept.Change(t.Context(), next, []incidents.Change{change}); err != nil {
+		t.Fatal(err)
+	}
+	again := Work{Duty: AskBlock, About: change.Taken.ID}
+	done(t, duties, kept, again)
+	late := Admission{Entry: registered, Blocked: true, Incident: about}
+	if err := taking.Admitted(t.Context(), late); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := kept.state(t, ask)
+	second, _ := kept.state(t, again)
+	if first.State != incidents.Failed || second.State != incidents.Done {
+		t.Errorf("the first %+v, the second %+v", first, second)
+	}
+	before := len(kept.steps)
+	if done(t, duties, kept, Work{Duty: CheckBlock, About: again.About}); len(kept.steps) != before {
+		t.Errorf("the check has changed something: %+v", kept.steps[before:])
 	}
 }

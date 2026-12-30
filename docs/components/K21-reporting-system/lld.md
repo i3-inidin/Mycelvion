@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.5 (events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 30 Dec 2026, draft 0.6 (agents that K04 does not block 2.2; events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k21-configuration.schema.yaml`](../../../contracts/k21-configuration.schema.yaml), [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident` and `k21.rule` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -62,7 +62,7 @@ A component reports with its own events; K21 follows them (ADR-0036). A person r
 
 6. **Close** with a resolution (fixed, false positive, accepted risk) by the responsible person or operations; evidenced. Closing releases no halt: people do that at K14 (K14 LLD 3.4). The consequence has ended when K14 reports the release, and is in force again when K14 reports that the halt has returned.
 
-**A consequence that fails** is itself an incident of the highest severity (`consequence_failed`), at the first failure, and the incident shows it as `failed` or still `requested`, never as done. If K14 does not answer, K21 repeats the order with the same idempotency key, so that it cannot become two halts: after a second at first, then at the latest every 10 seconds, because the platform goes on as soon as K14 is back. It stops when K14 answers, when the incident is closed, or after 24 h, when K14 forgets the key. An answer that says no (not allowed, too many halts, no target) is not repeated: a person decides.
+**A consequence that fails** is itself an incident of the highest severity (`consequence_failed`), at the first failure, and the incident shows it as `failed` or still `requested`, never as done. Only a revalidation for which K04 has nothing to block leads to no incident of its own (2.2). If K14 does not answer, K21 repeats the order with the same idempotency key, so that it cannot become two halts: after a second at first, then at the latest every 10 seconds, because the platform goes on as soon as K14 is back. It stops when K14 answers, when the incident is closed, or after 24 h, when K14 forgets the key. An answer that says no (not allowed, too many halts, no target) is not repeated: a person decides.
 
 **Error views.** An incident names the runs, error codes and evidence entries of its signals. From there K01 leads an administrator to the traces in K15 and the entries in K13 (ADR-0042); K21 has no error view of its own.
 
@@ -81,14 +81,16 @@ A rule cannot halt what its signals never name, and nothing that K21 itself or a
 
 ### 2.2 Revalidation
 
-By rule, or because somebody who handles the incident asks for it:
+By rule, or because somebody who handles the incident asks for it. K04 takes an incident once for an admission (K04 LLD 3.2), so somebody can ask again only after it has failed:
 
 1. K21 asks K02 which entry of the registry the agent has, and publishes `k21.incident.consequence` with `revalidate`, the agent and this entry. K04 sets the admission to `revalidation` (K04 LLD 3.2) and reports it with the ID of the incident, also when another incident has blocked the agent already. From then on the consequence is in force and the incident `revalidating`.
 2. K08 gets the signals of the incident from K21 and runs the tests of the agent with them as cases (K08 LLD 6).
 3. K21 notes the result. After a pass the responsible person confirms at K04; until then K21 keeps an obligation (2.3).
 4. When K04 reports the admission as `admitted` again, or as withdrawn, the consequence has ended and the incident is `acknowledged`: people still close it.
 
-If K04 does not report the block within 5 minutes, the revalidation counts as failed: the agent may still run. The same is true at once for an agent without an entry, because K04 cannot block it. A block that K04 reports later is in force all the same.
+If K04 does not report the block within 5 minutes, the revalidation counts as failed: the agent may still run. The same is true at once for an agent without an entry, because K04 cannot block it. A block that K04 reports later is in force all the same; when somebody has asked again by then, it counts for the last request.
+
+K04 leaves two kinds of agents as they are (K04 LLD 3.2): one that is not admitted, for example because somebody has suspended it, for it does not run; and one that runs outside the platform, such as the AI client of a person, for K08 has no tests for it. K21 sees both in the check of K04 (K04 LLD 3.1), before it asks for the block and once more when the 5 minutes are over. The revalidation has failed then too, and the incident says why (`k21.conflict.not_admitted`, `k21.invalid.no_tests`), but that is no incident of its own. When K04 does not answer the check, K21 asks for the block all the same, and after 5 minutes the agent counts as one that may still run.
 
 ### 2.3 Obligations
 
@@ -169,3 +171,4 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | Design | Code | Reason |
 |---|---|---|
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |
+| K21 sees in the check of K04 that an agent runs outside the platform (2.2) | K04 does not name the origin yet. Until it does, the revalidation of such an agent fails after 5 minutes with an incident of its own | The contract comes first (I-21); the code of K04 follows |

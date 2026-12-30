@@ -165,6 +165,24 @@ func (r register) Entry(_ context.Context, agent wire.Pseudonym) (wire.ID, error
 	return registered, nil
 }
 
+func (r register) Standing(context.Context, wire.Pseudonym) (Standing, error) {
+	if r == nil {
+		return Standing{}, errors.New("no answer")
+	}
+	return Standing{}, nil
+}
+
+// registry is a register that also says how K04 sees the agent, or why it cannot say it.
+type registry struct {
+	register
+	standing Standing
+	err      error
+}
+
+func (r registry) Standing(context.Context, wire.Pseudonym) (Standing, error) {
+	return r.standing, r.err
+}
+
 // block returns a signal about an action of the agent.
 func block(action string, at time.Time) signals.Signal {
 	return signals.Signal{
