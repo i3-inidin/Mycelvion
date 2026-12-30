@@ -6,18 +6,22 @@ exceptions.toml lets a finding through for a time and says why.
 """
 
 import datetime
+import fnmatch
 import re
 import tomllib
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 EXCEPTIONS = ROOT / "tools/supply-chain/exceptions.toml"
+SOURCES = ROOT / "tools/supply-chain/sources.toml"
 # One list for all languages; cargo deny reads the same file for Rust.
 LICENCES = ROOT / "tools/rust/deny.toml"
 STOPPING = {"Critical", "High", "Unknown"}
 LONGEST = datetime.timedelta(days=90)
+# The kinds of exceptions that end, and what each needs to say.
+NEEDS = {"vulnerability": "either names or a path", "unread": "a path"}
 OWN = "pkg:golang/github.com/i3-inidin/"
 # cargo deny checks the licences of Rust, and the licence of an action does not reach our programs.
 LICENSED = ("pkg:golang/", "pkg:npm/")
@@ -50,23 +54,27 @@ class Finding:
 
 @dataclass(frozen=True)
 class Accepted:
-    """An entry of exceptions.toml: one vulnerability, or everything found in one file of an image."""
+    """An entry of exceptions.toml that ends: some findings, one file of an image, or unread files."""
 
     target: str
     reason: str
     until: datetime.date
-    name: str = ""
+    names: tuple[str, ...] = ()
     path: str = ""
 
     def covers(self, finding: Finding) -> bool:
         """Tell whether a finding is the one that was accepted."""
         if not finding.target.startswith(self.target):
             return False
-        return self.name in finding.names if self.name else set(finding.places) == {self.path}
+        return bool({*self.names} & {*finding.names}) if self.names else {*finding.places} == {self.path}
+
+    def explains(self, target: str, path: str) -> bool:
+        """Tell whether it is about a file that the scanner could not read."""
+        return target.startswith(self.target) and fnmatch.fnmatchcase(path, self.path)
 
     def __str__(self) -> str:
         """Describe the entry in one line."""
-        return f"{self.target}, {self.name or self.path}, until {self.until}: {self.reason}"
+        return f"{self.target}, {', '.join(self.names) or self.path}, until {self.until}: {self.reason}"
 
 
 def findings(target: str, report: dict) -> list[Finding]:
@@ -84,13 +92,15 @@ def findings(target: str, report: dict) -> list[Finding]:
     return [Finding(target, *key, tuple(sorted(paths))) for key, paths in places.items()]
 
 
-def accepted(entries: Iterable[dict], today: datetime.date) -> tuple[list[Accepted], list[str], list[str]]:
-    """Return the exceptions that hold today, the faulty ones and remarks about the others."""
-    valid, faulty, remarks = [], [], []
-    for entry in entries:
-        each = Accepted(**entry)
-        if bool(each.name) == bool(each.path):
-            faulty.append(f"exception {each}: needs either a name or a path")
+def accepted(
+    entries: dict[str, list[dict]], today: datetime.date
+) -> tuple[dict[str, list[Accepted]], list[str], list[str]]:
+    """Return the exceptions that hold today by kind, the faulty ones and remarks about the others."""
+    valid, faulty, remarks = {kind: [] for kind in NEEDS}, [], []
+    for kind, entry in ((kind, entry) for kind in NEEDS for entry in entries.get(kind, [])):
+        each = Accepted(**{**entry, "names": tuple(entry.get("names", ()))})
+        if bool(each.names) == bool(each.path) or (kind == "unread" and each.names):
+            faulty.append(f"exception {each}: needs {NEEDS[kind]}")
         elif not each.reason.strip():
             faulty.append(f"exception {each}: needs a reason")
         elif each.until - today > LONGEST:
@@ -98,7 +108,7 @@ def accepted(entries: Iterable[dict], today: datetime.date) -> tuple[list[Accept
         elif each.until < today:
             remarks.append(f"exception {each}: has ended")
         else:
-            valid.append(each)
+            valid[kind].append(each)
     return valid, faulty, remarks
 
 
@@ -168,6 +178,11 @@ def licence_problems(bill: dict, allowed: set[str], entries: Sequence[dict]) -> 
 def allowed_licences() -> set[str]:
     """Return the licences a dependency may have (ADR-0011 and ADR-0041)."""
     return set(tomllib.loads(LICENCES.read_text(encoding="utf-8"))["licenses"]["allow"])
+
+
+def sources() -> dict[str, dict[str, str]]:
+    """Return the lock files of the programs whose images do not say what is in them."""
+    return tomllib.loads(SOURCES.read_text(encoding="utf-8"))
 
 
 def exceptions() -> dict[str, list[dict]]:

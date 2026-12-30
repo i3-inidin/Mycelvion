@@ -2,8 +2,10 @@
 # Licence: AGPL-3.0-only
 #
 # "target" is how the names of the targets begin for which an entry holds.
-# [[vulnerability]]  one finding ("name"), or everything found in one file of an image ("path");
+# [[vulnerability]]  some findings ("names"), or everything found in one file of an image ("path");
 #                    "until" is at most 90 days away
+# [[unread]]         files of an image that the scanner cannot tell what they are made of ("path", in
+#                    which * stands for any text); "until" as above
 # [[licence]]        a licence text the scanner does not know, by its digest, and what a person read;
 #                    or, without "text", a licence that one package may have although it is not in
 #                    the list (ADR-0041)
@@ -14,12 +16,127 @@ path = "/usr/local/bin/gosu"
 reason = "gosu gives up root when the image starts and reads nothing from outside, so nobody can reach the faults of its Go library. The stand starts the image without root, so gosu runs only in tests"
 until = 2027-03-30
 
+[[vulnerability]]
+target = "apache/tika:"
+path = "/usr/bin/pebble"
+reason = "pebble starts the services of an Ubuntu image; this image starts Java itself and never runs it"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "apache/tika:"
+names = ["CVE-2026-109518"]
+reason = "apt installs packages; the running container has no way to a package server, no root and a file system that nobody can write to"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "apache/tika:"
+names = ["CVE-2026-136270", "CVE-2026-150246"]
+reason = "whoever uses them needs a program that has more rights than its caller; the container runs without rights and can get none"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048", "CVE-2026-97050"]
+reason = "only units of K15 reach the program, through a companion that limits what a request may hold. The program calls nobody, so it meets no foreign host name and no foreign server"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "prom/prometheus:"
+names = ["CVE-2026-97044", "CVE-2026-97047", "CVE-2026-97048"]
+reason = "as for the programs of grafana: a companion before it, and no calls of its own"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "prom/prometheus:"
+names = ["CVE-2026-85280", "GO-2026-5932"]
+reason = "Prometheus reads YAML only from its own files, and nothing that is signed or sealed with OpenPGP"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/tempo:"
+names = ["CVE-2026-63772", "CVE-2026-66055", "CVE-2026-82458", "CVE-2026-83663", "CVE-2026-94637"]
+reason = "only the receivers for Jaeger read Thrift, and tempo.yaml has none of them"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/tempo:"
+names = ["GHSA-vf52-ppm4-c35w"]
+reason = "a fault of the receiver for gRPC; tempo.yaml has only the one for HTTP"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "grafana/tempo:"
+names = ["GO-2026-6911"]
+reason = "a fault of the client for MCP servers; Tempo calls none"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "opensearchproject/opensearch:"
+names = ["CVE-2026-102554"]
+reason = "needs a sender of objects in the serialization of Java; the single node gets only JSON from the units of K09, through its companion"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "opensearchproject/opensearch:"
+names = ["CVE-2026-77422", "CVE-2026-77423"]
+reason = "a console for people, which nobody can open in the container"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "opensearchproject/opensearch:"
+names = ["CVE-2026-111108", "CVE-2026-111115"]
+reason = "the library belongs to the security plugin, which is off; nothing here talks to a Kafka server"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "opensearchproject/opensearch:"
+names = ["CVE-2026-9563"]
+reason = "plugins read the answers of other services with it, and the program has no way to any"
+until = 2027-03-30
+
+[[vulnerability]]
+target = "dxflrs/garage:"
+names = ["GHSA-82j2-j2ch-gfr8"]
+reason = "only the tests of Garage need this version of the library; the lock file of its source names them as well"
+until = 2027-03-30
+
+[[unread]]
+target = "prom/prometheus:"
+path = "/bin/*"
+reason = "the names of BusyBox, all of them links to /bin/busybox, which the scanner knows. Nothing here starts a shell"
+until = 2027-03-30
+
+[[unread]]
+target = "opensearchproject/opensearch:"
+path = "/usr/share/opensearch/plugins/opensearch-knn/lib/*"
+reason = "libraries for the search with vectors, which K09 does in another program; no index here has a vector"
+until = 2027-03-30
+
+[[unread]]
+target = "opensearchproject/opensearch:"
+path = "/usr/share/opensearch/plugins/opensearch-neural-search/lib/*"
+reason = "as for opensearch-knn"
+until = 2027-03-30
+
+[[unread]]
+target = "quay.io/keycloak/keycloak:"
+path = "/opt/keycloak/lib/quarkus/*-bytecode.jar"
+reason = "classes that Keycloak makes from its own libraries when its image is built; the scanner knows these libraries"
+until = 2027-03-30
+
 [[licence]]
 target = ""
 package = "github.com/jackc/pgx/v5"
 text = "sha256:4b9071daf5f9975eb936c370200709bb7433862c5d4a32d21db65620133f4a8e"
 licence = "MIT"
 reason = "pgproto3/notice_response.go of 5.11.0: source code under the licence of the module, which the scanner takes for a licence because of its name"
+
+[[licence]]
+target = ""
+package = "github.com/cedar-policy/cedar-go"
+text = "sha256:1655edcbb2f7a4304842eab37a9c4df680835aa7b3f1c1da7823601a868f16ac"
+licence = "Apache-2.0"
+reason = "NOTICE of 1.9.5: only the line with the copyright, which belongs to the licence"
 
 [[licence]]
 target = "repository"

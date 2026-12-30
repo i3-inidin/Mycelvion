@@ -2,7 +2,7 @@
 
 import unittest
 
-from targets import chosen
+from targets import chosen, images_in
 
 SERVICES = ["services/k03-decision", "services/k13-evidence"]
 OLD, NEW = "nats:2.0@sha256:" + "0" * 64, "nats:2.1@sha256:" + "1" * 64
@@ -34,6 +34,14 @@ class Targets(unittest.TestCase):
     def test_a_program_is_looked_at_when_its_pin_changes(self) -> None:
         self.assertEqual(targets("tools/stand/src/containers/compose.go"), [])
         self.assertEqual(targets("tools/stand/src/containers/compose.go", programs=(NEW,)), [NEW])
+
+    def test_an_image_is_found_wherever_its_name_is_split(self) -> None:
+        name, digest = NEW.split("@")
+        self.assertEqual(images_in(f'"image": "{OLD}",\nFROM {NEW} AS build'), [OLD, NEW])
+        self.assertEqual(images_in(f'image = "{name}" +\n\t\t"@{digest}"'), [NEW])
+        self.assertEqual(images_in(f'"example.org/cache:1.0@{digest}"'), [])
+        with self.assertRaisesRegex(ValueError, "without the name"):
+            images_in(f'image = name + "@{digest}"')
 
     def test_another_rule_applies_to_everything(self) -> None:
         self.assertEqual(targets("tools/supply-chain/exceptions.toml"), ["repository", *SERVICES, OLD])

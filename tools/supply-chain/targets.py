@@ -6,6 +6,7 @@ scan of the repository finds the modules, so a change to a lock file needs no im
 base or the compiler needs all images, and a change to these tools needs everything.
 Prints "targets=...", "services=..." and "everything=..." for the workflows.
 Usage: tools/supply-chain/targets.py [--base <commit>]   without a base: everything
+       tools/supply-chain/targets.py --pinned            only the names of all pinned images
 Licence: AGPL-3.0-only
 """
 
@@ -26,19 +27,42 @@ LOCKED = re.compile(
     r"(^|/)(go\.(mod|sum)|Cargo\.(toml|lock)|package\.json|pnpm-lock\.yaml)$"
     r"|^\.github/workflows/|^tools/rust/deny\.toml$"
 )
-PINNED = "[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}"
+DIGEST = "@sha256:[0-9a-f]{64}"
+PINNED = "[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+" + DIGEST
 
 
-def programs_of(commit: str) -> set[str]:
+def git(*arguments: str) -> str:
+    """Return what git prints. A search without a result has the status 1."""
+    command = ["git", *arguments]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, encoding="utf-8", check=False)
+    if result.returncode > int(arguments[0] == "grep"):
+        raise SystemExit(f"{' '.join(command)} failed:\n{result.stderr}")
+    return result.stdout
+
+
+def images_in(text: str) -> list[str]:
+    """Return the images that a file names with a digest."""
+    # Go needs two texts for a name that is longer than a line.
+    joined = re.sub(r'"\s*\+\s*"', "", text)
+    images = re.findall(PINNED, joined)
+    if len(images) != len(re.findall(DIGEST, joined)):
+        raise ValueError("a digest without the name of its image, which nobody can look at")
+    return [image for image in images if not image.startswith("example.org/")]
+
+
+def programs_of(commit: str, *more: str) -> set[str]:
     """Return the programs that are not ours: images named with a digest by units, tests or the stand.
 
     The bases of our own images, in tools/containers/, are part of those images.
     """
-    command = ["git", "grep", "-hoE", PINNED, commit, "--", "services", "libs", "tools/stand"]
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
-    if result.returncode > 1:
-        raise SystemExit(f"{' '.join(command)} failed:\n{result.stderr}")
-    return {image for image in result.stdout.split() if not image.startswith("example.org/")}
+    found = set()
+    places = ("services", "libs", "tools/stand", *more)
+    for file in git("grep", "-lE", DIGEST, commit, "--", *places).splitlines():
+        try:
+            found.update(images_in(git("show", file)))
+        except ValueError as error:
+            raise SystemExit(f"{file}: {error}") from error
+    return found
 
 
 def concerns_everything(changed: list[str]) -> bool:
@@ -60,7 +84,11 @@ def main() -> None:
     """Print the targets and the services whose images they need."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="", help="commit to compare with")
+    parser.add_argument("--pinned", action="store_true", help="print only the names of all pinned images")
     arguments = parser.parse_args()
+    if arguments.pinned:
+        print("\n".join(sorted(programs_of("HEAD", BASES))))
+        return
     # An all-zero base is what GitHub sends for the first push of a branch.
     base = arguments.base if arguments.base.strip("0") else ""
     services = sorted(unit for unit in find_units() if unit.startswith("services/"))

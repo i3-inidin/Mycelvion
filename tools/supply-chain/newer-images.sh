@@ -7,16 +7,15 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-pinned='[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}'
+images=$(tools/supply-chain/targets.py --pinned)
 
 echo "### Newer builds of pinned images"
 echo
-git grep -hoE "$pinned" -- services libs tools/containers tools/stand | sort -u | grep -v '^example\.org/' |
-  while IFS= read -r image; do
-    now=$(docker buildx imagetools inspect "${image%@*}" --format '{{.Manifest.Digest}}')
-    if [ "$now" = "${image#*@}" ]; then
-      echo "- \`${image%@*}\`: current"
-    else
-      echo "- \`${image%@*}\`: **newer build** \`$now\`"
-    fi
-  done
+for image in $images; do
+  now=$(docker buildx imagetools inspect "${image%@*}" --format '{{.Manifest.Digest}}')
+  if [ "$now" = "${image#*@}" ]; then
+    echo "- \`${image%@*}\`: current"
+  else
+    echo "- \`${image%@*}\`: **newer build** \`$now\`"
+  fi
+done

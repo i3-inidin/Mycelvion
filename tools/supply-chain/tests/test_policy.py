@@ -57,29 +57,47 @@ class Exceptions(unittest.TestCase):
 
     def entry(self, **changes: object) -> dict:
         """Return a valid entry with some changes."""
-        return {"target": "nats:", "name": "CVE-2026-1", "reason": "never called", "until": LATER, **changes}
+        return {"target": "nats:", "names": ["CVE-2026-1"], "reason": "never called", "until": LATER, **changes}
+
+    def accepted(self, kind: str = "vulnerability", **changes: object) -> policy.Accepted:
+        """Return what the rules make of a valid entry."""
+        valid, faulty, remarks = policy.accepted({kind: [self.entry(**changes)]}, TODAY)
+        self.assertEqual((faulty, remarks, len(valid[kind])), ([], [], 1))
+        return valid[kind][0]
 
     def test_an_entry_covers_its_finding_in_its_target(self) -> None:
-        (entry,), faulty, remarks = policy.accepted([self.entry()], TODAY)
-        self.assertEqual((faulty, remarks), ([], []))
+        entry = self.accepted()
         self.assertTrue(entry.covers(found(match("High", "1.1"), target="nats:2.0")[0]))
         self.assertFalse(entry.covers(found(match("High", "1.1"), target="postgres:18")[0]))
 
     def test_an_entry_for_a_file_covers_only_what_is_nowhere_else(self) -> None:
-        (entry,), _, _ = policy.accepted([self.entry(name="", path="/bin/tool")], TODAY)
+        entry = self.accepted(names=[], path="/bin/tool")
         inside, beside = match("High", "1.1", place="/bin/tool"), match("High", "1.1", place="/lib/other")
         self.assertTrue(entry.covers(found(inside, target="nats:2.0")[0]))
         self.assertFalse(entry.covers(found(inside, beside, target="nats:2.0")[0]))
 
+    def test_an_entry_for_unread_files_covers_what_its_path_describes(self) -> None:
+        entry = self.accepted("unread", names=[], path="/lib/vectors/*")
+        self.assertTrue(entry.explains("nats:2.0", "/lib/vectors/fast.so"))
+        self.assertFalse(entry.explains("nats:2.0", "/lib/other.so"))
+        self.assertFalse(entry.explains("postgres:18", "/lib/vectors/fast.so"))
+
     def test_an_entry_ends(self) -> None:
-        valid, faulty, remarks = policy.accepted([self.entry(until=datetime.date(2027, 1, 14))], TODAY)
-        self.assertEqual((valid, faulty, len(remarks)), ([], [], 1))
+        entries = {"vulnerability": [self.entry(until=datetime.date(2027, 1, 14))]}
+        valid, faulty, remarks = policy.accepted(entries, TODAY)
+        self.assertEqual((valid["vulnerability"], faulty, len(remarks)), ([], [], 1))
 
     def test_an_entry_needs_a_reason_an_early_end_and_one_way_to_say_what_it_covers(self) -> None:
-        for change in ({"reason": " "}, {"until": datetime.date(2027, 6, 1)}, {"path": "/bin/tool"}, {"name": ""}):
-            with self.subTest(change=change):
-                valid, faulty, _ = policy.accepted([self.entry(**change)], TODAY)
-                self.assertEqual((valid, len(faulty)), ([], 1))
+        for kind, change in (
+            ("vulnerability", {"reason": " "}),
+            ("vulnerability", {"until": datetime.date(2027, 6, 1)}),
+            ("vulnerability", {"path": "/bin/tool"}),
+            ("vulnerability", {"names": []}),
+            ("unread", {}),
+        ):
+            with self.subTest(kind=kind, change=change):
+                valid, faulty, _ = policy.accepted({kind: [self.entry(**change)]}, TODAY)
+                self.assertEqual((valid[kind], len(faulty)), ([], 1))
 
 
 class Licences(unittest.TestCase):
@@ -132,7 +150,7 @@ class Files(unittest.TestCase):
     def test_the_files_can_be_read(self) -> None:
         self.assertIn("AGPL-3.0-only", policy.allowed_licences())
         entries = policy.exceptions()
-        self.assertLessEqual(set(entries), {"licence", "vulnerability"})
+        self.assertLessEqual(set(entries), {"licence", *policy.NEEDS})
         for entry in entries["licence"]:
             self.assertLessEqual({"target", "package", "licence", "reason"}, set(entry))
 
