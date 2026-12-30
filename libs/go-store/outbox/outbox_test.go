@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -94,6 +95,52 @@ func TestAMessageOfAFailedTransactionIsNeverSent(t *testing.T) {
 	if err := relay.Flush(t.Context()); err != nil || len(to.got) != 0 {
 		t.Errorf("sent %v, %v", to.got, err)
 	}
+}
+
+func TestTheNextMessageExistsExactlyWhenTheFirstIsGone(t *testing.T) {
+	opened, to := storetest.Open(t, servicetest.New(t), nil), &receiver{}
+	log, refused := slog.New(slog.DiscardHandler), "2"
+	first := outbox.NewStep(opened, log, "k", func(ctx context.Context, tx pgx.Tx, message outbox.Message) error {
+		next := outbox.Message{ID: wire.NewID(), Kind: "next", Content: message.Content}
+		if err := outbox.Put(ctx, tx, next); err != nil || string(message.Content) != refused {
+			return err
+		}
+		return errors.New("refused after the next message is written")
+	})
+	second := outbox.NewStep(opened, log, "next", func(ctx context.Context, _ pgx.Tx, message outbox.Message) error {
+		return to.take(ctx, message)
+	})
+	put(t, opened, "1", "2")
+	if err := first.Flush(t.Context()); err == nil || first.Waiting() == nil {
+		t.Errorf("a failure gives %v and is reported as %v", err, first.Waiting())
+	}
+	if err := second.Flush(t.Context()); err != nil || strings.Join(to.got, " ") != "next1" {
+		t.Errorf("while the first step fails, the second one sends %v, %v", to.got, err)
+	}
+	if since := waitsSince(t, opened, "k"); since.IsZero() {
+		t.Error("the refused message is gone")
+	}
+	refused = ""
+	if err := errors.Join(first.Flush(t.Context()), second.Flush(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+	if order := strings.Join(to.got, " "); order != "next1 next2" || !waitsSince(t, opened, "k").IsZero() {
+		t.Errorf("sent %s", order)
+	}
+}
+
+// waitsSince returns since when the oldest message of a kind waits.
+func waitsSince(t *testing.T, from *store.Store, kind string) time.Time {
+	t.Helper()
+	var since time.Time
+	err := from.Read(t.Context(), func(tx pgx.Tx) (err error) {
+		since, err = outbox.Since(t.Context(), tx, kind)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return since
 }
 
 func TestTwoInstancesSendEveryMessageOnce(t *testing.T) {
