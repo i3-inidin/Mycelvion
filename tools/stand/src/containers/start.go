@@ -96,6 +96,9 @@ func (s *Stand) prepare() error {
 		if unit.Database {
 			directories = append(directories, "database/"+unit.Workload)
 		}
+		if unit.Configuration != "" {
+			directories = append(directories, "configuration/"+unit.Workload)
+		}
 	}
 	for _, each := range directories {
 		if err := os.MkdirAll(s.path(each), 0o700); err != nil {
@@ -114,6 +117,9 @@ func (s *Stand) prepare() error {
 	for _, unit := range s.installation.Units {
 		if unit.Database {
 			files["database/"+unit.Workload+"/password"] = []byte(rand.Text())
+		}
+		if unit.Configuration != "" {
+			files["configuration/"+unit.Workload+"/configuration.json"] = unit.Document
 		}
 	}
 	for name, text := range files {

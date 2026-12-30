@@ -39,6 +39,7 @@ services/k18-keys/
   tests/
     contract/        does the code fulfil the declared contract version?
     integration/     with real stores in containers
+    configuration.json  what the test installation gives a unit that has a configuration
 ```
 
 A service has no `Dockerfile` of its own. All services of one language are built with the shared one in `tools/containers/`, so that they have the same base image, the same user and nothing inside but the program; `tools/containers/build.sh` builds the images and `check.sh` checks them. A service that needs more than the shared file gives **MAY** have its own `Dockerfile` and states the reason in its README.
