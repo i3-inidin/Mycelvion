@@ -1,0 +1,10 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- Contracts with operations, caller classes, consumers and events, read from the generated files.
+- Checks of parameters, requests, answers and events that name the faulty fields.

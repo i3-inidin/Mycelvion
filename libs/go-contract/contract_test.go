@@ -1,0 +1,181 @@
+// Tests with two real contracts: the evidence chain (OpenAPI) and the events of the kill switch.
+
+package contract
+
+import (
+	"errors"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+)
+
+func load(t *testing.T, name string) *Contract {
+	t.Helper()
+	data, err := os.ReadFile("testdata/generated/" + name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loaded
+}
+
+func TestMatchFindsOperationAndParameters(t *testing.T) {
+	evidence := load(t, "k13.evidence.v1")
+	if evidence.Component() != "k13" || evidence.Name != "k13.evidence.v1" {
+		t.Errorf("contract %s of %s", evidence.Name, evidence.Component())
+	}
+	for _, operation := range evidence.Operations() {
+		path := strings.NewReplacer("{", "", "}", "").Replace(operation.Path)
+		found, _, ok := evidence.Match(operation.Method, path)
+		if !ok || found.ID != operation.ID {
+			t.Errorf("%s %s does not lead to %s", operation.Method, path, operation.ID)
+		}
+		if operation.Callers() == External {
+			t.Errorf("%s has an unknown caller class: %v", operation.ID, operation.Security)
+		}
+	}
+	if _, _, ok := evidence.Match(http.MethodGet, "/v1/unknown"); ok {
+		t.Error("an unknown path is found")
+	}
+	if _, _, ok := evidence.Match(http.MethodDelete, "/v1/entries"); ok {
+		t.Error("evidence can be deleted")
+	}
+}
+
+func TestConsumers(t *testing.T) {
+	list := &Contract{consumers: []string{"k01", "k09-connectors"}}
+	for workload, allowed := range map[string]bool{
+		"k01": true, "k01-front": true, "k09-connector-graph": true, "k09": false, "k02": false,
+	} {
+		if list.AllowsCaller(workload) != allowed {
+			t.Errorf("%s: allowed is %v", workload, !allowed)
+		}
+	}
+	if !(&Contract{consumers: []string{"all"}}).AllowsCaller("k17") {
+		t.Error("a contract for all refuses k17")
+	}
+}
+
+func TestRequestFaultsNameFieldsWithoutValues(t *testing.T) {
+	evidence := load(t, "k13.evidence.v1")
+	operation, _, ok := evidence.Match(http.MethodPost, "/v1/entries")
+	if !ok {
+		t.Fatal("no operation to append an entry")
+	}
+	for name, body := range map[string]string{
+		"empty object":  `{}`,
+		"wrong type":    `{"type": 7, "secret-value": "Alice"}`,
+		"double member": `{"type": "a.b.v1", "type": "c.d.v1"}`,
+		"no JSON":       `{"type"`,
+		"list":          `[]`,
+	} {
+		_, err := operation.CheckRequest("application/json", []byte(body))
+		var fault *Fault
+		if !errors.As(err, &fault) {
+			t.Errorf("%s: got %v, want a fault", name, err)
+			continue
+		}
+		if strings.Contains(err.Error(), "Alice") {
+			t.Errorf("%s: the fault holds a value: %v", name, err)
+		}
+	}
+	if _, err := operation.CheckRequest("text/plain", []byte("x")); err == nil {
+		t.Error("a content type outside the contract is accepted")
+	}
+	if _, err := operation.CheckRequest("", nil); err == nil {
+		t.Error("a missing body is accepted")
+	}
+}
+
+func TestResponsesOutsideTheContractAreFaults(t *testing.T) {
+	evidence := load(t, "k13.evidence.v1")
+	operation, _, ok := evidence.Match(http.MethodPost, "/v1/entries")
+	if !ok {
+		t.Fatal("no operation to append an entry")
+	}
+	if err := operation.CheckResponse(418, "application/json", []byte(`{}`)); err == nil {
+		t.Error("an unknown status is accepted")
+	}
+	if err := operation.CheckResponse(201, "application/json", []byte(`{"sequence":"x"}`)); err == nil {
+		t.Error("an answer of another form is accepted")
+	}
+	if err := operation.CheckResponse(501, "application/problem+json", []byte(`{}`)); err != nil {
+		t.Errorf("a problem is refused: %v", err)
+	}
+}
+
+func TestParametersAreReadInTheirType(t *testing.T) {
+	operation := &Operation{
+		ID:       "sample",
+		segments: strings.Split("/v1/things/{id}", "/"),
+		Parameters: []Parameter{
+			{Name: "id", In: "path", Required: true, Schema: "text"},
+			{Name: "limit", In: "query", Schema: "number"},
+			{Name: "kind", In: "query", Schema: "list"},
+		},
+	}
+	sample, err := Load([]byte(`{"contract": "k99.sample.v1", "version": "1", "consumers": [],
+		"operations": [{"id": "x", "method": "GET", "path": "/x", "responses": {}, "parameters": [
+			{"name": "a", "in": "query", "schema": "text"}, {"name": "b", "in": "query", "schema": "number"},
+			{"name": "c", "in": "query", "schema": "list"}]}],
+		"schemas": {"$defs": {
+			"text": {"type": "string", "pattern": "^[a-z]+$"},
+			"number": {"type": "integer", "maximum": 10},
+			"list": {"type": "array", "items": {"enum": ["p", "q"]}}}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	operation.contract = sample
+	for query, valid := range map[string]bool{
+		"":                         true,
+		"limit=10&kind=p&kind=q":   true,
+		"kind=q":                   true,
+		"unknown=1":                true,
+		"limit=11":                 false,
+		"limit=ten":                false,
+		"kind=r":                   false,
+		"limit=1&limit=2":          false,
+		"limit=1%20OR%201%3D1&x=y": false,
+	} {
+		values, err := url.ParseQuery(query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = operation.CheckParameters(map[string]string{"id": "abc"}, values, nil)
+		if (err == nil) != valid {
+			t.Errorf("%q: %v", query, err)
+		}
+	}
+	if err := operation.CheckParameters(map[string]string{"id": "ABC"}, nil, nil); err == nil {
+		t.Error("a malformed path parameter is accepted")
+	}
+	address, err := operation.URL(map[string]string{"id": "a/b"}, url.Values{"limit": {"3"}})
+	if err != nil || address != "/v1/things/a%2Fb?limit=3" {
+		t.Errorf("address %q, %v", address, err)
+	}
+	if _, err := operation.URL(nil, nil); err == nil {
+		t.Error("an address without its path parameter is built")
+	}
+}
+
+func TestEvents(t *testing.T) {
+	events := load(t, "k14.events.v1")
+	if len(events.Events()) == 0 {
+		t.Fatal("no events in the contract")
+	}
+	for _, name := range events.Events() {
+		event, found := events.Event(name)
+		if !found || event.Subject == "" {
+			t.Errorf("event %s has no subject", name)
+			continue
+		}
+		if err := event.Check([]byte(`{"unexpected": true}`)); err == nil {
+			t.Errorf("event %s accepts any object", name)
+		}
+	}
+}
