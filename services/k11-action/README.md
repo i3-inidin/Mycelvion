@@ -4,7 +4,11 @@
 
 Takes every action from its declaration through decision and approval to its receipt. Design: [HLD](../../docs/components/K11-action-gateway/hld.md), [LLD](../../docs/components/K11-action-gateway/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k11.unavailable.not_built` until it is built.
+Every operation answers `k11.unavailable.not_built` until it is built; identity, contracts, halts, evidence and events are real. What exists already is in `src/domain`:
+
+| Package | Task |
+|---|---|
+| `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
 
 ## Contracts
 
@@ -12,6 +16,7 @@ The unit is a hull: identity, contracts, halts, evidence and events are real, an
 |---|---|---|
 | `k11.action.v1` | 0.7 | provided |
 | `k11.events.v1` | 0.5 | published |
+| `k11.action-types.v1` | 0.5 | embedded; the types of actions of the product |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -20,7 +25,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory; no containers. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts.
+`go test ./...` in this directory; no containers. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts. The normal form of parameters has to pass the corpus [`k11-parameter-corpus.yaml`](../../contracts/k11-parameter-corpus.yaml), which K20 passes with an implementation of its own.
 
 ## Configuration
 
