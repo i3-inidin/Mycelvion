@@ -134,4 +134,7 @@ func TestRuleThatCannotBeEvaluatedDenies(t *testing.T) {
 	if len(result.Faults) != 1 || result.Faults[0].Rule != "sales.one" || result.Faults[0].Reason == "" {
 		t.Errorf("faults %+v", result.Faults)
 	}
+	if !slices.Contains(result.Missing, "p-nobody") {
+		t.Errorf("missing people %v", result.Missing)
+	}
 }

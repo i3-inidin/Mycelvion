@@ -10,6 +10,7 @@ godebug (
 
 require (
 	github.com/cedar-policy/cedar-go v1.9.5
+	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-events v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
@@ -20,7 +21,6 @@ require (
 
 require (
 	github.com/go-json-experiment/json v1.27.2 // indirect
-	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0 // indirect
 	github.com/klauspost/compress v1.20.0 // indirect

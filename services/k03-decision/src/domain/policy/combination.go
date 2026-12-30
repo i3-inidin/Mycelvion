@@ -74,13 +74,19 @@ type Result struct {
 	Rules []string
 	// Faults are the rules that could not be evaluated.
 	Faults []Fault
+	// Missing are the people whose facts a rule looked for and did not find. Once they are known, the
+	// result can be another one: a rule may ask whether somebody has a manager at all.
+	Missing []string
 }
 
 // Evaluate asks the rules. A rule that cannot be evaluated could be one that forbids, so the result
 // is never an allow then; Cedar itself would skip the rule.
 func (c *Combination) Evaluate(request cedar.Request, entities cedar.EntityGetter) Result {
-	decision, diagnostic := cedar.Authorize(c.rules, withActions{c.schema, entities}, request)
-	result := Result{Allowed: decision == cedar.Allow && len(diagnostic.Errors) == 0, Rules: []string{}}
+	seen := &view{schema: c.schema, entities: entities}
+	decision, diagnostic := cedar.Authorize(c.rules, seen, request)
+	result := Result{
+		Allowed: decision == cedar.Allow && len(diagnostic.Errors) == 0, Rules: []string{}, Missing: seen.missing,
+	}
 	for _, each := range diagnostic.Errors {
 		result.Faults = append(result.Faults, Fault{Rule: string(each.PolicyID), Reason: each.Message})
 	}

@@ -64,15 +64,14 @@ The result is `allow` or `deny` with the policy version and the determining rule
 
 ### 2.1 Path
 
-Rules see the path (F, W, H or L) of a decision. A purpose with a single path determines it. Otherwise the calling component does:
+Rules see the path (F, W, H or L) of a decision. K11 and K19 always ask on path H: under a purpose without it `baseline.purpose.path` denies, so nothing acts under a purpose meant for reading. For all others a purpose with a single path determines it. With several, the calling component does:
 
 | Caller | Path |
 |---|---|
-| K11, K19 | Always `h`; under a purpose without it `baseline.purpose.path` denies, so nothing acts under a purpose meant for reading |
-| K12 | `l`, if the purpose has it |
-| K07 | `h`, if the purpose has it |
-| K02, K04, K14, K17, K18 | `w`, if the purpose has it |
-| All others | `f`, if the purpose has it |
+| K12 | `l` |
+| K07 | `h` |
+| K02, K04, K14, K17, K18 | `w` |
+| All others | `f` |
 
 If the purpose does not have the path of the caller, its first one counts. Agents read through K09 and use models through K10 on path H, because `act-on-behalf` has no other.
 
@@ -154,7 +153,7 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 
 ### 4.1 Resources in a question
 
-The caller sends the attributes of the entity by their name in the schema. People are named by their pseudonym, groups and areas by their ID. K03 adds only facts about people (K02).
+The caller sends the attributes of the entity by their name in the schema. People are named by their pseudonym, groups and areas by their ID. K03 adds only facts about people (K02), also about others a rule looks at, e.g. the owner's manager. Where the ID repeats an attribute (`PersonalStore`, `Feature`, `Secret`, `HaltScope`, `AuditScope`), both must agree, because the evidence names only the ID.
 
 | Type | ID | Mandatory attributes | Optional | Asked by |
 |---|---|---|---|---|

@@ -210,7 +210,8 @@ type referenceTest struct {
 
 // expect asks cedar-go and returns the test that the reference has to pass.
 func expect(combination *Combination, question cedar.Request, entities cedar.EntityMap) referenceTest {
-	decision, diagnostic := cedar.Authorize(combination.rules, withActions{combination.schema, entities}, question)
+	seen := &view{schema: combination.schema, entities: entities}
+	decision, diagnostic := cedar.Authorize(combination.rules, seen, question)
 	test := referenceTest{
 		Entities: "everything.json", Decision: decision.String(), Reason: []string{}, Errors: len(diagnostic.Errors),
 	}

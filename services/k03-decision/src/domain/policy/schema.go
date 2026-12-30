@@ -60,17 +60,23 @@ func (s *Schema) Applies(name, principal, resource string) bool {
 		slices.Contains(found.AppliesTo.Resources, cedar.EntityType(namespace+resource))
 }
 
-// withActions adds the actions and their groups to the entities of a question, so that a rule about
-// a group such as execute finds its members.
-type withActions struct {
+// view is what the rules see during one question: its entities, and the actions with their groups,
+// so that a rule about a group such as execute finds its members.
+type view struct {
 	schema   *Schema
 	entities cedar.EntityGetter
+	// missing are the people a rule looked for in vain.
+	missing []string
 }
 
 // Get implements cedar.EntityGetter.
-func (w withActions) Get(uid cedar.EntityUID) (cedar.Entity, bool) {
-	if found, known := w.schema.model.Actions[uid]; known {
+func (v *view) Get(uid cedar.EntityUID) (cedar.Entity, bool) {
+	if found, known := v.schema.model.Actions[uid]; known {
 		return found.Entity, true
 	}
-	return w.entities.Get(uid)
+	found, known := v.entities.Get(uid)
+	if !known && uid.Type == personType {
+		v.missing = append(v.missing, string(uid.ID))
+	}
+	return found, known
 }

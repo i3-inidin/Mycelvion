@@ -3,6 +3,7 @@
 package policy
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"strings"
 	"testing"
@@ -115,4 +116,37 @@ func sample(kind resolved.IsType, entities map[cedar.EntityType]any) any {
 		return "id"
 	}
 	return nil
+}
+
+// Whatever a caller says about a resource: either K03 refuses it, or it fits the entity model.
+func FuzzResourceFitsTheModel(f *testing.F) {
+	for kind, attributes := range map[string]string{
+		"Document": `{"area":"sales","data_class":"internal","source":"s","readers":["g"],` +
+			`"reader_persons":["` + anna + `"]}`,
+		"Target": `{"area":"sales","data_class":"internal","kind":"mailbox","owner":"` + anna + `"}`,
+		"Agent": `{"area":"sales","state":"active","autonomy_ceiling":"assist","risk_class":"low",` +
+			`"listed":true}`,
+		"Model":         `{"data_classes":["internal",{}],"location":null}`,
+		"PersonalStore": `{"owner":{"__entity":{"type":"Mycelvion::Person","id":"x"}}}`,
+		"Nothing":       `{"area":"sales"}`,
+	} {
+		f.Add(kind, "id-1", attributes)
+	}
+	product, err := ReadShipped()
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Fuzz(func(t *testing.T, kind, id, text string) {
+		var attributes map[string]any
+		if json.Unmarshal([]byte(text), &attributes) != nil {
+			t.Skip("no JSON object")
+		}
+		entity, err := product.Schema.Resource(kind, id, attributes)
+		if err != nil {
+			return
+		}
+		if err := product.Schema.validator.Entity(entity); err != nil {
+			t.Errorf("%s with %s: %v", kind, text, err)
+		}
+	})
 }
