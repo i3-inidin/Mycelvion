@@ -4,6 +4,7 @@ package problem
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -72,6 +73,12 @@ func (p *Problem) Error() string {
 // Unwrap returns the exact cause, which never travels.
 func (p *Problem) Unwrap() error {
 	return p.cause
+}
+
+// HasReason reports whether the code is a given <class>.<reason>, whatever the component.
+func (p *Problem) HasReason(reason string) bool {
+	_, own, _ := strings.Cut(p.Code, ".")
+	return own == reason
 }
 
 // First returns the origin of the error: the recorded one, or this problem itself.

@@ -2,7 +2,7 @@
 # in front, e.g. k13.invalid.context. Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
 x-mycelvion-contract: errors.reasons.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: Reasons shared by every component; the component's own reasons are in its <kNN>-errors.yaml.
 errors:
   - code: invalid.context
@@ -48,6 +48,15 @@ errors:
       The calling component is not a consumer of this operation (contract, x-mycelvion-consumers).
       Either the package is wired wrongly or a component is misused.
     alert: page
+  - code: forbidden.denied
+    status: 403
+    title: Not allowed
+    reaction: abort
+    person_message: not_allowed
+    admin_message: >
+      A right, a rule or a decision does not allow this. The exact reason is in the evidence entry of
+      the refusing component; the caller learns only the class.
+    alert: none
   - code: halted.halt
     status: 503
     title: Halted
@@ -84,6 +93,16 @@ errors:
     person_message: paused
     admin_message: The key service (K18) did not answer or is halted. Check K18 and its key store.
     alert: page
+  - code: halted.provider
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      A component this one depends on is halted, or something needed to check a call is missing, e.g.
+      the verification keys or the list of revoked identities. The origin is in the error itself.
+    alert: warning
   - code: unavailable.provider
     status: 503
     title: Not available at the moment

@@ -1,0 +1,158 @@
+// Requests as handlers see them, answers as they return them, and the checks at both ends.
+
+package server
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+)
+
+const (
+	jsonType    = "application/json"
+	maxHeader   = 16 << 10
+	sendTimeout = 30 * time.Second
+)
+
+// Request is a request that passed every check. Its body matches the contract.
+type Request struct {
+	Operation *contract.Operation
+	Call      callctx.Call
+	Path      map[string]string
+	Query     url.Values
+	Header    http.Header
+	MediaType string
+	Body      []byte
+}
+
+// Decode reads the JSON body into a value.
+func (r *Request) Decode(into any) error {
+	if err := json.Unmarshal(r.Body, into); err != nil {
+		return fmt.Errorf("decode body of %s: %w", r.Operation.ID, err)
+	}
+	return nil
+}
+
+// Answer is what a handler returns. Exactly one of Body, Raw and Stream is used.
+type Answer struct {
+	Status int
+	Header http.Header
+	// Body is encoded as JSON.
+	Body any
+	// Raw is sent as it is with the media type.
+	Raw       []byte
+	MediaType string
+	// Stream writes Server-Sent Events until it returns.
+	Stream func(events *Events) error
+
+	encoded []byte
+	call    callctx.Call
+}
+
+// JSON returns an answer with a JSON body.
+func JSON(status int, body any) *Answer {
+	return &Answer{Status: status, Body: body, MediaType: jsonType}
+}
+
+// Empty returns an answer without a body.
+func Empty(status int) *Answer {
+	return &Answer{Status: status}
+}
+
+// Stream returns an answer that sends Server-Sent Events.
+func Stream(write func(events *Events) error) *Answer {
+	return &Answer{Status: http.StatusOK, MediaType: "text/event-stream", Stream: write}
+}
+
+// WithHeader adds a header to the answer.
+func (a *Answer) WithHeader(name, value string) *Answer {
+	if a.Header == nil {
+		a.Header = http.Header{}
+	}
+	a.Header.Set(name, value)
+	return a
+}
+
+// prepare encodes the answer and checks it against the contract. A provider that breaks its own
+// contract is an error here, before any caller sees it.
+func (a *Answer) prepare(operation *contract.Operation) error {
+	if a.Stream != nil {
+		return nil
+	}
+	a.encoded = a.Raw
+	if a.Body != nil {
+		encoded, err := json.Marshal(a.Body, json.Deterministic(true))
+		if err != nil {
+			return fmt.Errorf("encode answer of %s: %w", operation.ID, err)
+		}
+		a.encoded = encoded
+	}
+	if err := operation.CheckResponse(a.Status, a.MediaType, a.encoded); err != nil {
+		return fmt.Errorf("answer of %s: %w", operation.ID, err)
+	}
+	return nil
+}
+
+// read checks parameters and body of a request against the contract.
+func (s *Server) read(
+	r *http.Request, operation *contract.Operation, path map[string]string,
+) (*Request, *problem.Problem) {
+	invalid := func(err error) (*Request, *problem.Problem) {
+		return nil, s.settings.Catalogue.New("invalid.request", problem.WithDetail(err.Error()), problem.WithCause(err))
+	}
+	for name, values := range r.Header {
+		for _, value := range values {
+			if len(value) > maxHeader {
+				return invalid(fmt.Errorf("header %.64s is longer than 16 KB", name))
+			}
+		}
+	}
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return invalid(errors.New("query cannot be read"))
+	}
+	if err := operation.CheckParameters(path, query, r.Header); err != nil {
+		return invalid(err)
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, s.settings.BodyLimit+1))
+	if err != nil {
+		return invalid(errors.New("body cannot be read"))
+	}
+	if int64(len(body)) > s.settings.BodyLimit {
+		return invalid(fmt.Errorf("body is larger than %d bytes", s.settings.BodyLimit))
+	}
+	mediaType, err := operation.CheckRequest(r.Header.Get("Content-Type"), body)
+	if err != nil {
+		return invalid(err)
+	}
+	return &Request{
+		Operation: operation, Path: path, Query: query, Header: r.Header, MediaType: mediaType, Body: body,
+	}, nil
+}
+
+// send writes an answer that prepare accepted.
+func (s *Server) send(w http.ResponseWriter, r *http.Request, answer *Answer) error {
+	header := w.Header()
+	header.Set("Cache-Control", "no-store")
+	header.Set("X-Content-Type-Options", "nosniff")
+	for name, values := range answer.Header {
+		header[name] = values
+	}
+	if answer.Stream != nil {
+		return s.stream(w, r, answer)
+	}
+	if len(answer.encoded) > 0 {
+		header.Set("Content-Type", answer.MediaType)
+	}
+	w.WriteHeader(answer.Status)
+	_, err := w.Write(answer.encoded) //nolint:gosec // of the declared media type, and never sniffed
+	return err
+}

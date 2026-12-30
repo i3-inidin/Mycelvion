@@ -1,0 +1,223 @@
+// Package unit runs a component in the same way everywhere: it reads the settings every unit has,
+// gets the identity from K22, serves the contracts, answers health checks and ends in order. What
+// is special about a component is in its Build function.
+package unit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+)
+
+// awaitPause is the time between two attempts while a unit waits for another one at its start.
+const awaitPause = time.Second
+
+// errPartMissing is the reason a unit ends when one of its parts ended before it.
+var errPartMissing = errors.New("a part of the unit ended")
+
+// Component describes a unit.
+type Component struct {
+	// Workload is the name in certificates, e.g. k13 or k09-connector-graph.
+	Workload  string
+	Version   string
+	Catalogue *problem.Catalogue
+	// Build reads the unit's own settings, connects what the unit needs and returns its handler,
+	// normally with Base.Serve.
+	Build func(ctx context.Context, base *Base) (Handler, error)
+	// Enrol replaces the enrolment at K22 with a credential. Only K22 itself and tests need it.
+	Enrol func(ctx context.Context, name identity.Name, settings *config.Reader) (*identity.Identity, error)
+}
+
+// Number returns the number of the component, e.g. k09 for the workload k09-connector-graph.
+func (c Component) Number() string {
+	number, _, _ := strings.Cut(c.Workload, "-")
+	return number
+}
+
+// Handler answers the requests of a unit. server.Server is one; K22 has its own, because its errors
+// are those of Catenarch.
+type Handler interface {
+	http.Handler
+	// AllowsAnonymous reports whether an operation can be called without a certificate.
+	AllowsAnonymous() bool
+	// Provides returns the contracts the unit serves.
+	Provides() []*contract.Contract
+}
+
+// Base is what every unit has when Build runs.
+type Base struct {
+	Name      identity.Name
+	Profile   string
+	Settings  *config.Reader
+	Identity  *identity.Identity
+	Catalogue *problem.Catalogue
+	Log       *slog.Logger
+	Health    *Health
+
+	ctx       context.Context
+	stop      context.CancelCauseFunc
+	tasks     sync.WaitGroup
+	startEnds time.Time
+}
+
+// Main runs a component as a process and returns its exit code. With the argument -health it asks
+// the running process for its health instead; container images use that as their health check.
+func Main(component Component, arguments []string) int {
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).
+		With("component", component.Workload, "version", component.Version)
+	settings := config.New(component.Number(), os.LookupEnv)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	run := Run
+	if len(arguments) > 0 && arguments[0] == "-health" {
+		run = probe
+	}
+	if err := run(ctx, component, settings, log); err != nil {
+		log.Error("ended with an error", "error", err)
+		return 1
+	}
+	return 0
+}
+
+// Run starts a component and serves until the context ends or a part of the unit fails.
+func Run(ctx context.Context, component Component, settings *config.Reader, log *slog.Logger) error {
+	ctx, stop := context.WithCancelCause(ctx)
+	base := &Base{
+		Settings: settings, Catalogue: component.Catalogue, Log: log, Health: newHealth(component),
+		ctx: ctx, stop: stop,
+	}
+	err := base.serve(ctx, component)
+	stop(err)
+	base.tasks.Wait()
+	if cause := context.Cause(ctx); errors.Is(cause, errPartMissing) {
+		return cause
+	}
+	return err
+}
+
+// serve goes through the start of a unit and then answers requests.
+func (b *Base) serve(ctx context.Context, component Component) error {
+	installation := b.Settings.Text("INSTALLATION")
+	b.Profile = b.Settings.Text("PROFILE")
+	address := b.Settings.Optional("LISTEN", ":8443")
+	health := b.Settings.Optional("HEALTH_LISTEN", healthAddress)
+	b.startEnds = time.Now().Add(b.Settings.Duration("START_WAIT", 2*time.Minute, 0, time.Hour))
+	if err := b.Settings.Err(); err != nil {
+		return fmt.Errorf("settings: %w", err)
+	}
+	name, err := identity.NewName(installation, component.Workload)
+	if err != nil {
+		return err
+	}
+	b.Name = name
+	if err := b.serveHealth(health); err != nil {
+		return err
+	}
+	if err := b.enrol(ctx, component); err != nil {
+		return err
+	}
+	handler, err := component.Build(ctx, b)
+	if err := errors.Join(err, b.Settings.Err()); err != nil {
+		return fmt.Errorf("start %s: %w", component.Workload, err)
+	}
+	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
+	if err != nil {
+		return fmt.Errorf("open listener: %w", err)
+	}
+	b.Health.started(handler.Provides())
+	b.Log.Info("ready", "address", listener.Addr().String(), "profile", b.Profile)
+	return server.Listen(ctx, listener, b.Identity.ServerTLS(!handler.AllowsAnonymous()), handler, b.Log)
+}
+
+// Serve returns the server for the unit's contracts, with its catalogue and its log.
+func (b *Base) Serve(settings server.Settings) (Handler, error) {
+	settings.Catalogue, settings.Log = b.Catalogue, b.Log
+	return server.New(settings)
+}
+
+// enrol gets the unit's identity and keeps it current.
+func (b *Base) enrol(ctx context.Context, component Component) error {
+	enrol := component.Enrol
+	if enrol == nil {
+		enrol = enrolAtAuthority
+	}
+	err := b.Await(ctx, "k22", func(ctx context.Context) error {
+		own, err := enrol(ctx, b.Name, b.Settings)
+		b.Identity = own
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	b.Health.Add("identity", b.Identity.Degraded)
+	b.Go("identity", func(ctx context.Context) error {
+		b.Identity.Run(ctx, func(err error) { b.Log.Warn("identity not refreshed", "error", err) })
+		return nil
+	})
+	return nil
+}
+
+// Go runs a part of the unit beside the server until the unit ends. A part that ends earlier ends
+// the unit: without one of its parts a component must not look healthy.
+func (b *Base) Go(name string, part func(ctx context.Context) error) {
+	b.tasks.Go(func() {
+		if err := part(b.ctx); b.ctx.Err() == nil {
+			b.stop(fmt.Errorf("%s: %w", name, errors.Join(errPartMissing, err)))
+		}
+	})
+}
+
+// Await waits at the start until another component can be reached. Only a missing connection or a
+// provider that says it is not available yet is waited for; a refusal ends the start at once. The
+// health check shows what the unit is waiting for.
+func (b *Base) Await(ctx context.Context, name string, attempt func(ctx context.Context) error) error {
+	for {
+		err := attempt(ctx)
+		if err == nil {
+			b.Health.waitsFor("")
+			return nil
+		}
+		if !canPass(err) || !time.Now().Before(b.startEnds) {
+			return fmt.Errorf("%s is needed to start: %w", name, err)
+		}
+		b.Health.waitsFor(name)
+		b.Log.Info("waiting for another component", "waits_for", name, "error", err)
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-time.After(awaitPause):
+		}
+	}
+}
+
+// canPass reports whether an error can be over soon without anybody changing something.
+func canPass(err error) bool {
+	for _, final := range []error{
+		identity.ErrUntrusted, identity.ErrRevoked, identity.ErrWrongPeer, identity.ErrBundle, identity.ErrAuthority,
+	} {
+		if errors.Is(err, final) {
+			return false
+		}
+	}
+	if known, isProblem := problem.As(err); isProblem {
+		return known.Retryable
+	}
+	var connection *url.Error
+	return errors.As(err, &connection)
+}

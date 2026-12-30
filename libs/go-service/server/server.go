@@ -1,0 +1,313 @@
+// Package server turns contracts into a running HTTP server (I-21, ADR-0042). Every operation of a
+// contract exists from the first start; one without a handler answers unavailable.not_built. For
+// every request the server checks, in this order: the operation, the caller's certificate, the edge,
+// the call context, the token, halts, load, and the request itself. Then the handler runs, and its
+// answer is checked against the contract before it is sent.
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"runtime/debug"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+)
+
+// The standard limits; every server has limits (guideline 6).
+const (
+	standardBody     = 1 << 20
+	standardInFlight = 256
+	standardStreams  = 256
+)
+
+// Handler does the work of one operation. An error that is not a problem of the component becomes
+// internal.unexpected.
+type Handler func(ctx context.Context, request *Request) (*Answer, error)
+
+// Handlers holds the handlers of one contract by operationId.
+type Handlers map[string]Handler
+
+// Provided is a contract with the operations that are built.
+type Provided struct {
+	Contract *contract.Contract
+	Handlers Handlers
+}
+
+// Gate decides whether a call may start at all: the halt state of K14. It returns nil or a problem
+// of class halted.
+type Gate interface {
+	Check(call callctx.Call) *problem.Problem
+}
+
+// Settings describe a server.
+type Settings struct {
+	Catalogue *problem.Catalogue
+	Provided  []Provided
+	// Verifier checks access tokens. It is needed as soon as one operation takes a token.
+	Verifier *callctx.Verifier
+	// Gate is asked before every operation. Only parts of the trust kernel that must work during a
+	// halt have none.
+	Gate Gate
+	// Log gets one line per request, without content.
+	Log *slog.Logger
+	// Observe gets a record of every request for metrics; it may be nil.
+	Observe func(Record)
+	// BodyLimit, InFlight and Streams bound the size of a request, the requests at a time and the
+	// open streams; zero means the standard value.
+	BodyLimit int64
+	InFlight  int
+	Streams   int
+}
+
+// Record describes one request without its content.
+type Record struct {
+	Operation string
+	Caller    string
+	Run       string
+	Trace     string
+	Status    int
+	// Code is the error code, or empty.
+	Code string
+	// Origin is the code of the first cause when the error came from another component.
+	Origin   string
+	Duration time.Duration
+}
+
+// Server is an http.Handler for the contracts of one component.
+type Server struct {
+	settings Settings
+	slots    chan struct{}
+	streams  chan struct{}
+}
+
+// New checks the settings: every handler must belong to an operation, and a contract with tokens
+// needs a verifier.
+func New(settings Settings) (*Server, error) {
+	for _, provided := range settings.Provided {
+		for id := range provided.Handlers {
+			if _, found := provided.Contract.Operation(id); !found {
+				return nil, fmt.Errorf("handler for %s, which is not in %s", id, provided.Contract.Name)
+			}
+		}
+		for _, operation := range provided.Contract.Operations() {
+			class := operation.Callers()
+			takesToken := class == contract.PersonOrAgent || class == contract.ComponentOrPerson
+			if takesToken && settings.Verifier == nil {
+				return nil, fmt.Errorf("%s takes access tokens, but there is no verifier", operation.ID)
+			}
+		}
+	}
+	if settings.BodyLimit == 0 {
+		settings.BodyLimit = standardBody
+	}
+	if settings.InFlight == 0 {
+		settings.InFlight = standardInFlight
+	}
+	if settings.Streams == 0 {
+		settings.Streams = standardStreams
+	}
+	return &Server{
+		settings: settings,
+		slots:    make(chan struct{}, settings.InFlight),
+		streams:  make(chan struct{}, settings.Streams),
+	}, nil
+}
+
+// AllowsAnonymous reports whether an operation can be called without a certificate; the TLS
+// settings of the listener depend on it.
+func (s *Server) AllowsAnonymous() bool {
+	for _, provided := range s.settings.Provided {
+		for _, operation := range provided.Contract.Operations() {
+			if operation.Callers() == contract.Anonymous {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Provides returns the contracts the server serves.
+func (s *Server) Provides() []*contract.Contract {
+	contracts := make([]*contract.Contract, 0, len(s.settings.Provided))
+	for _, provided := range s.settings.Provided {
+		contracts = append(contracts, provided.Contract)
+	}
+	return contracts
+}
+
+// ServeHTTP implements http.Handler.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	started := time.Now()
+	record := Record{Operation: "unknown"}
+	answer, failure := s.process(r, &record)
+	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sendTimeout))
+	if failure != nil {
+		record.Status, record.Code = failure.Status, failure.Code
+		if failure.Origin != nil {
+			record.Origin = failure.Origin.Code
+		}
+		err = errors.Join(err, problem.Write(w, failure))
+	} else {
+		record.Status = answer.Status
+		err = errors.Join(err, s.send(w, r, answer))
+	}
+	if err != nil {
+		s.settings.Log.Warn("answer not sent", "run", record.Run, "error", err)
+	}
+	record.Duration = time.Since(started)
+	s.report(record, failure)
+}
+
+// process takes a request through all checks to its handler. Exactly one result is set.
+func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Problem) {
+	provided, operation, path := s.route(r)
+	if operation == nil {
+		return nil, s.settings.Catalogue.New("invalid.not_found")
+	}
+	record.Operation = operation.ID
+	call, failure := s.admit(r, operation)
+	record.Caller, record.Run, record.Trace = call.Caller, string(call.Run), call.Trace.ID
+	if failure != nil {
+		return nil, failure
+	}
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
+		return nil, s.settings.Catalogue.New("unavailable.overloaded")
+	}
+	request, failure := s.read(r, operation, path)
+	if failure != nil {
+		return nil, failure
+	}
+	request.Call = call
+	handler, built := provided.Handlers[operation.ID]
+	if !built {
+		return nil, s.settings.Catalogue.New("unavailable.not_built")
+	}
+	ctx, cancel := callctx.With(r.Context(), call)
+	defer cancel()
+	answer, err := s.run(ctx, handler, request)
+	if err != nil {
+		return nil, s.settings.Catalogue.From(err)
+	}
+	if err := answer.prepare(operation); err != nil {
+		return nil, s.settings.Catalogue.New("internal.unexpected", problem.WithCause(err))
+	}
+	if answer.Stream != nil {
+		// Streams have their own limit, so that they cannot take the places of ordinary requests.
+		select {
+		case s.streams <- struct{}{}:
+			answer.call = call
+		default:
+			return nil, s.settings.Catalogue.New("unavailable.overloaded")
+		}
+	}
+	return answer, nil
+}
+
+// route finds the operation of a request.
+func (s *Server) route(r *http.Request) (Provided, *contract.Operation, map[string]string) {
+	for _, provided := range s.settings.Provided {
+		if operation, path, found := provided.Contract.Match(r.Method, r.URL.EscapedPath()); found {
+			return provided, operation, path
+		}
+	}
+	return Provided{}, nil, nil
+}
+
+// admit checks who is calling and in which context.
+func (s *Server) admit(r *http.Request, operation *contract.Operation) (callctx.Call, *problem.Problem) {
+	class := operation.Callers()
+	if class == contract.Anonymous {
+		return callctx.Call{}, nil
+	}
+	catalogue := s.settings.Catalogue
+	peer, known := identity.Peer(r.TLS)
+	if !known {
+		return callctx.Call{}, catalogue.New("forbidden.identity",
+			problem.WithCause(errors.New("no component certificate")))
+	}
+	if !operation.Contract().AllowsCaller(peer.Component) {
+		return callctx.Call{Caller: peer.Component}, catalogue.New("forbidden.edge")
+	}
+	call, err := callctx.Read(r.Header)
+	call.Caller = peer.Component
+	if err != nil {
+		return call, catalogue.New("invalid.context", problem.WithDetail(err.Error()), problem.WithCause(err))
+	}
+	if !call.Deadline.IsZero() && !time.Now().Before(call.Deadline) {
+		return call, catalogue.New("unavailable.deadline")
+	}
+	if class != contract.Component {
+		if failure := s.admitToken(r, class, &call); failure != nil {
+			return call, failure
+		}
+	}
+	if s.settings.Gate != nil {
+		return call, s.settings.Gate.Check(call)
+	}
+	return call, nil
+}
+
+// admitToken verifies the access token of a call that needs or allows one.
+func (s *Server) admitToken(r *http.Request, class contract.Callers, call *callctx.Call) *problem.Problem {
+	token, err := s.settings.Verifier.Verify(r)
+	switch {
+	case errors.Is(err, callctx.ErrUnverifiable):
+		return s.settings.Catalogue.New("halted.provider", problem.WithCause(err))
+	case err != nil:
+		return s.settings.Catalogue.New("forbidden.identity", problem.WithCause(err))
+	case token == nil && class == contract.PersonOrAgent:
+		return s.settings.Catalogue.New("forbidden.identity", problem.WithCause(errors.New("no access token")))
+	}
+	call.Token = token
+	return nil
+}
+
+// run calls a handler and turns a panic into an error, so that the caller gets an answer and the
+// log the place.
+func (s *Server) run(ctx context.Context, handler Handler, request *Request) (answer *Answer, err error) {
+	defer func() {
+		if reason := recover(); reason != nil {
+			s.settings.Log.Error("handler panicked", "operation", request.Operation.ID,
+				"reason", fmt.Sprint(reason), "stack", string(debug.Stack()))
+			answer, err = nil, errors.New("handler panicked")
+		}
+	}()
+	answer, err = handler(ctx, request)
+	if err == nil && answer == nil {
+		err = errors.New("handler returned neither an answer nor an error")
+	}
+	if err != nil && ctx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
+		return nil, s.settings.Catalogue.New("unavailable.deadline", problem.WithCause(err))
+	}
+	return answer, err
+}
+
+// report writes the log line and the record of a request.
+func (s *Server) report(record Record, failure *problem.Problem) {
+	attributes := []any{
+		"operation", record.Operation, "caller", record.Caller, "run", record.Run,
+		"trace", record.Trace, "status", record.Status, "ms", record.Duration.Milliseconds(),
+	}
+	level := slog.LevelInfo
+	if failure != nil {
+		attributes = append(attributes, "code", record.Code, "origin", record.Origin, "error", failure.Error())
+		level = slog.LevelWarn
+		if failure.Class == problem.Internal {
+			level = slog.LevelError
+		}
+	}
+	s.settings.Log.Log(context.Background(), level, "request answered", attributes...)
+	if s.settings.Observe != nil {
+		s.settings.Observe(record)
+	}
+}

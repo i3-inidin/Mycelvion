@@ -9,7 +9,7 @@ The errors of the platform for Go: RFC 9457 problems with a stable code, the cha
 | Contract | Version | Role |
 |---|---|---|
 | `common.yaml` (`Problem`, `ProblemOrigin`, `ProblemHop`) | 0.4 | implemented |
-| `errors.catalogue.v1`, `errors.reasons.v1` | 0.1 | read as generated JSON |
+| `errors.catalogue.v1`, `errors.reasons.v1` | 0.1, 0.2 | read as generated JSON |
 
 ## Run locally
 

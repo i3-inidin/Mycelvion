@@ -1,0 +1,72 @@
+# go-service
+
+## Purpose
+
+The frame every Go component runs in, so that the rules of [ADR-0042](../../docs/decisions/ADR-0042.md) and the [interface catalogue](../../docs/02-interface-catalog.md) 3 to 5 exist once. Consumers: every Go service.
+
+| Package | What it does |
+|---|---|
+| `unit` | Start, settings, enrolment, health, orderly end |
+| `server` | Serves contracts: checks each request, runs the handler, checks the answer |
+| `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
+| `config` | Reads settings from the environment and reports all faults together |
+| `servicetest` | An installation inside a test process, with real certificates and connections |
+
+A request passes these checks in this order; the first that fails gives the code.
+
+| Check | Code |
+|---|---|
+| The operation is in the contract | `invalid.not_found` |
+| The caller has a certificate of the installation | `forbidden.identity` |
+| The caller is a consumer of the contract | `forbidden.edge` |
+| Purpose, run and trace are there and well formed | `invalid.context` |
+| The deadline has not passed | `unavailable.deadline` |
+| The access token and its proof are valid | `forbidden.identity`; `halted.provider` if they cannot be checked |
+| No halt covers the call | `halted.halt`, `halted.halt_state` |
+| A place is free | `unavailable.overloaded` |
+| Parameters and body match the contract | `invalid.request` |
+| The operation is built | `unavailable.not_built` |
+| The component's own answer matches the contract | `internal.unexpected` |
+
+## Contracts
+
+| Contract | Version | Role |
+|---|---|---|
+| `errors.reasons.v1` | 0.2 | the codes above |
+| Interface catalogue, sections 2 to 5 | 1.6 | implemented |
+
+## Run locally
+
+Not a program. A service calls `unit.Main` with its `unit.Component`.
+
+## Test
+
+`go test ./...` in this directory; no containers. All connections in the tests are real TLS connections with ML-DSA-65 certificates.
+
+## Configuration
+
+Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MYCELVION_<KNN>_INSTALLATION` | – | Name of the installation, part of every certificate |
+| `MYCELVION_<KNN>_PROFILE` | – | Profile of the installation, e.g. `development`, `small`, `standard` |
+| `MYCELVION_<KNN>_LISTEN` | `:8443` | Address of the contract listener |
+| `MYCELVION_<KNN>_HEALTH_LISTEN` | `127.0.0.1:8081` | Address of the health listener; loopback only |
+| `MYCELVION_<KNN>_START_WAIT` | `2m` | How long the start waits for components that come first |
+| `MYCELVION_<KNN>_K22_ADDRESS` | – | https address of K22 |
+| `MYCELVION_<KNN>_K22_CREDENTIAL_FILE` | – | File with the single-use enrolment credential |
+| `MYCELVION_<KNN>_K22_BUNDLE_KEY_FILE` | – | PEM file with the key that verifies the trust bundle |
+
+## Operations
+
+- `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
+- One log line per request: operation, caller, run, trace, status, duration, code and origin. Never content.
+- During the start `/readyz` names the component the unit waits for. When a part of the unit ends, the unit ends and names the part.
+
+## Security notes
+
+- The caller's name comes from its certificate, never from a header.
+- Limits: 1 MB per request, 256 requests and 256 streams at a time, 64 KB of headers and 16 KB per header; a unit can lower or raise the first three. A full unit refuses at once.
+- An error answer names the field that does not fit, never its value. The cause stays in the log.
+- A client uses an answer only when it matches the provider's contract, and does not follow redirects.

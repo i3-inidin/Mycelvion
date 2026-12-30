@@ -34,6 +34,7 @@ func Write(w http.ResponseWriter, p *Problem) error {
 	}
 	w.Header().Set("Content-Type", ContentType)
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if p.RetryAfter > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(roundUpSeconds(p.RetryAfter)))
 	}

@@ -1,0 +1,12 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- Server that serves contracts with all checks of the interface catalogue, and streams of events.
+- Client that calls by contract, keeps the origin of errors and repeats at most once.
+- Start, settings, health and orderly end of a unit.
+- Test installation with real identities.
