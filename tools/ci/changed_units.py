@@ -56,8 +56,8 @@ GENERATED_SOURCES = re.compile(r"@generated from ((?:contracts/\S+ ?)+)")
 JOB_SECONDS = 300
 # What the checks of a unit take after that first compilation, for the unit itself and for each of
 # its test programs. Measured in CI; it only has to be good enough for jobs of similar length.
-UNIT_SECONDS = 7
-TEST_PROGRAM_SECONDS = 4
+UNIT_SECONDS = 8
+TEST_PROGRAM_SECONDS = 5
 # A job with more units than this is named by its number.
 NAMED_UNITS = 3
 
