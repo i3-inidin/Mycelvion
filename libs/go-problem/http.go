@@ -14,8 +14,13 @@ import (
 	"time"
 )
 
-// ContentType is the media type of a problem.
-const ContentType = "application/problem+json"
+const (
+	// ContentType is the media type of a problem.
+	ContentType = "application/problem+json"
+	// Event is the name of the event with which a stream ends that failed after it had begun. Its
+	// message is the problem.
+	Event = "error"
+)
 
 // maxBody bounds what is read of an error answer.
 const maxBody = 64 << 10
@@ -53,16 +58,32 @@ func Read(response *http.Response) (*Problem, error) {
 		return nil, fmt.Errorf("status %d with content type %q: %w",
 			response.StatusCode, response.Header.Get("Content-Type"), ErrNotAProblem)
 	}
-	var received Problem
-	if err := json.UnmarshalRead(io.LimitReader(response.Body, maxBody), &received); err != nil {
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxBody))
+	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNotAProblem, err)
 	}
-	if !codePattern.MatchString(received.Code) || received.Status != response.StatusCode {
+	received, err := Decode(body)
+	if err != nil {
+		return nil, err
+	}
+	if received.Status != response.StatusCode {
 		return nil, fmt.Errorf("code %.80q with status %d in an answer with status %d: %w",
 			received.Code, received.Status, response.StatusCode, ErrNotAProblem)
 	}
 	if seconds, err := strconv.Atoi(response.Header.Get("Retry-After")); err == nil && seconds > 0 {
 		received.RetryAfter = time.Duration(seconds) * time.Second
+	}
+	return received, nil
+}
+
+// Decode reads the message of an Event. Anything but a well-formed problem gives ErrNotAProblem.
+func Decode(message []byte) (*Problem, error) {
+	var received Problem
+	if err := json.Unmarshal(message, &received); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNotAProblem, err)
+	}
+	if !codePattern.MatchString(received.Code) {
+		return nil, fmt.Errorf("code %.80q: %w", received.Code, ErrNotAProblem)
 	}
 	return &received, nil
 }

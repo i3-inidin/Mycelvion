@@ -21,10 +21,22 @@ when { resource.owner == principal };
 @reason("model access")
 permit (principal, action == Mycelvion::Action::"model.use", resource is Mycelvion::Model);
 
+@id("default.model.admins-manage")
+@reason("K10 LLD 5.1: model administrators keep providers and models, and the routing rules of their area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"model.manage", resource is Mycelvion::ModelCatalogue)
+when { principal in Mycelvion::Group::"model-admins" };
+
 @id("default.write.space-writers")
 @reason("space rights")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"write", resource is Mycelvion::KnowledgeSpace)
 when { principal in resource.writers };
+
+// Without this rule nobody could connect the first source. The mapping of a source decides who reads
+// its content, so the group starts empty and the operator names its members in its IDM.
+@id("default.knowledge.admins-manage")
+@reason("K09 LLD 2: administrators of the knowledge of the area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"knowledge.manage", resource is Mycelvion::KnowledgeScope)
+when { principal in Mycelvion::Group::"knowledge-admins" };
 
 @id("default.feature.admins-manage")
 @reason("ADR-0028: operator feature administrators of the area")
@@ -47,6 +59,11 @@ when { principal in Mycelvion::Group::"policy-admins" };
 @reason("K13 LLD 5.1: internal audit and security read the entries of their area")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"audit.read", resource is Mycelvion::AuditScope)
 when { principal in Mycelvion::Group::"auditors" };
+
+@id("default.cost.admins-manage")
+@reason("K16 LLD 4: cost administrators see the costs of their area and set its budgets and limits")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage"], resource is Mycelvion::CostScope)
+when { principal in Mycelvion::Group::"cost-admins" };
 
 // Halts and releases (K14 LLD 3.2 to 3.4). K14 asks for the second person of an installation halt.
 @id("default.halt.operators")

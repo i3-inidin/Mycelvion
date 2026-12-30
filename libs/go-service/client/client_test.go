@@ -25,14 +25,15 @@ const testContract = `{"contract": "k09.test.v1", "version": "0.1.0", "consumers
   "request": {"required": true, "content": {"application/json": "note"}},
   "responses": {"201": {"application/json": "note"}}},
  {"id": "watch", "method": "GET", "path": "/v1/changes", "security": [["mtls"]], "parameters": [], "request": null,
-  "responses": {"200": {"text/event-stream": "note"}}, "events": {"note": "note"}},
+  "responses": {"200": {"text/event-stream": "note"}}, "events": {"note": "note", "error": "problem"}},
  {"id": "grant", "method": "POST", "path": "/v1/grants", "security": [["mtls"]], "parameters": [], "request": null,
   "responses": {"200": {"application/json": "note"}, "400": {"application/json": "note"},
    "503": {"application/json": "note"}}},
  {"id": "delete", "method": "DELETE", "path": "/v1/notes", "security": [["accessToken", "mtls"]], "parameters": [],
   "request": null, "responses": {"204": {}}}],
  "schemas": {"$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$defs": {"note": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}}}}}`
+  "$defs": {"note": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}}},
+   "problem": {"type": "object", "required": ["code"]}}}}`
 
 type note struct {
 	Text string `json:"text"`

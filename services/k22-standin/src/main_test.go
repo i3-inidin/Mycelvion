@@ -39,7 +39,7 @@ func settingsOf(folder, profile string) *config.Reader {
 	values := map[string]string{
 		"INSTALLATION": "test", "PROFILE": profile, "LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
 		"AUTHORITY_DIR": filepath.Join(folder, "authority"), "CREDENTIAL_DIR": filepath.Join(folder, "credentials"),
-		"COMPONENTS": "k13, k14,k18",
+		"COMPONENTS": "k13, k14,k18,k20:2",
 	}
 	return config.New("k22", func(name string) (string, bool) {
 		value, found := values[strings.TrimPrefix(name, "MYCELVION_K22_")]
@@ -66,7 +66,13 @@ func start(t *testing.T, folder string) (*standin, func()) {
 // enrolment returns what the stand-in handed out for a component.
 func (s *standin) enrolment(component string) identity.Enrolment {
 	s.t.Helper()
-	directory := filepath.Join(s.folder, "credentials", component)
+	return s.enrolmentIn(component, component)
+}
+
+// enrolmentIn returns what the stand-in put into a place for a component.
+func (s *standin) enrolmentIn(place, component string) identity.Enrolment {
+	s.t.Helper()
+	directory := filepath.Join(s.folder, "credentials", place)
 	secret, err := fs.ReadFile(os.DirFS(directory), "credential")
 	if err != nil {
 		s.t.Fatal(err)
@@ -177,6 +183,25 @@ func TestCredentialIsValidOnce(t *testing.T) {
 		t.Errorf("credential of k14 for k18: %v", err)
 	}
 	running.enrol("k14")
+}
+
+func TestInstancesHaveTheSameNameAndTheirOwnCertificates(t *testing.T) {
+	running, stop := start(t, t.TempDir())
+	defer stop()
+	var serials []string
+	for _, place := range []string{"k20-1", "k20-2"} {
+		own, err := identity.Enrol(t.Context(), running.enrolmentIn(place, "k20"))
+		if err != nil {
+			t.Fatalf("%s: %v", place, err)
+		}
+		if name, err := identity.NameOf(own.Certificate()); err != nil || name.Component != "k20" {
+			t.Errorf("%s got a certificate for %q, %v", place, name, err)
+		}
+		serials = append(serials, own.Certificate().SerialNumber.String())
+	}
+	if serials[0] == serials[1] {
+		t.Error("two instances have the same certificate")
+	}
 }
 
 func TestRenewalIsForTheOwnNameWithANewKey(t *testing.T) {

@@ -4,6 +4,7 @@ package decision_test
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -67,6 +68,50 @@ func TestManyResourcesAreDecidedInOrder(t *testing.T) {
 	for _, size := range []int{0, 1001} {
 		if _, err := client.DecideAll(ctx, "read", make([]decision.Resource, size)); err == nil {
 			t.Errorf("%d resources in one question", size)
+		}
+	}
+}
+
+func TestABatchCarriesDataClassAndSession(t *testing.T) {
+	kernel := trusttest.New(t)
+	client, ctx := ask(t, kernel)
+	kernel.Rules.Allow(func(asked trusttest.Asked) bool {
+		return asked.DataClass == "internal" && asked.Session != nil && asked.Session.UntrustedInput
+	})
+	question := decision.BatchQuestion{
+		Action: "read", Items: []decision.Resource{{Type: "Document", ID: "a"}},
+		DataClass: "internal", Session: &decision.Session{UntrustedInput: true},
+	}
+	if decided, err := client.DecideBatch(ctx, question); err != nil || !decided.Results[0] {
+		t.Errorf("results %v, %v", decided.Results, err)
+	}
+	question.DataClass = "confidential"
+	if decided, err := client.DecideBatch(ctx, question); err != nil || decided.Results[0] {
+		t.Errorf("another data class: results %v, %v", decided.Results, err)
+	}
+}
+
+func TestSessionsComeOnlyFromTheSessionProxy(t *testing.T) {
+	for name, each := range map[string]struct {
+		caller, header string
+		want           *decision.Session
+		valid          bool
+	}{
+		"no session": {"k05", "", nil, true},
+		"all marks": {
+			"k06-proxy", "ui=1; sd=0; ee=1", &decision.Session{UntrustedInput: true, ExternalEffect: true}, true,
+		},
+		"other caller":   {"k05", "ui=0; sd=0; ee=0", nil, false},
+		"mark is absent": {"k06-proxy", "ui=1; sd=0", nil, false},
+		"no mark":        {"k06-proxy", "ui=2; sd=0; ee=0", nil, false},
+	} {
+		header := http.Header{}
+		if each.header != "" {
+			header.Set("Mycelvion-Session", each.header)
+		}
+		got, err := decision.SessionOf(callctx.Call{Caller: each.caller}, header)
+		if (err == nil) != each.valid || (got == nil) != (each.want == nil) || got != nil && *got != *each.want {
+			t.Errorf("%s: %+v, %v", name, got, err)
 		}
 	}
 }

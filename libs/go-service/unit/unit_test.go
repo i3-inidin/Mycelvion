@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -47,7 +48,7 @@ func (r *running) health(t *testing.T) string {
 // probe asks for the health in the way a container image does.
 func (r *running) probe(t *testing.T) error {
 	t.Helper()
-	return probe(t.Context(), Component{}, reader(map[string]string{"HEALTH_LISTEN": r.health(t)}), nil)
+	return probe(t.Context(), reader(map[string]string{"HEALTH_LISTEN": r.health(t)}))
 }
 
 // reader returns settings of k09 with the given values.
@@ -58,14 +59,15 @@ func reader(values map[string]string) *config.Reader {
 	})
 }
 
-// launch runs a component on free ports.
-func launch(t *testing.T, component Component) *running {
+// launch runs a component on free ports with the settings of its own a test gives it.
+func launch(t *testing.T, component Component, own map[string]string) *running {
 	t.Helper()
 	started := &running{log: servicetest.NewLog(), ended: make(chan error, 1)}
-	settings := reader(map[string]string{
+	all := map[string]string{
 		"INSTALLATION": "test", "PROFILE": "development", "START_WAIT": "20s",
 		"LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
-	})
+	}
+	maps.Copy(all, own)
 	component.Workload, component.Version, component.Catalogue = "k09", "1.2.3", servicetest.Catalogue(t, "k09")
 	if component.Build == nil {
 		component.Build = func(_ context.Context, base *Base) (Handler, error) {
@@ -83,7 +85,7 @@ func launch(t *testing.T, component Component) *running {
 	ctx, stop := context.WithCancel(context.Background())
 	started.stop = stop
 	go func() {
-		started.ended <- Run(ctx, component, settings, slog.New(started.log))
+		started.ended <- Run(ctx, component, reader(all), slog.New(started.log))
 	}()
 	t.Cleanup(stop)
 	return started
@@ -122,9 +124,10 @@ func ready(report Report) bool { return report.Ready }
 
 func TestUnitServesAndEndsInOrder(t *testing.T) {
 	installation := servicetest.New(t)
-	started := launch(t, Component{Enrol: enrolIn(installation)})
+	started := launch(t, Component{Enrol: enrolIn(installation)}, nil)
 	report := started.report(t, ready)
-	if report.Component != "k09" || report.Version != "1.2.3" {
+	unobserved := len(report.Notices) == 1 && strings.Contains(report.Notices[0], "K15_COLLECTOR_ADDRESS")
+	if report.Component != "k09" || report.Version != "1.2.3" || !unobserved {
 		t.Errorf("report %+v", report)
 	}
 	if err := started.probe(t); err != nil {
@@ -176,7 +179,7 @@ func TestUnitWaitsForAMissingComponentAndSaysSo(t *testing.T) {
 			<-available
 			return enrolIn(installation)(ctx, name, settings)
 		},
-	})
+	}, nil)
 	started.report(t, func(report Report) bool {
 		return !report.Ready && strings.Contains(strings.Join(report.Reasons, " "), "starting k22")
 	})
@@ -202,7 +205,7 @@ func TestRefusedStartEndsAtOnce(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			select {
-			case err := <-launch(t, component).ended:
+			case err := <-launch(t, component, nil).ended:
 				if err == nil {
 					t.Error("the unit ended without an error")
 				}
@@ -221,7 +224,7 @@ func TestUnitEndsWhenOneOfItsPartsEnds(t *testing.T) {
 			return errors.New("lost its queue")
 		})
 		return base.Serve(server.Settings{})
-	}})
+	}}, nil)
 	started.report(t, ready)
 	close(broken)
 	err := <-started.ended

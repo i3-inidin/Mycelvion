@@ -53,12 +53,14 @@ type Answer struct {
 	// Raw is sent as it is with the media type.
 	Raw       []byte
 	MediaType string
-	// Stream writes Server-Sent Events until it returns.
+	// Stream writes Server-Sent Events until it returns. It returns nil only when the stream is
+	// complete; an error ends it with the event error, if the contract has one.
 	Stream func(events *Events) error
 
 	encoded   []byte
 	operation *contract.Operation
 	call      callctx.Call
+	gate      Gate
 }
 
 // JSON returns an answer with a JSON body.
@@ -144,25 +146,27 @@ func (s *Server) read(
 	}, nil
 }
 
-// send writes an answer that prepare accepted.
-func (s *Server) send(w http.ResponseWriter, r *http.Request, answer *Answer) error {
+// setHeader sets the headers of every answer and those of this one.
+func (a *Answer) setHeader(w http.ResponseWriter) {
 	header := w.Header()
 	header.Set("Cache-Control", "no-store")
 	header.Set("X-Content-Type-Options", "nosniff")
-	for name, values := range answer.Header {
+	for name, values := range a.Header {
 		header[name] = values
 	}
-	if answer.Stream != nil {
-		return s.stream(w, r, answer)
+}
+
+// send writes an answer that prepare accepted.
+func (a *Answer) send(w http.ResponseWriter) error {
+	a.setHeader(w)
+	if len(a.encoded) > 0 {
+		w.Header().Set("Content-Type", a.MediaType)
 	}
-	if len(answer.encoded) > 0 {
-		header.Set("Content-Type", answer.MediaType)
-	}
-	w.WriteHeader(answer.Status)
-	if len(answer.encoded) == 0 {
+	w.WriteHeader(a.Status)
+	if len(a.encoded) == 0 {
 		// Even an empty body is an error of HTTP/2 where the status allows none.
 		return nil
 	}
-	_, err := w.Write(answer.encoded) //nolint:gosec // of the declared media type, and never sniffed
+	_, err := w.Write(a.encoded) //nolint:gosec // of the declared media type, and never sniffed
 	return err
 }

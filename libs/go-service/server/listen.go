@@ -7,9 +7,11 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	stdlog "log"
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -41,7 +43,7 @@ func Listen(
 		ReadTimeout:       readTimeout,
 		IdleTimeout:       idleTimeout,
 		MaxHeaderBytes:    maxHeaders,
-		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+		ErrorLog:          ConnectionLog(log),
 		ConnState:         unused.note,
 		BaseContext: func(net.Listener) context.Context {
 			return context.WithValue(base, stoppingKey{}, ctx)
@@ -64,6 +66,20 @@ func Listen(
 		return fmt.Errorf("serve: %w", err)
 	}
 	return nil
+}
+
+// ConnectionLog returns the log for what net/http says about connections, such as a failed handshake.
+// Its words become the error of a line whose text is fixed, as for every line of a unit (K15 LLD 2).
+func ConnectionLog(log *slog.Logger) *stdlog.Logger {
+	return stdlog.New(connectionLog{log}, "", 0)
+}
+
+type connectionLog struct{ log *slog.Logger }
+
+// Write implements io.Writer.
+func (c connectionLog) Write(text []byte) (int, error) {
+	c.log.Warn("connection failed", "error", strings.TrimSpace(string(text)))
+	return len(text), nil
 }
 
 // connections knows the connections that have no request. net/http never tells an HTTP/2 connection

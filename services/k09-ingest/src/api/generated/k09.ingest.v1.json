@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k09-ingest.openapi.yaml by tools/contracts/generate.py",
  "contract": "k09.ingest.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "k09-connectors"
  ],
@@ -13,11 +13,16 @@
    "summary": "Ingest a new item or a new revision with its rights",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.ingestItem.parameter.Mycelvion-Purpose"
+    },
     {
      "name": "Mycelvion-Run",
      "in": "header",
@@ -50,6 +55,15 @@
     "403": {
      "application/problem+json": "op.ingestItem.403"
     },
+    "404": {
+     "application/problem+json": "op.ingestItem.404"
+    },
+    "409": {
+     "application/problem+json": "op.ingestItem.409"
+    },
+    "429": {
+     "application/problem+json": "op.ingestItem.429"
+    },
     "503": {
      "application/problem+json": "op.ingestItem.503"
     }
@@ -62,7 +76,6 @@
    "summary": "The item was deleted in the source",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
@@ -80,6 +93,12 @@
      "schema": "op.deleteItem.parameter.external_id"
     },
     {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.deleteItem.parameter.Mycelvion-Purpose"
+    },
+    {
      "name": "Mycelvion-Run",
      "in": "header",
      "required": true,
@@ -94,6 +113,9 @@
     "403": {
      "application/problem+json": "op.deleteItem.403"
     },
+    "404": {
+     "application/problem+json": "op.deleteItem.404"
+    },
     "503": {
      "application/problem+json": "op.deleteItem.503"
     }
@@ -106,7 +128,6 @@
    "summary": "Rights changed in the source without a content change",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
@@ -122,6 +143,12 @@
      "in": "path",
      "required": true,
      "schema": "op.updateRights.parameter.external_id"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.updateRights.parameter.Mycelvion-Purpose"
     },
     {
      "name": "Mycelvion-Run",
@@ -140,8 +167,17 @@
     "200": {
      "application/json": "op.updateRights.200"
     },
+    "400": {
+     "application/problem+json": "op.updateRights.400"
+    },
     "403": {
      "application/problem+json": "op.updateRights.403"
+    },
+    "404": {
+     "application/problem+json": "op.updateRights.404"
+    },
+    "409": {
+     "application/problem+json": "op.updateRights.409"
     },
     "503": {
      "application/problem+json": "op.updateRights.503"
@@ -155,7 +191,6 @@
    "summary": "Delta token and last full sync, kept by K09 for the connector",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
@@ -165,12 +200,33 @@
      "in": "path",
      "required": true,
      "schema": "op.getSyncState.parameter.source"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getSyncState.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getSyncState.parameter.Mycelvion-Run"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.getSyncState.200"
+    },
+    "403": {
+     "application/problem+json": "op.getSyncState.403"
+    },
+    "404": {
+     "application/problem+json": "op.getSyncState.404"
+    },
+    "503": {
+     "application/problem+json": "op.getSyncState.503"
     }
    }
   },
@@ -181,7 +237,6 @@
    "summary": "",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
@@ -191,6 +246,18 @@
      "in": "path",
      "required": true,
      "schema": "op.putSyncState.parameter.source"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.putSyncState.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.putSyncState.parameter.Mycelvion-Run"
     }
    ],
    "request": {
@@ -200,7 +267,19 @@
     }
    },
    "responses": {
-    "204": {}
+    "204": {},
+    "400": {
+     "application/problem+json": "op.putSyncState.400"
+    },
+    "403": {
+     "application/problem+json": "op.putSyncState.403"
+    },
+    "404": {
+     "application/problem+json": "op.putSyncState.404"
+    },
+    "503": {
+     "application/problem+json": "op.putSyncState.503"
+    }
    }
   }
  ],
@@ -222,14 +301,19 @@
      },
      "external_id": {
       "type": "string",
+      "minLength": 1,
       "maxLength": 512
      },
      "container": {
       "type": "string",
-      "description": "Site, drive, bucket, repository or entity set"
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "Site, drive, bucket, prefix, repository or entity set; for a mapped source it finds the readers"
      },
      "media_type": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
      },
      "title": {
       "type": "string",
@@ -237,23 +321,29 @@
      },
      "link": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "maxLength": 2048
      },
      "modified": {
       "$ref": "#/$defs/common.Timestamp"
      },
      "source_version": {
       "type": "string",
+      "maxLength": 256,
       "description": "ETag or version id in the source"
      },
      "content_hash": {
       "$ref": "#/$defs/common.Hash"
      },
      "sensitivity_label": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 256,
+      "description": "Label of the item in the source; the mapping configured for the source makes a data class of it"
      },
      "language": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^[a-z]{2}$",
+      "description": "Language of the content, if the source knows it"
      },
      "external_author": {
       "type": "boolean",
@@ -286,32 +376,44 @@
     ],
     "properties": {
      "mode": {
+      "description": "As configured for the source. For mapped the source's mapping decides, and groups, persons and owner stay empty.\n",
       "type": "string",
       "enum": [
        "taken_over",
-       "mapped"
+       "mapped",
+       "row_owner"
       ]
      },
      "groups": {
-      "description": "External group ids as delivered by the source; K09 maps them to K02 group ids",
+      "description": "Groups that may read the item, by their object ID at the IDM; K02 knows groups by the same ID (K02 LLD 6.3). A group that the IDM does not know is left out by the worker.\n",
       "type": "array",
+      "maxItems": 5000,
       "items": {
-       "type": "string"
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 256
       }
      },
      "persons": {
-      "description": "External user ids; mapped to pseudonyms via K02",
+      "description": "People that may read the item, by their immutable subject at the IDM of the source; K09 stores their pseudonyms (K02 resolvePeople). Somebody K02 does not know becomes no reader\n",
       "type": "array",
+      "maxItems": 5000,
       "items": {
-       "type": "string"
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 256
       }
      },
      "owner": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "Subject of the owner at the IDM"
      },
      "organisation_wide": {
       "type": "boolean",
-      "default": false
+      "default": false,
+      "description": "The source opens the item to the whole organisation; the group configured for that becomes a reader"
      },
      "taken_at": {
       "$ref": "#/$defs/common.Timestamp"
@@ -363,6 +465,11 @@
      "indexed": {
       "type": "boolean",
       "description": "false for unknown formats"
+     },
+     "unknown_persons": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many people of the rights K02 does not know; they are no readers"
      },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
@@ -501,8 +608,20 @@
    "op.ingestItem.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.ingestItem.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ingestItem.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ingestItem.429": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.ingestItem.503": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.ingestItem.parameter.Mycelvion-Purpose": {
+    "const": "system.ingest"
    },
    "op.ingestItem.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
@@ -513,13 +632,28 @@
    },
    "op.deleteItem.202": {
     "type": "object",
+    "required": [
+     "object",
+     "deletion_sequence",
+     "evidence"
+    ],
     "properties": {
+     "object": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "deletion_sequence": {
+      "type": "integer",
+      "minimum": 1
+     },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
      }
     }
    },
    "op.deleteItem.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteItem.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.deleteItem.503": {
@@ -532,21 +666,47 @@
     "type": "string",
     "maxLength": 512
    },
+   "op.deleteItem.parameter.Mycelvion-Purpose": {
+    "const": "system.ingest"
+   },
    "op.deleteItem.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
    "op.updateRights.request": {
     "$ref": "#/$defs/k09-ingest.Rights"
    },
-   "op.updateRights.200": {
+   "k09-ingest.RightsResult": {
     "type": "object",
+    "required": [
+     "rights_version"
+    ],
     "properties": {
      "rights_version": {
       "type": "integer"
+     },
+     "unknown_persons": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "As in IngestResult"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
      }
     }
    },
+   "op.updateRights.200": {
+    "$ref": "#/$defs/k09-ingest.RightsResult"
+   },
+   "op.updateRights.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.updateRights.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateRights.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateRights.409": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.updateRights.503": {
@@ -559,6 +719,9 @@
     "type": "string",
     "maxLength": 512
    },
+   "op.updateRights.parameter.Mycelvion-Purpose": {
+    "const": "system.ingest"
+   },
    "op.updateRights.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
@@ -566,10 +729,25 @@
     "type": "object",
     "properties": {
      "delta_token": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 8192
      },
      "last_full_sync": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "complete_until": {
+      "description": "K09 has every change of the source up to this time, sharing included. Rights that the worker did not report as changed count as confirmed then: their age starts anew (ADR-0035). A worker whose source does not report changes of sharing leaves it out, and the rights age from the moment they were read\n",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "open_containers": {
+      "description": "Containers in which guests or anonymous links have access; everything in them counts as external (ADR-0037, 3). Every sync names all of them\n",
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 512
+      }
      },
      "subscriptions": {
       "description": "Change notification subscriptions (e.g. Microsoft Graph) with expiry",
@@ -591,13 +769,46 @@
    "op.getSyncState.200": {
     "$ref": "#/$defs/k09-ingest.SyncState"
    },
+   "op.getSyncState.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getSyncState.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getSyncState.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getSyncState.parameter.source": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getSyncState.parameter.Mycelvion-Purpose": {
+    "const": "system.ingest"
+   },
+   "op.getSyncState.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
    "op.putSyncState.request": {
     "$ref": "#/$defs/k09-ingest.SyncState"
    },
+   "op.putSyncState.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.putSyncState.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.putSyncState.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.putSyncState.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.putSyncState.parameter.source": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.putSyncState.parameter.Mycelvion-Purpose": {
+    "const": "system.ingest"
+   },
+   "op.putSyncState.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    }
   }

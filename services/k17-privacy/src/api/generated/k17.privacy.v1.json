@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k17-privacy.openapi.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k01",
   "k02",
@@ -142,7 +142,6 @@
    "summary": "A holder confirms its part (export or erasure) with evidence",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
@@ -152,6 +151,12 @@
      "in": "path",
      "required": true,
      "schema": "op.confirm.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirm.parameter.Mycelvion-Purpose"
     },
     {
      "name": "Mycelvion-Run",
@@ -341,10 +346,9 @@
    "id": "checkLegalHolds",
    "method": "GET",
    "path": "/v1/legal-holds",
-   "summary": "Active holds covering a person; called by K18 before a destruction and by K13 before retention ends",
+   "summary": "Active holds covering a person; a holder asks before it deletes, K18 before a destruction",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
@@ -793,6 +797,9 @@
    },
    "op.confirm.parameter.request": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.confirm.parameter.Mycelvion-Purpose": {
+    "type": "string"
    },
    "op.confirm.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"

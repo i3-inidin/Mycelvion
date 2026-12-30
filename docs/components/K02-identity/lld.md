@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.8 (crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 16 Dec 2026, draft 0.9 (people behind the IDs of a source 3.1, user context of a person without an agent 5.6; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **HLD** | [hld.md](hld.md) |
@@ -77,6 +77,8 @@ Every identity has a **pseudonym** that is the only name used outside K02:
 | External party (one conversation with a front agent, ADR-0027) | `x-` + 26 characters | `x-…` |
 
 Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names (display name, e-mail, IDM object ID) lives only in K02's directory, with the name fields encrypted by `k02.data` (K18 data key, envelope encryption per row). Erasure of a person (K17) destroys the row's data key; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
+
+**People a source names.** The rights that a connector of K09 reads name people by their ID at the IDM. K09 asks `POST /v1/people/lookups` for their pseudonyms, with its certificate and the purpose `system.ingest`, and names the IDM connection. K02 answers only for people it knows and has not erased; somebody missing becomes no reader. K09 is the only consumer, because the answer ties an external ID to a pseudonym.
 
 ### 3.2 Tables
 
@@ -258,7 +260,7 @@ A holder that is not an agent exchanges its token for one with another audience 
 Agents hold approvals, never permissions; only the crossings (K09, K10, K11) hold credentials (I-22); guardians hold none (ADR-0033). The agent never sees a user token, an On-Behalf-Of token or a credential.
 
 1. **Interactive runs.** At sign-in K02 obtains from Entra ID an access token for its own API (scope `api://<k02-app>/user_impersonation`) and keeps it in the session store, in memory, for the session only. No refresh token is requested for storage.
-2. For one step of a signed plan, K09 or K11 calls `POST /v1/user-assertions` with the step token (`sub` = person) and its own K22 certificate. K02 releases the assertion only if the caller is K09 or K11, the step is open and its target needs the user context, and the person's session is live. The crossing performs OBO towards Graph itself and keeps assertion and OBO token in memory for that request only.
+2. For one step of a signed plan, K09 or K11 calls `POST /v1/user-assertions` with the step token (`sub` = person) and its own K22 certificate. K02 releases the assertion only if the caller is K09 or K11, the step is open and its target needs the user context, and the person's session is live. A person who asks themself, e.g. through K05, has no plan: K09 then calls with the person's token alone, and the step falls away while the other conditions stay. A token that names an agent is never accepted without its step. The crossing performs OBO towards Graph itself and keeps assertion and OBO token in memory for that request only.
 3. **Session ended** (sign-out, idle timeout, deprovisioning): `403 k02.forbidden.no_live_session`; the step fails and the agent reports to the person. No caller ever falls back to its own credentials for a step that needs the user context.
 4. **Scheduled runs** never use On-Behalf-Of. They run on the person's signed standing order ([part 2](lld-task-plans.md), 6) and reach Microsoft 365 through the crossing's **application permission**, narrowed by the customer's administrator: Exchange Online RBAC for Applications with a management scope that contains only the mailboxes of people enrolled for standing orders (built by the customer from the IdP group "standing orders enabled", installation guide R-11; K02 refuses to activate a standing order whose signer is not in that group, and the reconciler reports drift between the group and the scope as a K21 finding), and `Sites.Selected` for SharePoint and OneDrive. Microsoft checks only that coarse scope; Mycelvion checks the person, the order, the plan step and the own-resources rule. Microsoft's audit shows the application, the person appears in K13.
 5. Assertions and tokens are never stored, logged, put in prompts, model context, evidence or anything an agent can see.

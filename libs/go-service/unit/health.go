@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"slices"
@@ -169,7 +168,7 @@ func (b *Base) serveHealth(address string) error {
 }
 
 // probe asks the running unit whether it is ready.
-func probe(ctx context.Context, _ Component, settings *config.Reader, _ *slog.Logger) error {
+func probe(ctx context.Context, settings *config.Reader) error {
 	ctx, cancel := context.WithTimeout(ctx, healthTimeout)
 	defer cancel()
 	address := "http://" + settings.Optional("HEALTH_LISTEN", healthAddress) + "/readyz"
