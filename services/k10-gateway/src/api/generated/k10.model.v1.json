@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.catalogue.yaml contracts/k10-model.openapi.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k10.model.v1",
- "version": "0.5.0",
+ "version": "0.5.1",
  "consumers": [
   "k01",
   "k05",
@@ -1285,8 +1285,7 @@
      "cost_cents": {
       "type": "number",
       "minimum": 0,
-      "description": "Exact",
-      "with fractions of a cent": null
+      "description": "Exact, with fractions of a cent"
      },
      "estimated": {
       "type": "boolean",
@@ -2522,12 +2521,15 @@
    },
    "op.health.200": {
     "type": "object",
+    "required": [
+     "state",
+     "providers"
+    ],
     "properties": {
      "state": {
       "type": "string",
       "enum": [
        "ready",
-       "halted",
        "degraded"
       ]
      },

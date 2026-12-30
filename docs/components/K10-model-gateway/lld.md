@@ -173,7 +173,7 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 
 **A halt ends running calls.** K10 looks at the state of K14 every second while a model answers, ends the call to the provider and answers `k10.halted.halt`. The same happens when the caller leaves or its deadline passes. What the model wrote until then is charged and evidenced.
 
-**Circuit breaker.** One per provider and instance. It opens after 3 failures in a row, or at once for the time a busy provider names (at most 5 minutes), and stays open for 30 seconds. Then one call may try; the others see the provider as down until it has succeeded. If that call ends for a reason that is not the provider's, the next one may try. An answer to a call that began before the breaker opened does not close it. A refused request and an answer that is merely long do not count.
+**Circuit breaker.** One per provider and instance. It opens after 3 failures in a row, or at once for the time a busy provider names (at most 5 minutes), and stays open for 30 seconds. Then one call may try; the others see the provider as down until it has succeeded. If that call ends for a reason that is not the provider's, the next one may try. An answer to a call that began before the breaker opened does not close it. A refused request and an answer that is merely long do not count. Every change is the event `k10.provider.state`; while the event transport is away, only the last state of a provider waits. `GET /v1/health` shows K15 the breakers of the instance that answers: `ready`, or `degraded` if one is not closed. During a halt it is refused like every other operation.
 
 ### 3.4 Limits
 
@@ -322,7 +322,7 @@ Where the code knowingly differs from this design.
 
 | Design | Code | Why |
 |---|---|---|
-| All operations (2) | The catalogue (5.1), `GET /v1/models` and `POST /v1/embeddings` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
+| All operations (2) | The catalogue (5.1), `GET /v1/models`, `GET /v1/health` and `POST /v1/embeddings` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
 | Step tokens (3.3) | A call of an agent answers `k10.unavailable.not_built` | One piece after the other |
 | Masking (4) | A model that needs it is left out with the reason `masking`; if no other one remains, the call is refused with `k10.unavailable.masking` | One piece after the other |
 | Five families (1.2) | `openai-compatible` and `mistral`; a call for another one is answered with `k10.unavailable.not_built` | One piece after the other |

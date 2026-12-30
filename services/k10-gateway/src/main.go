@@ -66,6 +66,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	handlers := api.Administration(entries, decisions)
 	maps.Copy(handlers, api.Models(entries, engine.Router))
 	maps.Copy(handlers, api.Calls(entries, engine, halts))
+	maps.Copy(handlers, api.State(engine.Health))
 	settings := kernel.Guarded(halts, server.Provided{Contract: api.Model, Handlers: handlers})
 	settings.BodyLimit = bodyLimit
 	return base.Serve(settings)
@@ -77,6 +78,9 @@ func connectEngine(
 	base *unit.Base, kernel *trust.Kernel, bus *events.Bus, decisions *decision.Client, chain *evidence.Writer,
 ) (*calls.Engine, error) {
 	chosen, providers := config.Read(base.Settings), health.NewProviders()
+	breakers := journal.NewBreakers(bus, base.Log)
+	providers.Changed = breakers.Changed
+	base.Go("state of the providers", breakers.Run)
 	admissions := registry.NewAdmissions(kernel.Client(registry.Provider(chosen.RegistryAddress)), api.Catalogue)
 	if err := admissions.Watch(bus); err != nil {
 		return nil, err

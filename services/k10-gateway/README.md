@@ -10,8 +10,8 @@ Built so far are the catalogue (providers, models with their quality results, an
 
 | Contract | Version | Role |
 |---|---|---|
-| `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels` and `embed`; every other operation answers `k10.unavailable.not_built` |
-| `k10.events.v1` | 0.2 | published: `k10.provider.changed`, `k10.model.changed`, `k10.model.quality` |
+| `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `embed` and `health`; every other operation answers `k10.unavailable.not_built` |
+| `k10.events.v1` | 0.2 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality` |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
 | `k04.registry.v1` | 0.5 | called: `checkAdmission` for models |
 | `k04.events.v1` | 0.2 | watched: changes of admissions and entries, which end kept answers early |
@@ -44,6 +44,8 @@ Providers, models and rules are not settings. A person with the right `model.man
 ## Operations
 
 Health as in every unit. One log line per request, without content. The notice `events of the catalogue` in the health report says since when events wait because the event transport does not take them; the change itself is in effect.
+
+Each instance has a circuit breaker of its own for every provider. The operation `health` shows them to K15 (`degraded` if one is not closed), and the event `k10.provider.state` tells every change; if the event transport is away, only the last state is told later.
 
 The counter `mycelvion.k10.costs.uncommitted` counts calls whose cost K16 did not take. The caller has got its answer; the amount is in the entry `f.model` of the run that the log line names, and is missing in the budgets and reports of K16.
 
