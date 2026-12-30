@@ -22,8 +22,8 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 | `k09.retrieval.v1` | 0.12 | names of sources and knowledge spaces in JSON |
 | `k09.ingest.v1` | 0.7 | names of the sync state in JSON |
 | `k09.events.v1` | 0.2 | events, checked against the contract of the unit |
-| `k13.event-types.v1` | 0.37 | evidence type `w.deletion` |
-| `k03.catalogues.v1` | 0.10 | data classes, ages of rights, sensitivity labels |
+| `k13.event-types.v1` | 0.42 | evidence type `w.deletion` |
+| `k03.catalogues.v1` | 0.16 | data classes, ages of rights, sensitivity labels |
 | `k18.key-service.v1` | 0.6 | data keys under the purpose `k09.data` |
 | S3 API with AWS Signature Version 4 | – | the store for originals; only `PUT`, `GET`, `HEAD` and `DELETE` |
 

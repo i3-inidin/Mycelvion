@@ -23,7 +23,7 @@ Built so far: writing entries, also about people, reading them as the component 
 | Contract | Version | Role |
 |---|---|---|
 | `k13.evidence.v1` | 0.6 | provided, except for audit packages (`k13-package`) |
-| `k13.event-types.v1` | 0.41 | decides which entries are taken |
+| `k13.event-types.v1` | 0.42 | decides which entries are taken |
 | `k13.events.v1` | 0.3 | published: `k13.heartbeat` and `k13.halted` |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 | `k03.decision.v1` | – | called through go-trust when a person reads: `audit.read` on an `AuditScope` |

@@ -13,7 +13,7 @@ Built so far: run records of the components, the feedback of a person about the 
 | `k12.experience.v1` | 0.5 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry`, `runsReport` |
 | `k12.events.v1` | 0.2 | published |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
-| `k09.retrieval.v1` | 0.11 | called: `listDeletions` |
+| `k09.retrieval.v1` | 0.12 | called: `listDeletions` |
 | `k09.events.v1` | 0.2 | followed: deleted originals and invalidated statements |
 
 ## Run locally

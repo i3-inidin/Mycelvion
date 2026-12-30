@@ -18,8 +18,8 @@ Not here, because no Rust component needs it: decisions of K03, keys of K18, sev
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.4 | called |
-| `k13.event-types.v1` | 0.41 | entries are checked with it before they are sent |
+| `k13.evidence.v1` | 0.6 | called |
+| `k13.event-types.v1` | 0.42 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.5 | called |
 | `k02.identity.v1` | 0.21 | called |
 | `errors.reasons.v1` | 0.4 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `internal.unexpected` |

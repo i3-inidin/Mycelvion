@@ -21,15 +21,15 @@ Every component can follow the state; people can halt, confirm, release and see 
 |---|---|---|
 | `k14.halt.v1` | 0.5 | provided |
 | `k14.events.v1` | 0.2 | provided: published on `mycelvion.k14.halts` |
-| `k13.event-types.v1` | 0.41 | the fields of the entries `k14.halt`, `k14.release` and `k14.journal.gap` |
+| `k13.event-types.v1` | 0.42 | the fields of the entries `k14.halt`, `k14.release` and `k14.journal.gap` |
 | `k03.decision.v1` | 0.6 | called: may this person halt, release or see it |
 | `k18.key-service.v1` | – | called: signatures of releases (purpose `k14.release`), and whether K18 works |
 | `k13.evidence.v1` | – | called: every change of a halt, whether K13 works, and through [go-trust](../../libs/go-trust/README.md) the reasons of refusals |
 | `k19.action-token.v1` | – | called: `revoke` and `revokeBulk`, when `K19_ADDRESS` is set |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
-| `k13.events.v1` | 0.1 | watched: `k13.heartbeat` and `k13.halted` |
+| `k13.events.v1` | 0.3 | watched: `k13.heartbeat` and `k13.halted` |
 | `k15.events.v1` | 0.1 | followed: `k15.anomaly` |
-| `k15.telemetry.v1` | 0.3 | names of the measurements `halts.in-force`, `halts.age` and `outbox.age` |
+| `k15.telemetry.v1` | 0.11 | names of the measurements `halts.in-force`, `halts.age` and `outbox.age` |
 
 ## Run locally
 
