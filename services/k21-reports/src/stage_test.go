@@ -129,6 +129,8 @@ func (s *stage) do(wanted request, into any) string {
 	call, caller := callctx.NewCall("operations"), "k01"
 	if wanted.by == "" {
 		call.Purpose, caller = "system.incidents", wanted.component
+	} else {
+		call.Token = &callctx.Token{Subject: wanted.by, Area: areas[wanted.by]}
 	}
 	ctx, cancel := callctx.With(s.t.Context(), call)
 	defer cancel()

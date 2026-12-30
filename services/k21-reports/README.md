@@ -10,7 +10,9 @@ What is built:
 - **Signals:** the unit follows the events of K02, K06, K11, K12, K13, K15 and K20, makes signals of them and groups them into incidents with their severity. Every incident is proven, and other components hear of it. A notification is handed to K01.
 - **Responsibility:** K02 says who answers for an agent, K04 for a tool. When they do not answer, the incident opens all the same, operations is told, and the unit asks again.
 
-Not built yet: halts and revalidations, which stay `requested`. Operations that are not built answer `k21.unavailable.not_built`.
+- **Incidents for people:** those who answer for an agent or a tool see its incidents, operations and auditors those of their area, and K03 decides about each. They acknowledge and close incidents. K08 reads the signals of an incident for a revalidation.
+
+Not built yet: direct reports of people, obligations, halts and revalidations, which stay `requested`. Operations that are not built answer `k21.unavailable.not_built`.
 
 ## Contracts
 
@@ -89,8 +91,8 @@ A signal that names something in a form that no contract can carry counts withou
 
 | What does not answer | What the unit does |
 |---|---|
-| K02, K03 | Requests answer `halted.provider` |
-| K13 | No rule changes: `halted.evidence`. Signals go on, see the notice above |
+| K02, K03 | Requests answer `halted.provider`: nobody sees or changes incidents and rules. Signals go on |
+| K13 | No rule changes, and nobody acknowledges or closes an incident: `halted.evidence`. Signals go on, see the notice above |
 | K14 | Requests answer `halted.halt_state`, and the unit is not ready |
 | K02, K04 | An incident opens without its owners, see the notice above |
 | Database | Requests answer `halted.provider`, and the unit is not ready. Events come again until it is back |
@@ -101,4 +103,7 @@ A signal that names something in a form that no contract can carry counts withou
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
 - K03 decides who reads the rules (`incident.read`) and who proposes one (`incident.manage`). A proposal only watches; it counts when the operator has put it into the configuration.
 - No rule and no version of a rule is in force without its entry in the evidence chain.
+- Only K08 reads an incident without a person behind the call, and never what people wrote.
+- Somebody who may not read an incident gets the same answer as for one that does not exist.
+- K21 keeps who wrote a note, only for requests of these people about their own data, and shows it to nobody.
 - No signal and no incident names a person as its subject. K21 never reads the place of an action in a target system, because it can hold an address.

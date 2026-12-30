@@ -117,12 +117,12 @@ Everybody who is signed in may report. The answer does not say whether the agent
 | Entity | Fields |
 |---|---|
 | `signal` | id, source, kind, agent, tool, action type, area, reference, run, codes, evidence refs, time, incident; for a direct report the reporter and the text |
-| `incident` | id, kind, severity, agent, tool, action type, reference, area, state (`open`, `acknowledged`, `revalidating`, `closed`), owners, opened, last signal, acknowledged, closed, resolution, note |
+| `incident` | id, kind, severity, agent, tool, action type, reference, area, state (`open`, `acknowledged`, `revalidating`, `closed`), owners, opened, last signal, acknowledged, closed, resolution, note with its author |
 | `consequence` | id, incident, consequence, rule with version, scope, target, state (`requested`, `done`, `failed`, `ended`), attempts, next attempt, error code, halt |
 | `rule` | id, version, content, state (`shadow`, `active`, `retired`), origin, since |
 | `obligation` | id, kind, reference, agent, tool, area, owners, incident, due, state (`open`, `met`, `missed`) |
 
-No field holds a person as the subject of an incident; principals appear only inside linked evidence references. The reporter and the text of a direct report are personal data of the reporter (K17 LLD 2): an erasure removes both, and the incident stays.
+No field holds a person as the subject of an incident; principals appear only inside linked evidence references. The reporter and the text of a direct report are personal data of the reporter, a note is one of its author (K17 LLD 2): an erasure removes both, and the incident stays. K21 keeps the author of a note only for that and shows the name to nobody; who handled an incident is in the evidence chain.
 
 ---
 

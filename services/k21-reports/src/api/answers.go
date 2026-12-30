@@ -34,7 +34,10 @@ func New(work *desk.Desk, changes Changes) *Answers {
 
 // Handlers returns the operations that are built.
 func (a *Answers) Handlers() server.Handlers {
-	return server.Handlers{"listRules": a.listRules, "proposeRule": a.proposeRule}
+	return server.Handlers{
+		"listIncidents": a.listIncidents, "getIncident": a.getIncident, "updateIncident": a.updateIncident,
+		"listRules": a.listRules, "proposeRule": a.proposeRule,
+	}
 }
 
 // change carries out a request and answers with what the work returns.
