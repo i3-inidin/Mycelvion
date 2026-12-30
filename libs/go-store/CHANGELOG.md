@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   erased.
 - PostgreSQL server in a container for tests.
 - Tables of libraries in the database of a unit (`store.Part`).
+- `Lend`: the database of a program that is not ours, which gets neither the certificate nor the password.
 - Measurements: connections in use and their limit, and the age of the oldest message that waits in an outbox.
 
 ### Fixed

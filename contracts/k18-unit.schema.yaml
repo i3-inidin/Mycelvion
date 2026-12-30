@@ -12,7 +12,7 @@ description: >
   makes their connections from the descriptions and the contracts and gives a unit nothing else:
   addresses, rights on the event transport, network rules, a database. A description names no
   runtime, no address and no secret. Programs that are not ours have a description as well.
-  Version 0.7.0.
+  Version 0.8.0.
 type: object
 required: [unit, provides, calls]
 additionalProperties: false
@@ -30,6 +30,9 @@ allOf:
     then: { properties: { program: false, companion: false } }
   - if: { required: [database_of] }
     then: { properties: { database: false, part: false, program: false, companion: false } }
+  # Tables need a database.
+  - if: { required: [program], properties: { program: { required: [prepares] } } }
+    then: { required: [database], properties: { database: { const: true } } }
 properties:
   unit:
     description: Name of the directory and of the image
@@ -72,7 +75,11 @@ properties:
     uniqueItems: true
     items: { $ref: "#/$defs/Subject" }
   database:
-    description: The unit has a database of its own. All units of a program have that of the first one.
+    description: >
+      The unit has a database of its own. All units of a program have that of the first one. A program that
+      is not ours finds its database at its companion, at companion:5432 in the protocol of PostgreSQL. It
+      signs in with any user, without a password and without TLS, and every database that it asks for is a
+      schema of its own in the one that it has.
     type: boolean
   database_of:
     description: >
@@ -156,16 +163,21 @@ $defs:
         type: string
         pattern: "^[A-Z][A-Z0-9_]*$"
       purpose: { type: string, maxLength: 200 }
+  Image:
+    description: Image with its version and its digest
+    type: string
+    pattern: "^[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$"
+  Commands:
+    type: array
+    minItems: 1
+    items: { type: array, minItems: 1, items: { type: string, minLength: 1 } }
   Program:
     type: object
     required: [image, user, port, health, memory]
     dependentRequired: { checks: [files] }
     additionalProperties: false
     properties:
-      image:
-        description: Image with its version and its digest
-        type: string
-        pattern: "^[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$"
+      image: { $ref: "#/$defs/Image" }
       user:
         description: User and group the program runs as, never root
         type: string
@@ -224,9 +236,19 @@ $defs:
           Commands of the image, each with its arguments, that say whether the program understands its
           files, e.g. tests of alert rules. Whoever runs the program runs them before it starts with
           changed files, and does not start it when one of them ends with an error.
-        type: array
-        minItems: 1
-        items: { type: array, minItems: 1, items: { type: string, minLength: 1 } }
+        $ref: "#/$defs/Commands"
+      prepares:
+        description: >
+          What makes the tables in the database of the program and brings them to its version: commands of an
+          image, each with its arguments. Whoever runs the program runs them one after the other in its place
+          before it starts, also when nothing has changed, and does not start it when one of them ends with
+          an error.
+        type: object
+        required: [image, commands]
+        additionalProperties: false
+        properties:
+          image: { $ref: "#/$defs/Image" }
+          commands: { $ref: "#/$defs/Commands" }
       memory:
         description: Megabytes of memory the program needs
         type: integer

@@ -123,11 +123,14 @@ func (r *round) as(
 }
 
 // program sends a request to a program that is not ours, as a component that does not use it. What
-// the program answers its users is no contract of ours. If the program calls others, nobody else may
-// find the way that its companion gives it.
+// the program answers its users is no contract of ours. If the program calls others or has a database,
+// nobody else may find the way that its companion gives it.
 func (r *round) program(ctx context.Context, unit installation.Unit) {
 	if len(r.units.Reaches(unit)) > 0 {
 		r.done(unit, "a call with its certificate", shut(ctx, r.stand.Outbound(unit.Workload)))
+	}
+	if unit.Keeper != "" {
+		r.done(unit, "a connection to its database", shut(ctx, r.stand.Lent(unit.Workload)))
 	}
 	users := r.units.Users(unit.Workload)
 	names := slices.DeleteFunc(Names(), func(name string) bool { return slices.Contains(users, name) })
@@ -151,7 +154,7 @@ func shut(ctx context.Context, address string) error {
 	case err != nil:
 		return err
 	}
-	return errors.Join(errors.New("everyone can call with the certificate of the program"), connection.Close())
+	return errors.Join(errors.New("everyone finds a way that only the program should have"), connection.Close())
 }
 
 // request sends a plain request and returns the problem in its answer. Any other answer is an error.

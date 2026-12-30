@@ -82,6 +82,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 // foreign reports whether a container has no place in the network of the platform.
 func foreign(name string) bool {
 	return strings.HasSuffix(name, "-program") || strings.HasSuffix(name, "-owner") ||
+		strings.HasSuffix(name, preparing) ||
 		slices.Contains([]string{outside.CustomerName, outside.ProviderName, supplierName}, name)
 }
 

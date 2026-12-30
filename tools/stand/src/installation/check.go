@@ -117,7 +117,8 @@ func (f *faults) configuration(unit Unit) {
 }
 
 // programs checks that a unit uses only programs of its component, and that a program has users, a
-// companion, and nothing that its companion cannot give it. That is only the way to those it calls.
+// companion, and nothing that its companion cannot give it. That is only the way to those it calls, and a
+// database.
 func (f *faults) programs(unit Unit) {
 	for _, name := range unit.Programs {
 		isIt := func(each Unit) bool {
@@ -130,8 +131,9 @@ func (f *faults) programs(unit Unit) {
 	if unit.Program == nil {
 		return
 	}
-	if len(unit.contracts()) > len(unit.Calls) || len(unit.Volumes) > 0 || unit.Keeper != "" || unit.Outside != "" {
-		f.add("%s is a program, so all it can do in the installation is to be asked and to call", unit.Name)
+	if len(unit.contracts()) > len(unit.Calls) || len(unit.Volumes) > 0 || unit.Outside != "" {
+		f.add("%s is a program, so all it can do in the installation is to be asked, to call and to have a database",
+			unit.Name)
 	}
 	if len(f.units.Users(unit.Workload)) == 0 {
 		f.add("no unit uses the program %s", unit.Name)

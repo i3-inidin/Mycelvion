@@ -17,10 +17,13 @@ import (
 )
 
 const (
-	// companionName and outboundPort are where a program asks its companion for others (contract
-	// k18.unit.v1). The name exists only in the network that the two share.
+	// companionName and outboundPort are where a program asks its companion for others, databasePort where it
+	// finds its database (contract k18.unit.v1). The name exists only in the network that the two share.
 	companionName = "companion"
 	outboundPort  = "8480"
+	databasePort  = "5432"
+	// preparing is the end of the name of a container that makes the tables of a program.
+	preparing = "-preparing"
 )
 
 // addProgram adds a program, the companion before it, and the volume with its data.
@@ -35,13 +38,16 @@ func (s *Stand) addProgram(content *file, unit installation.Unit) {
 		program.After = map[string]condition{owner: {"service_completed_successfully"}}
 	}
 	content.Services[unit.Workload+"-program"] = program
+	if unit.Program.Prepares != nil {
+		content.Services[unit.Workload+preparing] = s.preparation(unit)
+	}
 }
 
 // companion returns the container before a program. It has the name and the certificate of the program,
 // and the addresses of those that the program calls.
 func (s *Stand) companion(program installation.Unit) service {
 	unit := *s.installation.Companion
-	unit.Workload, unit.Programs = program.Workload, program.Programs
+	unit.Workload, unit.Programs, unit.Keeper = program.Workload, program.Programs, program.Keeper
 	unit.Calls = slices.Concat(unit.Calls, program.Calls)
 	described := s.unit(unit, 0)
 	described.Networks[program.Workload] = attachment{Aliases: []string{companionName}}
@@ -62,6 +68,9 @@ func (s *Stand) companion(program installation.Unit) service {
 	if reached := s.installation.Reaches(program); len(reached) > 0 {
 		settings["PROGRAM_REACHES"] = strings.Join(reached, ",")
 		settings["PROGRAM_OUTBOUND_LISTEN"] = companionName + ":" + outboundPort
+	}
+	if program.Keeper != "" {
+		settings["PROGRAM_DATABASE_LISTEN"] = companionName + ":" + databasePort
 	}
 	for name, value := range settings {
 		described.Environment[setting(program, name)] = value
@@ -87,6 +96,43 @@ func (s *Stand) program(unit installation.Unit) service {
 		described.Volumes = append(described.Volumes, s.input(filesOf(unit), given.Files))
 	}
 	return described
+}
+
+// preparation returns a container in the place of a program that makes the tables of the program and ends.
+// It has a profile, so that Compose runs it only when the stand asks for it.
+func (s *Stand) preparation(unit installation.Unit) service {
+	described := s.program(unit)
+	described.Image, described.Profiles = unit.Program.Prepares.Image, []string{"preparing"}
+	described.Command, described.Environment, described.Volumes = nil, nil, nil
+	return described
+}
+
+// prepareDatabases makes the tables of all programs. Only the companion of a program gives a way to its
+// database, so it has to be there first.
+func (s *Stand) prepareDatabases(ctx context.Context) error {
+	for _, unit := range s.installation.Units {
+		if unit.Program == nil || unit.Program.Prepares == nil {
+			continue
+		}
+		if err := s.compose(ctx, "up", "--detach", unit.Workload); err != nil {
+			return err
+		}
+		if err := s.await(ctx, []installation.Unit{unit}); err != nil {
+			return err
+		}
+		for _, command := range unit.Program.Prepares.Commands {
+			if err := s.once(ctx, unit.Workload+preparing, command); err != nil {
+				return fmt.Errorf("%s does not get its tables: %w", unit.Name, err)
+			}
+		}
+	}
+	return nil
+}
+
+// once runs a command in a container of its own and waits for its end.
+func (s *Stand) once(ctx context.Context, container string, command []string) error {
+	run := []string{"run", "--rm", "--no-deps", "-T", "--entrypoint", command[0], container}
+	return s.compose(ctx, slices.Concat(run, command[1:])...)
 }
 
 // filesOf returns where the stand keeps the files of a program.
@@ -122,8 +168,7 @@ func (s *Stand) checkFiles(ctx context.Context) error {
 			continue
 		}
 		for _, command := range unit.Program.Checks {
-			check := []string{"run", "--rm", "--no-deps", "-T", "--entrypoint", command[0], unit.Workload + "-program"}
-			if err := s.compose(ctx, slices.Concat(check, command[1:])...); err != nil {
+			if err := s.once(ctx, unit.Workload+"-program", command); err != nil {
 				faults = append(faults, fmt.Errorf("%s does not accept its files: %w", unit.Name, err))
 			}
 		}

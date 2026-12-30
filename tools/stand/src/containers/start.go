@@ -55,6 +55,9 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.createStreams(ctx); err != nil {
 		return err
 	}
+	if err := s.prepareDatabases(ctx); err != nil {
+		return err
+	}
 	if err := s.compose(ctx, "up", "--detach"); err != nil {
 		return err
 	}
