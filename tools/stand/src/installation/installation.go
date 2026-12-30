@@ -146,19 +146,29 @@ func (i *Installation) Users(program string) []string {
 	return users
 }
 
+// Reaches returns the workloads that a program calls through its companion.
+func (i *Installation) Reaches(program Unit) []string {
+	reached := slices.Clone(program.Programs)
+	for _, name := range program.Calls {
+		reached = append(reached, i.Provider(name))
+	}
+	slices.Sort(reached)
+	return slices.Compact(reached)
+}
+
 // Edges describes all connections in the order of the units: who calls and follows whom, and which
 // contracts nobody provides yet.
 func (i *Installation) Edges() string {
 	var text strings.Builder
 	for _, unit := range i.Units {
-		if unit.Program != nil {
-			fmt.Fprintf(&text, "%s (%s) is the program %s\n", unit.Name, unit.Workload, unit.Program.Image)
-			if unit.Program.Everyone {
-				fmt.Fprintf(&text, "  every unit uses it\n")
-			}
-			continue
+		switch program := unit.Program; {
+		case program == nil:
+			fmt.Fprintf(&text, "%s (%s) provides %s\n", unit.Name, unit.Workload, strings.Join(unit.Provides, ", "))
+		case program.Everyone:
+			fmt.Fprintf(&text, "%s (%s) is the program %s for every unit\n", unit.Name, unit.Workload, program.Image)
+		default:
+			fmt.Fprintf(&text, "%s (%s) is the program %s\n", unit.Name, unit.Workload, program.Image)
 		}
-		fmt.Fprintf(&text, "%s (%s) provides %s\n", unit.Name, unit.Workload, strings.Join(unit.Provides, ", "))
 		for _, name := range unit.Calls {
 			fmt.Fprintf(&text, "  calls %s at %s\n", name, i.Provider(name))
 		}

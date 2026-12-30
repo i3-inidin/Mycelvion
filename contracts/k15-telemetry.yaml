@@ -3,13 +3,16 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.4.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
   whether it can ever hold content or a person. The value of a measurement or a step is a name or a
   reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and
   e-mail addresses become [person].
+  The place says where a name may stand: all are measurements, steps and log lines; steps are steps and
+  log lines; logs are log lines only. The store keeps a series for every combination of values that a
+  measurement has, so a name whose values never come back, such as a run, has no place there.
 # What a report says about its sender.
 sender:
   - { name: service.namespace, holds: The word mycelvion }
@@ -18,13 +21,13 @@ sender:
   - { name: service.instance.id, holds: Random name of this start of the unit }
   - { name: mycelvion.installation, holds: Name of the installation }
 names:
-  # Names for measurements, steps and log lines. Their values are names and references, never texts.
+  # Names for more than log lines. Their values are names and references, never texts.
   - { name: operation, place: all, holds: "Operation of a contract, or unknown" }
   - { name: caller, place: all, holds: Workload that sent a request }
   - { name: provider, place: all, holds: Workload that got a request }
   - { name: code, place: all, holds: "Error code, or ok" }
   - { name: origin, place: all, holds: Error code of the first cause in another component }
-  - { name: run, place: all, holds: Identifier of the run }
+  - { name: run, place: steps, holds: Identifier of the run }
   - { name: kind, place: all, holds: "Kind of a thing that is counted, in a word of the code" }
   - { name: outcome, place: all, holds: "How something ended, in a word of the code" }
   - { name: subject, place: all, holds: "Subject on the event transport, never a person" }
@@ -83,7 +86,7 @@ measurements:
     attributes: [provider, operation, code]
     holds: Requests the unit sent, by duration
   - name: ready
-    unit: "1"
+    unit: "{unit}"
     attributes: []
     holds: 1 when the unit is ready
   - name: notices

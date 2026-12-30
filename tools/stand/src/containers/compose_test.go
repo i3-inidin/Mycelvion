@@ -139,6 +139,41 @@ func TestAProgramIsReachedOnlyThroughItsCompanion(t *testing.T) {
 	})
 }
 
+func TestAProgramCallsThroughItsCompanion(t *testing.T) {
+	described := installation.Program{Image: "x:1.0", User: "1000:1000", Port: 6000, Health: "/", Memory: 64}
+	divided := described
+	divided.Paths = map[string]int{"/v1/traces": 6002, "/intake": 6001}
+	content := composed(t, func(units *installation.Installation) {
+		units.Units = append(units.Units,
+			installation.Unit{Name: "k05-cache", Workload: "k05-cache", Program: &divided},
+			installation.Unit{Name: "k05-index", Workload: "k05-index", Program: &described,
+				Programs: []string{"k05-cache"}, Calls: []string{"k14.halt.v1"}})
+	})
+	companion := content.Services["k05-index"]
+	hasSettings(t, companion, map[string]string{
+		"MYCELVION_K05_PROGRAM_REACHES":         "k05-cache,k14",
+		"MYCELVION_K05_PROGRAM_OUTBOUND_LISTEN": "companion:8480",
+		"MYCELVION_K05_K05_CACHE_ADDRESS":       "https://k05-cache:8443",
+		"MYCELVION_K05_K14_ADDRESS":             "https://k14:8443",
+		"MYCELVION_K05_PROGRAM_PATHS":           "",
+	})
+	if aliases := companion.Networks["k05-index"].Aliases; len(aliases) != 1 || aliases[0] != "companion" {
+		t.Errorf("the program finds its companion as %q", aliases)
+	}
+	if aliases := companion.Networks[platform].Aliases; len(aliases) != 0 {
+		t.Errorf("the units find the companion as %q", aliases)
+	}
+	hasSettings(t, content.Services["k05-cache"], map[string]string{
+		"MYCELVION_K05_PROGRAM_CALLERS":         "k05-index",
+		"MYCELVION_K05_PROGRAM_PATHS":           "/intake=k05-cache-program:6001,/v1/traces=k05-cache-program:6002",
+		"MYCELVION_K05_PROGRAM_REACHES":         "",
+		"MYCELVION_K05_PROGRAM_OUTBOUND_LISTEN": "",
+	})
+	if variables := content.Services["k05-index-program"].Environment; len(variables) != 0 {
+		t.Errorf("the program gets %v", variables)
+	}
+}
+
 func TestEveryUnitReportsToTheCollector(t *testing.T) {
 	content := composed(t, func(*installation.Installation) {})
 	for name, each := range content.Services {
