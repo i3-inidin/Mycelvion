@@ -119,7 +119,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k09.events.v1` | K09 | K05, K12, K15, K17 | AsyncAPI | draft, [file](../contracts/k09-events.asyncapi.yaml) |
 | `k10.model.v1` | K10 | K05, K06, K09, K12, K15, K16; K01 (`k01-voice`, speech only) | OpenAPI | draft, [file](../contracts/k10-model.openapi.yaml) |
 | `k10.events.v1` | K10 | K05, K09, K14, K15, K16 | AsyncAPI | draft, [file](../contracts/k10-events.asyncapi.yaml) |
-| `k16.budget.v1` | K16 | K01, K06, K10, K11, K15, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
+| `k16.budget.v1` | K16 | K01, K06, K10, K11, K15, K17, K19 | OpenAPI | draft, [file](../contracts/k16-budget.openapi.yaml) |
 | `k16.events.v1` | K16 | K01, K10, K11, K15, K21 | AsyncAPI | draft, [file](../contracts/k16-events.asyncapi.yaml) |
 | `k14.halt.v1` | K14 | all crossings, K01, K03, K05, K06, K07, K15, K18, K19, K20, K21 | OpenAPI | draft, [file](../contracts/k14-halt.openapi.yaml) |
 | `k14.events.v1` | K14 | K02, K06, K15, K17, K19, K21 | AsyncAPI | draft, [file](../contracts/k14-events.asyncapi.yaml) |
