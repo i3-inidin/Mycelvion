@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Refusals are written into the evidence chain before the answer leaves, where the error catalogue asks for it.
 - Errors of an operation in a form of its own, where its contract declares one, such as OAuth.
 - Operations that also run during a halt.
+- Operations that are called from outside the platform, by somebody whose proof the unit checks itself.
 - Client that calls by contract, keeps the origin of errors, repeats at most once, and follows streams of events.
 - Start, settings, health and orderly end of a unit.
 - Test installation with real identities, and a log that tests can wait for.
