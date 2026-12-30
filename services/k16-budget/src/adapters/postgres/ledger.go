@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -74,6 +75,10 @@ type Ledger struct {
 	// proving has a place for every transaction that may wait for K13.
 	proving chan struct{}
 	levels  levels
+
+	mu sync.Mutex
+	// overdue says why something that is too old is still there.
+	overdue error
 }
 
 // NewLedger returns the ledger in a database that has the schema of Migrations.

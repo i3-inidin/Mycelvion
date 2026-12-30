@@ -21,6 +21,8 @@ const standardConnections, leastConnections, mostConnections = 10, 2, 200
 type Config struct {
 	// FactsAddress is where K02 answers questions about people.
 	FactsAddress string
+	// PrivacyAddress is where K17 takes confirmations and knows the legal holds.
+	PrivacyAddress string
 	// Calendar says when periods begin in the time zone of the installation.
 	Calendar periods.Calendar
 	// Least is how many people have to be behind a figure that others see.
@@ -35,7 +37,7 @@ func Read(settings *config.Reader) (Config, error) {
 	connections := settings.Number("DATABASE_CONNECTIONS", standardConnections, leastConnections, mostConnections)
 	read := Config{
 		Least:   people.Least(settings.Number("REPORT_PEOPLE", standardPeople, leastPeople, mostPeople)),
-		Proving: connections / 2,
+		Proving: connections / 2, PrivacyAddress: settings.Address("K17_ADDRESS"),
 	}
 	if settings.Optional("FACTS_ADDRESS", "") == "" {
 		// One unit of K02 answers everything unless the installation runs its directory apart.

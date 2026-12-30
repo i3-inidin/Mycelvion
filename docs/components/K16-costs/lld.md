@@ -122,13 +122,13 @@ One row per calendar month, combination of groups and task type; per month, rows
 
 ### 4.3 Data requests and the end of retention (K17)
 
-K16 is a holder of personal data (K17 LLD 2). It follows `k17.request.opened`, keeps the request until 30 days after its due date and works on it on its own account:
+K16 is a holder of personal data (K17 LLD 2). It takes the requests of people from the events of K17 and works on them on its own account, as every holder does (K17 LLD 3.2):
 
 | Kind | What K16 does | Confirmation |
 |---|---|---|
 | Access | Offers the usage records of the person to K17 under `GET /v1/data-requests/{request}/usage` | `done` with this address, or `nothing_held` |
 | Erasure | Deletes at once: usage records, reservations that have ended, counters, budgets for this person alone, and the answers kept for repeated requests | `done`, or `nothing_held` |
-| Rectification, objection | Nothing by itself: records are measurements of calls, not statements about the person. The data protection officer decides | `partial` with this note |
+| Rectification, objection | Nothing by itself: records are measurements of calls, not statements about the person. The data protection officer decides | `partial` with this note, or `nothing_held` |
 
 What stays after an erasure names neither the person nor their groups, agent or run:
 
@@ -138,7 +138,9 @@ What stays after an erasure names neither the person nor their groups, agent or 
 
 Counters of the running period go as well. They would hold nobody to a budget any more: after the erasure K02 knows the person under a new pseudonym, for which every budget begins anew. For the same reason a budget for this person alone has no use; its deletion writes `k16.budget`, which waits in the transaction like the entries in 3.4.
 
-**End of retention.** K16 deletes what is older than section 2 says. The limits are beginnings of days and move an hour after midnight, so no report loses its first day while it is computed.
+**Second look.** Somebody can still be at work while K16 erases them: K02 ends their sessions for the same request, but calls that have begun go on. An hour later, when all their tokens and leases are over, K16 looks again. It confirms the erasure as soon as such a look finds nothing new.
+
+**End of retention.** K16 deletes what is older than section 2 says. The limits are beginnings of days and move an hour after midnight, so no report loses its first day while it is computed. After a failure K16 tries again every minute.
 
 **Legal holds.** Before K16 deletes rows of a person, for a request or at the end of retention, it asks K17 (K17 LLD 3.1). Rows under a hold stay; a request is then confirmed with `refused_legal_hold` and completed when the hold is gone. Without an answer of K17 rows of people stay too, and the unit's health says so. Rows of services and rows without a person are deleted all the same.
 
@@ -156,14 +158,14 @@ Counters of the running period go as well. They would hold nobody to a budget an
 | K13 down | Limit checks for actions and changes of budgets and limits halt (I-03); budget reservations for models continue, because K10 writes `f.model` with cost anyway. What waits for K13 takes at most half of the connections to the database, so a slow K13 does not hold up reservations |
 | K02 down | Reservations for which the groups of a person matter halt as soon as the facts K16 has are over (10 s); without such budgets in the area nothing changes |
 | K03 down | Administration and reports halt; a person's own budgets, reservations and limit checks continue |
-| K17 down | Data requests wait; nothing personal is deleted |
+| K17 down | Data requests wait; nothing personal is deleted; the health report says both |
 | Event transport down | Events wait in the database of K16 and follow later |
 
 ---
 
 ## 6. Tests
 
-Concurrency (no overspend with 1,000 parallel reservations against one budget), tiered budgets (most restrictive wins), lease expiry, period change at midnight and month end, reports without per-person data, small-group merging, contract tests.
+Concurrency (no overspend with 1,000 parallel reservations against one budget), tiered budgets (most restrictive wins), lease expiry, period change at midnight and month end, reports without per-person data, small-group merging, contract tests, an erasure that leaves the sums as they are, the end of retention with and without a legal hold.
 
 ---
 
@@ -183,6 +185,5 @@ Concurrency (no overspend with 1,000 parallel reservations against one budget), 
 | Design | Code | Reason |
 |---|---|---|
 | Reporter, an hourly job (1) | A report is computed from the usage records when somebody asks for it; if that takes longer than 30 s, it is refused and never cut | How many different people are behind a row cannot be added up from prepared sums. A second copy of the usage needs a measurement that shows the first is too slow |
-| Data requests and the end of retention (4.3) | The rules and statements are there, but nothing calls them yet: `exportUsage` answers `not_built`, and nothing is deleted | They need K17 and what all holders of personal data have in common |
 | Sharded counters for soft budgets above 500 calls/s (5) | Every counter is one row under a lock | A second way of counting needs a measurement that shows the first is too slow |
 | Caps of external channels (3.2a), reservations inside a larger one (L16-3) | Not built | They come with their callers, in stages 2 and 3 |
