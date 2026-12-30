@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.9 (holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
+| **Version** | 30 Dec 2026, draft 0.10 (repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | Request service | Data requests, their states and deadlines, legal holds, proof packages | Go, PostgreSQL |
 | Holder registry | Which components hold personal data of which kind, and how they erase | Contract `k17.holders.v1`, versioned, part of the image |
-| Holder side | What every holder does the same way: follow requests, ask for legal holds, confirm (3.2) | Go library `libs/go-privacy` |
+| Holder side | What every holder does the same way: follow requests, ask for legal holds, confirm (3.2) | Go library [`libs/go-privacy`](../../../libs/go-privacy/README.md) |
 | Fact sheet generator | AI fact sheet and records of processing from configuration | Go; Markdown and PDF output |
 | Review views | Read-only views for the review role | Served through K01 |
 
@@ -32,7 +32,7 @@ The registry is the contract [`k17.holders.v1`](../../../contracts/k17-holders.y
 | K09 | Objects whose content is about the person, as identified by the request (e.g. the person's own mailbox items, documents they own) | Search by the person's identifiers in their own items | Objects erased (K09 LLD 3.4), derivatives invalidated |
 | K12 | Personal store, run records | Export of personal entries | Run records' references removed. Ring `k12.user/<pseudonym>` (3.4) |
 | K13 | Personal parts of entries | Audit package with personal parts for this person (approval needed) | Index of the person removed. Rings `k13.person/<pseudonym>/<year>/<class>` (3.4) |
-| K16 | Usage records | Own usage | Rows deleted after budget period |
+| K16 | Usage records, reservations, counters | Own usage | Rows deleted at once; sums without a person stay |
 
 Two components are not asked:
 
@@ -77,7 +77,7 @@ A legal hold keeps a person's data that the controller needs for the establishme
 
 ### 3.2 What a holder does
 
-Every holder does the same, so units in Go use the library `libs/go-privacy`; the holder itself only says what it has, hands over and erases.
+Every holder does the same, so units in Go use the library [`libs/go-privacy`](../../../libs/go-privacy/README.md); the holder itself only says what it has, hands over and erases. The library brings the cases that every holder has to pass in its tests.
 
 1. It follows `mycelvion.k17.requests` and keeps every request that names it in its own database, in the same step in which it accepts the event.
 2. **Access:** it answers `done` with the address of the export, or `nothing_held`. An export is an operation of the holder's own contract under `GET /v1/data-requests/{request}/…`, only for K17 and with purpose `system.data-requests`: it knows the request from the event, gives at most 1,000 records at a time, the oldest first, and names the following page as `next`, which the caller sends as `after`. The holder registry names the operation; K17 calls no address that a confirmation names. A holder whose entry names no operation yet cannot confirm that it has data: K17 refuses that, because the person would never get it.
@@ -85,7 +85,11 @@ Every holder does the same, so units in Go use the library `libs/go-privacy`; th
 4. **Rectification and objection:** what a holder cannot decide itself, it confirms as `partial` with a note in fixed words, e.g. that names come from the customer's IDM.
 5. Before it deletes data of a person at the end of retention, it asks for legal holds in the same way.
 
-Events can come twice and a confirmation can be repeated: acting twice changes nothing, and K17 records the same confirmation once. If K17 cannot be reached, the request waits in the holder and is tried again, nothing is deleted, and the health report of the holder says so. A holder keeps a request until 30 days after its due date, because K17 fetches the export later.
+Events can come twice and a confirmation can be repeated: acting twice changes nothing, and K17 records the same confirmation once. If K17 cannot be reached, the request waits in the holder and is tried again, nothing is deleted, and the health report of the holder says so.
+
+The event transport keeps an event for seven days (ADR-0036). A holder that does not run for longer would never learn of a request, so K17 publishes `k17.request.opened` again every six days for the holders that have not confirmed yet, and `k17.request.resumed` for those that have refused an erasure that no legal hold keeps back any more. A holder that has confirmed already sends its confirmation again.
+
+A holder keeps a request until 30 days after `k17.request.completed`, because K17 fetches the export then, at the longest until a year after the due date. After `k17.request.rejected` it drops it at once.
 
 ### 3.3 States, deadline and decisions of the controller
 

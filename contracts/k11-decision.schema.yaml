@@ -4,10 +4,10 @@ title: "K11 signed decision (contract k11.decision.v1)"
 description: >
   Claims of the decision K11 signs when a declaration has passed every step before the token
   (K11 LLD 3.1 and 3.3): a JWS in compact form with typ mycelvion-decision+jwt, ML-DSA-65, K18
-  purpose k11.decision. K19 takes from it what its token says about the action, because its own
-  request names only the declaration (K19 LLD 1 and 3), and compares the rest with the access token
-  and with K03 and K16. K11 signs no refusal and no referral, so a signature always means allow.
-  Version 0.1.0. Licence AGPL-3.0-only.
+  purpose k11.decision. K11 hands it in when it asks K19 for the token. K19 takes from it what the
+  token says about the action, compares the rest with the access token, and asks K03 and K16 itself
+  (K19 LLD 1 and 3). K11 signs no refusal and no referral, so a signature always means allow.
+  Version 0.1.1. Licence AGPL-3.0-only.
 x-mycelvion-contract: k11.decision.v1
 x-mycelvion-consumers: [k19]
 type: object
@@ -18,7 +18,7 @@ additionalProperties: false
 properties:
   jti: { $ref: "common.yaml#/$defs/Id", description: "ID of the decision; decisions.k11 of the token" }
   iat: { type: integer }
-  exp: { type: integer, description: "iat + 60; K19 refuses an older decision, as it does for K03" }
+  exp: { type: integer, description: "iat + 60; K19 refuses an older decision" }
   result: { const: allow }
   declaration: { $ref: "common.yaml#/$defs/Id" }
   sub: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym", description: Principal of the declaration }

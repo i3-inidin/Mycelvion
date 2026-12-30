@@ -1,0 +1,74 @@
+# Alerts about the answers that units give each other (K15 LLD 2.1 and 3). Every error code has a level in
+# the catalogue of its component (ADR-0042), and the unit that answers reports it with the code. So a new
+# code needs no rule of its own. What is new in a time is worked out as in units.yaml.
+groups:
+  - name: requests
+    rules:
+      - record: mycelvion:errors:total
+        expr: >
+          sum by (service_name, instance, caller, code, alert) (
+            {__name__=~"mycelvion_k.._requests_duration_seconds_count", alert=~"page|warning"})
+
+      - alert: SeriousError
+        expr: >
+          sum by (service_name, caller, code) (
+            mycelvion:errors:total{alert="page"}
+            - (last_over_time(mycelvion:errors:total{alert="page"}[1h] offset 5m)
+              or mycelvion:errors:total{alert="page"} * 0)
+          ) > 0
+        labels: { level: page }
+        annotations:
+          summary: >-
+            {{ $labels.code }} from {{ $labels.service_name }} to {{ $labels.caller }}, in 5 minutes: {{ $value }}
+
+      - alert: RepeatedError
+        expr: >
+          sum by (service_name, caller, code) (
+            mycelvion:errors:total{alert="warning"}
+            - (last_over_time(mycelvion:errors:total{alert="warning"}[1h] offset 15m)
+              or mycelvion:errors:total{alert="warning"} * 0)
+          ) >= 5
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            {{ $labels.code }} from {{ $labels.service_name }} to {{ $labels.caller }}, in 15 minutes: {{ $value }}
+
+      # A halt has its own alert, a queue that is full its own code, and what is not built yet is no fault.
+      - alert: ErrorBudgetUsedUp
+        expr: >
+          sum by (service_name) (rate({__name__=~"mycelvion_k.._requests_duration_seconds_count",
+            code=~"k..[.](halted|internal|unavailable)[.].+",
+            code!~"k..[.](halted[.]halt|unavailable[.](not_built|overloaded))"}[5m]))
+          / sum by (service_name) (rate({__name__=~"mycelvion_k.._requests_duration_seconds_count"}[5m])) > 0.01
+          and sum by (service_name) (increase({__name__=~"mycelvion_k.._requests_duration_seconds_count",
+            code=~"k..[.](halted|internal|unavailable)[.].+",
+            code!~"k..[.](halted[.]halt|unavailable[.](not_built|overloaded))"}[15m])) >= 5
+        for: 10m
+        labels: { level: page }
+        annotations:
+          summary: >-
+            {{ $labels.service_name }} fails to answer {{ $value | humanizePercentage }} of all requests
+
+  - name: step tokens
+    # The number of samples in seven days below depends on it.
+    interval: 1m
+    rules:
+      - record: mycelvion:step_tokens:refused1h
+        expr: >
+          sum by (service_name) (
+            {__name__=~"mycelvion_k.._requests_duration_seconds_count",
+              code=~"k..[.](forbidden[.]step|conflict[.]step_used)"}
+            - (last_over_time({__name__=~"mycelvion_k.._requests_duration_seconds_count",
+                code=~"k..[.](forbidden[.]step|conflict[.]step_used)"}[1d] offset 1h)
+              or {__name__=~"mycelvion_k.._requests_duration_seconds_count",
+                code=~"k..[.](forbidden[.]step|conflict[.]step_used)"} * 0))
+
+      # An hour without a refusal has no sample and counts as zero.
+      - alert: StepTokensRefused
+        expr: >
+          mycelvion:step_tokens:refused1h >= 5
+          and mycelvion:step_tokens:refused1h > 3 * sum_over_time(mycelvion:step_tokens:refused1h[7d]) / (7 * 24 * 60)
+        labels: { level: warning }
+        annotations:
+          summary: >-
+            {{ $labels.service_name }} has refused {{ $value }} step tokens in an hour, far more than usual

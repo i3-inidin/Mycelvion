@@ -1,0 +1,4 @@
+contracts/k10-provider.openapi.yaml -> src/api/generated/k10.provider.v1.json
+contracts/k10-errors.yaml -> src/api/generated/k10.errors.v1.json
+contracts/k18-secrets.openapi.yaml -> src/adapters/secrets/generated/k18.secrets.v1.json
+contracts/k18-events.asyncapi.yaml -> src/adapters/secrets/generated/k18.events.v1.json

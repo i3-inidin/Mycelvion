@@ -14,13 +14,14 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-trust v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0
+	golang.org/x/text v0.45.0
 )
 
 require (
 	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0 // indirect
-	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/nats-io/nats.go v1.56.0 // indirect
 	github.com/nats-io/nkeys v0.4.16 // indirect
@@ -28,7 +29,6 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/text v0.45.0 // indirect
 )
 
 replace (

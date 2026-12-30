@@ -70,10 +70,13 @@ func Outage(t *testing.T, during func()) {
 	if err := running.Stop(); err != nil {
 		t.Fatal(err)
 	}
+	// The other tests need the server also when the function ends this one.
+	defer func() {
+		if err := running.Continue(); err != nil {
+			t.Error(err)
+		}
+	}()
 	during()
-	if err := running.Continue(); err != nil {
-		t.Fatal(err)
-	}
 }
 
 // Settings creates an empty database and returns the settings with which a unit opens it.

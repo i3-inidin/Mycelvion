@@ -9,8 +9,13 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/access"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/intake"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/desk"
 )
 
 // version is set when the image is built.
@@ -27,18 +32,32 @@ func component() unit.Component {
 
 // build connects the unit. An operation without a handler answers that it is not built yet. A unit
 // whose configuration cannot work does not start.
-func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
+func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := config.Read(base.Settings); err != nil {
+	chosen, err := config.Read(base.Settings)
+	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Report); err != nil {
+	bus, err := events.Connect(base, api.Report)
+	if err != nil {
 		return nil, err
 	}
+	database, err := postgres.Open(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	changes := journal.New(database, kernel.Evidence(), bus, postgres.Notes{}, base.Log)
+	changes.Attach(base)
+	records := postgres.New(database, base.Catalogue, changes)
+	records.Enforce(base, chosen.Rules)
+	if err := intake.Follow(bus, desk.NewIntake(records, chosen.Grouping)); err != nil {
+		return nil, err
+	}
+	answers := api.New(desk.New(access.New(kernel.Decisions()), records), records)
 	return base.Serve(kernel.Guarded(kernel.Halts(false),
-		server.Provided{Contract: api.Incidents},
+		server.Provided{Contract: api.Incidents, Handlers: answers.Handlers()},
 	))
 }

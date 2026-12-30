@@ -1,6 +1,7 @@
 //! The client side of connections between components, and the HTTP client on top of it.
 
 use std::io;
+use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -15,7 +16,7 @@ use hyper_util::client::legacy::connect::{Connected, Connection};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use rustls::pki_types::ServerName;
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::net::TcpStream;
+use tokio::net::{TcpStream, lookup_host};
 use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
@@ -31,8 +32,15 @@ const IDLE: Duration = Duration::from_secs(90);
 const IDLE_CONNECTIONS: usize = 16;
 const MAX_HEADERS: u32 = 64 << 10;
 
+/// How long nothing may come on a connection before its other end is asked whether it is still
+/// there, and also how long that end has to answer.
+const QUIET: Duration = Duration::from_secs(5);
+
 /// Calls one component over HTTP. Its connections come from a [`Connector`].
 pub type Transport = Client<Connector, Full<Bytes>>;
+
+/// A checked connection.
+type Secured = TlsStream<TcpStream>;
 
 /// How far a connector checks its server.
 pub(crate) enum Proof {
@@ -115,13 +123,38 @@ impl Connector {
             return Err(Refusal::Unreachable("address without a host".to_owned()));
         };
         let port = address.port_u16().unwrap_or(443);
-        let stream = timeout(HANDSHAKE, TcpStream::connect((host, port)))
+        let places: Vec<SocketAddr> = timeout(HANDSHAKE, lookup_host((host, port)))
             .await
-            .map_err(|_| Refusal::Unreachable("no connection in time".to_owned()))?
-            .and_then(|stream| stream.set_nodelay(true).map(|()| stream))
-            .map_err(|error| Refusal::Unreachable(describe(&error)))?;
-        let secured = self.secure(host, stream).await?;
+            .map_err(|_| Refusal::Unreachable("no address in time".to_owned()))?
+            .map_err(|error| Refusal::Unreachable(describe(&error)))?
+            .collect();
+        let secured = self.reach(host, &places).await?;
         Ok(Channel(TokioIo::new(secured)))
+    }
+
+    /// Connects to the first address of a host at which the component proves its name. All share
+    /// the time: an instance whose machine is gone or whose process hangs gives no answer in its
+    /// share, and so it does not hide the others.
+    async fn reach(&self, host: &str, places: &[SocketAddr]) -> Result<Secured, Refusal> {
+        let number = u32::try_from(places.len()).unwrap_or(u32::MAX);
+        let mut refusal = Refusal::Unreachable("host without an address".to_owned());
+        for place in places {
+            match timeout(HANDSHAKE / number, self.connect(host, *place)).await {
+                Ok(Ok(stream)) => return Ok(stream),
+                Ok(Err(reason)) => refusal = reason,
+                Err(_) => refusal = Refusal::Unreachable(format!("{place} did not answer in time")),
+            }
+        }
+        Err(refusal)
+    }
+
+    /// Connects to one address of a host.
+    async fn connect(&self, host: &str, place: SocketAddr) -> Result<Secured, Refusal> {
+        let stream = TcpStream::connect(place)
+            .await
+            .and_then(|stream| stream.set_nodelay(true).map(|()| stream))
+            .map_err(|error| Refusal::Unreachable(format!("{place}: {}", describe(&error))))?;
+        self.secure(host, stream).await
     }
 }
 
@@ -139,19 +172,25 @@ impl Service<Uri> for Connector {
     }
 }
 
-/// Returns the HTTP client over a connector.
+/// Returns the HTTP client over a connector. It gives up a connection whose other end is gone
+/// without a word, as after a loss of power; otherwise all calls would go on waiting for that end,
+/// although another instance of the component could answer them.
 pub(crate) fn transport(connector: Connector) -> Transport {
     Client::builder(TokioExecutor::new())
+        .timer(TokioTimer::new())
         .pool_timer(TokioTimer::new())
         .pool_idle_timeout(IDLE)
         .pool_max_idle_per_host(IDLE_CONNECTIONS)
         .http1_max_buf_size(MAX_HEADERS as usize)
         .http2_max_header_list_size(MAX_HEADERS)
+        .http2_keep_alive_interval(QUIET)
+        .http2_keep_alive_timeout(QUIET)
+        .http2_keep_alive_while_idle(true)
         .build(connector)
 }
 
 /// A checked connection as the HTTP client uses it.
-pub struct Channel(TokioIo<TlsStream<TcpStream>>);
+pub struct Channel(TokioIo<Secured>);
 
 impl Connection for Channel {
     fn connected(&self) -> Connected {
@@ -203,3 +242,7 @@ impl Write for Channel {
         Write::poll_write_vectored(Pin::new(&mut self.0), context, data)
     }
 }
+
+#[cfg(test)]
+#[cfg(feature = "local-ca")]
+mod tests;

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k09-ingest.openapi.yaml by tools/contracts/generate.py",
  "contract": "k09.ingest.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "k09-connectors"
  ],
@@ -178,6 +178,9 @@
     },
     "409": {
      "application/problem+json": "op.updateRights.409"
+    },
+    "429": {
+     "application/problem+json": "op.updateRights.429"
     },
     "503": {
      "application/problem+json": "op.updateRights.503"
@@ -416,6 +419,7 @@
       "description": "The source opens the item to the whole organisation; the group configured for that becomes a reader"
      },
      "taken_at": {
+      "description": "When the worker began to read the rights in the source; without it the moment of the call counts. The age of the rights starts then. Rights older than those K09 has change nothing, so that a call that comes late gives nobody back what was taken away\n",
       "$ref": "#/$defs/common.Timestamp"
      },
      "stale": {
@@ -707,6 +711,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.updateRights.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateRights.429": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.updateRights.503": {

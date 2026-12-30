@@ -12,6 +12,7 @@
     "arguments": ["-config.file=/etc/tempo/tempo.yaml"],
     "data": "/var/tempo",
     "files": "/etc/tempo",
+    "checks": [["/tempo", "-config.file=/etc/tempo/tempo.yaml", "-config.verify=true"]],
     "memory": 512
   }
 }

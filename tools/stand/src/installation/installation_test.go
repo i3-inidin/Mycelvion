@@ -151,6 +151,59 @@ func TestAProgramCallsOnlyWhatItsDescriptionNames(t *testing.T) {
 	}
 }
 
+func TestUnitsOfOneProgramShareWhatTheFirstOneHas(t *testing.T) {
+	const first = `{"unit": "k05-assistant", "workload": "k05", "provides": ["k05.assistant.v1"], "calls": [],
+		"database": true}`
+	const further = `{"unit": "k05-assistant", "part": "memory", "workload": "k05-memory", "provides": [],
+		"calls": ["k14.halt.v1"], "database": true}`
+	loaded, err := load(t, map[string]string{"k05-assistant": first, "k05-assistant/unit.memory.json": further})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.Units) != 2 || loaded.Units[0].Workload != "k05" || loaded.Units[0].Part != "" {
+		t.Fatalf("units %+v", loaded.Units)
+	}
+	if memory := loaded.Units[1]; memory.Part != "memory" || memory.First != "k05" || memory.Component() != "k05" {
+		t.Errorf("the further unit is %+v", memory)
+	}
+	poor := strings.Replace(first, `,
+		"database": true`, "", 1)
+	configured := strings.Replace(further, `"database"`, `"configuration": "k05.assistant.v1", "database"`, 1)
+	for fault, units := range map[string]map[string]string{
+		"k05-assistant has the part memory, but no first unit": {"k05-assistant/unit.memory.json": further},
+		"but its first unit has none": {
+			"k05-assistant": poor, "k05-assistant/unit.memory.json": further,
+		},
+		"another configuration than its first unit": {
+			"k05-assistant": first, "k05-assistant/unit.memory.json": configured,
+			"k05-assistant/tests/configuration.json": "{}",
+		},
+		"belongs into unit.memory.json": {"k05-assistant": first, "k05-assistant/unit.other.json": further},
+		"belongs into unit.json":        {"k05-assistant/unit.memory.json": first},
+	} {
+		if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), fault) {
+			t.Errorf("got %v, not %q", err, fault)
+		}
+	}
+}
+
+func TestAProgramForPeopleIsNotPartOfAnInstallation(t *testing.T) {
+	const verifier = `{"unit": "k13-verifier", "provides": [], "calls": [], "standalone": true}`
+	loaded, err := load(t, map[string]string{"k13-verifier": verifier})
+	if err != nil || len(loaded.Units) != 0 {
+		t.Errorf("units %+v, %v", loaded.Units, err)
+	}
+	for _, wrong := range []string{
+		strings.Replace(verifier, `"calls": []`, `"calls": ["k14.halt.v1"]`, 1),
+		strings.Replace(verifier, `"calls": []`, `"calls": [], "database": true`, 1),
+		strings.Replace(verifier, `"calls": []`, `"calls": [], "workload": "k13-verifier"`, 1),
+	} {
+		if _, err := load(t, map[string]string{"k13-verifier": wrong}); err == nil {
+			t.Errorf("an installation takes %s", wrong)
+		}
+	}
+}
+
 func TestAProgramForEveryoneBringsItsFiles(t *testing.T) {
 	loaded, err := installation.Load(os.DirFS(repository))
 	if err != nil {
@@ -234,6 +287,10 @@ func TestConnectionsThatNoContractAllowsAreFaults(t *testing.T) {
 			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": [],
 				"watches": [{"contract": "k05.events.v1", "subject": "mycelvion.k05.answers"}]}`,
 			"k06 is not a consumer of k05.events.v1",
+		},
+		"checks of files that nobody has": {
+			"k05-cache", strings.Replace(cache, `"memory"`, `"checks": [["/bin/check"]], "memory"`, 1),
+			"k05-cache/unit.json",
 		},
 		"field that nobody knows": {
 			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": [],

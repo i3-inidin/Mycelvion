@@ -55,35 +55,28 @@ func TestAComponentReadsOnlyWhatItHasWritten(t *testing.T) {
 		found.Previous != written[0].Hash || found.Source != "spiffe://test/k05" || found.Fields["channel"] != "rest" {
 		t.Errorf("entry %+v", found)
 	}
-	claims := callctx.Token{Subject: person}
-	call, _ := callctx.From(ctx)
-	call.Token = &claims
-	asPerson, cancel := callctx.With(t.Context(), call)
-	defer cancel()
-	other, signed := unit.client("k09", nil), unit.client("k01", unit.kernel.Issuer.Session(claims))
-	run, later := url.Values{"run": {string(call.Run)}}, url.Values{"epoch": {"2"}}
+	other, later := unit.client("k09", nil), url.Values{"epoch": {"2"}}
+	ofType := url.Values{"type": {"f.question"}}
 	for name, test := range map[string]struct {
-		ctx    context.Context
 		caller *client.Client
 		id     string
 		input  client.Input
 		code   string
 	}{
-		"entry of another component": {ctx, other, "getEntry", second, "k13.invalid.not_found"},
+		"entry of another component": {other, "getEntry", second, "k13.invalid.not_found"},
 		"entry that is not there yet": {
-			ctx, own, "getEntry", client.Input{Path: map[string]string{"sequence": "3"}}, "k13.invalid.not_found",
+			own, "getEntry", client.Input{Path: map[string]string{"sequence": "3"}}, "k13.invalid.not_found",
 		},
 		"entry of an epoch that is not there": {
-			ctx, own, "getEntry", client.Input{Path: second.Path, Query: later}, "k13.invalid.not_found",
+			own, "getEntry", client.Input{Path: second.Path, Query: later}, "k13.invalid.not_found",
 		},
-		"search without a run":        {ctx, own, "searchEntries", client.Input{}, "k13.invalid.request"},
-		"entry with a person's token": {asPerson, signed, "getEntry", second, "k13.unavailable.not_built"},
-		"search with a person's token": {
-			asPerson, signed, "searchEntries", client.Input{Query: run}, "k13.unavailable.not_built",
+		"search for everything": {own, "searchEntries", client.Input{}, "k13.invalid.request"},
+		"search for a type without a beginning": {
+			own, "searchEntries", client.Input{Query: ofType}, "k13.invalid.request",
 		},
-		"tree without a checkpoint": {ctx, own, "treeHead", client.Input{}, "k13.forbidden.edge"},
+		"tree without a checkpoint": {own, "treeHead", client.Input{}, "k13.forbidden.edge"},
 	} {
-		if _, err := test.caller.Call(test.ctx, test.id, test.input, nil); codeOf(err) != test.code {
+		if _, err := test.caller.Call(ctx, test.id, test.input, nil); codeOf(err) != test.code {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

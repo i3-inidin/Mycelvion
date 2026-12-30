@@ -1,4 +1,5 @@
-// What one unit says about itself: the file unit.json of its service (contract k18.unit.v1).
+// What one unit says about itself: the file unit.json of its service, or unit.<part>.json for a further unit
+// of the same program (contract k18.unit.v1).
 
 package installation
 
@@ -27,8 +28,12 @@ type Subject struct {
 
 // Unit is what a unit says about itself.
 type Unit struct {
-	Name      string    `json:"unit"`
-	Workload  string    `json:"workload"`
+	Name     string `json:"unit"`
+	Workload string `json:"workload"`
+	// Part is set for every unit of a program but the first, First the workload of that first unit. It
+	// owns the database that all units of the program share.
+	Part      string    `json:"part"`
+	First     string    `json:"-"`
 	Provides  []string  `json:"provides"`
 	Calls     []string  `json:"calls"`
 	Publishes string    `json:"publishes"`
@@ -48,6 +53,8 @@ type Unit struct {
 	Program *Program `json:"program"`
 	// Companion says that the unit stands before programs and has their names.
 	Companion bool `json:"companion"`
+	// Standalone says that people start the program themselves, outside of the installation.
+	Standalone bool `json:"standalone"`
 }
 
 // Volume is a directory of a unit that outlives its container.
@@ -72,9 +79,10 @@ type Program struct {
 	// Everyone says that every unit uses the program.
 	Everyone bool `json:"everyone"`
 	// Files is the directory in which the program finds the files of its service, Content what they
-	// hold, by their paths below that directory.
+	// hold, by their paths below that directory. Checks are the commands that say whether they fit.
 	Files   string            `json:"files"`
 	Content map[string][]byte `json:"-"`
+	Checks  [][]string        `json:"checks"`
 }
 
 // Component returns the number of the component the unit belongs to, e.g. k13.
@@ -127,6 +135,9 @@ func read(repository fs.FS, name string) (Unit, error) {
 	if err := json.Unmarshal(text, &unit); err != nil {
 		return unit, err
 	}
+	if path.Base(name) != fileOf(unit.Part) {
+		return unit, fmt.Errorf("the description of this part belongs into %s", fileOf(unit.Part))
+	}
 	service := path.Dir(name)
 	if unit.Configuration != "" {
 		unit.Document, err = fs.ReadFile(repository, path.Join(service, "tests", "configuration.json"))
@@ -135,6 +146,14 @@ func read(repository fs.FS, name string) (Unit, error) {
 		unit.Program.Content, err = filesIn(repository, path.Join(service, "files"))
 	}
 	return unit, err
+}
+
+// fileOf returns the name of the file that describes a part of a program, or the first unit of it.
+func fileOf(part string) string {
+	if part == "" {
+		return "unit.json"
+	}
+	return "unit." + part + ".json"
 }
 
 // filesIn reads all files below a directory.

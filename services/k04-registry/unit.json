@@ -6,7 +6,20 @@
   ],
   "calls": [
     "k02.identity.v1",
+    "k03.decision.v1",
+    "k08.builder.v1",
     "k13.evidence.v1"
   ],
-  "publishes": "k04.events.v1"
+  "publishes": "k04.events.v1",
+  "follows": [
+    {
+      "contract": "k08.events.v1",
+      "subject": "mycelvion.k08.revalidations"
+    },
+    {
+      "contract": "k21.report.v1",
+      "subject": "mycelvion.k21.incidents"
+    }
+  ],
+  "database": true
 }

@@ -89,6 +89,15 @@ impl Hash {
         }
         Self(text)
     }
+
+    /// Returns the hash itself, without the name of its algorithm.
+    #[must_use]
+    pub fn octets(&self) -> Vec<u8> {
+        let digits = self.0.split_once(':').map_or("", |(_, digits)| digits);
+        let (pairs, _) = digits.as_bytes().as_chunks();
+        let octet = |[high, low]: &[u8; 2]| (value_of(*high) << 4) | value_of(*low);
+        pairs.iter().map(octet).collect()
+    }
 }
 
 /// Names an entry of the evidence chain (K13).
@@ -159,6 +168,15 @@ fn hex_digit(value: u8) -> char {
     } else {
         b'a' + value - 10
     })
+}
+
+/// Returns the value of a lower-case hexadecimal digit.
+fn value_of(digit: u8) -> u8 {
+    if digit.is_ascii_digit() {
+        digit - b'0'
+    } else {
+        digit - b'a' + 10
+    }
 }
 
 fn is_id(text: &str) -> bool {

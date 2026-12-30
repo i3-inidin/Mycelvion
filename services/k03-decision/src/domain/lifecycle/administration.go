@@ -30,6 +30,8 @@ type Store interface {
 	// Change decides about a step while nobody else changes the set, and keeps it. Known are all
 	// versions of the set without their content. When decide returns an error, nothing changes.
 	Change(ctx context.Context, set string, decide func(ctx context.Context, known []Version) (Step, error)) error
+	// Report returns what is known about the version of a set that was put into shadow mode last, or nil.
+	Report(ctx context.Context, set string) (*Report, error)
 }
 
 // Evidence proves a step in the evidence chain. An error means that the step must not take place.
@@ -110,7 +112,7 @@ func (a *Administration) Propose(ctx context.Context, call callctx.Call, content
 	if err := a.may(ctx, call, toManage, resource(content.Set, content.Area), nil); err != nil {
 		return nil, err
 	}
-	hash, err := content.hash()
+	hash, err := content.Digest()
 	if err != nil {
 		return nil, err
 	}

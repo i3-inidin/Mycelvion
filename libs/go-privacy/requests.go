@@ -1,0 +1,159 @@
+// The requests in the database of the component.
+
+package privacy
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// state says what a request waits for; the migration explains the states.
+type state string
+
+const (
+	waiting   state = "waiting"
+	held      state = "held"
+	answered  state = "answered"
+	confirmed state = "confirmed"
+)
+
+// open are the states in which K17 still waits, in the order in which they are measured.
+var open = []state{waiting, held, answered}
+
+// row is a request with what the component has done so far.
+type row struct {
+	Task
+
+	state  state
+	asked  int
+	begun  bool
+	failed bool
+	said   confirmation
+}
+
+const columns = "request::text, kind, subject, due, state, asked, begun, failed IS NOT NULL, confirmation"
+
+const (
+	// accept keeps a request that K17 has sent. K17 sends one again when it misses the confirmation, or
+	// when no legal hold keeps the data any more.
+	accept = `INSERT INTO privacy_request (request, kind, subject, due) VALUES ($1, $2, $3, $4)
+ON CONFLICT (request) DO UPDATE SET asked = privacy_request.asked + 1, next = now(), state = CASE privacy_request.state
+  WHEN 'held' THEN 'waiting' WHEN 'confirmed' THEN 'answered' ELSE privacy_request.state END`
+	end  = "UPDATE privacy_request SET ended = coalesce(ended, now()) WHERE request = $1"
+	drop = "DELETE FROM privacy_request WHERE request = $1"
+
+	due = "SELECT " + columns + ` FROM privacy_request
+WHERE state IN ('waiting', 'answered') AND next <= now() ORDER BY next LIMIT 1`
+	// lock finds nothing when another instance is working on the request, or when it is gone.
+	lock = "SELECT " + columns + ` FROM privacy_request
+WHERE request = $1 AND state = 'waiting' FOR UPDATE SKIP LOCKED`
+	save = `UPDATE privacy_request
+SET state = $2, next = $3, begun = true, confirmation = $4, failed = NULL WHERE request = $1`
+	reach = "UPDATE privacy_request SET state = $3, failed = NULL WHERE request = $1 AND asked = $2"
+	delay = `UPDATE privacy_request
+SET next = now() + make_interval(secs => $2), failed = coalesce(failed, now()) WHERE request = $1`
+
+	// forget deletes what nobody asks for any more: K17 gets exports for seven days after the end. The
+	// year is for requests whose end the component has not heard of.
+	forget = `DELETE FROM privacy_request WHERE state = 'confirmed'
+AND (ended < now() - interval '30 days' OR due < now() - interval '1 year')`
+	count = `SELECT state, count(*), count(failed), coalesce(min(failed), now()) FROM privacy_request
+WHERE state <> 'confirmed' GROUP BY state`
+	exporting = `SELECT subject FROM privacy_request
+WHERE request = $1 AND kind = 'access' AND state IN ('answered', 'confirmed')`
+)
+
+// find reads one request; there may be none.
+func find(ctx context.Context, tx pgx.Tx, query string, arguments ...any) (row, bool, error) {
+	var found row
+	var request, subject, reached, kind string
+	var limit time.Time
+	var said []byte
+	err := tx.QueryRow(ctx, query, arguments...).Scan(
+		&request, &kind, &subject, &limit, &reached, &found.asked, &found.begun, &found.failed, &said)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row{}, false, nil
+	}
+	if err != nil {
+		return row{}, false, err
+	}
+	found.Task = Task{
+		Request: wire.ID(request), Kind: Kind(kind), Subject: wire.Pseudonym(subject), Due: wire.At(limit),
+	}
+	found.state = state(reached)
+	if err := json.Unmarshal(said, &found.said); err != nil {
+		return row{}, false, fmt.Errorf("confirmation of request %s: %w", request, err)
+	}
+	return found, true, nil
+}
+
+// after returns the request after a step of the component. The export is the operation from which K17
+// gets data of a person, or nil.
+func (r row) after(answer Answer, export *contract.Operation) (row, error) {
+	if answer.handsOver {
+		if export == nil {
+			return r, errors.New("the registry of the holders names no export of the component")
+		}
+		address, err := export.URL(map[string]string{"request": string(r.Request)}, nil)
+		if err != nil {
+			return r, err
+		}
+		answer.said.Export = address
+	}
+	said, err := r.said.with(r.Kind, r.begun, answer)
+	if err != nil {
+		return r, err
+	}
+	r.said, r.begun, r.state = said, true, answered
+	if answer.goesOn {
+		r.state = waiting
+	}
+	return r, nil
+}
+
+// keep writes the request after a step.
+func (r row) keep(ctx context.Context, tx pgx.Tx, then time.Time) error {
+	said, err := json.Marshal(r.said)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, save, string(r.Request), string(r.state), then, said)
+	return err
+}
+
+// backlog is what K17 still waits for.
+type backlog struct {
+	waits map[state]int
+	// failed counts the requests that the component has tried in vain, the first one since.
+	failed int
+	since  time.Time
+}
+
+// read counts the requests by their states.
+func (b *backlog) read(ctx context.Context, tx pgx.Tx) error {
+	rows, err := tx.Query(ctx, count)
+	if err != nil {
+		return err
+	}
+	b.waits, b.since = map[state]int{}, time.Now()
+	var reached string
+	var number, failed int
+	var since time.Time
+	_, err = pgx.ForEachRow(rows, []any{&reached, &number, &failed, &since}, func() error {
+		b.waits[state(reached)] = number
+		b.failed += failed
+		if failed > 0 && since.Before(b.since) {
+			b.since = since
+		}
+		return nil
+	})
+	return err
+}

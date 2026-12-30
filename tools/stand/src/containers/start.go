@@ -37,6 +37,9 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.compose(ctx, "up", "--detach", outside.ProviderName); err != nil {
 		return err
 	}
+	if err := s.checkFiles(ctx); err != nil {
+		return err
+	}
 	if err := s.compose(ctx, "up", "--detach", "--wait", Authority); err != nil {
 		return err
 	}
@@ -151,7 +154,7 @@ func (s *Stand) createDatabases(ctx context.Context) error {
 		return fmt.Errorf("the database does not answer: %w", err)
 	}
 	for _, unit := range s.installation.Units {
-		if unit.Database {
+		if unit.Database && unit.Part == "" {
 			err = errors.Join(err, s.createDatabase(ctx, connection, unit))
 		}
 	}
@@ -160,7 +163,7 @@ func (s *Stand) createDatabases(ctx context.Context) error {
 
 // createDatabase makes the owner and the database of one unit.
 func (s *Stand) createDatabase(ctx context.Context, connection *pgx.Conn, unit installation.Unit) error {
-	password, err := os.ReadFile(s.path("database", unit.Workload, "password"))
+	password, err := os.ReadFile(s.path("database", unit.First, "password"))
 	if err != nil {
 		return err
 	}
@@ -176,9 +179,10 @@ func (s *Stand) createDatabase(ctx context.Context, connection *pgx.Conn, unit i
 	return nil
 }
 
-// databaseOf returns the name of the database of a unit and of its owner.
+// databaseOf returns the name of the database of a unit and of its owner. All units of a program have the
+// database of the first one.
 func databaseOf(unit installation.Unit) string {
-	return strings.ReplaceAll(unit.Workload, "-", "_")
+	return strings.ReplaceAll(unit.First, "-", "_")
 }
 
 // createStreams makes the streams and consumers of all units.

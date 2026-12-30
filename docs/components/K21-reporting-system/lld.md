@@ -48,7 +48,7 @@ A component reports with its own events; K21 follows them (ADR-0036). A person r
 
 ## 2. Processing
 
-1. **Normalise** each signal to (source, kind, agent, tool, action type, area, run, codes, evidence references, time). The ID of the event is the ID of the signal, so one that comes twice counts once.
+1. **Normalise** each signal to (source, kind, agent, tool, action type, area, run, codes, evidence references, time). The ID of the event is the ID of the signal, so one that comes twice counts once. What a source names in a form that no contract can carry is left out, and the code `unreadable.<part>` says so: the signal is more important than the name.
 2. **Group** into an open incident of the same kind about the same agent; without an agent the same tool, then action type, then reference. An execution without a certain outcome is about its tool first, because the tool owner has to clear it up. The last signal must not be older than the grouping window (default 24 h), else a new incident opens. A closed incident takes no more signals.
 3. **Severity** from the rules that apply (2.1): the highest counts, and it never goes down.
 4. **Responsibility:** agent → owner and responsible person (K02); tool → owner and responsible person of its entry (K04); everything else → operations. If K02 or K04 cannot say, the incident opens all the same, says so, and K21 asks again.
@@ -75,7 +75,7 @@ A rule says which signals (kind, optionally source, number within a time) give w
 
 The one halt that is active from the start is that of the action type after a failed probe (K20 LLD 4). A signal that no active rule covers still opens an incident, with severity low and without a consequence.
 
-When a unit starts, it compares its rules with those in the database. A new or changed rule gets a new version, and `k21.rule` proves it before the rule counts. The review role and administrators read all rules with their state and how often they applied (`GET /v1/rules`). A person can propose a rule (`POST /v1/rules`): it watches in shadow state until the configuration contains it.
+When a unit starts, it compares its rules with those in the database. A new or changed rule gets a new version, and `k21.rule` proves it before the rule counts. While K13 does not answer, the rules of before go on counting, and the health report says that others wait. The configuration of the unit that started last counts. The review role and administrators read all rules with their state and how often they applied (`GET /v1/rules`). A person can propose a rule (`POST /v1/rules`): it watches in shadow state until the configuration contains it.
 
 A rule cannot halt what its signals never name, and nothing that K21 itself or a person reported leads to a halt or a revalidation. A unit with such a rule in its configuration does not start and says which one it is.
 
@@ -136,6 +136,7 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 
 | Failure | Behaviour |
 |---|---|
+| A changed rule cannot be proven | The rules of before go on counting (2.1); a request to add a rule halts |
 | Database of K21 away | Requests halt. Events are not confirmed, so the transport gives them again; nothing is lost |
 | Event transport away | Signals wait there. What K21 publishes waits in its outbox |
 | K13 away | Incidents still open and halts are still ordered: they protect, and the entries wait in the outbox. Requests of people halt (`halted.evidence`); nothing of them takes effect without proof |
@@ -155,3 +156,13 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | L21-3 | Step tokens refused at a crossing (`t.step`, `refused`) reach K21 through no event; only the refusals of K02 do | Each crossing reports them with an event of its own |
 | L21-4 | A rights violation in the quality tests (K15 LLD 4) names the test run, not an agent or tool, so no rule can halt anything for it | K15 names what was tested |
 | L21-5 | Review day of a legal hold (K17 LLD 3.1) and a suspected compromise of the CA (K22 LLD) should reach K21, but no contract carries them | Event of K17; operations reports the second one by hand |
+
+---
+
+## 7. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| Everybody who answers for an incident is told (2, step 4) | Every incident says `owners_unknown`, and operations is told | Not built yet |
+| Halts and revalidations are carried out (2, step 5; 2.2) | They stay `requested` | Not built yet |
+| A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |

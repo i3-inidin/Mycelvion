@@ -74,7 +74,8 @@ func (p *passage) carry(w http.ResponseWriter, r *http.Request, current *trip, n
 	// proxy ends this function without a return.
 	step.Code = p.settings.Catalogue.New("unavailable.provider").Code
 	defer func() {
-		step.Duration = time.Since(step.Started)
+		known, _ := p.settings.Catalogue.Entry(step.Code)
+		step.Duration, step.Alert = time.Since(step.Started), known.Alert
 		report(step)
 	}()
 	p.pass(w, r.WithContext(context.WithValue(r.Context(), tripKey{}, current)), next)

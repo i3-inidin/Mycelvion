@@ -2,15 +2,15 @@
 
 Runs the whole platform from the images of its units on one machine and checks how the units work together (ADR-0043). It is made for CI and needs only Docker. It decides nothing about the runtime of a real installation.
 
-The stand knows no unit. It reads `services/*/unit.json` (contract `k18.unit.v1`) and makes from the descriptions and the contracts what connects the units: addresses, rights on the event transport, databases, networks and the calls of the checks. A unit that has a configuration gets the document `tests/configuration.json` of its service. A new service with a `unit.json` is therefore part of the next run without a change here.
+The stand knows no unit. It reads `services/*/unit.json`, and `unit.<part>.json` for further units of the same program (contract `k18.unit.v1`), and makes from the descriptions and the contracts what connects the units: addresses, rights on the event transport, databases, networks and the calls of the checks. A unit that has a configuration gets the document `tests/configuration.json` of its service. A new service with a `unit.json` is therefore part of the next run without a change here.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `stand edges` | Shows who calls and follows whom. It fails when a description names a connection that the contracts do not allow |
-| `stand -tag <tag> start` | Starts K22's development stand-in, gives the database and the event transport their certificates, creates databases and streams, and starts all units and the outside world |
-| `stand check closed` | Ends the units of the trust kernel for a while. Then it calls every operation of every other unit as every component that may call it and as one that may not, and every program as a component that does not use it. Every answer must be a halt. The way that a program has to others must be shut to everyone else. Then it asks the stores of K15 whether they have something from every unit, and nothing of what a broken unit might send. At the end it starts the trust kernel again |
+| `stand -tag <tag> start` | Lets every program that is not ours check its files, starts K22's development stand-in, gives the database and the event transport their certificates, creates databases and streams, and starts all units and the outside world |
+| `stand check closed` | Ends the units of the trust kernel for a while. Then it calls every operation of every other unit as every component that may call it and as one that may not, and every program as a component that does not use it. Every answer must be a halt. The way that a program has to others must be shut to everyone else. Then it asks the stores of K15 whether they have something from every unit, and nothing of what a broken unit might send, and whether all rules of the alerts work and the right ones fire. At the end it starts the trust kernel again |
 | `stand report` | Shows the state, the memory and the last messages of all containers |
 | `stand stop` | Ends everything and deletes what was stored |
 
@@ -23,7 +23,7 @@ An installation needs a customer with an identity provider, and an address at wh
 | Host | What answers |
 |---|---|
 | `idm.example.org` | Keycloak with the realm `customer`, behind a program of the stand, because Keycloak has no certificate that K02 accepts and cannot check that of the platform |
-| `mycelvion.example.org` | A stand-in of K01's outer edge that lets browsers and the identity provider through to K02. It goes when K01 is there |
+| `mycelvion.example.org` | A stand-in of K01's outer edge. It lets browsers through to K02 for signing in, and the identity provider for the keys of K02 and to the unit `k02-directory`, where it brings its people (SCIM). It goes when K01 is there |
 
 The customer has a group for every group that the shipped rules of K03 name, with two people in each, for example `auditors-1` and `auditors-2`, and two people without any of these rights, `staff-1` and `staff-2`. Their passwords are new in every run. In the configuration document of a unit, a certificate with the text `of the outside world of the stand` stands for that of the authority.
 

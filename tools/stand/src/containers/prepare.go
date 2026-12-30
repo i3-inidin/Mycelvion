@@ -49,7 +49,7 @@ func (s *Stand) directories() []string {
 			}
 		}
 		if unit.Database {
-			needed = append(needed, "database/"+unit.Workload)
+			needed = append(needed, "database/"+unit.First)
 		}
 		if unit.Configuration != "" {
 			needed = append(needed, "configuration/"+unit.Workload)
@@ -71,7 +71,7 @@ func (s *Stand) documents() (map[string][]byte, error) {
 	}
 	for _, unit := range s.installation.Units {
 		if unit.Database {
-			documents["database/"+unit.Workload+"/password"] = []byte(rand.Text())
+			documents["database/"+unit.First+"/password"] = []byte(rand.Text())
 		}
 		if unit.Configuration == "" {
 			continue

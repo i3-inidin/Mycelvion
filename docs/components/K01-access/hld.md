@@ -5,7 +5,7 @@
 | **Version** | 15 Dec 2026, draft 0.2 (A2A in stage 3) |
 | **Build stage** | 1 (web, Teams, MCP, REST); Slack from stage 2; A2A and external entry stage 3; phone agent stage 4 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K01, 3.1 (F1, F2), I-01, I-07; [ADR-0012](../../decisions/ADR-0012.md), [ADR-0015](../../decisions/ADR-0015.md); analysis 8 (Keyportis, intermediary pattern); [K02 LLD](../K02-identity/lld.md), [K05 LLD](../K05-assistant/lld.md) |
-| **LLD** | [lld.md](lld.md); part 2 [lld-external.md](lld-external.md) (outward-facing agents); part 3 [lld-voice.md](lld-voice.md) (phone agent, [ADR-0029](../../decisions/ADR-0029.md)) |
+| **LLD** | [lld.md](lld.md); part 2 [lld-external.md](lld-external.md) (outward-facing agents); part 3 [lld-voice.md](lld-voice.md) (phone agent, [ADR-0029](../../decisions/ADR-0029.md)); part 4 [lld-edge.md](lld-edge.md) (outer edge and sessions) |
 
 ## 1. Purpose
 
@@ -36,6 +36,7 @@ K01 is the **one door** for people and agents. Every channel ends in the same in
 |---|---|---|
 | Provided | Public REST API | `k01.api.v1` (OpenAPI) |
 | Provided | MCP server (Streamable HTTP, MCP 2025-11-25) | `k01.mcp-tools.v1` (tool definitions, JSON Schema) |
+| Provided | Sign-in and session of the web app | `k01.web.v1` (OpenAPI) |
 | Provided | Web app, Teams app | UI, no contract |
 | Used | Sign-in, token exchange | `k02.access-token.v1` |
 | Used | Delegations, agents (self-service) | `k02.identity.v1` |

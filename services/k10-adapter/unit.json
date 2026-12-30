@@ -1,0 +1,20 @@
+{
+  "unit": "k10-adapter",
+  "workload": "k10-adapter",
+  "provides": [
+    "k10.provider.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1",
+    "k14.halt.v1",
+    "k18.secrets.v1"
+  ],
+  "watches": [
+    {
+      "contract": "k18.events.v1",
+      "subject": "mycelvion.k18.secrets"
+    }
+  ],
+  "outside": "Providers of models on the operator's list of hosts"
+}

@@ -156,22 +156,24 @@ If several apply, the first in this order counts: `not_allowed_model`, `no_evide
 |---|---|
 | Question, answer with claims, titles, links, passage IDs, status, dates | Encrypted with the data key of the conversation; the wrapped key is in its row (`k05.data`, AES-256-GCM, guideline 7.5). Without quotes, so no text of a source is kept |
 | Title: the beginning of the first question | Encrypted in the same way |
-| Pseudonym, area, channel, language, highest data class so far, times, number of questions, run and ID of each answer, IDs of the originals and statements it cites | In the clear, for searching and deleting |
+| Pseudonym, area, channel, language, data classes so far, times, number of questions, run and ID of each answer, IDs of the originals and statements it cites | In the clear, for searching and deleting |
 
-A conversation takes at most 50 questions (setting); then `k05.conflict.turns`.
+A conversation takes at most 50 questions (setting); then `k05.conflict.turns`. It exists from its first answer on, so a first question that fails leaves none behind; K01 can also begin one without a question.
+
+A list of conversations opens one key per title, eight at a time. A key is not kept between two requests.
 
 ### 3.2 Deletion
 
 A conversation ends when the person deletes it, 30 days after the last question, or by an erasure request (3.3). The steps are the same, and an instance takes them up again whenever they were interrupted:
 
 1. The conversation is **closed**: from this moment nobody can open or continue it.
-2. K05 asks K17 whether a legal hold with holder `k05` covers the person (K17 LLD 3.1). With a hold, or without an answer, the content stays as it is, sealed, and K05 asks again every ten minutes. The health report says so when K17 does not answer.
+2. K05 asks K17 whether a legal hold with holder `k05` covers the person (K17 LLD 3.1). With a hold, or without an answer, the content stays as it is, sealed, and K05 asks again every minute (setting). The health report says so when K17 does not answer.
 3. `k05.conversation` with `destroyed` goes into the evidence chain. If step 2 keeps the content, `closed` goes there instead, once, so that a restore does not open the conversation again.
 4. The row with the wrapped data key and all turns is deleted. Copies in backups cannot be opened by K05 any more once the backup has expired (K18 LLD 6.2).
 
 The person learns the truth: 204 when step 4 is done, 202 while step 2 keeps the content.
 
-After a restore the database may hold conversations again that were destroyed. At every start K05 therefore asks K13 for its own `k05.conversation` entries since the last one it knows, with an overlap of one day, and closes or deletes what they name. Until that is done it is not ready.
+After a restore the database may hold conversations again that were destroyed. At every start K05 therefore asks K13 for its own `k05.conversation` entries since the last one it knows, with an overlap of one day, and closes or deletes what they name. Until that is done it is not ready, and every call gets `k05.halted.evidence`.
 
 ### 3.3 Requests about personal data
 
@@ -288,3 +290,15 @@ Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and st
 | L05-1 | Partial support | Off by default; reconsider after the pilot |
 | L05-2 | Multi-turn grounding across earlier answers | Earlier claims are re-cited from their passages, never used as evidence themselves |
 | L05-3 | Answer languages | Answer in the question's language; passages may be in another language (translation is a claim of the composer and is verified like any claim) |
+
+---
+
+## 11. Deviations
+
+What the code does differently from this document, or does not do yet:
+
+| Section | Deviation |
+|---|---|
+| 1, 2, 4 | Questions, answers and feedback are not built; their operations answer `not_built` |
+| 3.3, 3.4 | Requests about personal data and deleted originals are not built |
+| 5 | A token of an agent or of a service account gets `k05.forbidden.denied` for conversations |

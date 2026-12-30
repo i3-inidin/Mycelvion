@@ -22,9 +22,9 @@ type Order struct {
 	Scope  string `json:"scope"`
 	Target string `json:"target"`
 	Reason string `json:"reason"`
-	// Run and Purpose come from the call.
-	Run     wire.ID `json:"-"`
-	Purpose string  `json:"-"`
+	// Run and Caller come from the call.
+	Run    wire.ID `json:"-"`
+	Caller string  `json:"-"`
 }
 
 // Service stands in for K19.
@@ -73,7 +73,7 @@ func (s *Service) take(request *server.Request, order Order) error {
 	if s.failure != "" {
 		return s.catalogue.New(s.failure)
 	}
-	order.Run, order.Purpose = request.Call.Run, request.Call.Purpose
+	order.Run, order.Caller = request.Call.Run, request.Call.Caller
 	s.orders = append(s.orders, order)
 	return nil
 }

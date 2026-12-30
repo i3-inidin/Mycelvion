@@ -1,6 +1,7 @@
 package halts
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -57,26 +58,67 @@ func TestRevocations(t *testing.T) {
 	}
 }
 
-// Entries that had to wait too long get a mark before them.
+// When the first entry had to wait too long, a mark stands before all that wait. A mark that does not
+// arrive in time either is replaced.
 func TestLate(t *testing.T) {
 	f := newFixture(t)
 	late := Command{Late: new(origin())}
+	f.apply(late)
 	f.order(anna, Tool, "mail/send")
 	f.now = f.now.Add(Patience)
 	f.apply(late)
 	f.left([]string{"k14.halt active"}, []string{eventHalted})
 
-	first := f.order(anna, Tool, "crm/update")
+	from := f.order(anna, Tool, "crm/update").Created
 	f.now = f.now.Add(Patience + time.Second)
 	f.order(anna, Tool, "crm/delete")
+	to := f.now
 	f.apply(late)
 	f.now = f.now.Add(Patience)
 	f.apply(late)
-	entries := f.left(
-		[]string{"k14.journal.gap", "k14.halt active", "k14.halt active"}, []string{eventHalted, eventHalted})
-	mark := entries[0].Gap
-	if !mark.From.Equal(first.Created.Time) || !mark.To.Equal(f.now) || mark.Entries != 1 {
-		t.Errorf("mark %+v", mark)
+	f.marked(from, to, 2)
+	f.now = f.now.Add(time.Second)
+	f.order(anna, Tool, "files/delete")
+	f.apply(late)
+	f.marked(from, f.now, 3)
+	f.left([]string{"k14.journal.gap", "k14.halt active", "k14.halt active", "k14.halt active"},
+		[]string{eventHalted, eventHalted, eventHalted})
+}
+
+// Every entry that came late is behind one mark that has arrived, however long it takes itself.
+func TestLateOnce(t *testing.T) {
+	f := newFixture(t)
+	late := Command{Late: new(origin())}
+	arrived := func() { f.apply(Command{Sent: &Sent{Entry: f.book.Journal[0].Key}}) }
+	f.order(anna, Tool, "mail/send")
+	f.now = f.now.Add(time.Hour)
+	f.apply(late)
+	arrived()
+	from := f.order(anna, Tool, "crm/update").Created
+	f.now = f.now.Add(time.Hour)
+	f.apply(late)
+	f.waits("k14.halt active", "k14.halt active")
+	arrived()
+	f.apply(late)
+	f.marked(from, f.now, 1)
+	f.waits("k14.journal.gap", "k14.halt active")
+}
+
+// waits checks what waits for K13.
+func (f *fixture) waits(changes ...string) {
+	f.Helper()
+	if found, _ := f.waiting(); !slices.Equal(found, changes) {
+		f.Errorf("journal %q, want %q", found, changes)
+	}
+}
+
+// marked checks the mark that stands before the entries.
+func (f *fixture) marked(from wire.Timestamp, to time.Time, entries int) {
+	f.Helper()
+	first := f.book.Journal[0]
+	if first.Principal != Itself || first.Gap == nil || !first.Gap.From.Equal(from.Time) ||
+		!first.Gap.To.Equal(to) || first.Gap.Entries != entries {
+		f.Errorf("first entry %+v with the mark %+v", first, first.Gap)
 	}
 }
 

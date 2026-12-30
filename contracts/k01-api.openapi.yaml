@@ -5,29 +5,39 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.5.0"
-  description: "Public REST API of Mycelvion (K01 LLD 2.4). Same functions as the web app; every call\
-    \ is translated into the internal calls of K02, K04, K05, K06, K09, K11, K16 and K17 with a token exchanged per audience.\
-    \ Purpose and run are set by K01 if the client does not send them. Agent functions (personal\
-    \ instance, tasks, plans, referrals, standing orders, order keys, inbox, activity) serve the person\
-    \ only; tokens with an agent in the actor chain are refused there. Schemas are those of the internal\
-    \ contracts. Inbound agent requests (ADR-0022) are the way another agent, inside or outside the\
-    \ platform, asks a person's agent; they carry no rights of the requester.\n"
+  version: "0.6.0"
+  description: >
+    Public REST API of Mycelvion (K01 LLD 2.4 and part 4). Same functions as the web app; every call is
+    translated into the internal calls of K02, K04, K05, K06, K09, K11, K16 and K17 with a token
+    exchanged per audience. The web application calls it with its session (k01.web.v1), a person's own
+    program with an access token. K01 sets purpose and run itself, whatever the client sends, and names
+    the run of every answer in the header Mycelvion-Run: it is the reference for support. Errors have
+    neither origin nor hops. Every operation serves the person only; a token with an agent in the actor
+    chain is refused. The only exception are inbound agent requests (ADR-0022), the way another agent of
+    the platform asks a person's agent; they carry no rights of the requester. Schemas are those of the
+    internal contracts.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k01.api.v1
   x-mycelvion-consumers:
+  - web application
   - people's clients
-  - k06
 servers:
-- url: "https://k01-api.{namespace}.svc"
+- url: "https://{host}"
+  description: Address of the outer edge of the installation
+  variables:
+    host:
+      default: mycelvion.example.org
+- url: "https://k01.{namespace}.svc"
+  description: "Inside, only for inbound agent requests"
   variables:
     namespace:
       default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+- session: []
+  csrf: []
+- accessToken: []
 tags:
 - name: Assistant
 - name: Knowledge
@@ -40,6 +50,16 @@ paths:
       tags:
       - Agent requests
       operationId: requestAgent
+      security:
+      - session: []
+        csrf: []
+      - accessToken: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers:
+      - web application
+      - people's clients
+      - k06
       summary: Ask a person's agent (inbound request, ADR-0022)
       description: "Accepted from people and\
         \ from platform agents with a disclose step token (audience k01, target k01:agent/<agent>).\
@@ -85,6 +105,15 @@ paths:
       tags:
       - Agent requests
       operationId: getAgentRequest
+      security:
+      - session: []
+      - accessToken: []
+      - mtls: []
+        accessToken: []
+      x-mycelvion-consumers:
+      - web application
+      - people's clients
+      - k06
       summary: State of an own inbound request and, when released, the answer
       description: "State of an own inbound request and, when released, the answer."
       parameters:
@@ -181,6 +210,9 @@ paths:
       tags:
       - Knowledge
       operationId: cite
+      security:
+      - session: []
+      - accessToken: []
       description: "Cite. Returns: passage."
       parameters:
       - name: passage
@@ -202,6 +234,9 @@ paths:
       tags:
       - Self-service
       operationId: myDelegations
+      security:
+      - session: []
+      - accessToken: []
       description: "My delegations. Returns: own delegations."
       responses:
         "200":
@@ -255,6 +290,9 @@ paths:
       tags:
       - Self-service
       operationId: myBudgets
+      security:
+      - session: []
+      - accessToken: []
       description: "My budgets. Returns: budgets that apply to the caller, with own usage."
       responses:
         "200":
@@ -308,6 +346,9 @@ paths:
       tags:
       - Agents
       operationId: myAssistant
+      security:
+      - session: []
+      - accessToken: []
       summary: "The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7)"
       description: "The caller's personal instance of the personal assistant, if activated (K01 LLD 2.7)."
       responses:
@@ -390,6 +431,9 @@ paths:
       tags:
       - Agents
       operationId: getTask
+      security:
+      - session: []
+      - accessToken: []
       summary: "State of an own agent session with its task plan (steps and their states)"
       description: "State of an own agent session with its task plan (steps and their states)."
       parameters:
@@ -443,6 +487,9 @@ paths:
       tags:
       - Agents
       operationId: myReferrals
+      security:
+      - session: []
+      - accessToken: []
       summary: "Referrals (K11 3.4) the caller may decide; never the caller's own declarations"
       description: "Referrals (K11 3.4) the caller may decide; never the caller's own declarations."
       responses:
@@ -496,6 +543,9 @@ paths:
       tags:
       - Agents
       operationId: myStandingOrders
+      security:
+      - session: []
+      - accessToken: []
       description: "My standing orders. Returns: own standing orders."
       responses:
         "200":
@@ -580,6 +630,9 @@ paths:
       tags:
       - Agent requests
       operationId: myInbox
+      security:
+      - session: []
+      - accessToken: []
       summary: "Inbound requests to the caller's agents that no inbound order covers"
       description: "Inbound requests to the caller's agents that no inbound order covers."
       responses:
@@ -626,6 +679,9 @@ paths:
       tags:
       - Agents
       operationId: myAgentActivity
+      security:
+      - session: []
+      - accessToken: []
       summary: "What the caller's agents did: plans, steps and answered requests where the caller is principal (purpose personal-memory)"
       description: "What the caller's agents did: plans, steps and answered requests where the caller is principal (purpose personal-memory)."
       parameters:
@@ -693,6 +749,9 @@ paths:
       tags:
       - Agent requests
       operationId: agentDirectory
+      security:
+      - session: []
+      - accessToken: []
       summary: "Agents the caller may ask (K04 LLD 3.3)"
       description: "Agents the caller may ask (K04 LLD 3.3)."
       parameters:
@@ -715,12 +774,22 @@ components:
   securitySchemes:
     mtls:
       type: mutualTLS
-      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
+      description: "TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); only for components (ADR-0038)."
     accessToken:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: "OAuth 2.0 access token from K02 (audience k01-api), DPoP-bound (RFC 9449)."
+      description: "Access token from K02 (audience k01), bound to the key of the client; the header DPoP has the proof (RFC 9449)."
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-k01-session
+      description: Session of the web application (k01.web.v1)
+    csrf:
+      type: apiKey
+      in: header
+      name: Mycelvion-CSRF
+      description: "Proof that the web application itself sends a request that changes something; the value is in the session (k01.web.v1)."
   parameters:
     Session:
       name: session
