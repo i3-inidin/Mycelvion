@@ -43,7 +43,8 @@ func (f *Flaws) add(err error) {
 	}
 }
 
-// Checker checks policy sets against what the product release brings.
+// Checker checks policy sets against what the product release brings. An operator feature counts as
+// off, because nothing asks K18 for its state yet (ADR-0028).
 type Checker struct {
 	shipped   *policy.Shipped
 	forbidden []policy.Example
@@ -58,8 +59,34 @@ func NewChecker(shipped *policy.Shipped) (*Checker, error) {
 	return &Checker{shipped: shipped, forbidden: forbidden}, nil
 }
 
-// Read reads the rules of a version. The error is about the rules, not about the store.
-func (c *Checker) Read(version Version) (*policy.Set, error) {
+// Combine returns the rules of an area in which these versions are in force.
+func (c *Checker) Combine(versions []Version) (*policy.Combination, error) {
+	sets, err := c.readKept(versions)
+	if err != nil {
+		return nil, err
+	}
+	return c.shipped.Combine(sets, noFeature)
+}
+
+// readKept reads versions that come from the store. They have passed their checks, so an error is not
+// about what somebody proposes.
+func (c *Checker) readKept(versions []Version) ([]*policy.Set, error) {
+	sets := make([]*policy.Set, 0, len(versions))
+	for _, version := range versions {
+		if err := version.intact(); err != nil {
+			return nil, err
+		}
+		set, err := c.read(version)
+		if err != nil {
+			return nil, fmt.Errorf("version %d of %s cannot be read: %w", version.Number, version.Set, err)
+		}
+		sets = append(sets, set)
+	}
+	return sets, nil
+}
+
+// read reads the rules of a version.
+func (c *Checker) read(version Version) (*policy.Set, error) {
 	rules, err := c.shipped.Schema.ReadRules(version.Set, policy.Area, []byte(version.Policies))
 	if err != nil {
 		return nil, err
@@ -70,9 +97,9 @@ func (c *Checker) Read(version Version) (*policy.Set, error) {
 	}, nil
 }
 
-// Check returns the flaws that a version would bring into its area, or nil. The others are the versions
-// in force there, and features says which operator features are on.
-func (c *Checker) Check(version Version, others []Version, features func(string) bool) error {
+// Check returns the rules of an area with a version in force, or the Flaws the version would bring. The
+// others are the versions in force there now.
+func (c *Checker) Check(version Version, others []Version) (*policy.Combination, error) {
 	var flaws Flaws
 	first, _, _ := strings.Cut(version.Set, ".")
 	if first == string(policy.Baseline) || first == string(policy.Default) {
@@ -85,25 +112,18 @@ func (c *Checker) Check(version Version, others []Version, features func(string)
 	}
 	entities, err := c.entities(version.Content)
 	flaws.add(err)
-	set, err := c.Read(version)
+	set, err := c.read(version)
 	flaws.add(err)
 	if len(flaws) > 0 {
-		return flaws
+		return nil, flaws
 	}
-	area := []*policy.Set{set}
-	for _, other := range others {
-		if other.Set == version.Set {
-			continue
-		}
-		read, err := c.Read(other)
-		if err != nil {
-			return fmt.Errorf("version %d of %s is in force and cannot be read: %w", other.Number, other.Set, err)
-		}
-		area = append(area, read)
-	}
-	combined, err := c.shipped.Combine(area, features)
+	area, err := c.readKept(without(others, version.Set))
 	if err != nil {
-		return Flaws{err.Error()}
+		return nil, err
+	}
+	combined, err := c.shipped.Combine(append(area, set), noFeature)
+	if err != nil {
+		return nil, Flaws{err.Error()}
 	}
 	for _, example := range version.Tests {
 		flaws.add(combined.Check(example, entities))
@@ -112,9 +132,9 @@ func (c *Checker) Check(version Version, others []Version, features func(string)
 		flaws.add(combined.Check(example, c.shipped.Entities))
 	}
 	if len(flaws) > 0 {
-		return flaws
+		return nil, flaws
 	}
-	return nil
+	return combined, nil
 }
 
 // entities returns the entities for the tests of a set: the shipped ones and its own. A set cannot
@@ -142,4 +162,9 @@ func (c *Checker) entities(content Content) (cedar.EntityMap, error) {
 		all[uid] = entity
 	}
 	return all, nil
+}
+
+// noFeature says that every operator feature is off.
+func noFeature(string) bool {
+	return false
 }

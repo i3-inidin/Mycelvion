@@ -81,7 +81,7 @@ func TestSetIsCheckedTogetherWithTheOthersOfItsArea(t *testing.T) {
 	world, other := newWorld(t), proposal()
 	other.Set, other.Disabled = "strict", nil
 	other.Policies = `@id("strict.none") @reason("test") forbid (principal, action, resource);`
-	world.versions = []Version{{Content: other, Number: 1, State: Active}}
+	world.versions = []Version{world.stored(other, 1, Active)}
 	_, err := world.admin.Propose(t.Context(), by(dora), proposal())
 	var flaws Flaws
 	if !errors.As(err, &flaws) || !strings.Contains(flaws[0], "denied by strict.none") {

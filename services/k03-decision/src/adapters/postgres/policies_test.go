@@ -17,6 +17,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/outbox"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/postgres"
@@ -32,23 +34,39 @@ const (
 
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 
-// announcer fails when the test wants it.
-type announcer struct {
+// surroundings are the database and those who hear of steps.
+type surroundings struct {
+	database *store.Store
+	// failure is that of the announcement.
 	failure error
 }
 
-func (a *announcer) Put(context.Context, pgx.Tx, lifecycle.Step) error { return a.failure }
+// Message implements postgres.Announcer. The kind of a message is the change it is about.
+func (s *surroundings) Message(step lifecycle.Step) (outbox.Message, error) {
+	return outbox.Message{ID: wire.NewID(), Kind: string(step.Change), Content: []byte("{}")}, s.failure
+}
+
+// run carries out a statement in the database.
+func (s *surroundings) run(t *testing.T, statement string) {
+	t.Helper()
+	err := s.database.Write(t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), statement)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
 
 // open returns an empty store.
-func open(t *testing.T) (*postgres.Policies, *announcer) {
+func open(t *testing.T) (*postgres.Policies, *surroundings) {
 	t.Helper()
 	steps, err := postgres.Migrations()
 	if err != nil {
 		t.Fatal(err)
 	}
-	others := &announcer{}
-	database := storetest.Open(t, servicetest.New(t), steps)
-	return postgres.NewPolicies(database, api.Catalogue, others), others
+	others := &surroundings{database: storetest.Open(t, servicetest.New(t), steps)}
+	return postgres.NewPolicies(others.database, api.Catalogue, others), others
 }
 
 // content is what somebody proposes, with characters that a database could change.

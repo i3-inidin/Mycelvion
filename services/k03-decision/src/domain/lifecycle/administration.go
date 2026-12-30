@@ -44,12 +44,14 @@ type Decider interface {
 
 // Administration leads policy sets through their states. All its fields are needed.
 type Administration struct {
-	Shipped  *policy.Shipped
-	Checker  *Checker
-	Decider  Decider
-	Rules    decision.Rules
-	Store    Store
-	Evidence Evidence
+	Shipped   *policy.Shipped
+	Checker   *Checker
+	Decider   Decider
+	Rules     decision.Rules
+	Store     Store
+	Evidence  Evidence
+	Instances Instances
+	Signer    Signer
 }
 
 // List returns the shipped sets and the versions of an area that the person may read, without their
@@ -119,7 +121,7 @@ func (a *Administration) Propose(ctx context.Context, call callctx.Call, content
 	if err != nil {
 		return nil, err
 	}
-	if err := a.Checker.Check(version, others, noFeature); err != nil {
+	if _, err := a.Checker.Check(version, others); err != nil {
 		return nil, err
 	}
 	err = a.Store.Change(ctx, content.Set, func(ctx context.Context, known []Version) (Step, error) {
@@ -133,7 +135,7 @@ func (a *Administration) Propose(ctx context.Context, call callctx.Call, content
 		if len(known) > 0 {
 			version.Number = known[0].Number + 1
 		}
-		return a.prove(ctx, ToPropose, &version)
+		return a.keepRules(ctx, ToPropose, &version)
 	})
 	if err != nil {
 		return nil, err
@@ -211,7 +213,7 @@ func (a *Administration) settle(
 			return Step{}, err
 		}
 		settled.Justification = verdict.Justification
-		return a.prove(ctx, change, &settled)
+		return a.keepRules(ctx, change, &settled)
 	})
 	if err != nil {
 		return nil, err
@@ -219,16 +221,23 @@ func (a *Administration) settle(
 	return &settled, nil
 }
 
-// prove writes the entry of a step and returns the step with it.
-func (a *Administration) prove(ctx context.Context, change Change, version *Version) (Step, error) {
+// keepRules proves a step that leaves the rules in force as they are.
+func (a *Administration) keepRules(ctx context.Context, change Change, version *Version) (Step, error) {
 	rules, err := a.Rules.InForce(version.Area)
 	if err != nil {
 		return Step{}, err
 	}
+	return a.prove(ctx, change, version, rules.Version)
+}
+
+// prove writes the entry of a step and returns the step with it.
+func (a *Administration) prove(
+	ctx context.Context, change Change, version *Version, policyVersion string,
+) (Step, error) {
 	version.Changed = wire.Now()
-	step := Step{Change: change, Version: *version, PolicyVersion: rules.Version}
-	version.Evidence, err = a.Evidence.RecordStep(ctx, step)
-	step.Version.Evidence = version.Evidence
+	step := Step{Change: change, Version: *version, PolicyVersion: policyVersion}
+	proof, err := a.Evidence.RecordStep(ctx, step)
+	version.Evidence, step.Version.Evidence = proof, proof
 	return step, err
 }
 
@@ -285,10 +294,4 @@ func (a *Administration) shipped() []Version {
 		})
 	}
 	return versions
-}
-
-// noFeature says that every operator feature is off: nothing asks K18 for their state yet, and
-// unknown is off (ADR-0028).
-func noFeature(string) bool {
-	return false
 }

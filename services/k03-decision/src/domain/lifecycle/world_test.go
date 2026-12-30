@@ -5,6 +5,8 @@ package lifecycle
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
@@ -26,14 +28,16 @@ permit (principal, action == Mycelvion::Action::"read", resource is Mycelvion::D
 when { principal in Mycelvion::Group::"sales-team" };`
 )
 
-// world is a store in memory that also decides, proves and remembers.
+// world is a store in memory that also decides, proves, signs, and stands for the other instances.
 type world struct {
 	t        *testing.T
 	admin    *Administration
 	versions []Version
 	steps    []Step
+	// order has what an activation asked for, in this order.
+	order []string
 	// The failures of each dependency.
-	noStore, noEvidence, noDecision error
+	noStore, noEvidence, noDecision, noInstances, noConfirmation, noSignature error
 }
 
 // newWorld returns an administration without any policy set of an area.
@@ -47,16 +51,21 @@ func newWorld(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules, err := product.Combine(nil, noFeature)
-	if err != nil {
-		t.Fatal(err)
-	}
 	made := &world{t: t}
 	made.admin = &Administration{
-		Shipped: product, Checker: checker, Decider: made, Rules: policy.Everywhere{Rules: rules}, Store: made,
-		Evidence: made,
+		Shipped: product, Checker: checker, Decider: made, Rules: made, Store: made, Evidence: made, Instances: made,
+		Signer: made,
 	}
 	return made
+}
+
+// InForce implements decision.Rules.
+func (w *world) InForce(area wire.Area) (*policy.Combination, error) {
+	versions, err := w.Active(w.t.Context(), area)
+	if err != nil {
+		return nil, err
+	}
+	return w.admin.Checker.Combine(versions)
 }
 
 // Decide implements Decider like the shipped rules: administrators may do everything in the area of
@@ -102,6 +111,11 @@ func (w *world) Change(
 		return err
 	}
 	w.steps = append(w.steps, step)
+	for index, version := range w.versions {
+		if step.Switches() && version.Set == set && version.State == Active {
+			w.versions[index].State = Superseded
+		}
+	}
 	w.versions = slices.DeleteFunc(w.versions, func(version Version) bool {
 		return version.Set == set && version.Number == step.Version.Number
 	})
@@ -118,7 +132,40 @@ func (w *world) of(set string) []Version {
 
 // RecordStep implements Evidence.
 func (w *world) RecordStep(context.Context, Step) (wire.EvidenceRef, error) {
+	w.order = append(w.order, "prove")
 	return wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}, w.noEvidence
+}
+
+// Prepare implements Instances.
+func (w *world) Prepare(_ context.Context, set string, number int) (string, error) {
+	w.order = append(w.order, "prepare")
+	return fmt.Sprintf("%s %d", set, number), w.noInstances
+}
+
+// Confirm implements Instances.
+func (w *world) Confirm(_ context.Context, preparation string) error {
+	w.order = append(w.order, "confirm "+preparation)
+	return w.noConfirmation
+}
+
+// Release implements Instances.
+func (w *world) Release(_ context.Context, preparation string) error {
+	w.order = append(w.order, "release "+preparation)
+	return nil
+}
+
+// Sign implements Signer. The signature is the statement itself.
+func (w *world) Sign(_ context.Context, statement []byte) (jsontext.Value, error) {
+	w.order = append(w.order, "sign")
+	return jsontext.Value(statement), w.noSignature
+}
+
+// Verify implements Signer.
+func (w *world) Verify(_ context.Context, statement []byte, signature jsontext.Value) error {
+	if string(statement) != string(signature) {
+		return errors.New("another signature")
+	}
+	return nil
 }
 
 // by returns a call of a person in the area sales.
@@ -148,6 +195,34 @@ var circumstances = jsontext.Value(`{"area": {"__entity": {"type": "Mycelvion::A
 func (w *world) reject(person wire.Pseudonym, set string, number int) error {
 	_, err := w.admin.Reject(w.t.Context(), by(person), set, Verdict{Number: number, Justification: "not needed"})
 	return err
+}
+
+// stored is a version that has passed its checks.
+func (w *world) stored(content Content, number int, state State) Version {
+	w.t.Helper()
+	hash, err := content.hash()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return Version{
+		Content: content, Tier: policy.Area, Number: number, State: state, Hash: hash,
+		ProposedBy: dora, ApprovedBy: gina,
+	}
+}
+
+// activate lets dora change the rules of the area sales.
+func (w *world) activate(set string, number int, change Change) (*Version, error) {
+	w.order = nil
+	return w.admin.Activate(w.t.Context(), by(dora), set, number, change)
+}
+
+// states returns the states of the versions of a set, newest first.
+func (w *world) states(set string) []State {
+	var found []State
+	for _, version := range w.of(set) {
+		found = append(found, version.State)
+	}
+	return found
 }
 
 // propose lets dora propose a set, which must work.

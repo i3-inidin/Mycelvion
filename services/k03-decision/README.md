@@ -4,7 +4,7 @@
 
 Decides who may do what to which resource, and records every decision before it leaves. Design: [HLD](../../docs/components/K03-access-decision/hld.md), [LLD](../../docs/components/K03-access-decision/lld.md).
 
-It answers questions about one or many resources for people, hands out the catalogues, and leads the policy sets of areas from their proposal to approval or rejection. What it cannot do yet answers `k03.unavailable.not_built`: explanations, and putting a policy set of an area into force. The shipped policy sets apply in every area.
+It answers questions about one or many resources for people, hands out the catalogues, and leads the policy sets of areas from their proposal into force, in all instances together. What it cannot do yet answers `k03.unavailable.not_built`: explanations, and the shadow mode of a policy set.
 
 ## Contracts
 
@@ -14,12 +14,12 @@ It answers questions about one or many resources for people, hands out the catal
 | `k03.events.v1` | 0.2 | published: steps of policy sets |
 | `k03.policy-schema.v1` | 0.12 | built in, with the policy sets of `contracts/k03-policies/` |
 | `k03.catalogues.v1` | 0.8 | built in |
-| `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called; the facts of K02 directly, the rest through [go-trust](../../libs/go-trust/README.md) |
+| `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 directly, the rest through [go-trust](../../libs/go-trust/README.md) |
 | `k02.events.v1` | 0.2 | watched: people and revocations |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K02, K13, K14 and a PostgreSQL database of its own.
+The unit runs in a container with the other units of an installation; it needs K22, K02, K13, K14, K18 and a PostgreSQL database of its own.
 
 ## Test
 
@@ -39,7 +39,9 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 
 - Health as in every unit. The contract's own `health` says `halted` when every question ends in a halt, and `degraded` when the unit decides but needs somebody, e.g. because the event transport is missing.
 - Without the event transport a change of a person takes effect after ten seconds instead of at once, and the events about policy sets wait in the database.
-- The unit waits for its database at the start. Later it goes on without it: decisions need only what is in memory, but policy sets can neither be read nor changed. The health report has the notice `database` then.
+- The unit waits for its database at the start. Later it goes on without it for 4.5 minutes, with the notice `database` in the health report: decisions need only what is in memory, but policy sets can neither be read nor changed. Then it halts (`k03.halted.policy_version`), because another instance could have changed the rules (LLD 5.3).
+- An activation waits up to ten seconds until every instance has loaded the version. An instance that ends signs off. One that was killed counts as running for five minutes, and until then an activation answers `k03.halted.policy_version`; the cause in the log names the instance by the ID it logs at its start (`follows the rules in force`).
+- `the rules in force are not confirmed` in the log says why an instance cannot follow the others. The notice `rules of areas` names an area that halts because its rules in the database are damaged or not signed by K03. Nobody can repair that through the unit; restore the database.
 - `a rule cannot be evaluated and denies` in the log is a defect of the named rule. It denies until the rule is changed.
 - One log line per request, without content. `go test -bench . ./src/domain/decision` measures a decision without the network.
 
@@ -50,5 +52,6 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - What a caller says about a resource either fits the entity model completely, or K03 refuses the question. It never overlooks an attribute.
 - Facts of K02 are used for ten seconds, counted from the question. Without current facts there is no decision.
 - A rule with an annotation K03 does not know is refused, so a misspelt `@feature` cannot switch a rule on for good.
-- Two people are behind every approved policy set, and the first of them is never the second. The rules themselves decide who may propose, read and approve.
+- Two people are behind every approved policy set, and the first of them is never the second. The rules themselves decide who may propose, read, approve and activate.
+- K03 signs a policy set when it comes into force, and every instance checks the signature before it uses the rules. The signature does not say which version is in force (LLD, L03-12).
 - The database has the policy sets of areas with the pseudonyms of those who proposed and approved them, and the answers to proposals of the last day. Facts about people stay in memory for some seconds.

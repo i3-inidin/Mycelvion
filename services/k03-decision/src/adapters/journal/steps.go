@@ -9,8 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
@@ -75,23 +73,23 @@ func (e *Events) Attach(base *unit.Base) {
 	base.Go("events of policy sets", e.relay.Run)
 }
 
-// Put adds the event of a step to the transaction that keeps the step. An event that the contract does
-// not allow is an error here, because in the outbox it would hold up all others.
-func (e *Events) Put(ctx context.Context, tx pgx.Tx, step lifecycle.Step) error {
+// Message returns the event of a step for the outbox. An event that the contract does not allow is an
+// error here, because in the outbox it would hold up all others.
+func (e *Events) Message(step lifecycle.Step) (outbox.Message, error) {
 	version := step.Version
 	event, err := e.bus.New(wire.NewID(), "k03.policy-set.changed", news{
 		Set: version.Set, Tier: version.Tier, Area: version.Area, Version: version.Number, State: version.State,
 		PolicyVersion: step.PolicyVersion, Evidence: version.Evidence,
 	})
 	if err != nil {
-		return err
+		return outbox.Message{}, err
 	}
 	event.Time = version.Changed
 	content, err := json.Marshal(event)
 	if err != nil {
-		return fmt.Errorf("event of a policy set: %w", err)
+		return outbox.Message{}, fmt.Errorf("event of a policy set: %w", err)
 	}
-	return outbox.Put(ctx, tx, outbox.Message{ID: event.ID, Kind: eventKind, Content: content})
+	return outbox.Message{ID: event.ID, Kind: eventKind, Content: content}, nil
 }
 
 // publish sends an event.

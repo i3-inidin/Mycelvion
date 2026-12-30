@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -245,7 +244,7 @@ func TestHealthTellsAMissingTransport(t *testing.T) {
 	if _, err := calls.Call(under(t, answering), "health", client.Input{}, &health); err != nil {
 		t.Fatal(err)
 	}
-	if health.State != "degraded" || !strings.Contains(health.PolicyVersion, ".") {
+	if health.State != "degraded" || len(health.PolicyVersion) != 64 {
 		t.Errorf("health %+v", health)
 	}
 }

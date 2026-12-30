@@ -6,6 +6,7 @@ package lifecycle
 import (
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -37,6 +38,8 @@ var (
 	ErrState = errors.New("the state of the version does not allow this")
 	// ErrSecondPerson means that the proposer tried to approve.
 	ErrSecondPerson = errors.New("a second person has to approve")
+	// ErrInstances means that an instance of the unit has not loaded the version.
+	ErrInstances = errors.New("not every instance has loaded the version")
 )
 
 // Content is what somebody proposes; it never changes afterwards. The names of the members are those
@@ -79,6 +82,25 @@ type Version struct {
 	// Changed and Evidence belong to the last change of the state.
 	Changed  wire.Timestamp
 	Evidence wire.EvidenceRef
+	// Signature is that of K03 over the Statement, from the activation of the version on.
+	Signature jsontext.Value
+}
+
+// Statement is what K03 signs when a version comes into force (PolicySet.signature of the contract).
+func (v Version) Statement() ([]byte, error) {
+	return wire.Canonical(map[string]any{"set": v.Set, "area": v.Area, "version": v.Number, "hash": v.Hash})
+}
+
+// intact returns an error when the rules in the store are not those that were proposed.
+func (v Version) intact() error {
+	hash, err := v.hash()
+	if err == nil && hash != v.Hash {
+		err = errors.New("the rules in the store are not those that were proposed")
+	}
+	if err != nil {
+		return fmt.Errorf("version %d of %s: %w", v.Number, v.Set, err)
+	}
+	return nil
 }
 
 // Change is what happened to a version, as the evidence chain names it.
@@ -86,9 +108,11 @@ type Change string
 
 // The changes that people cause.
 const (
-	ToPropose Change = "proposed"
-	ToApprove Change = "approved"
-	ToReject  Change = "rejected"
+	ToPropose  Change = "proposed"
+	ToApprove  Change = "approved"
+	ToActivate Change = "active"
+	ToRollBack Change = "rollback"
+	ToReject   Change = "rejected"
 )
 
 // Step is one change of a version.
@@ -98,6 +122,12 @@ type Step struct {
 	Version Version
 	// PolicyVersion names the rules in force in the area after the step.
 	PolicyVersion string
+}
+
+// Switches reports whether the step changes the rules in force. The version that was active until then
+// is superseded by the same step.
+func (s Step) Switches() bool {
+	return s.Change == ToActivate || s.Change == ToRollBack
 }
 
 // Verdict is what somebody decides about a version, and why.

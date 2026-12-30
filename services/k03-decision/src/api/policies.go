@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/decision"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
@@ -25,6 +26,9 @@ type Administration interface {
 	Propose(ctx context.Context, call callctx.Call, content lifecycle.Content) (*lifecycle.Version, error)
 	Approve(ctx context.Context, call callctx.Call, set string, verdict lifecycle.Verdict) (*lifecycle.Version, error)
 	Reject(ctx context.Context, call callctx.Call, set string, verdict lifecycle.Verdict) (*lifecycle.Version, error)
+	Activate(
+		ctx context.Context, call callctx.Call, set string, number int, change lifecycle.Change,
+	) (*lifecycle.Version, error)
 }
 
 // Once carries out a request with an Idempotency-Key one time and answers a repeat with the first answer.
@@ -41,6 +45,7 @@ type policySet struct {
 	BasedOn         int              `json:"based_on,omitzero"`
 	State           lifecycle.State  `json:"state"`
 	Hash            wire.Hash        `json:"hash"`
+	Signature       jsontext.Value   `json:"signature,omitzero"`
 	CoDetermination bool             `json:"co_determination,omitzero"`
 	ProposedBy      wire.Pseudonym   `json:"proposed_by,omitzero"`
 	ApprovedBy      wire.Pseudonym   `json:"approved_by,omitzero"`
@@ -58,8 +63,10 @@ type policySetContent struct {
 	Justification string           `json:"justification,omitzero"`
 }
 
-// refusals are the codes for what the administration refuses.
+// refusals are the codes for what the engine and the administration refuse.
 var refusals = map[error]string{
+	decision.ErrOutdated:      "halted.policy_version",
+	lifecycle.ErrInstances:    "halted.policy_version",
 	lifecycle.ErrDenied:       "forbidden.denied",
 	lifecycle.ErrUnknown:      "invalid.not_found",
 	lifecycle.ErrVersion:      "conflict.version",
@@ -71,14 +78,14 @@ var refusals = map[error]string{
 func describe(version lifecycle.Version) policySet {
 	return policySet{
 		Set: version.Set, Tier: version.Tier, Area: version.Area, Version: version.Number, BasedOn: version.BasedOn,
-		State: version.State, Hash: version.Hash, CoDetermination: version.CoDetermination,
-		ProposedBy: version.ProposedBy, ApprovedBy: version.ApprovedBy, Changed: version.Changed,
-		Evidence: version.Evidence,
+		State: version.State, Hash: version.Hash, Signature: version.Signature,
+		CoDetermination: version.CoDetermination, ProposedBy: version.ProposedBy, ApprovedBy: version.ApprovedBy,
+		Changed: version.Changed, Evidence: version.Evidence,
 	}
 }
 
-// refuse turns what the administration refuses into a problem of the catalogue. The proposer learns
-// everything that is wrong with a set.
+// refuse turns what the engine and the administration refuse into a problem of the catalogue. The
+// proposer learns everything that is wrong with a set.
 func refuse(err error) error {
 	var flaws lifecycle.Flaws
 	if errors.As(err, &flaws) {
@@ -145,6 +152,25 @@ func (a *Answers) approvePolicySet(ctx context.Context, request *server.Request)
 // rejectPolicySet ends a version that is not in force.
 func (a *Answers) rejectPolicySet(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	return settle(ctx, request, a.Policies.Reject)
+}
+
+// activatePolicySet puts an approved version into force, or one that was in force before.
+func (a *Answers) activatePolicySet(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	var asked struct {
+		Version int              `json:"version"`
+		Mode    lifecycle.Change `json:"mode"`
+	}
+	if err := request.Decode(&asked); err != nil {
+		return nil, err
+	}
+	if asked.Mode != lifecycle.ToActivate && asked.Mode != lifecycle.ToRollBack {
+		return nil, Catalogue.New("unavailable.not_built")
+	}
+	activated, err := a.Policies.Activate(ctx, request.Call, request.Path["set"], asked.Version, asked.Mode)
+	if err != nil {
+		return nil, refuse(err)
+	}
+	return server.JSON(http.StatusOK, describe(*activated)), nil
 }
 
 // settle passes a verdict on and answers with the version after it.

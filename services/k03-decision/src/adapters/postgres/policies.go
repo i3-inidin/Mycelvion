@@ -4,6 +4,7 @@ package postgres
 import (
 	"context"
 	"embed"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"io/fs"
@@ -16,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/once"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/outbox"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
@@ -27,7 +29,7 @@ var migrations embed.FS
 // The queries for versions. Those that only list versions leave their content empty.
 const (
 	columns = `SELECT set_name, area, number, hash, based_on, co_determination, proposed_by, state, approved_by,
-  justification, changed, evidence, `
+  justification, changed, evidence, signature, `
 	tables = " FROM policy_version JOIN policy_set ON name = set_name WHERE "
 
 	inArea  = columns + "''" + tables + "area = $1 ORDER BY set_name, number DESC"
@@ -46,16 +48,19 @@ const (
   proposed_by, state, approved_by, justification, changed, evidence)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
 	updateVersion = `UPDATE policy_version
-SET state = $3, approved_by = $4, justification = $5, changed = $6, evidence = $7
+SET state = $3, approved_by = $4, justification = $5, changed = $6, evidence = $7, signature = $8
 WHERE set_name = $1 AND number = $2`
+	supersede = `UPDATE policy_version SET state = 'superseded', changed = $2, evidence = $3
+WHERE set_name = $1 AND state = 'active'`
 )
 
-// Announcer adds what others have to hear about a step to the transaction that keeps it.
+// Announcer says what others have to hear about a step.
 type Announcer interface {
-	Put(ctx context.Context, tx pgx.Tx, step lifecycle.Step) error
+	Message(step lifecycle.Step) (outbox.Message, error)
 }
 
-// Policies keeps the versions of policy sets. It implements lifecycle.Store.
+// Policies keeps the versions of policy sets, and what the instances of the unit say about them. It
+// implements lifecycle.Store and rollout.Store.
 type Policies struct {
 	store     *store.Store
 	catalogue *problem.Catalogue
@@ -120,7 +125,8 @@ func (p *Policies) Find(ctx context.Context, set string, number int) (*lifecycle
 	return &found[0], nil
 }
 
-// Change implements lifecycle.Store. The step and what others hear about it are one transaction.
+// Change implements lifecycle.Store. The step and what others hear about it are one transaction. They
+// hear of changed rules only when every instance decides with them.
 func (p *Policies) Change(
 	ctx context.Context, set string,
 	decide func(ctx context.Context, known []lifecycle.Version) (lifecycle.Step, error),
@@ -140,7 +146,15 @@ func (p *Policies) Change(
 		if err := save(ctx, tx, step); err != nil {
 			return err
 		}
-		return p.announcer.Put(ctx, tx, step)
+		message, err := p.announcer.Message(step)
+		if err != nil {
+			return err
+		}
+		if !step.Switches() {
+			return outbox.Put(ctx, tx, message)
+		}
+		_, err = tx.Exec(ctx, hold, string(message.ID), message.Kind, message.Content)
+		return err
 	})
 }
 
@@ -179,13 +193,16 @@ func (p *Policies) read(ctx context.Context, query string, arguments ...any) ([]
 func version(row pgx.CollectableRow) (lifecycle.Version, error) {
 	found := lifecycle.Version{Tier: policy.Area}
 	var changed time.Time
-	var justification, evidence, content string
+	var justification, evidence, signature, content string
 	err := row.Scan(&found.Set, &found.Area, &found.Number, &found.Hash, &found.BasedOn, &found.CoDetermination,
-		&found.ProposedBy, &found.State, &found.ApprovedBy, &justification, &changed, &evidence, &content)
+		&found.ProposedBy, &found.State, &found.ApprovedBy, &justification, &changed, &evidence, &signature, &content)
 	if err != nil {
 		return found, err
 	}
 	found.Changed = wire.At(changed)
+	if signature != "" {
+		found.Signature = jsontext.Value(signature)
+	}
 	if found.Evidence, err = wire.ParseEvidenceRef(evidence); err != nil {
 		return found, err
 	}
@@ -205,9 +222,17 @@ func save(ctx context.Context, tx pgx.Tx, step lifecycle.Step) error {
 	if err != nil {
 		return fmt.Errorf("justification of a version: %w", err)
 	}
+	if step.Switches() {
+		if _, err := tx.Exec(ctx, supersede, next.Set, next.Changed.Time, next.Evidence.Form()); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, switched); err != nil {
+			return err
+		}
+	}
 	if step.Change != lifecycle.ToPropose {
 		_, err := tx.Exec(ctx, updateVersion, next.Set, next.Number, string(next.State), string(next.ApprovedBy),
-			string(justification), next.Changed.Time, next.Evidence.Form())
+			string(justification), next.Changed.Time, next.Evidence.Form(), string(next.Signature))
 		return err
 	}
 	content, err := json.Marshal(next.Content)

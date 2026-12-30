@@ -121,7 +121,7 @@ func (a *Answers) ask(ctx context.Context, request *server.Request, batch bool) 
 		err = Catalogue.New("invalid.request",
 			problem.WithDetail(place+": "+misunderstood.Reason), problem.WithCause(err))
 	}
-	return made, err
+	return made, refuse(err)
 }
 
 // convert returns the question as the engine takes it.

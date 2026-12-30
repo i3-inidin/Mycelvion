@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.13 (names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 30 Dec 2026, draft 0.14 (how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -214,12 +214,32 @@ stateDiagram-v2
    - In one area at most 200 rules can permit and 200 can forbid: an evidence entry names every determining rule and has room for so many (K13 LLD 2.2).
 2. **Approve:** a second person with `policy.approve` on the area, not the proposer, reads the version (`getPolicySet`) and approves with a justification. They can reject it as well, and the proposer can withdraw it, as long as it is not active. If the proposal is marked `co_determination` (monitoring of employees; customer side, e.g. works council), the installation can require an additional approval role.
 3. **Shadow (recommended):** the new version is evaluated next to the active one without effect; the shadow report counts newly allowed and newly denied decisions per action and rule, without resource names.
-4. **Activate:** when every running instance has loaded the new combination, K03 signs the set (K18, key `k03.policy`), writes `k03.policy-set` to K13, and only then switches. A version can only replace the active version it was based on (`k03.conflict.version`). The combined **policy version** of an area is `<baseline>.<default>.<hash over the rules in force there>`; every decision names it.
-5. **Rollback:** reactivating the previous version is the same step with mode `rollback`.
+4. **Activate:** the checks of step 1 run again, because other sets of the area may have changed. When every running instance has loaded the new combination (5.3), K03 signs the version (K18, key `k03.policy`), writes `k03.policy-set` to K13, and only then switches. A version can only replace the active version it was based on (`k03.conflict.version`). The combined **policy version** of an area is `<baseline>.<default>.<hash over the rules in force there>`; every decision names it. K03 signs the canonical JSON (RFC 8785) of set, area, version and hash, and every instance checks that signature before it uses the rules.
+5. **Rollback:** a version that was in force before comes back by the same step with mode `rollback`, under the same conditions and with a new signature.
 
 **Rights and proof.** K03 asks itself (3.1) whether somebody may read, propose, approve or reject, so these questions are in the evidence like any other. Whether a version exists is only said to somebody who has the right in its area. Every step is in the evidence chain before it is stored. If the store fails in between, the chain has a step that did not take place, never the reverse.
 
 Policy sets are also kept in the installation's GitOps repository (ADR-0017); the API and Git are reconciled, with Git as the record and the API as the approval path.
+
+### 5.3 How the instances agree
+
+Each instance decides from memory, so all of them have to change the rules together. They meet in the policy store. One row, which every meeting locks, has the **generation** (how often the rules of an area have changed) and the version that is being **prepared**. Each instance has a row that says which generation it decides with, what it has prepared, and when it was last seen. So joining, loading, switching and leaving come one after the other.
+
+1. Every instance looks at the plan once a second, and every 100 ms while a version is being prepared. It loads that version beside the rules in force, without any effect, and says so.
+2. When all have said so, K03 signs the version. One transaction then makes sure that nobody is missing, writes the evidence, changes the states and raises the generation. If an instance is still missing after 10 s, nothing changes (`k03.halted.policy_version`). One version is prepared at a time (`k03.conflict.state`).
+3. Each instance takes over the rules of the new generation and says so. As soon as nobody is behind, the event leaves. Events about other steps do not wait and can overtake it.
+
+| An instance that | does |
+|---|---|
+| cannot read the version that is being prepared | not say that it is prepared, so nothing changes; its log has the reason |
+| has no contact with the store | decide for another 4.5 minutes and then halt. The others wait five minutes for it and then change the rules without it |
+| has prepared a version and then loses contact | halt after 5 s, because the rules can change without its knowledge |
+| knows that the rules have changed, but cannot load them | halt at once |
+| finds a wrong signature or rules it cannot read in one area | halt this area, also its administration, and go on in the others. The event waits |
+| starts | load and check all areas before it joins; it does not start without one of them |
+| ends | leave, so nobody waits for it |
+
+After a switch an instance therefore decides by the old rules for normally less than a second and never longer than 5 s; the event says that this is over. Somebody has to restore the store when an area halts: K03 does not go back to other rules by itself.
 
 ---
 
@@ -256,7 +276,7 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 | Latency target | Single decision p99 ≤ 5 ms without K13 write, ≤ 15 ms with; batch of 200 items p99 ≤ 20 ms |
 | Facts | Loaded on demand from `k02.identity.v1` `/v1/facts`, cached ≤ 10 s, invalidated by `k02.events.v1` revocations at once |
 | Evidence | Written through K13's gRPC write path; batches of decisions from the same instance are grouped with `WriteBatch` within 5 ms |
-| Policies | Loaded into memory at activation; all instances confirm the new version before the event is published; an instance with an older version answers `503` until it has caught up |
+| Policies | In memory in every instance. All have loaded a new version before it comes into force, and the event leaves when all decide with it (5.3). An instance that is behind, or cannot know whether it is, answers `503` |
 | Configuration | GitOps; profile values only |
 
 ---
@@ -269,8 +289,9 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 | K04 unreachable | Cached admissions up to 60 s; then halt for agent and model decisions; person-only reads continue |
 | K14 unreachable for 30 s | Halt (K14 contract) |
 | K13 unreachable | Halt (I-03) |
-| Policy store unreachable | Running instances keep the active version in memory; activation impossible |
-| Instances on different policy versions | Excluded by confirmation before switch (8) |
+| Policy store unreachable | Running instances decide by the rules in memory for 4.5 minutes and then halt (`halted.policy_version`), because others could have changed them (5.3). Policy sets can neither be read nor changed |
+| K18 unreachable | Decisions go on; no activation; an instance that starts waits, if an area has rules of its own |
+| Instances on different policy versions | Only while they take over new rules: normally less than a second, never longer than 5 s (5.3) |
 | Invalid policy reaches activation | Impossible by schema validation and tests; if the evaluator still errors at runtime, the request is denied (`rule_error`) and K15 alerts. Cedar itself would skip the rule and might allow |
 
 Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.policy_set`, `conflict.version`, `conflict.state`, `conflict.second_person`, `halted.policy_version`. The others are the shared reasons, e.g. `halted.provider` for K02 and K04, `halted.evidence` for K13, `unavailable.provider` for the policy store. A denial is no error.
@@ -294,9 +315,9 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 |---|---|
 | Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 83 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two, own calendar and another person's, autonomy `assist`, tickets, rooms, external requesters, administration, halts); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
 | Differential | `cedar-go` and the Rust reference: the same cases with the same determining rules, the same verdict on policies that do and do not fit the schema, and thousands of made-up questions; any difference fails the build |
-| Unit | Order of steps, scope patterns (3.2), autonomy minimum, version switch |
+| Unit | Order of steps, scope patterns (3.2), autonomy minimum; version switch and loss of contact in simulated time (5.3) |
 | Contract | OpenAPI and gRPC against the implementation |
-| Integration | K02 facts and revocation events, K09 batches, K13 evidence, K14 halt |
+| Integration | K02 facts and revocation events, K09 batches, K13 evidence, K14 halt; two instances that change the rules together |
 | Load | Latency targets in 8 with 1,000-item batches |
 | Negative | Each step 1–7 failing individually; halt vs deny; stale facts after revocation |
 
@@ -317,6 +338,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | L03-9 | Changing catalogues in a running installation (6) has no operation in the contract | Add it with the policy administration of catalogues; until then the shipped catalogue applies |
 | L03-10 | K08 may block an activation after a regression in shadow (K08 LLD 6.1), but no operation takes its verdict | K08 reports to the approvers; decide with K08 whether K03 waits for it |
 | L03-11 | K02 has operations for area administrators (approving service accounts, reassigning agents, revoking another person's plan; K02 LLD 6.5 and part 3), but the schema has no action for them | An action per duty on the account or agent, and a default rule for a group `area-admins`, with the K02 operations |
+| L03-12 | The signature covers the content of a version, not that it is the one in force, and it exists only from the activation on. Somebody who can write to the database could take a set out of force or change a version between approval and activation. Both contradict the entries of the evidence chain, which have the hash of the rules, but nobody compares them | K03 compares its store with the entries `k03.policy-set` at the start and regularly, if K13 lets a component read its own entries; add the row to the threat model for administrators |
 
 ---
 
@@ -329,7 +351,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | Receivers ignore unknown members (interface catalogue 2) | K03 refuses them | Each could be the one that restricts (2) |
 | Step 4 checks agent, delegation and plan step | Every token with an actor and every service account is denied with `agents_closed` | K02 does not offer these facts yet |
 | Step 5 asks K04 | `model.use` is denied with `admission_closed` | There is no registry yet |
-| Policy sets of areas come into force: shadow, activation, rollback (5.2) | They can be proposed, read, approved and rejected; the shipped sets apply in every area | Built next |
+| Shadow mode and its report (5.2) | An approved version comes into force without them | Built next |
 | Changes of catalogues (6), administration as its own deployment (1) | The shipped catalogues apply; the unit that decides also answers the operations about policy sets | L03-9; one unit is enough for the size of these operations |
 | Feature-bound rules follow the state of K18 (5.1) | They never apply | Nothing asks K18 yet; unknown is off |
 | Explanations (10) | `not_built` | L03-7 |

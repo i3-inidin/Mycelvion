@@ -104,20 +104,27 @@ type stage struct {
 	unit      *trusttest.Unit
 	address   string
 	directory *directory
+	settings  map[string]string
 }
 
 // start runs the unit with an empty database. Without other settings there is no event transport, and
 // the unit has to do without it.
 func start(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *stage {
 	t.Helper()
-	made := &stage{Kernel: kernel, t: t}
-	all := storetest.Settings(t, kernel.Installation)
-	made.directory, all["FACTS_ADDRESS"] = newDirectory(t, kernel)
-	all["EVENTS_ADDRESS"] = "127.0.0.1:1"
-	maps.Copy(all, settings)
-	made.unit = kernel.Start(component(), all)
+	made := &stage{Kernel: kernel, t: t, settings: storetest.Settings(t, kernel.Installation)}
+	made.directory, made.settings["FACTS_ADDRESS"] = newDirectory(t, kernel)
+	made.settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
+	maps.Copy(made.settings, settings)
+	return made.another()
+}
+
+// another runs one more instance of the unit with the same database and the same neighbours.
+func (s *stage) another() *stage {
+	s.t.Helper()
+	made := *s
+	made.unit = s.Start(component(), s.settings)
 	made.address = made.unit.Address()
-	return made
+	return &made
 }
 
 // calls returns a client of the unit for a component that has the token of somebody.

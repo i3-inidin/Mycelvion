@@ -4,6 +4,7 @@ package decision
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -20,7 +21,10 @@ const (
 	byPerson = "person"
 )
 
-// Rules knows the rules in force. An error is a halt: this instance does not have the current ones.
+// ErrOutdated is a halt: this instance does not have the rules in force, or cannot be sure of it.
+var ErrOutdated = errors.New("this instance may not have the rules in force")
+
+// Rules knows the rules in force. The error is ErrOutdated.
 type Rules interface {
 	InForce(area wire.Area) (*policy.Combination, error)
 }
