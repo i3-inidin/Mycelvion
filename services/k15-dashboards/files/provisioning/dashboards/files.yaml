@@ -1,0 +1,8 @@
+# The dashboards are files of this service; nobody changes them in Grafana.
+apiVersion: 1
+providers:
+  - name: k15
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options: { path: /etc/grafana/dashboards }

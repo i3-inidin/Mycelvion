@@ -28,6 +28,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Gauge.Forget` leaves a level out of the reports while the unit does not know it.
 - `answers`: answers of other components, kept for as long as those allow and asked for once.
 - `telemetry`: requests carry what K15 does with their error code, and every unit reports the largest error of its clock (`k15.telemetry.v1` 0.6). Times have three more limits, 3, 6 and 15 seconds. A measurement that is not what the contract says about its name is left out and counted as lost.
+- `telemetry`: every request of an agent that ends with an error counts in `refusals`, by agent and code (`k15.telemetry.v1` 0.13). `Refused` counts a refusal inside an answer.
 
 ### Changed
 
@@ -42,3 +43,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A connection that is set up while a unit ends no longer holds it for 20 seconds.
 - A caller that leaves while the handler works is no error of the component: there is neither an entry of a refusal nor an alarm.
 - An answer without a body no longer leaves the warning `answer not sent` in the log.
+- `server.ListenPlain` answers the beginning of an HTTP/2 connection itself. A companion recorded it as a refused call.

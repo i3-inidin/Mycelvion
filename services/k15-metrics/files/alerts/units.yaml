@@ -101,6 +101,13 @@ groups:
 
   - name: telemetry
     rules:
+      # Always there. Whoever gets alerts and misses this one knows that none can arrive.
+      - alert: AlertsWork
+        expr: vector(1)
+        labels: { level: none }
+        annotations:
+          summary: "Alerts arrive"
+
       - alert: TelemetryLost
         expr: >
           sum by (service_name, kind) (

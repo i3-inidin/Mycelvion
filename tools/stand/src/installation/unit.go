@@ -80,8 +80,9 @@ type Program struct {
 	Temporary   []string          `json:"temporary"`
 	Writable    string            `json:"writable"`
 	Memory      int               `json:"memory"`
-	// Everyone says that every unit uses the program.
-	Everyone bool `json:"everyone"`
+	// Everyone says that every unit uses the program, Consumers which units of other components may.
+	Everyone  bool     `json:"everyone"`
+	Consumers []string `json:"consumers"`
 	// Files is the directory in which the program finds the files of its service, Content what they
 	// hold, by their paths below that directory. Checks are the commands that say whether they fit.
 	Files   string            `json:"files"`

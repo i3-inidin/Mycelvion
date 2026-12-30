@@ -119,6 +119,9 @@ func TestStepsFormOneTrace(t *testing.T) {
 	})
 	reporter.Served(telemetry.Step{Operation: "unknown", Started: time.Now(), Code: "k05.invalid.not_found"})
 	messages := send(t, reporter, nil)
+	if strings.Contains(messages["/v1/metrics"], "refusals") {
+		t.Error("an error without an agent counts as the refusal of one")
+	}
 	contains(t, messages["/v1/traces"],
 		`"traceId":"`+call.Trace.ID+`","spanId":"`+call.Trace.Span+`","name":"askQuestion","kind":2`,
 		`"spanId":"`+next.Span+`","parentSpanId":"`+call.Trace.Span+`","name":"search","kind":3`,
@@ -127,6 +130,28 @@ func TestStepsFormOneTrace(t *testing.T) {
 		`{"key":"code","value":{"stringValue":"ok"}}`,
 		`"k05.unavailable.provider"}},{"key":"alert","value":{"stringValue":"warning"}}`,
 		`"k05.invalid.not_found"}},{"key":"alert","value":{"stringValue":"page"}}`)
+}
+
+func TestWhatAgentsDidNotGetIsCounted(t *testing.T) {
+	const agent = "a-01hv5w7q3k8y2m4n6r9t0b1c2d"
+	reporter := newReporter()
+	reporter.Served(telemetry.Step{Operation: "askQuestion", Agent: agent})
+	reporter.Served(telemetry.Step{Operation: "askQuestion", Agent: agent, Code: "k05.forbidden.denied"})
+	reporter.Refused(agent, "mail", "mail.send", "k05.forbidden.denied")
+	reporter.Refused(agent, "mail", "mail.send", "k05.forbidden.denied")
+	named := func(tool, kind string) string {
+		pair := func(name, value string) string {
+			return `{"key":"` + name + `","value":{"stringValue":"` + value + `"}}`
+		}
+		return `[` + strings.Join([]string{
+			pair("agent", agent), pair("tool", tool), pair("action_type", kind), pair("code", "k05.forbidden.denied"),
+		}, ",") + `]`
+	}
+	message := send(t, reporter, nil)["/v1/metrics"]
+	contains(t, message, `"mycelvion.k05.refusals"`, named("", ""), named("mail", "mail.send"))
+	if strings.Count(message, `"asInt":"1"`) != 1 || strings.Count(message, `"asInt":"2"`) != 1 {
+		t.Errorf("not one refusal without a tool and two with one: %s", message)
+	}
 }
 
 func TestLogKeepsToTheListAndCoversPeople(t *testing.T) {

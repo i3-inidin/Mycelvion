@@ -103,13 +103,13 @@ func TestAProgramBelongsToTheUnitsThatUseIt(t *testing.T) {
 	open := strings.Replace(cache, `"calls": []`, `"calls": [], "database": true`, 1)
 	second := strings.Replace(before, "k18-companion", "k18-second", 1)
 	for fault, units := range map[string]map[string]string{
-		"no unit uses the program k05-cache":                  {"k18-companion": before, "k05-cache": cache},
+		"no unit may use the program k05-cache":               {"k18-companion": before, "k05-cache": cache},
 		"nothing can stand before the program k05-cache":      {"k05-cache": cache, "k05-assistant": usesCache},
 		"k05-assistant uses k05-cache, which is no program":   {"k18-companion": before, "k05-assistant": usesCache},
 		"k06-controller uses k05-cache, which is no program":  {"k05-cache": cache, "k06-controller": other},
 		"k05-cache is a program, so all it can do in the ins": {"k05-cache": open},
 		"k18-companion and k18-second both stand before prog": {"k18-companion": before, "k18-second": second},
-		"k05-cache, which is no program of its component for": {
+		"k05-assistant uses k05-cache, which is no program that": {
 			"k18-companion": before, "k05-assistant": usesCache,
 			"k05-cache": strings.Replace(cache, `"memory"`, `"everyone": true, "memory"`, 1),
 		},
@@ -117,6 +117,26 @@ func TestAProgramBelongsToTheUnitsThatUseIt(t *testing.T) {
 		if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), fault) {
 			t.Errorf("got %v, not %q", err, fault)
 		}
+	}
+}
+
+func TestAProgramNamesItsConsumersInOtherComponents(t *testing.T) {
+	units := map[string]string{
+		"k18-companion": before, "k05-assistant": usesCache,
+		"k05-cache": strings.Replace(cache, `"memory"`, `"consumers": ["k01", "k06"], "memory"`, 1),
+		"k06-controller": `{"unit": "k06-controller", "workload": "k06", "provides": [], "calls": [],
+			"programs": ["k05-cache"]}`,
+	}
+	loaded, err := load(t, units)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// K01 has no unit yet and may use the program all the same.
+	if users := strings.Join(loaded.Users("k05-cache"), ","); users != "k01,k05,k06" {
+		t.Errorf("the program is used by %q", users)
+	}
+	if edges := loaded.Edges(); !strings.Contains(edges, "  may be used by k01, k06\n") {
+		t.Errorf("the consumers of the program are missing in\n%s", edges)
 	}
 }
 

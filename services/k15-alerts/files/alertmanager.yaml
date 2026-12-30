@@ -1,0 +1,35 @@
+# Makes one message of the alerts that belong together, and says who gets it and how soon (K15 LLD 1 and
+# 3). The metrics store raises the alerts; their levels are those of the error catalogues (ADR-0042).
+route:
+  # How an alert leaves the platform is open (K15 LLD 7, L15-3). Until then nobody gets it.
+  receiver: nobody
+  # One message for a fault, however many units notice it.
+  group_by: [alertname]
+  group_wait: 1m
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    - matchers: ['level = "page"']
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 1h
+    # The alert that is always there. Whoever misses it knows that no alert can arrive.
+    - matchers: ['level = "none"']
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 5m
+receivers:
+  - name: nobody
+# An alert that follows from another gets no message of its own.
+inhibit_rules:
+  - source_matchers: ['alertname = "CertificateEnds"']
+    target_matchers: ['alertname = "CertificateNotRenewed"']
+    equal: [service_name]
+  - source_matchers: ['alertname = "UnitNotReady"']
+    target_matchers: ['alertname = "ErrorBudgetUsedUp"']
+    equal: [service_name]
+  # Without the evidence chain nothing may work (I-03), so every unit refuses every request.
+  - source_matchers: ['alertname = "EvidenceHeartbeatMissing"']
+    target_matchers: ['alertname = "ErrorBudgetUsedUp"']
+  - source_matchers: ['alertname = "EvidenceHeartbeatMissing"']
+    target_matchers: ['code =~ "k..[.]halted[.].+"']

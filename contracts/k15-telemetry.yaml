@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.11.0
+version: 0.13.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -94,6 +94,14 @@ measurements:
     unit: "s"
     attributes: [operation, provider, code]
     holds: Requests the unit sent, by duration
+  - name: refusals
+    form: counter
+    unit: "{refusal}"
+    attributes: [agent, tool, action_type, code]
+    when: Agents call the unit
+    holds: >-
+      What agents wanted and did not get, because it was refused, halted or failed. Tool and type of the
+      action are empty where the unit does not know them
   - name: ready
     form: level
     unit: "{unit}"

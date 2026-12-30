@@ -44,7 +44,7 @@ A stream ends when its caller leaves, its deadline passes, the unit stops, or a 
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.4 | the codes above |
-| `k15.telemetry.v1` | 0.11 | embedded: the names and values that may leave a unit |
+| `k15.telemetry.v1` | 0.13 | embedded: the names and values that may leave a unit |
 | Interface catalogue, sections 2 to 5 | 1.9 | implemented |
 
 ## Run locally
@@ -78,7 +78,8 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 - `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
 - One log line per request: operation, caller, run, trace, status, duration, code and origin. Never content.
 - An attribute whose name is not in the contract `k15.telemetry.v1` does not get into the log. The line names it in `left_out`. A new name is added to the contract first.
-- Every unit reports to K15: `requests.duration` by operation, caller, code and what K15 does with the code (`alert`, from the error catalogue); `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `clock.error`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`. It leaves out a level that it does not know at the moment (`Gauge.Forget`), so that nobody takes an old one for the current one.
+- Every unit reports to K15: `requests.duration` by operation, caller, code and what K15 does with the code (`alert`, from the error catalogue); `calls.duration` by provider, operation and code; `refusals`, what agents wanted and did not get, by agent and code; `ready`, `notices`, `certificate.remaining`, `clock.error`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`. It leaves out a level that it does not know at the moment (`Gauge.Forget`), so that nobody takes an old one for the current one.
+- A request of an agent that ends with an error counts as a refusal by itself. A unit that refuses inside an answer, such as K11 a declared action, says so with `Base.Telemetry.Refused`, with the tool and the type of the action.
 - `clock.error` is the largest error that the clock of the machine can have, as the kernel says. It stays small as long as something sets the clock by a time server, and grows by a second in 33 minutes when nobody does.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
 - During the start `/readyz` names the component the unit waits for. When a part of the unit ends, the unit ends and names the part.

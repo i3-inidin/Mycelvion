@@ -12,7 +12,7 @@ description: >
   makes their connections from the descriptions and the contracts and gives a unit nothing else:
   addresses, rights on the event transport, network rules, a database. A description names no
   runtime, no address and no secret. Programs that are not ours have a description as well.
-  Version 0.7.0.
+  Version 0.8.0.
 type: object
 required: [unit, provides, calls]
 additionalProperties: false
@@ -108,9 +108,9 @@ properties:
     maxLength: 200
   programs:
     description: >
-      Programs of the same component that the unit uses, by the names in their certificates. The
-      unit gets the address in the setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS. A program that
-      every unit uses is not named here.
+      Programs that the unit uses, by the names in their certificates. They belong to the same
+      component or name the unit among their consumers. The unit gets the address in the setting
+      MYCELVION_<KNN>_<PROGRAM>_ADDRESS. A program that every unit uses is not named here.
     type: array
     minItems: 1
     uniqueItems: true
@@ -213,6 +213,14 @@ $defs:
           Every unit uses the program, like the collector of K15, and gets its address in the
           setting MYCELVION_<KNN>_<PROGRAM>_ADDRESS
         const: true
+      consumers:
+        description: >
+          Units of other components that may use the program as well, by the names in their
+          certificates, e.g. K01 for a program that people open there
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { $ref: "#/$defs/Workload" }
       files:
         description: >
           Directory in which the program finds what lies in the directory files/ beside this
