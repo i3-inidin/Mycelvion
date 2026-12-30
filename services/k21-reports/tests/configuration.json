@@ -1,0 +1,14 @@
+{
+  "rules": [
+    {
+      "state": "active",
+      "rule": {
+        "id": "action-without-receipt-halt",
+        "pattern": { "kind": "action_without_receipt" },
+        "severity": "critical",
+        "consequences": ["halt"],
+        "halt_scope": "tool"
+      }
+    }
+  ]
+}

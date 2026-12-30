@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.14 (people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 30 Dec 2026, draft 0.17 (descriptions of the units 7.1; findings for K21 7.2; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml), [`k02-scim.openapi.yaml`](../../../contracts/k02-scim.openapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -36,7 +36,7 @@ flowchart LR
 |---|---|---|
 | OIDC provider and token service | Sign-in for K01, discovery, JWKS proxy, token endpoint with token exchange (RFC 8693), DPoP checks | Go; standard library and [`go-jose-pq`](../../../libs/go-jose-pq/README.md) for JOSE (ADR-0041) |
 | Federation | OIDC and SAML client to the customer's IDM ([part 4](lld-sign-in.md)); just-in-time provisioning | Go; standard library and `go-jose-pq` for OIDC; `crewjam/saml` (BSD-2-Clause) as candidate for SAML |
-| SCIM server | Users and groups from the IDM (RFC 7643/7644) | Go; `elimity-com/scim` (MIT) or own thin layer (L02-4) |
+| SCIM server | Users and groups from the IDM (RFC 7643/7644) | Go; own thin layer over the standard library (L02-4) |
 | Agent, delegation, plan and order API | Definitions, deployments, runtimes, delegations, task grants, task plans, standing orders, order keys, oversight reviews ([part 2](lld-task-plans.md)) | Go; OpenAPI `k02.identity.v1` |
 | Directory | Persistent state | PostgreSQL 16+ (CloudNativePG), shared cluster with its own database |
 | Session store | Holds the person's IDM session token **in memory, for the session only**, to release a user assertion for one plan step of an interactive run (5.6); never written to disk, never a refresh token | Go; per `k02-token` instance, replicated only by re-sign-in |
@@ -301,12 +301,16 @@ Other IDMs and targets (Google Workspace) use the equivalent: domain-wide delega
 
 ### 6.1 SCIM server
 
-- Endpoints `/scim/v2/Users`, `/Groups`, `/ServiceProviderConfig`, `/Schemas`, `/ResourceTypes`; PATCH, filter `eq` on `userName` and `externalId`; no bulk in stage 1.
-- Authentication: one bearer secret per IDM connection, stored in K18 (`k02.scim/<connection>`), rotated every 90 days; IP allowlist optional.
-- Mapping: `externalId` → `idm_subject`; `active=false` → `suspended`; DELETE → `deprovisioned`.
-- Initial load: SCIM bulk (`/Bulk`, RFC 7644 3.7) is offered from stage 2; in stage 1 the first load of large tenants runs through the reconciler (Graph delta query), which is not rate-limited by SCIM push cycles. Area comes from a group mapping (`group → area`) configured per installation.
+Contract [`k02.scim.v1`](../../../contracts/k02-scim.openapi.yaml): `/scim/v2/Users`, `/Groups`, `/ServiceProviderConfig`, `/Schemas`, `/ResourceTypes`; PATCH; filter `eq` on `userName` and `externalId` of people, `externalId` and `displayName` of groups; no bulk in stage 1.
+
+- **Authentication:** one bearer token per IDM connection, valid for at most 90 days. An administrator makes it from at least 256 random bits and gives it to the IDM; K02 has only its SHA-256, in the configuration (7.3), so nobody but the IDM holds it. Two may be valid at once while one takes the place of the other, and the health report says when the last one ends. The IDM reaches K02 over the edge of the installation (12); an IP allowlist belongs there.
+- **People:** `externalId` → `idm_subject`, mandatory and never changed, because a changed subject is another person (3.1). `userName`, `displayName` and the primary address → names. `active=false` → `suspended`; DELETE → `deprovisioned`, and their groups end. K02 ignores and does not keep any other attribute; its answer shows what it has kept. The SCIM `id` of a person is the pseudonym.
+- **Search:** names are in the database only in sealed form. A keyed index, under a data key of its own, finds a `userName`.
+- **Known already:** somebody who came in with a sign-in is taken over. Somebody who has left comes back under the same pseudonym, without the groups they had. For somebody whom SCIM keeps already a second POST is refused (409): two people with the same `externalId` must never become one.
+- **Groups:** by `externalId`, the IDM's immutable identifier, the same that a sign-in brings in its claims. The area comes from a group mapping (`group → area`) per installation. The configuration says whether the IDM pushes its groups; if it does not, every sign-in brings the groups of a person up to date, because nobody else would. A change with an unknown member has no effect at all. A deleted group ends all its memberships at once: here the IDM says so, while a listing (6.3) only does not mention it.
+- **Initial load:** SCIM bulk (`/Bulk`, RFC 7644 3.7) is offered from stage 2; in stage 1 the first load of large tenants runs through the reconciler, which is not rate-limited by SCIM push cycles.
 - Extension `urn:mycelvion:params:scim:schemas:extension:1.0:User` is read-only (pseudonym, areas).
-- Reporting line (ADR-0026): the enterprise extension's `manager.value` (SCIM, RFC 7643 4.3) is mapped to the manager's pseudonym; the reconciler also reads Microsoft Graph `manager` or Google `relations`. A manager outside the installation is ignored.
+- Reporting line (ADR-0026): the enterprise extension's `manager.value` (SCIM, RFC 7643 4.3), the SCIM `id` of the manager, is their pseudonym; the reconciler also reads Microsoft Graph `manager` or Google `relations`. A manager outside the installation is ignored.
 
 ### 6.2 Just-in-time provisioning
 
@@ -352,7 +356,7 @@ An agent must never depend on one person's employment to stop safely, nor run on
 | `k02-directory` | `k02-directory` | SCIM (6.1) | 2 |
 | `k02-reconciler` | `k02-reconciler` | Nothing; it asks the IDM | 1 (leader election) |
 
-Callers check the name `k02`, so they need one address for everything they ask K02. All three units share the directory's database and its outbox (7.2).
+Callers check the name `k02`, so they need one address for everything they ask K02. All three units share the directory's database and its outbox (7.2). `MYCELVION_K02_UNIT` names the unit an instance is: `token`, which it is without the setting, `directory` or `reconciler`. Each unit has a description of its own, `unit.json` and `unit.<part>.json` (contract `k18.unit.v1`).
 
 Performance target: token exchange p95 ≤ 30 ms without K18 latency, ≤ 60 ms with; 500 exchanges/s per instance (small profile: 50/s). Lookups go to the database by their key, so a revocation holds for the next request. Should the target need a cache, it is one of ≤ 10 s that drops an entry as soon as a revocation says so (PostgreSQL `LISTEN/NOTIFY`).
 
@@ -362,9 +366,11 @@ Every sign-in and every token exchange writes its K13 entry **before** the respo
 
 Changes of the directory take effect at once and are proven afterwards, because refusing them would lose revocations from the IDM. They use an outbox table in the same transaction, and any unit of K02 empties it in two steps, each in order and repeated until it succeeds: the entry goes to K13; then its events, with the reference of the entry, go to the consumers. So no event reports a change that is not proven. The health report says since when something waits. SCIM writes are accepted while entries wait for at most 5 minutes; a sign-in waits until every earlier change is proven.
 
+What needs a person goes to K21 as the event `k02.finding`: an orphaned agent with the end of its grace period, its reassignment or the end of the period (6.5), a changed trust anchor (8), a missing mapped group (6.3), a drift between the group for standing orders and the scope at Exchange (5.6), and a refused plan or step ([part 2](lld-task-plans.md), 4). It names the agent, the connection or the plan, never a person. K21 finds out who answers for the agent with `getAgent`, on its own account.
+
 ### 7.3 Configuration
 
-Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, allowed groups (6.2), group → area mapping, the units of K01 over which people sign in, with their redirect addresses and scopes, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope, and the components that may act on their own account, with their scopes and areas.
+Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, allowed groups (6.2), hashes of the SCIM tokens and whether the IDM pushes its groups (6.1), group → area mapping, the units of K01 over which people sign in, with their redirect addresses and scopes, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope, and the components that may act on their own account, with their scopes and areas.
 
 It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, or that maps a group or lists a component twice. Without a connection or without a unit of K01 it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
 
@@ -420,7 +426,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | L02-1 | O-03 linkage of person identities across areas | One pseudonym per person, areas as attribute; revisit if a customer needs unlinkable personas |
 | L02-2 | Keycloak facts (standard token exchange since 26.2, DPoP since 26.4, native SCIM) | Check against current Keycloak docs before the bundled-IDM package is built |
 | L02-3 | ~~Four-eyes rule for standing delegations~~ | Decided 14 Dec 2026: no second person; only the delegating person confirms for themselves and their agent |
-| L02-4 | SCIM library or own layer | Evaluate `elimity-com/scim` against the compliance suite; fall back to own layer |
+| L02-4 | SCIM library or own layer | Decided: own layer. K02 keeps few attributes of a person and ignores the rest, so a library for whole resources would bring more than it saves. No compliance suite runs in CI yet |
 | L02-5 | User context for targets other than Microsoft 365 | Stage 1: Microsoft 365 only (session-bound OBO, narrowed application permission); Google via domain-wide delegation narrowed per scope in K09, reviewed separately |
 | L02-7 | Passkeys cannot sign ML-DSA yet | Dual signature on standing orders (passkey and K18 order key, [part 2](lld-task-plans.md), 7); drop the K18 half when authenticators support ML-DSA |
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |
@@ -433,5 +439,5 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 |---|---|---|
 | Only people, their areas, the cut-off list, tokens of components, the sign-in and sessions are built; every other operation answers `501 k02.unavailable.not_built` | One piece after the other | The stage of the operation (ADR-0032) |
 | `token` refuses tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with Teams, with intermediaries and with agents | They are built |
-| Only the unit `k02` exists | SCIM and the reconciler come later | They are built |
+| SCIM answers for people only; the operations for groups and the unit `k02-reconciler` do not exist yet | One piece after the other | They are built |
 | Classical algorithms towards the IDM, and what an IDM must offer until Go 1.28 | [Part 4](lld-sign-in.md), section "Deviations" | See there |

@@ -1,8 +1,29 @@
 //! The journal: every use and every change of a key, in one hash chain per instance (K18 LLD 2 and
 //! 4.6). It holds hashes and references, never content, key material or names.
 
+use mycelvion_callctx::{Call, Pending};
 use mycelvion_wire::{Hash, Id, KeyRef, Malformed, Pseudonym, Timestamp, canonical, read};
 use serde::{Deserialize, Serialize};
+
+use super::Refusal;
+
+/// Writes the journal.
+pub trait Journal: Send + Sync {
+    /// Writes a record and returns where it is as soon as it is durable. Without that nothing
+    /// happens with a key (I-03).
+    fn write(&self, record: Record) -> Pending<'_, Result<JournalRef, Refusal>>;
+}
+
+/// Names an entry of the journal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct JournalRef {
+    /// The chain.
+    pub instance: String,
+    /// The place in the chain.
+    pub sequence: u64,
+    /// The hash of the entry.
+    pub hash: Hash,
+}
 
 /// What became of a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,6 +65,25 @@ pub struct Record {
     /// Why it was denied or halted, or why a key was changed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+impl Record {
+    /// Starts the record of a call.
+    #[must_use]
+    pub fn of(call: &Call, operation: &str) -> Self {
+        let caller = call.caller.as_deref().unwrap_or("anonymous");
+        Self {
+            caller: caller.to_owned(),
+            subject: call.token.as_ref().map(|token| token.subject.clone()),
+            run: call.run.clone(),
+            operation: operation.to_owned(),
+            keys: Vec::new(),
+            inputs: Vec::new(),
+            outputs: Vec::new(),
+            result: Outcome::Requested,
+            reason: None,
+        }
+    }
 }
 
 /// An entry as it is hashed.
@@ -174,22 +214,22 @@ impl Chain {
 
 #[cfg(test)]
 mod tests {
-    use mycelvion_wire::{Hash, Id, KeyRef, Timestamp};
+    use mycelvion_callctx::Call;
+    use mycelvion_wire::{Hash, KeyRef, Timestamp};
     use serde_json::Value;
 
     use super::{Chain, Outcome, Record, Written};
 
     fn record(result: Outcome) -> Record {
+        let call = Call {
+            caller: Some("k19".to_owned()),
+            ..Call::start("operations")
+        };
         Record {
-            caller: "k19".to_owned(),
-            subject: None,
-            run: Id::generate(),
-            operation: "sign".to_owned(),
             keys: vec![KeyRef::parse("k19.action-token/post-quantum@1").unwrap()],
             inputs: vec![Hash::sha256(b"input")],
-            outputs: Vec::new(),
             result,
-            reason: None,
+            ..Record::of(&call, "sign")
         }
     }
 

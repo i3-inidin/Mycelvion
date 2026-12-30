@@ -1,3 +1,11 @@
 contracts/k21-incidents.openapi.yaml -> src/api/generated/k21.incidents.v1.json
 contracts/k21-report.asyncapi.yaml -> src/api/generated/k21.report.v1.json
 contracts/k21-errors.yaml -> src/api/generated/k21.errors.v1.json
+contracts/k21-configuration.schema.yaml -> src/config/generated/k21.configuration.v1.json
+contracts/k02-events.asyncapi.yaml -> src/adapters/intake/generated/k02.events.v1.json
+contracts/k06-events.asyncapi.yaml -> src/adapters/intake/generated/k06.events.v1.json
+contracts/k11-events.asyncapi.yaml -> src/adapters/intake/generated/k11.events.v1.json
+contracts/k12-events.asyncapi.yaml -> src/adapters/intake/generated/k12.events.v1.json
+contracts/k13-events.asyncapi.yaml -> src/adapters/intake/generated/k13.events.v1.json
+contracts/k15-events.asyncapi.yaml -> src/adapters/intake/generated/k15.events.v1.json
+contracts/k20-events.asyncapi.yaml -> src/adapters/intake/generated/k20.events.v1.json

@@ -59,8 +59,8 @@ type Content struct {
 	CoDetermination bool `json:"co_determination,omitzero"`
 }
 
-// hash names the rules of a content; tests and entities do not belong to it.
-func (c Content) hash() (wire.Hash, error) {
+// Digest returns the hash of a version with this content. Tests and entities do not belong to it.
+func (c Content) Digest() (wire.Hash, error) {
 	text, err := wire.Canonical(map[string]any{
 		"set": c.Set, "area": c.Area, "policies": c.Policies, "disabled_defaults": append([]string{}, c.Disabled...),
 	})
@@ -93,7 +93,7 @@ func (v Version) Statement() ([]byte, error) {
 
 // intact returns an error when the rules in the store are not those that were proposed.
 func (v Version) intact() error {
-	hash, err := v.hash()
+	hash, err := v.Digest()
 	if err == nil && hash != v.Hash {
 		err = errors.New("the rules in the store are not those that were proposed")
 	}
@@ -110,6 +110,7 @@ type Change string
 const (
 	ToPropose  Change = "proposed"
 	ToApprove  Change = "approved"
+	ToShadow   Change = "shadow"
 	ToActivate Change = "active"
 	ToRollBack Change = "rollback"
 	ToReject   Change = "rejected"

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.2 (outcome guarantees, ADR-0034) |
+| **Version** | 30 Dec 2026, draft 0.3 (contracts of the rulebook, the decision, the adapters and the configuration, 4; outcome guarantees, ADR-0034) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K11, 3.3, I-02, I-03, I-06, I-07, I-17, I-18; [ADR-0004](../../decisions/ADR-0004.md), [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md), [ADR-0015](../../decisions/ADR-0015.md), [ADR-0017](../../decisions/ADR-0017.md) (O-01, O-02); analysis 3 (Actarius), 9 (Sigillarch); [K03 LLD](../K03-access-decision/lld.md), [K16 LLD](../K16-costs/lld.md), [K19 LLD](../K19-token-service/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -36,9 +36,13 @@ K11 is **crossing 3**: the only way an agent changes anything outside the platfo
 |---|---|---|
 | Provided | Declarations, decisions, approvals, executions, rulebook administration | `k11.action.v1` (OpenAPI) |
 | Provided | Action type catalogue with parameter schemas | `k11.action-types.v1` (YAML) |
+| Provided | Rule documents, and what a rule sees | `k11.rulebook.v1` (JSON Schema) |
+| Provided | Signed decision for K19 | `k11.decision.v1` (JSON Schema) |
 | Provided | Execution receipt | `k11.receipt.v1` (JSON Schema) |
-| Provided | Events: findings, unresolved, reconciliation | `k11.events.v1` (AsyncAPI) |
-| Used | K03, K16, K19, K14, K13, K18, K02 (upstream assertions), K12 (recall filter) | their contracts |
+| Provided | Events: referrals, findings, unresolved, reconciliation | `k11.events.v1` (AsyncAPI) |
+| Inside | Decided actions from the gateway to its adapters | `k11.tool.v1` (OpenAPI) |
+| Used | Tools, targets and domains, from the operator | `k11.configuration.v1` (JSON Schema) |
+| Used | K03, K04 (admissions, manifests), K16, K19, K14, K13, K18, K02 (upstream assertions), K12 (recall filter) | their contracts |
 
 ## 5. Key design decisions
 

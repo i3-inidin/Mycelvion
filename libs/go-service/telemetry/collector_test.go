@@ -58,7 +58,7 @@ func TestCollectorUnderstandsAllMessages(t *testing.T) {
 	log.Warn("request answered", "status", 503, "trace", trace.ID)
 	expected := []string{
 		"mycelvion.k05.answers.given", "Value: 41", "Str(evidenced)", "Cumulative",
-		"mycelvion.k05.requests.duration", "Count: 1", "Sum: 0.3", "ExplicitBounds #12: 60",
+		"mycelvion.k05.requests.duration", "Count: 1", "Sum: 0.3", "ExplicitBounds #15: 60",
 		trace.ID, trace.Span, call.Trace.Span, "askQuestion", "Server", "k05.unavailable.provider",
 		"Str(request answered)", "Warn(13)", "Int(503)", "Str(k05-assistant)",
 	}

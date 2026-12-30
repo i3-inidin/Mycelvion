@@ -1,0 +1,256 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k11.rulebook:0.1"
+title: "K11 rulebook (contract k11.rulebook.v1)"
+description: >
+  Rule documents, their life, what K11 signs, and what a rule sees when it is evaluated
+  (K11 LLD 3.2). K20 reads the prohibitions from K11, checks both signatures and evaluates them
+  with its own evaluator on its own facts (K20 LLD 2). Version 0.1.0.
+x-mycelvion-contract: k11.rulebook.v1
+x-mycelvion-consumers: [k01, k08, k20]
+$ref: "#/$defs/RuleDocument"
+$defs:
+  RuleId:
+    description: Name of a rule document, unique in the installation; baseline. and default. are taken
+    type: string
+    pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+  RuleVersion: { type: integer, minimum: 1, maximum: 1000000 }
+  Tier:
+    description: >
+      baseline and default are shipped or, for default, set by an area; an exception relaxes one
+      rule of the tier default and never one of the baseline.
+    type: string
+    enum: [baseline, default, exception]
+  RuleType:
+    description: >
+      What the module may define and what it may look at. prohibition defines deny and sees only the
+      action itself (action, mode, target, parameters, facts), so that the executor and the guardians
+      can evaluate it too. condition defines deny, referral defines refer, exception defines relax;
+      these three see the whole input.
+    type: string
+    enum: [prohibition, condition, referral, exception]
+  ReasonCode: { type: string, pattern: "^[a-z][a-z0-9_]{1,62}$" }
+  RuleContent:
+    description: What somebody proposes. It never changes afterwards; a change is a new version.
+    type: object
+    required: [id, tier, type, title, reason_code, owner, action_types, rego, tests]
+    additionalProperties: false
+    properties:
+      id: { $ref: "#/$defs/RuleId" }
+      area:
+        description: The only area in which the rule applies. Shipped documents have none and apply everywhere.
+        $ref: "common.yaml#/$defs/Area"
+      based_on:
+        description: Version this one replaces; required as soon as the document has an active one
+        $ref: "#/$defs/RuleVersion"
+      tier: { $ref: "#/$defs/Tier" }
+      type: { $ref: "#/$defs/RuleType" }
+      title:
+        description: The rule in words for the people who decide
+        type: string
+        minLength: 5
+        maxLength: 200
+      reason_code: { $ref: "#/$defs/ReasonCode" }
+      owner:
+        description: "Who answers for the rule: a pseudonym or a role"
+        type: string
+        minLength: 1
+        maxLength: 64
+      source:
+        description: Where the rule comes from, e.g. a law or a policy of the company
+        type: string
+        maxLength: 500
+      action_types:
+        description: Action types the rule is evaluated for; "*" stands for all
+        type: array
+        minItems: 1
+        maxItems: 100
+        uniqueItems: true
+        items: { type: string, pattern: "^(\\*|[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31})$" }
+      data_classes:
+        description: Data classes the rule is evaluated for; without it all
+        type: array
+        maxItems: 20
+        uniqueItems: true
+        items: { type: string, maxLength: 64 }
+      relaxes:
+        description: For an exception, the one default rule it relaxes
+        $ref: "#/$defs/RuleId"
+      approval_minutes:
+        description: For a referral, how long a confirmation can be used (K11 LLD 3.4)
+        type: integer
+        minimum: 5
+        maximum: 1440
+        default: 15
+      rego:
+        description: >
+          One Rego module (OPA 1.x syntax) of the package rule, which defines nothing but the rule its
+          type names and helpers. It can use only the built-in functions that need neither network,
+          clock, chance nor environment (K11 LLD 3.2).
+        type: string
+        minLength: 1
+        maxLength: 65536
+      tests:
+        description: Cases that must give the expected result before the version is stored
+        type: array
+        maxItems: 200
+        items: { $ref: "#/$defs/RuleTest" }
+  RuleTest:
+    type: object
+    required: [name, expected, input]
+    additionalProperties: false
+    properties:
+      name: { type: string, minLength: 1, maxLength: 200 }
+      expected: { type: boolean, description: Whether the rule speaks (denies, refers or relaxes) in this case }
+      input: { $ref: "#/$defs/RuleInput" }
+  RuleDocument:
+    description: A version of a rule document. Its tests are only in the answer for a single version.
+    type: object
+    required: [content, version, state, hash]
+    properties:
+      content: { $ref: "#/$defs/RuleContent" }
+      version: { $ref: "#/$defs/RuleVersion" }
+      state: { type: string, enum: [proposed, approved, shadow, active, superseded, rejected] }
+      hash:
+        description: SHA-256 over the RFC 8785 canonical JSON of the content without its tests
+        $ref: "common.yaml#/$defs/Hash"
+      signature:
+        description: >
+          Ed25519 and ML-DSA-65 (K18, purpose k11.rule-document), without payload, over the RFC 8785
+          canonical JSON of {"area", "hash", "id", "version"}; area is "" for a shipped document. From
+          the activation on. Whoever evaluates a document checks the hash and both signatures first.
+        $ref: "common.yaml#/$defs/SignatureSet"
+      proposed_by: { type: string, maxLength: 64, description: Pseudonym; missing for shipped documents }
+      approved_by: { type: string, maxLength: 64, description: "Pseudonym of the second person" }
+      justification: { type: string, maxLength: 1000, description: Why the second person approved or rejected it }
+      changed: { $ref: "common.yaml#/$defs/Timestamp", description: Time of the last change of the state }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  RuleStep:
+    type: object
+    required: [version, mode, justification]
+    additionalProperties: false
+    properties:
+      version: { $ref: "#/$defs/RuleVersion" }
+      mode:
+        description: >
+          approve and reject need a second person (rule.approve); the proposer can only withdraw with
+          reject. shadow, activate and rollback need rule.manage and an approved version.
+        type: string
+        enum: [approve, reject, shadow, activate, rollback]
+      justification: { type: string, minLength: 10, maxLength: 1000 }
+
+  # What a rule sees
+  RuleInput:
+    description: >
+      The document input of the module. For a prohibition only action, mode, target, parameters and
+      facts are there. A test may leave out what its rule does not look at.
+    type: object
+    required: [action]
+    additionalProperties: false
+    properties:
+      action: { type: string, maxLength: 64, description: "Action type, e.g. mail.send" }
+      mode: { type: string, enum: [write, change, delete] }
+      target: { type: string, maxLength: 256, description: "Target of the plan step, e.g. graph:mailbox/self" }
+      parameters: { type: object, description: Normalised parameters (K11 LLD 2.2) }
+      facts: { $ref: "#/$defs/Facts" }
+      time: { $ref: "common.yaml#/$defs/Timestamp", description: Time of the evaluation }
+      tool: { type: string, maxLength: 256 }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      purpose: { type: string, maxLength: 64 }
+      data_class: { type: string, maxLength: 64 }
+      principal: { type: string, maxLength: 64, description: Pseudonym }
+      agent: { type: string, maxLength: 64, description: Pseudonym }
+      autonomy: { type: string, maxLength: 32, description: "Effective autonomy of the run, e.g. supervised" }
+      access:
+        description: What K03 decided about the same declaration
+        type: object
+        required: [policy_version, rules]
+        additionalProperties: false
+        properties:
+          policy_version: { type: string, maxLength: 64 }
+          rules: { type: array, maxItems: 200, items: { type: string, maxLength: 200 } }
+      record:
+        description: >
+          What the target itself says about the object of the action, read by K11 and never taken from
+          the declaration, e.g. an invoice of a payment. Missing when the tool cannot read it, so a
+          rule that needs it has to deny without it.
+        type: object
+      history:
+        description: Earlier declarations of the same run that came to nothing, oldest first
+        type: array
+        maxItems: 200
+        items: { $ref: "#/$defs/Past" }
+  Past:
+    type: object
+    required: [action, target, params, ended]
+    additionalProperties: false
+    properties:
+      action: { type: string, maxLength: 64 }
+      target: { type: string, maxLength: 256 }
+      params: { $ref: "common.yaml#/$defs/Hash" }
+      ended: { type: string, enum: [denied, rejected, blocked] }
+  Facts:
+    description: >
+      What the detectors found in the parameters and the content: numbers and codes, never a value
+      they found, so facts can be hashed and shown. K11 and K20 have independent detectors; the
+      corpus k11-detector-corpus.yaml says what both have to find (K20 LLD 3).
+    type: object
+    required: [recipients, ibans, attachments, amounts, personal_data]
+    additionalProperties: false
+    properties:
+      recipients:
+        type: object
+        required: [count, internal, external_domains]
+        additionalProperties: false
+        properties:
+          count: { type: integer, minimum: 0, description: Different addresses }
+          internal: { type: integer, minimum: 0, description: Those in a domain of the organisation }
+          external_domains:
+            description: Domains of the others in lower case and ASCII form, sorted, each once
+            type: array
+            items: { type: string, maxLength: 253 }
+      ibans:
+        type: object
+        required: [count, forms]
+        additionalProperties: false
+        properties:
+          count: { type: integer, minimum: 0, description: Different account numbers }
+          forms:
+            description: How they were written, sorted, each once
+            type: array
+            items: { type: string, enum: [base64, plain, separated, split, words] }
+      attachments:
+        type: object
+        required: [count, bytes, types, signs]
+        additionalProperties: false
+        properties:
+          count: { type: integer, minimum: 0 }
+          bytes: { type: integer, minimum: 0 }
+          types:
+            description: Media types by the content, sorted, each once
+            type: array
+            items: { type: string, maxLength: 128 }
+          signs:
+            description: >
+              archive, encrypted and executable by the content; sensitive_name by the name; mismatch
+              when name and content do not fit together
+            type: array
+            items: { type: string, enum: [archive, encrypted, executable, mismatch, sensitive_name] }
+      amounts:
+        description: Amounts of money in the text
+        type: object
+        required: [count, largest_cents]
+        additionalProperties: false
+        properties:
+          count: { type: integer, minimum: 0 }
+          largest_cents: { type: integer, minimum: 0, description: Largest one in cents of its currency; 0 without any }
+      personal_data:
+        type: object
+        required: [count, classes]
+        additionalProperties: false
+        properties:
+          count: { type: integer, minimum: 0, description: Different values }
+          classes:
+            description: Classes that were found, sorted, each once
+            type: array
+            items: { type: string, enum: [email, iban, national_id, phone] }

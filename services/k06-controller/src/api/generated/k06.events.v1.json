@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k06-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k06.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k01",
   "k07",
@@ -297,6 +297,10 @@
         "properties": {
          "trigger": {
           "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string",
+          "description": "Agent that the trigger starts; K21 tells its responsible person of a loop"
          },
          "reason": {
           "type": "string",

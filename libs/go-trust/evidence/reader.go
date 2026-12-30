@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -39,8 +40,11 @@ func (s Stored) Reference() wire.EvidenceRef {
 	return wire.EvidenceRef{Sequence: s.Sequence, Hash: s.Leaf}
 }
 
-// Each gives take every entry of a type since a time, in their order. It ends with the first error.
+// Each gives take every entry of a type since a time, in their order. It ends with the first error. The
+// component asks for itself, also during the call of a person, whose token would find other entries.
 func (r *Reader) Each(ctx context.Context, kind string, since time.Time, take func(entry Stored) error) error {
+	ctx, end := callctx.OnOwnAccount(ctx)
+	defer end()
 	query := url.Values{"type": {kind}, "from": {wire.At(since).String()}, "limit": {strconv.Itoa(page)}}
 	for {
 		var found struct {

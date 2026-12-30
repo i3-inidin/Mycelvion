@@ -6,10 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Questions about models: a person may use those that K04 has admitted in their area, for the data classes of the admission. What K04 says is used for a minute at most, and a reported change takes effect at once.
+- Shadow mode: an approved policy set answers beside the rules in force without any effect, and a report counts what it would allow and deny, per action and rule.
 - Policy sets of areas come into force and go back to an earlier version. All instances load a version first and then change the rules together; one that cannot be sure of the rules in force stops deciding.
 - Operations to list, read, propose, approve and reject policy sets of areas, kept in the unit's own database. A repeated proposal is one version, and every step reaches the other components as an event. Without the database, decisions go on.
 - The way of a policy set from its proposal to approval or rejection: checks with the examples of the set and of the baseline, two people, evidence before every step.
 - The unit: identity, contracts, halts, evidence and events. An operation that is not built says so.
 - Decisions about one resource and about up to 1,000, the catalogues, health. Every decision is in the evidence before the answer leaves; K02's events drop outdated facts at once.
-- The decision engine: the fixed order of checks for people, reasons, facts of K02 for at most ten seconds. Questions with an agent and questions about models are denied until K02 and K04 offer the facts for them.
+- The decision engine: the fixed order of checks for people, reasons, facts of K02 for at most ten seconds. Questions with an agent are denied until K02 offers the facts for them.
 - The policies: entity model, shipped sets, combination per area and evaluation with cedar-go, compared with the reference implementation of Cedar.

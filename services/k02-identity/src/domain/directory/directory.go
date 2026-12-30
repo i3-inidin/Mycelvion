@@ -18,6 +18,12 @@ const attempts = 3
 type People interface {
 	// Find returns the person an IDM knows by a subject, or nil.
 	Find(ctx context.Context, subject Subject) (*Person, error)
+	// Get returns the person behind a pseudonym, or nil.
+	Get(ctx context.Context, pseudonym wire.Pseudonym) (*Person, error)
+	// Indexed returns the people of an issuer whose names have an index, and who have not left.
+	Indexed(ctx context.Context, issuer string, index []byte) ([]Person, error)
+	// List returns some people of an issuer who have not left, in a fixed order, and how many there are.
+	List(ctx context.Context, issuer string, page Page) ([]Person, int, error)
 	// Save keeps a change together with everything it leads to: evidence, events and the cut-off of
 	// tokens. It returns the person as saved, and ErrMeanwhile when the person was not as in
 	// Before any more.
@@ -26,22 +32,26 @@ type People interface {
 
 // Vault seals the names of people.
 type Vault interface {
-	// Seal returns the names in sealed form. It returns before itself when that has the same names.
-	// A new person, for whom before is nil, gets a key of their own.
-	Seal(ctx context.Context, person wire.Pseudonym, names Names, before *SealedNames) (*SealedNames, error)
+	// Seal returns the names of a person in sealed form. It returns the present ones when they are the
+	// same. A new person, who has none, gets a key of their own.
+	Seal(ctx context.Context, person *Person, names Names) (*SealedNames, error)
+	// Open returns the names of a person.
+	Open(ctx context.Context, person *Person) (Names, error)
+	// Index returns what finds a user name of an issuer, written in any case.
+	Index(ctx context.Context, issuer, user string) ([]byte, error)
 }
 
 // Directory applies to the people of an installation what their IDM says.
 type Directory struct {
-	people  People
-	vault   Vault
-	areas   Areas
-	allowed Allowed
+	people People
+	vault  Vault
+	areas  Areas
+	rules  Rules
 }
 
 // New returns the directory.
-func New(people People, vault Vault, areas Areas, allowed Allowed) *Directory {
-	return &Directory{people: people, vault: vault, areas: areas, allowed: allowed}
+func New(people People, vault Vault, areas Areas, rules Rules) *Directory {
+	return &Directory{people: people, vault: vault, areas: areas, rules: rules}
 }
 
 // SignIn brings the directory in line with what the IDM says about somebody who has just signed in
@@ -55,7 +65,7 @@ func (d *Directory) SignIn(ctx context.Context, seen Observation) (*Person, erro
 		return nil, err
 	case known != nil && known.State != Active:
 		return known, ErrInactive
-	case known == nil && !d.allowed.includes(seen.Subject.Issuer, seen.Groups):
+	case known == nil && !d.rules.allow(seen.Subject.Issuer, seen.Groups):
 		return nil, ErrNotAllowed
 	case known == nil && len(d.areas.Of(seen.Subject.Issuer, seen.Groups)) == 0:
 		return nil, ErrNoArea
@@ -64,7 +74,7 @@ func (d *Directory) SignIn(ctx context.Context, seen Observation) (*Person, erro
 	switch {
 	case err != nil:
 		return known, err
-	case person.Source == SignIn && !d.allowed.includes(person.Subject.Issuer, person.Groups):
+	case person.Source == SignIn && !d.rules.allow(person.Subject.Issuer, person.Groups):
 		return person, ErrNotAllowed
 	case len(person.Areas) == 0:
 		return person, ErrNoArea
@@ -97,7 +107,8 @@ func (d *Directory) Remove(ctx context.Context, subject Subject, source Source) 
 			return before, nil
 		}
 		after := *before
-		after.State = Deprovisioned
+		after.State, after.Manager = Deprovisioned, ""
+		d.join(&after, nil)
 		return &after, nil
 	})
 }
@@ -127,51 +138,59 @@ func (d *Directory) change(
 // create returns a new person.
 func (d *Directory) create(ctx context.Context, seen Observation) (*Person, error) {
 	made := &Person{Pseudonym: newPseudonym(), Subject: seen.Subject, Source: seen.Source}
-	d.apply(made, seen)
-	names, err := d.vault.Seal(ctx, made.Pseudonym, seen.Names, nil)
+	made.setActive(seen.Active)
+	d.join(made, seen.Groups)
+	names, err := d.vault.Seal(ctx, made, seen.Names)
 	made.Names = names
 	return made, err
 }
 
-// update returns a known person after an observation. A sign-in only tells something new about
-// somebody whom nobody else keeps current, and it never brings back who was suspended or has left
-// (K02 LLD 6.2).
+// update returns a known person after an observation. A sign-in never brings back who was suspended or
+// has left (K02 LLD 6.2), and about somebody whom SCIM or the reconciler keeps current it tells at
+// most the groups.
 func (d *Directory) update(ctx context.Context, before *Person, seen Observation) (*Person, error) {
-	if seen.Source == SignIn && before.State != Active {
-		return nil, ErrInactive
-	}
-	if seen.Source == SignIn && before.Source != SignIn {
-		return before, nil
-	}
 	after := *before
-	d.apply(&after, seen)
-	if before.Source != SignIn {
-		// SCIM and the reconciler look at the same IDM; which of them came last is no change.
-		after.Source = before.Source
+	switch {
+	case seen.Source == SignIn && before.State != Active:
+		return nil, ErrInactive
+	case seen.Source == SignIn && before.Source != SignIn:
+		if before.Source == SCIM && !d.rules[before.Subject.Issuer].GroupsPushed {
+			d.join(&after, seen.Groups)
+		}
+		return after.or(before), nil
+	case before.Source == SignIn:
+		after.Source = seen.Source
 	}
-	names, err := d.vault.Seal(ctx, before.Pseudonym, seen.Names, before.Names)
+	// SCIM and the reconciler look at the same IDM; which of them came last is no change.
+	after.setActive(seen.Active)
+	d.join(&after, seen.Groups)
+	names, err := d.vault.Seal(ctx, before, seen.Names)
 	if err != nil {
 		return nil, err
 	}
 	after.Names = names
-	if after.same(before) {
-		return before, nil
-	}
-	return &after, nil
+	return after.or(before), nil
 }
 
-// apply takes over everything an observation says except the names.
-func (d *Directory) apply(person *Person, seen Observation) {
-	person.State, person.Source = Suspended, seen.Source
-	if seen.Active {
-		person.State = Active
+// setActive says whether the person may use the platform.
+func (p *Person) setActive(active bool) {
+	p.State = Suspended
+	if active {
+		p.State = Active
 	}
-	person.Groups = slices.Compact(slices.Sorted(slices.Values(seen.Groups)))
-	person.Areas = d.areas.Of(seen.Subject.Issuer, person.Groups)
 }
 
-// same reports whether two states of a person differ in nothing that is kept.
-func (p *Person) same(other *Person) bool {
-	return p.State == other.State && p.Source == other.Source && p.Names == other.Names &&
-		slices.Equal(p.Groups, other.Groups) && slices.Equal(p.Areas, other.Areas)
+// join puts a person into exactly these groups, and into the areas to which they lead.
+func (d *Directory) join(person *Person, groups []string) {
+	person.Groups = slices.Compact(slices.Sorted(slices.Values(groups)))
+	person.Areas = d.areas.Of(person.Subject.Issuer, person.Groups)
+}
+
+// or returns the state before a change when the new one differs in nothing that is kept.
+func (p *Person) or(before *Person) *Person {
+	if p.State == before.State && p.Source == before.Source && p.Names == before.Names &&
+		p.Manager == before.Manager && slices.Equal(p.Groups, before.Groups) && slices.Equal(p.Areas, before.Areas) {
+		return before
+	}
+	return p
 }

@@ -69,22 +69,24 @@ func after[T any](waiting []T, matches func(T) bool) []T {
 	return slices.Clone(waiting[slices.IndexFunc(waiting, matches)+1:])
 }
 
-// late puts a mark before the entries that had to wait too long. A mark that has not arrived yet is
-// replaced, because its end has moved.
+// Overdue reports whether a mark has to stand before what waits for K13: the first in the journal has
+// waited too long, and no mark covers it. That can be a mark itself; its end is no longer true then.
+func (b *Book) Overdue(now time.Time) bool {
+	return len(b.Journal) != 0 && !b.Journal[0].Late && now.Sub(b.Journal[0].At.Time) > Patience
+}
+
+// late puts a mark before the entries that had to wait. It replaces one that has not arrived.
 func (b *Book) late(at wire.Timestamp, origin Origin) {
-	waiting := slices.DeleteFunc(slices.Clone(b.Journal), func(entry Entry) bool { return entry.Gap != nil })
-	count := 0
-	for _, entry := range waiting {
-		if at.Sub(entry.At.Time) > Patience {
-			count++
-		}
-	}
-	if count == 0 {
+	if !b.Overdue(at.Time) {
 		return
+	}
+	waiting := slices.DeleteFunc(slices.Clone(b.Journal), func(entry Entry) bool { return entry.Gap != nil })
+	for index := range waiting {
+		waiting[index].Late = true
 	}
 	mark := Entry{
 		Key: "gap/" + at.String(), At: at, Origin: origin, Principal: Itself,
-		Gap: &Gap{From: waiting[0].At, To: at, Entries: count},
+		Gap: &Gap{From: waiting[0].At, To: at, Entries: len(waiting)},
 	}
 	b.Journal = append([]Entry{mark}, waiting...)
 }

@@ -90,6 +90,44 @@ func TestABatchCarriesDataClassAndSession(t *testing.T) {
 	}
 }
 
+func TestAnApprovalNamesWhatWaits(t *testing.T) {
+	kernel := trusttest.New(t)
+	client, ctx := ask(t, kernel)
+	kernel.Rules.Allow(func(asked trusttest.Asked) bool {
+		return asked.ActionType == "mail.send" && asked.SecondPerson
+	})
+	target := decision.Resource{Type: "Target", ID: "smtp:mailbox/invoices"}
+	one := decision.Question{
+		Action: "action.approve", ActionType: "mail.send", Resource: target, SecondPerson: true,
+	}
+	if err := client.Require(ctx, one); err != nil {
+		t.Errorf("one: %v", err)
+	}
+	many := decision.BatchQuestion{
+		Action: "action.approve", ActionType: "mail.send", Items: []decision.Resource{target}, SecondPerson: true,
+	}
+	if decided, err := client.DecideBatch(ctx, many); err != nil || !decided.Results[0] {
+		t.Errorf("many: %v, %v", decided.Results, err)
+	}
+	many.ActionType = "payment.create"
+	if decided, err := client.DecideBatch(ctx, many); err != nil || decided.Results[0] {
+		t.Errorf("another type: %v, %v", decided.Results, err)
+	}
+}
+
+func TestAQuestionKeepsEveryMemberOfTheContract(t *testing.T) {
+	kernel := trusttest.New(t)
+	client, ctx := ask(t, kernel)
+	kernel.Rules.Allow(func(asked trusttest.Asked) bool {
+		return asked.ActionType == "hr.leave-request" && asked.Channel == "teams"
+	})
+	asked := question("handbook")
+	asked.Action, asked.ActionType, asked.Channel = "package.write", "hr.leave-request", "teams"
+	if err := client.Require(ctx, asked); err != nil {
+		t.Errorf("action type and channel do not arrive: %v", err)
+	}
+}
+
 func TestSessionsComeOnlyFromTheSessionProxy(t *testing.T) {
 	for name, each := range map[string]struct {
 		caller, header string

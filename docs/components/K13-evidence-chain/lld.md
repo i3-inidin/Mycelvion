@@ -103,7 +103,8 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `f.access` | K03 | Decision, rule and version, reason code |
 | `f.retrieval.evidence` | K09 | Evidence reference with version, decision, live or index |
 | `f.model` | K10 | Model, provider, data class, routing rule, result and reason, models left out, tokens, costs; one entry per provider that received the call, or one with result `refused` when nothing left K10 (K10 LLD 3.4) |
-| `f.answer` | K05 | Answer hash, evidence references, status, abstention yes/no, memory entries used (references only) |
+| `f.answer` | K05 | Answer hash, evidence references, outcome with the reason, task and question class, status, abstention yes/no, memory entries used (references only) |
+| `k05.conversation` | K05 | Conversation that was destroyed, or claims taken out of it because an original was deleted (I-09); reason, never content |
 | `w.ingest`, `w.rights`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, version of the rights with a hash of the readers, kind of derivative |
 | `h.declaration`, `h.decision`, `h.approval`, `h.execution`, `h.reconciliation` | K11 | Stage 2; fields with the K11 LLD and `k13.event-types.v1` |
 | `h.token.issued`, `h.token.consumed`, `h.token.revoked` | K19 | Stage 2; fields with the K19 LLD and `k13.event-types.v1` |
@@ -112,6 +113,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `t.step` | K01, K05, K09, K10, K11 | Plan, step, attempt, token `jti`, result (done, failed, unresolved, refused, blocked, unknown), reason, `idempotent` flag, actual duration; the entry a retry cites by sequence and hash (ADR-0034, ADR-0038) |
 | `k02.task-grant`, `k02.standing-order`, `k02.order-key`, `k02.user-assertion` | K02 | Mandate and grant; order signed, fired, refused or ended, with content hash; key enrolled or revoked; assertion released or refused for a plan step |
 | `l.recorded`, `l.feedback` | K12 | Run, tool version, outcome code, feedback (class only) |
+| `l.deletion` | K12 | What learning no longer holds: cause (original deleted, statement invalidated, erasure, retention, person left), object or request, number of run records, whether the personal store went |
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
 | `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |

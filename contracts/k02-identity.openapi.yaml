@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.19.0
+  version: 0.21.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -408,7 +408,16 @@ paths:
     get:
       tags: [Agents]
       operationId: getAgent
-      description: "Get agent. Returns: agent definition."
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
+      x-mycelvion-consumers: [k01, k03, k04, k05, k06, k07, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20, k21]
+      summary: One agent definition, with those who answer for it
+      description: >
+        An agent definition with its owner and responsible person. Without a token only K21 asks, on its
+        own account (purpose system.incidents), to find who answers for an agent that something was
+        reported about.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

@@ -2,23 +2,34 @@
 
 Runs the whole platform from the images of its units on one machine and checks how the units work together (ADR-0043). It is made for CI and needs only Docker. It decides nothing about the runtime of a real installation.
 
-The stand knows no unit. It reads `services/*/unit.json` (contract `k18.unit.v1`) and makes from the descriptions and the contracts what connects the units: addresses, rights on the event transport, databases, networks and the calls of the checks. A unit that has a configuration gets the document `tests/configuration.json` of its service. A new service with a `unit.json` is therefore part of the next run without a change here.
+The stand knows no unit. It reads `services/*/unit.json`, and `unit.<part>.json` for further units of the same program (contract `k18.unit.v1`), and makes from the descriptions and the contracts what connects the units: addresses, rights on the event transport, databases, networks and the calls of the checks. A unit that has a configuration gets the document `tests/configuration.json` of its service. A new service with a `unit.json` is therefore part of the next run without a change here.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `stand edges` | Shows who calls and follows whom. It fails when a description names a connection that the contracts do not allow |
-| `stand -tag <tag> start` | Starts K22's development stand-in, gives the database and the event transport their certificates, creates databases and streams, and starts all units |
-| `stand check closed` | Ends the units of the trust kernel for a while. Then it calls every operation of every other unit as every component that may call it and as one that may not, and every program as a component that does not use it. Every answer must be a halt. It also checks that K15 has heard from every unit, and that nothing of what a broken unit might send has got through its filter. At the end it starts the trust kernel again |
-| `stand report` | Shows the state and the last messages of all containers |
+| `stand -tag <tag> start` | Lets every program that is not ours check its files, starts K22's development stand-in, gives the database and the event transport their certificates, creates databases and streams, and starts all units and the outside world |
+| `stand check closed` | Ends the units of the trust kernel for a while. Then it calls every operation of every other unit as every component that may call it and as one that may not, and every program as a component that does not use it. Every answer must be a halt; only the state of the features stays readable, because the design wants it so (K18 LLD part 2, 4.4). The way that a program has to others must be shut to everyone else. Then it asks the stores of K15 whether they have something from every unit, and nothing of what a broken unit might send, and whether all rules of the alerts work and the right ones fire. At the end it starts the trust kernel again |
+| `stand report` | Shows the state, the memory and the last messages of all containers |
 | `stand stop` | Ends everything and deletes what was stored |
 
 The images come from `tools/containers/build.sh`. The stand keeps its files, including the keys of the test installation, in the directory of the flag `-directory`; `stop` deletes it.
 
+## The outside world
+
+An installation needs a customer with an identity provider, and an address at which browsers reach it. The stand plays both (`src/outside`), with certificates of an authority that exists only while it runs:
+
+| Host | What answers |
+|---|---|
+| `idm.example.org` | Keycloak with the realm `customer`, behind a program of the stand, because Keycloak has no certificate that K02 accepts and cannot check that of the platform |
+| `mycelvion.example.org` | A stand-in of K01's outer edge. It lets browsers through to K02 for signing in, and the identity provider for the keys of K02 and to the unit `k02-directory`, where it brings its people (SCIM). It goes when K01 is there |
+
+The customer has a group for every group that the shipped rules of K03 name, with two people in each, for example `auditors-1` and `auditors-2`, and two people without any of these rights, `staff-1` and `staff-2`. Their passwords are new in every run. In the configuration document of a unit, a certificate with the text `of the outside world of the stand` stands for that of the authority.
+
 ## Containers
 
-- Two networks: `platform` has no way to the outside; only a unit whose description names something outside is also in `outside`.
+- Two networks: `platform` has no way to the outside; only the edge and a unit whose description names something outside are also in `outside`.
 - Every unit gets only its own directories, a read-only root file system and no rights. A unit whose instances know each other runs as often as its description says; its name leads to any of them.
-- A program that is not ours is in a network that it shares only with its companion, runs as the user and with the rights its description names, keeps its data in a volume, and finds the files of its service in a directory that it cannot change.
+- A program that is not ours is in a network that it shares only with its companion, runs as the user and with the rights its description names, keeps its data in a volume, and finds the files of its service in a directory that it cannot change. If it calls others, it finds its companion there at `companion:8480`.
 - PostgreSQL and NATS accept only TLS 1.3 with post-quantum algorithms and certificates of the installation. Their certificates are files that the stand writes once at the start.

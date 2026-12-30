@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k09-errors.yaml by tools/contracts/generate.py",
  "contract": "k09.errors.v1",
- "version": "0.2.0",
+ "version": "0.2.1",
  "consumers": [
   "all"
  ],
@@ -30,7 +30,7 @@
    "title": "The configuration of the source is not possible",
    "reaction": "abort",
    "person_message": "check_input",
-   "admin_message": "The parts of the configuration contradict each other or the catalogue of K03, e.g. trust internal with external writers (ADR-0037), a rights age above that of the data class (ADR-0035), or a mapped source without a mapping. The detail names the part.",
+   "admin_message": "The parts of the configuration contradict each other or the catalogue of K03, e.g. trust internal with external writers (ADR-0037), a rights age above that of the data class (ADR-0035), or a mapped source without a mapping; or another source has the name or the connector. The detail names the part.",
    "alert": "none"
   },
   {

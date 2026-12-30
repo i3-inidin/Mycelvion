@@ -3,13 +3,27 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/access"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/budget"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/carrier"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/identity"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/calls"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/health"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 )
 
 // version is set when the image is built.
@@ -24,16 +38,61 @@ func component() unit.Component {
 	return unit.Component{Workload: "k10", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
+// bodyLimit is the longest request, e.g. a conversation with many passages.
+const bodyLimit = 8 << 20
+
 // build connects the unit. An operation without a handler answers that it is not built yet.
-func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
+func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Events); err != nil {
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
 		return nil, err
 	}
-	return base.Serve(kernel.Guarded(kernel.Halts(false),
-		server.Provided{Contract: api.Model},
-	))
+	halts, decisions, chain := kernel.Halts(false), kernel.Decisions(), kernel.Evidence()
+	database, err := postgres.Open(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	changes := journal.New(database, chain, bus, base.Log)
+	changes.Attach(base)
+	entries := postgres.NewCatalogue(database, api.Catalogue, changes)
+	engine, err := connectEngine(base, kernel, bus, decisions, chain)
+	if err != nil {
+		return nil, err
+	}
+	handlers := api.Administration(entries, decisions)
+	maps.Copy(handlers, api.Models(entries, engine.Router))
+	maps.Copy(handlers, api.Calls(entries, engine, halts))
+	maps.Copy(handlers, api.State(engine.Health))
+	settings := kernel.Guarded(halts, server.Provided{Contract: api.Model, Handlers: handlers})
+	settings.BodyLimit = bodyLimit
+	return base.Serve(settings)
+}
+
+// connectEngine connects the calls to models with those who have a say in them: K02, K03 and K04 in the
+// choice of a model, K16 for its cost, and k10-adapter, which calls the providers.
+func connectEngine(
+	base *unit.Base, kernel *trust.Kernel, bus *events.Bus, decisions *decision.Client, chain *evidence.Writer,
+) (*calls.Engine, error) {
+	chosen, providers := config.Read(base.Settings), health.NewProviders()
+	breakers := journal.NewBreakers(bus, base.Log)
+	providers.Changed = breakers.Changed
+	base.Go("state of the providers", breakers.Run)
+	admissions := registry.NewAdmissions(kernel.Client(registry.Provider(chosen.RegistryAddress)), api.Catalogue)
+	if err := admissions.Watch(bus); err != nil {
+		return nil, err
+	}
+	router := &routing.Router{
+		Admissions: admissions, Rights: access.Models{Decisions: decisions},
+		People: identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
+		Health: providers,
+	}
+	return &calls.Engine{
+		Router: router, Health: providers, Problems: api.Catalogue, Chain: journal.Calls{Chain: chain},
+		Budgets: budget.New(kernel.Client(budget.Provider(chosen.BudgetAddress)), base),
+		Carrier: carrier.New(kernel.Client(carrier.Provider(chosen.AdapterAddress)), api.Catalogue),
+	}, nil
 }

@@ -60,7 +60,7 @@ type Announcer interface {
 }
 
 // Policies keeps the versions of policy sets, and what the instances of the unit say about them. It
-// implements lifecycle.Store and rollout.Store.
+// implements lifecycle.Store, rollout.Store and shadow.Store.
 type Policies struct {
 	store     *store.Store
 	catalogue *problem.Catalogue
@@ -227,6 +227,11 @@ func save(ctx context.Context, tx pgx.Tx, step lifecycle.Step) error {
 			return err
 		}
 		if _, err := tx.Exec(ctx, switched); err != nil {
+			return err
+		}
+	}
+	if step.Change == lifecycle.ToShadow {
+		if _, err := tx.Exec(ctx, observe, next.Set, next.Number, next.Changed.Time); err != nil {
 			return err
 		}
 	}

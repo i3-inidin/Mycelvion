@@ -2,10 +2,11 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
   Errors of the identity component (K02 LLD). Codes that every component has are in
-  error-reasons.yaml. The token endpoint answers with the errors of OAuth 2.0 instead.
+  error-reasons.yaml. The token endpoint answers with the errors of OAuth 2.0 instead, and the SCIM
+  service with those of RFC 7644.
 errors:
   - code: conflict.changed_meanwhile
     status: 409
@@ -17,6 +18,16 @@ errors:
       The same person or group was changed several times at once, and K02 did not get its turn after
       three attempts. The IDM sends the change again; if this repeats, check whether two sources push
       the same people.
+    alert: warning
+  - code: conflict.known_already
+    status: 409
+    title: It exists already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The IDM wants to create a person or a group whose externalId K02 knows already. After a lost answer
+      the IDM finds it with a search and goes on. If this repeats, two entries at the IDM have the same
+      externalId; map it to the identifier that never changes, e.g. objectId.
     alert: warning
   - code: forbidden.no_live_session
     status: 403

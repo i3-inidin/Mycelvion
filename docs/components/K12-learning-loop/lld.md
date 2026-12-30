@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.3 (thresholds by effect class, ADR-0039; personal key ring created on first write, 2.3) |
+| **Version** | 30 Dec 2026, draft 0.4 (origins per sender 3.1; a recall names what it could not look up 3.2; layout of the personal store 2.3; deletion after late records 3.5; data requests of K17 and legal holds 3.6; keyed hashes 4; reports 4.1; thresholds by effect class, ADR-0039) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k12-experience.openapi.yaml`](../../../contracts/k12-experience.openapi.yaml) with [`k12-experience.schemas.yaml`](../../../contracts/k12-experience.schemas.yaml), [`k12-errors.yaml`](../../../contracts/k12-errors.yaml), [`k12-events.asyncapi.yaml`](../../../contracts/k12-events.asyncapi.yaml); evidence types `l.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -21,6 +21,8 @@
 | Publisher | L5: statements to K09, skills to K04, via K11 actions | 3 |
 | Monitor | L6: effect per entry, withdrawal, failure reports to tool owners | 3–4 |
 | Deletion handler | Removes entries derived from deleted originals (I-09) | 1 |
+| Reporter | Counts unanswered questions, use of sources and feedback, never per person | 1 |
+| Holder | Answers the data requests of K17 and ends retention | 1 |
 
 Technology: Go; PostgreSQL (CloudNativePG), own database, separate from K09 and K13 (ADR-0008).
 
@@ -32,16 +34,18 @@ Technology: Go; PostgreSQL (CloudNativePG), own database, separate from K09 and 
 
 | Field | Content |
 |---|---|
-| run | Run ID (UUIDv7) |
-| principal | Pseudonym; in the shared tables replaced by a per-area keyed hash (pseudonymised, not linkable across areas) |
-| agent | Agent pseudonym, if any |
+| run | Run ID (UUIDv7). Several components can record the same run, each what it saw |
+| sender | Component that sent the record, from its certificate |
+| area, agent | From the access token |
+| principal | Pseudonym from the access token; the tables hold only a keyed hash of it (section 4) |
 | task | Task type |
-| parts | List of parts, each with `origin` (`agent_action`, `tool_response`, `user_feedback`, `target_reconciliation`, `content_read`), kind (step, tool call, error, correction, draft, outcome) and reference (evidence, passage, tool, error code) |
+| parts | List of parts, each with `origin` (`agent_action`, `tool_response`, `user_feedback`, `target_reconciliation`, `content_read`), kind (step, tool call, error, correction, draft, outcome, passage), a code that says how it ended, and references: tool, passage, original, evidence entry |
 | route | Access route (API, MCP, live, index) |
+| feedback | Class, answer and time; the person's correction sealed under `k12.data` |
 | outcome | `success`, `failure`, `corrected`, `abandoned`, `unknown` (set by L2) |
 | tool_versions | Versions of tools used |
 
-Content read is stored only as a reference (`content_read` part with passage ID), never as text, and never counts as a signal (I-10).
+Content read is stored only as a reference: a part of kind `passage` with the ID of the passage, of the original or statement it belongs to, and the source as K09 names it. It never counts as a signal (I-10).
 
 ### 2.2 Experience entry
 
@@ -60,12 +64,14 @@ Content read is stored only as a reference (`content_read` part with passage ID)
 
 ### 2.3 Personal store
 
-- Schema `personal`, one row set per person (pseudonym), each row encrypted with a data key wrapped by the person's key ring `k12.user/<pseudonym>` (K18, user-bound).
-- **User-bound unwrap:** K18 unwraps only when the request carries an access token whose `sub` is that person (directly or via an agent with a delegation covering `personal.read`/`personal.write`), K18 LLD 4. Administrators and K12 itself cannot unwrap without such a token.
-- Content: explicit instructions ("answer briefly"), preferences per customer or general, the person's own metrics per task type.
-- The person can list, change and delete every entry (K01 "My data").
+- Schema `personal`. A person has one data key, wrapped by their key ring `k12.user/<pseudonym>` (K18, user-bound), and one row per entry. Everything about an entry, also the customer it is for, is sealed with that key at the place of its ID, so rows cannot be exchanged. What a database administrator sees is a pseudonym, the number of entries and their times.
+- **User-bound unwrap:** K18 unwraps only when the request carries an access token whose `sub` is that person (directly or via an agent with a delegation covering `personal.read`/`personal.write`), K18 LLD 4. Administrators and K12 itself cannot unwrap without such a token. K12 keeps no unwrapped key: every request opens the store anew and is in the journal of K18.
+- The store of a request is always that of its token's `sub`. No operation names another person, so there is nothing to choose wrongly.
+- Content: explicit instructions ("answer briefly"), preferences per customer or general, the person's own metrics per task type. An explicit instruction has the kind `preference`, the origin `instruction` and the status `reviewed`, because the person has said it themself; it does not expire.
+- The person can list, change and delete every entry (K01 "My data"). A store holds at most 100 entries, because all of them can go into one question.
 - **Ring creation:** on the person's first write K12 creates the ring `k12.user/<pseudonym>` in K18 with the person's token (K18 LLD 4.5); until then the person has no personal store and recall returns nothing.
-- Erasure of the person: K18 destroys the ring (destruction certificate); rows become unreadable.
+- Erasure of the person: the rows are deleted (3.6), and K18 destroys the ring (destruction certificate), so that no backup can be read either.
+- The personal store has no area: it belongs to the person and moves with them (K02 LLD 3).
 
 ---
 
@@ -73,19 +79,30 @@ Content read is stored only as a reference (`content_read` part with passage ID)
 
 ### 3.1 Record (stage 1)
 
-1. At the end of a run, the crossing or assistant sends `POST /v1/runs` with parts and origins. K12 rejects parts with an origin the sender cannot produce (e.g. K09 cannot send `user_feedback`).
-2. K12 writes `l.recorded` to K13 (references only) and stores the record.
-3. Feedback from K05 (`POST /v1/runs/{run}/feedback`) adds a `user_feedback` part and writes `l.feedback`.
+1. At the end of a run, the crossing or assistant sends `POST /v1/runs` with parts and origins, on behalf of the person of the run. K12 rejects parts with an origin the sender cannot produce (`k12.forbidden.origin`):
+
+   | Sender | Origins |
+   |---|---|
+   | K05, K06 | `agent_action`, `content_read` |
+   | K09 | `tool_response`, `content_read` |
+   | K10 | `tool_response` |
+   | K11 | `tool_response`, `target_reconciliation` |
+
+   `user_feedback` comes only through the feedback operation, and only `content_read` can be a passage. So nobody can turn content that was read into a signal by calling it something else.
+2. K12 writes `l.recorded` to K13 (references only) and stores the record. A repeat with the same `Idempotency-Key` has the same entry and the same record.
+3. Feedback from K05 (`POST /v1/runs/{run}/feedback`) adds a `user_feedback` part to K05's record of the run and writes `l.feedback`. A later feedback replaces an earlier one. The run must have been the person's own, and they must say it themself: what an agent sends for them is refused like a run that does not exist.
 
 ### 3.2 Recall
 
-`POST /v1/recall` with task type and context references (tool, customer reference) returns:
+`POST /v1/recall` with task type, context references (tool, customer reference) and the **levels** to look at returns:
 
-1. The person's own entries (requires a token that can unwrap their ring), filtered by scope.
+1. The person's own entries (requires a token that can unwrap their ring), filtered by scope. K03 decides `personal.read` first; only then K12 asks K18 for the key.
 2. From stage 2, shared entries with status `proven` or `reviewed` (only `reviewed` for effect classes `internal_write` and `external_effect`, 3.3.1) whose scope matches and that K03 allows for the principal (`read` on the entry's scope). In addition, an entry that carries evidence references is returned only if the principal may read **every** referenced K09 object now (K03 `DecideBatch`, as in K09 LLD 4.1). So a shared entry is never readable by more people than its sources; an entry is withheld silently, as hidden hits are in K09. Process patterns without content carry no evidence references and need only the scope check.
-3. Conflicts resolved per HLD 4.2: binding requirements beat preferences, preferences beat recommendations, specific beats general.
+3. Conflicts resolved per HLD 4.2: binding requirements beat preferences, preferences beat recommendations, specific beats general. For the person's own entries this is the order of the answer: those for the customer before general ones, the newer before the older. K12 does not judge whether two texts contradict each other; where they do, the first one counts.
 
-Recalled entries are references in K13 evidence of the caller (which entry was used, not its content, HLD K13).
+**What could not be looked up is said, never left out.** The caller names every level it wants. When K18 does not open the personal store, the answer has the completeness `partial` or `unavailable` and names each missing level with the error code, as K09 does for sources that did not answer. An empty list means "nothing is remembered" only in a complete answer. The assistant still answers, without preferences, and tells the person that their memory was not available; a failed call to K12 means the same. A level that this version does not have is named with `k12.unavailable.not_built`.
+
+Recalled entries are references in K13 evidence of the caller (which entry was used, not its content, HLD K13). K12 writes no entry of its own about personal entries: the decision of K03 and the journal of K18 show that the store was opened, and by whom.
 
 ### 3.3 Evaluate, condense, promote (stage 2)
 
@@ -118,16 +135,50 @@ An installation may raise these values, never lower them. Entries of class `inte
 
 ### 3.5 Deletion (I-09)
 
-On `k09.original.deleted` and `k09.derivative.invalidated`, K12 removes evidence references from run records and withdraws entries whose only support came from those runs. A nightly job compares against K09's deletion log. After a K09 restore, K12 receives the replayed deletions like new ones.
+On `k09.original.deleted` and `k09.derivative.invalidated` (kind `statement`), K12 removes the references to the original or statement from run records, deletes the corrections people gave to those runs, because a correction can repeat what the answer quoted, and withdraws entries whose only support came from those runs. That a part of kind passage was there stays, so the reports remain right. If records were affected, K12 writes `l.deletion` before it changes them.
+
+A nightly job compares against K09's deletion log: it applies again everything K09 has deleted since the comparison before the last one. So a reference that arrives after the deletion of its original, e.g. with a record that its sender had to hold back, is gone after the next comparison, and a lost event is made up for. After a K09 restore, K12 receives the replayed deletions like new ones; when the log is shorter than what K12 has already seen, it is compared from the beginning. If no comparison has succeeded for two days, the health of the unit says so.
+
+### 3.6 Data requests, legal holds and the end of retention
+
+K12 is a holder of personal data (K17 LLD 2 and 3). It follows `mycelvion.k17.requests`, keeps a request until 30 days after its due date and works on it on its own account:
+
+| Kind | What K12 does | Confirmation |
+|---|---|---|
+| Access | Offers the run records of the person to K17 under `GET /v1/data-requests/{request}/runs`; it finds them by computing the keyed hashes of the person. Of the personal store the export names only the number of entries: nobody but the person can open them, and K01 gives them to the person with `GET /v1/me/memory` | `done` with this address, or `nothing_held` |
+| Erasure | Deletes the personal store. Run records stay as numbers for the reports: task type, route, day, and of each part origin, kind, code and source. Person, agent, run, time, every reference and the correction go, so that nobody can lead the rest back to the person | `done` with the evidence, or `nothing_held`. K17 then has K18 destroy the ring `k12.user` of the person |
+| Rectification, objection | Nothing by itself: the person changes their own entries in K01, and run records are measurements. The data protection officer decides | `partial` with this note |
+
+Not even the data protection officer gets the entries of a personal store: I-13 has no exception.
+
+**Legal holds** (K17 LLD 3.1): before K12 deletes something of a person, for a request, at the end of retention or after they have left, it asks K17. Data under a hold stays; a request is then confirmed with `refused_legal_hold` and completed when the hold is gone. Without an answer of K17 the data stays too, and the health of the unit says so. K17 answers for a pseudonym, but run records have only hashes. K12 therefore keeps the pseudonym of every hash once, sealed under `k12.data`, and opens it only for this question.
+
+**End of retention:** every night K12 deletes run records older than 13 months, and the hash keys of a year with the last record that used them.
+
+**People who have left:** when K02 reports `k02.person.deprovisioned`, nobody can open the personal store any more. 30 days later K12 deletes it and has K18 destroy the ring, unless the person is active again by then.
 
 ---
 
 ## 4. Privacy and co-determination
 
 - No report or API returns per-person metrics to anyone but the person (I-12).
-- Shared tables contain per-area keyed hashes instead of pseudonyms; the key is held by K12 in K18 (`k12.data`) and rotated yearly, which breaks long-term linkability.
-- Counting "distinct principals" uses the keyed hashes.
+- Shared tables contain per-area keyed hashes instead of pseudonyms: HMAC-SHA-256 over the pseudonym with a random key for each area and calendar year. K12 makes the key and keeps it sealed under a data key of `k12.data` (K18 has no operation for keyed hashes). In memory it is read again every five minutes, so K12 loses it soon after K18 refuses it. The hashes of a person in two areas or two years have nothing in common, which breaks long-term linkability.
+- Counting "distinct principals" uses the keyed hashes. Over a change of year a person has two of them, so what counts is the largest number within one year: never more people than there were.
 - The co-determination review role (K17) can inspect the entry types, counters and rules, not individual records.
+
+### 4.1 Reports
+
+`GET /v1/reports/runs` counts the runs of an area per task type, in whole days of at most 13 months:
+
+| By | Shows |
+|---|---|
+| `outcome` | How runs ended for the assistant: answered, unavailable, or abstained with the reason. The abstentions are the unanswered questions |
+| `source` | How many runs used content of a source |
+| `feedback` | What people said about answers, by class |
+
+Who sets up the knowledge of an area sees them (K03 action `knowledge.manage` on the `KnowledgeScope` `area/<area>`), because they show where a source is missing or unused. The report has numbers only: no question, no answer, no passage and no person.
+
+No row stands for fewer than five people, as in K16 (K16 LLD 4). Rows with too few go into `other`; as long as `other` has too few, the next smallest row joins it. When too few people are behind all of it, nothing is shown and `withheld` says so. An installation may raise the number (`REPORT_PEOPLE`), never lower it.
 
 ---
 
@@ -137,15 +188,18 @@ On `k09.original.deleted` and `k09.derivative.invalidated`, K12 removes evidence
 |---|---|
 | Record throughput | ≥ 200 runs/s |
 | Recall latency | p95 ≤ 100 ms |
-| K18 unreachable | Personal recall returns nothing (the assistant still answers); recording continues |
+| K18 unreachable | A recall says that the personal store was not available (3.2); the assistant still answers and passes that on. Reading, adding and changing own entries halts; deleting one works. Recording continues with the hash keys the unit already has. What needs sealing halts: a correction, the first record of an area in a year and the first record of a person in it |
+| K03 unreachable | Recall, personal memory and reports halt; recording continues |
 | K13 unreachable | Recording halts (I-03); callers buffer up to 5 min |
-| Retention | Run records 13 months; entries until expiry or withdrawal |
+| K09 unreachable | Deletions wait; the health of the unit says when the last comparison is older than two days |
+| K17 unreachable | Data requests wait; nothing personal is deleted |
+| Retention | Run records 13 months; entries until expiry or withdrawal; personal entries until the person deletes them |
 
 ---
 
 ## 6. Tests
 
-Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), deletion propagation, no per-person data in shared tables or reports.
+Origin enforcement (content read never counts), reader frame (a shared entry is withheld from a principal who cannot read one of its sources), promotion thresholds with synthetic runs, demotion on tool version change, expiry, user-bound encryption (an administrator token cannot read the personal store), a recall while K18 does not answer, deletion propagation, erasure and access requests, legal holds, no per-person data in shared tables or reports.
 
 ---
 
@@ -156,3 +210,14 @@ Origin enforcement (content read never counts), reader frame (a shared entry is 
 | L12-1 | Comparison "with vs. without entry" | A/B per task type in stage 3 where volume allows |
 | L12-2 | Consent flow for moving content up | Explicit prompt in K01 per entry; default no |
 | L12-3 | Skill format in K04 | Defined in the K04 LLD |
+| L12-4 | K09 names only the standard of a source in its answers, so the use of sources is counted per standard | K09 adds the name of the source to the evidence it returns; K05 passes it on |
+| L12-5 | The person's own metrics per task type (2.3) | What they hold and who shows them is decided with the first use in K01 |
+
+---
+
+## 8. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| Everything in stage 1 | Run records and feedback (3.1), the personal store (2.3), recalling from it (3.2), the deletions of K09 (3.5) and the reports (4.1) are built; every other operation answers `not_built` | Built next, in small steps |
+| Answers and feedback from `k05.events.v1` (HLD 4) | K12 does not follow these events | They name no person and no reference, and everything in them is in the run record and the feedback that K05 sends |

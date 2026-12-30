@@ -1,8 +1,9 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k11-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k11.events.v1",
- "version": "0.3.1",
+ "version": "0.6.0",
  "consumers": [
+  "k01",
   "k06",
   "k12",
   "k15",
@@ -28,6 +29,11 @@
    "message": "k11.execution.done",
    "subject": "mycelvion.k11.outcomes",
    "schema": "event.outcomes.executed"
+  },
+  {
+   "message": "k11.referral.changed",
+   "subject": "mycelvion.k11.approvals",
+   "schema": "event.approvals.referral"
   }
  ],
  "schemas": {
@@ -165,6 +171,21 @@
          "token": {
           "$ref": "#/$defs/common.Id"
          },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "agent": {
+          "type": "string"
+         },
+         "tool": {
+          "type": "string"
+         },
+         "action": {
+          "type": "string"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         },
          "resolved_as": {
           "type": "string",
           "enum": [
@@ -210,8 +231,15 @@
           "enum": [
            "action_without_receipt",
            "receipt_without_action",
-           "content_mismatch"
+           "content_mismatch",
+           "action_after_block"
           ]
+         },
+         "action": {
+          "type": "string"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
          },
          "target_ref": {
           "type": "string"
@@ -264,6 +292,63 @@
          },
          "block_reason": {
           "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "event.approvals.referral": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k11-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "referral",
+         "declaration",
+         "run",
+         "area",
+         "action",
+         "state",
+         "expires"
+        ],
+        "properties": {
+         "referral": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "declaration": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "area": {
+          "$ref": "#/$defs/common.Area"
+         },
+         "action": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "pending",
+           "confirmed",
+           "rejected",
+           "expired"
+          ]
+         },
+         "expires": {
+          "$ref": "#/$defs/common.Timestamp"
          }
         }
        }

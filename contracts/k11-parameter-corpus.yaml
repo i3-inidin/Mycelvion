@@ -1,0 +1,401 @@
+# K11 corpus of parameters (contract k11.parameter-corpus.v1), K11 LLD 2.2.
+# What an agent declares and the one form in which it is decided, shown, hashed and executed. K11 and
+# the translators of K20 are written independently of each other; both have to get these results.
+# accepted: declared (or its exact text, declared_text), the normal form, params (hash of the normal
+#   form) and content_hash (hash of the parameters and of the bodies K11 adds, here as texts).
+# refused: member is the innermost member at fault that the schema of the type knows; / is the whole.
+# Licence: AGPL-3.0-only
+contract: k11.parameter-corpus.v1
+x-mycelvion-consumers: [k20]
+version: 0.1.0
+accepted:
+  - name: a mail gets its sender and the type of its body
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared: { to: ["ada@example.org"], subject: "Meeting", body: "See you at ten." }
+    normalised:
+      from: "graph:mailbox/self"
+      to: ["ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+      body_type: "text"
+    params: "sha256:7de1fc10c4613916873cf830c7825978161fd754efc3b3a3171d73d660149500"
+    content_hash: "sha256:793a2e769edc5dd35b1e2626575a091a01fdcc375759b9699d4dc6b426bdbef7"
+  - name: order of members, an empty list and a decomposed letter make no difference
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      cc: []
+      body: "See you at ten."
+      from: "graph:mailbox/self"
+      subject: "Gru\u0308\xdfe aus Ko\u0308ln"
+      to: ["ada@example.org"]
+      attachments: []
+    normalised:
+      from: "graph:mailbox/self"
+      to: ["ada@example.org"]
+      subject: "Gr\xfc\xdfe aus K\xf6ln"
+      body: "See you at ten."
+      body_type: "text"
+    params: "sha256:15486fd9fe3f50fe034bbce00d32d2d442cb742d99995ccd37f168621afe2e3c"
+    content_hash: "sha256:325ddd12080f1cb0ddd6fe2e1e779f9265f817a8e42624bf09a0abf3530036b4"
+  - name: the same mail with composed letters has the same hash
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org"]
+      subject: "Gr\xfc\xdfe aus K\xf6ln"
+      body: "See you at ten."
+    normalised:
+      from: "graph:mailbox/self"
+      to: ["ada@example.org"]
+      subject: "Gr\xfc\xdfe aus K\xf6ln"
+      body: "See you at ten."
+      body_type: "text"
+    params: "sha256:15486fd9fe3f50fe034bbce00d32d2d442cb742d99995ccd37f168621afe2e3c"
+    content_hash: "sha256:325ddd12080f1cb0ddd6fe2e1e779f9265f817a8e42624bf09a0abf3530036b4"
+  - name: addresses keep the case and the order they were written in
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["Grace@Example.org", "ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+      cc: ["o'neil+list@xn--mller-kva.example"]
+    normalised:
+      from: "graph:mailbox/self"
+      to: ["Grace@Example.org", "ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+      body_type: "text"
+      cc: ["o'neil+list@xn--mller-kva.example"]
+    params: "sha256:0c5ad6f93a0b912f73581afac8e1abbf458587f098fe583d7ae32475d7557307"
+    content_hash: "sha256:5d218d2e863b6186ac1086c1b86d8ab8ee792ca261550d6942c2b6ab24f8bcc8"
+  - name: a text keeps line ends, control characters and signs outside the basic plane
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org"]
+      subject: "Meeting"
+      body: "one\r\ntwo\t\x01\x7f\u2028 \U0001f600 \"\\/"
+      body_type: "html"
+    normalised:
+      from: "graph:mailbox/self"
+      to: ["ada@example.org"]
+      subject: "Meeting"
+      body: "one\r\ntwo\t\x01\x7f\u2028 \U0001f600 \"\\/"
+      body_type: "html"
+    params: "sha256:90f707715c9a96c9dec19aa2ad203216517bc76e6928d6ffb64678a7b6021812"
+    content_hash: "sha256:58b3f3bc423a03eca47f1c5b229a7ae2a1e5472e43a5b9256dd12a6eefbb8bc7"
+  - name: attachments count with their content, in their order
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+      attachments:
+        - { name: "a.txt", passage_or_object: "k09:object/1" }
+        - { name: "b.txt", passage_or_object: "k09:object/2" }
+    normalised:
+      from: "graph:mailbox/self"
+      to: ["ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+      body_type: "text"
+      attachments:
+        - { name: "a.txt", passage_or_object: "k09:object/1" }
+        - { name: "b.txt", passage_or_object: "k09:object/2" }
+    params: "sha256:376a30512cc47dba7450afa4125098fbe8a38515450a339bf021b612c8e594bd"
+    bodies: ["first", "second"]
+    content_hash: "sha256:9e2ce4532b4ea54d5817edef425de8baa8f23dd7c5d54b1703b0e267eaf62dc0"
+  - name: a file is not overwritten unless the agent says so
+    action: "file.write"
+    target: "graph:drive/self"
+    declared: { location: "drive:reports/2027", name: "January.txt", content: "Three open points." }
+    normalised:
+      location: "drive:reports/2027"
+      name: "January.txt"
+      content: "Three open points."
+      overwrite: false
+    params: "sha256:4c040affbbd23bb8278c14a35629babc20fba967bbe464918c05f882444bf118"
+    content_hash: "sha256:6b1e6dad760a75cf49157fb0889f380a5c7db736fd7917aaebb79ce606c8ae1a"
+  - name: a default can be declared
+    action: "file.write"
+    target: "graph:drive/self"
+    declared:
+      location: "drive:reports/2027"
+      name: "January.txt"
+      content: "Three open points."
+      media_type: "text/plain"
+      overwrite: true
+    normalised:
+      location: "drive:reports/2027"
+      name: "January.txt"
+      content: "Three open points."
+      media_type: "text/plain"
+      overwrite: true
+    params: "sha256:2ae69e7de016b7792d605713fdd61a5f81e68e64675f45099233ee6605000f9b"
+    content_hash: "sha256:0e6c246eb0f0ce6c09f5c6d655742c4dbc46f6d26131e5b3c4f37a94378f1ba3"
+  - name: an event without guests
+    action: "calendar.write"
+    target: "graph:calendar/self"
+    declared:
+      subject: "Review"
+      start: "2027-01-04T09:00:00Z"
+      end: "2027-01-04T10:30:00Z"
+      body: ""
+      attendees: []
+      location: ""
+    normalised: { subject: "Review", start: "2027-01-04T09:00:00Z", end: "2027-01-04T10:30:00Z" }
+    params: "sha256:26aa9fb8585432358e91305447a3ee7797f6d3e7e9a94182c827f2d1cbaf5a5d"
+    content_hash: "sha256:affb43f1b4e3f44f1bf766948d16aab853d029e4f1ba24384c301a79fc9f91b7"
+  - name: a ticket
+    action: "ticket.create"
+    target: "helpdesk:queue/self"
+    declared:
+      system: "helpdesk"
+      title: "Printer"
+      description: "It does not print."
+      project: ""
+    normalised: { system: "helpdesk", title: "Printer", description: "It does not print." }
+    params: "sha256:de262d64f373d7357ce3cb4aad9486a63508c84760a84dac7cd604dcf832f4e6"
+    content_hash: "sha256:82adcb110e4dff61a2486e853331b166da64b28b4cb828e0e09b44dc1b3248e0"
+  - name: inputs of a workflow are in the order of UTF-16 and keep what is empty
+    action: "workflow.start"
+    target: "workflow:purchase"
+    declared:
+      definition: "purchase@2.0.0"
+      inputs: { a: [], B: null, "\xe9": "e\u0301", "\u20ac": "", "\uff5e": 1, "\U0001f600": 2 }
+    normalised:
+      definition: "purchase@2.0.0"
+      inputs: { "\uff5e": 1, "\U0001f600": 2, "\u20ac": "", a: [], B: null, "\xe9": "\xe9" }
+    params: "sha256:386e57985cb07f8b9079ea1ac263e35e1fbee7e04aeebe9ee1e2488104e30c22"
+    content_hash: "sha256:5c17cd00004da771f6ba2233f584894a7f63c773be7d3ee2717d6b3944003e94"
+  - name: numbers have one form
+    action: "workflow.start"
+    target: "workflow:purchase"
+    declared_text: '{"definition":"purchase@2.0.0","inputs":{"a":1e2,"b":1.0,"c":0.10,"d":0.0000001,"e":-0,"f":9007199254740991,"g":-25e-1}}'
+    normalised:
+      definition: "purchase@2.0.0"
+      inputs: { a: 100, b: 1, c: 0.1, d: 1.0e-7, e: 0, f: 9007199254740991, g: -2.5 }
+    params: "sha256:52786c24855f46de96d02e5330f0e76f88f8f1797a1fa82610422962f2110a4f"
+    content_hash: "sha256:e0463806e750ee349184d026f2bde0b85088ed067461a93fa16f2fc31ad04334"
+  - name: a payment
+    action: "payment.create"
+    target: "erp:company-01"
+    declared: { invoice: "2027-0042", amount_cents: 120000, currency: "EUR", creditor: "K-1001" }
+    normalised: { invoice: "2027-0042", amount_cents: 120000, currency: "EUR", creditor: "K-1001" }
+    params: "sha256:d087be63ccf26733df6d6a77f8cdb28db9cbe6dbad2e3b65f63d3eccfe6d865c"
+    content_hash: "sha256:fa98d4674a9af7ad769953660752707057e1e6dcce2b9a431a9f514ab6efc19f"
+  - name: an amount can be written with an exponent
+    action: "payment.create"
+    target: "erp:company-01"
+    declared_text: '{"invoice":"2027-0042","amount_cents":1.2e5,"currency":"EUR","creditor":"K-1001","reference":""}'
+    normalised: { invoice: "2027-0042", amount_cents: 120000, currency: "EUR", creditor: "K-1001" }
+    params: "sha256:d087be63ccf26733df6d6a77f8cdb28db9cbe6dbad2e3b65f63d3eccfe6d865c"
+    content_hash: "sha256:fa98d4674a9af7ad769953660752707057e1e6dcce2b9a431a9f514ab6efc19f"
+  - name: the approval of a payment
+    action: "payment.approve"
+    target: "erp:company-01"
+    declared: { payment: "P-2027-7" }
+    normalised: { payment: "P-2027-7" }
+    params: "sha256:a19055564462bd2c84a9d794205412ab06f221bf6afcf6f9e109853e0eae2050"
+    content_hash: "sha256:16aaccd25a2e86f3efe0c7e5d51d680fe44f2ccdbea5e6834e368c6c1ad33da4"
+  - name: a skill
+    action: "skill.publish"
+    target: "registry:skills"
+    declared:
+      skill: "monthly-report"
+      version: "1.0.0"
+      body: "# Monthly report\nCollect the figures."
+      scope: "team"
+      expires: "2027-12-31"
+      sources: []
+    normalised:
+      skill: "monthly-report"
+      version: "1.0.0"
+      body: "# Monthly report\nCollect the figures."
+      scope: "team"
+      expires: "2027-12-31"
+    params: "sha256:f5d500ce9bbddd3d4a4ed252d2c18ae4da1bf7625fd55ff00e47da80483daf4e"
+    content_hash: "sha256:a55fa50c4cf3b3f845a4964e41e8ab0743298610e912f687c7b86f308fd010ba"
+refused:
+  - name: an unknown member is not dropped
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+      bcc: ["eve@example.org"]
+    member: "/"
+  - name: a missing member
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared: { subject: "Meeting", body: "See you at ten." }
+    member: "/"
+  - name: a required list that is empty
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared: { to: [], subject: "Meeting", body: "See you at ten." }
+    member: "/to"
+  - name: a sender that is not the target
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+      from: "graph:mailbox/ceo"
+    member: "/from"
+  - name: an address with a display name
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared: { to: ["Ada <ada@example.org>"], subject: "Meeting", body: "See you at ten." }
+    member: "/to/0"
+  - name: two addresses in one
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org,eve@example.net"]
+      subject: "Meeting"
+      body: "See you at ten."
+    member: "/to/0"
+  - name: an address with a quoted part
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["\"ada@example.org\"@example.net"]
+      subject: "Meeting"
+      body: "See you at ten."
+    member: "/to/0"
+  - name: the address of a machine
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared: { to: ["ada@[192.0.2.1]"], subject: "Meeting", body: "See you at ten." }
+    member: "/to/0"
+  - name: a domain with other letters
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared: { to: ["ada@m\xfcller.example"], subject: "Meeting", body: "See you at ten." }
+    member: "/to/0"
+  - name: a domain with a dot at its end
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared: { to: ["ada@example.org."], subject: "Meeting", body: "See you at ten." }
+    member: "/to/0"
+  - name: the same address twice
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org", "ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+    member: "/to"
+  - name: a second header in the subject
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org"]
+      subject: "Hi\r\nBcc: eve@example.org"
+      body: "See you at ten."
+    member: "/subject"
+  - name: null is not a missing member
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared: { to: ["ada@example.org"], subject: "Meeting", body: "See you at ten.", cc: null }
+    member: "/cc"
+  - name: a path in the name of an attachment
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared:
+      to: ["ada@example.org"]
+      subject: "Meeting"
+      body: "See you at ten."
+      attachments: [{ name: "../a.txt", passage_or_object: "k09:object/1" }]
+    member: "/attachments/0/name"
+  - name: a member twice
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared_text: '{"to":["ada@example.org"],"to":["eve@example.org"],"subject":"","body":""}'
+    member: "/"
+  - name: half a character
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared_text: '{"to":["ada@example.org"],"subject":"\ud83d","body":""}'
+    member: "/"
+  - name: something after the parameters
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared_text: '{"to":["ada@example.org"],"subject":"","body":""}{}'
+    member: "/"
+  - name: a list
+    action: "mail.send"
+    target: "graph:mailbox/self"
+    declared_text: '[]'
+    member: "/"
+  - name: a time in another zone
+    action: "calendar.write"
+    target: "graph:calendar/self"
+    declared: { subject: "Review", start: "2027-01-04T10:00:00+01:00", end: "2027-01-04T10:30:00Z" }
+    member: "/start"
+  - name: a day that does not exist
+    action: "calendar.write"
+    target: "graph:calendar/self"
+    declared: { subject: "Review", start: "2027-02-30T09:00:00Z", end: "2027-01-04T10:30:00Z" }
+    member: "/start"
+  - name: an amount of nothing
+    action: "payment.create"
+    target: "erp:company-01"
+    declared: { invoice: "2027-0042", amount_cents: 0, currency: "EUR", creditor: "K-1001" }
+    member: "/amount_cents"
+  - name: half a cent
+    action: "payment.create"
+    target: "erp:company-01"
+    declared: { invoice: "2027-0042", amount_cents: 100.5, currency: "EUR", creditor: "K-1001" }
+    member: "/amount_cents"
+  - name: an amount in words
+    action: "payment.create"
+    target: "erp:company-01"
+    declared: { invoice: "2027-0042", amount_cents: "120000", currency: "EUR", creditor: "K-1001" }
+    member: "/amount_cents"
+  - name: an account number in place of the creditor
+    action: "payment.create"
+    target: "erp:company-01"
+    declared:
+      invoice: "2027-0042"
+      amount_cents: 120000
+      currency: "EUR"
+      creditor: "DE89 3704 0044 0532 0130 00"
+    member: "/creditor"
+  - name: a due date that does not exist
+    action: "payment.create"
+    target: "erp:company-01"
+    declared:
+      invoice: "2027-0042"
+      amount_cents: 120000
+      currency: "EUR"
+      creditor: "K-1001"
+      execution_date: "2027-13-01"
+    member: "/execution_date"
+  - name: a number that a double cannot hold
+    action: "workflow.start"
+    target: "workflow:purchase"
+    declared_text: '{"definition":"purchase@2.0.0","inputs":{"a":9007199254740993}}'
+    member: "/inputs"
+  - name: a number with more digits than a double keeps
+    action: "workflow.start"
+    target: "workflow:purchase"
+    declared_text: '{"definition":"purchase@2.0.0","inputs":{"a":0.1000000000000000055}}'
+    member: "/inputs"
+  - name: a number so small that a double makes it nothing
+    action: "workflow.start"
+    target: "workflow:purchase"
+    declared_text: '{"definition":"purchase@2.0.0","inputs":{"a":1e-400}}'
+    member: "/inputs"
+  - name: a name of an input that has two forms
+    action: "workflow.start"
+    target: "workflow:purchase"
+    declared: { definition: "purchase@2.0.0", inputs: { "e\u0301": 1 } }
+    member: "/inputs"

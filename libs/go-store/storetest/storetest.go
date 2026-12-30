@@ -70,10 +70,13 @@ func Outage(t *testing.T, during func()) {
 	if err := running.Stop(); err != nil {
 		t.Fatal(err)
 	}
+	// The other tests need the server also when the function ends this one.
+	defer func() {
+		if err := running.Continue(); err != nil {
+			t.Error(err)
+		}
+	}()
 	during()
-	if err := running.Continue(); err != nil {
-		t.Fatal(err)
-	}
 }
 
 // Settings creates an empty database and returns the settings with which a unit opens it.
@@ -101,9 +104,11 @@ func Settings(t *testing.T, installation *servicetest.Installation) map[string]s
 }
 
 // Open returns a store with the given migrations, for tests of an adapter without its unit.
-func Open(t *testing.T, installation *servicetest.Installation, migrations fs.FS) *store.Store {
+func Open(
+	t *testing.T, installation *servicetest.Installation, migrations fs.FS, options ...store.Option,
+) *store.Store {
 	t.Helper()
-	opened, err := OpenWith(t, installation, Settings(t, installation), migrations)
+	opened, err := OpenWith(t, installation, Settings(t, installation), migrations, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,11 +119,12 @@ func Open(t *testing.T, installation *servicetest.Installation, migrations fs.FS
 // test. It returns the error with which the unit's start ends.
 func OpenWith(
 	t *testing.T, installation *servicetest.Installation, settings map[string]string, migrations fs.FS,
+	options ...store.Option,
 ) (*store.Store, error) {
 	t.Helper()
 	var opened *store.Store
 	_, err := unittest.Run(t, installation, "k09", settings, func(ctx context.Context, base *unit.Base) error {
-		made, err := store.Open(ctx, base, migrations, "")
+		made, err := store.Open(ctx, base, migrations, "", options...)
 		opened = made
 		return err
 	})

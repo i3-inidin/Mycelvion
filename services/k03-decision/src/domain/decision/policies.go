@@ -10,10 +10,23 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
 
-// askPolicies asks the rules about every resource. When a rule looks for people K03 knows nothing
-// about yet, K02 is asked first and the rules once more. That ends: every round is about new people,
-// and a rule only looks as far as it is written.
+// askPolicies is step 6. A rule that cannot be evaluated denies, so somebody has to hear of it.
 func (e *Engine) askPolicies(ctx context.Context, t *trial) error {
+	faults, err := t.ask(ctx, e.Facts)
+	if err != nil {
+		return err
+	}
+	for _, fault := range faults {
+		e.Alarm(ctx, fault, t.rules.Version)
+	}
+	return nil
+}
+
+// ask asks the rules about every resource without a finding, and returns the rules that could not be
+// evaluated. When a rule looks for people K03 knows nothing about yet, K02 is asked first and the
+// rules once more. That ends: every round is about new people, and a rule only looks as far as it is
+// written.
+func (t *trial) ask(ctx context.Context, source Facts) (map[string]policy.Fault, error) {
 	faults := map[string]policy.Fault{}
 	for open := t.open(); len(open) > 0; {
 		var again []int
@@ -30,16 +43,13 @@ func (e *Engine) askPolicies(ctx context.Context, t *trial) error {
 			}
 		}
 		if len(unknown) > 0 {
-			if err := e.learn(ctx, t, unknown...); err != nil {
-				return err
+			if err := t.learn(ctx, source, unknown...); err != nil {
+				return nil, err
 			}
 		}
 		open = again
 	}
-	for _, fault := range faults {
-		e.Alarm(ctx, fault, t.rules.Version)
-	}
-	return nil
+	return faults, nil
 }
 
 // judge turns the answer of the rules into a finding.

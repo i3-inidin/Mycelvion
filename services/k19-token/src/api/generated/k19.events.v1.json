@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k19-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k19-action-token.openapi.yaml contracts/k19-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k19.events.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "k11",
   "k15",
@@ -70,6 +70,21 @@
     "type": "string",
     "format": "date-time"
    },
+   "k19-action-token.RevocationReason": {
+    "description": "withdrawn: by K11; halt: by K14; delegation_revoked, runtime_stopped, plan_closed, identity_revoked: events of K02; key_locked, restore: events of K18, or data lost by the ledger; replaced: the token never left K19, and a later decision for the same attempt took its place\n",
+    "type": "string",
+    "enum": [
+     "withdrawn",
+     "halt",
+     "delegation_revoked",
+     "runtime_stopped",
+     "plan_closed",
+     "identity_revoked",
+     "key_locked",
+     "restore",
+     "replaced"
+    ]
+   },
    "event.tokens.revoked": {
     "allOf": [
      {
@@ -88,7 +103,7 @@
           "$ref": "#/$defs/common.Id"
          },
          "reason": {
-          "type": "string"
+          "$ref": "#/$defs/k19-action-token.RevocationReason"
          }
         }
        }
@@ -107,23 +122,59 @@
         "type": "object",
         "required": [
          "scope",
-         "count"
+         "reason",
+         "count",
+         "tokens"
         ],
         "properties": {
          "scope": {
-          "type": "string"
+          "description": "What the tokens have in common; task is a run, key a signing key of K19",
+          "type": "string",
+          "enum": [
+           "installation",
+           "area",
+           "principal",
+           "agent",
+           "runtime",
+           "delegation",
+           "plan",
+           "task",
+           "action_type",
+           "tool",
+           "key"
+          ]
          },
          "target": {
+          "description": "Which one; missing for installation, and for principal, which is a person",
           "type": "string"
          },
+         "reason": {
+          "$ref": "#/$defs/k19-action-token.RevocationReason"
+         },
          "count": {
-          "type": "integer"
+          "description": "Number of tokens in this event",
+          "type": "integer",
+          "minimum": 1
+         },
+         "tokens": {
+          "description": "jti of each",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1000,
+          "items": {
+           "$ref": "#/$defs/common.Id"
+          }
          }
         }
        }
       }
      }
     ]
+   },
+   "k19-action-token.Epoch": {
+    "description": "Epoch of the ledger. Every later one is higher; tokens of an earlier one are invalid (K19 LLD 6)\n",
+    "type": "integer",
+    "minimum": 0
    },
    "event.tokens.epoch": {
     "allOf": [
@@ -139,7 +190,8 @@
         ],
         "properties": {
          "epoch": {
-          "type": "integer"
+          "description": "The epoch from now on; every token with a lower one is invalid",
+          "$ref": "#/$defs/k19-action-token.Epoch"
          }
         }
        }

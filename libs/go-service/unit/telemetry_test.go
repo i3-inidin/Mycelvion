@@ -62,7 +62,8 @@ func TestUnitReportsUntilItsEnd(t *testing.T) {
 	defer reports.mu.Unlock()
 	for _, part := range []string{
 		`"mycelvion.k09.ready"`, `"mycelvion.k09.certificate.remaining"`, `"mycelvion.k09.process.memory"`,
-		`"mycelvion.k09.requests.duration"`, "k09.invalid.not_found", "ended with an error", "lost its queue",
+		`"mycelvion.k09.requests.duration"`, "ended with an error", "lost its queue",
+		`"k09.invalid.not_found"}},{"key":"alert","value":{"stringValue":"none"}}`,
 	} {
 		if !strings.Contains(reports.text.String(), part) {
 			t.Errorf("the unit did not report %s", part)

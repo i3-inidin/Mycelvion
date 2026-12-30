@@ -29,6 +29,7 @@ services/k18-keys/
   README.md          fixed headings, see chapter 4
   CHANGELOG.md       Keep a Changelog format
   unit.json          what the unit provides and needs (contract k18.unit.v1, ADR-0043)
+  unit.<part>.json   the same for every further unit of the same program
   <manifest>         Cargo.toml, pyproject.toml, package.json or go.mod, with a lock file
   src/
     api/             adapters for the contracts this service provides (HTTP, gRPC, events)
@@ -43,6 +44,8 @@ services/k18-keys/
 ```
 
 A service has no `Dockerfile` of its own. All services of one language are built with the shared one in `tools/containers/`, so that they have the same base image, the same user and nothing inside but the program; `tools/containers/build.sh` builds the images and `check.sh` checks them. A service that needs more than the shared file gives **MAY** have its own `Dockerfile` and states the reason in its README.
+
+One program **MAY** run as several units if they need different rights or different ways to them, such as that of K02: the first unit is described in `unit.json`, every further one in `unit.<part>.json`. They share the image, the database and the configuration; what they do not share is a reason for a service of its own. A program that people start themselves, outside of an installation, such as the verifier of K13, says `"standalone": true` in its `unit.json`.
 
 A program that is not ours, such as a search engine, has a directory in `services/` as well, with only `unit.json`, which says how it runs, a README with its purpose, its licence and what to check before a new version, and, if the program needs any, its configuration in `files/`. `k18-companion` gives it its place in the installation ([K18 LLD](../components/K18-keys-package-operations/lld.md) 5.1).
 

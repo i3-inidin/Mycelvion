@@ -4,3 +4,4 @@ contracts/k02-errors.yaml -> src/api/generated/k02.errors.v1.json
 contracts/k02-configuration.schema.yaml -> src/config/generated/k02.configuration.v1.json
 contracts/k02-access-token.schema.yaml -> src/domain/tokens/generated/k02.access-token.v1.json
 contracts/k02-id-token.schema.yaml -> src/domain/tokens/generated/k02.id-token.v1.json
+contracts/k02-scim.openapi.yaml -> src/api/scim/generated/k02.scim.v1.json

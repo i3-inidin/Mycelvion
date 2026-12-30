@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
 const (
@@ -18,16 +19,17 @@ const (
 	eventsImage   = "nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523"
 
 	// platform is the network of all units; it has no way to the outside. Only a unit whose
-	// description names something outside is also in the other one.
-	platform = "platform"
-	outside  = "outside"
-	subnet   = "172.31.77.0/24"
-	// firstHost is the last part of the first address in the subnet that a container gets.
+	// description names something outside is also in the open one.
+	platform    = "platform"
+	subnet      = "172.31.77.0/24"
+	openNetwork = "outside"
+	openSubnet  = "172.31.78.0/24"
+	// firstHost is the last part of the first address in a subnet that a container gets.
 	firstHost = 10
 	// port is where every unit of ours answers.
 	port = "8443"
-	// identityContract is the contract of whoever issues the tokens. K02 and everybody who checks its
-	// tokens know the issuer by the same address.
+	// identityContract is the contract of whoever issues the tokens. All units of K02 and everybody who
+	// checks its tokens know it by the address that browsers use, which is the outer edge of K01.
 	identityContract = "k02.identity.v1"
 )
 
@@ -79,13 +81,11 @@ type attachment struct {
 	Aliases []string `json:"aliases,omitzero"`
 }
 
-// compose returns the file for the whole installation.
+// composeFile returns the file for the whole installation.
 func (s *Stand) composeFile() ([]byte, error) {
 	content := file{
-		Name: "mycelvion",
-		Networks: map[string]network{platform: {
-			Internal: true, IPAM: map[string]any{"config": []map[string]string{{"subnet": subnet}}},
-		}},
+		Name:     "mycelvion",
+		Networks: map[string]network{platform: {Internal: true, IPAM: within(subnet)}},
 		Services: map[string]service{databaseName: s.database(), eventsName: s.events()},
 		Volumes:  map[string]struct{}{},
 	}
@@ -97,13 +97,20 @@ func (s *Stand) composeFile() ([]byte, error) {
 		for index, place := range unit.Places() {
 			described := s.unit(unit, index)
 			if unit.Outside != "" {
-				described.Networks[outside] = attachment{}
-				content.Networks[outside] = network{}
+				described.Networks[openNetwork] = attachment{Address: s.openHost(place)}
 			}
 			content.Services[place] = described
 		}
 	}
+	if err := s.addOutside(&content); err != nil {
+		return nil, err
+	}
 	return json.Marshal(content, json.Deterministic(true), jsontext.Multiline(true))
+}
+
+// within returns the settings of a network with fixed addresses.
+func within(subnet string) map[string]any {
+	return map[string]any{"config": []map[string]string{{"subnet": subnet}}}
 }
 
 // container returns what every container has: the rights of whoever runs the stand, so that both
@@ -134,8 +141,8 @@ func (s *Stand) unit(unit installation.Unit, index int) service {
 	described.Volumes = []volume{
 		s.input("enrolment/"+place, "/run/enrolment"), s.mount("identity/"+place, "/run/identity"),
 	}
-	if unit.Database {
-		described.Volumes = append(described.Volumes, s.input("database/"+unit.Workload, "/run/database"))
+	if unit.Keeper != "" {
+		described.Volumes = append(described.Volumes, s.input("database/"+unit.Keeper, "/run/database"))
 	}
 	if unit.Configuration != "" {
 		described.Volumes = append(described.Volumes, s.input("configuration/"+unit.Workload, "/run/configuration"))
@@ -177,12 +184,16 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings["K22_CREDENTIAL_FILE"] = "/run/enrolment/credential"
 	settings["K22_BUNDLE_KEY_FILE"] = "/run/enrolment/bundle-key.pem"
 	settings["STATE_DIR"] = "/run/identity"
+	if unit.Part != "" {
+		settings["UNIT"] = unit.Part
+	}
 	for _, name := range unit.Calls {
 		provider := s.installation.Provider(name)
 		settings[addressSetting(provider)] = addressOf(provider)
 	}
-	if slices.Contains(slices.Concat(unit.Calls, unit.Provides), identityContract) {
-		settings["ISSUER"] = addressOf(s.installation.Provider(identityContract))
+	issues := strings.HasPrefix(identityContract, unit.Component()+".")
+	if issues || slices.Contains(unit.Calls, identityContract) {
+		settings["ISSUER"] = "https://" + outside.PlatformHost
 	}
 	if unit.Configuration != "" {
 		settings["CONFIGURATION_FILE"] = "/run/configuration/configuration.json"
@@ -197,7 +208,7 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	if unit.UsesEvents() {
 		settings["EVENTS_ADDRESS"] = eventsName + ":4222"
 	}
-	if unit.Database {
+	if unit.Keeper != "" {
 		name := databaseOf(unit)
 		settings["DATABASE_ADDRESS"], settings["DATABASE_NAME"] = databaseName+":5432", name
 		settings["DATABASE_USER"], settings["DATABASE_PASSWORD_FILE"] = name, "/run/database/password"
@@ -257,7 +268,16 @@ func (s *Stand) input(source, target string) volume {
 	return given
 }
 
-// host returns the address of a container in the network of the platform.
+// host returns the address of a container in the network of the platform, openHost the one in the open
+// network.
 func (s *Stand) host(name string) string {
+	return s.hostIn(subnet, name)
+}
+
+func (s *Stand) openHost(name string) string {
+	return s.hostIn(openSubnet, name)
+}
+
+func (s *Stand) hostIn(subnet, name string) string {
 	return fmt.Sprintf("%s%d", strings.TrimSuffix(subnet, "0/24"), firstHost+slices.Index(s.names(), name))
 }

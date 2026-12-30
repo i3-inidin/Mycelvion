@@ -140,6 +140,27 @@ func TestAStreamThatFailsEndsWithItsProblem(t *testing.T) {
 	}
 }
 
+func TestAStreamWithoutNewsStaysAlive(t *testing.T) {
+	write := func(events *server.Events) error {
+		events.StayAlive(10 * time.Millisecond)
+		for range 20 {
+			if err := events.Send("note", note{"news"}); err != nil {
+				return err
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		return nil
+	}
+	text, err := io.ReadAll(streaming(t, "watchNotes", write, nil).follow(t.Context(), "/v1/changes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rest := strings.ReplaceAll(string(text), "event: note\ndata: {\"text\":\"news\"}\n\n", "")
+	if signs := strings.Count(rest, ": keep-alive\n\n"); signs < 3 || len(rest) != signs*len(": keep-alive\n\n") {
+		t.Errorf("%d signs of life, and text between them: %q", signs, rest)
+	}
+}
+
 func TestAStreamWithoutAnEventForItJustEnds(t *testing.T) {
 	running := streaming(t, "watchNotes", func(*server.Events) error { return errors.New("disk on fire") }, nil)
 	if received := lastEvent(t, running.follow(t.Context(), "/v1/changes")); received != nil {

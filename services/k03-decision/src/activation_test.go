@@ -178,7 +178,6 @@ func TestWithoutItsConditionsAnActivationChangesNothing(t *testing.T) {
 	stage.Vault.Fail("")
 	refused("k03.invalid.not_found", 2, "active")
 	refused("k03.conflict.state", 1, "rollback")
-	refused("k03.unavailable.not_built", 1, "shadow")
 	if entries := stage.Chain.Entries("k03.policy-set"); len(entries) != 2 || stage.reads() {
 		t.Errorf("%d entries, and the rules have changed", len(entries))
 	}
@@ -193,4 +192,5 @@ func TestWithoutItsConditionsAnActivationChangesNothing(t *testing.T) {
 		}
 	}
 	refused("k03.conflict.state", 1, "active")
+	refused("k03.conflict.state", 1, "shadow")
 }

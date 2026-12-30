@@ -1,5 +1,5 @@
 // The rules for descriptions: a connection that no contract allows is a fault, and so is a program that
-// nobody uses.
+// nobody uses or that needs more than its companion can give it.
 
 package installation
 
@@ -35,11 +35,48 @@ func (i *Installation) check() error {
 		if componentOf(unit.Name) != unit.Component() {
 			faults.add("%s has the workload of another component", unit.Name)
 		}
+		faults.parts(unit)
+		faults.database(unit)
 		faults.contracts(unit)
 		faults.configuration(unit)
 		faults.programs(unit)
 	}
 	return errors.Join(faults.found...)
+}
+
+// parts checks that a further unit of a program can share what it needs with the first one.
+func (f *faults) parts(unit Unit) {
+	if unit.Part == "" {
+		return
+	}
+	isFirst := func(each Unit) bool { return each.Name == unit.Name && each.Part == "" }
+	index := slices.IndexFunc(f.units.Units, isFirst)
+	if index < 0 {
+		f.add("%s has the part %s, but no first unit", unit.Name, unit.Part)
+		return
+	}
+	first := f.units.Units[index]
+	if first.Program != nil {
+		f.add("%s is a program that is not ours and has the part %s", unit.Name, unit.Part)
+	}
+	if unit.Database && !first.Database {
+		f.add("the part %s of %s has a database, but its first unit has none", unit.Part, unit.Name)
+	}
+	if unit.Configuration != "" && unit.Configuration != first.Configuration {
+		f.add("the part %s of %s has another configuration than its first unit", unit.Part, unit.Name)
+	}
+}
+
+// database checks that a unit shares the database of another one only within its component.
+func (f *faults) database(unit Unit) {
+	has := func(each Unit) bool { return each.Workload == unit.DatabaseOf && each.Keeper == each.Workload }
+	if unit.DatabaseOf == "" {
+		return
+	}
+	if componentOf(unit.DatabaseOf) != unit.Component() || !slices.ContainsFunc(f.units.Units, has) {
+		f.add("%s works with the database of %s, which is no unit of its component that has one",
+			unit.Name, unit.DatabaseOf)
+	}
 }
 
 // contracts checks what a unit provides, calls and does on the event transport.
@@ -80,7 +117,7 @@ func (f *faults) configuration(unit Unit) {
 }
 
 // programs checks that a unit uses only programs of its component, and that a program has users, a
-// companion, and no connections of its own.
+// companion, and nothing that its companion cannot give it. That is only the way to those it calls.
 func (f *faults) programs(unit Unit) {
 	for _, name := range unit.Programs {
 		isIt := func(each Unit) bool {
@@ -93,8 +130,8 @@ func (f *faults) programs(unit Unit) {
 	if unit.Program == nil {
 		return
 	}
-	if len(unit.contracts())+len(unit.Programs)+len(unit.Volumes) > 0 || unit.Database || unit.Outside != "" {
-		f.add("%s is a program, so nothing but its companion can reach it or be reached by it", unit.Name)
+	if len(unit.contracts()) > len(unit.Calls) || len(unit.Volumes) > 0 || unit.Keeper != "" || unit.Outside != "" {
+		f.add("%s is a program, so all it can do in the installation is to be asked and to call", unit.Name)
 	}
 	if len(f.units.Users(unit.Workload)) == 0 {
 		f.add("no unit uses the program %s", unit.Name)

@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k04.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.2.2
 description: >
   Errors of the registry (K04 LLD 6). Codes that every component has are in error-reasons.yaml.
 errors:
@@ -21,8 +21,8 @@ errors:
     reaction: abort
     person_message: check_input
     admin_message: >
-      The manifest does not match the schema of its kind; the field path is in the detail. The
-      author corrects the manifest.
+      The manifest does not match the schema of its kind, its entry or the catalogues of the
+      installation; the place is in the detail. The author corrects the manifest.
     alert: none
   - code: invalid.purpose
     status: 400
@@ -86,8 +86,8 @@ errors:
     reaction: abort
     person_message: changed_meanwhile
     admin_message: >
-      The admission is suspended until K08 has passed the revalidation of this version. See the
-      open run in K08.
+      An incident blocks the agent. It comes back when K08 has passed it with the cases of the incident,
+      and the responsible person confirms that run. See the open run in K08.
     alert: none
   - code: forbidden.feature_off
     status: 403

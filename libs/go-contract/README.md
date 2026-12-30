@@ -6,6 +6,8 @@ Makes the contracts executable (I-21, [ADR-0042](../../docs/decisions/ADR-0042.m
 
 The package `sample` makes small messages that match a contract, so that tests can call every operation and play every provider without anybody writing the messages. A schema it cannot fill is an error, never a message that does not match.
 
+A `Form` checks a JSON text against a schema that belongs to a program and not to a contract, such as the form in which a model has to answer.
+
 ## Contracts
 
 The library reads what [`tools/contracts/generate.py`](../../tools/contracts/generate.py) writes from any contract. A unit lists its contracts in `contracts.txt` and embeds the generated files.
