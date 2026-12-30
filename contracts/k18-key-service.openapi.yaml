@@ -18,7 +18,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k18.key-service.v1
-  x-mycelvion-consumers: [k01, k02, k03, k04, k05, k07, k09, k11, k12, k13, k14, k17, k19, k20]
+  x-mycelvion-consumers: [k01, k02, k03, k04, k05, k07, k09, k11, k12, k13, k14, k17, k18, k19, k20]
 servers:
   - url: https://k18-keys.{namespace}.svc
     variables:

@@ -87,6 +87,7 @@ Every key has a fixed purpose. A purpose belongs to exactly one component. The t
 | `k13.person` | ring per person, year and retention class in the evidence chain (K13 LLD 2.3) | wrap, unwrap | AES-256-GCM | never (destruction only) | Until destruction |
 | `k18.pq-wrap` | K18.S (ML-DSA keys of stores without ML-DSA, 4.11) | wrap, unwrap | AES-256-GCM | 365 days | Until all wrapped keys are destroyed |
 | `k18.secret` | K18.S (secret values where no secret store is configured, part 3) | wrap, unwrap | AES-256-GCM | 365 days | Until the last secret version wrapped with it is destroyed |
+| `k18.data` | K18.O (reasons and warnings of the feature switches, part 2) | wrap, unwrap | AES-256-GCM | 365 days | Until the last value sealed with it is gone; reasons stay for the life of the installation |
 | `k18.backup` | K18.O | wrap, unwrap | AES-256-GCM | 365 days | Until the last backup encrypted with it has expired |
 
 Algorithms follow the coding guideline, chapter 7 (ADR-0018): "A **and** B" means two signatures by two keys of one purpose, delivered together (4.11); on a store without Ed25519 (Key Vault) the classical half is ES256. Classical-only purposes exist only where an external system is the verifier; they are registered exceptions and listed in the CBOM.
