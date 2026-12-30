@@ -42,7 +42,7 @@ K03 answers one question for every crossing: **may this principal, through this 
 | Used | Evidence for every decision and policy change | `k13.evidence.v1` |
 | Used | Halt state | `k14.halt.v1` |
 | Used | Signing and verifying policy sets | `k18.key-service.v1` |
-| Used | Which operator features are on (ADR-0028) | `k18.features.v1` |
+| Used | Which operator features are on (ADR-0028) | `k18.features.v1`, `k18.events.v1` |
 
 ## 5. Dependencies
 

@@ -1,4 +1,5 @@
-// The rules in force in memory. Questions are answered from here, never from the store.
+// The rules in force in memory. Questions are answered from here, never from the store. Which rules apply
+// can change with every question, because the operator can switch a feature off.
 
 package rollout
 
@@ -20,12 +21,13 @@ import (
 // Book has the rules in force in every area. Any number of questions can read it while its instance
 // changes it.
 type Book struct {
-	// shipped are the rules of an area without sets of its own.
-	shipped *policy.Combination
+	// shipped are the sets of an area without any of its own.
+	shipped  *policy.Sets
+	switches policy.Switches
 
 	mu    sync.RWMutex
 	pages map[wire.Area]page
-	// version names the rules of all areas.
+	// version names the sets of all areas.
 	version string
 	// until is when the rules no longer count as current. Every meeting with the others moves it.
 	until time.Time
@@ -33,35 +35,35 @@ type Book struct {
 	behind error
 }
 
-// page has the rules of one area, or why there are none.
+// page has the sets of one area, or why there are none.
 type page struct {
-	// made names the versions the rules come from.
+	// made names the versions the sets come from.
 	made    string
-	rules   *policy.Combination
+	sets    *policy.Sets
 	failure error
 }
 
 // NewBook returns a book without any rules: InForce halts until an instance has filled it. Areas
 // without sets of their own have the shipped rules.
-func NewBook(shipped *policy.Combination) *Book {
-	return &Book{shipped: shipped, version: nameOf(shipped, nil)}
+func NewBook(shipped *policy.Sets, switches policy.Switches) *Book {
+	return &Book{shipped: shipped, switches: switches, version: nameOf(shipped, nil)}
 }
 
-// InForce implements decision.Rules.
+// InForce implements decision.Rules. The rules are those that apply at this moment.
 func (b *Book) InForce(area wire.Area) (*policy.Combination, error) {
 	if err := b.Current(); err != nil {
 		return nil, fmt.Errorf("%w: %w", decision.ErrOutdated, err)
 	}
 	b.mu.RLock()
 	defer b.mu.RUnlock()
-	found, own := b.pages[area]
-	switch {
-	case !own:
-		return b.shipped, nil
-	case found.failure != nil:
-		return nil, fmt.Errorf("%w: %w", decision.ErrOutdated, found.failure)
+	sets := b.shipped
+	if found, own := b.pages[area]; own {
+		if found.failure != nil {
+			return nil, fmt.Errorf("%w: %w", decision.ErrOutdated, found.failure)
+		}
+		sets = found.sets
 	}
-	return found.rules, nil
+	return sets.Apply(b.switches.On(area))
 }
 
 // Current returns why the instance must not decide anything, or nil. It is a condition for readiness.
@@ -92,7 +94,8 @@ func (b *Book) Failures() error {
 	return errors.Join(failures...)
 }
 
-// Version names the rules of all areas. It is equal on all instances that have the same rules.
+// Version names the sets of all areas. It is equal on all instances that have the same ones, whatever
+// they know about features.
 func (b *Book) Version() string {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
@@ -100,10 +103,10 @@ func (b *Book) Version() string {
 }
 
 // fill takes over the versions in force in all areas. An area whose versions are the same keeps its
-// rules; one whose rules cannot be read has none. It returns the failures. Only the instance fills the
+// sets; one whose sets cannot be read has none. It returns the failures. Only the instance fills the
 // book, so it can look into it without the lock.
 func (b *Book) fill(
-	versions []lifecycle.Version, read func(area []lifecycle.Version) (*policy.Combination, error),
+	versions []lifecycle.Version, read func(area []lifecycle.Version) (*policy.Sets, error),
 ) error {
 	areas := map[wire.Area][]lifecycle.Version{}
 	for _, version := range versions {
@@ -115,10 +118,10 @@ func (b *Book) fill(
 		for _, version := range own {
 			next.made += fmt.Sprintf("%s %d %s\n", version.Set, version.Number, version.Hash)
 		}
-		if known := b.pages[area]; known.rules != nil && known.made == next.made {
+		if known := b.pages[area]; known.sets != nil && known.made == next.made {
 			next = known
 		} else {
-			next.rules, next.failure = read(own)
+			next.sets, next.failure = read(own)
 		}
 		pages[area] = next
 	}
@@ -151,13 +154,13 @@ func (b *Book) fallBehind(why error) {
 	b.behind = why
 }
 
-// nameOf returns the name of the rules of all areas as 64 hexadecimal digits (Health.policy_version).
-func nameOf(shipped *policy.Combination, pages map[wire.Area]page) string {
-	text := shipped.Version
+// nameOf returns the name of the sets of all areas as 64 hexadecimal digits (Health.policy_version).
+func nameOf(shipped *policy.Sets, pages map[wire.Area]page) string {
+	text := shipped.Name
 	for _, area := range slices.Sorted(maps.Keys(pages)) {
 		text += "\n" + string(area)
-		if rules := pages[area].rules; rules != nil {
-			text += " " + rules.Version
+		if sets := pages[area].sets; sets != nil {
+			text += " " + sets.Name
 		}
 	}
 	_, digits, _ := strings.Cut(string(wire.SHA256([]byte(text))), ":")

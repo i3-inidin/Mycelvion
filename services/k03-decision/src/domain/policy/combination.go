@@ -15,7 +15,7 @@ import (
 // rule that determined the result, and it has room for so many (K13 LLD 2.2).
 const maxRules = 200
 
-// Combination holds the rules in force in an area. It never changes, so any number of questions can
+// Combination holds the rules that apply in an area. It never changes, so any number of questions can
 // use it at the same time.
 type Combination struct {
 	// Version names the rules, as <baseline>.<default>.<hash>. It changes only when they change.
@@ -25,21 +25,21 @@ type Combination struct {
 	rules  cedar.PolicyMap
 }
 
-// Combine puts the shipped sets together with those of an area. A rule of the default tier that one
-// of them disables is left out, and so is every rule whose feature is not on (ADR-0028).
-func (s *Shipped) Combine(area []*Set, featureOn func(feature string) bool) (*Combination, error) {
-	combined := &Combination{schema: s.Schema, rules: cedar.PolicyMap{}}
+// combine puts the rules of all sets together. A rule of the default tier that a set of the area disables
+// is left out, and so is every rule whose feature is not on.
+func (s *Sets) combine(on []string) (*Combination, error) {
+	combined := &Combination{schema: s.shipped.Schema, rules: cedar.PolicyMap{}}
 	var disabled []string
-	for _, set := range area {
+	for _, set := range s.own {
 		disabled = append(disabled, set.Disabled...)
 	}
 	left, permits := []string{}, 0
-	for _, set := range append([]*Set{s.Baseline, s.Default}, area...) {
+	for _, set := range s.all() {
 		for _, rule := range set.Rules {
 			if _, taken := combined.rules[cedar.PolicyID(rule.ID)]; taken {
 				return nil, fmt.Errorf("rule %s is in two sets", rule.ID)
 			}
-			off := rule.Feature != "" && !featureOn(rule.Feature)
+			off := rule.Feature != "" && !slices.Contains(on, rule.Feature)
 			if off || set.Tier == Default && slices.Contains(disabled, rule.ID) {
 				left = append(left, rule.ID)
 				continue
@@ -54,14 +54,14 @@ func (s *Shipped) Combine(area []*Set, featureOn func(feature string) bool) (*Co
 		return nil, fmt.Errorf("%d rules permit and %d forbid; there can be %d of each", permits, forbids, maxRules)
 	}
 	var err error
-	combined.Version, err = s.version(area, left)
+	combined.Version, err = s.version(left)
 	return combined, err
 }
 
 // version returns the name of a combination: the sets it was made from and what was left out.
-func (s *Shipped) version(area []*Set, left []string) (string, error) {
-	sets := map[string]wire.Hash{s.Baseline.Name: s.Baseline.Hash, s.Default.Name: s.Default.Hash}
-	for _, set := range area {
+func (s *Sets) version(left []string) (string, error) {
+	sets := map[string]wire.Hash{}
+	for _, set := range s.all() {
 		sets[set.Name] = set.Hash
 	}
 	slices.Sort(left)
@@ -73,7 +73,7 @@ func (s *Shipped) version(area []*Set, left []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%d.%d.%x", s.Baseline.Version, s.Default.Version, digest[:8]), nil
+	return fmt.Sprintf("%d.%d.%x", s.shipped.Baseline.Version, s.shipped.Default.Version, digest[:8]), nil
 }
 
 // Result is the answer of the rules to one question.

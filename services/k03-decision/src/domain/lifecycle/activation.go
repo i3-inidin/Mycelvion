@@ -87,7 +87,11 @@ func (a *Administration) switchTo(
 		if err := a.Instances.Confirm(ctx, preparation); err != nil {
 			return Step{}, err
 		}
-		found, rules, err := a.consider(ctx, version.Area, version.Set, version.Number, change)
+		found, sets, err := a.consider(ctx, version.Area, version.Set, version.Number, change)
+		if err != nil {
+			return Step{}, err
+		}
+		rules, err := sets.Apply(a.Switches.On(version.Area))
 		if err != nil {
 			return Step{}, err
 		}
@@ -98,11 +102,11 @@ func (a *Administration) switchTo(
 	return version, err
 }
 
-// consider returns a version and the rules of its area with it in force, or why the step is not possible.
+// consider returns a version and the sets of its area with it in force, or why the step is not possible.
 // Its checks run again, because the other sets of the area may have changed since the proposal.
 func (a *Administration) consider(
 	ctx context.Context, area wire.Area, set string, number int, change Change,
-) (*Version, *policy.Combination, error) {
+) (*Version, *policy.Sets, error) {
 	version, err := a.Store.Find(ctx, set, number)
 	if err != nil {
 		return nil, nil, err
@@ -126,8 +130,8 @@ func (a *Administration) consider(
 	if err := version.intact(); err != nil {
 		return nil, nil, err
 	}
-	rules, err := a.Checker.Check(*version, others)
-	return version, rules, err
+	sets, err := a.Checker.Check(*version, others)
+	return version, sets, err
 }
 
 // canCome returns an error unless the version can take the place of the one that is in force, or show

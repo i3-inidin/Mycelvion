@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.10.1
+  version: 0.11.0
   description: >
     Access decisions, per-hit batch decisions, explanations, catalogues and policy
     management of K03 (K03 LLD). Principal, actor and delegation are taken from the

@@ -1,6 +1,7 @@
 // The stage of the tests: the running unit with a real database and the stand-ins of the trust kernel.
 // What K02 knows about people comes from a directory of the test, because the stand-in for K02 only
-// issues tokens, and what K04 has admitted from a register (registry_test.go).
+// issues tokens, what K04 has admitted from a register (registry_test.go), and which operator features
+// are on from the stand-in for K18.
 
 package main
 
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-features/featurestest"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
@@ -32,6 +34,8 @@ const (
 	dora wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp46"
 
 	answering = "answer-question"
+	// nobody is an address without anybody behind it.
+	nobody = "127.0.0.1:1"
 	// patience bounds how long something may take that happens beside a call.
 	patience = 10 * time.Second
 )
@@ -107,7 +111,9 @@ type stage struct {
 	address   string
 	directory *directory
 	register  *register
-	settings  map[string]string
+	// switches has every operator feature switched off at first.
+	switches *featurestest.Switches
+	settings map[string]string
 }
 
 // start runs the unit with an empty database. Without other settings there is no event transport, and
@@ -117,7 +123,9 @@ func start(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *
 	made := &stage{Kernel: kernel, t: t, settings: storetest.Settings(t, kernel.Installation)}
 	made.directory, made.settings["FACTS_ADDRESS"] = newDirectory(t, kernel)
 	made.register, made.settings["K04_ADDRESS"] = newRegister(t, kernel)
-	made.settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
+	made.switches = featurestest.New(t, kernel.Installation)
+	maps.Copy(made.settings, made.switches.Settings())
+	made.settings["EVENTS_ADDRESS"] = nobody
 	maps.Copy(made.settings, settings)
 	return made.another()
 }

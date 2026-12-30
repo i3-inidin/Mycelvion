@@ -4,6 +4,7 @@ package policy
 
 import (
 	"bytes"
+	"errors"
 	"io/fs"
 	"os"
 	"slices"
@@ -36,13 +37,9 @@ func shipped(t *testing.T) *Shipped {
 	return found
 }
 
-// on and off are the states of every operator feature.
-func on(string) bool  { return true }
-func off(string) bool { return false }
-
 // everything returns the shipped sets together with every example set of the contract, and the
 // policies as one text. This is what tests/run.sh of the contract evaluates.
-func everything(t *testing.T) (*Combination, []byte) {
+func everything(t *testing.T) (*Sets, []byte) {
 	t.Helper()
 	product := shipped(t)
 	names, err := fs.Glob(repository, "contracts/k03-policies/example-area-*.cedar")
@@ -61,11 +58,11 @@ func everything(t *testing.T) (*Combination, []byte) {
 		area = append(area, &Set{Name: set, Tier: Area, Version: 1, Rules: rules})
 		text = append(text, content...)
 	}
-	combination, err := product.Combine(area, on)
+	sets, err := product.With(area...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return combination, text
+	return sets, text
 }
 
 // question returns the question of an example of the contract.
@@ -106,16 +103,25 @@ func TestShippedSets(t *testing.T) {
 	}
 }
 
+// The reference has no features, so an example must also hold when all of them are on.
 func TestEveryExampleOfTheContract(t *testing.T) {
-	combination, _ := everything(t)
+	sets, _ := everything(t)
 	product := shipped(t)
 	if len(product.Examples) < 80 {
 		t.Fatalf("%d examples; the contract has more", len(product.Examples))
 	}
 	for _, example := range product.Examples {
 		t.Run(example.Name, func(t *testing.T) {
-			if err := combination.Check(example, product.Entities); err != nil {
+			needed := example.Features
+			holds := func(on []string) error {
+				example.Features = on
+				return sets.Check(example, product.Entities)
+			}
+			if err := errors.Join(holds(needed), holds(sets.Features)); err != nil {
 				t.Error(err)
+			}
+			if len(needed) > 0 && holds(nil) == nil {
+				t.Errorf("it holds without %v", needed)
 			}
 		})
 	}

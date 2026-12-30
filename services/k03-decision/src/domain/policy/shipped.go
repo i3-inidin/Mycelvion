@@ -78,9 +78,14 @@ func ReadShipped() (*Shipped, error) {
 }
 
 // Forbidden returns the examples that a rule of the baseline denies. They hold in every area, whatever
-// its sets say; the others can change, because an area may narrow the default tier.
+// its sets say and whatever features are on; the others can change, because an area may narrow the
+// default tier.
 func (s *Shipped) Forbidden() ([]Example, error) {
-	plain, err := s.Combine(nil, func(string) bool { return false })
+	sets, err := s.With()
+	if err != nil {
+		return nil, err
+	}
+	plain, err := sets.Apply(nil)
 	if err != nil {
 		return nil, err
 	}

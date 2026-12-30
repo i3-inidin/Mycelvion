@@ -36,8 +36,9 @@ type Store interface {
 
 // Versions are those in shadow mode. They implement decision.Shadows.
 type Versions struct {
-	store   Store
-	checker *lifecycle.Checker
+	store    Store
+	checker  *lifecycle.Checker
+	switches policy.Switches
 	// looking lets one look at the store end before the next one begins.
 	looking sync.Mutex
 
@@ -53,7 +54,7 @@ type version struct {
 	number int
 	rules  *policy.Combination
 	// beside is the name of the rules in force that the rules differ from only in this version, and made
-	// the hashes of all sets behind both.
+	// the hashes of all sets behind both, with the operator features that are on.
 	beside, made string
 
 	mu      sync.Mutex
@@ -61,8 +62,8 @@ type version struct {
 }
 
 // NewVersions returns no versions; Run looks for them.
-func NewVersions(store Store, checker *lifecycle.Checker) *Versions {
-	return &Versions{store: store, checker: checker}
+func NewVersions(store Store, checker *lifecycle.Checker, switches policy.Switches) *Versions {
+	return &Versions{store: store, checker: checker, switches: switches}
 }
 
 // Run looks at the store every few seconds until the unit ends.
@@ -97,8 +98,8 @@ func (v *Versions) Failure() error {
 	return v.failure
 }
 
-// Beside implements decision.Shadows. After a change of the rules in force there is nothing to compare
-// until the next look.
+// Beside implements decision.Shadows. After a change of the rules in force, also by an operator feature,
+// there is nothing to compare until the next look.
 func (v *Versions) Beside(area wire.Area, inForce string) []decision.Shadow {
 	v.mu.RLock()
 	defer v.mu.RUnlock()
@@ -158,7 +159,8 @@ func (v *Versions) report(ctx context.Context) error {
 	return nil
 }
 
-// load returns a version with its rules. It is the known one unless a set of the area has changed.
+// load returns a version with its rules. It is the known one unless a set of the area or a feature has
+// changed.
 func (v *Versions) load(ctx context.Context, candidate lifecycle.Version) (*version, error) {
 	inForce, err := v.store.Active(ctx, candidate.Area)
 	if err != nil {
@@ -168,23 +170,33 @@ func (v *Versions) load(ctx context.Context, candidate lifecycle.Version) (*vers
 	for _, each := range inForce {
 		hashes = append(hashes, string(each.Hash))
 	}
-	made := strings.Join(hashes, " ")
+	on := v.switches.On(candidate.Area)
+	made := strings.Join(append(hashes, on...), " ")
 	for _, known := range v.areas[candidate.Area] {
 		if known.set == candidate.Set && known.number == candidate.Number && known.made == made {
 			return known, nil
 		}
 	}
-	current, err := v.checker.Combine(inForce)
+	current, err := v.apply(inForce, on)
 	if err != nil {
 		return nil, err
 	}
-	rules, err := v.checker.Combine(lifecycle.Replace(inForce, candidate))
+	rules, err := v.apply(lifecycle.Replace(inForce, candidate), on)
 	if err != nil {
 		return nil, err
 	}
 	return &version{
 		set: candidate.Set, number: candidate.Number, rules: rules, beside: current.Version, made: made,
 	}, nil
+}
+
+// apply returns the rules of an area with these versions in force and these features on.
+func (v *Versions) apply(inForce []lifecycle.Version, on []string) (*policy.Combination, error) {
+	sets, err := v.checker.With(inForce)
+	if err != nil {
+		return nil, err
+	}
+	return sets.Apply(on)
 }
 
 // Rules implements decision.Shadow.

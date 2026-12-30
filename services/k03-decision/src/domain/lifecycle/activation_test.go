@@ -14,7 +14,7 @@ import (
 
 func TestActivationGoesStepByStep(t *testing.T) {
 	world := newWorld(t)
-	world.versions = []Version{world.stored(proposal(), 1, Approved)}
+	world.versions, world.on = []Version{world.stored(proposal(), 1, Approved)}, []string{absences}
 	before, err := world.InForce("sales")
 	if err != nil {
 		t.Fatal(err)

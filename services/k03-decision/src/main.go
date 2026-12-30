@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/signatures"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/switches"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/catalogue"
@@ -59,7 +60,11 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	product, err := unpack()
+	switched, err := switches.Connect(base, bus)
+	if err != nil {
+		return nil, err
+	}
+	product, err := unpack(switched)
 	if err != nil {
 		return nil, err
 	}
@@ -129,15 +134,16 @@ func (r *release) follow(
 	base.Health.Add("rules in force", r.book.Current)
 	base.Health.AddNotice("rules of areas", r.book.Failures)
 	r.administration.Store, r.administration.Instances, r.administration.Signer = kept, instance, signer
-	r.shadows = shadow.NewVersions(kept, r.administration.Checker)
+	r.shadows = shadow.NewVersions(kept, r.administration.Checker, r.administration.Switches)
 	base.Go("versions in shadow mode", r.shadows.Run)
 	database.Last(r.shadows.Finish)
 	base.Health.AddNotice("versions in shadow mode", r.shadows.Failure)
 	return kept, nil
 }
 
-// unpack reads and checks the content of the product release.
-func unpack() (*release, error) {
+// unpack reads and checks the content of the product release. Which of its rules apply depends on the
+// operator features that are on.
+func unpack(switched *switches.Switches) (*release, error) {
 	product, err := policy.ReadShipped()
 	if err != nil {
 		return nil, err
@@ -146,18 +152,18 @@ func unpack() (*release, error) {
 	if err != nil {
 		return nil, err
 	}
-	checker, err := lifecycle.NewChecker(product)
+	checker, err := lifecycle.NewChecker(product, switched.Enforced)
 	if err != nil {
 		return nil, err
 	}
-	rules, err := checker.Combine(nil)
+	sets, err := product.With()
 	if err != nil {
 		return nil, err
 	}
-	book := rollout.NewBook(rules)
+	book := rollout.NewBook(sets, switched)
 	engine := &decision.Engine{Schema: product.Schema, Catalogues: catalogues, Rules: book}
 	return &release{engine: engine, book: book, administration: &lifecycle.Administration{
-		Shipped: product, Checker: checker, Decider: engine, Rules: book,
+		Shipped: product, Checker: checker, Decider: engine, Rules: book, Switches: switched,
 	}}, nil
 }
 
