@@ -7,3 +7,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
+- Entries: people register, change, retire and read them as far as K03 allows; components read them on their own account. Every change is proven, then announced.
+- Setting `MYCELVION_K04_KINDS` for the kinds that can be registered.

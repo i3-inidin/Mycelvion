@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.10 (manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 30 Dec 2026, draft 0.11 (purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -87,6 +87,8 @@ Others ask about an entry by the name under which they use it, its **subject**:
 
 A subject never changes, and there is one active entry per kind, area and subject. An entry belongs to an area and can be admitted only there. Only models can belong to `installation`, a reserved name that no area has; every area may ask for the admission of such an entry, and each admission holds for one area.
 
+The purpose of an entry is one that K03 knows in this installation. An agent can only have a purpose that allows agents, because K03 would refuse it everything under another one (`k04.invalid.request`).
+
 ---
 
 ## 3. Admission flow
@@ -99,7 +101,7 @@ A subject never changes, and there is one active entry per kind, area and subjec
 4. Decision is evidenced (`k04.admission`) and published (`k04.admission.changed`); caches in K02, K03, K10, K11 invalidate.
 5. Admissions expire (default 12 months; `high` 6 months; a request can only be shorter). K21 tracks the obligation 30 days before; the event carries the last day. After it the check answers `expired` at once, and evidence and event follow within a minute.
 
-K04 asks K03 about the entry with its kind, risk class, owner and responsible person, and with the **area in which the right is used**: that of the admission, otherwise that of the person's token. Entries of `installation` are therefore managed from any area by the people of the entry, and admitted in every area by its own reviewers.
+K04 asks K03 about the entry with its kind, risk class, owner and responsible person, and with the **area in which the right is used**: that of the admission, otherwise that of the person's token. Entries of `installation` are therefore managed from any area, by the people of the entry and by the registry administrators there, and admitted in every area by its own reviewers.
 
 **Changing the state of an admission.** Whoever may manage the entry or admit it can suspend and revoke, because both only take away. A suspended admission comes back like a new one: by a second person with `registry.admit`. A revoked, rejected, expired or superseded one never comes back. When an entry is retired, all its admissions are revoked.
 
@@ -180,3 +182,12 @@ Two instances, PostgreSQL (CloudNativePG); the check index is rebuilt from the d
 |---|---|---|
 | L04-1 | Trusted publishers for the marketplace | Stage 4: INIDIN as first publisher; customers add their own |
 | L04-2 | Mapping of risk class to EU AI Act categories | Risk class `high` when the agent's purpose falls under Annex III; K17 reviews the mapping |
+
+---
+
+## 9. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| A change is effective and evidenced (3, step 4) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a change that did not take place; the caller got an error | K13 learns who decided only from the forwarded token, which K04 does not keep. The other order would let a change take effect without its proof (I-03) |
+| Owner and responsible person are people (2) | K04 checks the form of the pseudonym, not whether the person is still active | K02 has no operation that tells K04 |

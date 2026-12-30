@@ -2,35 +2,52 @@
 
 ## Purpose
 
-Keeps agents, skills, tools and workflows with their versions, tests and admissions per area. Design: [HLD](../../docs/components/K04-registry-marketplace/hld.md), [LLD](../../docs/components/K04-registry-marketplace/lld.md).
+Keeps what may run on the platform: agents, models, tools, skills, knowledge spaces, apps and workflows, with their versions and with their admissions per area. Design: [HLD](../../docs/components/K04-registry-marketplace/hld.md), [LLD](../../docs/components/K04-registry-marketplace/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k04.unavailable.not_built` until it is built.
+Built so far: the entries, with who answers for them. Every other operation answers `k04.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k04.registry.v1` | 0.5 | provided |
-| `k04.events.v1` | 0.2 | published |
-| `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k04.registry.v1` | 0.5 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry` |
+| `k04.events.v1` | 0.2 | published: `k04.entry.changed` |
+| `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K02, K13 and K14.
+The unit runs in a container with the other units of an installation. It needs K22, K02, K03, K13, a PostgreSQL database of its own and the event transport.
 
 ## Test
 
-`go test ./...` in this directory; no containers. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL and NATS in containers. K02, K03 and K13 are the stand-ins of [go-trust](../../libs/go-trust/README.md); K03 plays the rules that every installation starts with.
 
 ## Configuration
 
-Only the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K04_`.
+Besides the settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the database ([go-store](../../libs/go-store/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), all with the prefix `MYCELVION_K04_`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MYCELVION_K04_KINDS` | `agent,model` | The kinds that can be registered, separated by commas: `agent`, `tool`, `skill`, `knowledge_space`, `model`, `app`, `workflow`. What is registered already stays when its kind is taken away |
+
+Four changes run at a time in each instance; others wait. `MYCELVION_K04_DATABASE_CONNECTIONS` has to be larger than four, so that readers find a free connection.
 
 ## Operations
 
 Health as in every unit. One log line per request, without content.
 
+The notice `events of changes` in the health report says that the event transport does not take events, since when and why. The changes are effective and proven; their events are sent later in their order.
+
+| What does not answer | What the unit does |
+|---|---|
+| K02 | `halted.provider`. After a minute without its list of revocations also for components, and the unit is not ready |
+| K03 | Changes, and lists for people, answer `halted.provider` |
+| K13 | Nothing is changed: `halted.evidence` |
+| Database | Everything answers `halted.provider`, and the unit is not ready |
+
 ## Security notes
 
-- A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
-- The unit keeps no data.
+- A call needs the certificate of a consumer of the contract, and the token of the person behind it where the contract says so. Agents read and change nothing here.
+- K03 decides about every change and about everything a person reads. An entry that somebody may not read is answered like one that does not exist.
+- A change takes effect only when it is in the evidence chain. If the database fails after that, the chain names a change that did not take place; the caller got an error.
+- The database has pseudonyms, no names of people.
