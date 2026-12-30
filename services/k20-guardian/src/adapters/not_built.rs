@@ -6,7 +6,7 @@ use std::sync::Arc;
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::{Catalogue, Problem};
 
-use crate::domain::ports::{Connection, Memory, Prohibitions, Stop, Way};
+use crate::domain::ports::{Memory, Prohibitions, Stop};
 use crate::domain::rest::Asked;
 use crate::domain::token::Token;
 
@@ -40,11 +40,5 @@ impl Prohibitions for NotBuilt {
 impl Memory for NotBuilt {
     fn use_once<'a>(&'a self, _: &'a Token) -> Pending<'a, Result<(), Stop>> {
         Box::pin(async { Err(self.problem("memory of used tokens").into()) })
-    }
-}
-
-impl Way for NotBuilt {
-    fn open(&self) -> Pending<'_, Result<Box<dyn Connection>, Problem>> {
-        Box::pin(async { Err(self.problem("connection to the tool")) })
     }
 }

@@ -4,3 +4,4 @@ pub mod chain;
 pub mod kernel;
 pub mod ledger;
 pub mod not_built;
+pub mod tool;

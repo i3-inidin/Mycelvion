@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use mycelvion_contract::Cause;
-use mycelvion_service::{Base, Component, Parts, Server};
+use mycelvion_service::{Base, Component, Name, Parts, Server};
 use mycelvion_trust::Kernel;
 use mycelvion_trust::evidence::Writer;
 use tracing::info;
@@ -18,8 +18,9 @@ use tracing::info;
 use crate::adapters::chain::Chain;
 use crate::adapters::ledger::{self, TokenStates};
 use crate::adapters::not_built::NotBuilt;
+use crate::adapters::tool::{Connector, Destination};
 use crate::api::proxy::Proxy;
-use crate::config::{Config, Document};
+use crate::config::{Config, Document, Rest};
 use crate::domain::guard::{Guard, Knowledge, Ports};
 use crate::domain::receipt::Receipts;
 use crate::domain::token::Tokens;
@@ -54,8 +55,8 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         keys,
         ledger: Arc::new(TokenStates::new(tokens)),
         prohibitions: missing.clone(),
-        memory: missing.clone(),
-        way: missing,
+        memory: missing,
+        way: Arc::new(connector(base, &document.rest)?),
         evidence: Arc::new(Chain::new(evidence.clone(), base.name.component())),
     };
     let proxy = proxy(base, document, ports, evidence.clone())?;
@@ -69,6 +70,21 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         recorder: Some(evidence),
     });
     Ok(server?)
+}
+
+/// Prepares the way to the tool. Every connection that is not post-quantum throughout is counted
+/// (guideline 7.6).
+fn connector(base: &Base, rest: &Rest) -> Result<Connector, Cause> {
+    let telemetry = &base.telemetry;
+    let name = "tls.classical_handshakes";
+    let handshakes = telemetry.counter(name, "{handshake}", &[Name::Kind]);
+    let destination = Destination {
+        address: &rest.address,
+        trust_anchor: &rest.trust_anchor,
+        classical_tls: rest.classical_tls,
+    };
+    let note = Box::new(move |part| handshakes.add(1, &[part]));
+    Connector::new(destination, Arc::clone(&base.catalogue), note)
 }
 
 /// Puts the checks behind the listener for the requests to the tool.

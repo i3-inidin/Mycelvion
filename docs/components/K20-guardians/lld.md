@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, configuration 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
+| **Version** | 30 Dec 2026, draft 1.0 (state of the token at K19 and order of the last steps 2, form of REST requests 2.1, answers 2.3, reasons 2.4, one use 2.5, configuration and connection to the tool 5.1, failure cases 7, threats 8; guardians hold no credentials and write no `t.step`, ADR-0033; each code message template needs only its own feature, G-49; magic link in code messages, ADR-0031; code messages from K01, 2.2, ADR-0030; outbound A2A; routes of action type packages; internal and external send limits) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k20-guardian.openapi.yaml`](../../../contracts/k20-guardian.openapi.yaml), [`k20-stop.schema.yaml`](../../../contracts/k20-stop.schema.yaml), [`k20-configuration.schema.yaml`](../../../contracts/k20-configuration.schema.yaml), [`k20-events.asyncapi.yaml`](../../../contracts/k20-events.asyncapi.yaml), [`k20-errors.yaml`](../../../contracts/k20-errors.yaml); evidence type `h.guardian` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -171,7 +171,9 @@ One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/
 
 The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; two routes that can match the same request; a header for the tool that the guardian writes itself.
 
-The connection to the tool is TLS 1.3 with `X25519MLKEM768`, and its certificate has to come from the configured trust anchor. `classical_tls` allows a key exchange without a post-quantum part for this one tool; it is a registered exception (guideline 7.6), and each use of it is counted.
+The connection to the tool is TLS 1.3 with `X25519MLKEM768`, and its certificate has to come from the configured trust anchor and carry the host name of the address. `classical_tls` allows a key exchange without a post-quantum part for this one tool. That and a certificate without ML-DSA are registered exceptions (section 9), and each use of them is counted.
+
+The guardian opens a connection for every request, within five seconds, sends one HTTP/1.1 request on it and ends it after the answer. No session is resumed, so every request finds out anew whether the tool is still the right one. A redirection is an answer like any other. A tool that wants another protocol, or answers with more than 1 MB, has given no complete answer (2.3).
 
 ---
 
@@ -196,7 +198,7 @@ The codes are in [`k20-errors.yaml`](../../../contracts/k20-errors.yaml), each w
 | K13 does not confirm the entry of a block | The request is stopped all the same; the sender gets `k20.halted.evidence`, and K11 believes no block without the event |
 | Event transport unavailable | The block holds; the event waits and is shown in the health report |
 | Target not reachable, or with another certificate | `k20.unavailable.target`; the token is not used up at the guardian |
-| Target gives no complete answer in time | `k20.unavailable.no_answer`, header `unanswered`. The guardian does not ask again |
+| Target gives no complete answer in time, or one that is too large | `k20.unavailable.no_answer`, header `unanswered`. The guardian does not ask again |
 | Less than a second left until the deadline of the call | `k20.unavailable.deadline`; nothing is forwarded |
 
 ---
@@ -222,8 +224,10 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Rule | Deviation | Why |
 |---|---|---|
-| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions, limits, the memory of used tokens and the connection to the tool are missing: nothing goes on to a tool. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
+| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions, limits and the memory of used tokens are missing: nothing goes on to a tool, although the connection to it (5.1) is there. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
 | A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
+| Certificates carry ML-DSA (guideline 7.4) | A tool may show a classical certificate if it comes from the configured trust anchor | Registered exception for the operators of tools outside the installation, whose authorities issue no others yet. It matters only for somebody who can forge a signature at the moment of a connection; what was recorded stays secret. Counted in `mycelvion.k20.tls.classical_handshakes`, kind `certificate`. Review 30 Jun 2027 |
+| The key exchange has a post-quantum part (guideline 7.4) | With `classical_tls` a tool is reached without one | Registered exception for a tool that cannot do better, switched on for this tool by the administrators of the guardian. Counted in the same measurement, kind `key-exchange`. Review 30 Jun 2027 |
 
 ---
 
@@ -236,3 +240,4 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 | L20-3 | The guardian forwards action token and receipt to nobody. A target of class A outside the platform that checks them itself would need both | Add a switch to the configuration with the first such target |
 | L20-4 | Attachments of `mail.send` are references to K09 in the parameters, but contents in the request. A translator cannot compute the hash of the parameters from the request alone | K11 also sends the parameters it has hashed for such types, and the guardian compares each of them with what it reads; to be settled with the first adapter for mail |
 | L20-5 | Contents besides JSON (files, multipart) through the REST translator | With the first action type that needs them; blocked until then |
+| L20-6 | The guardian does not learn that the certificate of a tool was revoked | A narrow trust anchor, best the authority of the tool itself; its operator tells the administrators, who change the anchor. Checking revocation lists would need another way out for each guardian |

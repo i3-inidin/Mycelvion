@@ -760,6 +760,7 @@ dependencies = [
  "http-body",
  "http-body-util",
  "hyper",
+ "hyper-util",
  "mycelvion-callctx",
  "mycelvion-contract",
  "mycelvion-identity",
@@ -767,12 +768,16 @@ dependencies = [
  "mycelvion-service",
  "mycelvion-trust",
  "mycelvion-wire",
+ "rcgen",
+ "rustls",
  "serde",
  "serde_json",
  "thiserror",
  "tokio",
+ "tokio-rustls",
  "tokio-util",
  "tracing",
+ "x509-parser",
 ]
 
 [[package]]
