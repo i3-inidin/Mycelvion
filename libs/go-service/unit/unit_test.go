@@ -229,6 +229,19 @@ func TestUnitEndsWhenOneOfItsPartsEnds(t *testing.T) {
 	}
 }
 
+func TestAPartWaitsUntilTheUnitIsReady(t *testing.T) {
+	base := &Base{Health: newHealth(Component{Workload: "k09"})}
+	ended, end := context.WithCancel(t.Context())
+	end()
+	if err := base.Ready(ended); !errors.Is(err, context.Canceled) {
+		t.Errorf("a unit that is starting is ready: %v", err)
+	}
+	base.Health.started(nil)
+	if err := base.Ready(t.Context()); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestHealthStaysOnTheLoopbackInterface(t *testing.T) {
 	base := &Base{ctx: t.Context(), Health: newHealth(Component{})}
 	for _, address := range []string{"0.0.0.0:0", "192.0.2.1:80", "localhost:0", "8081"} {
