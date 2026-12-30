@@ -16,10 +16,17 @@ use crate::domain::token::Tool;
 /// The generated contract of the document.
 const CONTRACT: &[u8] = include_bytes!("config/generated/k20.configuration.v1.json");
 
+/// Where the unit takes the requests to the tool when nothing else is set.
+const LISTEN: &str = ":8444";
+
 /// The settings of the unit.
 pub struct Config {
     /// The text of the document.
     pub document: Vec<u8>,
+    /// Where the unit takes the requests to the tool.
+    pub listen: String,
+    /// Where K19 is.
+    pub ledger: String,
 }
 
 impl Config {
@@ -27,6 +34,10 @@ impl Config {
     pub fn read(settings: &mut Settings) -> Self {
         Self {
             document: settings.file("CONFIGURATION_FILE"),
+            listen: settings
+                .optional("TOOL_LISTEN")
+                .unwrap_or_else(|| LISTEN.to_owned()),
+            ledger: settings.address("K19_ADDRESS"),
         }
     }
 }

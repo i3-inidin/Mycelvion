@@ -27,7 +27,7 @@ A guardian stands before exactly one tool and has one translator (K20-D5). They 
 
 ## 2. Check order
 
-The guardian reads requests only from the units its configuration names, by their certificate; anybody else gets `k20.forbidden.edge`. Then the translator reads the request (2.1) and derives action type, target, parameters and content from it. For every request:
+Requests to the tool come on a listener of their own (default port 8444), because their paths belong to the tool and could be those of the guardian's own contract. The guardian reads requests only from the units its configuration names, by their certificate; anybody else gets `k20.forbidden.edge`. It works on at most 64 requests at a time; one more gets `k20.unavailable.overloaded`, and nothing took place. When the sender leaves, a request goes on to its end, because it could be between the mark on the token and the answer of the tool. Then the translator reads the request (2.1) and derives action type, target, parameters and content from it. For every request:
 
 1. **Halt:** K14 state (stream, fail-closed after 30 s). It is looked at when the request comes, and again when the connection to the target is open, right before the token is marked as used, with everything the token names: area, agent, run, tool, action type, token and signing key.
 2. **Token:** header `Mycelvion-Action-Token`; signature (ML-DSA-65) with K19's published keys; `iat` and `exp`, with the 30 seconds that two clocks may be apart (K02 LLD 4.3); `action`, `tool`, `target` and `area` match what the translator derived from the request and what the configuration says about the target; the token's `stp` names a plan step and the step's target equals the request's (ADR-0020). Then the guardian asks K19 for the state of the token (`getTokenState`): it has to be `consumed` and of the current epoch. K11 consumes a token immediately before it sends, so one that is still open comes from somebody who goes around K11, and a revoked one was never consumed.
@@ -87,6 +87,8 @@ The answer of a target goes through the guardian, and a target could write one t
 | `stopped` | 403 | Block. A problem with the reason and the `jti` of the token | `blocked` |
 | `stopped` | 503, 501 | Halt, target not reachable, or not built yet. A problem as well | Nothing took place |
 | `unanswered` | 502 | The request was forwarded, but no complete answer came back in time | `unresolved` |
+
+From the answer of a target the guardian also removes what concerns only their connection (RFC 9110, 7.6.1). That a request was `unanswered` stands in the evidence chain as `system.refused` with the operation `forward`; if K13 does not take the entry, the sender still gets `unanswered`, because what was sent cannot be taken back.
 
 The guardian never sends a request twice, also not after an error of the connection. The SMTP translator says the same with reply codes.
 
@@ -220,7 +222,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Rule | Deviation | Why |
 |---|---|---|
-| All of sections 2 to 6 | The guardian reads its configuration and the requests to a tool with a REST interface (2.1), and it has the checks of steps 1 to 4 and their order up to the way to the tool, but nobody has connected them yet with the platform. Every operation answers `k20.unavailable.not_built`, and nothing goes on to a tool | Built step by step. Forwarding comes last, when every check exists |
+| All of sections 2 to 6 | The guardian takes the requests to a tool with a REST interface and does steps 1 to 4 (halts, action token, receipt, hashes) with K14, K18, K19 and K13. There every request ends with `k20.unavailable.not_built`, because prohibitions, limits, the memory of used tokens and the connection to the tool are missing: nothing goes on to a tool. The operations of the contract, the events, the probes, and the translators for Graph, SMTP and Envoy are not built either | Built step by step. Forwarding comes last, when every check exists |
 | A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
 
 ---

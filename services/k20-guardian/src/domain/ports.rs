@@ -61,20 +61,14 @@ pub trait Ledger: Send + Sync {
 
 /// The state of an action token at K19.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct State {
-    /// How far the token is.
-    pub standing: Standing,
-    /// The current epoch of K19.
-    pub epoch: u64,
-}
-
-/// How far an action token is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Standing {
+pub enum State {
     /// K11 has not consumed it, or K19 does not know it.
     Open,
     /// K11 has consumed it and may execute the action.
-    Consumed,
+    Consumed {
+        /// The epoch in which it counts.
+        epoch: u64,
+    },
     /// It was revoked.
     Revoked,
     /// Its time was over before K11 consumed it.

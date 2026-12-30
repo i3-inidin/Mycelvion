@@ -1,5 +1,7 @@
 //! The contract `k20.guardian.v1` and the operations behind it.
 
+pub mod proxy;
+
 use mycelvion_contract::Unusable;
 use mycelvion_service::Provided;
 

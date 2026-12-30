@@ -1,5 +1,7 @@
 //! The contract `k20.guardian.v1`: who is let in, and what every operation answers.
 
+mod proxy;
+mod running;
 mod unit;
 
 use std::collections::BTreeSet;

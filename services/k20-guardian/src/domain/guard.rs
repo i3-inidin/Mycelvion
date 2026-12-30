@@ -14,8 +14,7 @@ use tracing::error;
 
 use super::block::{Block, Reason};
 use super::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Record, Standing, State,
-    Stop, Way,
+    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Record, State, Stop, Way,
 };
 use super::receipt::{self, Receipts};
 use super::rest::{Arrived, Onward, Translator};
@@ -239,12 +238,12 @@ fn without_evidence(call: &Call, problem: &Problem) {
 
 /// Checks that K11 has consumed the token and that K19 has not forgotten anything since.
 fn check_state(token: &Token, state: State) -> Result<(), Block> {
-    let check = match state.standing {
-        Standing::Open => "not_consumed",
-        Standing::Revoked => "revoked",
-        Standing::Expired => "expired",
-        Standing::Consumed if state.epoch != token.claims.epoch => "epoch",
-        Standing::Consumed => return Ok(()),
+    let check = match state {
+        State::Open => "not_consumed",
+        State::Revoked => "revoked",
+        State::Expired => "expired",
+        State::Consumed { epoch } if epoch != token.claims.epoch => "epoch",
+        State::Consumed { .. } => return Ok(()),
     };
     Err(Block::new(Reason::TokenInvalid, check))
 }
