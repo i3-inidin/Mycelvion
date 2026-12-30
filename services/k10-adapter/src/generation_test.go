@@ -18,13 +18,9 @@ import (
 
 func TestAnAnswerComesFromTheProvider(t *testing.T) {
 	s := start(t, nil)
-	for _, family := range []string{"openai-compatible", "mistral", "anthropic"} {
+	for _, family := range []string{"openai-compatible", "mistral", "anthropic", "bedrock"} {
 		t.Run(family, func(t *testing.T) {
-			call := s.question("some-model", "What does the adapter do?")
-			target := s.target("some-model")
-			target["family"] = family
-			call["target"] = target
-			got := s.ask(s.run(), call, nil)
+			got := s.ask(s.run(), s.over(family, "some-model", "What does the adapter do?"), nil)
 			if got.text != "You said: What does the adapter do?" || got.end.FinishReason != calls.Stop {
 				t.Errorf("answer %+v", got)
 			}
@@ -49,11 +45,8 @@ func TestAnAnswerComesFromTheProvider(t *testing.T) {
 
 func TestAToolCallLeavesAsAWhole(t *testing.T) {
 	s := start(t, nil)
-	for _, family := range []string{"openai-compatible", "anthropic"} {
-		call := s.question(models.CallsTool, "Look it up.")
-		target := s.target(models.CallsTool)
-		target["family"] = family
-		call["target"] = target
+	for _, family := range []string{"openai-compatible", "anthropic", "bedrock"} {
+		call := s.over(family, models.CallsTool, "Look it up.")
 		call["tools"] = []map[string]any{{"name": "lookup", "parameters": map[string]any{
 			"type": "object", "required": []string{"word"},
 			"properties": map[string]any{"word": map[string]any{"type": "string", "minLength": 6}},
@@ -92,7 +85,11 @@ func TestWhatComesInsteadOfAnAnswer(t *testing.T) {
 			}
 		})
 	}
+	if got := s.ask(s.run(), s.over("bedrock", "status-400", canary), nil); got.code() != "k10.invalid.model_input" {
+		t.Errorf("over the interface of Bedrock the code is %q", got.code())
+	}
 	s.Collector.Await(t, "k10-adapter", "answered with status 400 (refused_for_test, messages[0].content)")
+	s.Collector.Await(t, "k10-adapter", "answered with status 400 (RefusedForTest)")
 	if strings.Contains(s.Collector.Reported("k10-adapter"), canary) {
 		t.Error("the question is in what the unit tells K15")
 	}

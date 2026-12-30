@@ -10,7 +10,8 @@ The gateway `k10-gateway` has decided everything before: which model gets the ca
 |---|---|
 | `openai-compatible`, `mistral` | Text as a stream, tool calls, answers by schema, embeddings |
 | `anthropic` | Text as a stream, tool calls, answers by schema. A call with a temperature or for embeddings is refused, because the interface has neither |
-| `gemini`, `bedrock` | `k10.unavailable.not_built` |
+| `bedrock` | Text as a stream, tool calls, answers by schema, over the interface Converse and with an API key of Bedrock. A call for embeddings is refused, because there every model has a form of its own for them. The endpoint is that of the region, e.g. `https://bedrock-runtime.eu-central-1.amazonaws.com` |
+| `gemini` | `k10.unavailable.not_built` |
 
 ## Contracts
 
@@ -28,7 +29,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory, in CI. The library [go-standins](../../libs/go-standins/README.md) plays the provider: a host outside of the installation with a certificate of its own, and the interfaces of OpenAI and Anthropic, which answer the same question always in the same way and can also refuse, hesitate, fall silent and break off. No real provider is ever called. One test needs Docker for the event transport.
+`go test ./...` in this directory, in CI. The library [go-standins](../../libs/go-standins/README.md) plays the provider: a host outside of the installation with a certificate of its own, and the interfaces of OpenAI, Anthropic and AWS Bedrock, which answer the same question always in the same way and can also refuse, hesitate, fall silent and break off. No real provider is ever called. One test needs Docker for the event transport.
 
 ## Configuration
 

@@ -118,6 +118,14 @@ func (s *stage) question(model, text string) map[string]any {
 	}
 }
 
+// over is a call for text over the interface of a family.
+func (s *stage) over(family, model, text string) map[string]any {
+	call, target := s.question(model, text), s.target(model)
+	target["family"] = family
+	call["target"] = target
+	return call
+}
+
 // answer is what the gateway gets for a call: an end, or a problem instead of it.
 type answer struct {
 	text    string

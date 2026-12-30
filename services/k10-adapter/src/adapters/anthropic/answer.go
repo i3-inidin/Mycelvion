@@ -7,23 +7,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
-	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/eventstream"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/domain/calls"
 )
-
-// maxArguments bounds the arguments of all tool calls of an answer.
-const maxArguments = 4 << 20
 
 // What can be wrong with an answer. These errors go into the log, so they say nothing of what the
 // provider has sent; also the decoder would repeat parts of it.
 var (
 	errForm    = errors.New("the answer does not have the form of the interface")
 	errUnknown = errors.New("the answer has a part of an unknown kind")
-	errEnd     = errors.New("the stream ended before the answer was complete")
-	errSize    = errors.New("the arguments of the tool calls are too large")
+	errCutOff  = errors.New("the stream ended before the answer was complete")
 	errSchema  = errors.New("the answer does not fit the schema")
 )
 
@@ -65,32 +59,23 @@ type usage struct {
 	Written int  `json:"output_tokens"`
 }
 
-// proposal is a tool call, whose arguments come in pieces.
-type proposal struct {
-	index     int
-	id, name  string
-	arguments strings.Builder
-}
-
 // reading is an answer of which some events have come.
 type reading struct {
 	// proposing is set while the model writes a tool call.
 	proposing, complete bool
-	proposals           []*proposal
-	size                int
+	proposals           calls.Proposals
 	reason              string
 	tokens              *calls.Tokens
 }
 
-// ReadText implements calls.Family. Text goes on at once. Tool calls follow at the end, because they
-// count only if the answer ends with them.
+// ReadText implements calls.Family. Text goes on at once, tool calls follow at the end.
 func (Family) ReadText(stream io.Reader, send func(calls.Part) error) (calls.End, error) {
 	events := eventstream.NewReader(stream, nil)
 	var read reading
 	for !read.complete {
 		next, err := events.Next()
 		if errors.Is(err, io.EOF) {
-			err = errEnd
+			err = errCutOff
 		}
 		if err != nil {
 			return calls.End{}, err
@@ -105,7 +90,10 @@ func (Family) ReadText(stream io.Reader, send func(calls.Part) error) (calls.End
 			return calls.End{}, err
 		}
 	}
-	return read.end(send)
+	if read.reason == "schema_enforcement_failed" {
+		return calls.End{}, errSchema
+	}
+	return read.proposals.End(ends[read.reason], read.tokens, send)
 }
 
 // take reads one event and returns the text in it. Kinds of events that it does not know are no part of
@@ -142,7 +130,7 @@ func (r *reading) begin(next event) (string, error) {
 	case text:
 		return next.Block.Text, nil
 	case toolUse:
-		r.proposals = append(r.proposals, &proposal{index: next.Index, id: next.Block.ID, name: next.Block.Name})
+		r.proposals.Begin(next.Index, next.Block.ID, next.Block.Name)
 		return "", nil
 	case "thinking", "redacted_thinking":
 		return "", nil
@@ -156,15 +144,7 @@ func (r *reading) add(next event) (string, error) {
 	case "text_delta":
 		return next.Delta.Text, nil
 	case "input_json_delta":
-		place := slices.IndexFunc(r.proposals, func(each *proposal) bool { return each.index == next.Index })
-		if place < 0 {
-			return "", errForm
-		}
-		if r.size += len(next.Delta.PartialJSON); r.size > maxArguments {
-			return "", errSize
-		}
-		r.proposals[place].arguments.WriteString(next.Delta.PartialJSON)
-		return "", nil
+		return "", r.proposals.Add(next.Index, next.Delta.PartialJSON)
 	case "thinking_delta", "signature_delta":
 		return "", nil
 	}
@@ -188,31 +168,6 @@ func (r *reading) count(so *usage) error {
 	}
 	r.tokens.Output = so.Written
 	return nil
-}
-
-// end checks how the answer has ended and hands on the tool calls.
-func (r *reading) end(send func(calls.Part) error) (calls.End, error) {
-	reason, known := ends[r.reason]
-	proposes := reason == calls.ToolCalls
-	switch {
-	case r.reason == "schema_enforcement_failed":
-		return calls.End{}, errSchema
-	case !known || proposes && len(r.proposals) == 0 || reason == calls.Stop && len(r.proposals) > 0:
-		return calls.End{}, errEnd
-	case !proposes:
-		// The answer was cut off, or the model has refused to go on. Then no tool call counts.
-		r.proposals = nil
-	}
-	for _, each := range r.proposals {
-		call, err := calls.Whole(each.id, each.name, each.arguments.String())
-		if err == nil {
-			err = send(calls.Part{ToolCall: &call})
-		}
-		if err != nil {
-			return calls.End{}, err
-		}
-	}
-	return calls.End{FinishReason: reason, Tokens: r.tokens}, nil
 }
 
 // ReadVectors implements calls.Family.

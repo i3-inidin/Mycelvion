@@ -1,6 +1,6 @@
-// Package models plays a provider of models with the interfaces of OpenAI and Anthropic. The same question
-// always gets the same answer, so that a test can say what has to come out, and the provider can also do
-// what providers do wrong. Who serves the handler decides where, and with which certificate.
+// Package models plays a provider of models with the interfaces of OpenAI, Anthropic and AWS Bedrock. The
+// same question always gets the same answer, so that a test can say what has to come out, and the provider
+// can also do what providers do wrong. Who serves the handler decides where, and with which certificate.
 package models
 
 import (
@@ -80,6 +80,11 @@ type call struct {
 
 // voice says an answer in the words of an interface.
 type voice interface {
+	// mediaType is that of an answer.
+	mediaType() string
+	// refuse answers with an error instead. Its message repeats what was asked, as those of real
+	// providers do.
+	refuse(status int, repeated string)
 	// begin opens the answer when the model has read so many words.
 	begin(read int)
 	say(word string)
@@ -100,41 +105,39 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.mu.Unlock()
 	out := &stream{w, http.NewResponseController(w)}
 	read, shown, voice := readChat, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), voice(chat{out})
-	if strings.HasSuffix(r.URL.Path, "/messages") {
+	switch path.Base(r.URL.Path) {
+	case "messages":
 		read, shown, voice = readMessages, r.Header.Get("X-Api-Key"), &blocks{stream: out}
+	case "converse-stream":
+		read, voice = readConverse(r.URL), &frames{stream: out}
+	}
+	refuse := func(status int, repeated string) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter/time.Second)))
+		w.Header().Set("Location", "https://elsewhere.example.org/")
+		voice.refuse(status, repeated)
 	}
 	asked, err := read(body)
 	if err != nil {
-		refuse(w, http.StatusBadRequest, string(body))
+		refuse(http.StatusBadRequest, string(body))
 		return
 	}
 	if accepts != "" && shown != accepts {
-		refuse(w, http.StatusUnauthorized, asked.text())
+		refuse(http.StatusUnauthorized, asked.text())
 		return
 	}
 	if name, isStatus := strings.CutPrefix(asked.model, "status-"); isStatus {
 		status, _ := strconv.Atoi(name)
-		refuse(w, status, asked.text())
+		refuse(status, asked.text())
 		return
 	}
 	switch path.Base(r.URL.Path) {
 	case "embeddings":
 		write(w, http.StatusOK, asked.vectors())
-	case "completions", "messages":
+	case "completions", "messages", "converse-stream":
 		p.speak(w, r, asked, voice)
 	default:
-		refuse(w, http.StatusNotFound, r.URL.Path)
+		refuse(http.StatusNotFound, r.URL.Path)
 	}
-}
-
-// refuse answers with an error in the form of the interface. Its message repeats what was asked, as
-// those of real providers do.
-func refuse(w http.ResponseWriter, status int, repeated string) {
-	w.Header().Set("Retry-After", strconv.Itoa(int(retryAfter/time.Second)))
-	w.Header().Set("Location", "https://elsewhere.example.org/")
-	write(w, status, map[string]any{"error": map[string]any{
-		"type": "refused_for_test", "param": "messages[0].content", "code": nil, "message": "Not possible: " + repeated,
-	}})
 }
 
 // write sends a JSON document. A caller that has gone gets nothing.
@@ -165,7 +168,7 @@ func (p *Provider) speak(w http.ResponseWriter, r *http.Request, asked call, voi
 		p.wait(r, asked.model)
 		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Content-Type", voice.mediaType())
 	w.WriteHeader(http.StatusOK)
 	voice.begin(asked.words())
 	answer := "You said: " + asked.text()
@@ -200,10 +203,18 @@ func (p *Provider) wait(r *http.Request, model string) {
 	p.Left <- model
 }
 
-// stream writes the events of an answer.
+// stream writes the events of an answer, or an error instead, in the form that most interfaces have.
 type stream struct {
 	w          http.ResponseWriter
 	controller *http.ResponseController
+}
+
+func (s *stream) mediaType() string { return "text/event-stream" }
+
+func (s *stream) refuse(status int, repeated string) {
+	write(s.w, status, map[string]any{"error": map[string]any{
+		"type": "refused_for_test", "param": "messages[0].content", "code": nil, "message": "Not possible: " + repeated,
+	}})
 }
 
 // send writes a document as one event at once. When the caller has gone, the next wait or the end of the
@@ -217,7 +228,10 @@ func (s *stream) send(document any) {
 }
 
 // write sends the lines of one event.
-func (s *stream) write(lines string) {
-	_, _ = io.WriteString(s.w, lines+"\n\n")
+func (s *stream) write(lines string) { s.raw([]byte(lines + "\n\n")) }
+
+// raw sends bytes at once.
+func (s *stream) raw(event []byte) {
+	_, _ = s.w.Write(event)
 	_ = s.controller.Flush()
 }

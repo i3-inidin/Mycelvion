@@ -16,7 +16,6 @@ const (
 	// version of the interface. Since this one no model takes a temperature.
 	version = "2026-10-21"
 
-	user, assistant = "user", "assistant"
 	// The kinds of blocks that a message can have here.
 	text, toolUse, toolResult = "text", "tool_use", "tool_result"
 
@@ -88,7 +87,18 @@ func (Family) Generate(call calls.Generation) (calls.Request, error) {
 		return calls.Request{}, errTemperature
 	}
 	body := question{Model: call.Target.Model, MaxTokens: call.MaxOutputTokens, Stream: true}
-	body.System, body.Messages = conversation(call.Messages)
+	instructions, turns := calls.Turns(call.Messages)
+	body.System = strings.Join(instructions, "\n\n")
+	for _, turn := range turns {
+		role, blocks := "user", []block{}
+		if turn.Assistant {
+			role = "assistant"
+		}
+		for _, each := range turn.Messages {
+			blocks = append(blocks, blocksOf(each)...)
+		}
+		body.Messages = append(body.Messages, message{role, blocks})
+	}
 	for _, each := range call.Tools {
 		body.Tools = append(body.Tools, tool{each.Name, each.Description, each.Parameters})
 	}
@@ -102,29 +112,6 @@ func (Family) Generate(call calls.Generation) (calls.Request, error) {
 	return calls.Request{
 		Path: "/messages", Header: map[string]string{"anthropic-version": version}, Body: written,
 	}, nil
-}
-
-// conversation turns messages into the form of the interface. Instructions have a place of their own
-// there. The answers to all proposals of a message belong into the next one, and before any text, so
-// messages of one role that follow each other become one.
-func conversation(messages []calls.Message) (system string, turns []message) {
-	var instructions []string
-	for _, each := range messages {
-		if each.Role == "system" {
-			instructions = append(instructions, each.Content)
-			continue
-		}
-		role, blocks := user, blocksOf(each)
-		if each.Role == assistant {
-			role = assistant
-		}
-		if last := len(turns) - 1; last >= 0 && turns[last].Role == role {
-			turns[last].Content = append(turns[last].Content, blocks...)
-			continue
-		}
-		turns = append(turns, message{role, blocks})
-	}
-	return strings.Join(instructions, "\n\n"), turns
 }
 
 // blocksOf returns the parts of a message.

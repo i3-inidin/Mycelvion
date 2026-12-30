@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -100,6 +101,34 @@ func TestTheOtherInterface(t *testing.T) {
 	}
 }
 
+// kindOfFrame finds the kind of an event, which stands between two other headers of its frame.
+var kindOfFrame = regexp.MustCompile(`:event-type\x07\x00.([A-Za-z]+)\x0d:content-type`)
+
+// Over the interface of Bedrock the address names the model, and every event is a frame.
+func TestFrames(t *testing.T) {
+	provider := models.New("first")
+	for name, test := range map[string]struct{ body, expected string }{
+		"any": {`{"messages":[{"content":[{"text":"Good"},{"toolResult":{"content":[{"text":"day"}]}}]}]}`,
+			strings.Repeat("contentBlockDelta ", 4) + "contentBlockStop"},
+		"calls-tool": {`{"toolConfig":{"tools":[{"toolSpec":{"name":"f","inputSchema":{"json":{"type":"object"}}}}]}}`,
+			"contentBlockStart contentBlockDelta contentBlockDelta contentBlockStop"},
+		"arn:aws:bedrock:eu-north-1::some%2Fmodel": {
+			`{"outputConfig":{"textFormat":{"structure":{"jsonSchema":{"schema":"{\"type\":\"object\"}"}}}}}`,
+			"contentBlockDelta contentBlockStop"},
+	} {
+		answer := ask(provider, "/model/"+name+"/converse-stream", "first", test.body)
+		var kinds []string
+		for _, found := range kindOfFrame.FindAllSubmatch(answer.Body.Bytes(), -1) {
+			kinds = append(kinds, string(found[1]))
+		}
+		expected := "messageStart contentBlockDelta contentBlockDelta contentBlockStop " + test.expected +
+			" messageStop metadata"
+		if got := strings.Join(kinds, " "); answer.Code != http.StatusOK || got != expected {
+			t.Errorf("%s: status %d, events %s", name, answer.Code, got)
+		}
+	}
+}
+
 func TestWhatTheProviderRefuses(t *testing.T) {
 	provider := models.New("first")
 	for _, test := range []struct {
@@ -108,6 +137,7 @@ func TestWhatTheProviderRefuses(t *testing.T) {
 	}{
 		{"/v1/chat/completions", "second", `{"model":"any"}`, http.StatusUnauthorized},
 		{"/v1/chat/completions", "first", `{"model":"status-429"}`, http.StatusTooManyRequests},
+		{"/model/status-503/converse-stream", "first", `{}`, http.StatusServiceUnavailable},
 		{"/v1/chat/completions", "first", `no question`, http.StatusBadRequest},
 		{"/v1/other", "first", `{"model":"any"}`, http.StatusNotFound},
 	} {
