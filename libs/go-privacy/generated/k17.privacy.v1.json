@@ -1,0 +1,2013 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k17.privacy.v1",
+ "version": "0.5.0",
+ "consumers": [
+  "k01",
+  "k02",
+  "k05",
+  "k09",
+  "k12",
+  "k13",
+  "k16",
+  "k18"
+ ],
+ "operations": [
+  {
+   "id": "listRequests",
+   "method": "GET",
+   "path": "/v1/requests",
+   "summary": "The caller's own requests, or all of the area (privacy.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRequests.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRequests.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "all",
+     "in": "query",
+     "required": false,
+     "schema": "op.listRequests.parameter.all"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listRequests.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listRequests.200"
+    },
+    "400": {
+     "application/problem+json": "op.listRequests.400"
+    },
+    "403": {
+     "application/problem+json": "op.listRequests.403"
+    },
+    "503": {
+     "application/problem+json": "op.listRequests.503"
+    }
+   }
+  },
+  {
+   "id": "openRequest",
+   "method": "POST",
+   "path": "/v1/requests",
+   "summary": "Open a request about own data, or for somebody else (privacy.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.openRequest.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.openRequest.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.openRequest.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.openRequest.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.openRequest.201"
+    },
+    "400": {
+     "application/problem+json": "op.openRequest.400"
+    },
+    "403": {
+     "application/problem+json": "op.openRequest.403"
+    },
+    "409": {
+     "application/problem+json": "op.openRequest.409"
+    },
+    "503": {
+     "application/problem+json": "op.openRequest.503"
+    }
+   }
+  },
+  {
+   "id": "getRequest",
+   "method": "GET",
+   "path": "/v1/requests/{request}",
+   "summary": "A request with what every holder has confirmed",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.getRequest.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getRequest.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getRequest.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getRequest.200"
+    },
+    "400": {
+     "application/problem+json": "op.getRequest.400"
+    },
+    "403": {
+     "application/problem+json": "op.getRequest.403"
+    },
+    "404": {
+     "application/problem+json": "op.getRequest.404"
+    },
+    "503": {
+     "application/problem+json": "op.getRequest.503"
+    }
+   }
+  },
+  {
+   "id": "confirm",
+   "method": "POST",
+   "path": "/v1/requests/{request}/confirmations",
+   "summary": "A holder confirms its part of a request",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k02",
+    "k05",
+    "k09",
+    "k12",
+    "k13",
+    "k16"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.confirm.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirm.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirm.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.confirm.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.confirm.201"
+    },
+    "400": {
+     "application/problem+json": "op.confirm.400"
+    },
+    "403": {
+     "application/problem+json": "op.confirm.403"
+    },
+    "404": {
+     "application/problem+json": "op.confirm.404"
+    },
+    "409": {
+     "application/problem+json": "op.confirm.409"
+    },
+    "503": {
+     "application/problem+json": "op.confirm.503"
+    }
+   }
+  },
+  {
+   "id": "decideRequest",
+   "method": "POST",
+   "path": "/v1/requests/{request}/decisions",
+   "summary": "Decide what a holder left open, or refuse a request (privacy.manage)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.decideRequest.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideRequest.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideRequest.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideRequest.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.decideRequest.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.decideRequest.200"
+    },
+    "400": {
+     "application/problem+json": "op.decideRequest.400"
+    },
+    "403": {
+     "application/problem+json": "op.decideRequest.403"
+    },
+    "404": {
+     "application/problem+json": "op.decideRequest.404"
+    },
+    "409": {
+     "application/problem+json": "op.decideRequest.409"
+    },
+    "503": {
+     "application/problem+json": "op.decideRequest.503"
+    }
+   }
+  },
+  {
+   "id": "getExport",
+   "method": "GET",
+   "path": "/v1/requests/{request}/exports/{holder}",
+   "summary": "What one holder has about the person of an access request",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.getExport.parameter.request"
+    },
+    {
+     "name": "holder",
+     "in": "path",
+     "required": true,
+     "schema": "op.getExport.parameter.holder"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getExport.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getExport.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.getExport.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getExport.200"
+    },
+    "400": {
+     "application/problem+json": "op.getExport.400"
+    },
+    "403": {
+     "application/problem+json": "op.getExport.403"
+    },
+    "404": {
+     "application/problem+json": "op.getExport.404"
+    },
+    "409": {
+     "application/problem+json": "op.getExport.409"
+    },
+    "503": {
+     "application/problem+json": "op.getExport.503"
+    }
+   }
+  },
+  {
+   "id": "getProofPackage",
+   "method": "GET",
+   "path": "/v1/requests/{request}/proof",
+   "summary": "The signed proof package of a complete request",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.getProofPackage.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getProofPackage.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getProofPackage.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/zip": "op.getProofPackage.200"
+    },
+    "400": {
+     "application/problem+json": "op.getProofPackage.400"
+    },
+    "403": {
+     "application/problem+json": "op.getProofPackage.403"
+    },
+    "404": {
+     "application/problem+json": "op.getProofPackage.404"
+    },
+    "409": {
+     "application/problem+json": "op.getProofPackage.409"
+    },
+    "503": {
+     "application/problem+json": "op.getProofPackage.503"
+    }
+   }
+  },
+  {
+   "id": "checkLegalHolds",
+   "method": "GET",
+   "path": "/v1/legal-holds",
+   "summary": "Holds that keep data of a person; a holder asks before it deletes, K18 before a destruction",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01",
+    "k02",
+    "k05",
+    "k09",
+    "k12",
+    "k13",
+    "k16",
+    "k18"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkLegalHolds.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkLegalHolds.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "pseudonym",
+     "in": "query",
+     "required": true,
+     "schema": "op.checkLegalHolds.parameter.pseudonym"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.checkLegalHolds.200"
+    },
+    "400": {
+     "application/problem+json": "op.checkLegalHolds.400"
+    },
+    "403": {
+     "application/problem+json": "op.checkLegalHolds.403"
+    },
+    "503": {
+     "application/problem+json": "op.checkLegalHolds.503"
+    }
+   }
+  },
+  {
+   "id": "proposeLegalHold",
+   "method": "POST",
+   "path": "/v1/legal-holds",
+   "summary": "Propose a legal hold (legal-hold.manage); it keeps data once a second person has confirmed it",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeLegalHold.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeLegalHold.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeLegalHold.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.proposeLegalHold.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.proposeLegalHold.201"
+    },
+    "400": {
+     "application/problem+json": "op.proposeLegalHold.400"
+    },
+    "403": {
+     "application/problem+json": "op.proposeLegalHold.403"
+    },
+    "409": {
+     "application/problem+json": "op.proposeLegalHold.409"
+    },
+    "503": {
+     "application/problem+json": "op.proposeLegalHold.503"
+    }
+   }
+  },
+  {
+   "id": "getLegalHold",
+   "method": "GET",
+   "path": "/v1/legal-holds/{hold}",
+   "summary": "A legal hold with its case and its history (legal-hold.read)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "hold",
+     "in": "path",
+     "required": true,
+     "schema": "op.getLegalHold.parameter.hold"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getLegalHold.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getLegalHold.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getLegalHold.200"
+    },
+    "400": {
+     "application/problem+json": "op.getLegalHold.400"
+    },
+    "403": {
+     "application/problem+json": "op.getLegalHold.403"
+    },
+    "404": {
+     "application/problem+json": "op.getLegalHold.404"
+    },
+    "503": {
+     "application/problem+json": "op.getLegalHold.503"
+    }
+   }
+  },
+  {
+   "id": "decideLegalHold",
+   "method": "POST",
+   "path": "/v1/legal-holds/{hold}/decisions",
+   "summary": "Confirm, reject or release a legal hold (legal-hold.manage); always with a second person",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "hold",
+     "in": "path",
+     "required": true,
+     "schema": "op.decideLegalHold.parameter.hold"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideLegalHold.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideLegalHold.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideLegalHold.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.decideLegalHold.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.decideLegalHold.200"
+    },
+    "400": {
+     "application/problem+json": "op.decideLegalHold.400"
+    },
+    "403": {
+     "application/problem+json": "op.decideLegalHold.403"
+    },
+    "404": {
+     "application/problem+json": "op.decideLegalHold.404"
+    },
+    "409": {
+     "application/problem+json": "op.decideLegalHold.409"
+    },
+    "503": {
+     "application/problem+json": "op.decideLegalHold.503"
+    }
+   }
+  },
+  {
+   "id": "listLegalHolds",
+   "method": "GET",
+   "path": "/v1/legal-hold-register",
+   "summary": "Legal holds of the area, the newest first (legal-hold.read)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listLegalHolds.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listLegalHolds.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listLegalHolds.200"
+    },
+    "400": {
+     "application/problem+json": "op.listLegalHolds.400"
+    },
+    "403": {
+     "application/problem+json": "op.listLegalHolds.403"
+    },
+    "503": {
+     "application/problem+json": "op.listLegalHolds.503"
+    }
+   }
+  },
+  {
+   "id": "getFactSheet",
+   "method": "GET",
+   "path": "/v1/fact-sheet",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "format",
+     "in": "query",
+     "required": false,
+     "schema": "op.getFactSheet.parameter.format"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "text/markdown": "op.getFactSheet.200",
+     "application/pdf": "op.getFactSheet.200.2",
+     "application/json": "op.getFactSheet.200.3"
+    }
+   }
+  },
+  {
+   "id": "getRecords",
+   "method": "GET",
+   "path": "/v1/records-of-processing",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getRecords.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getRecords.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getRecords.200"
+    },
+    "403": {
+     "application/problem+json": "op.getRecords.403"
+    }
+   }
+  },
+  {
+   "id": "getPilot",
+   "method": "GET",
+   "path": "/v1/pilot",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getPilot.200"
+    }
+   }
+  },
+  {
+   "id": "setPilot",
+   "method": "PUT",
+   "path": "/v1/pilot",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.setPilot.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.setPilot.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.setPilot.request"
+    }
+   },
+   "responses": {
+    "200": {},
+    "403": {
+     "application/problem+json": "op.setPilot.403"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k17-privacy.RequestList": {
+    "type": "object",
+    "required": [
+     "requests"
+    ],
+    "properties": {
+     "requests": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.Request"
+      }
+     },
+     "next": {
+      "description": "Where the following page starts; missing in the last one",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "k17-privacy.Request": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "subject",
+     "on_behalf",
+     "area",
+     "state",
+     "opened",
+     "due",
+     "delayed",
+     "holders"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k17-privacy.RequestKind"
+     },
+     "subject": {
+      "$ref": "#/$defs/k17-privacy.Person"
+     },
+     "on_behalf": {
+      "type": "boolean",
+      "description": "Somebody else opened it for the person"
+     },
+     "area": {
+      "description": "Area in which it was opened; its data protection officer sees it",
+      "$ref": "#/$defs/common.Area"
+     },
+     "note": {
+      "type": "string",
+      "description": "What the person said; deleted when the request ends"
+     },
+     "state": {
+      "$ref": "#/$defs/k17-privacy.RequestState"
+     },
+     "opened": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "due": {
+      "description": "One month after it was opened (GDPR Art. 12(3))",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "delayed": {
+      "type": "boolean",
+      "description": "After 14 days holders were missing"
+     },
+     "holders": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.HolderPart"
+      }
+     },
+     "keys": {
+      "description": "For an erasure, the keys that K18 destroys after the holders have confirmed",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.DestroyedKey"
+      }
+     },
+     "decisions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.RequestDecided"
+      }
+     },
+     "ended": {
+      "description": "When it was complete or rejected",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "export_until": {
+      "description": "Until when the person can fetch the data of an access request",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "description": "Entry of the opening",
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k17-privacy.RequestKind": {
+    "description": "GDPR Art. 15 (access), 17 (erasure), 16 (rectification) and 21 (objection)",
+    "type": "string",
+    "enum": [
+     "access",
+     "erasure",
+     "rectification",
+     "objection"
+    ]
+   },
+   "k17-privacy.Person": {
+    "description": "Pseudonym of a person (K02), never a name",
+    "type": "string",
+    "pattern": "^p-[0-9a-z]{26}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k17-privacy.RequestState": {
+    "description": "open: recorded, the holders are being told. waiting_for_holders: at least one holder has not confirmed. waiting_for_decision: a holder left a part to the controller. kept_by_legal_hold: what is left is kept by a legal hold (GDPR Art. 17(3)(e)). closing: every holder has confirmed, K17 has the keys of the person destroyed and makes the proof package. complete: nothing is left to do. rejected: the controller has refused the request.\n",
+    "type": "string",
+    "enum": [
+     "open",
+     "waiting_for_holders",
+     "waiting_for_decision",
+     "kept_by_legal_hold",
+     "closing",
+     "complete",
+     "rejected"
+    ]
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k17-privacy.HolderPart": {
+    "description": "One holder of the request and what it has confirmed",
+    "type": "object",
+    "required": [
+     "component",
+     "state"
+    ],
+    "properties": {
+     "component": {
+      "$ref": "#/$defs/k17-privacy.Component"
+     },
+     "state": {
+      "description": "waiting: no confirmation yet. settled: the controller has decided about what the holder left open. All others are the result the holder confirmed.\n",
+      "type": "string",
+      "enum": [
+       "waiting",
+       "done",
+       "nothing_held",
+       "partial",
+       "refused_legal_hold",
+       "settled"
+      ]
+     },
+     "confirmed": {
+      "description": "Time of the last confirmation",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "export": {
+      "type": "boolean",
+      "description": "The holder has data for getExport"
+     },
+     "evidence": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.EvidenceRef"
+      }
+     },
+     "destruction_certificates": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "objects_open": {
+      "description": "How many objects the controller still has to decide about",
+      "type": "integer",
+      "minimum": 0
+     },
+     "objects": {
+      "description": "Those objects; only for the data protection officer",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   },
+   "k17-privacy.Component": {
+    "description": "A component without its unit, e.g. k16",
+    "type": "string",
+    "pattern": "^k[0-9]{2}$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "k17-privacy.DestroyedKey": {
+    "type": "object",
+    "required": [
+     "purpose",
+     "state"
+    ],
+    "properties": {
+     "purpose": {
+      "type": "string",
+      "description": "Purpose of the ring in the key catalogue of K18, e.g. k12.user"
+     },
+     "state": {
+      "description": "waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the certificate: an executed key is in backups until backup_free_from, a complete one in none any more. nothing_held: there was no such key. refused_legal_hold: a legal hold keeps it.\n",
+      "type": "string",
+      "enum": [
+       "waiting",
+       "requested",
+       "executed",
+       "complete",
+       "failed",
+       "nothing_held",
+       "refused_legal_hold"
+      ]
+     },
+     "certificate": {
+      "description": "Destruction certificate of K18",
+      "$ref": "#/$defs/common.Id"
+     },
+     "executed": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "backup_free_from": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "k17-privacy.RequestDecided": {
+    "type": "object",
+    "required": [
+     "decision",
+     "justification",
+     "at"
+    ],
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "settle",
+       "reject"
+      ]
+     },
+     "holder": {
+      "$ref": "#/$defs/k17-privacy.Component"
+     },
+     "justification": {
+      "type": "string"
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.listRequests.200": {
+    "$ref": "#/$defs/k17-privacy.RequestList"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.listRequests.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRequests.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRequests.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRequests.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listRequests.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listRequests.parameter.all": {
+    "type": "boolean"
+   },
+   "op.listRequests.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.RequestNew": {
+    "type": "object",
+    "required": [
+     "kind"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "kind": {
+      "$ref": "#/$defs/k17-privacy.RequestKind"
+     },
+     "subject": {
+      "description": "Somebody else than the caller; only with the action privacy.manage",
+      "$ref": "#/$defs/k17-privacy.Person"
+     },
+     "note": {
+      "description": "What the person wants to say about it",
+      "type": "string",
+      "maxLength": 2000
+     }
+    }
+   },
+   "op.openRequest.request": {
+    "$ref": "#/$defs/k17-privacy.RequestNew"
+   },
+   "op.openRequest.201": {
+    "$ref": "#/$defs/k17-privacy.Request"
+   },
+   "op.openRequest.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.openRequest.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.openRequest.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.openRequest.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.openRequest.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.openRequest.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.openRequest.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.getRequest.200": {
+    "$ref": "#/$defs/k17-privacy.Request"
+   },
+   "op.getRequest.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRequest.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRequest.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRequest.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRequest.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getRequest.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getRequest.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.Confirmation": {
+    "description": "What a holder has done for a request. The certificate of the call names the holder.",
+    "type": "object",
+    "required": [
+     "result"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "result": {
+      "description": "done: all of it. nothing_held: the holder has nothing about the person. partial: the rest is for the controller to decide, as the note or the objects say. refused_legal_hold: only for an erasure, a legal hold keeps data back; the holder goes on after k17.request.resumed.\n",
+      "type": "string",
+      "enum": [
+       "done",
+       "nothing_held",
+       "partial",
+       "refused_legal_hold"
+      ]
+     },
+     "export_ref": {
+      "description": "Only for an access request, where the data is at the holder, e.g. /v1/data-requests/<request>/usage. K17 fetches it with the operation that the holder registry names (K17 LLD 3.2), never from an address in a confirmation.\n",
+      "type": "string",
+      "maxLength": 500
+     },
+     "evidence": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/common.EvidenceRef"
+      }
+     },
+     "destruction_certificates": {
+      "description": "Certificates of K18 for keys that the holder had destroyed itself",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "objects": {
+      "description": "Only with partial, objects of others that mention the person; the controller decides about them",
+      "type": "array",
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "note": {
+      "description": "What the holder left out and why, in fixed words of its own; never content or a name",
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "op.confirm.request": {
+    "$ref": "#/$defs/k17-privacy.Confirmation"
+   },
+   "op.confirm.201": {
+    "type": "object",
+    "required": [
+     "evidence"
+    ],
+    "properties": {
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.confirm.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirm.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirm.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirm.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirm.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.confirm.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.confirm.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.confirm.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.RequestDecision": {
+    "description": "What the controller decides about a request; the person concerned can read it",
+    "type": "object",
+    "required": [
+     "decision",
+     "justification"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "description": "settle: the part that a holder left open is dealt with. reject: the controller refuses the request (GDPR Art. 12(4)); what holders have done until then stays done.\n",
+      "type": "string",
+      "enum": [
+       "settle",
+       "reject"
+      ]
+     },
+     "holder": {
+      "description": "Only with settle, whose part it is",
+      "$ref": "#/$defs/k17-privacy.Component"
+     },
+     "erase": {
+      "description": "Only with settle and for an erasure, those of the holder's objects that are erased; the others stay",
+      "type": "array",
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "justification": {
+      "$ref": "#/$defs/k17-privacy.Justification"
+     }
+    }
+   },
+   "k17-privacy.Justification": {
+    "description": "Why a person decides so, in their words; it stays in K17, the evidence chain gets its hash",
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 2000
+   },
+   "op.decideRequest.request": {
+    "$ref": "#/$defs/k17-privacy.RequestDecision"
+   },
+   "op.decideRequest.200": {
+    "$ref": "#/$defs/k17-privacy.Request"
+   },
+   "op.decideRequest.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideRequest.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideRequest.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideRequest.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideRequest.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideRequest.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.decideRequest.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.decideRequest.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.decideRequest.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k17-privacy.ExportPage": {
+    "description": "A page of what one holder has about the person, as the holder gave it",
+    "type": "object",
+    "required": [
+     "holder",
+     "content"
+    ],
+    "properties": {
+     "holder": {
+      "$ref": "#/$defs/k17-privacy.Component"
+     },
+     "content": {
+      "type": "object",
+      "description": "The contract of the holder says what is in it"
+     },
+     "next": {
+      "type": "string",
+      "description": "Where the following page starts; missing in the last one"
+     }
+    }
+   },
+   "op.getExport.200": {
+    "$ref": "#/$defs/k17-privacy.ExportPage"
+   },
+   "op.getExport.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExport.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExport.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExport.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExport.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getExport.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getExport.parameter.holder": {
+    "$ref": "#/$defs/k17-privacy.Component"
+   },
+   "op.getExport.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getExport.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getExport.parameter.after": {
+    "type": "string",
+    "maxLength": 200
+   },
+   "op.getProofPackage.200": {
+    "type": "string",
+    "contentMediaType": "application/zip"
+   },
+   "op.getProofPackage.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getProofPackage.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getProofPackage.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getProofPackage.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getProofPackage.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getProofPackage.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getProofPackage.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getProofPackage.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.LegalHoldRef": {
+    "description": "What a holder learns about a hold, never the case or who asked for it",
+    "type": "object",
+    "required": [
+     "id",
+     "holders",
+     "since"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "holders": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.Component"
+      }
+     },
+     "since": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.checkLegalHolds.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k17-privacy.LegalHoldRef"
+    }
+   },
+   "op.checkLegalHolds.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkLegalHolds.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkLegalHolds.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkLegalHolds.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.checkLegalHolds.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "op.checkLegalHolds.parameter.pseudonym": {
+    "$ref": "#/$defs/k02-identity.Pseudonym"
+   },
+   "k17-privacy.LegalHoldNew": {
+    "type": "object",
+    "required": [
+     "case_reference",
+     "persons",
+     "holders"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "case_reference": {
+      "description": "The controller's case or matter reference; kept in K17 only, never in K13",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "persons": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k17-privacy.Person"
+      }
+     },
+     "holders": {
+      "description": "Holders whose data the hold keeps (contract k17.holders.v1)",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k17-privacy.Component"
+      }
+     },
+     "review_due": {
+      "description": "When somebody has to look whether the hold is still needed; six months from now if missing",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.proposeLegalHold.request": {
+    "$ref": "#/$defs/k17-privacy.LegalHoldNew"
+   },
+   "k17-privacy.LegalHold": {
+    "type": "object",
+    "required": [
+     "id",
+     "area",
+     "state",
+     "case_reference",
+     "persons",
+     "holders",
+     "review_due",
+     "steps"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "state": {
+      "description": "active and release_proposed keep data; a rejected release makes the hold active again",
+      "type": "string",
+      "enum": [
+       "proposed",
+       "active",
+       "release_proposed",
+       "released",
+       "rejected"
+      ]
+     },
+     "case_reference": {
+      "type": "string"
+     },
+     "persons": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.Person"
+      }
+     },
+     "holders": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.Component"
+      }
+     },
+     "since": {
+      "description": "When the second person confirmed it",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "review_due": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "steps": {
+      "description": "Every change with its person, the oldest first",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.LegalHoldStep"
+      }
+     }
+    }
+   },
+   "k17-privacy.LegalHoldStep": {
+    "type": "object",
+    "required": [
+     "change",
+     "by",
+     "at"
+    ],
+    "properties": {
+     "change": {
+      "type": "string",
+      "enum": [
+       "proposed",
+       "confirmed",
+       "rejected",
+       "release_proposed",
+       "release_rejected",
+       "released"
+      ]
+     },
+     "by": {
+      "$ref": "#/$defs/k17-privacy.Person"
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "justification": {
+      "type": "string"
+     }
+    }
+   },
+   "op.proposeLegalHold.201": {
+    "$ref": "#/$defs/k17-privacy.LegalHold"
+   },
+   "op.proposeLegalHold.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeLegalHold.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeLegalHold.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeLegalHold.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeLegalHold.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.proposeLegalHold.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.proposeLegalHold.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.getLegalHold.200": {
+    "$ref": "#/$defs/k17-privacy.LegalHold"
+   },
+   "op.getLegalHold.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getLegalHold.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getLegalHold.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getLegalHold.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getLegalHold.parameter.hold": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getLegalHold.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getLegalHold.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.LegalHoldDecision": {
+    "type": "object",
+    "required": [
+     "decision",
+     "justification"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "description": "confirm and confirm_release only by another person than the one who proposed the hold or its release. reject ends a proposal, that of a hold or that of its release.\n",
+      "type": "string",
+      "enum": [
+       "confirm",
+       "reject",
+       "propose_release",
+       "confirm_release"
+      ]
+     },
+     "justification": {
+      "$ref": "#/$defs/k17-privacy.Justification"
+     }
+    }
+   },
+   "op.decideLegalHold.request": {
+    "$ref": "#/$defs/k17-privacy.LegalHoldDecision"
+   },
+   "op.decideLegalHold.200": {
+    "$ref": "#/$defs/k17-privacy.LegalHold"
+   },
+   "op.decideLegalHold.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideLegalHold.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideLegalHold.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideLegalHold.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideLegalHold.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideLegalHold.parameter.hold": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.decideLegalHold.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.decideLegalHold.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.decideLegalHold.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.listLegalHolds.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k17-privacy.LegalHold"
+    }
+   },
+   "op.listLegalHolds.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listLegalHolds.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listLegalHolds.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listLegalHolds.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listLegalHolds.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getFactSheet.200": {
+    "type": "string"
+   },
+   "op.getFactSheet.200.2": {
+    "type": "string",
+    "contentMediaType": "application/pdf"
+   },
+   "op.getFactSheet.200.3": {
+    "type": "object"
+   },
+   "op.getFactSheet.parameter.format": {
+    "type": "string",
+    "enum": [
+     "markdown",
+     "pdf",
+     "json"
+    ],
+    "default": "markdown"
+   },
+   "k17-privacy.ProcessingRecord": {
+    "type": "object",
+    "properties": {
+     "purpose": {
+      "type": "string"
+     },
+     "legal_basis": {
+      "type": "string"
+     },
+     "data_classes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "recipients": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "retention": {
+      "type": "string"
+     }
+    }
+   },
+   "op.getRecords.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k17-privacy.ProcessingRecord"
+    }
+   },
+   "op.getRecords.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRecords.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getRecords.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.Pilot": {
+    "type": "object",
+    "required": [
+     "enabled"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "start": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "end": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.getPilot.200": {
+    "$ref": "#/$defs/k17-privacy.Pilot"
+   },
+   "op.setPilot.request": {
+    "$ref": "#/$defs/k17-privacy.Pilot"
+   },
+   "op.setPilot.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.setPilot.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.setPilot.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   }
+  }
+ }
+}

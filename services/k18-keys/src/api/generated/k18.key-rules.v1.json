@@ -1,0 +1,379 @@
+{
+ "$comment": "@generated from contracts/k18-key-rules.yaml by tools/contracts/generate.py",
+ "contract": "k18.key-rules.v1",
+ "version": "0.1.1",
+ "consumers": [
+  "k18"
+ ],
+ "content": {
+  "contract": "k18.key-rules.v1",
+  "version": "0.1.1",
+  "rules": [
+   {
+    "purpose": "k01.edge-tls",
+    "algorithms": [
+     "ES256"
+    ],
+    "sign": [
+     "k01"
+    ],
+    "create": [
+     "k01"
+    ],
+    "rotate": [
+     "k01"
+    ],
+    "max_per_second": 2000,
+    "continues": [
+     "halt"
+    ],
+    "on_request": true
+   },
+   {
+    "purpose": "k01.data",
+    "wrap": [
+     "k01"
+    ],
+    "unwrap": [
+     "k01"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 1000
+   },
+   {
+    "purpose": "k02.access-token",
+    "algorithms": [
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k02"
+    ],
+    "rotation_days": 30,
+    "keep_days": 2,
+    "max_per_second": 2000,
+    "continues": [
+     "halt"
+    ]
+   },
+   {
+    "purpose": "k02.external-token",
+    "algorithms": [
+     "ES256"
+    ],
+    "sign": [
+     "k02"
+    ],
+    "create": [
+     "k02"
+    ],
+    "rotation_days": 30,
+    "keep_days": 2,
+    "max_per_second": 500,
+    "continues": [
+     "halt"
+    ],
+    "on_request": true
+   },
+   {
+    "purpose": "k02.task-plan",
+    "algorithms": [
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k02"
+    ],
+    "rotation_days": 30,
+    "keep_days": 365,
+    "max_per_second": 500
+   },
+   {
+    "purpose": "k02.order",
+    "algorithms": [
+     "ML-DSA-65"
+    ],
+    "ring": "person",
+    "user_bound": true,
+    "sign_in_max_s": 300,
+    "sign": [
+     "k02"
+    ],
+    "create": [
+     "k02"
+    ],
+    "destroy": [
+     "k17"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 100
+   },
+   {
+    "purpose": "k02.data",
+    "wrap": [
+     "k02"
+    ],
+    "unwrap": [
+     "k02"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 2000,
+    "continues": [
+     "halt"
+    ]
+   },
+   {
+    "purpose": "k03.policy",
+    "algorithms": [
+     "EdDSA",
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k03"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 20
+   },
+   {
+    "purpose": "k04.package",
+    "algorithms": [
+     "EdDSA",
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k04"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 20
+   },
+   {
+    "purpose": "k05.data",
+    "wrap": [
+     "k05"
+    ],
+    "unwrap": [
+     "k05"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 1000
+   },
+   {
+    "purpose": "k07.data",
+    "wrap": [
+     "k07"
+    ],
+    "unwrap": [
+     "k07"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 1000
+   },
+   {
+    "purpose": "k09.data",
+    "wrap": [
+     "k09"
+    ],
+    "unwrap": [
+     "k09"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 2000
+   },
+   {
+    "purpose": "k11.receipt",
+    "algorithms": [
+     "ES256",
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k11"
+    ],
+    "rotation_days": 30,
+    "max_per_second": 2000
+   },
+   {
+    "purpose": "k11.rule-document",
+    "algorithms": [
+     "EdDSA",
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k11"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 20
+   },
+   {
+    "purpose": "k11.decision",
+    "algorithms": [
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k11"
+    ],
+    "rotation_days": 30,
+    "keep_days": 365,
+    "max_per_second": 2000
+   },
+   {
+    "purpose": "k12.data",
+    "wrap": [
+     "k12"
+    ],
+    "unwrap": [
+     "k12"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 1000
+   },
+   {
+    "purpose": "k12.user",
+    "ring": "person",
+    "user_bound": true,
+    "wrap": [
+     "k12"
+    ],
+    "unwrap": [
+     "k12"
+    ],
+    "create": [
+     "k12"
+    ],
+    "destroy": [
+     "k12",
+     "k17"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 1000
+   },
+   {
+    "purpose": "k13.checkpoint",
+    "algorithms": [
+     "EdDSA",
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k13"
+    ],
+    "rotation_days": 90,
+    "max_per_second": 50,
+    "continues": [
+     "halt",
+     "evidence"
+    ]
+   },
+   {
+    "purpose": "k13.data",
+    "wrap": [
+     "k13"
+    ],
+    "unwrap": [
+     "k13"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 1000,
+    "continues": [
+     "halt"
+    ]
+   },
+   {
+    "purpose": "k13.person",
+    "ring": "person-year-class",
+    "wrap": [
+     "k13"
+    ],
+    "unwrap": [
+     "k13"
+    ],
+    "create": [
+     "k13"
+    ],
+    "destroy": [
+     "k13",
+     "k17"
+    ],
+    "max_per_second": 4000,
+    "continues": [
+     "halt"
+    ]
+   },
+   {
+    "purpose": "k14.release",
+    "algorithms": [
+     "EdDSA",
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k14"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 20,
+    "continues": [
+     "halt"
+    ]
+   },
+   {
+    "purpose": "k17.proof",
+    "algorithms": [
+     "EdDSA",
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k17"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 20
+   },
+   {
+    "purpose": "k18.journal",
+    "algorithms": [
+     "EdDSA",
+     "ML-DSA-65"
+    ],
+    "rotation_days": 90,
+    "max_per_second": 50,
+    "continues": [
+     "halt",
+     "evidence"
+    ]
+   },
+   {
+    "purpose": "k18.pq-wrap",
+    "rotation_days": 365,
+    "max_per_second": 4000,
+    "continues": [
+     "halt",
+     "evidence"
+    ],
+    "on_request": true
+   },
+   {
+    "purpose": "k18.secret",
+    "rotation_days": 365,
+    "max_per_second": 1000,
+    "continues": [
+     "halt"
+    ],
+    "on_request": true
+   },
+   {
+    "purpose": "k18.backup",
+    "rotation_days": 365,
+    "max_per_second": 100,
+    "continues": [
+     "halt"
+    ],
+    "on_request": true
+   },
+   {
+    "purpose": "k19.action-token",
+    "algorithms": [
+     "ML-DSA-65"
+    ],
+    "sign": [
+     "k19"
+    ],
+    "rotation_days": 30,
+    "max_per_second": 2000
+   }
+  ]
+ }
+}

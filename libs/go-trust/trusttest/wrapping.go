@@ -70,7 +70,11 @@ func (v *Vault) unwrap(_ context.Context, request *server.Request) (*server.Answ
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	purpose, _, _ := strings.Cut(order.Key, "/")
+	purpose, name, _ := strings.Cut(order.Key, "/")
+	holder, _, _ := strings.Cut(name, "@")
+	if err := v.ofPerson(request, purpose, holder); err != nil {
+		return nil, err
+	}
 	note, err := v.use("unwrap", purpose)
 	if err != nil {
 		return nil, err
@@ -88,11 +92,10 @@ func (v *Vault) unwrap(_ context.Context, request *server.Request) (*server.Answ
 	}), nil
 }
 
-// create makes a ring.
+// create makes a ring, or the key of a purpose that exists only on request.
 func (v *Vault) create(_ context.Context, request *server.Request) (*server.Answer, error) {
 	var order struct {
-		Purpose string    `json:"purpose"`
-		Area    wire.Area `json:"area"`
+		Purpose string `json:"purpose"`
 		Ring    struct {
 			Holder    wire.Pseudonym `json:"holder"`
 			Year      int            `json:"year"`
@@ -102,26 +105,52 @@ func (v *Vault) create(_ context.Context, request *server.Request) (*server.Answ
 	if err := request.Decode(&order); err != nil {
 		return nil, err
 	}
-	ring := keys.Ring{
-		Purpose: order.Purpose, Holder: order.Ring.Holder, Year: order.Ring.Year, Retention: order.Ring.Retention,
-	}.ID()
+	if err := v.ofPerson(request, order.Purpose, string(order.Ring.Holder)); err != nil {
+		return nil, err
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if _, err := v.use("create", order.Purpose); err != nil {
 		return nil, err
 	}
+	if order.Ring.Holder == "" {
+		return v.createSigning(order.Purpose)
+	}
+	ring := keys.Ring{
+		Purpose: order.Purpose, Holder: order.Ring.Holder, Year: order.Ring.Year, Retention: order.Ring.Retention,
+	}.ID()
 	name := keyOf(ring)
 	if _, exists := v.wrapping[name]; exists {
-		// The only conflict among the shared codes; K18 has one of its own.
-		return nil, v.catalogue.New("conflict.idempotency")
+		return nil, v.exists()
 	}
 	if err := v.addWrapping(name); err != nil {
 		return nil, err
 	}
 	return server.JSON(http.StatusCreated, map[string]any{
-		"ref": name, "purpose": order.Purpose, "area": order.Area, "algorithm": "A256GCM", "state": "active",
+		"ref": name, "purpose": order.Purpose, "algorithm": "A256GCM", "state": "active",
 		"store": "test", "ring": ring, "created": wire.Now(),
 	}), nil
+}
+
+// createSigning makes the keys of a purpose before their first use. The caller holds the lock.
+func (v *Vault) createSigning(purpose string) (*server.Answer, error) {
+	if _, exists := v.signing[purpose]; exists {
+		return nil, v.exists()
+	}
+	made, err := v.signingFor(purpose)
+	if err != nil {
+		return nil, err
+	}
+	return server.JSON(http.StatusCreated, map[string]any{
+		"ref": made.public[0].KeyID, "purpose": purpose, "algorithm": made.public[0].Algorithm,
+		"state": "active", "store": "test", "created": wire.Now(),
+	}), nil
+}
+
+// exists refuses to create something again. It uses the only conflict among the shared codes; K18
+// has one of its own.
+func (v *Vault) exists() error {
+	return v.catalogue.New("conflict.idempotency")
 }
 
 // addWrapping makes a wrapping key unless it exists. The caller holds the lock.

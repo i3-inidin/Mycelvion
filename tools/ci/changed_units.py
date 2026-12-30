@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Lists the units a change touches, so that CI builds and tests only those (guideline 5).
+"""Lists the units a change touches, so that CI builds and tests only those (guideline 5), and
+shares them between as few jobs as their work needs.
 
 A unit is a directory with a manifest (go.mod, Cargo.toml or package.json) below services/, libs/
 or tools/. A unit is affected when one of its own files changed, when a local library it depends on
@@ -7,14 +8,16 @@ is affected, or when a contract it was generated from changed. Changes to the to
 itself affect every unit of the language concerned.
 
 Usage: tools/ci/changed_units.py --base <commit> [--all]
-Prints one line per language, ready for $GITHUB_OUTPUT: go=["libs/go-problem", ...], one that says
-whether the whole platform has to run (ADR-0043): platform=true or platform=false, and one with the
-services whose container image is needed: images=["services/k05-assistant", ...]. The platform needs
-the images of all services; a program that is not ours has no manifest and brings its own image.
+Prints one line per language with its jobs, ready for $GITHUB_OUTPUT:
+go=[{"name": "1 of 2 (9 units)", "units": "libs/go-problem ..."}, ...], one that says whether the
+whole platform has to run (ADR-0043): platform=true or platform=false, and one with the services
+whose container image is needed: images=["services/k05-assistant", ...]. The platform needs the
+images of all services; a program that is not ours has no manifest and brings its own image.
 """
 
 import argparse
 import json
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -30,6 +33,8 @@ GLOBAL_TRIGGERS = {
     ".golangci.yml": ("go",),
     "rust-toolchain.toml": ("rust",),
     "tools/rust/": ("rust",),
+    ".rustfmt.toml": ("rust",),
+    ".clippy.toml": ("rust",),
     ".nvmrc": ("typescript",),
 }
 # A change to what connects the units, or to the trust kernel, affects the whole platform. A change
@@ -47,6 +52,16 @@ LOCAL_DEPENDENCY = re.compile(
 )
 # Written by the contract bundler: the repository paths a generated file was made from.
 GENERATED_SOURCES = re.compile(r"@generated from ((?:contracts/\S+ ?)+)")
+
+# Units share a job until their checks take longer than this many seconds: every job costs a runner,
+# the tools and the first compilation of what all units use, and GitHub runs only a few at a time.
+JOB_SECONDS = 300
+# What the checks of a unit take after that first compilation, for the unit itself and for each of
+# its test programs. Measured in CI; it only has to be good enough for jobs of similar length.
+UNIT_SECONDS = 7
+TEST_PROGRAM_SECONDS = 4
+# A job with more units than this is named by its number.
+NAMED_UNITS = 3
 
 
 def find_units() -> dict[str, str]:
@@ -99,8 +114,32 @@ def affected(units: dict[str, str], changed: list[str]) -> set[str]:
         marks |= dependents
 
 
+def effort(unit: str) -> int:
+    """Estimate the seconds that the checks of a unit take when the shared code is compiled."""
+    base = ROOT / unit
+    # Go makes one test program of every package, Cargo one of every file in tests/.
+    programs = {path.parent for path in base.rglob("*_test.go")} | set(base.glob("tests/*.rs"))
+    return UNIT_SECONDS + TEST_PROGRAM_SECONDS * len(programs)
+
+
+def jobs(units: list[str]) -> list[dict[str, str]]:
+    """Share units between jobs of about the same length and name each job."""
+    efforts = {unit: effort(unit) for unit in units}
+    count = min(len(units), math.ceil(sum(efforts.values()) / JOB_SECONDS))
+    shares: list[list[str]] = [[] for _ in range(count)]
+    for unit in sorted(units, key=lambda unit: (-efforts[unit], unit)):
+        min(shares, key=lambda share: sum(efforts[other] for other in share)).append(unit)
+    described = []
+    for number, share in enumerate(shares, start=1):
+        name = f"{number} of {count} ({len(share)} units)"
+        if len(share) <= NAMED_UNITS:
+            name = " + ".join(sorted(share))
+        described.append({"name": name, "units": " ".join(sorted(share))})
+    return described
+
+
 def main() -> None:
-    """Print the affected units per language and the affected images."""
+    """Print the jobs per language and the affected images."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="", help="commit to compare with")
     parser.add_argument("--all", action="store_true", help="list every unit")
@@ -112,7 +151,7 @@ def main() -> None:
     selected = set(units) if everything else affected(units, changed)
     for language in sorted(set(MANIFESTS.values())):
         names = sorted(unit for unit in selected if units[unit] == language)
-        print(f"{language}={json.dumps(names)}")
+        print(f"{language}={json.dumps(jobs(names))}")
     platform = everything or any(PLATFORM.match(path) for path in changed)
     print(f"platform={json.dumps(platform)}")
     needed = units if platform else selected

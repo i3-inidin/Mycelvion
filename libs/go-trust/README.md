@@ -9,10 +9,10 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `trust` | Connects a unit with the parts below, from its settings |
 | `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `go-service`, and finds the entries the component has written itself |
 | `halt` | Follows K14's state and decides from memory whether a call may start |
-| `keys` | Signs with the keys of a purpose, gives verification keys, seals data with keys that K18 wraps |
+| `keys` | Signs with the keys of a purpose, gives verification keys, seals data with keys that K18 wraps and makes sealed data findable |
 | `tokens` | Gets tokens for calls from K02, and has the verification keys and the cut-off list for those of callers |
 | `decision` | Asks K03 whether the person behind a call may do something |
-| `catalogue` | Follows the catalogues of K03: data classes with the age their indexed rights may have, and the classes of sensitivity labels |
+| `catalogue` | Follows the catalogues of K03: purposes, data classes with the age their indexed rights may have, and the classes of sensitivity labels |
 | `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them |
 | `contracttest` | Checks that a unit fulfils every contract it provides, whether its operations are built or not |
 
@@ -20,13 +20,13 @@ What every Go component needs from the trust kernel, so that failing closed exis
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.4 | called |
-| `k13.event-types.v1` | 0.37 | entries are checked with it before they are sent |
-| `k14.halt.v1` | 0.4 | called |
-| `k18.key-service.v1` | 0.5 | called |
-| `k02.identity.v1` | 0.18 | called |
-| `k03.decision.v1` | 0.6 | called |
-| `k03.catalogues.v1` | 0.10 | read from K03; the shipped file is what the stand-in for K03 answers |
+| `k13.evidence.v1` | 0.6 | called |
+| `k13.event-types.v1` | 0.42 | entries are checked with it before they are sent |
+| `k14.halt.v1` | 0.5 | called |
+| `k18.key-service.v1` | 0.6 | called |
+| `k02.identity.v1` | 0.21 | called |
+| `k03.decision.v1` | 0.7 | called |
+| `k03.catalogues.v1` | 0.16 | read from K03; the shipped file is what the stand-in for K03 answers |
 | `errors.reasons.v1` | 0.4 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
 
 ## Run locally

@@ -1,0 +1,73 @@
+# Every alert of requests.yaml once quiet and once firing. A sample is a minute; 1x10 is eleven times a 1.
+rule_files: [../requests.yaml]
+evaluation_interval: 1m
+tests:
+  - name: errors with a level
+    input_series:
+      - series: >-
+          mycelvion_k13_requests_duration_seconds_count{service_name="k13", instance="a", operation="append",
+          caller="k05", code="ok", alert="none"}
+        values: 0+10x40
+      - series: >-
+          mycelvion_k13_requests_duration_seconds_count{service_name="k13", instance="a", operation="append",
+          caller="k05", code="k13.internal.unexpected", alert="page"}
+        values: _x9 1x30
+      # Two operations with the same code count together.
+      - series: >-
+          mycelvion_k03_requests_duration_seconds_count{service_name="k03", instance="b", operation="decide",
+          caller="k09", code="k03.invalid.request", alert="warning"}
+        values: 0x5 1 2 3 3x30
+      - series: >-
+          mycelvion_k03_requests_duration_seconds_count{service_name="k03", instance="b", operation="filter",
+          caller="k09", code="k03.invalid.request", alert="warning"}
+        values: 0x5 1 1 2 3x30
+    alert_rule_test:
+      - { eval_time: 8m, alertname: SeriousError }
+      - eval_time: 10m
+        alertname: SeriousError
+        exp_alerts:
+          - exp_labels: { service_name: k13, caller: k05, code: k13.internal.unexpected, level: page }
+            exp_annotations: { summary: "k13.internal.unexpected from k13 to k05, in 5 minutes: 1" }
+      - { eval_time: 16m, alertname: SeriousError }
+      - { eval_time: 7m, alertname: RepeatedError }
+      - eval_time: 12m
+        alertname: RepeatedError
+        exp_alerts:
+          - exp_labels: { service_name: k03, caller: k09, code: k03.invalid.request, level: warning }
+            exp_annotations: { summary: "k03.invalid.request from k03 to k09, in 15 minutes: 6" }
+      - { eval_time: 30m, alertname: RepeatedError }
+
+  - name: share of requests that fail
+    input_series:
+      - { series: 'mycelvion_k09_requests_duration_seconds_count{service_name="k09", code="ok"}', values: 0+98x40 }
+      - series: 'mycelvion_k09_requests_duration_seconds_count{service_name="k09", code="k09.unavailable.provider"}'
+        values: 0+2x40
+      # Neither what is not built nor a halt is a fault, and one error in a while is not enough.
+      - { series: 'mycelvion_k10_requests_duration_seconds_count{service_name="k10", code="ok"}', values: 0+50x40 }
+      - series: 'mycelvion_k10_requests_duration_seconds_count{service_name="k10", code="k10.unavailable.not_built"}'
+        values: 0+50x40
+      - series: 'mycelvion_k10_requests_duration_seconds_count{service_name="k10", code="k10.halted.halt"}'
+        values: 0+50x40
+      - { series: 'mycelvion_k16_requests_duration_seconds_count{service_name="k16", code="ok"}', values: 0+5x40 }
+      - series: 'mycelvion_k16_requests_duration_seconds_count{service_name="k16", code="k16.internal.unexpected"}'
+        values: 0x5 1x10 2x25
+    alert_rule_test:
+      - { eval_time: 8m, alertname: ErrorBudgetUsedUp }
+      - eval_time: 20m
+        alertname: ErrorBudgetUsedUp
+        exp_alerts:
+          - exp_labels: { service_name: k09, level: page }
+            exp_annotations: { summary: k09 fails to answer 2% of all requests }
+
+  - name: refused step tokens
+    input_series:
+      # 15 an hour for 60 hours, which is usual then, and 60 in the hour after.
+      - series: 'mycelvion_k11_requests_duration_seconds_count{service_name="k11", code="k11.forbidden.step"}'
+        values: 0+0.25x3600 901+1x59
+    alert_rule_test:
+      - { eval_time: 60h, alertname: StepTokensRefused }
+      - eval_time: 61h
+        alertname: StepTokensRefused
+        exp_alerts:
+          - exp_labels: { service_name: k11, level: warning }
+            exp_annotations: { summary: "k11 has refused 60 step tokens in an hour, far more than usual" }

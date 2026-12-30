@@ -38,6 +38,10 @@ type Unit struct {
 	Volumes   []Volume  `json:"volumes"`
 	Instances int       `json:"instances"`
 	Outside   string    `json:"outside"`
+	// Configuration is the contract of the document that configures the unit, Document the one that the
+	// unit gets here: tests/configuration.json of its service.
+	Configuration string `json:"configuration"`
+	Document      []byte `json:"-"`
 	// Programs are the workloads of the programs the unit uses.
 	Programs []string `json:"programs"`
 	// Program is set when the unit is a program that is not ours.
@@ -53,9 +57,11 @@ type Volume struct {
 
 // Program is a program that is not ours, as its description says it has to run.
 type Program struct {
-	Image       string            `json:"image"`
-	User        string            `json:"user"`
-	Port        int               `json:"port"`
+	Image string `json:"image"`
+	User  string `json:"user"`
+	Port  int    `json:"port"`
+	// Paths are the paths that the program answers at another port.
+	Paths       map[string]int    `json:"paths"`
 	Health      string            `json:"health"`
 	Arguments   []string          `json:"arguments"`
 	Environment map[string]string `json:"environment"`
@@ -66,9 +72,10 @@ type Program struct {
 	// Everyone says that every unit uses the program.
 	Everyone bool `json:"everyone"`
 	// Files is the directory in which the program finds the files of its service, Content what they
-	// hold, by their paths below that directory.
+	// hold, by their paths below that directory. Checks are the commands that say whether they fit.
 	Files   string            `json:"files"`
 	Content map[string][]byte `json:"-"`
+	Checks  [][]string        `json:"checks"`
 }
 
 // Component returns the number of the component the unit belongs to, e.g. k13.
@@ -97,8 +104,10 @@ func (u Unit) UsesEvents() bool {
 // contracts returns the names of all contracts of a description.
 func (u Unit) contracts() []string {
 	names := slices.Concat(u.Provides, u.Calls)
-	if u.Publishes != "" {
-		names = append(names, u.Publishes)
+	for _, name := range []string{u.Publishes, u.Configuration} {
+		if name != "" {
+			names = append(names, name)
+		}
 	}
 	for _, each := range slices.Concat(u.Follows, u.Watches) {
 		names = append(names, each.Contract)
@@ -106,7 +115,7 @@ func (u Unit) contracts() []string {
 	return names
 }
 
-// read reads one description.
+// read reads one description and the files that belong to it.
 func read(repository fs.FS, name string) (Unit, error) {
 	var unit Unit
 	text, err := fs.ReadFile(repository, name)
@@ -116,10 +125,16 @@ func read(repository fs.FS, name string) (Unit, error) {
 	if err := form.CheckDocument(text); err != nil {
 		return unit, err
 	}
-	if err := json.Unmarshal(text, &unit); err != nil || unit.Program == nil || unit.Program.Files == "" {
+	if err := json.Unmarshal(text, &unit); err != nil {
 		return unit, err
 	}
-	unit.Program.Content, err = filesIn(repository, path.Join(path.Dir(name), "files"))
+	service := path.Dir(name)
+	if unit.Configuration != "" {
+		unit.Document, err = fs.ReadFile(repository, path.Join(service, "tests", "configuration.json"))
+	}
+	if err == nil && unit.Program != nil && unit.Program.Files != "" {
+		unit.Program.Content, err = filesIn(repository, path.Join(service, "files"))
+	}
 	return unit, err
 }
 

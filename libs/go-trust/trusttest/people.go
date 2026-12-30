@@ -49,6 +49,9 @@ func (i *Issuer) resolvePeople(_ context.Context, request *server.Request) (*ser
 	}
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	if i.failure != "" {
+		return nil, i.catalogue.New("halted.provider")
+	}
 	people := []found{}
 	for _, name := range asked.Subjects {
 		if person, known := i.people[subject{asked.IDM, name}]; known {
@@ -63,6 +66,9 @@ func (i *Issuer) releaseUserAssertion(_ context.Context, request *server.Request
 	person := request.Call.Token.Subject
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	if i.failure != "" {
+		return nil, i.catalogue.New("halted.provider")
+	}
 	if slices.Contains(i.ended, person) {
 		return nil, i.catalogue.New("forbidden.denied", problem.WithDetail("no live session"))
 	}

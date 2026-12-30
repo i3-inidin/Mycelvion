@@ -1,0 +1,84 @@
+// Package intake brings K21 what other components notice: it follows their events and makes signals of
+// them (K21 LLD 1). Every event comes again until K21 has kept its signal, so nothing is lost while the
+// database is away.
+package intake
+
+import (
+	"context"
+	_ "embed"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
+)
+
+var (
+	//go:embed generated/k02.events.v1.json
+	identityText []byte
+	//go:embed generated/k06.events.v1.json
+	runtimeText []byte
+	//go:embed generated/k11.events.v1.json
+	actionText []byte
+	//go:embed generated/k12.events.v1.json
+	learningText []byte
+	//go:embed generated/k13.events.v1.json
+	evidenceText []byte
+	//go:embed generated/k15.events.v1.json
+	qualityText []byte
+	//go:embed generated/k20.events.v1.json
+	guardianText []byte
+)
+
+// The contracts of the events that K21 follows.
+var (
+	Identity  = contract.MustLoad(identityText)
+	Runtime   = contract.MustLoad(runtimeText)
+	Actions   = contract.MustLoad(actionText)
+	Learning  = contract.MustLoad(learningText)
+	Evidence  = contract.MustLoad(evidenceText)
+	Quality   = contract.MustLoad(qualityText)
+	Guardians = contract.MustLoad(guardianText)
+)
+
+// Follows are the subjects with everything that can be a signal.
+var Follows = []transport.Follow{
+	{Provider: Identity, Subject: "mycelvion.k02.delegations"},
+	{Provider: Identity, Subject: "mycelvion.k02.standing-orders"},
+	{Provider: Identity, Subject: "mycelvion.k02.task-plans"},
+	{Provider: Identity, Subject: "mycelvion.k02.findings"},
+	{Provider: Runtime, Subject: "mycelvion.k06.triggers"},
+	{Provider: Actions, Subject: "mycelvion.k11.findings"},
+	{Provider: Learning, Subject: "mycelvion.k12.failures"},
+	{Provider: Evidence, Subject: "mycelvion.k13.state"},
+	{Provider: Quality, Subject: "mycelvion.k15.findings"},
+	{Provider: Guardians, Subject: "mycelvion.k20.verdicts"},
+	{Provider: Guardians, Subject: "mycelvion.k20.probes"},
+}
+
+// Taker takes a signal. After an error the signal comes again.
+type Taker interface {
+	Take(ctx context.Context, signal signals.Signal) error
+}
+
+// Follow gives a taker the signal of every event. Each event is handled in a run of K21's own; the run
+// in which something happened is part of the signal.
+func Follow(bus *events.Bus, taker Taker) error {
+	handle := func(ctx context.Context, event events.Event) error {
+		signal, err := read(event)
+		if err != nil || signal == nil {
+			return err
+		}
+		ctx, cancel := callctx.With(ctx, callctx.NewCall(incidents.Purpose))
+		defer cancel()
+		return taker.Take(ctx, *signal)
+	}
+	for _, each := range Follows {
+		if err := bus.Follow(each.Provider, each.Subject, handle); err != nil {
+			return err
+		}
+	}
+	return nil
+}

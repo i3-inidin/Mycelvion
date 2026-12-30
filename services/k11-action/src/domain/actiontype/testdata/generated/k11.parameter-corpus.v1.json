@@ -7,9 +7,6 @@
  ],
  "content": {
   "contract": "k11.parameter-corpus.v1",
-  "x-mycelvion-consumers": [
-   "k20"
-  ],
   "version": "0.1.0",
   "accepted": [
    {

@@ -1,0 +1,26 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- Directory of people: pseudonyms, groups, areas, sealed names, and what follows from what the IDM says.
+- Evidence and events of every change through the outbox, in this order.
+- Facts about people for decisions, and the list of what was cut off.
+- Configuration of the installation as one checked document.
+- Tokens: client credentials for listed components, token exchange for the next component, verification keys.
+- Facts about the components that act on their own account.
+- Connection to the customer's IDM over OpenID Connect: pinned channel, metadata and keys, checks of the id_token, keys with which the IDM recognises K02.
+- Description of the unit for whoever runs it.
+- Way of a person from K01 to the IDM and back with a code: pushed requests, registered addresses and scopes, values that are good once, the same browser, and who may come in with a sign-in.
+- Sessions: a code gives K01 an access token and an id_token, and the id_token every further token until the person signs out, is idle for too long, or loses their access. Metadata for clients.
+- Unit `directory`: the customer's IDM pushes its people over SCIM 2.0, with a bearer token of which K02 has only the hash. `MYCELVION_K02_UNIT` says which unit an instance is.
+- The manager of a person in the facts for decisions.
+- Measurements and steps for K15, which say nothing about people.
+- `resolvePeople`: K09 finds the pseudonyms of the people whom a source names by their identifiers at the IDM.
+
+### Fixed
+
+- K02 asks K18 for the key by which IDMs recognise it, because K18 makes this key only on request. Until it is there, the health report says so.

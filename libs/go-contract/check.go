@@ -52,14 +52,24 @@ func (e *Event) AllowsConsumer(workload string) bool {
 // checkJSON checks a JSON text against a named schema. Double member names and invalid Unicode are
 // refused first, because two readers could understand such a text differently.
 func (c *Contract) checkJSON(place, name string, text []byte) error {
-	if !jsontext.Value(text).IsValid() {
-		return &Fault{place, []string{"is not valid JSON"}}
-	}
-	value, err := jsonschema.UnmarshalJSON(bytes.NewReader(text))
+	value, err := decode(text)
 	if err != nil {
 		return &Fault{place, []string{"is not valid JSON"}}
 	}
 	return c.check(place, name, value)
+}
+
+// decode reads a JSON text whose members and characters every reader understands the same way.
+func decode(text []byte) (any, error) {
+	if !jsontext.Value(text).IsValid() {
+		return nil, errors.New("not valid JSON")
+	}
+	return jsonschema.UnmarshalJSON(bytes.NewReader(text))
+}
+
+// isJSON reports whether a media type is JSON.
+func isJSON(mediaType string) bool {
+	return mediaType == jsonType || strings.HasSuffix(mediaType, "+json")
 }
 
 // checkForm checks a form body as an object of texts.
@@ -80,7 +90,12 @@ func (c *Contract) checkForm(name, text string) error {
 
 // check validates a decoded value.
 func (c *Contract) check(place, name string, value any) error {
-	err := c.schemas[name].Validate(value)
+	return validate(place, c.schemas[name], value)
+}
+
+// validate checks a decoded value against a schema.
+func validate(place string, schema *jsonschema.Schema, value any) error {
+	err := schema.Validate(value)
 	if err == nil {
 		return nil
 	}

@@ -3,6 +3,7 @@ package installation_test
 import (
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -12,15 +13,17 @@ import (
 
 const repository = "../../../.."
 
-// contracts are generated files of the repository that the tests need.
+// contracts are files of the repository that the tests need.
 var contracts = []string{
+	"contracts/k03-policies/default.cedar",
 	"libs/go-trust/halt/generated/k14.halt.v1.json",
 	"libs/go-trust/evidence/generated/k13.evidence.v1.json",
 	"services/k05-assistant/src/api/generated/k05.assistant.v1.json",
 	"services/k05-assistant/src/api/generated/k05.events.v1.json",
 }
 
-// load reads an installation with the given descriptions and the real contracts.
+// load reads an installation with the given descriptions and the real contracts. A name with a slash is
+// that of another file of a service.
 func load(t *testing.T, units map[string]string) (*installation.Installation, error) {
 	t.Helper()
 	files := fstest.MapFS{}
@@ -32,7 +35,10 @@ func load(t *testing.T, units map[string]string) (*installation.Installation, er
 		files[name] = &fstest.MapFile{Data: text}
 	}
 	for name, text := range units {
-		files["services/"+name+"/unit.json"] = &fstest.MapFile{Data: []byte(text)}
+		if !strings.Contains(name, "/") {
+			name += "/unit.json"
+		}
+		files["services/"+name] = &fstest.MapFile{Data: []byte(text)}
 	}
 	return installation.Load(files)
 }
@@ -44,6 +50,9 @@ func TestTheUnitsOfTheRepositoryFitTheirContracts(t *testing.T) {
 	}
 	if edges := loaded.Edges(); !strings.Contains(edges, "k05-assistant (k05) provides k05.assistant.v1\n") {
 		t.Errorf("the assistant is missing in\n%s", edges)
+	}
+	if !slices.Contains(loaded.Groups, "auditors") || !slices.IsSorted(loaded.Groups) {
+		t.Errorf("the rules name the groups %q", loaded.Groups)
 	}
 }
 
@@ -98,7 +107,7 @@ func TestAProgramBelongsToTheUnitsThatUseIt(t *testing.T) {
 		"nothing can stand before the program k05-cache":      {"k05-cache": cache, "k05-assistant": usesCache},
 		"k05-assistant uses k05-cache, which is no program":   {"k18-companion": before, "k05-assistant": usesCache},
 		"k06-controller uses k05-cache, which is no program":  {"k05-cache": cache, "k06-controller": other},
-		"k05-cache is a program, so nothing but its companio": {"k05-cache": open},
+		"k05-cache is a program, so all it can do in the ins": {"k05-cache": open},
 		"k18-companion and k18-second both stand before prog": {"k18-companion": before, "k18-second": second},
 		"k05-cache, which is no program of its component for": {
 			"k18-companion": before, "k05-assistant": usesCache,
@@ -108,6 +117,37 @@ func TestAProgramBelongsToTheUnitsThatUseIt(t *testing.T) {
 		if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), fault) {
 			t.Errorf("got %v, not %q", err, fault)
 		}
+	}
+}
+
+func TestAProgramCallsOnlyWhatItsDescriptionNames(t *testing.T) {
+	index := strings.NewReplacer("k05-cache", "k05-index", `"calls": []`,
+		`"calls": ["k14.halt.v1"], "programs": ["k05-cache"]`).Replace(cache)
+	units := map[string]string{
+		"k18-companion": before, "k05-cache": cache, "k05-index": index,
+		"k05-assistant": strings.Replace(usesCache, "k05-cache", "k05-index", 1),
+		"k14-halt":      `{"unit": "k14-halt", "workload": "k14", "provides": ["k14.halt.v1"], "calls": []}`,
+	}
+	loaded, err := load(t, units)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if users := loaded.Users("k05-cache"); len(users) != 1 || users[0] != "k05-index" {
+		t.Errorf("the program is used by %q", users)
+	}
+	expected := map[string]string{"k05-cache": "", "k05-index": "k05-cache,k14"}
+	for _, unit := range loaded.Units {
+		want, isProgram := expected[unit.Workload]
+		if reached := strings.Join(loaded.Reaches(unit), ","); isProgram && reached != want {
+			t.Errorf("%s reaches %q, not %q", unit.Name, reached, want)
+		}
+	}
+	if edges := loaded.Edges(); !strings.Contains(edges, "calls k14.halt.v1 at k14\n  uses k05-cache\n") {
+		t.Errorf("the calls of the program are missing in\n%s", edges)
+	}
+	units["k05-index"] = strings.Replace(index, "k14.halt.v1", "k05.assistant.v1", 1)
+	if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), "k05-index is not a consumer") {
+		t.Errorf("a call that no contract allows: %v", err)
 	}
 }
 
@@ -124,6 +164,34 @@ func TestAProgramForEveryoneBringsItsFiles(t *testing.T) {
 			string(unit.Program.Content["collector.yaml"]), "receivers:") {
 			t.Errorf("the collector has the files %v", unit.Program.Content)
 		}
+	}
+}
+
+func TestADocumentConfiguresAUnitOnlyWhenItFitsTheContract(t *testing.T) {
+	const (
+		configured = `{"unit": "k05-assistant", "workload": "k05", "provides": [], "calls": [],
+			"configuration": "k05.configuration.v1"}`
+		form = `{"contract": "k05.configuration.v1", "version": "0.1.0", "consumers": ["k05"], "schema": "document",
+			"schemas": {"$defs": {"document": {"type": "object", "required": ["areas"]}}}}`
+		place = "k05-assistant/tests/configuration.json"
+	)
+	files := map[string]string{
+		"k05-assistant": configured, "k05-assistant/src/config/generated/k05.configuration.v1.json": form,
+	}
+	if _, err := load(t, files); err == nil || !strings.Contains(err.Error(), place) {
+		t.Errorf("without a document: %v", err)
+	}
+	files[place] = `{"area": "works"}`
+	if _, err := load(t, files); err == nil || !strings.Contains(err.Error(), "configuration.json of k05-assistant") {
+		t.Errorf("with a document of another form: %v", err)
+	}
+	files[place] = `{"areas": ["works"]}`
+	loaded, err := load(t, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(loaded.Units[0].Document); text != files[place] {
+		t.Errorf("the unit gets %s", text)
 	}
 }
 
@@ -166,6 +234,10 @@ func TestConnectionsThatNoContractAllowsAreFaults(t *testing.T) {
 			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": [],
 				"watches": [{"contract": "k05.events.v1", "subject": "mycelvion.k05.answers"}]}`,
 			"k06 is not a consumer of k05.events.v1",
+		},
+		"checks of files that nobody has": {
+			"k05-cache", strings.Replace(cache, `"memory"`, `"checks": [["/bin/check"]], "memory"`, 1),
+			"k05-cache/unit.json",
 		},
 		"field that nobody knows": {
 			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": [],

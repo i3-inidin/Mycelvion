@@ -3,10 +3,12 @@ package containers
 import (
 	"encoding/json/v2"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
 // composed returns the containers of a stand with the units of the repository.
@@ -39,11 +41,13 @@ func hasSettings(t *testing.T, container service, expected map[string]string) {
 }
 
 func TestEveryContainerIsShutIn(t *testing.T) {
+	outward := map[string]bool{}
 	content := composed(t, func(units *installation.Installation) {
 		for index := range units.Units {
 			if units.Units[index].Workload == "k10" {
 				units.Units[index].Outside = "model providers"
 			}
+			outward[units.Units[index].Workload] = units.Units[index].Outside != ""
 		}
 	})
 	if !content.Networks[platform].Internal {
@@ -55,7 +59,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 			t.Errorf("%s has rights: %+v", name, each)
 		}
 		_, inside := each.Networks[platform]
-		if notOurs := strings.HasSuffix(name, "-program") || strings.HasSuffix(name, "-owner"); notOurs {
+		if foreign(name) {
 			if inside {
 				t.Errorf("%s is in the network of the platform", name)
 			}
@@ -64,7 +68,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 		if !inside || !each.ReadOnly {
 			t.Errorf("%s is not closed or not in the network of the platform: %+v", name, each)
 		}
-		if _, reaches := each.Networks[outside]; reaches != (name == "k10") {
+		if _, reaches := each.Networks[openNetwork]; reaches != (outward[name] || name == edgeName) {
 			t.Errorf("%s reaches the outside: %v", name, reaches)
 		}
 		address := each.Networks[platform].Address
@@ -72,6 +76,30 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 			t.Errorf("%s and %s have the address %s", name, other, address)
 		}
 		addresses[address] = name
+	}
+}
+
+// foreign reports whether a container has no place in the network of the platform.
+func foreign(name string) bool {
+	return strings.HasSuffix(name, "-program") || strings.HasSuffix(name, "-owner") ||
+		name == outside.CustomerName || name == outside.ProviderName
+}
+
+func TestTheOutsideWorldIsKnownByItsNames(t *testing.T) {
+	content := composed(t, func(*installation.Installation) {})
+	provider, customer := content.Services[outside.ProviderName], content.Services[outside.CustomerName]
+	if len(provider.Networks) != 1 || !content.Networks[outside.ProviderName].Internal {
+		t.Errorf("Keycloak is in %v", provider.Networks)
+	}
+	if aliases := customer.Networks[openNetwork].Aliases; !slices.Equal(aliases, []string{"idm.example.org"}) {
+		t.Errorf("the program before Keycloak is known as %q", aliases)
+	}
+	edge := content.Services[edgeName]
+	if aliases := edge.Networks[openNetwork].Aliases; !slices.Equal(aliases, []string{"mycelvion.example.org"}) {
+		t.Errorf("the edge of K01 is known as %q", aliases)
+	}
+	if last := edge.Entry[len(edge.Entry)-1]; last != "edge" || edge.Volumes[0].Target != "/stand" {
+		t.Errorf("the edge runs %q from %+v", edge.Entry, edge.Volumes)
 	}
 }
 
@@ -111,10 +139,46 @@ func TestAProgramIsReachedOnlyThroughItsCompanion(t *testing.T) {
 	})
 }
 
+func TestAProgramCallsThroughItsCompanion(t *testing.T) {
+	described := installation.Program{Image: "x:1.0", User: "1000:1000", Port: 6000, Health: "/", Memory: 64}
+	divided := described
+	divided.Paths = map[string]int{"/v1/traces": 6002, "/intake": 6001}
+	content := composed(t, func(units *installation.Installation) {
+		units.Units = append(units.Units,
+			installation.Unit{Name: "k05-cache", Workload: "k05-cache", Program: &divided},
+			installation.Unit{Name: "k05-index", Workload: "k05-index", Program: &described,
+				Programs: []string{"k05-cache"}, Calls: []string{"k14.halt.v1"}})
+	})
+	companion := content.Services["k05-index"]
+	hasSettings(t, companion, map[string]string{
+		"MYCELVION_K05_PROGRAM_REACHES":         "k05-cache,k14",
+		"MYCELVION_K05_PROGRAM_OUTBOUND_LISTEN": "companion:8480",
+		"MYCELVION_K05_K05_CACHE_ADDRESS":       "https://k05-cache:8443",
+		"MYCELVION_K05_K14_ADDRESS":             "https://k14:8443",
+		"MYCELVION_K05_PROGRAM_PATHS":           "",
+	})
+	if aliases := companion.Networks["k05-index"].Aliases; len(aliases) != 1 || aliases[0] != "companion" {
+		t.Errorf("the program finds its companion as %q", aliases)
+	}
+	if aliases := companion.Networks[platform].Aliases; len(aliases) != 0 {
+		t.Errorf("the units find the companion as %q", aliases)
+	}
+	hasSettings(t, content.Services["k05-cache"], map[string]string{
+		"MYCELVION_K05_PROGRAM_CALLERS":         "k05-index",
+		"MYCELVION_K05_PROGRAM_PATHS":           "/intake=k05-cache-program:6001,/v1/traces=k05-cache-program:6002",
+		"MYCELVION_K05_PROGRAM_REACHES":         "",
+		"MYCELVION_K05_PROGRAM_OUTBOUND_LISTEN": "",
+	})
+	if variables := content.Services["k05-index-program"].Environment; len(variables) != 0 {
+		t.Errorf("the program gets %v", variables)
+	}
+}
+
 func TestEveryUnitReportsToTheCollector(t *testing.T) {
 	content := composed(t, func(*installation.Installation) {})
 	for name, each := range content.Services {
-		if _, inside := each.Networks[platform]; !inside || name == databaseName || name == eventsName {
+		_, inside := each.Networks[platform]
+		if !inside || slices.Contains([]string{databaseName, eventsName, edgeName}, name) {
 			continue
 		}
 		setting := "MYCELVION_" + strings.ToUpper(name[:3]) + "_K15_COLLECTOR_ADDRESS"
@@ -154,27 +218,33 @@ func TestInstancesKnowEachOther(t *testing.T) {
 func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 	content := composed(t, func(units *installation.Installation) {
 		for index := range units.Units {
-			units.Units[index].Database = units.Units[index].Workload == "k09-ingest"
+			if units.Units[index].Workload == "k09-ingest" {
+				units.Units[index].Database, units.Units[index].Configuration = true, "k09.configuration.v1"
+			}
 		}
 	})
 	ingest := content.Services["k09-ingest"]
 	hasSettings(t, ingest, map[string]string{
-		"MYCELVION_K09_INSTALLATION":      "test",
-		"MYCELVION_K09_K22_ADDRESS":       "https://k22:8443",
-		"MYCELVION_K09_K13_ADDRESS":       "https://k13:8443",
-		"MYCELVION_K09_ISSUER":            "https://k02:8443",
-		"MYCELVION_K09_EVENTS_ADDRESS":    "k18-nats:4222",
-		"MYCELVION_K09_DATABASE_ADDRESS":  "k18-database:5432",
-		"MYCELVION_K09_DATABASE_NAME":     "k09_ingest",
-		"MYCELVION_K09_K03_ADDRESS":       "",
-		"MYCELVION_K09_DATABASE_PASSWORD": "",
+		"MYCELVION_K09_INSTALLATION":       "test",
+		"MYCELVION_K09_K22_ADDRESS":        "https://k22:8443",
+		"MYCELVION_K09_K13_ADDRESS":        "https://k13:8443",
+		"MYCELVION_K09_ISSUER":             "https://mycelvion.example.org",
+		"MYCELVION_K09_EVENTS_ADDRESS":     "k18-nats:4222",
+		"MYCELVION_K09_DATABASE_ADDRESS":   "k18-database:5432",
+		"MYCELVION_K09_DATABASE_NAME":      "k09_ingest",
+		"MYCELVION_K09_CONFIGURATION_FILE": "/run/configuration/configuration.json",
+		"MYCELVION_K09_K11_ADDRESS":        "",
+		"MYCELVION_K09_DATABASE_PASSWORD":  "",
 	})
 	for _, each := range ingest.Volumes {
 		if !strings.HasSuffix(each.Source, "/k09-ingest") {
 			t.Errorf("the unit sees %s", each.Source)
 		}
 	}
-	if _, has := content.Services["k05"].Environment["MYCELVION_K05_DATABASE_NAME"]; has {
+	hasSettings(t, content.Services["k02"], map[string]string{
+		"MYCELVION_K02_ISSUER": "https://mycelvion.example.org",
+	})
+	if _, has := content.Services["k07"].Environment["MYCELVION_K07_DATABASE_NAME"]; has {
 		t.Error("a unit without a database has settings for one")
 	}
 }

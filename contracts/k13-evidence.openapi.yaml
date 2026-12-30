@@ -5,16 +5,15 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.4.0
+  version: 0.6.0
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Every call except those for proofs
-    and checkpoints requires the mandatory context from the interface catalogue. Three units answer
-    this contract (K13 LLD 1.1): k13-acceptor, certified as k13, everything that is not named here;
-    k13-checkpoint the operations under /v1/checkpoints; k13-package those under /v1/audit-packages.
-    Checkpoints, proofs and the tree tiles (C2SP tlog-tiles, under /tile) need no rights, because
-    they contain only hashes. Answers are about the current epoch unless the caller names another
-    one (K13 LLD 6.1). The same write operations exist as gRPC
-    (proto/mycelvion/k13/v1/evidence.proto).
+    requires the mandatory context from the interface catalogue. Two units answer this contract (K13
+    LLD 1.1): k13-acceptor, certified as k13, everything that is not named here, and k13-package the
+    operations under /v1/audit-packages. Signed checkpoints are in k13.checkpoints.v1. Proofs and the
+    tree tiles (C2SP tlog-tiles, under /tile) need no rights, because they contain only hashes.
+    Answers are about the current epoch unless the caller names another one (K13 LLD 6.1). The same
+    write operations exist as gRPC (proto/mycelvion/k13/v1/evidence.proto).
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -77,7 +76,9 @@ paths:
         Search entries by run, type, time or area (without personal parts). Without a token a
         component finds only entries it has written itself and must name their run, or one type
         together with from: after a restore a component does not know the runs whose effects it has
-        lost, e.g. K09 its deletions. With a token the rights of the person decide (K13 LLD 5.1).
+        lost, e.g. K09 its deletions. With a token K03 decides: a person with the right audit.read
+        on an area finds the entries of that area, whoever wrote them. Entries of other areas and
+        entries without an area are not in the answer, and it does not mention them (K13 LLD 5.1).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -90,12 +91,17 @@ paths:
           schema: { type: string }
         - name: area
           in: query
+          description: >
+            With a token the area to read, instead of that of the token; without one only the own
+            entries of this area
           schema: { $ref: "common.yaml#/$defs/Area" }
         - name: from
           in: query
+          description: Entries accepted at this time or later
           schema: { $ref: "common.yaml#/$defs/Timestamp" }
         - name: to
           in: query
+          description: Entries accepted before this time
           schema: { $ref: "common.yaml#/$defs/Timestamp" }
         - name: after
           in: query
@@ -121,6 +127,7 @@ paths:
                     type: integer
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/entries:batch:
     post:
@@ -179,7 +186,8 @@ paths:
           accessToken: []
       description: >
         Get entry. Returns: entry without personal parts. Without a token a component gets only
-        entries it has written itself; every other one is not found (K13 LLD 5.1).
+        entries it has written itself, with one a person with the right audit.read only those of the
+        area of the token; every other one is not found (K13 LLD 5.1).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -216,51 +224,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "k13-evidence.schemas.yaml#/$defs/TreeHead" }
-        "503": { $ref: "#/components/responses/Halted" }
-  /v1/checkpoints/latest:
-    servers:
-      - url: https://k13-checkpoint.{namespace}.svc
-        variables:
-          namespace:
-            default: mycelvion
-    get:
-      tags: [Proofs]
-      operationId: latestCheckpoint
-      description: "Latest checkpoint. Returns: latest signed checkpoint with time stamp, if any."
-      security: []
-      responses:
-        "200":
-          description: Latest signed checkpoint with time stamp, if any
-          content:
-            application/json:
-              schema: { $ref: "k13-evidence.schemas.yaml#/$defs/Checkpoint" }
-        "404": { $ref: "#/components/responses/Invalid" }
-        "503": { $ref: "#/components/responses/Halted" }
-  /v1/checkpoints/{size}:
-    servers:
-      - url: https://k13-checkpoint.{namespace}.svc
-        variables:
-          namespace:
-            default: mycelvion
-    get:
-      tags: [Proofs]
-      operationId: getCheckpoint
-      description: "Get checkpoint. Returns: checkpoint for this tree size."
-      security: []
-      parameters:
-        - name: size
-          in: path
-          required: true
-          schema: { type: integer, minimum: 1 }
-        - $ref: "#/components/parameters/Epoch"
-      responses:
-        "200":
-          description: Checkpoint for this tree size
-          content:
-            application/json:
-              schema: { $ref: "k13-evidence.schemas.yaml#/$defs/Checkpoint" }
-        "400": { $ref: "#/components/responses/Invalid" }
-        "404": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/proofs/inclusion:
     get:
@@ -365,10 +328,10 @@ paths:
       operationId: health
       security:
         - mtls: []
-      description: "Health. Returns: health of acceptor, log, checkpoints and time stamps."
+      description: "Health. Returns: health of acceptor and log."
       responses:
         "200":
-          description: Health of acceptor, log, checkpoints and time stamps
+          description: Health of acceptor and log
           content:
             application/json:
               schema: { $ref: "k13-evidence.schemas.yaml#/$defs/Health" }

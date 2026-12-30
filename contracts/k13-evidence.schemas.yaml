@@ -36,17 +36,38 @@ $defs:
           type: object
           required: [pseudonym, fields]
           properties:
-            pseudonym: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
+            pseudonym: { $ref: "#/$defs/PersonConcerned" }
             fields: { type: object }
     additionalProperties: false
+  PersonConcerned:
+    description: >
+      Pseudonym of a person an entry says something about: p- of the organisation, x- of an external
+      party for one conversation (K02 LLD 3.1)
+    type: string
+    pattern: "^[px]-[0-9a-z]{26}$"
   PersonalPart:
+    description: >
+      What an entry says about one person, encrypted with AES-256-GCM (K13 LLD 2.3). The plaintext is
+      the canonical form (RFC 8785) of the person's `fields`.
     type: object
     required: [ring, key, ciphertext, wrapped_key]
     properties:
-      ring: { type: string }
-      key: { $ref: "common.yaml#/$defs/KeyRef" }
-      ciphertext: { type: string, contentEncoding: base64 }
-      wrapped_key: { type: string, contentEncoding: base64 }
+      ring:
+        description: Ring of the person, `k13.person/<pseudonym>/<year>/<retention class>`
+        type: string
+      key:
+        description: Key of the ring that wraps the data key
+        $ref: "common.yaml#/$defs/KeyRef"
+      ciphertext:
+        description: >
+          Nonce (12 bytes), ciphertext and tag (16 bytes). The additional data are the canonical form
+          of an object with `previous` and `type` of the entry.
+        type: string
+        contentEncoding: base64
+      wrapped_key:
+        description: The data key as K18 has wrapped it, with the type of the entry as its `context`
+        type: string
+        contentEncoding: base64
   StoredEntry:
     type: object
     required: [sequence, leaf, type, version, time, source, fields, previous]
@@ -68,7 +89,9 @@ $defs:
       actor: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
       fields: { type: object }
       personal_parts:
-        description: Only in audit packages with the corresponding approval and for K17; otherwise empty
+        description: >
+          Only in audit packages with the corresponding approval, also those for K17; absent in every
+          other answer
         type: array
         items: { $ref: "#/$defs/PersonalPart" }
       previous:
@@ -93,27 +116,6 @@ $defs:
       epoch: { type: integer, minimum: 1 }
       size: { type: integer, minimum: 0 }
       root: { $ref: "common.yaml#/$defs/Hash" }
-  Checkpoint:
-    type: object
-    required: [note, size, root]
-    properties:
-      note:
-        description: Signed note per C2SP tlog-checkpoint, unchanged
-        type: string
-      epoch:
-        description: Epoch of the tree
-        type: integer
-        minimum: 1
-      size: { type: integer, minimum: 1 }
-      root: { $ref: "common.yaml#/$defs/Hash" }
-      timestamp_token:
-        description: Qualified time stamp per RFC 3161 (DER, base64), if one exists for this checkpoint
-        type: string
-        contentEncoding: base64
-      timestamp_provider: { type: string }
-      witnessed_by:
-        description: Size of the next stamped checkpoint, if this one has no stamp itself
-        type: integer
   Proof:
     type: object
     required: [hashes]
@@ -149,11 +151,5 @@ $defs:
         description: Degraded means that entries can be read but none can be written
         type: string
         enum: [ready, degraded]
-      last_checkpoint:
-        description: Time of the latest signed checkpoint; absent as long as none is known
-        $ref: "common.yaml#/$defs/Timestamp"
-      last_timestamp:
-        description: Time of the latest qualified time stamp; absent as long as none is known
-        $ref: "common.yaml#/$defs/Timestamp"
       epoch: { type: integer, minimum: 1 }
       size: { type: integer }

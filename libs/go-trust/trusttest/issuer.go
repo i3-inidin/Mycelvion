@@ -26,8 +26,10 @@ import (
 )
 
 const (
-	keySetType  = "application/jwk-set+json"
-	tokenLife   = 5 * time.Minute
+	keySetType = "application/jwk-set+json"
+	tokenLife  = 5 * time.Minute
+	// stepLife is the longest life K02 gives a token for a step of a task plan.
+	stepLife    = 3 * time.Minute
 	tokenType   = "at+jwt"
 	issuedType  = "urn:ietf:params:oauth:token-type:access_token"
 	exchange    = "urn:ietf:params:oauth:grant-type:token-exchange"
@@ -96,7 +98,8 @@ func (i *Issuer) Verifier(component string) *callctx.Verifier {
 }
 
 // Fail lets every request for a token fail with an error of OAuth such as invalid_grant, or with
-// temporarily_unavailable for a halt; an empty text ends that.
+// temporarily_unavailable for a halt, and K02 halts whatever else is asked about people; an empty text
+// ends that.
 func (i *Issuer) Fail(failure string) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -165,7 +168,7 @@ func (i *Issuer) sign(
 ) (string, error) {
 	now := time.Now()
 	claims.Issuer, claims.Audience, claims.ID = i.Address, audience, wire.NewID()
-	claims.IssuedAt, claims.Expires = now.Unix(), now.Add(tokenLife).Unix()
+	claims.IssuedAt, claims.Expires = now.Unix(), now.Add(lifeOf(claims)).Unix()
 	claims.Confirmation, claims.Client = callctx.Confirmation{Thumbprint: key.Thumbprint()}, "s-k01"
 	if len(holder) > len("s-") {
 		claims.Client = wire.Pseudonym(holder)
@@ -181,6 +184,14 @@ func (i *Issuer) sign(
 		return "", err
 	}
 	return jose.SignCompact(ctx, i.signer, jose.Header{Type: tokenType}, payload)
+}
+
+// lifeOf returns how long a token with these claims is valid.
+func lifeOf(claims callctx.Token) time.Duration {
+	if claims.Step != nil {
+		return stepLife
+	}
+	return tokenLife
 }
 
 // token is the token endpoint. It answers errors as K02 does: without the reason.
@@ -218,7 +229,7 @@ func (i *Issuer) token(ctx context.Context, request *server.Request) (*server.An
 	i.issued = append(i.issued, claims)
 	i.mu.Unlock()
 	return server.JSON(http.StatusOK, map[string]any{
-		"access_token": text, "token_type": "DPoP", "expires_in": int(tokenLife.Seconds()),
+		"access_token": text, "token_type": "DPoP", "expires_in": int(lifeOf(claims).Seconds()),
 		"issued_token_type": issuedType,
 	}), nil
 }

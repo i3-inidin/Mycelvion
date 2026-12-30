@@ -1,0 +1,279 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml by tools/contracts/generate.py",
+ "contract": "k02.access-token.v1",
+ "version": "",
+ "consumers": [
+  "all"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k02-access-token.Actor": {
+    "description": "Current actor per RFC 8693 section 4.1. The outer act is the current actor; a nested act is the prior actor. At most two levels: an intermediary with the agent nested below it.\n",
+    "type": "object",
+    "required": [
+     "sub"
+    ],
+    "properties": {
+     "sub": {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "rt": {
+      "description": "Runtime id, if the actor is an agent.",
+      "$ref": "#/$defs/common.Id"
+     },
+     "act": {
+      "type": "object",
+      "required": [
+       "sub"
+      ],
+      "properties": {
+       "sub": {
+        "$ref": "#/$defs/k02-access-token.Pseudonym"
+       },
+       "rt": {
+        "$ref": "#/$defs/common.Id"
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "document": {
+    "title": "K02 access token claims (contract k02.access-token.v1)",
+    "description": "Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ML-DSA-65 per RFC 9964 via K18 key k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match. Tokens an agent uses are step tokens: single use for one step of a signed task plan and its target, consumed by the receiving crossing (ADR-0020). Version 0.3.3. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k02.access-token.v1",
+    "x-mycelvion-consumers": [
+     "all"
+    ],
+    "type": "object",
+    "required": [
+     "iss",
+     "sub",
+     "aud",
+     "scope",
+     "area",
+     "cnf",
+     "client_id",
+     "iat",
+     "exp",
+     "jti"
+    ],
+    "properties": {
+     "iss": {
+      "type": "string",
+      "format": "uri"
+     },
+     "sub": {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "act": {
+      "$ref": "#/$defs/k02-access-token.Actor"
+     },
+     "ins": {
+      "description": "Instructing person (ADR-0025): mandatory when sub is a service account. The person on the account's user list who gave the task, or the owner or deputy who signed the standing order.\n",
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "req": {
+      "description": "External requester of a front agent session (ADR-0027): the x- pseudonym of the K02 ExternalParty. Set by K02 at token exchange from the K01 conversation, copied into every step token of the session; allowed only when sub is a service account marked external.\n",
+      "type": "string",
+      "pattern": "^x-[0-9a-z]{26}$"
+     },
+     "aud": {
+      "description": "Exactly one component; arrays are not allowed.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}$"
+     },
+     "scope": {
+      "description": "Space-separated action:resource pairs.",
+      "type": "string",
+      "pattern": "^[a-z0-9_.-]+:[a-z0-9_.*/-]+( [a-z0-9_.-]+:[a-z0-9_.*/-]+)*$"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "del": {
+      "description": "Delegation id; mandatory when act names an agent.",
+      "$ref": "#/$defs/common.Id"
+     },
+     "stp": {
+      "description": "Step binding; mandatory when an agent is in the actor chain. The receiving crossing consumes the jti once and checks that the request matches the step's action and target. For an assistant step (crossing k05) K05 obtains derived step tokens for its own calls to K09 and K10; they carry the same pln, n and att plus drv, and K05 as the outer actor. A token for k03, k13, k16 or k19 also carries the step it is about: the component that was called for the step exchanges its token for one for the components that decide about it or prove it. They do not consume it, because it permits nothing but a question or an entry (K02 LLD part 2, 4.4).\n",
+      "type": "object",
+      "required": [
+       "pln",
+       "n",
+       "att"
+      ],
+      "properties": {
+       "pln": {
+        "description": "Task plan id",
+        "$ref": "#/$defs/common.Id"
+       },
+       "n": {
+        "description": "Step number",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 64
+       },
+       "att": {
+        "description": "Attempt; 2 only for the one retry, which cites the failure entry in K13",
+        "type": "integer",
+        "enum": [
+         1,
+         2
+        ]
+       },
+       "tgt": {
+        "description": "The step's target",
+        "type": "string",
+        "maxLength": 256
+       },
+       "drv": {
+        "description": "Number of a derived step token for an assistant step (1 to 16); absent on the agent's own step token. Each derived token is single use; the receiving crossing writes no t.step for it.\n",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 16
+       }
+      },
+      "additionalProperties": false
+     },
+     "aut": {
+      "description": "Effective autonomy, min(delegation, agent ceiling).",
+      "type": "string",
+      "enum": [
+       "assist",
+       "supervised",
+       "unattended"
+      ]
+     },
+     "cnf": {
+      "type": "object",
+      "required": [
+       "jkt"
+      ],
+      "properties": {
+       "jkt": {
+        "description": "JWK SHA-256 thumbprint (RFC 7638) of the DPoP key (RFC 9449).",
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{43}$"
+       }
+      },
+      "additionalProperties": false
+     },
+     "client_id": {
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "auth_time": {
+      "type": "integer"
+     },
+     "iat": {
+      "type": "integer"
+     },
+     "exp": {
+      "description": "Step tokens: iat + the step's estimate, at most + 30 for reads and + 180 for model calls and writes, never after the plan's deadline. Intermediaries, people and services: at most + 300.\n",
+      "type": "integer"
+     },
+     "jti": {
+      "$ref": "#/$defs/common.Id"
+     }
+    },
+    "additionalProperties": false,
+    "allOf": [
+     {
+      "if": {
+       "description": "An agent appears in the actor chain, directly or below an intermediary.",
+       "required": [
+        "act"
+       ],
+       "properties": {
+        "act": {
+         "anyOf": [
+          {
+           "properties": {
+            "sub": {
+             "pattern": "^a-"
+            }
+           }
+          },
+          {
+           "required": [
+            "act"
+           ],
+           "properties": {
+            "act": {
+             "properties": {
+              "sub": {
+               "pattern": "^a-"
+              }
+             }
+            }
+           }
+          }
+         ]
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "del",
+        "aut",
+        "stp"
+       ]
+      }
+     },
+     {
+      "if": {
+       "description": "The subject is a service account; it acts only through its agent.",
+       "properties": {
+        "sub": {
+         "pattern": "^sa-"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "act",
+        "ins",
+        "del",
+        "aut",
+        "stp"
+       ]
+      }
+     },
+     {
+      "if": {
+       "description": "A front agent session names its external requester.",
+       "required": [
+        "req"
+       ]
+      },
+      "then": {
+       "properties": {
+        "sub": {
+         "pattern": "^sa-"
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

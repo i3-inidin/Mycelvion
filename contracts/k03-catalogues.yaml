@@ -3,7 +3,8 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.12.0
+x-mycelvion-consumers: [all]
+version: 0.16.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -115,7 +116,8 @@ system_purposes:
   - id: system.verification-keys
     description: Get the public keys that tokens and signatures are checked with (K02, K18)
   - id: system.revocations
-    description: Follow the list of revoked identities of K02
+    description: >
+      Follow the lists of revoked identities of K02 and of revoked action tokens of K19, and act on them
   - id: system.secret-read
     description: Read a credential the component itself holds (K18 LLD part 3)
   - id: system.feature-state
@@ -128,6 +130,10 @@ system_purposes:
     description: Read prices and quality of the models, or record a quality result (K10 LLD 5)
   - id: system.component-state
     description: Ask a component how it is (K15)
+  - id: system.program-call
+    description: >
+      Call of a program that is not ours. Its companion sets this context, because the program knows
+      none (K18 LLD 5.1)
   - id: system.ingest
     description: >
       Take over content, rights and deletions from a source: between the connectors and K09, and to
@@ -140,6 +146,10 @@ system_purposes:
       for legal holds before anything is deleted (K17 LLD 3)
   - id: system.admissions
     description: Ask what is admitted, and read entries and manifests (K04)
+  - id: system.incidents
+    description: >
+      Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt
+      by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)
   - id: system.action-check
     description: >
       Ask K11 what it would say about an action, before a task plan is signed (K02) or for a proposed
@@ -150,6 +160,11 @@ system_purposes:
     description: >
       Pass a decided and consumed action to the unit of K11 that holds the credential of the tool, or
       read the log of the target there (K11 LLD 4)
+  - id: system.provisioning
+    description: >
+      Take over people and groups from the customer's IDM, and keep the connection to it (K02 LLD 6)
+  - id: system.checkpoint
+    description: Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)
 scope_patterns:
   # Resource part of a delegation scope <mode>:<resource> (K03 LLD 3.2). Closed list: K02
   # refuses other patterns when a delegation is created. covers: what a request's resource

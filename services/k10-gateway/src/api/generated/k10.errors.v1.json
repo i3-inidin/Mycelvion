@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k10-errors.yaml by tools/contracts/generate.py",
  "contract": "k10.errors.v1",
- "version": "0.2.0",
+ "version": "0.3.1",
  "consumers": [
   "all"
  ],
@@ -13,7 +13,7 @@
    "reaction": "abort",
    "evidence": true,
    "person_message": "not_allowed",
-   "admin_message": "No model is allowed for this task type and data class, or none of the allowed ones is healthy. The candidates and why each was left out are in the evidence entry.",
+   "admin_message": "No model may take this task type and data class. The evidence entry says why each one was left out.",
    "alert": "warning"
   },
   {
@@ -72,7 +72,7 @@
    "title": "The model cannot process this request",
    "reaction": "abort",
    "person_message": "being_looked_at",
-   "admin_message": "The provider refuses the request itself, e.g. a tool definition, a parameter or a length the model does not take, or a model name it does not know. Its answer is in the log of k10-adapter. Compare the catalogue entry of the model with the provider's documentation.",
+   "admin_message": "The provider refuses the request itself, e.g. a tool definition, a parameter or a length the model does not take. The log of k10-adapter has the kind of the refusal and the field, if the provider names them. Compare the catalogue entry of the model with the documentation.",
    "alert": "warning"
   },
   {
@@ -120,7 +120,7 @@
    "retryable": true,
    "reaction": "abort",
    "person_message": "try_again_later",
-   "admin_message": "The provider could not be reached, reported a fault of its own, or sent something that is not an answer. The log of k10-adapter names which. Check its status page and the way to it.",
+   "admin_message": "The provider could not be reached, does not know the model or the path of the catalogue entry, reported a fault of its own, or sent something that is not an answer. The log of k10-adapter names which. Check the entry, the provider's status page and the way to it.",
    "alert": "warning"
   },
   {

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k14-events.asyncapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
  "contract": "k14.events.v1",
- "version": "0.2.0",
+ "version": "0.2.1",
  "consumers": [
   "k02",
   "k06",
@@ -88,9 +88,9 @@
     ]
    },
    "k14-halt.Target": {
-    "description": "What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run of the task, the jti of the token, or the key with its version. Installation and system have none.\n",
+    "description": "What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run of the task, the jti of the token, or the key with its version. Installation and system have none. With its scope it is the name of a resource of K03, which bounds its length.\n",
     "type": "string",
-    "maxLength": 256,
+    "maxLength": 240,
     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
    },
    "k14-halt.Effect": {

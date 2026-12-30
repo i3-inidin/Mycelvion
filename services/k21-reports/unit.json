@@ -6,8 +6,57 @@
   ],
   "calls": [
     "k02.identity.v1",
+    "k03.decision.v1",
     "k13.evidence.v1",
     "k14.halt.v1"
   ],
-  "publishes": "k21.report.v1"
+  "publishes": "k21.report.v1",
+  "follows": [
+    {
+      "contract": "k02.events.v1",
+      "subject": "mycelvion.k02.delegations"
+    },
+    {
+      "contract": "k02.events.v1",
+      "subject": "mycelvion.k02.standing-orders"
+    },
+    {
+      "contract": "k02.events.v1",
+      "subject": "mycelvion.k02.task-plans"
+    },
+    {
+      "contract": "k02.events.v1",
+      "subject": "mycelvion.k02.findings"
+    },
+    {
+      "contract": "k06.events.v1",
+      "subject": "mycelvion.k06.triggers"
+    },
+    {
+      "contract": "k11.events.v1",
+      "subject": "mycelvion.k11.findings"
+    },
+    {
+      "contract": "k12.events.v1",
+      "subject": "mycelvion.k12.failures"
+    },
+    {
+      "contract": "k13.events.v1",
+      "subject": "mycelvion.k13.state"
+    },
+    {
+      "contract": "k15.events.v1",
+      "subject": "mycelvion.k15.findings"
+    },
+    {
+      "contract": "k20.events.v1",
+      "subject": "mycelvion.k20.verdicts"
+    },
+    {
+      "contract": "k20.events.v1",
+      "subject": "mycelvion.k20.probes"
+    }
+  ],
+  "configuration": "k21.configuration.v1",
+  "database": true
 }

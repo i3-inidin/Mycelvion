@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.39.0",
+ "version": "0.42.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -81,12 +81,22 @@
   },
   {
    "type": "f.answer",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k05"
    ],
    "retention": "standard",
    "fields": "type.f.answer",
+   "persons": ""
+  },
+  {
+   "type": "k05.conversation",
+   "version": 1,
+   "writers": [
+    "k05"
+   ],
+   "retention": "standard",
+   "fields": "type.k05.conversation",
    "persons": ""
   },
   {
@@ -177,6 +187,16 @@
    ],
    "retention": "standard",
    "fields": "type.l.feedback",
+   "persons": ""
+  },
+  {
+   "type": "l.deletion",
+   "version": 1,
+   "writers": [
+    "k12"
+   ],
+   "retention": "standard",
+   "fields": "type.l.deletion",
    "persons": ""
   },
   {
@@ -485,7 +505,7 @@
   },
   {
    "type": "h.token.revoked",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k19"
    ],
@@ -535,12 +555,22 @@
   },
   {
    "type": "k21.incident",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k21"
    ],
    "retention": "standard",
    "fields": "type.k21.incident",
+   "persons": ""
+  },
+  {
+   "type": "k21.rule",
+   "version": 1,
+   "writers": [
+    "k21"
+   ],
+   "retention": "standard",
+   "fields": "type.k21.rule",
    "persons": ""
   },
   {
@@ -1179,6 +1209,24 @@
        "not_allowed_model"
       ]
      },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "task": {
+      "type": "string",
+      "enum": [
+       "answer",
+       "summarise"
+      ]
+     },
+     "question_class": {
+      "type": "string",
+      "enum": [
+       "simple",
+       "complex"
+      ]
+     },
      "claims": {
       "type": "number"
      },
@@ -1205,6 +1253,44 @@
        "maxLength": 256,
        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
       }
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k05.conversation": {
+    "type": "object",
+    "properties": {
+     "conversation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "closed",
+       "destroyed",
+       "claims_removed"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "person",
+       "retention",
+       "erasure",
+       "source_deleted"
+      ]
+     },
+     "questions": {
+      "type": "number"
+     },
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "original": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "claims": {
+      "type": "number"
      }
     },
     "additionalProperties": false
@@ -1515,6 +1601,34 @@
       "type": "string",
       "maxLength": 256,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.l.deletion": {
+    "type": "object",
+    "properties": {
+     "cause": {
+      "type": "string",
+      "enum": [
+       "original_deleted",
+       "statement_invalidated",
+       "erasure",
+       "retention",
+       "left"
+      ]
+     },
+     "object": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "records": {
+      "type": "number"
+     },
+     "personal_store": {
+      "type": "boolean"
      }
     },
     "additionalProperties": false
@@ -2708,13 +2822,47 @@
      },
      "scope": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+      "enum": [
+       "token",
+       "installation",
+       "area",
+       "principal",
+       "agent",
+       "runtime",
+       "delegation",
+       "plan",
+       "task",
+       "action_type",
+       "tool",
+       "key"
+      ]
+     },
+     "target": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
      "reason": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+      "enum": [
+       "withdrawn",
+       "halt",
+       "delegation_revoked",
+       "runtime_stopped",
+       "plan_closed",
+       "identity_revoked",
+       "key_locked",
+       "restore",
+       "replaced"
+      ]
      },
      "count": {
+      "type": "number"
+     },
+     "revision": {
+      "type": "number"
+     },
+     "epoch": {
       "type": "number"
      }
     },
@@ -2927,7 +3075,9 @@
       "type": "string",
       "enum": [
        "opened",
+       "reported",
        "escalated",
+       "acknowledged",
        "consequence",
        "closed"
       ]
@@ -2940,6 +3090,89 @@
        "revalidate",
        "halt"
       ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "requested",
+       "done",
+       "failed",
+       "ended"
+      ]
+     },
+     "rule": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "agent": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "tool": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "action_type": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "halt": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "resolution": {
+      "type": "string",
+      "enum": [
+       "fixed",
+       "false_positive",
+       "accepted_risk"
+      ]
+     },
+     "signals": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k21.rule": {
+    "type": "object",
+    "properties": {
+     "rule": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "version": {
+      "type": "number"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "shadow",
+       "retired"
+      ]
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "product",
+       "installation",
+       "proposal"
+      ]
+     },
+     "content_hash": {
+      "$ref": "#/$defs/common.Hash"
      }
     },
     "additionalProperties": false
@@ -3552,16 +3785,46 @@
       "enum": [
        "opened",
        "confirmed",
+       "settled",
+       "delayed",
+       "resumed",
        "completed",
        "rejected"
       ]
+     },
+     "due": {
+      "$ref": "#/$defs/common.Timestamp"
      },
      "holder": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
      },
-     "due": {
-      "$ref": "#/$defs/common.Timestamp"
+     "result": {
+      "type": "string",
+      "enum": [
+       "done",
+       "nothing_held",
+       "partial",
+       "refused_legal_hold"
+      ]
+     },
+     "missing": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "reason_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "proof_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "on_behalf": {
+      "type": "boolean"
      }
     },
     "additionalProperties": false
@@ -3579,6 +3842,7 @@
        "confirmed",
        "rejected",
        "release_proposed",
+       "release_rejected",
        "released"
       ]
      },
@@ -3593,6 +3857,9 @@
      },
      "persons_count": {
       "type": "number"
+     },
+     "reason_hash": {
+      "$ref": "#/$defs/common.Hash"
      }
     },
     "additionalProperties": false

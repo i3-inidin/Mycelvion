@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.openapi.yaml contracts/k03-decision.schemas.yaml by tools/contracts/generate.py",
  "contract": "k03.decision.v1",
- "version": "0.8.0",
+ "version": "0.9.0",
  "consumers": [
   "k01",
   "k02",
@@ -17,7 +17,8 @@
   "k16",
   "k17",
   "k18",
-  "k19"
+  "k19",
+  "k21"
  ],
  "operations": [
   {
@@ -961,7 +962,10 @@
        "PolicySet",
        "RuleSet",
        "AuditScope",
-       "CostScope"
+       "CostScope",
+       "PrivacyScope",
+       "Incident",
+       "IncidentRules"
       ]
      },
      "id": {
@@ -1000,6 +1004,15 @@
      },
      "responsible": {
       "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "owners": {
+      "description": "Everybody who answers for the resource; an empty list says that nobody does",
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
      },
      "readers": {
       "$ref": "#/$defs/k03-decision.GroupList"
@@ -1655,7 +1668,7 @@
       "$ref": "#/$defs/common.Hash"
      },
      "signature": {
-      "description": "Signature of K03 (K18, key k03.policy) over the version; from its activation on. Baseline and default are signed with the product release instead.\n",
+      "description": "Signature of K03 (K18, key k03.policy) from the activation of the version on, without its payload: the canonical JSON (RFC 8785) of set, area, version and hash. Baseline and default are signed with the product release instead.\n",
       "$ref": "#/$defs/common.SignatureSet"
      },
      "co_determination": {
@@ -2116,11 +2129,13 @@
     "$ref": "#/$defs/common.Id"
    },
    "k03-decision.ShadowReport": {
+    "description": "Every number counts decisions about one resource and can be some seconds old",
     "type": "object",
     "required": [
      "version",
      "since",
      "compared",
+     "skipped",
      "newly_allowed",
      "newly_denied"
     ],
@@ -2133,6 +2148,11 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "compared": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "skipped": {
+      "description": "Decisions that were not compared, because an instance had too much to do or K02 did not answer. No answer waits for a comparison.\n",
       "type": "integer",
       "minimum": 0
      },
@@ -2161,7 +2181,7 @@
       "$ref": "#/$defs/k03-decision.Action"
      },
      "rule": {
-      "description": "Rule that makes the difference; absent when a permit no longer applies",
+      "description": "Rule that makes the difference: one that permits or forbids now, or one that forbade before. Absent when nothing permits any more. A decision changed by several rules counts for each of them.\n",
       "$ref": "#/$defs/k03-decision.RuleId"
      },
      "count": {

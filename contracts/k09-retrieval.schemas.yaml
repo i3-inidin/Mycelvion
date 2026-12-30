@@ -307,6 +307,11 @@ $defs:
       - $ref: "#/$defs/SourceSettings"
       - type: object
         properties:
+          remove:
+            description: Settings that the source loses; each is then as in a new source that does not name it
+            type: array
+            uniqueItems: true
+            items: { type: string, enum: [space, organisation_group, labels, data_class_default, max_rights_age] }
           stopped:
             description: >
               A stopped source delivers nothing and nothing of it is released any more; its items stay

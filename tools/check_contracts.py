@@ -13,6 +13,7 @@ Checks (each failure is printed as "path: message"):
    every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
 8. Every service has a unit.json that matches contracts/k18-unit.schema.yaml and names its directory.
 9. The collector of K15 keeps exactly the names of contracts/k15-telemetry.yaml.
+10. The alert rules of K15 use only measurements and labels of that contract, and each has its tests.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
 """
@@ -24,6 +25,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import yaml
+from contracts import alert_rules
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
@@ -33,6 +35,8 @@ SKIP = {".git", "node_modules"}
 UNPORTABLE = re.compile(r"\(\?<?[=!]|\\[1-9]")
 # How the collector keeps names and covers people: a place and a list in JSON, or a place and a text.
 KEPT = re.compile(r"keep_keys\((resource|datapoint|span|log)\.attributes, (\[.*\])\)")
+SENDER = 'set(resource.attributes["service.name"], otelcol.client.metadata["mycelvion-caller"][0])'
+MARKED = re.compile(r'set\((datapoint|span|log)\.attributes\["(\w+)"\], [^\n]*')
 COVERED = re.compile(r'replace\w+\((datapoint|span|log)\.\w+, (?:"value", )?("\\\\b[^"]*"), "\[person\]"\)')
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 errors: list[str] = []
@@ -193,16 +197,21 @@ def check_collector() -> None:
     path = ROOT / "services/k15-collector/files/collector.yaml"
     rules = load(path)["processors"]["transform"]
     signals = {"metric": "datapoint", "trace": "span", "log": "log"}
+    places = {"metric": {"all"}, "trace": {"all", "steps"}, "log": {"all", "steps", "logs"}}
     for signal, place in signals.items():
         statements = [line for group in rules[f"{signal}_statements"] for line in group["statements"]]
         kept = {found[1]: json.loads(found[2]) for line in statements if (found := KEPT.fullmatch(line))}
-        names = [each["name"] for each in contract["names"] if place == "log" or each["place"] == "all"]
+        names = [each["name"] for each in contract["names"] if each["place"] in places[signal]]
         if kept.get(place) != names:
             fail(path, f"{signal}: the names are not those of contracts/k15-telemetry.yaml")
-        # The name of the sender comes from its certificate, not from its report.
-        sender = [each["name"] for each in contract["sender"] if each["name"] != "service.name"]
-        if kept.get("resource") != sender:
+        if kept.get("resource") != [each["name"] for each in contract["sender"]]:
             fail(path, f"{signal}: the names for the sender are not those of the contract")
+        # The name of the sender comes from its certificate, not from its report.
+        if SENDER not in statements:
+            fail(path, f"{signal}: the name of the sender is not that of its certificate")
+        marks = {found.groups() for line in statements if (found := MARKED.fullmatch(line))}
+        if marks != {(place, each["name"]) for each in contract["collector"]}:
+            fail(path, f"{signal}: the marks of the collector are not those of the contract")
         covered = [json.loads(found[2]) for line in statements if (found := COVERED.fullmatch(line))]
         if set(covered) != {contract["values"]["person"]} or len(covered) != (2 if place == "log" else 1):
             fail(path, f"{signal}: people are not covered as the contract says")
@@ -216,6 +225,7 @@ def main() -> int:
     check_indexes()
     check_units()
     check_collector()
+    alert_rules.check(ROOT, fail)
     for line in errors:
         print(line)
     print(f"{len(errors)} problem(s)" if errors else "contracts and documents: ok")

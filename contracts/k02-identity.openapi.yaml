@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.18.0
+  version: 0.21.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -51,14 +51,17 @@ paths:
       tags: [OIDC]
       operationId: discovery
       security: []
-      summary: OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)
-      description: "OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)."
+      summary: What a client of K02 has to know (OpenID Connect Discovery 1.0, RFC 8414)
+      description: >
+        All addresses begin with the issuer, which is the public address of K02. The components of the
+        platform do not need them: they call the operations of this contract at the address they know
+        K02 by.
       responses:
         "200":
           description: Provider metadata
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/ProviderMetadata" }
   /v1/jwks:
     get:
       tags: [OIDC]
@@ -81,26 +84,123 @@ paths:
                   keys:
                     type: array
                     items: { type: object }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/client-keys:
+    get:
+      tags: [OIDC]
+      operationId: clientKeys
+      security: []
+      summary: Keys with which K02 proves itself at the customer's IDM (private_key_jwt)
+      description: >
+        Keys with which K02 proves itself at the customer's IDM (private_key_jwt, served from
+        k18.verification-keys.v1). An IDM that reads the keys of its clients from an address
+        (jwks_uri) reads them here, so nobody has to do anything when K18 rotates them. They verify
+        no token of the platform. Without a connection for sign-in there is none.
+      responses:
+        "200":
+          description: JWK set (RFC 7517)
+          headers:
+            Cache-Control:
+              schema: { type: string, example: "max-age=300" }
+          content:
+            application/jwk-set+json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items: { type: object }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/par:
+    post:
+      tags: [OIDC]
+      operationId: pushAuthorization
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k01]
+      summary: Push the request for a sign-in (RFC 9126), authorization code flow with PKCE
+      description: >
+        K01 sends everything about a sign-in over its own connection; the browser of the person
+        carries only the returned request_uri to authorize, so nobody can read or change the request
+        there. The client is the component in the certificate. Its redirect addresses and scopes are
+        registered in the configuration (k02.configuration.v1). Everything up to the end of the
+        sign-in belongs to the run of this call. Errors follow RFC 6749 section 5.2.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "k02-identity.schemas.yaml#/$defs/AuthorizationRequest" }
+      responses:
+        "201":
+          description: Request kept
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/PushedAuthorization" }
+        "400":
+          description: OAuth error (RFC 6749, 5.2)
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+        "401":
+          description: The client is not the component in the certificate, or is not registered
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503":
+          description: The request cannot be kept, or no IDM is connected
+          content:
+            application/json:
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
   /v1/authorize:
     get:
       tags: [OIDC]
       operationId: authorize
       security: []
-      summary: Authorization code flow with PKCE (only client K01); redirects to the customer's IDM
-      description: "Authorization code flow with PKCE (only client K01); redirects to the customer's IDM."
+      summary: Start of a sign-in in the browser of the person; redirects to the customer's IDM
+      description: >
+        K01 redirects the browser here with the request_uri from pushAuthorization, which is good
+        once. K02 sets a cookie by which it recognises the browser when it comes back from the IDM.
+        If the IDM cannot be asked, the browser goes back to K01 with the error
+        temporarily_unavailable. K01's outer edge passes this path and that of callback on to K02.
       parameters:
-        - { name: response_type, in: query, required: true, schema: { const: code } }
         - { name: client_id, in: query, required: true, schema: { type: string } }
-        - { name: redirect_uri, in: query, required: true, schema: { type: string, format: uri } }
-        - { name: scope, in: query, required: true, schema: { type: string } }
-        - { name: state, in: query, required: true, schema: { type: string } }
-        - { name: code_challenge, in: query, required: true, schema: { type: string } }
-        - { name: code_challenge_method, in: query, required: true, schema: { const: S256 } }
-        - { name: dpop_jkt, in: query, required: true, schema: { type: string } }
-        - { name: idp_hint, in: query, required: false, schema: { type: string } }
+        - { name: request_uri, in: query, required: true, schema: { type: string } }
       responses:
         "302":
-          description: Redirect to the IDM, or back to K01 with code or error
+          description: Redirect to the IDM, or back to K01 with an error
+        "400": { $ref: "#/components/responses/NoSignIn" }
+        "500": { $ref: "#/components/responses/NoSignIn" }
+        "503": { $ref: "#/components/responses/NoSignIn" }
+  /v1/callback/{connection}:
+    get:
+      tags: [OIDC]
+      operationId: callback
+      security: []
+      summary: Return of the browser from the customer's IDM; redirects to K01
+      description: >
+        Redirect address of K02 at the IDM; every connection has its own. K02 asks the IDM who the
+        person is and sends the browser back to the address in the pushed request: with code, state
+        and iss (RFC 9207), or with error, state and iss. The errors are access_denied (the person
+        may not sign in), login_required (K01 starts again with prompt=login), temporarily_unavailable
+        and server_error. The exact reason is in K13 (entry k02.sign-in) and in K02's log. A code is
+        good once and for 60 seconds.
+      parameters:
+        - { name: connection, in: path, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: iss, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "302":
+          description: Redirect to K01 with a code or an error
+        "400": { $ref: "#/components/responses/NoSignIn" }
+        "500": { $ref: "#/components/responses/NoSignIn" }
+        "503": { $ref: "#/components/responses/NoSignIn" }
   /v1/token:
     post:
       tags: [OIDC]
@@ -109,8 +209,14 @@ paths:
       x-mycelvion-consumers: [all]
       summary: Token endpoint (authorization code, token exchange RFC 8693, client credentials with mTLS RFC 8705)
       description: >
-        Every request carries a DPoP proof (RFC 9449). Errors follow RFC 6749 section 5.2
-        and never name the failed check; the reason is in K13 (entry k02.token.exchange).
+        Every request carries a DPoP proof (RFC 9449); the new token is bound to the key of this
+        proof. The caller is the component in the certificate. On its own account it gets a token
+        only if the configuration lists it. In an exchange the subject token must be made out to it,
+        the token of an agent is refused, and rights, area and lifetime never grow. A code begins the
+        session of a person at a unit of K01; the id_token stands for this session, and with it the
+        unit gets every further token (K02 LLD part 4, section 4). A code that comes a second time
+        ends the session. Errors follow RFC 6749 section 5.2, also for a request that breaks this
+        contract. They never name the failed check; the reason is in K13 (entry k02.token.exchange).
       parameters:
         - name: DPoP
           in: header
@@ -132,12 +238,12 @@ paths:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/TokenResponse" }
         "400":
-          description: OAuth error (invalid_request, invalid_grant, invalid_target, invalid_scope, use_dpop_nonce)
+          description: OAuth error (RFC 6749, 5.2; RFC 9449, 5)
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
         "401":
-          description: Client authentication failed
+          description: Client authentication failed (no certificate)
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
@@ -146,6 +252,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+  /v1/sessions/{session}:
+    parameters:
+      - { name: session, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    delete:
+      tags: [OIDC]
+      operationId: endSession
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k01]
+      summary: End the session of a person who signs out
+      description: >
+        From now on the id_token with this sid gives no access token any more. K01 forgets the tokens
+        it already has; they run out within 5 minutes. A session that has ended already is no error,
+        that of another unit is one. The person stays signed in at the IDM.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "204":
+          description: The session has ended
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/revocations:
     get:
       tags: [Revocation]
@@ -154,7 +283,11 @@ paths:
         - mtls: []
       x-mycelvion-consumers: [all]
       summary: Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s
-      description: "Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s."
+      description: >
+        Cut-off times and revoked delegations since a point in time; verifiers poll every 10 s. The
+        answer is complete up to its until, which is the since of the next call. It also has entries
+        recorded a little later, so a verifier gets an entry several times. An entry stays in the
+        list as long as a token can live that it cuts off.
       parameters:
         - name: since
           in: query
@@ -166,6 +299,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/RevocationList" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/runtimes:
     post:
       tags: [Runtimes]
@@ -272,7 +408,16 @@ paths:
     get:
       tags: [Agents]
       operationId: getAgent
-      description: "Get agent. Returns: agent definition."
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
+      x-mycelvion-consumers: [k01, k03, k04, k05, k06, k07, k09, k10, k11, k12, k14, k15, k16, k17, k19, k20, k21]
+      summary: One agent definition, with those who answer for it
+      description: >
+        An agent definition with its owner and responsible person. Without a token only K21 asks, on its
+        own account (purpose system.incidents), to find who answers for an agent that something was
+        reported about.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -584,7 +729,9 @@ paths:
       tags: [Facts]
       operationId: getFacts
       summary: Facts about a principal for K03 decisions (state, groups, areas, delegation)
-      description: Only for K03, K10 (rules for groups), K16 and K17 (K22 certificate). Contains pseudonyms only.
+      description: >
+        Only for K03, K10 (rules for groups), K16 and K17 (K22 certificate). Contains pseudonyms
+        only. The services K02 knows are the components that the configuration lists.
       security:
         - mtls: []
       x-mycelvion-consumers: [k03, k10, k16, k17]
@@ -602,8 +749,10 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/Facts" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/people/lookups:
     post:
       tags: [Facts]
@@ -763,6 +912,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
+    NoSignIn:
+      description: The sign-in cannot go on here; a text for the person at the browser
+      content:
+        text/plain:
+          schema: { type: string }
     Halted:
       description: K13 or K18 unavailable; nothing was changed (I-03)
       content:

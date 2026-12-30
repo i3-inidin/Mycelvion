@@ -33,12 +33,27 @@ const (
 func Listen(
 	ctx context.Context, listener net.Listener, settings *tls.Config, handler http.Handler, log *slog.Logger,
 ) error {
+	return serve(ctx, handler, log, func(web *http.Server) error {
+		web.TLSConfig = settings
+		return web.ServeTLS(listener, "", "")
+	})
+}
+
+// ListenPlain does the same without TLS. It is only for the way between a companion and its program,
+// which knows no certificates with ML-DSA: nobody else may reach the listener (K18 LLD 5.1).
+func ListenPlain(ctx context.Context, listener net.Listener, handler http.Handler, log *slog.Logger) error {
+	return serve(ctx, handler, log, func(web *http.Server) error { return web.Serve(listener) })
+}
+
+// serve runs a server with the limits every unit has and ends it in order.
+func serve(
+	ctx context.Context, handler http.Handler, log *slog.Logger, listen func(web *http.Server) error,
+) error {
 	base, stop := context.WithCancel(context.WithoutCancel(ctx))
 	defer stop()
 	unused := &connections{since: map[net.Conn]time.Time{}}
 	web := &http.Server{
 		Handler:           handler,
-		TLSConfig:         settings,
 		ReadHeaderTimeout: headerTimeout,
 		ReadTimeout:       readTimeout,
 		IdleTimeout:       idleTimeout,
@@ -50,7 +65,7 @@ func Listen(
 		},
 	}
 	ended := make(chan error, 1)
-	go func() { ended <- web.ServeTLS(listener, "", "") }()
+	go func() { ended <- listen(web) }()
 	select {
 	case err := <-ended:
 		return fmt.Errorf("serve: %w", err)

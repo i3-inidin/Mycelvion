@@ -1,0 +1,21 @@
+{
+  "areas": ["default"],
+  "connections": [
+    {
+      "id": "staff",
+      "issuer": "https://idm.example.org/realms/customer",
+      "sign_in": {
+        "client_id": "mycelvion",
+        "trust_anchor": "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n",
+        "allowed_groups": ["staff"]
+      }
+    }
+  ],
+  "clients": [
+    {
+      "name": "k01",
+      "redirects": ["https://mycelvion.example.org/signed-in"],
+      "scopes": ["read:knowledge", "read:model"]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 30 Dec 2026, draft 0.2 (interfaces to K03, K17 and K18) |
 | **Build stage** | 1 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K05, 3.1 (F3, F6), 4.1, 7.1, I-01, I-03, I-07, I-10, I-13; [ADR-0009](../../decisions/ADR-0009.md), [ADR-0012](../../decisions/ADR-0012.md); [K09 LLD](../K09-knowledge-layer/lld.md), [K10 LLD](../K10-model-gateway/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -34,10 +34,15 @@ K05 answers people's questions **only from approved evidence**. Every answer nam
 | Direction | Interface | Contract |
 |---|---|---|
 | Provided | Conversations, questions (streaming), answers, feedback | `k05.assistant.v1` (OpenAPI) |
+| Provided | Conversations of a person who asked for access to their data, for K17 | `k05.assistant.v1` |
 | Provided | Events: answer delivered, abstained, feedback | `k05.events.v1` (AsyncAPI) |
 | Used | Retrieval, passages | `k09.retrieval.v1` |
 | Used | Generation | `k10.model.v1` |
-| Used | Personal memory (read), feedback and run record | `k12.experience.v1` |
+| Used | Deletions, to take out what rests on them (I-09) | `k09.retrieval.v1`, `k09.events.v1` |
+| Used | Personal memory (read), feedback; K12 takes the run record from the events | `k12.experience.v1` |
+| Used | Data classes | `k03.catalogues.v1` |
+| Used | Requests about personal data, legal holds | `k17.events.v1`, `k17.privacy.v1` |
+| Used | Data keys of the conversations | `k18.key-service.v1` |
 | Used | Evidence | `k13.evidence.v1` |
 | Used | Halt | `k14.halt.v1` |
 

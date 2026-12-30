@@ -26,7 +26,7 @@ $defs:
         type: string
         enum: [Document, KnowledgeSpace, KnowledgeScope, PersonalStore, Model, ModelCatalogue, Target, Group, Agent,
                ExternalAgent, RegistryEntry, Feature, Secret, HaltScope, PolicySet, RuleSet,
-               AuditScope, CostScope]
+               AuditScope, CostScope, PrivacyScope, Incident, IncidentRules]
       id: { type: string, minLength: 1, maxLength: 256 }
       attributes: { $ref: "#/$defs/ResourceAttributes" }
   ResourceAttributes:
@@ -48,6 +48,12 @@ $defs:
         minLength: 1
         maxLength: 64
       responsible: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      owners:
+        description: Everybody who answers for the resource; an empty list says that nobody does
+        type: array
+        maxItems: 20
+        uniqueItems: true
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       readers: { $ref: "#/$defs/GroupList" }
       reader_persons:
         type: array
@@ -430,8 +436,9 @@ $defs:
         $ref: "common.yaml#/$defs/Hash"
       signature:
         description: >
-          Signature of K03 (K18, key k03.policy) over the version; from its activation on. Baseline and
-          default are signed with the product release instead.
+          Signature of K03 (K18, key k03.policy) from the activation of the version on, without its
+          payload: the canonical JSON (RFC 8785) of set, area, version and hash. Baseline and default
+          are signed with the product release instead.
         $ref: "common.yaml#/$defs/SignatureSet"
       co_determination: { type: boolean }
       proposed_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
@@ -471,12 +478,19 @@ $defs:
       version: { type: integer, minimum: 1 }
       mode: { type: string, enum: [shadow, active, rollback] }
   ShadowReport:
+    description: Every number counts decisions about one resource and can be some seconds old
     type: object
-    required: [version, since, compared, newly_allowed, newly_denied]
+    required: [version, since, compared, skipped, newly_allowed, newly_denied]
     properties:
       version: { type: integer, minimum: 1 }
       since: { $ref: "common.yaml#/$defs/Timestamp" }
       compared: { type: integer, minimum: 0 }
+      skipped:
+        description: >
+          Decisions that were not compared, because an instance had too much to do or K02 did not
+          answer. No answer waits for a comparison.
+        type: integer
+        minimum: 0
       newly_allowed: { type: array, items: { $ref: "#/$defs/ShadowDifference" } }
       newly_denied: { type: array, items: { $ref: "#/$defs/ShadowDifference" } }
   ShadowDifference:
@@ -485,7 +499,10 @@ $defs:
     properties:
       action: { $ref: "#/$defs/Action" }
       rule:
-        description: Rule that makes the difference; absent when a permit no longer applies
+        description: >
+          Rule that makes the difference: one that permits or forbids now, or one that forbade
+          before. Absent when nothing permits any more. A decision changed by several rules counts for
+          each of them.
         $ref: "#/$defs/RuleId"
       count: { type: integer, minimum: 1 }
 

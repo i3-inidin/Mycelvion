@@ -1,0 +1,190 @@
+# Key rules (contract k18.key-rules.v1): what every purpose of the key catalogue is for, who may use
+# it and how long its keys live. K18 LLD, sections 3 and 4.3. Part of k18-keys and of its image; an
+# installation gets other rules only as a document that INIDIN OÜ has signed. Licence: AGPL-3.0-only
+#
+# purpose         <component>.<name>; only this component uses it
+# algorithms      signing keys; two algorithms always sign together (4.11). Without it the purpose has
+#                 a wrapping key (AES-256-GCM)
+# sign, wrap, unwrap, create, rotate, destroy
+#                 who may do this: a component with all its units, or one unit by its name. What is not
+#                 named, nobody may do; K18 itself creates, rotates and removes keys as the rules say
+# ring            the keys belong to a person: one ring per person, or per person, year and retention
+#                 class
+# user_bound      signs, unwraps and is created only with the access token of the person of the
+#                 ring. Wrapping opens nothing and needs none
+# sign_in_max_s   and only if this person has signed in at most so many seconds ago
+# rotation_days   age at which a new version takes over; without it never
+# keep_days       how long a replaced version still verifies; without it until its destruction
+# max_per_second  uses by one component at one instance of K18
+# continues       halt: goes on during a halt, because it is needed to see, prove or end one (K14 LLD
+#                 3.9). evidence: goes on when K13 has not taken over the journal for 15 minutes
+# on_request      exists only when its component has created it
+#
+# k18.secret and k18.backup get their callers together with the units of K18 that use them (part 3
+# and 6.2 of the LLD); until then nobody can use them.
+contract: k18.key-rules.v1
+x-mycelvion-consumers: [k18]
+version: 0.1.1
+rules:
+  - purpose: k01.edge-tls
+    algorithms: [ES256]
+    sign: [k01]
+    create: [k01]
+    rotate: [k01]
+    max_per_second: 2000
+    continues: [halt]
+    on_request: true
+  - purpose: k01.data
+    wrap: [k01]
+    unwrap: [k01]
+    rotation_days: 365
+    max_per_second: 1000
+  - purpose: k02.access-token
+    algorithms: [ML-DSA-65]
+    sign: [k02]
+    rotation_days: 30
+    keep_days: 2
+    max_per_second: 2000
+    continues: [halt]
+  - purpose: k02.external-token
+    algorithms: [ES256]
+    sign: [k02]
+    create: [k02]
+    rotation_days: 30
+    keep_days: 2
+    max_per_second: 500
+    continues: [halt]
+    on_request: true
+  - purpose: k02.task-plan
+    algorithms: [ML-DSA-65]
+    sign: [k02]
+    rotation_days: 30
+    keep_days: 365
+    max_per_second: 500
+  - purpose: k02.order
+    algorithms: [ML-DSA-65]
+    ring: person
+    user_bound: true
+    sign_in_max_s: 300
+    sign: [k02]
+    create: [k02]
+    destroy: [k17]
+    rotation_days: 365
+    max_per_second: 100
+  - purpose: k02.data
+    wrap: [k02]
+    unwrap: [k02]
+    rotation_days: 365
+    max_per_second: 2000
+    continues: [halt]
+  - purpose: k03.policy
+    algorithms: [EdDSA, ML-DSA-65]
+    sign: [k03]
+    rotation_days: 365
+    max_per_second: 20
+  - purpose: k04.package
+    algorithms: [EdDSA, ML-DSA-65]
+    sign: [k04]
+    rotation_days: 365
+    max_per_second: 20
+  - purpose: k05.data
+    wrap: [k05]
+    unwrap: [k05]
+    rotation_days: 365
+    max_per_second: 1000
+  - purpose: k07.data
+    wrap: [k07]
+    unwrap: [k07]
+    rotation_days: 365
+    max_per_second: 1000
+  - purpose: k09.data
+    wrap: [k09]
+    unwrap: [k09]
+    rotation_days: 365
+    max_per_second: 2000
+  - purpose: k11.receipt
+    algorithms: [ES256, ML-DSA-65]
+    sign: [k11]
+    rotation_days: 30
+    max_per_second: 2000
+  - purpose: k11.rule-document
+    algorithms: [EdDSA, ML-DSA-65]
+    sign: [k11]
+    rotation_days: 365
+    max_per_second: 20
+  - purpose: k11.decision
+    algorithms: [ML-DSA-65]
+    sign: [k11]
+    rotation_days: 30
+    keep_days: 365
+    max_per_second: 2000
+  - purpose: k12.data
+    wrap: [k12]
+    unwrap: [k12]
+    rotation_days: 365
+    max_per_second: 1000
+  - purpose: k12.user
+    ring: person
+    user_bound: true
+    wrap: [k12]
+    unwrap: [k12]
+    create: [k12]
+    destroy: [k12, k17]
+    rotation_days: 365
+    max_per_second: 1000
+  - purpose: k13.checkpoint
+    algorithms: [EdDSA, ML-DSA-65]
+    sign: [k13]
+    rotation_days: 90
+    max_per_second: 50
+    continues: [halt, evidence]
+  - purpose: k13.data
+    wrap: [k13]
+    unwrap: [k13]
+    rotation_days: 365
+    max_per_second: 1000
+    continues: [halt]
+  - purpose: k13.person
+    ring: person-year-class
+    wrap: [k13]
+    unwrap: [k13]
+    create: [k13]
+    destroy: [k13, k17]
+    max_per_second: 4000
+    continues: [halt]
+  - purpose: k14.release
+    algorithms: [EdDSA, ML-DSA-65]
+    sign: [k14]
+    rotation_days: 365
+    max_per_second: 20
+    continues: [halt]
+  - purpose: k17.proof
+    algorithms: [EdDSA, ML-DSA-65]
+    sign: [k17]
+    rotation_days: 365
+    max_per_second: 20
+  - purpose: k18.journal
+    algorithms: [EdDSA, ML-DSA-65]
+    rotation_days: 90
+    max_per_second: 50
+    continues: [halt, evidence]
+  - purpose: k18.pq-wrap
+    rotation_days: 365
+    max_per_second: 4000
+    continues: [halt, evidence]
+    on_request: true
+  - purpose: k18.secret
+    rotation_days: 365
+    max_per_second: 1000
+    continues: [halt]
+    on_request: true
+  - purpose: k18.backup
+    rotation_days: 365
+    max_per_second: 100
+    continues: [halt]
+    on_request: true
+  - purpose: k19.action-token
+    algorithms: [ML-DSA-65]
+    sign: [k19]
+    rotation_days: 30
+    max_per_second: 2000

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -18,6 +19,8 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 )
@@ -140,6 +143,58 @@ func TestAnOutageIsReportedAndEnds(t *testing.T) {
 	}
 }
 
+// A unit that needs its database is not ready without it; one that goes on says so in a notice.
+func TestAnOutageIsAReasonOrANotice(t *testing.T) {
+	installation, units := servicetest.New(t), map[string]*unit.Health{}
+	for name, options := range map[string][]store.Option{"needed": nil, "dispensable": {store.Dispensable}} {
+		_, err := unittest.Run(t, installation, "k09", storetest.Settings(t, installation),
+			func(ctx context.Context, base *unit.Base) error {
+				units[name] = base.Health
+				_, err := store.Open(ctx, base, nil, "", options...)
+				return err
+			})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	named := func(texts []string) bool {
+		return slices.ContainsFunc(texts, func(text string) bool { return strings.HasPrefix(text, "database: ") })
+	}
+	storetest.Outage(t, func() {
+		for name, health := range units {
+			report := health.Report()
+			if named(report.Reasons) != (name == "needed") || named(report.Notices) != (name == "dispensable") {
+				t.Errorf("%s: reasons %v, notices %v", name, report.Reasons, report.Notices)
+			}
+		}
+	})
+}
+
+func TestTheLastWorkStillReachesTheDatabase(t *testing.T) {
+	installation := servicetest.New(t)
+	settings := storetest.Settings(t, installation)
+	stop, err := unittest.Run(t, installation, "k09", settings, func(ctx context.Context, base *unit.Base) error {
+		opened, err := store.Open(ctx, base, schema(note), "")
+		if err != nil {
+			return err
+		}
+		opened.Last(func(context.Context) error { return errors.New("this does not keep the next from its turn") })
+		opened.Last(func(ctx context.Context) error { return opened.Write(ctx, add(ctx, 1)) })
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	again, err := storetest.OpenWith(t, installation, settings, schema(note))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found := count(t, again); found != 1 {
+		t.Errorf("%d notes after the end of the unit", found)
+	}
+}
+
 func TestSchemaMovesForwardOnce(t *testing.T) {
 	installation := servicetest.New(t)
 	settings := storetest.Settings(t, installation)
@@ -157,6 +212,23 @@ func TestSchemaMovesForwardOnce(t *testing.T) {
 	} {
 		if _, err := storetest.OpenWith(t, installation, settings, steps); !errors.Is(err, store.ErrSchema) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestALibraryHasTablesOfItsOwn(t *testing.T) {
+	installation := servicetest.New(t)
+	settings := storetest.Settings(t, installation)
+	library, unit := store.Part{Name: "notes", Files: schema(note)}, schema("ALTER TABLE note ADD more text")
+	for range 2 {
+		if _, err := storetest.OpenWith(t, installation, settings, unit, library); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"", "store", "unit"} {
+		library.Name = name
+		if _, err := storetest.OpenWith(t, installation, settings, unit, library); !errors.Is(err, store.ErrSchema) {
+			t.Errorf("a library with the name %q: %v", name, err)
 		}
 	}
 }
