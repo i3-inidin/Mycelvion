@@ -18,7 +18,6 @@ use serde_json::Value;
 
 /// Nothing is answered without the table of keys and the journal.
 const NO_JOURNAL: &str = "k18.halted.journal";
-const NOT_BUILT: &str = "k18.unavailable.not_built";
 
 /// One request for every operation of the contract, and what it is answered with.
 const REQUESTS: [(&str, &str, &str, &str); 11] = [
@@ -53,13 +52,13 @@ const REQUESTS: [(&str, &str, &str, &str); 11] = [
         "/v1/destructions",
         r#"{"ring": "k12.user/p-01h2xcejqtf2nbrexx3vqjhp41", "reason": "compromise",
             "request": "019413b1-8a40-7000-8000-000000000001"}"#,
-        NOT_BUILT,
+        NO_JOURNAL,
     ),
     (
         "GET",
         "/v1/destructions/019413b1-8a40-7000-8000-000000000002",
         "",
-        NOT_BUILT,
+        NO_JOURNAL,
     ),
     ("GET", "/v1/health", "", "halted"),
     ("GET", "/v1/jwks/k19.action-token", "", NO_JOURNAL),

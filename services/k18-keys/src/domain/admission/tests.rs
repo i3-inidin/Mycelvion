@@ -133,6 +133,25 @@ fn without_evidence_only_the_evidence_chain_goes_on() {
 }
 
 #[test]
+fn nothing_is_destroyed_while_something_is_wrong() {
+    let halted = admission(Switch {
+        is_halted: true,
+        ..Switch::default()
+    });
+    let behind = admission(Switch::default());
+    let long_ago = Timestamp::now().before(Duration::from_hours(1));
+    behind.backlog().note(Some(long_ago));
+    let (k13, ring) = (call("k13", None), format!("k13.person/{PERSON}/2026/short"));
+    for (admission, expected) in [(&halted, "halted.halt"), (&behind, "halted.evidence")] {
+        let found = code(admission, &k13, Operation::Destroy, &ring);
+        assert_eq!(found, expected);
+        let refused = admission.check_stops(&k13).unwrap_err();
+        assert_eq!(refused.code(), expected);
+    }
+    assert_eq!(code(&halted, &k13, Operation::Wrap, &ring), "");
+}
+
+#[test]
 fn a_component_has_a_rate() {
     let admission = admission(Switch::default());
     let sign = |caller| {

@@ -18,6 +18,7 @@ use tokio::time::sleep;
 use tracing::{info, warn};
 
 use crate::adapters::database::{Access, Database, Entries};
+use crate::adapters::holds::Holds;
 use crate::adapters::test_store::TestStore;
 use crate::api::{Api, Refusals};
 use crate::config::Config;
@@ -61,22 +62,26 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let mut kernel = Kernel::new(base);
     let (halts, cutoffs) = (kernel.halts(false)?, kernel.revocations()?);
     let evidence = kernel.evidence()?;
+    let holds = Holds::new(base)?;
     base.settings.check()?;
     let access = Arc::new(Access::new(config.database, Arc::clone(&base.identity)));
     let table = open(base, &access).await?;
     let (entries, writer) = Entries::new(access);
     base.run("journal", writer);
     let journal: Arc<dyn Journal> = Arc::new(entries);
-    let sections = Arc::clone(&table);
+    let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
     let ports = Ports {
         table,
         store: Arc::new(TestStore::open(config.keys)?),
         journal: Arc::clone(&journal),
         sections,
+        destructions,
         evidence: Arc::new(evidence),
         halts,
+        holds: Arc::new(holds),
     };
-    let facade = Arc::new(Facade::new(Rules::parse(api::RULES)?, ports));
+    let rules = Rules::parse(api::RULES)?;
+    let facade = Arc::new(Facade::new(rules, config.backups, ports));
     look_after_store(base, &facade).await;
     look_after_evidence(base, &facade).await?;
     take_over(base, "upkeep", &facade, |facade| {

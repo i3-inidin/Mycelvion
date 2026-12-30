@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-key-service.openapi.yaml contracts/k18-key-service.schemas.yaml by tools/contracts/generate.py",
  "contract": "k18.key-service.v1",
- "version": "0.6.2",
+ "version": "0.6.3",
  "consumers": [
   "k01",
   "k02",
@@ -1087,6 +1087,7 @@
     ],
     "properties": {
      "key": {
+      "description": "One version of the key of a ring; only for the reasons compromise and replacement",
       "$ref": "#/$defs/common.KeyRef"
      },
      "ring": {
@@ -1134,6 +1135,7 @@
      "requested",
      "grade"
     ],
+    "description": "How far a destruction is, with its proof. K18 signs the canonical JSON (RFC 8785) of all fields except state, signature and evidence, together with the type k18.destruction.\n",
     "properties": {
      "id": {
       "$ref": "#/$defs/common.Id"
@@ -1150,7 +1152,20 @@
        "type": "integer"
       }
      },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "data_subject_erasure",
+       "retention_end",
+       "compromise",
+       "replacement"
+      ]
+     },
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
      "state": {
+      "description": "requested means that nobody can use the key any more, executed that the key store has destroyed it, complete that no backup has it either\n",
       "type": "string",
       "enum": [
        "requested",

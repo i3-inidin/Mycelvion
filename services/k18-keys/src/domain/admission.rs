@@ -125,6 +125,19 @@ impl Admission {
         rule.ok_or_else(|| Refusal::Rule(denied()))
     }
 
+    /// Returns the rule of a purpose when it lets the caller do anything with the keys.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal::Rule`] when it does not, or when nobody has heard of the purpose.
+    pub fn any_rule(&self, call: &Call, purpose: &str) -> Result<&Rule, Refusal> {
+        let caller = call.caller.as_deref().unwrap_or_default();
+        let rule = self.rules.of(purpose);
+        let rule = rule.filter(|rule| rule.concerns(caller));
+        let denied = || format!("{caller} has nothing to do with {purpose}");
+        rule.ok_or_else(|| Refusal::Rule(denied()))
+    }
+
     /// Checks everything else that does not depend on the state of a key.
     ///
     /// # Errors
@@ -141,10 +154,12 @@ impl Admission {
         if rule.user_bound && operation.needs_person() {
             check_person(call, target)?;
         }
-        if !rule.continues(Stop::Halt) {
+        // Nothing waits for a destruction, and nobody can undo one.
+        let goes_on = |stop| operation != Operation::Destroy && rule.continues(stop);
+        if !goes_on(Stop::Halt) {
             self.halts.check(call)?;
         }
-        if !rule.continues(Stop::Evidence) {
+        if !goes_on(Stop::Evidence) {
             self.backlog.check()?;
         }
         let caller = call.caller.as_deref().unwrap_or_default();
@@ -155,6 +170,17 @@ impl Admission {
             let reason = format!("{caller} uses {purpose} more than {most} times a second");
             Err(Refusal::Rate(reason))
         }
+    }
+
+    /// Checks that neither a halt nor missing evidence stands in the way of what K18 does by itself
+    /// and nobody can undo.
+    ///
+    /// # Errors
+    ///
+    /// Returns the problem of a halt, or [`Refusal::Evidence`].
+    pub fn check_stops(&self, call: &Call) -> Result<(), Refusal> {
+        self.halts.check(call)?;
+        self.backlog.check()
     }
 
     /// Reports whether a version is halted itself. That holds for every purpose, and also while

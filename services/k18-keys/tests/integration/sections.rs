@@ -7,7 +7,7 @@ use k18_keys::domain::facade::SignOrder;
 use k18_keys::domain::journal::{Chain, Record};
 use k18_keys::domain::store::Input;
 use mycelvion_contract::with_causes;
-use mycelvion_jose_pq::{Algorithm, Header, SignatureSet};
+use mycelvion_jose_pq::{Algorithm, SignatureSet};
 use mycelvion_wire::{KeyRef, Timestamp};
 use serde_json::json;
 
@@ -72,11 +72,8 @@ async fn a_section_is_signed_and_handed_over_once() {
     let statement = "SELECT signature, evidence FROM sections";
     let row = session.query_typed_one(statement, &[]).await.unwrap();
     let signature = SignatureSet::parse(row.get::<_, &str>(0).as_bytes()).unwrap();
-    let keys = bench.facade.verification_keys("k18.journal", None).await;
-    let keys = keys.unwrap();
-    let key_of = |header: &Header| keys.find(header.key_id.as_deref()?).cloned();
     let signed = section.statement().unwrap();
-    signature.verify(Some(&signed), key_of).unwrap();
+    bench.verifies(&signed, &signature).await;
     let place = format!("1@{}", section.content.last_hash);
     assert_eq!(row.get::<_, &str>(1), place);
 

@@ -4,6 +4,7 @@
 mod attest;
 mod create;
 mod describe;
+mod destroy;
 mod evidence;
 mod proofs;
 mod publish;
@@ -13,12 +14,14 @@ mod upkeep;
 mod wrap;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use mycelvion_contract::with_causes;
 use mycelvion_wire::{KeyRef, Timestamp};
 
 use super::Refusal;
 use super::admission::{Admission, Halts};
+use super::destruction::{Destructions, LegalHolds};
 use super::evidence::Evidence;
 use super::journal::{Journal, JournalRef, Outcome, Record};
 use super::keys::{KeyTable, KeyVersion};
@@ -30,6 +33,7 @@ use proofs::Proofs;
 
 pub use create::CreateOrder;
 pub use describe::Description;
+pub use destroy::DestroyOrder;
 pub use proofs::Health;
 pub use sign::{SignOrder, Signature, Signed};
 pub use wrap::{Opened, UnwrapOrder, WrapOrder, Wrapped};
@@ -44,10 +48,14 @@ pub struct Ports {
     pub journal: Arc<dyn Journal>,
     /// The sections of all journals.
     pub sections: Arc<dyn Sections>,
+    /// The destructions of keys.
+    pub destructions: Arc<dyn Destructions>,
     /// The evidence chain of K13.
     pub evidence: Arc<dyn Evidence>,
     /// The halts of K14.
     pub halts: Arc<dyn Halts>,
+    /// The legal holds of K17.
+    pub holds: Arc<dyn LegalHolds>,
 }
 
 /// The only way to the keys of an installation.
@@ -57,16 +65,21 @@ pub struct Facade {
     store: Arc<dyn KeyStore>,
     journal: Arc<dyn Journal>,
     sections: Arc<dyn Sections>,
+    destructions: Arc<dyn Destructions>,
     evidence: Arc<dyn Evidence>,
+    holds: Arc<dyn LegalHolds>,
+    /// How long backups keep what is destroyed here.
+    backups: Duration,
     proofs: Proofs,
 }
 
 impl Facade {
-    /// Puts the facade together. It serves a purpose as soon as
+    /// Puts the facade together. Backups keep for some time what it has destroyed, which stands in
+    /// every certificate. It serves a purpose as soon as
     /// [`look_after_store`](Self::look_after_store) has seen its keys work and
     /// [`look_after_evidence`](Self::look_after_evidence) how far K13 is.
     #[must_use]
-    pub fn new(rules: Rules, ports: Ports) -> Self {
+    pub fn new(rules: Rules, backups: Duration, ports: Ports) -> Self {
         Self {
             proofs: Proofs::new(&rules),
             admission: Admission::new(rules, ports.halts),
@@ -74,7 +87,10 @@ impl Facade {
             store: ports.store,
             journal: ports.journal,
             sections: ports.sections,
+            destructions: ports.destructions,
             evidence: ports.evidence,
+            holds: ports.holds,
+            backups,
         }
     }
 
@@ -90,7 +106,9 @@ impl Facade {
             Some(version) => self.table.version(version).await?,
             None => self.table.current(key, Timestamp::now()).await?,
         };
-        let Some(version) = found else {
+        // A destroyed key can be created again, so it is missing for a caller that names none.
+        let is_there = |version: &KeyVersion| named.is_some() || version.destroyed_at.is_none();
+        let Some(version) = found.filter(is_there) else {
             // Without proof there is perhaps no key yet, which is no mistake of the caller.
             self.proofs.check(rule)?;
             let name = named.map_or(key, KeyRef::as_str);
@@ -99,11 +117,18 @@ impl Facade {
         if self.admission.is_halted(&version.reference) {
             return Err(Refusal::Halt(version.reference.to_string()));
         }
-        if version.store != self.store.name() {
-            let reason = format!("{} is in the store {}", version.reference, version.store);
-            return Err(Refusal::Store(reason.into()));
-        }
+        self.check_store(&version)?;
         Ok(version)
+    }
+
+    /// Checks that a version is in the key store that the facade works with.
+    fn check_store(&self, version: &KeyVersion) -> Result<(), Refusal> {
+        if version.store == self.store.name() {
+            Ok(())
+        } else {
+            let reason = format!("{} is in the store {}", version.reference, version.store);
+            Err(Refusal::Store(reason.into()))
+        }
     }
 
     /// Writes an entry with what is known so far.

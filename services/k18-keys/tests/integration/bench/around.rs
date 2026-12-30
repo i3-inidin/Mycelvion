@@ -1,0 +1,239 @@
+//! What is around the facade in a test. Every part does its work until the test lets it fail.
+
+use std::future::ready;
+use std::sync::Mutex;
+
+use k18_keys::adapters::database::Entries;
+use k18_keys::adapters::test_store::TestStore;
+use k18_keys::api::ERRORS;
+use k18_keys::domain::Refusal;
+use k18_keys::domain::admission::Halts;
+use k18_keys::domain::destruction::{Destruction, LegalHolds};
+use k18_keys::domain::evidence::Evidence;
+use k18_keys::domain::journal::{Journal, JournalRef, Record};
+use k18_keys::domain::keys::{KeyVersion, Kind};
+use k18_keys::domain::sections::Section;
+use k18_keys::domain::store::{Created, Input, KeyStore};
+use mycelvion_callctx::{Call, Pending};
+use mycelvion_contract::{Catalogue, Problem};
+use mycelvion_wire::{EvidenceRef, Hash, KeyRef};
+use zeroize::Zeroizing;
+
+/// The journal of the database, as long as it takes entries.
+pub struct Limited {
+    entries: Entries,
+    /// The entries that it still takes.
+    pub left: Mutex<u32>,
+}
+
+impl Limited {
+    /// Lets the journal take everything at first.
+    pub fn new(entries: Entries) -> Self {
+        let left = Mutex::new(u32::MAX);
+        Self { entries, left }
+    }
+}
+
+impl Journal for Limited {
+    fn write(&self, record: Record) -> Pending<'_, Result<JournalRef, Refusal>> {
+        let mut left = self.left.lock().unwrap();
+        if *left == 0 {
+            return Box::pin(ready(Err(Refusal::Journal("it is full".into()))));
+        }
+        *left -= 1;
+        self.entries.write(record)
+    }
+}
+
+/// A key store that may lack an algorithm and counts how often a key is used.
+pub struct Counted {
+    store: TestStore,
+    lacks: Option<Kind>,
+    /// How often a key was used.
+    pub uses: Mutex<u32>,
+    /// Set while it destroys nothing.
+    pub is_stuck: Mutex<bool>,
+}
+
+impl Counted {
+    /// Counts the uses of a store.
+    pub fn new(store: TestStore, lacks: Option<Kind>) -> Self {
+        Self {
+            store,
+            lacks,
+            uses: Mutex::default(),
+            is_stuck: Mutex::default(),
+        }
+    }
+
+    fn count(&self) {
+        *self.uses.lock().unwrap() += 1;
+    }
+}
+
+impl KeyStore for Counted {
+    fn name(&self) -> &'static str {
+        self.store.name()
+    }
+
+    fn check(&self) -> Pending<'_, Result<(), Refusal>> {
+        self.store.check()
+    }
+
+    fn create<'a>(
+        &'a self,
+        version: &'a KeyRef,
+        kind: Kind,
+    ) -> Pending<'a, Result<Created, Refusal>> {
+        if self.lacks == Some(kind) {
+            return Box::pin(ready(Err(Refusal::Store("it has no such keys".into()))));
+        }
+        self.store.create(version, kind)
+    }
+
+    fn sign<'a>(
+        &'a self,
+        key: &'a KeyVersion,
+        input: &'a Input,
+    ) -> Pending<'a, Result<Vec<u8>, Refusal>> {
+        self.count();
+        self.store.sign(key, input)
+    }
+
+    fn wrap<'a>(
+        &'a self,
+        key: &'a KeyVersion,
+        data_key: &'a [u8],
+        context: &'a [u8],
+    ) -> Pending<'a, Result<Vec<u8>, Refusal>> {
+        self.count();
+        self.store.wrap(key, data_key, context)
+    }
+
+    fn open<'a>(
+        &'a self,
+        key: &'a KeyVersion,
+        wrapped: &'a [u8],
+        context: &'a [u8],
+    ) -> Pending<'a, Result<Zeroizing<Vec<u8>>, Refusal>> {
+        self.store.open(key, wrapped, context)
+    }
+
+    fn destroy<'a>(&'a self, key: &'a KeyVersion) -> Pending<'a, Result<(), Refusal>> {
+        if *self.is_stuck.lock().unwrap() {
+            return Box::pin(ready(Err(Refusal::Store("it does not answer".into()))));
+        }
+        self.store.destroy(key)
+    }
+}
+
+/// Takes entries as K13 does.
+#[derive(Default)]
+pub struct Taken {
+    /// Set while it takes nothing.
+    pub is_away: Mutex<bool>,
+    /// The sections that it has.
+    pub sections: Mutex<Vec<Section>>,
+    /// The destructions that it has.
+    pub destroyed: Mutex<Vec<Destruction>>,
+}
+
+impl Taken {
+    /// Adds an entry and returns its place.
+    fn add<T: Clone>(
+        &self,
+        entries: &Mutex<Vec<T>>,
+        entry: &T,
+        hash: Hash,
+    ) -> Result<EvidenceRef, Refusal> {
+        if *self.is_away.lock().unwrap() {
+            return Err(Refusal::Evidence("k13 is away".to_owned()));
+        }
+        let mut entries = entries.lock().unwrap();
+        entries.push(entry.clone());
+        let sequence = u64::try_from(entries.len()).unwrap();
+        Ok(EvidenceRef { sequence, hash })
+    }
+}
+
+impl Evidence for Taken {
+    fn take_over<'a>(&'a self, section: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        let hash = section.content.last_hash.clone();
+        Box::pin(ready(self.add(&self.sections, section, hash)))
+    }
+
+    fn destroyed<'a>(
+        &'a self,
+        destruction: &'a Destruction,
+    ) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        let hash = Hash::sha256(&destruction.content.statement().unwrap());
+        Box::pin(ready(self.add(&self.destroyed, destruction, hash)))
+    }
+}
+
+/// What K14 has halted.
+#[derive(Default)]
+pub struct Halted {
+    /// Set while everything is halted.
+    pub is_everything: Mutex<bool>,
+    keys: Mutex<Vec<String>>,
+}
+
+impl Halted {
+    /// Halts these keys and no others.
+    pub fn set(&self, keys: &[&str]) {
+        *self.keys.lock().unwrap() = keys.iter().map(|&key| key.to_owned()).collect();
+    }
+}
+
+impl Halts for Halted {
+    fn check(&self, _: &Call) -> Result<(), Problem> {
+        if *self.is_everything.lock().unwrap() {
+            Err(problem("halted.halt"))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn halted_keys(&self) -> Vec<String> {
+        self.keys.lock().unwrap().clone()
+    }
+}
+
+/// The legal holds that K17 has.
+#[derive(Default)]
+pub struct Held {
+    /// Set while it does not answer.
+    pub is_away: Mutex<bool>,
+    /// The people that it was asked about.
+    pub asked: Mutex<Vec<String>>,
+    holders: Mutex<Vec<String>>,
+}
+
+impl Held {
+    /// Keeps what these components have about everybody.
+    pub fn set(&self, holders: &[&str]) {
+        *self.holders.lock().unwrap() = holders.iter().map(|&name| name.to_owned()).collect();
+    }
+}
+
+impl LegalHolds for Held {
+    fn holders<'a>(
+        &'a self,
+        _: &'a Call,
+        person: &'a str,
+    ) -> Pending<'a, Result<Vec<String>, Refusal>> {
+        self.asked.lock().unwrap().push(person.to_owned());
+        let answer = if *self.is_away.lock().unwrap() {
+            Err(Refusal::Problem(problem("halted.provider")))
+        } else {
+            Ok(self.holders.lock().unwrap().clone())
+        };
+        Box::pin(ready(answer))
+    }
+}
+
+/// Returns a problem of K18.
+fn problem(reason: &str) -> Problem {
+    Catalogue::load("k18", ERRORS).unwrap().problem(reason)
+}

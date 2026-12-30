@@ -8,6 +8,7 @@ use time::OffsetDateTime;
 use tokio_postgres::Row;
 use tokio_postgres::types::Type;
 
+use super::destructions::to_json;
 use super::{Database, Parameter, answered, refusal};
 use crate::domain::Refusal;
 use crate::domain::journal::{Chain, Written};
@@ -103,11 +104,7 @@ impl Sections for Database {
         id: &'a Id,
         signature: &'a SignatureSet,
     ) -> Pending<'a, Result<(), Refusal>> {
-        Box::pin(async move {
-            let text = serde_json::to_string(signature);
-            let text = text.map_err(|error| Refusal::Defect(error.into()))?;
-            self.change(SIGNED, id, text).await
-        })
+        Box::pin(async move { self.change(SIGNED, id, to_json(signature)?).await })
     }
 
     fn taken_over<'a>(

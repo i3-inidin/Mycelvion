@@ -3,4 +3,5 @@
 pub mod database;
 mod evidence;
 mod halts;
+pub mod holds;
 pub mod test_store;

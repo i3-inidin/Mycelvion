@@ -4,11 +4,13 @@
 mod bench;
 mod caller;
 mod container;
+mod destruction;
 mod facade;
 mod journal;
 mod keys;
 mod operations;
 mod postgres;
+mod privacy;
 mod rotation;
 mod running;
 mod schema;

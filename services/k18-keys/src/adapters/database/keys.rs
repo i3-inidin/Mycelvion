@@ -49,6 +49,19 @@ const DUE: &str = "SELECT due.* FROM unnest($1, $2) AS rule (purpose, latest)
     ) AS due
     ORDER BY due.purpose, due.active_from";
 
+const LEFT: &str = "SELECT * FROM keys WHERE key = $1 AND destroyed_at IS NULL ORDER BY version";
+
+const EXPIRED: &str = "SELECT expired.* FROM unnest($1, $2) AS rule (purpose, latest)
+    CROSS JOIN LATERAL (
+        SELECT * FROM keys
+        WHERE keys.purpose = rule.purpose AND replaced_at < latest AND destroyed_at IS NULL
+            AND NOT EXISTS (
+                SELECT FROM destructions
+                WHERE destructions.key = keys.key AND keys.version = ANY(destructions.versions))
+        ORDER BY replaced_at LIMIT 100
+    ) AS expired
+    ORDER BY expired.purpose, expired.replaced_at";
+
 const LOCK: &str = "UPDATE keys SET locked_at = $3
     WHERE key = $1 AND version = $2 AND locked_at IS NULL AND destroyed_at IS NULL";
 
@@ -141,19 +154,23 @@ impl KeyTable for Database {
         &'a self,
         latest: &'a [(&'a str, Timestamp)],
     ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
+        Box::pin(self.older(DUE, latest))
+    }
+
+    fn left<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
         Box::pin(async move {
-            let (purposes, times): (Vec<&str>, Vec<OffsetDateTime>) = latest
-                .iter()
-                .map(|(purpose, time)| (*purpose, time.time()))
-                .unzip();
             let session = self.session().await?;
-            let named: [Parameter<'_>; 2] = [
-                (&purposes, Type::TEXT_ARRAY),
-                (&times, Type::TIMESTAMPTZ_ARRAY),
-            ];
-            let found = answered(session.query_typed(DUE, &named)).await?;
+            let named: [Parameter<'_>; 1] = [(&key, Type::TEXT)];
+            let found = answered(session.query_typed(LEFT, &named)).await?;
             found.iter().map(read).collect()
         })
+    }
+
+    fn expired<'a>(
+        &'a self,
+        latest: &'a [(&'a str, Timestamp)],
+    ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
+        Box::pin(self.older(EXPIRED, latest))
     }
 
     fn lock<'a>(
@@ -179,6 +196,25 @@ impl KeyTable for Database {
             let answer = answered(session.query_typed_one(KEEP_HOUSE, &[])).await?;
             answer.try_get(0).map_err(refusal)
         })
+    }
+}
+
+impl Database {
+    /// Lists versions by a time that every purpose has of its own.
+    async fn older(
+        &self,
+        statement: &str,
+        latest: &[(&str, Timestamp)],
+    ) -> Result<Vec<KeyVersion>, Refusal> {
+        let latest = latest.iter().map(|(purpose, time)| (*purpose, time.time()));
+        let (purposes, times): (Vec<&str>, Vec<OffsetDateTime>) = latest.unzip();
+        let session = self.session().await?;
+        let named: [Parameter<'_>; 2] = [
+            (&purposes, Type::TEXT_ARRAY),
+            (&times, Type::TIMESTAMPTZ_ARRAY),
+        ];
+        let found = answered(session.query_typed(statement, &named)).await?;
+        found.iter().map(read).collect()
     }
 }
 

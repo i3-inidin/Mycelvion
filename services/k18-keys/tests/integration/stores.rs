@@ -74,6 +74,20 @@ async fn wraps(store: &dyn KeyStore) {
     }
 }
 
+/// A destroyed key opens nothing any more, and nobody minds when it is destroyed again.
+async fn destroys(store: &dyn KeyStore) {
+    let key = created(store, "k12.user/one", Kind::Wrapping).await;
+    let other = created(store, "k12.user/other", Kind::Wrapping).await;
+    let lost = store.wrap(&key, &[7; 32], b"").await.unwrap();
+    let kept = store.wrap(&other, &[7; 32], b"").await.unwrap();
+    for _ in 0..2 {
+        store.destroy(&key).await.unwrap();
+        let refused = store.open(&key, &lost, b"").await.unwrap_err();
+        assert_eq!(refused.code(), "halted.store");
+    }
+    store.open(&other, &kept, b"").await.unwrap();
+}
+
 /// Returns a file that no other test uses.
 fn file() -> PathBuf {
     PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(Id::generate().as_str())
@@ -84,6 +98,7 @@ async fn the_test_store_serves_every_kind_of_key() {
     let store = TestStore::open(file()).unwrap();
     signs(&store).await;
     wraps(&store).await;
+    destroys(&store).await;
 }
 
 #[tokio::test]
@@ -92,11 +107,12 @@ async fn the_test_store_finds_its_keys_after_a_restart() {
     let store = TestStore::open(file.clone()).unwrap();
     let key = created(&store, "k02.data/main", Kind::Wrapping).await;
     let wrapped = store.wrap(&key, &[7; 32], b"").await.unwrap();
-    let store = TestStore::open(file).unwrap();
+    let store = TestStore::open(file.clone()).unwrap();
     let opened = store.open(&key, &wrapped, b"").await.unwrap();
     assert_eq!(*opened, [7; 32]);
-    let empty = TestStore::open(self::file()).unwrap();
-    let refused = empty.open(&key, &wrapped, b"").await.unwrap_err();
+    store.destroy(&key).await.unwrap();
+    let store = TestStore::open(file).unwrap();
+    let refused = store.open(&key, &wrapped, b"").await.unwrap_err();
     assert_eq!(
         refused.code(),
         "halted.store",

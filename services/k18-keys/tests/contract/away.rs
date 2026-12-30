@@ -2,10 +2,12 @@
 
 use std::future::ready;
 use std::sync::Arc;
+use std::time::Duration;
 
-use k18_keys::api::RULES;
+use k18_keys::api::{ERRORS, RULES};
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
+use k18_keys::domain::destruction::{Destruction, Destructions, LegalHolds, Subject};
 use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::facade::{Facade, Ports};
 use k18_keys::domain::journal::{Chain, Journal, JournalRef, Record, Written};
@@ -14,7 +16,7 @@ use k18_keys::domain::rules::Rules;
 use k18_keys::domain::sections::{Section, Sections};
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
-use mycelvion_contract::Problem;
+use mycelvion_contract::{Catalogue, Problem};
 use mycelvion_jose_pq::SignatureSet;
 use mycelvion_wire::{EvidenceRef, Id, KeyRef, Timestamp};
 use zeroize::Zeroizing;
@@ -29,14 +31,21 @@ pub fn facade() -> Arc<Facade> {
         store: Arc::new(Away),
         journal: Arc::new(Away),
         sections: Arc::new(Away),
+        destructions: Arc::new(Away),
         evidence: Arc::new(Away),
         halts: Arc::new(Away),
+        holds: Arc::new(Away),
     };
-    Arc::new(Facade::new(Rules::parse(RULES).unwrap(), ports))
+    let rules = Rules::parse(RULES).unwrap();
+    Arc::new(Facade::new(rules, Duration::ZERO, ports))
 }
 
 fn no_database<T: Send + 'static>() -> Pending<'static, Result<T, Refusal>> {
     Box::pin(ready(Err(Refusal::Journal("it is away".into()))))
+}
+
+fn no_evidence() -> Pending<'static, Result<EvidenceRef, Refusal>> {
+    Box::pin(ready(Err(Refusal::Evidence("it is away".to_owned()))))
 }
 
 fn no_store<T: Send + 'static>() -> Pending<'static, Result<T, Refusal>> {
@@ -95,6 +104,17 @@ impl KeyTable for Away {
         no_database()
     }
 
+    fn left<'a>(&'a self, _: &'a str) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
+        no_database()
+    }
+
+    fn expired<'a>(
+        &'a self,
+        _: &'a [(&'a str, Timestamp)],
+    ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>> {
+        no_database()
+    }
+
     fn lock<'a>(&'a self, _: &'a KeyRef, _: Timestamp) -> Pending<'a, Result<(), Refusal>> {
         no_database()
     }
@@ -138,9 +158,68 @@ impl Sections for Away {
     }
 }
 
+impl Destructions for Away {
+    fn find<'a>(&'a self, _: &'a Id) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
+        no_database()
+    }
+
+    fn asked<'a>(
+        &'a self,
+        _: &'a Subject,
+        _: &'a Id,
+    ) -> Pending<'a, Result<Option<Destruction>, Refusal>> {
+        no_database()
+    }
+
+    fn begin<'a>(&'a self, _: &'a Destruction) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
+    fn executed<'a>(
+        &'a self,
+        _: &'a Id,
+        _: Timestamp,
+        _: Timestamp,
+    ) -> Pending<'a, Result<Destruction, Refusal>> {
+        no_database()
+    }
+
+    fn signed<'a>(
+        &'a self,
+        _: &'a Id,
+        _: &'a SignatureSet,
+    ) -> Pending<'a, Result<Destruction, Refusal>> {
+        no_database()
+    }
+
+    fn proven<'a>(
+        &'a self,
+        _: &'a Id,
+        _: &'a EvidenceRef,
+    ) -> Pending<'a, Result<Destruction, Refusal>> {
+        no_database()
+    }
+
+    fn unfinished(&self, _: Timestamp) -> Pending<'_, Result<Vec<Destruction>, Refusal>> {
+        no_database()
+    }
+}
+
+impl LegalHolds for Away {
+    fn holders<'a>(&'a self, _: &'a Call, _: &'a str) -> Pending<'a, Result<Vec<String>, Refusal>> {
+        let catalogue = Catalogue::load("k18", ERRORS).unwrap();
+        let away = catalogue.problem("halted.provider");
+        Box::pin(ready(Err(Refusal::Problem(away))))
+    }
+}
+
 impl Evidence for Away {
     fn take_over<'a>(&'a self, _: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
-        Box::pin(ready(Err(Refusal::Evidence("it is away".to_owned()))))
+        no_evidence()
+    }
+
+    fn destroyed<'a>(&'a self, _: &'a Destruction) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        no_evidence()
     }
 }
 
@@ -180,6 +259,10 @@ impl KeyStore for Away {
         _: &'a [u8],
         _: &'a [u8],
     ) -> Pending<'a, Result<Zeroizing<Vec<u8>>, Refusal>> {
+        no_store()
+    }
+
+    fn destroy<'a>(&'a self, _: &'a KeyVersion) -> Pending<'a, Result<(), Refusal>> {
         no_store()
     }
 }

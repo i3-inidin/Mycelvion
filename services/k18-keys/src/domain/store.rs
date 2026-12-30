@@ -114,6 +114,9 @@ pub trait KeyStore: Send + Sync {
         wrapped: &'a [u8],
         context: &'a [u8],
     ) -> Pending<'a, Result<Zeroizing<Vec<u8>>, Refusal>>;
+
+    /// Destroys the key of a version for good. One that is not there any more counts as destroyed.
+    fn destroy<'a>(&'a self, key: &'a KeyVersion) -> Pending<'a, Result<(), Refusal>>;
 }
 
 #[cfg(test)]

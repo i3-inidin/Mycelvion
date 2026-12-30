@@ -1,153 +1,27 @@
-//! The facade between a real database and a key store, which a test can make fail.
+//! The facade between a real database and a key store, both of which a test can make fail.
 
-use std::future::ready;
-use std::sync::{Arc, Mutex};
+mod around;
+
+use std::sync::Arc;
+use std::time::Duration;
 
 use k18_keys::adapters::database::{Database, Entries};
 use k18_keys::adapters::test_store::TestStore;
 use k18_keys::api::RULES;
 use k18_keys::domain::Refusal;
-use k18_keys::domain::admission::Halts;
-use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::facade::{Facade, Ports, SignOrder, Signed, UnwrapOrder, WrapOrder, Wrapped};
-use k18_keys::domain::journal::{Journal, JournalRef, Record};
-use k18_keys::domain::keys::{KeyVersion, Kind};
+use k18_keys::domain::keys::Kind;
 use k18_keys::domain::rules::Rules;
-use k18_keys::domain::sections::Section;
-use k18_keys::domain::store::{Created, Input, KeyStore};
-use mycelvion_callctx::{Call, Pending};
-use mycelvion_contract::Problem;
-use mycelvion_jose_pq::Algorithm;
-use mycelvion_wire::{EvidenceRef, KeyRef};
-use zeroize::Zeroizing;
+use k18_keys::domain::store::Input;
+use mycelvion_callctx::Call;
+use mycelvion_jose_pq::{Algorithm, Header, SignatureSet};
+use mycelvion_wire::KeyRef;
 
+use self::around::{Counted, Halted, Held, Limited, Taken};
 use crate::postgres::TestDatabase;
 
-/// The journal of the database, as long as it takes entries.
-pub struct Limited {
-    entries: Entries,
-    /// The entries that it still takes.
-    pub left: Mutex<u32>,
-}
-
-impl Journal for Limited {
-    fn write(&self, record: Record) -> Pending<'_, Result<JournalRef, Refusal>> {
-        let mut left = self.left.lock().unwrap();
-        if *left == 0 {
-            return Box::pin(ready(Err(Refusal::Journal("it is full".into()))));
-        }
-        *left -= 1;
-        self.entries.write(record)
-    }
-}
-
-/// A key store that may lack an algorithm and counts how often a key is used.
-struct Counted {
-    store: TestStore,
-    lacks: Option<Kind>,
-    uses: Mutex<u32>,
-}
-
-impl Counted {
-    fn count(&self) {
-        *self.uses.lock().unwrap() += 1;
-    }
-}
-
-impl KeyStore for Counted {
-    fn name(&self) -> &'static str {
-        self.store.name()
-    }
-
-    fn check(&self) -> Pending<'_, Result<(), Refusal>> {
-        self.store.check()
-    }
-
-    fn create<'a>(
-        &'a self,
-        version: &'a KeyRef,
-        kind: Kind,
-    ) -> Pending<'a, Result<Created, Refusal>> {
-        if self.lacks == Some(kind) {
-            return Box::pin(ready(Err(Refusal::Store("it has no such keys".into()))));
-        }
-        self.store.create(version, kind)
-    }
-
-    fn sign<'a>(
-        &'a self,
-        key: &'a KeyVersion,
-        input: &'a Input,
-    ) -> Pending<'a, Result<Vec<u8>, Refusal>> {
-        self.count();
-        self.store.sign(key, input)
-    }
-
-    fn wrap<'a>(
-        &'a self,
-        key: &'a KeyVersion,
-        data_key: &'a [u8],
-        context: &'a [u8],
-    ) -> Pending<'a, Result<Vec<u8>, Refusal>> {
-        self.count();
-        self.store.wrap(key, data_key, context)
-    }
-
-    fn open<'a>(
-        &'a self,
-        key: &'a KeyVersion,
-        wrapped: &'a [u8],
-        context: &'a [u8],
-    ) -> Pending<'a, Result<Zeroizing<Vec<u8>>, Refusal>> {
-        self.store.open(key, wrapped, context)
-    }
-}
-
-/// Takes sections as K13 does, unless a test lets it be away.
-#[derive(Default)]
-pub struct Taken {
-    /// Set while it takes nothing.
-    pub is_away: Mutex<bool>,
-    /// What it has.
-    pub sections: Mutex<Vec<Section>>,
-}
-
-impl Evidence for Taken {
-    fn take_over<'a>(&'a self, section: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
-        if *self.is_away.lock().unwrap() {
-            let refusal = Refusal::Evidence("k13 is away".to_owned());
-            return Box::pin(ready(Err(refusal)));
-        }
-        let mut sections = self.sections.lock().unwrap();
-        sections.push(section.clone());
-        let place = EvidenceRef {
-            sequence: u64::try_from(sections.len()).unwrap(),
-            hash: section.content.last_hash.clone(),
-        };
-        Box::pin(ready(Ok(place)))
-    }
-}
-
-/// The keys that K14 has halted.
-#[derive(Default)]
-pub struct HaltedKeys(Mutex<Vec<String>>);
-
-impl HaltedKeys {
-    /// Halts these keys and no others.
-    pub fn set(&self, keys: &[&str]) {
-        *self.0.lock().unwrap() = keys.iter().map(|&key| key.to_owned()).collect();
-    }
-}
-
-impl Halts for HaltedKeys {
-    fn check(&self, _: &Call) -> Result<(), Problem> {
-        Ok(())
-    }
-
-    fn halted_keys(&self) -> Vec<String> {
-        self.0.lock().unwrap().clone()
-    }
-}
+/// How long backups keep what is destroyed.
+pub const BACKUPS: Duration = Duration::from_hours(720);
 
 /// A facade with its ports.
 pub struct Bench {
@@ -155,13 +29,16 @@ pub struct Bench {
     pub facade: Facade,
     /// Its journal.
     pub journal: Arc<Limited>,
+    /// Its key store.
+    pub store: Arc<Counted>,
     /// The evidence chain that it writes to.
     pub evidence: Arc<Taken>,
     /// The halts that it sees.
-    pub halts: Arc<HaltedKeys>,
+    pub halts: Arc<Halted>,
+    /// The legal holds that it asks for.
+    pub holds: Arc<Held>,
     /// Its database.
     pub database: TestDatabase,
-    store: Arc<Counted>,
 }
 
 impl Bench {
@@ -172,37 +49,36 @@ impl Bench {
         let table = Arc::new(Database::open(Arc::clone(&access)).await.unwrap());
         let (entries, writer) = Entries::new(access);
         tokio::spawn(async { drop(writer.await) });
-        let journal = Arc::new(Limited {
-            entries,
-            left: Mutex::new(u32::MAX),
-        });
-        let store = Arc::new(Counted {
-            store: TestStore::open(database.directory.join("keys.json")).unwrap(),
-            lacks,
-            uses: Mutex::new(0),
-        });
-        let (evidence, halts) = (Arc::new(Taken::default()), Arc::new(HaltedKeys::default()));
+        let store = TestStore::open(database.directory.join("keys.json")).unwrap();
+        let store = Arc::new(Counted::new(store, lacks));
+        let journal = Arc::new(Limited::new(entries));
+        let evidence: Arc<Taken> = Arc::default();
+        let (halts, holds): (Arc<Halted>, Arc<Held>) = (Arc::default(), Arc::default());
         let (used_journal, used_store) = (Arc::clone(&journal), Arc::clone(&store));
         let (used_evidence, used_halts) = (Arc::clone(&evidence), Arc::clone(&halts));
-        let sections = Arc::clone(&table);
+        let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
+        let used_holds = Arc::clone(&holds);
         let ports = Ports {
             table,
             store: used_store,
             journal: used_journal,
             sections,
+            destructions,
             evidence: used_evidence,
             halts: used_halts,
+            holds: used_holds,
         };
-        let facade = Facade::new(Rules::parse(RULES).unwrap(), ports);
+        let facade = Facade::new(Rules::parse(RULES).unwrap(), BACKUPS, ports);
         facade.look_after_store().await;
         facade.look_after_evidence().await.unwrap();
         Self {
             facade,
             journal,
+            store,
             evidence,
             halts,
+            holds,
             database,
-            store,
         }
     }
 
@@ -228,14 +104,15 @@ impl Bench {
         self.facade.wrap(&call("k02"), order).await
     }
 
-    /// Lets K02 open a data key again.
+    /// Lets the component of a purpose open a data key again.
     pub async fn open(&self, wrapped: &Wrapped) -> Result<(), Refusal> {
         let order = UnwrapOrder {
             key: wrapped.key.clone(),
             wrapped: wrapped.wrapped.clone(),
             context: String::new(),
         };
-        let opened = self.facade.unwrap(&call("k02"), order).await?;
+        let (component, _) = wrapped.key.purpose().split_once('.').unwrap();
+        let opened = self.facade.unwrap(&call(component), order).await?;
         assert_eq!(Some(opened.plaintext), wrapped.plaintext);
         Ok(())
     }
@@ -243,6 +120,29 @@ impl Bench {
     /// Returns how often a key was used since the last question.
     pub fn uses(&self) -> u32 {
         std::mem::take(&mut *self.store.uses.lock().unwrap())
+    }
+
+    /// Lets time pass for the keys of a purpose.
+    pub async fn pass(&self, purpose: &str, time: &str) {
+        let statement = format!(
+            "UPDATE keys SET active_from = active_from - interval '{time}',
+                replaced_at = replaced_at - interval '{time}' WHERE purpose = '{purpose}'"
+        );
+        self.change(&statement).await;
+    }
+
+    /// Changes something in the database.
+    pub async fn change(&self, statement: &str) {
+        let session = self.database.open().await;
+        session.batch_execute(statement).await.unwrap();
+    }
+
+    /// Checks that K18 has signed something with both keys of its journal.
+    pub async fn verifies(&self, statement: &[u8], signature: &SignatureSet) {
+        let keys = self.facade.verification_keys("k18.journal", None).await;
+        let keys = keys.unwrap();
+        let key_of = |header: &Header| keys.find(header.key_id.as_deref()?).cloned();
+        signature.verify(Some(statement), key_of).unwrap();
     }
 }
 
@@ -252,4 +152,9 @@ pub fn call(caller: &str) -> Call {
         caller: Some(caller.to_owned()),
         ..Call::start("operations")
     }
+}
+
+/// Returns the code of a refusal.
+pub fn code<T>(done: Result<T, Refusal>) -> Option<String> {
+    done.err().map(|refusal| refusal.code().to_owned())
 }

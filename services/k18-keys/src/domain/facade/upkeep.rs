@@ -1,5 +1,6 @@
-//! What K18 does by itself for the whole installation (K18 LLD 4.6 and 4.7): it rotates the keys by
-//! their age and deals with those that a halt names. One instance at a time does it for all.
+//! What K18 does by itself for the whole installation (K18 LLD 4.6 to 4.8): it rotates the keys by
+//! their age, deals with those that a halt names and destroys those that nobody needs any more. One
+//! instance at a time does it for all.
 
 use std::time::Duration;
 
@@ -30,7 +31,8 @@ impl Facade {
         }
         let retired = self.retire_halted().await;
         let replaced = self.replace_due().await;
-        retired.and(replaced)
+        let cleared = self.clear_away().await;
+        retired.and(replaced).and(cleared)
     }
 
     /// Deals with the versions that a halt names.

@@ -1,24 +1,13 @@
 //! New versions of keys: by age, by a halt and on request.
 
-use k18_keys::domain::Refusal;
 use k18_keys::domain::facade::CreateOrder;
 use mycelvion_wire::KeyRef;
 
-use crate::bench::{Bench, call};
+use crate::bench::{Bench, call, code};
 
 const TOKENS: &str = "k02.access-token";
 const FIRST: &str = "k02.access-token/post-quantum@1";
 const SECOND: &str = "k02.access-token/post-quantum@2";
-
-/// Lets time pass for the keys of a purpose.
-async fn pass(bench: &Bench, purpose: &str, time: &str) {
-    let statement = format!(
-        "UPDATE keys SET active_from = active_from - interval '{time}',
-            replaced_at = replaced_at - interval '{time}' WHERE purpose = '{purpose}'"
-    );
-    let session = bench.database.open().await;
-    session.batch_execute(&statement).await.unwrap();
-}
 
 /// Returns the verification keys of a purpose, each with its state.
 async fn published(bench: &Bench, purpose: &str) -> Vec<(String, bool)> {
@@ -29,20 +18,15 @@ async fn published(bench: &Bench, purpose: &str) -> Vec<(String, bool)> {
     keys.collect()
 }
 
-/// Returns the code of a refusal.
-fn code<T>(done: Result<T, Refusal>) -> Option<String> {
-    done.err().map(|refusal| refusal.code().to_owned())
-}
-
 #[tokio::test]
 async fn the_next_version_is_published_before_it_signs() {
     let bench = Bench::new(None).await;
     let shown = |name: &str, is_active| (name.to_owned(), is_active);
-    pass(&bench, TOKENS, "29 days 22 hours").await;
+    bench.pass(TOKENS, "29 days 22 hours").await;
     bench.facade.keep_house().await.unwrap();
     assert_eq!(published(&bench, TOKENS).await, [shown(FIRST, true)]);
 
-    pass(&bench, TOKENS, "1 hour 5 minutes").await;
+    bench.pass(TOKENS, "1 hour 5 minutes").await;
     for _ in 0..2 {
         bench.facade.keep_house().await.unwrap();
         let expected = [shown(FIRST, true), shown(SECOND, false)];
@@ -52,13 +36,13 @@ async fn the_next_version_is_published_before_it_signs() {
     let too_early = bench.sign("k02", SECOND).await;
     assert_eq!(code(too_early).as_deref(), Some("forbidden.state"));
 
-    pass(&bench, TOKENS, "1 hour 1 minute").await;
+    bench.pass(TOKENS, "1 hour 1 minute").await;
     let expected = [shown(FIRST, false), shown(SECOND, true)];
     assert_eq!(published(&bench, TOKENS).await, expected);
     for version in [FIRST, SECOND] {
         bench.sign("k02", version).await.unwrap();
     }
-    pass(&bench, TOKENS, "5 minutes").await;
+    bench.pass(TOKENS, "5 minutes").await;
     let too_late = bench.sign("k02", FIRST).await;
     assert_eq!(code(too_late).as_deref(), Some("forbidden.state"));
 }
@@ -67,7 +51,7 @@ async fn the_next_version_is_published_before_it_signs() {
 async fn a_new_wrapping_key_works_at_once_and_the_old_one_still_opens() {
     let bench = Bench::new(None).await;
     let old = bench.wrap().await.unwrap();
-    pass(&bench, "k02.data", "366 days").await;
+    bench.pass("k02.data", "366 days").await;
     bench.facade.keep_house().await.unwrap();
     let new = bench.wrap().await.unwrap();
     let used = [&old, &new].map(|wrapped| wrapped.key.version());
@@ -110,14 +94,14 @@ async fn a_halted_wrapping_key_opens_again_after_the_halt() {
 #[tokio::test]
 async fn a_locked_version_leaves_its_time_to_the_next_one() {
     let bench = Bench::new(None).await;
-    pass(&bench, TOKENS, "30 days").await;
+    bench.pass(TOKENS, "30 days").await;
     bench.facade.keep_house().await.unwrap();
     bench.halts.set(&[SECOND]);
     bench.facade.keep_house().await.unwrap();
     let third = "k02.access-token/post-quantum@3";
     let expected = [(FIRST.to_owned(), true), (third.to_owned(), false)];
     assert_eq!(published(&bench, TOKENS).await, expected);
-    pass(&bench, TOKENS, "1 hour").await;
+    bench.pass(TOKENS, "1 hour").await;
     let expected = [(FIRST.to_owned(), false), (third.to_owned(), true)];
     assert_eq!(published(&bench, TOKENS).await, expected);
 }
@@ -142,7 +126,7 @@ async fn whoever_rotates_a_key_changes_over_when_they_are_ready() {
     let expected = [(first.to_string(), false), (second.to_owned(), true)];
     assert_eq!(published(&bench, "k01.edge-tls").await, expected);
 
-    pass(&bench, "k01.edge-tls", "1000 days").await;
+    bench.pass("k01.edge-tls", "1000 days").await;
     bench.halts.set(&[second]);
     bench.facade.keep_house().await.unwrap();
     let keys = published(&bench, "k01.edge-tls").await;

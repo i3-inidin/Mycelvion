@@ -55,6 +55,16 @@ pub trait KeyTable: Send + Sync {
         latest: &'a [(&'a str, Timestamp)],
     ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>>;
 
+    /// Lists the versions of a key that are not destroyed.
+    fn left<'a>(&'a self, key: &'a str) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>>;
+
+    /// Lists versions that were replaced before a time, which every purpose has of its own, and
+    /// whose destruction has not begun. Of many only the first ones are there.
+    fn expired<'a>(
+        &'a self,
+        latest: &'a [(&'a str, Timestamp)],
+    ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>>;
+
     /// Locks a version for good.
     fn lock<'a>(
         &'a self,
