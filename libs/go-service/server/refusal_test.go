@@ -3,6 +3,8 @@
 package server_test
 
 import (
+	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -88,6 +90,39 @@ func (c *component) write(caller, body string) (status int, mediaType, content s
 		c.t.Fatal(err)
 	}
 	return response.StatusCode, response.Header.Get("Content-Type"), string(read)
+}
+
+func TestACallerThatLeavesIsNoFailure(t *testing.T) {
+	entered, kept := make(chan struct{}), &recorder{}
+	running := start(t, func(settings *server.Settings) {
+		settings.Recorder = kept
+		waiting := func(ctx context.Context, _ *server.Request) (*server.Answer, error) {
+			close(entered)
+			<-ctx.Done()
+			return nil, fmt.Errorf("read the note: %w", ctx.Err())
+		}
+		settings.Provided[0].Handlers["readNote"] = waiting
+	})
+	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
+	go func() {
+		<-entered
+		leave()
+	}()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, running.address+"/v1/notes/1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	callctx.NewCall("operations").Write(request.Header)
+	transport := running.installation.Identity("k05").Transport("k09")
+	defer transport.CloseIdleConnections()
+	if response, err := (&http.Client{Transport: transport}).Do(request); err == nil {
+		_ = response.Body.Close()
+		t.Fatalf("the caller got status %d", response.StatusCode)
+	}
+	if record := <-running.records; record.Code != "" || record.Status != 0 || len(kept.refusals) != 0 {
+		t.Errorf("the record says %q with status %d, recorded %+v", record.Code, record.Status, kept.refusals)
+	}
 }
 
 func TestAFormNeedsAnOperation(t *testing.T) {

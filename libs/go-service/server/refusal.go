@@ -42,6 +42,13 @@ func (s *Server) failure(ctx context.Context, err error) *problem.Problem {
 	return s.settings.Catalogue.From(err)
 }
 
+// left reports whether a handler failed only because its caller did not wait for the answer. That is
+// no fault and no refusal, and nobody is there to get an answer. A call that was refused before the
+// caller left stays refused.
+func left(ctx context.Context, failure *problem.Problem) bool {
+	return failure != nil && errors.Is(ctx.Err(), context.Canceled) && errors.Is(failure, context.Canceled)
+}
+
 // ending returns the problem for the error of a stream. When a halt ended the stream, that is the
 // reason, whatever the work made of the end.
 func (s *Server) ending(ctx context.Context, err error) *problem.Problem {

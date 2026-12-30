@@ -84,7 +84,8 @@ type Record struct {
 	Run       string
 	Trace     callctx.Trace
 	Started   time.Time
-	Status    int
+	// Status is that of the answer, or 0 when the caller left before there was one.
+	Status int
 	// Code is the error code, or empty.
 	Code string
 	// Origin is the code of the first cause when the error came from another component.
@@ -164,6 +165,11 @@ func (s *Server) Provides() []*contract.Contract {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	record := Record{Operation: "unknown", Started: time.Now()}
 	answer, failure := s.process(r, &record)
+	if left(r.Context(), failure) {
+		record.Duration = time.Since(record.Started)
+		s.report(record, nil)
+		return
+	}
 	if failure != nil {
 		failure = s.recordRefusal(r.Context(), &record, failure)
 		answer = s.inOwnForm(record, failure)
@@ -350,7 +356,10 @@ func (s *Server) report(record Record, failure *problem.Problem) {
 		"operation", record.Operation, "caller", record.Caller, "run", record.Run,
 		"trace", record.Trace.ID, "status", record.Status, "ms", record.Duration.Milliseconds(),
 	}
-	level := slog.LevelInfo
+	level, message := slog.LevelInfo, "request answered"
+	if record.Status == 0 {
+		message = "caller left"
+	}
 	if failure != nil {
 		record.Code = failure.Code
 		if failure.Origin != nil {
@@ -362,7 +371,7 @@ func (s *Server) report(record Record, failure *problem.Problem) {
 			level = slog.LevelError
 		}
 	}
-	s.settings.Log.Log(context.Background(), level, "request answered", attributes...)
+	s.settings.Log.Log(context.Background(), level, message, attributes...)
 	if s.settings.Observe != nil {
 		s.settings.Observe(record)
 	}
