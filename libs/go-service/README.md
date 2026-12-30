@@ -24,7 +24,7 @@ A request passes these checks in this order; the first that fails gives the code
 | Check | Code |
 |---|---|
 | The operation is in the contract | `invalid.not_found` |
-| The caller has a certificate of the installation | `forbidden.identity` |
+| The caller has a certificate of the installation, or the proof of a caller from outside that the unit checks (`Provided.Outside`) | `forbidden.identity` |
 | The caller is a consumer of the operation, or of the contract if the operation names none | `forbidden.edge` |
 | Purpose, run and trace are there and well formed | `invalid.context` |
 | The deadline has not passed | `unavailable.deadline` |
@@ -35,7 +35,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The operation is built | `unavailable.not_built` |
 | The component's own answer matches the contract | `internal.unexpected` |
 
-The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`.
+The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain.
 
 A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. With `Events.StayAlive` it sends a sign of life while there is no news. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
 

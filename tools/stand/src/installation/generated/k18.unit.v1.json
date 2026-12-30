@@ -138,7 +138,7 @@
     "x-mycelvion-consumers": [
      "k18"
     ],
-    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.3.0.\n",
+    "description": "What one deployable unit provides and what it needs from the installation. Whoever runs units makes their connections from the descriptions and the contracts and gives a unit nothing else: addresses, rights on the event transport, network rules, a database. A description names no runtime, no address and no secret. Programs that are not ours have a description as well. Version 0.4.0.\n",
     "type": "object",
     "required": [
      "unit",
@@ -220,7 +220,7 @@
       }
      },
      "configuration": {
-      "description": "Contract of the document in which the installation configures the unit. The setting MYCELVION_<KNN>_CONFIGURATION_FILE names the file.\n",
+      "description": "Contract of the document in which the installation configures the unit. The setting MYCELVION_<KNN>_CONFIGURATION_FILE names the file. The document of the test installation is tests/configuration.json beside this description.\n",
       "$ref": "#/$defs/k18-unit.Contract"
      },
      "instances": {

@@ -36,6 +36,7 @@ func (i *Installation) check() error {
 			faults.add("%s has the workload of another component", unit.Name)
 		}
 		faults.contracts(unit)
+		faults.configuration(unit)
 		faults.programs(unit)
 	}
 	return errors.Join(faults.found...)
@@ -62,6 +63,19 @@ func (f *faults) contracts(unit Unit) {
 		[]transport.Unit{f.units.events(unit)})
 	if err != nil {
 		f.add("%w", err)
+	}
+}
+
+// configuration checks the document that configures a unit here against the contract of the unit.
+func (f *faults) configuration(unit Unit) {
+	if unit.Configuration == "" {
+		return
+	}
+	if componentOf(unit.Configuration) != unit.Component() {
+		f.add("%s has the configuration of another component", unit.Name)
+	}
+	if err := f.units.contracts[unit.Configuration].CheckDocument(unit.Document); err != nil {
+		f.add("tests/configuration.json of %s: %w", unit.Name, err)
 	}
 }
 

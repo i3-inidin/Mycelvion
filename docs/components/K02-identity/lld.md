@@ -2,11 +2,12 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.9 (people behind the IDs of a source 3.1, user context of a person without an agent 5.6; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 30 Dec 2026, draft 0.14 (people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
+| **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -33,8 +34,8 @@ flowchart LR
 
 | Building block | Task | Technology |
 |---|---|---|
-| OIDC provider and token service | Sign-in for K01, discovery, JWKS proxy, token endpoint with token exchange (RFC 8693), DPoP checks | Go; `zitadel/oidc` (Apache-2.0) for the protocol layer, `go-jose` for JOSE |
-| Federation | OIDC and SAML client to the customer's IDM; just-in-time provisioning | Go; `zitadel/oidc` RP, `crewjam/saml` (BSD-2-Clause) |
+| OIDC provider and token service | Sign-in for K01, discovery, JWKS proxy, token endpoint with token exchange (RFC 8693), DPoP checks | Go; standard library and [`go-jose-pq`](../../../libs/go-jose-pq/README.md) for JOSE (ADR-0041) |
+| Federation | OIDC and SAML client to the customer's IDM ([part 4](lld-sign-in.md)); just-in-time provisioning | Go; standard library and `go-jose-pq` for OIDC; `crewjam/saml` (BSD-2-Clause) as candidate for SAML |
 | SCIM server | Users and groups from the IDM (RFC 7643/7644) | Go; `elimity-com/scim` (MIT) or own thin layer (L02-4) |
 | Agent, delegation, plan and order API | Definitions, deployments, runtimes, delegations, task grants, task plans, standing orders, order keys, oversight reviews ([part 2](lld-task-plans.md)) | Go; OpenAPI `k02.identity.v1` |
 | Directory | Persistent state | PostgreSQL 16+ (CloudNativePG), shared cluster with its own database |
@@ -70,13 +71,13 @@ Every identity has a **pseudonym** that is the only name used outside K02:
 
 | Kind | Pseudonym | Example |
 |---|---|---|
-| Person | `p-` + 26 characters Crockford base32 of a random 128-bit value | `p-01jx7k3m9q2w5e8r1t4y6u0i3o` |
+| Person | `p-` + 26 characters Crockford base32 of a random 128-bit value | `p-01jx7k3m9q2w5e8r1t4y6v0h3n` |
 | Agent definition | `a-` + same | `a-…` |
 | Service identity (component, connector) | `s-` + component or service name | `s-k09`, `s-k09-sharepoint` |
 | Service account (organisational agent, [part 3](lld-service-accounts.md)) | `sa-` + 26 characters | `sa-…` |
 | External party (one conversation with a front agent, ADR-0027) | `x-` + 26 characters | `x-…` |
 
-Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names (display name, e-mail, IDM object ID) lives only in K02's directory, with the name fields encrypted by `k02.data` (K18 data key, envelope encryption per row). Erasure of a person (K17) destroys the row's data key; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
+Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names lives only in K02's directory. Display name, user name and e-mail are one document, sealed with a data key of `k02.data` that only this person has; K18 wraps the key, and the database holds it only wrapped. Erasure of a person (K17) destroys the wrapped key, the names and the IDM's subject; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
 
 **People a source names.** The rights that a connector of K09 reads name people by their ID at the IDM. K09 asks `POST /v1/people/lookups` for their pseudonyms, with its certificate and the purpose `system.ingest`, and names the IDM connection. K02 answers only for people it knows and has not erased; somebody missing becomes no reader. K09 is the only consumer, because the answer ties an external ID to a pseudonym.
 
@@ -100,10 +101,10 @@ erDiagram
 
 | Table | Main fields | Notes |
 |---|---|---|
-| `person` | pseudonym, idm_connection, idm_issuer, idm_subject (immutable claim per IDM type, unique pair), name_enc, email_enc, areas[], manager (pseudonym, ADR-0026), state `active / suspended / deprovisioned / erased`, `revoked_before`, created, updated | `revoked_before` is the cut-off: tokens with `auth_time` or `iat` before it are invalid |
+| `person` | pseudonym, issuer and subject at the IDM (immutable claim per IDM type, unique pair), names (sealed, 3.1), areas[], manager (pseudonym, ADR-0026), state `active / suspended / deprovisioned / erased`, source `scim / jit / reconcile`, `revoked_before`, version, created, updated | `revoked_before` is the cut-off: tokens with `auth_time` or `iat` before it are invalid. The version keeps two changes at the same time from overwriting each other |
 | `group` | id, idm_id, display_name, area | Groups only ever belong to one area |
-| `membership` | person, group, source `scim / jit / reconcile` | |
-| `service_identity` | pseudonym, component, spiffe_id, areas[] | Created at installation by K18/K14 |
+| `membership` | person, group (the IDM's immutable identifier), source `scim / jit / reconcile` | |
+| `revocation` | kind, id, `revoked_before`, recorded | The latest cut-off of everything that was ever cut off, for the list in 6.4 |
 | `service_account`, `service_account_user` | see [part 3](lld-service-accounts.md) | Organisational agents (ADR-0025) |
 | `external_party` | pseudonym, conversation, channel, level `E0 / E1 / E2`, reference_enc, domain, partner, expires | One conversation only, deleted at expiry ([K01 part 2](../K01-access/lld-external.md)) |
 | `registered_partner` | id, name, area, reference, domain, key (certificate thumbprint or JWK), scope[], contact_owner, approved_by[2], state, expires | Registered with four eyes; key rotation and revocation like clients |
@@ -114,13 +115,17 @@ erDiagram
 | `task_grant` | id, delegation, mandate (kind + reference, unique), runtime, run, scopes[], expires ≤ 1 h, state `open / closed / expired` | The right for exactly one mandate ([part 2](lld-task-plans.md)); closed with its session or workflow step |
 | `task_plan`, `plan_step`, `step_token_used`, `standing_order`, `order_key` | see [part 2](lld-task-plans.md), section 2 | ADR-0020 |
 | `oversight_review` | id, agent, reviewer, kind `qualification / oversight`, result, time, evidence_ref | EU AI Act Art. 14 and 26 support |
-| `jti_seen` | jti, expires | Replay protection for actor tokens and DPoP proofs, kept until expiry |
+| `jti_seen` | jti, expires | Replay protection for actor tokens, kept until expiry |
+
+Services have no table. A component is known by its certificate; which one may act on its own account, for what and in which areas, is in the configuration (7.3), so that such a right needs a reviewed change.
 
 All writes to `person.state`, `delegation`, `task_grant`, `task_plan`, `standing_order`, `order_key`, `runtime` and `oversight_review` produce a K13 entry in the same transaction boundary (outbox pattern, see 7.2).
 
 ### 3.3 Areas
 
 Every person, group, agent and service has one or more **areas** (I-15). A token carries **exactly one** area. A person in two areas gets two tokens when needed; a delegation is always in the agent's single area. Agent definitions belong to exactly one area.
+
+The configuration (7.3) names the areas. With one area, the normal case, everybody belongs to it. With several, the IDM's groups decide: a person belongs to the areas of all their mapped groups, and somebody without a mapped group has no area and cannot sign in.
 
 **Moving between areas.** When the group-to-area mapping removes a person from an area (a mover), K02 treats it like a cut-off for that area only: delegations, standing orders and inbound orders of the person in the left area are revoked (`revoked_before` for the area, reason `area_change`), running sessions there end within the token lifetime, and K01 tells the person what ended. Conversations stay readable for the person only as long as K17's retention for the area allows; personal memory (K12) belongs to the person and moves with them. Agents the person owns or is responsible for in the left area go through 6.5.
 
@@ -135,10 +140,10 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 ```json
 {
   "iss": "https://id.customer-a.mycelvion.example",
-  "sub": "p-01jx7k3m9q2w5e8r1t4y6u0i3o",
+  "sub": "p-01jx7k3m9q2w5e8r1t4y6v0h3n",
   "act": { "sub": "a-01jx7m2c4v6b8n0m1k3j5h7g9f", "rt": "0193c9a2-…" },
   "aud": "k09",
-  "scope": "knowledge:read",
+  "scope": "read:knowledge",
   "area": "sales",
   "del": "0193c9a1-…",
   "aut": "supervised",
@@ -157,26 +162,27 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 | `sub` | Principal (person pseudonym) or, for background jobs, a service | Always set (I-01) |
 | `act` | Current actor per RFC 8693 4.1: the agent (`sub` = agent pseudonym, `rt` = runtime id). If an intermediary (MCP server, tool gateway) exchanges the token, it becomes the outer `act` and the agent moves into a nested `act` | Never deeper than two levels; no `act` for a person acting directly |
 | `aud` | Exactly one component (`k03`, `k09`, …) | Arrays are rejected by verifiers |
-| `scope` | Space-separated `action:resource` | Only ever narrower than the input (subset) |
+| `scope` | Space-separated `<mode>:<resource>` (ADR-0022) | Only ever narrower than the input (subset) |
 | `area` | One area | Must be in the person's and the agent's areas |
 | `del` | Delegation id | Mandatory whenever an agent appears in the `act` chain |
 | `aut` | Effective autonomy: min(delegation, ceiling) | K03 and K11 read it |
 | `stp` | Plan step: plan id, step number, attempt (1, or 2 for the one retry), target | Mandatory whenever an agent appears in the `act` chain; the receiving crossing consumes the `jti` once ([part 2](lld-task-plans.md), 4) |
-| `cnf.jkt` | DPoP key thumbprint (RFC 9449, RFC 7638) | Mandatory for agents and intermediaries; for K01 sessions the K01 instance key |
+| `cnf.jkt` | DPoP key thumbprint (RFC 9449, RFC 7638) | Mandatory; the key of whoever holds the token: a runtime, an intermediary, an instance of a component |
+| `client_id` | The component that asked for the token: `s-` + the name in its certificate | Always set |
 | `auth_time` | Time of the person's sign-in | Compared with `revoked_before` |
 
 ### 4.2 Lifetimes
 
 | Token holder | Lifetime | Refresh |
 |---|---|---|
-| Person via K01 (internal) | 5 min | K01 exchanges again with its session; session up to 8 h, idle 30 min (configurable) |
+| Person via K01 (internal) | 5 min, not beyond the session | K01 exchanges again with its session ([part 4](lld-sign-in.md), 4); session up to 8 h, idle 30 min (configurable) |
 | Agent runtime (step token) | The step's estimate, at most 30 s for reads and 180 s for model calls, writes and assistant steps; never beyond the plan's deadline, the task grant or the delegation; **single use** | None; the next step needs its own token |
 | Intermediary (MCP, tool) | ≤ 5 min and ≤ remaining lifetime of the input token | None |
-| Service (component) for background jobs | 5 min | Via client credentials with mTLS (RFC 8705) |
+| Service (component) for background jobs | 5 min | Via client credentials with mTLS (RFC 8705), only for components that the configuration lists (7.3) |
 
 ### 4.3 Verification by components
 
-Components verify **offline**: caller's K22 certificate (mTLS), signature against the JWKS (`/v1/jwks`, cached ≤ 5 min, served from K18's `k18.verification-keys.v1`), `aud` equals the own component, `exp` with ≤ 30 s clock skew, DPoP proof (method, URL, `ath`, `jti`, `iat` ≤ 60 s), and `iat ≥ revoked_before` from the revocation list (see 6.4). Crossings also consume a step token's `jti` once and check that the request matches the step ([part 2](lld-task-plans.md), 4). A shared Go and Rust verifier library is part of the K02 deliverable (`mycelvion/tokencheck`).
+Components verify **offline**: caller's K22 certificate (mTLS), signature against the JWKS (`/v1/jwks`, cached ≤ 5 min, served from K18's `k18.verification-keys.v1`), `aud` equals the own component, `exp` with ≤ 30 s clock skew, DPoP proof (method, URL, `ath`, `jti`, `iat` ≤ 60 s), and `iat ≥ revoked_before` from the revocation list (see 6.4). Crossings also consume a step token's `jti` once and check that the request matches the step ([part 2](lld-task-plans.md), 4). Shared libraries do this in every component; for Go they are [`go-callctx`](../../../libs/go-callctx/README.md) and [`go-trust`](../../../libs/go-trust/README.md).
 
 ---
 
@@ -191,7 +197,7 @@ sequenceDiagram
   participant K02 as K02
   participant IDM as Customer IDM
   U->>K01: open
-  K01->>K02: /authorize (code + PKCE, DPoP key of K01)
+  K01->>K02: /par (code + PKCE, DPoP key of K01), then /authorize in the browser
   K02->>IDM: OIDC or SAML redirect
   IDM-->>K02: id_token / assertion
   K02->>K02: check issuer against the pinned connection, map immutable subject to person, check state, JIT if new and allowed
@@ -201,7 +207,7 @@ sequenceDiagram
   K02-->>K01: access token (aud k01) + id_token (pseudonym only)
 ```
 
-K01 then exchanges its own token for audience-specific tokens (`aud=k05`, …) via token exchange (5.4). K02 keeps the person's IDM session token in its session store in memory for the session only (5.6) and stores no refresh token (ADR-0020). Steps that change a delegation or sign a standing order need a sign-in at most 5 minutes old (`max_age=300`, `prompt=login`), with MFA where the IDM reports it (`acr`, `amr`).
+What K02 checks at the IDM is in [part 4](lld-sign-in.md), 1, each step between the browser, K01 and K02 in 3. The id_token stands for the session (part 4, 4): K01 exchanges it for audience-specific tokens (`aud=k05`, …) until the session ends. K02 keeps the person's IDM session token in its session store in memory for the session only (5.6) and stores no refresh token (ADR-0020). Steps that change a delegation or sign a standing order need a sign-in at most 5 minutes old (`max_age=300`, `prompt=login`), with MFA where the IDM reports it (`acr`, `amr`).
 
 ### 5.2 Teams
 
@@ -225,8 +231,8 @@ sequenceDiagram
   Note over R,K02: task grant for a mandate, then POST /v1/task-plans (part 2)
   R->>K02: /token: token exchange, subject_token = delegation reference, actor_token = JWT signed by runtime key, plan_step, DPoP
   K02->>K02: checks 1-10 (below)
-  K02->>K13: k02.token.exchange
   K02->>K18: sign
+  K02->>K13: k02.token.exchange
   K02-->>R: step token (single use, ≤ 30 s or 180 s, aud, scope, del, stp, cnf)
 ```
 
@@ -245,9 +251,31 @@ sequenceDiagram
 
 For `interactive` and `once` delegations the `subject_token` is the person's current access token (from K01) instead of a delegation reference; the delegation and the grant for this request are still required. An agent therefore never acts for a person who has signed out. For scheduled runs the mandate is a fire of the person's signed standing order ([part 2](lld-task-plans.md), 6).
 
-### 5.4 Narrowing and intermediaries (MCP, tools)
+### 5.4 Components: own account, exchange, intermediaries (MCP, tools)
+
+For background work that no person is behind, a component gets a token of its own (client credentials) if the configuration lists it (7.3), with at most the scopes and in one of the areas that are listed there.
 
 A holder that is not an agent exchanges its token for one with another audience or narrower scope (an agent's step token is never exchanged; it is consumed. The one exception is K05 deriving tokens under an assistant step it has consumed, [part 2](lld-task-plans.md), 4.1): `subject_token` = own token, `audience` = target, `scope` ⊆ current. If the requester is an intermediary (e.g. an MCP server in front of tools), it adds its own `actor_token`; K02 makes the intermediary the outer `act`, moves the previous actor into the nested `act`, and refuses a third level. The lifetime is the minimum of 5 min and the input's remaining lifetime. The `del` claim is carried unchanged; a new delegation is never created by exchange (I-06).
+
+A component that only goes on with the work of a person is no intermediary: it hands in the token it was called with and does not become an actor. Subject, area and `auth_time` stay; `client_id` and `cnf` become its own.
+
+**Checks.** The caller is the component in the certificate; without one the answer is `401 invalid_client`. Everything else that is wrong gives `400` with an error of OAuth that does not name the check. The reason is in K13 and in K02's log:
+
+| Reason in `k02.token.exchange` | What is wrong | Error |
+|---|---|---|
+| `proof` | No proof of possession for this request, or one that was used before | `invalid_dpop_proof` |
+| `not_built` | Something that K02 does not do yet (section 12) | `unsupported_grant_type` |
+| `not_listed` | A token of its own for a component that the configuration does not list | `unauthorized_client` |
+| `code` | The code of a sign-in was used before, has expired, or belongs to another request | `invalid_grant` |
+| `session` | The session of the person has ended | `invalid_grant` |
+| `subject_token` | The token is not from K02, is not made out to the caller, or has expired | `invalid_grant` |
+| `revoked` | Something the token names was cut off (6.4) | `invalid_grant` |
+| `agent` | An agent is in the actor chain | `invalid_grant` |
+| `inactive` | The person is not active, or the component is no longer listed | `invalid_grant` |
+| `area` | The subject does not belong to the area (any more), or the caller asks for another one than that of the token | `invalid_grant` |
+| `scope` | The caller asks for more than the token or the configuration allows | `invalid_scope` |
+
+A request that breaks the contract gives `invalid_request`. Scopes are compared entry by entry as they are written: an entry that only the meaning of a wider one covers is refused. Each instance remembers the proofs it has seen. Repeating one at another instance brings nothing: the request needs the certificate of the same component, and the new token would be bound to a key that the sender does not have.
 
 ### 5.5 Delegation lifecycle
 
@@ -284,7 +312,7 @@ Other IDMs and targets (Google Workspace) use the equivalent: domain-wide delega
 
 **IDM types.** K02 speaks OIDC and SAML only. Active Directory and plain LDAP connect through the **bundled Keycloak as broker** (LDAP user federation), which speaks OIDC to K02 and passes `objectGUID` or `entryUUID` as the immutable subject; K02 has no LDAP client of its own.
 
-If an IDM does not support SCIM (or as a supplement), a person who signs in and is in an allowed group is created on the fly. Groups are taken from the token's `groups` claim or read via the IDM's API. JIT never re-activates a `deprovisioned` person; that requires SCIM or an admin.
+If an IDM does not support SCIM (or as a supplement), a person who signs in and is in an allowed group is created on the fly. The configuration names these groups per connection; without them a sign-in brings nobody new. Groups are taken from the token's `groups` claim or read via the IDM's API. As long as neither SCIM nor the reconciler keeps a person current, every sign-in does: it brings the groups up to date, and somebody who is in no allowed group any more cannot sign in. JIT never re-activates a `suspended` or `deprovisioned` person; that requires SCIM or an admin.
 
 ### 6.3 Reconciler
 
@@ -296,6 +324,8 @@ Every 15 minutes (configurable 5–60) the reconciler lists users and group memb
 
 - Deprovisioning, suspension, erasure, agent suspension, delegation revocation and runtime kill set `revoked_before = now` on the affected identity or revoke the delegation.
 - K02 publishes a **revocation list** (`GET /v1/revocations?since=`) and the event `k02.revocation`. Verifiers poll every 10 s or consume the event; entries live as long as the longest token (5 min) plus skew, then drop out.
+- **One clock:** cut-offs and the times in tokens come from the clock of K02's database, whichever instance writes them. A cut-off lies one second after the change, because tokens carry whole seconds.
+- **No gap:** an answer is complete up to its `until`, which lies 30 s behind that clock, longer than a change may take. What was recorded later comes with it and again with the next answer.
 - The K14 kill switch for an agent or an area revokes all its runtimes at once.
 - On K18 emergency rotation of `k02.access-token`, all tokens signed with the old key become invalid with the JWKS update.
 
@@ -316,21 +346,31 @@ An agent must never depend on one person's employment to stop safely, nor run on
 
 ### 7.1 Deployment
 
-| Deployment | Instances | Notes |
-|---|---|---|
-| `k02-token` | ≥ 2 (standard 3) | Stateless; HPA on CPU and p95 latency |
-| `k02-directory` | 2 | SCIM, API, federation |
-| `k02-reconciler` | 1 (leader election) | |
+| Deployment | Name in its certificate | Answers | Instances |
+|---|---|---|---|
+| `k02-token` | `k02` | The contract `k02.identity.v1`: sign-in with the federation, tokens, keys, revocations, facts | ≥ 2 (standard 3), stateless, more with CPU load and p95 latency |
+| `k02-directory` | `k02-directory` | SCIM (6.1) | 2 |
+| `k02-reconciler` | `k02-reconciler` | Nothing; it asks the IDM | 1 (leader election) |
 
-Performance target: token exchange p95 ≤ 30 ms without K18 latency, ≤ 60 ms with; 500 exchanges/s per instance (small profile: 50/s). Directory lookups are cached per instance for ≤ 10 s; revocations invalidate the cache immediately via PostgreSQL `LISTEN/NOTIFY`.
+Callers check the name `k02`, so they need one address for everything they ask K02. All three units share the directory's database and its outbox (7.2).
+
+Performance target: token exchange p95 ≤ 30 ms without K18 latency, ≤ 60 ms with; 500 exchanges/s per instance (small profile: 50/s). Lookups go to the database by their key, so a revocation holds for the next request. Should the target need a cache, it is one of ≤ 10 s that drops an entry as soon as a revocation says so (PostgreSQL `LISTEN/NOTIFY`).
 
 ### 7.2 Evidence and events (outbox)
 
-Every change and every token exchange writes its K13 entry **before** the response (I-03). Directory changes use an outbox table in the same transaction; a sender writes to K13 and then publishes the event. If K13 is unavailable, exchanges fail with `503 k02.halted.evidence`; sign-ins too. SCIM writes are accepted and queued for at most 5 minutes, because refusing them would lose revocations from the IDM; revocations take effect locally at once.
+Every sign-in and every token exchange writes its K13 entry **before** the response (I-03). If K13 is unavailable, they fail with `503 k02.halted.evidence`; the token endpoint says `temporarily_unavailable` for every halt. A token is signed first, then recorded, and then given out: no entry speaks of a token that was never made, and no token leaves without its entry.
+
+Changes of the directory take effect at once and are proven afterwards, because refusing them would lose revocations from the IDM. They use an outbox table in the same transaction, and any unit of K02 empties it in two steps, each in order and repeated until it succeeds: the entry goes to K13; then its events, with the reference of the entry, go to the consumers. So no event reports a change that is not proven. The health report says since when something waits. SCIM writes are accepted while entries wait for at most 5 minutes; a sign-in waits until every earlier change is proven.
 
 ### 7.3 Configuration
 
-Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, a CA or key pin, set by an administrator; TLS 1.3, post-quantum key exchange where the IDM offers it, ADR-0018; a changed anchor needs an administrator action and is evidenced) and its capability class, group → area mapping, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope.
+Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, allowed groups (6.2), group → area mapping, the units of K01 over which people sign in, with their redirect addresses and scopes, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, reconciliation interval and mode, allowed audiences per scope, and the components that may act on their own account, with their scopes and areas.
+
+It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, or that maps a group or lists a component twice. Without a connection or without a unit of K01 it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
+
+### 7.4 Halts
+
+K02 asks K14 for no halt state. An administrator must be able to sign in to end a halt, and every crossing checks halts itself. K14 has K02 cut off what a halt is about (6.4, [K14 LLD](../K14-kill-switch/lld.md)).
 
 ---
 
@@ -342,10 +382,10 @@ Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned chann
 | IDM trust anchor changed unexpectedly | Possible interception | Sign-ins on that connection refused until an administrator confirms the new anchor; K21 finding |
 | Person's session ends during an interactive plan | No user assertion | Step fails with `no_live_session`; the agent reports to the person (5.6) |
 | SCIM push lost | Revocation late | Reconciler within 15 min; IDM-side alert on failed push |
-| K18 unreachable | No signing | Exchanges fail `503 k02.unavailable.signing`; no local fallback key |
+| K18 unreachable | No signing | Exchanges fail `503 k02.halted.keys`; no local fallback key. New people cannot come in, because their names cannot be sealed |
 | K13 unreachable | No proof | Exchanges and sign-ins halt (I-03); SCIM queued ≤ 5 min |
 | K04 unreachable | Admission unknown | Cached decision ≤ 60 s, then refuse new runtimes |
-| Database primary lost | Brief write gap | CloudNativePG failover < 30 s; token service reads from replica for lookups, revocations via NOTIFY resume |
+| Database lost | Nobody can be identified | K02 answers `503 k02.unavailable.provider` until the failover (< 30 s) has ended; its callers halt |
 | Clock skew | Token rejections | NTP monitoring by K15; skew tolerance 30 s |
 
 ---
@@ -384,3 +424,14 @@ Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned chann
 | L02-5 | User context for targets other than Microsoft 365 | Stage 1: Microsoft 365 only (session-bound OBO, narrowed application permission); Google via domain-wide delegation narrowed per scope in K09, reviewed separately |
 | L02-7 | Passkeys cannot sign ML-DSA yet | Dual signature on standing orders (passkey and K18 order key, [part 2](lld-task-plans.md), 7); drop the K18 half when authenticators support ML-DSA |
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |
+
+---
+
+## 12. Deviations
+
+| Difference to the design | Why | Until |
+|---|---|---|
+| Only people, their areas, the cut-off list, tokens of components, the sign-in and sessions are built; every other operation answers `501 k02.unavailable.not_built` | One piece after the other | The stage of the operation (ADR-0032) |
+| `token` refuses tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with Teams, with intermediaries and with agents | They are built |
+| Only the unit `k02` exists | SCIM and the reconciler come later | They are built |
+| Classical algorithms towards the IDM, and what an IDM must offer until Go 1.28 | [Part 4](lld-sign-in.md), section "Deviations" | See there |

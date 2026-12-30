@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
+  version: "0.5.0"
   description: >
     Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings use the
     state stream or poll; without a current state for 30 seconds they halt (fail-closed). Halting is
@@ -110,8 +110,10 @@ paths:
       - k01
       summary: Halts, the newest first
       description: >
-        Halts, the newest first, with those that ended in the last 90 days. K14 also asks K03 which halts
-        the person may order, so that they can still do it while K03 is away (K14 LLD 3.2).
+        Halts that the person may order or release, the newest first, with those that ended in the last
+        90 days. Halts of scope system are for everybody who may order or release anything; whoever may
+        do neither gets a refusal instead of an empty list. K14 also asks K03 what the person may halt,
+        so that they can still do it while K03 is away (K14 LLD 3.2).
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -198,7 +200,7 @@ paths:
       x-mycelvion-consumers:
       - k01
       summary: One halt with its signed release
-      description: "One halt with its signed release."
+      description: "One halt with its signed release, for the same people as in the list."
       parameters:
       - $ref: "#/components/parameters/Halt"
       - $ref: "#/components/parameters/Purpose"

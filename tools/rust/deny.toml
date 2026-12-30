@@ -24,6 +24,11 @@ allow = [
   "MPL-2.0",
   "Unicode-3.0",
 ]
+# Needed by jsonschema; both licences are permissive (ADR-0041).
+exceptions = [
+  { crate = "borrow-or-share", allow = ["MIT-0"] },
+  { crate = "foldhash", allow = ["Zlib"] },
+]
 
 [bans]
 multiple-versions = "warn"

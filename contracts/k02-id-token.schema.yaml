@@ -1,0 +1,52 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k02.id-token:0.1"
+title: "K02 id_token claims (contract k02.id-token.v1)"
+description: >
+  Claims of the id_token that a unit of K01 gets when somebody has signed in over it (OpenID Connect
+  Core 1.0, 2; JWT with typ JWT, ML-DSA-65, same key as the access tokens). It says under which
+  pseudonym K02 knows the person, and it stands for their session: with it the unit gets the access
+  tokens of this person until the session ends (K02 LLD part 4, section 4). It is no access token, and
+  nobody but K02 takes it back. Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k02.id-token.v1
+x-mycelvion-consumers: [k01]
+type: object
+required: [iss, sub, aud, sid, areas, auth_time, iat, exp]
+properties:
+  iss:
+    type: string
+    format: uri
+  sub:
+    description: Pseudonym of the person. There is no name in this token.
+    type: string
+    pattern: "^p-[0-9a-z]{26}$"
+  aud:
+    description: client_id of the unit over which the person has signed in.
+    type: string
+    pattern: "^s-k01(-[a-z0-9]+)*$"
+  sid:
+    description: Id of the session, for endSession.
+    $ref: "common.yaml#/$defs/Id"
+  nonce:
+    description: The one of the request, if it had one.
+    type: string
+  areas:
+    description: Areas of the person at the sign-in. An access token is for one of them.
+    type: array
+    minItems: 1
+    items: { $ref: "common.yaml#/$defs/Area" }
+  auth_time:
+    description: When the person proved to the customer's IDM who they are.
+    type: integer
+  acr:
+    description: How sure the IDM is, in its own words.
+    type: string
+  amr:
+    description: With which methods the person proved it, in the words of the IDM.
+    type: array
+    items: { type: string }
+  iat:
+    type: integer
+  exp:
+    description: End of the session at the latest. Without use, or with endSession, it ends earlier.
+    type: integer
+additionalProperties: false

@@ -1,2 +1,4 @@
 # Python byte code
 __pycache__/
+# Rust build output
+target/
