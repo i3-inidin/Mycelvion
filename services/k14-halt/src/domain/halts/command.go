@@ -9,6 +9,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// Purpose is the purpose of everything that K14 does by itself.
+const Purpose = "system.halt"
+
 // Command is one change of the book. One part is set besides the time; without any, only what is due
 // by then happens.
 type Command struct {

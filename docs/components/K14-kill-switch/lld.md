@@ -127,10 +127,23 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 
 ### 3.8 Nodes
 
-- The nodes talk to each other on a port of their own, over mTLS with `X25519MLKEM768`, and accept only the certificate name `k14` of the same installation. A connection lives at most one hour, so that a revoked certificate loses its place.
-- Every node takes orders and checks them; the leader puts them into the log and sets the time. Every command can be repeated without a second effect, so a node repeats it when the leader is lost in between.
-- **Forming a cluster is an explicit step.** A node without data waits for the others; it never forms a new cluster by itself, because an empty state would release everything. The operator allows it for a limited time and says why: `first-start`, or `after-loss` when the data of the nodes is gone. After a loss the new cluster begins with a halt of the installation (`stop`, reason `state_lost`), which two people release when they have checked what was halted before and the steps of a restore are done (K18 LLD 6.2).
+- The nodes talk to each other on a port of their own, over mTLS with `X25519MLKEM768`, and accept only the certificate name `k14` of the same installation. The port carries Raft's messages and three questions between the nodes: what a node knows of a cluster, how far the log is, and a command for the leader. A connection lives at most one hour, so that a revoked certificate loses its place.
+- Every node takes orders and checks them; the leader puts them into the log and sets the time. Every command can be repeated without a second effect, so a node repeats it for up to 5 s when the leader is lost in between.
+- **Forming a cluster is an explicit step.** A node without data waits for the others; it never forms a new cluster by itself, because an empty state would release everything. The operator allows it on every node until the same time, at most 24 hours ahead, and says why:
+
+  | Permission | Who has to agree | How the cluster begins |
+  |---|---|---|
+  | `first-start` | All nodes: none has data | Without a halt |
+  | `after-loss`, when the data of the nodes are gone | A majority of the nodes: none of them has data | With a halt of the installation (`stop`, reason `state_lost`), which two people release when they have checked what was halted before and the steps of a restore are done (K18 LLD 6.2) |
+
+  A node that still has data of the lost cluster keeps the others from forming a new one; the operator takes its volume away first.
+- **Every cluster has a name**, made of the reason and the end of the permission and the number of nodes. A node belongs to one cluster and takes no message of Raft from another, so a volume of the lost cluster that comes back changes nothing.
+- **One node never counts for two.** Every message between the nodes names the node it is for, and the files on a volume name the node they belong to; a node refuses both when they are for another one. A mistake in the numbers or addresses of the nodes therefore stops the node, but gives nobody a false majority.
+- **A node without data does not vote.** Raft assumes that no node loses its files; one that has lost them would help to elect a leader without the last halts. It votes again as soon as the leader has confirmed for the first time that it has everything. If the only other node with the last halts is away, K14 therefore has no leader and everything halts, instead of going on with an older set of halts.
 - K14 is not restored from a backup: an old state would bring back an old set of halts. One node that has lost its volume gets everything from the others.
+- The number and the names of the nodes are fixed when the cluster is formed; their addresses can change.
+- A command that a node cannot read, because its file is damaged or a newer version wrote it, ends its part: it never vouches again and leaves the leadership to another node. The form of the commands therefore stays readable for the next version.
+- Every one to two hours a node writes a snapshot, keeps only the newest and empties the log before it. What K14 has deleted, such as the text of an old halt, so leaves its files; the file of the log can keep it in free pages until they are used again (section 7).
 
 ### 3.9 What has to work during a halt
 
@@ -144,7 +157,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 |---|---|
 | Nodes | 3 (Raft), spread over zones where available; 5 are possible, a single one only for development |
 | Latency | Halt effective p99 ≤ 2 s |
-| One node lost | Nothing changes; replace the node before another one is taken away |
+| One node lost | Nothing changes; replace the node, also with an empty volume, before another one is taken away |
 | Loss of majority | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert |
 | K13 down | Halts work, and `evidence_missing` stops everything; journal queued and forwarded later, gap marked |
 | K03 down | Remembered roles for halting; releases need K03 |
@@ -163,7 +176,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 | Somebody ends a halt without being allowed to | Only people, only with a current decision of K03, two for the installation, signed by K18, observation afterwards; system halts cannot be released by anybody |
 | One person acts as two | The two pseudonyms must differ; K02 gives a person one pseudonym |
 | An old state is taken for the current one | Majority confirms every answer (3.1); versions never go back; the client library refuses an older one |
-| A foreign node or a stolen volume brings its own state | Only `k14` certificates of this installation; no cluster forms without the operator (3.8) |
+| A foreign node, an old volume or a mistake in the settings brings another state | Only `k14` certificates of this installation; no cluster forms without the operator; a node takes nothing from another cluster, counts only for itself, and without data it does not vote (3.8) |
 | A false sign of life keeps a dead evidence chain "alive" | Heartbeats come only from K13's subject, which only K13 may publish (ADR-0036); an answer comes from its certificate |
 | Flood of orders or streams | Limits for body, calls at the same time, streams and halts |
 | Texts about people | Seen only by people who may see the halt; never in events, logs, evidence or the state for components; deleted with the halt after 90 days |
@@ -172,7 +185,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 
 ## 6. Tests
 
-Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, restart from disk, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K03 and K18 down, follow-up actions idempotent, gap in the journal.
+Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, restart from disk, a node without its files, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K03 and K18 down, follow-up actions idempotent, gap in the journal.
 
 ---
 
@@ -180,7 +193,7 @@ Fail-closed timing (crossings halt after 30 s without state), all scopes matched
 
 | Rule | Deviation | Why |
 |---|---|---|
-| Data at rest is encrypted with keys of K18 (guideline 7.5) | The log and the snapshots of K14 are not | K14 must start and stop things without K18. The operator encrypts the volumes of the nodes; the texts are short, need no names and are deleted after 90 days |
+| Data at rest is encrypted with keys of K18 (guideline 7.5) | The log and the snapshots of K14 are not | K14 must start and stop things without K18. The operator encrypts the volumes of the nodes; the texts are short, need no names, are deleted after 90 days and leave the files soon after (3.8) |
 
 ---
 
