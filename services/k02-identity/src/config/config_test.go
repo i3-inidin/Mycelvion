@@ -5,6 +5,7 @@ package config_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
 )
@@ -20,6 +21,7 @@ const valid = `{
   "clients": [
     {"name": "k01-web", "redirects": ["https://k01.example.org/signed-in"], "scopes": ["read:knowledge"]}
   ],
+  "sessions": {"idle_minutes": 10},
   "services": [
     {"name": "k09-sharepoint", "scopes": ["read:knowledge"], "areas": ["works"]},
     {"name": "k12", "scopes": ["read:knowledge"]}
@@ -59,6 +61,9 @@ func TestTheConfigurationSaysOverWhomPeopleSignIn(t *testing.T) {
 	if err != nil || clients["s-k01-web"].Name != "k01-web" || len(clients["s-k01-web"].Redirects) != 1 {
 		t.Errorf("clients %+v, %v", clients, err)
 	}
+	if limits := read.SessionLimits(); limits.Idle != 10*time.Minute || limits.Life != 8*time.Hour {
+		t.Errorf("sessions live %+v", limits)
+	}
 }
 
 func TestAFaultyConfigurationIsRefused(t *testing.T) {
@@ -73,6 +78,7 @@ func TestAFaultyConfigurationIsRefused(t *testing.T) {
 		"no name at the IDM": {`"client_id": "mycelvion", `, ``},
 		"no area":            {`["trade", "works"]`, `[]`},
 		"client of nobody":   {`"name": "k01-web"`, `"name": "k05"`},
+		"longer session":     {`"idle_minutes": 10`, `"idle_minutes": 60`},
 		"redirect over HTTP": {`https://k01.example.org/`, `http://k01.example.org/`},
 		"redirect with mark": {`/signed-in"`, `/signed-in#here"`},
 		"service twice":      {`"name": "k12"`, `"name": "k09-sharepoint"`},

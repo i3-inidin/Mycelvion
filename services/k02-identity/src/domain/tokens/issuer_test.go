@@ -33,8 +33,10 @@ type bench struct {
 	signer    jose.Signer
 	keys      jose.KeySet
 	person    *directory.Person
+	session   *tokens.Session
 	cutoffs   map[string]time.Time
 	silent    error
+	lost      error
 	decisions []tokens.Decision
 	sequence  uint64
 }
@@ -55,6 +57,10 @@ func newBench(t *testing.T) *bench {
 	}
 	return &bench{t: t, signer: signer, keys: keys, person: &directory.Person{
 		Pseudonym: person, State: directory.Active, Areas: []wire.Area{"trade", "works"},
+	}, session: &tokens.Session{
+		ID: wire.NewID(), Person: person, Client: "s-k01-web",
+		Scope:    tokens.NewScope("read:knowledge", "read:model"),
+		SignedIn: time.Now().Add(-time.Minute), Ends: time.Now().Add(time.Hour),
 	}}
 }
 
@@ -97,7 +103,7 @@ func (b *bench) issue(request tokens.Request) (*tokens.Issued, error) {
 		b.t.Fatal(err)
 	}
 	return tokens.NewIssuer(tokens.Settings{
-		Address: address, Services: services, Directory: b, Records: b, Signer: b.signer, Cutoffs: b,
+		Address: address, Services: services, Directory: b, Sessions: b, Records: b, Signer: b.signer, Cutoffs: b,
 		Keys: func(context.Context) (jose.KeySet, error) { return b.keys, nil },
 	}).Issue(b.t.Context(), request)
 }
@@ -221,7 +227,7 @@ func TestAnExchangeNeverGivesMore(t *testing.T) {
 		"wider scope": {world: func(_ *bench, r *tokens.Request) {
 			r.Scope = tokens.ParseScope("read:knowledge read:model")
 		}, answer: "invalid_scope", reason: tokens.WiderScope, principal: person},
-		"unknown grant": {world: func(_ *bench, r *tokens.Request) { r.Grant = "authorization_code" },
+		"unknown grant": {world: func(_ *bench, r *tokens.Request) { r.Grant = "password" },
 			answer: "unsupported_grant_type", reason: tokens.NotBuilt, principal: "s-k05-assistant"},
 	} {
 		t.Run(name, func(t *testing.T) {

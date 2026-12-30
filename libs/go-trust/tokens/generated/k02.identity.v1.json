@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.17.0",
+ "version": "0.18.0",
  "consumers": [
   "k01",
   "k03",
@@ -25,7 +25,7 @@
    "id": "discovery",
    "method": "GET",
    "path": "/.well-known/openid-configuration",
-   "summary": "OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)",
+   "summary": "What a client of K02 has to know (OpenID Connect Discovery 1.0, RFC 8414)",
    "security": [],
    "parameters": [],
    "request": null,
@@ -241,6 +241,53 @@
     },
     "503": {
      "application/json": "op.token.503"
+    }
+   }
+  },
+  {
+   "id": "endSession",
+   "method": "DELETE",
+   "path": "/v1/sessions/{session}",
+   "summary": "End the session of a person who signs out",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "session",
+     "in": "path",
+     "required": true,
+     "schema": "op.endSession.parameter.session"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.endSession.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.endSession.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {},
+    "400": {
+     "application/problem+json": "op.endSession.400"
+    },
+    "403": {
+     "application/problem+json": "op.endSession.403"
+    },
+    "503": {
+     "application/problem+json": "op.endSession.503"
     }
    }
   },
@@ -2032,8 +2079,120 @@
  "schemas": {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+   "k02-identity.ProviderMetadata": {
+    "description": "OpenID Connect Discovery 1.0, 3; RFC 8414, 2; RFC 9126, 5; RFC 9207, 3; RFC 9449, 5.1",
+    "type": "object",
+    "required": [
+     "issuer",
+     "authorization_endpoint",
+     "pushed_authorization_request_endpoint",
+     "token_endpoint",
+     "jwks_uri",
+     "response_types_supported",
+     "subject_types_supported",
+     "id_token_signing_alg_values_supported"
+    ],
+    "properties": {
+     "issuer": {
+      "type": "string",
+      "format": "uri"
+     },
+     "authorization_endpoint": {
+      "type": "string",
+      "format": "uri"
+     },
+     "pushed_authorization_request_endpoint": {
+      "type": "string",
+      "format": "uri"
+     },
+     "require_pushed_authorization_requests": {
+      "const": true
+     },
+     "token_endpoint": {
+      "type": "string",
+      "format": "uri"
+     },
+     "token_endpoint_auth_methods_supported": {
+      "type": "array",
+      "items": {
+       "const": "tls_client_auth"
+      }
+     },
+     "jwks_uri": {
+      "type": "string",
+      "format": "uri"
+     },
+     "grant_types_supported": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "response_types_supported": {
+      "type": "array",
+      "items": {
+       "const": "code"
+      }
+     },
+     "response_modes_supported": {
+      "type": "array",
+      "items": {
+       "const": "query"
+      }
+     },
+     "scopes_supported": {
+      "type": "array",
+      "items": {
+       "const": "openid"
+      }
+     },
+     "subject_types_supported": {
+      "type": "array",
+      "items": {
+       "const": "public"
+      }
+     },
+     "claims_supported": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "prompt_values_supported": {
+      "type": "array",
+      "items": {
+       "const": "login"
+      }
+     },
+     "id_token_signing_alg_values_supported": {
+      "type": "array",
+      "items": {
+       "const": "ML-DSA-65"
+      }
+     },
+     "dpop_signing_alg_values_supported": {
+      "type": "array",
+      "items": {
+       "const": "ML-DSA-65"
+      }
+     },
+     "code_challenge_methods_supported": {
+      "type": "array",
+      "items": {
+       "const": "S256"
+      }
+     },
+     "authorization_response_iss_parameter_supported": {
+      "const": true
+     },
+     "request_uri_parameter_supported": {
+      "const": false
+     }
+    },
+    "additionalProperties": false
+   },
    "op.discovery.200": {
-    "type": "object"
+    "$ref": "#/$defs/k02-identity.ProviderMetadata"
    },
    "op.jwks.200": {
     "type": "object",
@@ -2394,17 +2553,22 @@
       "const": "authorization_code"
      },
      "code": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 256
      },
      "redirect_uri": {
+      "description": "The one of the pushed request",
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "maxLength": 1024
      },
      "code_verifier": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._~-]{43,128}$"
      },
      "client_id": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 64
      }
     }
    },
@@ -2421,13 +2585,14 @@
       "const": "urn:ietf:params:oauth:grant-type:token-exchange"
      },
      "subject_token": {
-      "description": "Access token of the person or holder, or a delegation reference (JWT signed by the runtime)",
+      "description": "Access token of the person or holder, id_token of a session (only from the unit of K01 it is made out to), or a delegation reference (JWT signed by the runtime)\n",
       "type": "string"
      },
      "subject_token_type": {
       "type": "string",
       "enum": [
        "urn:ietf:params:oauth:token-type:access_token",
+       "urn:ietf:params:oauth:token-type:id_token",
        "urn:ietf:params:oauth:token-type:jwt",
        "urn:mycelvion:params:oauth:token-type:delegation"
       ]
@@ -2448,6 +2613,7 @@
       "type": "string"
      },
      "area": {
+      "description": "Only an id_token leaves a choice between the areas of the person; without it, the first one in alphabetical order. Every other token stays in its area.\n",
       "$ref": "#/$defs/common.Area"
      },
      "plan_step": {
@@ -2537,7 +2703,7 @@
       "type": "string"
      },
      "id_token": {
-      "description": "Only for the code grant; contains the pseudonym, no name",
+      "description": "Only for the code grant (contract k02.id-token.v1); contains the pseudonym, no name",
       "type": "string"
      }
     }
@@ -2556,6 +2722,24 @@
    },
    "op.token.parameter.DPoP": {
     "type": "string"
+   },
+   "op.endSession.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.endSession.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.endSession.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.endSession.parameter.session": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.endSession.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.endSession.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
    },
    "k02-identity.RevocationList": {
     "type": "object",

@@ -37,6 +37,7 @@ type Settings struct {
 	Address   string
 	Services  Services
 	Directory Directory
+	Sessions  Sessions
 	Records   Records
 	// Signer signs with the key for access tokens; Keys and Cutoffs check the tokens K02 gets back.
 	Signer  jose.Signer
@@ -57,7 +58,7 @@ func NewIssuer(settings Settings) *Issuer {
 // Issue answers a request with a token. An error is a recorded Refusal, or the reason why nothing can
 // be decided or recorded now.
 func (i *Issuer) Issue(ctx context.Context, request Request) (*Issued, error) {
-	claims, err := i.decide(ctx, request)
+	claims, begun, err := i.decide(ctx, request)
 	var refusal *Refusal
 	switch {
 	case errors.As(err, &refusal):
@@ -65,7 +66,7 @@ func (i *Issuer) Issue(ctx context.Context, request Request) (*Issued, error) {
 	case err != nil:
 		return nil, err
 	}
-	return i.give(ctx, request, claims)
+	return i.give(ctx, request, claims, begun)
 }
 
 // Refuse records that a request gets no token, and returns the refusal.
@@ -81,7 +82,7 @@ func (i *Issuer) refuse(
 		principal = request.Holder.Pseudonym()
 	}
 	reference, err := i.settings.Records.Exchanged(ctx, Decision{
-		Grant: request.Grant, Audience: request.Audience, Scope: request.Scope,
+		Grant: request.Grant, Audience: request.audience(), Scope: request.Scope,
 		Principal: principal, Reason: refusal.Reason,
 	})
 	if err != nil {
@@ -91,16 +92,23 @@ func (i *Issuer) refuse(
 	return refusal
 }
 
-// decide returns whom a token is about, what it is for, and until when it is valid. With a refusal it
-// returns the subject, if that is known.
-func (i *Issuer) decide(ctx context.Context, request Request) (callctx.Token, error) {
-	switch request.Grant {
-	case OwnAccount:
-		return i.ownAccount(ctx, request)
-	case Exchange:
-		return i.exchange(ctx, request)
+// decide returns whom a token is about, what it is for, and until when it is valid; for a code also the
+// claims of the id_token. With a refusal it returns the subject, if that is known.
+func (i *Issuer) decide(ctx context.Context, request Request) (callctx.Token, *identity, error) {
+	switch {
+	case request.Grant == Redeem:
+		return i.redeem(ctx, request)
+	case request.Grant == OwnAccount:
+		claims, err := i.ownAccount(ctx, request)
+		return claims, nil, err
+	case request.Grant == Exchange && request.OfSession:
+		claims, err := i.resume(ctx, request)
+		return claims, nil, err
+	case request.Grant == Exchange:
+		claims, err := i.exchange(ctx, request)
+		return claims, nil, err
 	}
-	return callctx.Token{}, Unbuilt()
+	return callctx.Token{}, nil, Unbuilt()
 }
 
 // ownAccount decides about a component's own token.
@@ -198,29 +206,43 @@ func (i *Issuer) standing(ctx context.Context, given callctx.Token) (time.Time, 
 }
 
 // give signs a token, records it, and only then lets it go. So no entry speaks of a token that was
-// never made, and no token leaves without its entry (I-03).
-func (i *Issuer) give(ctx context.Context, request Request, claims callctx.Token) (*Issued, error) {
-	claims.Issuer, claims.Audience, claims.ID = i.settings.Address, request.Audience, wire.NewID()
+// never made, and no token leaves without its entry (I-03). With the claims of an id_token it gives
+// that as well.
+func (i *Issuer) give(
+	ctx context.Context, request Request, claims callctx.Token, begun *identity,
+) (*Issued, error) {
+	claims.Issuer, claims.Audience, claims.ID = i.settings.Address, request.audience(), wire.NewID()
 	claims.Client = request.Holder.Pseudonym()
 	claims.Confirmation = callctx.Confirmation{Thumbprint: request.Holder.Key}
-	payload, err := json.Marshal(claims)
-	if err == nil {
-		err = claimsContract.CheckDocument(payload)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("claims of a new token: %w", err)
-	}
-	text, err := jose.SignCompact(ctx, i.settings.Signer, jose.Header{Type: tokenType}, payload)
+	text, err := i.sign(ctx, tokenType, claimsContract, claims)
 	if err != nil {
 		return nil, err
 	}
+	issued := &Issued{
+		Text: text, Scope: claims.Scope, Life: time.Duration(claims.Expires-claims.IssuedAt) * time.Second,
+	}
+	if begun != nil {
+		if issued.Identity, err = i.sign(ctx, identityType, identityContract, begun); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := i.settings.Records.Exchanged(ctx, Decision{
-		Grant: request.Grant, Audience: request.Audience, Scope: ParseScope(claims.Scope),
+		Grant: request.Grant, Audience: request.audience(), Scope: ParseScope(claims.Scope),
 		Principal: claims.Subject, Token: &claims,
 	}); err != nil {
 		return nil, err
 	}
-	return &Issued{
-		Text: text, Scope: claims.Scope, Life: time.Duration(claims.Expires-claims.IssuedAt) * time.Second,
-	}, nil
+	return issued, nil
+}
+
+// sign returns a token of a type with claims, if they are what its reader expects.
+func (i *Issuer) sign(ctx context.Context, kind string, form *contract.Contract, claims any) (string, error) {
+	payload, err := json.Marshal(claims)
+	if err == nil {
+		err = form.CheckDocument(payload)
+	}
+	if err != nil {
+		return "", fmt.Errorf("claims of a new token: %w", err)
+	}
+	return jose.SignCompact(ctx, i.settings.Signer, jose.Header{Type: kind}, payload)
 }

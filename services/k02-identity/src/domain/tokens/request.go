@@ -20,6 +20,8 @@ const (
 	OwnAccount = "client_credentials"
 	// Exchange is a token for the next component on behalf of the same person (RFC 8693).
 	Exchange = "token_exchange"
+	// Redeem is the first token of a session for the code of a sign-in (RFC 6749, 4.1.3).
+	Redeem = "authorization_code"
 )
 
 // Holder is the component that asks for a token and will hold it.
@@ -43,14 +45,27 @@ func (h Holder) Pseudonym() wire.Pseudonym {
 
 // Request is what a holder asks for.
 type Request struct {
-	Grant    string
-	Holder   Holder
+	Grant  string
+	Holder Holder
+	// Audience is empty when the holder redeems a code: the first token is for the holder itself.
 	Audience string
 	// Scope and Area are empty when the holder leaves them to K02.
 	Scope Scope
 	Area  wire.Area
-	// Subject is the token to be exchanged.
-	Subject string
+	// Subject is the token to be exchanged: an access token or, when OfSession is set, the id_token of
+	// a session.
+	Subject   string
+	OfSession bool
+	// Code begins a session.
+	Code Code
+}
+
+// audience returns the component that the token is for.
+func (r Request) audience() string {
+	if r.Grant == Redeem {
+		return r.Holder.Component()
+	}
+	return r.Audience
 }
 
 // Issued is a new token with what its holder has to know about it.
@@ -58,6 +73,8 @@ type Issued struct {
 	Text  string
 	Scope string
 	Life  time.Duration
+	// Identity is the id_token when a session has begun.
+	Identity string
 }
 
 // Decision is what the evidence chain gets to know about a request.

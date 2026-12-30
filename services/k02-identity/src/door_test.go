@@ -5,6 +5,9 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json/v2"
 	"errors"
 	"maps"
@@ -13,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
@@ -28,12 +32,23 @@ type door struct {
 	*stage
 
 	idm *idmtest.IDM
+	// own and verifier are what K01 keeps until it redeems a code.
+	own      *jose.LocalSigner
+	verifier string
+}
+
+// newDoor runs the unit with an IDM.
+func newDoor(t *testing.T, there *idmtest.IDM) *door {
+	t.Helper()
+	made := &door{stage: startWith(t, connected(t, there.Address, there.Anchor)), idm: there}
+	made.own, made.verifier = made.key(), rand.Text()+rand.Text()
+	return made
 }
 
 func openDoor(t *testing.T) *door {
 	t.Helper()
 	there := idmtest.New(t)
-	made := &door{startWith(t, connected(t, there.Address, there.Anchor)), there}
+	made := newDoor(t, there)
 	made.wait("the connection to the IDM", func() bool { return made.idms[0].State() == nil })
 	keys, err := made.clientKeys(servicetest.Run(t))
 	if err != nil {
@@ -55,34 +70,44 @@ func (d *door) enter(groups ...string) {
 // code of the problem.
 func (d *door) push(ctx context.Context, component string, change url.Values) (uri, failure string) {
 	d.t.Helper()
+	challenge := sha256.Sum256([]byte(d.verifier))
 	form := url.Values{
 		"response_type": {"code"}, "client_id": {"s-k01"}, "redirect_uri": {home}, "scope": {"openid"},
 		"state": {"state of k01"}, "nonce": {"nonce of k01"}, "code_challenge_method": {"S256"},
-		"code_challenge": {strings.Repeat("c", 43)}, "dpop_jkt": {strings.Repeat("k", 43)},
+		"code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])},
+		"dpop_jkt":       {d.own.Public().Thumbprint()},
 	}
 	maps.Copy(form, change)
-	calls := d.Client(component, tokens.Provider(d.unit.Address()), nil)
 	var answer struct {
 		URI string `json:"request_uri"`
 	}
-	_, err := calls.Call(ctx, "pushAuthorization", client.Input{
-		Raw: []byte(form.Encode()), MediaType: "application/x-www-form-urlencoded",
-	}, &answer)
+	failure = d.call(ctx, component, "pushAuthorization", client.Input{Raw: []byte(form.Encode())}, &answer)
+	return answer.URI, failure
+}
+
+// call lets a component call an operation of K02 with a form or without a body. It returns the error
+// of OAuth or the code of the problem.
+func (d *door) call(ctx context.Context, component, operation string, input client.Input, answer any) string {
+	d.t.Helper()
+	if input.Raw != nil {
+		input.MediaType = "application/x-www-form-urlencoded"
+	}
+	_, err := d.Client(component, tokens.Provider(d.unit.Address()), nil).Call(ctx, operation, input, answer)
 	var declared *client.Declared
 	if errors.As(err, &declared) {
 		var said map[string]string
 		if err := json.Unmarshal(declared.Body, &said); err != nil {
 			d.t.Fatal(err)
 		}
-		return "", said["error"]
+		return said["error"]
 	}
 	if received, answered := client.Received(err); answered {
-		return "", received.Code
+		return received.Code
 	}
 	if err != nil {
 		d.t.Fatal(err)
 	}
-	return answer.URI, ""
+	return ""
 }
 
 // start returns the address to which K01 sends a browser.
@@ -111,16 +136,21 @@ func (e edge) RoundTrip(request *http.Request) (*http.Response, error) {
 // browser returns a new browser whose way ends where an address begins with end.
 func (d *door) browser(end string) *idmtest.Browser {
 	d.t.Helper()
-	outside, err := url.Parse(d.address)
+	return idmtest.NewBrowser(d.t, end, d.idm.Way(), d.outside())
+}
+
+// outside is the way of a browser to K02 over the edge of K01.
+func (s *stage) outside() map[string]http.RoundTripper {
+	s.t.Helper()
+	outside, err := url.Parse(s.address)
 	if err != nil {
-		d.t.Fatal(err)
+		s.t.Fatal(err)
 	}
-	inside, err := url.Parse(d.unit.Address())
+	inside, err := url.Parse(s.unit.Address())
 	if err != nil {
-		d.t.Fatal(err)
+		s.t.Fatal(err)
 	}
-	own := map[string]http.RoundTripper{outside.Host: edge{d.stranger(), inside.Host}}
-	return idmtest.NewBrowser(d.t, end, d.idm.Way(), own)
+	return map[string]http.RoundTripper{outside.Host: edge{s.stranger(), inside.Host}}
 }
 
 // signIn takes a browser all the way and returns what K01 reads when it comes back.

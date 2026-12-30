@@ -25,6 +25,8 @@ type Reason string
 const (
 	BadProof     Reason = "proof"
 	NotListed    Reason = "not_listed"
+	BadCode      Reason = "code"
+	Ended        Reason = "session"
 	BadSubject   Reason = "subject_token"
 	Revoked      Reason = "revoked"
 	AgentSubject Reason = "agent"

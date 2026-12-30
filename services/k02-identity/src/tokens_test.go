@@ -76,8 +76,8 @@ func (s *stage) accept(audience, text string, key *jose.LocalSigner) *callctx.To
 	return token
 }
 
-// called returns the call that a component gets from somebody who has just signed in. Nobody can sign
-// in yet, so the test makes the token, with the key of K02.
+// called returns the call that a component gets from somebody who has just signed in. The test makes
+// the token itself, with the key of K02, because these tests have no IDM.
 func (s *stage) called(person wire.Pseudonym, component string) callctx.Call {
 	s.t.Helper()
 	ctx, now := servicetest.Run(s.t), time.Now().Unix()

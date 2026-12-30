@@ -9,16 +9,18 @@ Built so far:
 - the directory: the people of the IDM under pseudonyms, their groups and areas, and the list of what was cut off;
 - the tokens of components: on their own account, and for the person whose request they work on;
 - the connection to the IDM over OpenID Connect, with everything K02 checks there;
-- the way of a person from K01 to the IDM and back to K01 with a code. K01 cannot redeem the code yet: sessions follow.
+- the way of a person from K01 to the IDM and back to K01 with a code;
+- the session of a person at K01, from the code to the sign-out.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.17 | provided: `pushAuthorization`, `authorize`, `callback`, `token` (client credentials, token exchange), `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components; every other operation answers `k02.unavailable.not_built` |
-| `k02.access-token.v1` | 0.3 | every token it issues |
+| `k02.identity.v1` | 0.18 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components; every other operation answers `k02.unavailable.not_built` |
+| `k02.access-token.v1` | 0.3 | every access token it issues |
+| `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.2 | published |
-| `k02.configuration.v1` | 0.4 | read at the start |
+| `k02.configuration.v1` | 0.5 | read at the start |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 The unit is certified as `k02`, the name every caller checks. A component therefore needs one address, `K02_ADDRESS`, for everything it asks K02, `getFacts` included.
@@ -66,6 +68,8 @@ Browsers do not reach K02 itself, and they cannot verify its certificate. K01's 
 ]
 ```
 
+Somebody stays signed in at K01 for 8 hours, or until K01 has needed no token for them for 30 minutes. An organisation can choose less: `"sessions": { "idle_minutes": 15, "hours": 4 }`.
+
 A connection over which people sign in also has `sign_in`:
 
 ```json
@@ -100,6 +104,8 @@ Each says since when and why. Nothing has to be repeated by hand: K02 tries agai
 
 When somebody cannot sign in, K01 learns only what the person can do now. The log line `sign-in refused` has the reason and the run, the evidence entry `k02.sign-in` the same; [LLD part 4, 3](../../docs/components/K02-identity/lld-sign-in.md) explains each reason. The line `sign-in not possible` means that something K02 needs did not answer. A person who sees a page of K02 itself finds the run on it.
 
+The sessions of a person are over as soon as K02 learns that the IDM has suspended them. Restarting K02 ends none, because sessions are in the database.
+
 A component that gets no token learns only an error of OAuth. The reason is in the log line of the request, e.g. `no token: not_listed`, and in the evidence entry `k02.token.exchange`; [LLD 5.4](../../docs/components/K02-identity/lld.md) explains each reason.
 
 ## Security notes
@@ -112,5 +118,7 @@ A component that gets no token learns only an error of OAuth. The reason is in t
 - A component can only exchange a token that was made out to it, and the new one is never worth more.
 - The values that a browser carries through a sign-in are random and good once, and the database has only their hashes. Only the browser that began a sign-in can finish it, and it goes back only to an address of the configuration.
 - No code leaves before the sign-in is in the evidence chain.
+- The id_token stands for the session and is worth something only to the unit of K01 that it is made out to. K01 keeps it sealed and never gives it to a browser. K02 looks up the session, the person and their cut-off for every token.
+- A code that comes a second time ends the session it began. There are no refresh tokens.
 - K02 takes from an IDM only what the pinned channel brings and what holds against the checks of LLD part 4, 1. It keeps none of the IDM's tokens.
 - RS256 is accepted in id_tokens of the IDM and nowhere else; it is a registered exception (LLD part 4, "Deviations").

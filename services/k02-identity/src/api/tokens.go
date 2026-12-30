@@ -21,8 +21,9 @@ import (
 )
 
 const (
-	issuedType = "urn:ietf:params:oauth:token-type:access_token"
-	keySetType = "application/jwk-set+json"
+	issuedType   = "urn:ietf:params:oauth:token-type:access_token"
+	identityType = "urn:ietf:params:oauth:token-type:id_token"
+	keySetType   = "application/jwk-set+json"
 	// keysAge is how long a verifier may use the keys without asking again (K02 LLD 4.3).
 	keysAge = "max-age=300"
 )
@@ -31,7 +32,7 @@ const (
 var grants = map[string]string{
 	"client_credentials":                              tokens.OwnAccount,
 	"urn:ietf:params:oauth:grant-type:token-exchange": tokens.Exchange,
-	"authorization_code":                              "authorization_code",
+	"authorization_code":                              tokens.Redeem,
 }
 
 // laterFields are the fields of an exchange that belong to agents and to components in between.
@@ -81,6 +82,11 @@ func (e *tokenEndpoint) token(ctx context.Context, request *server.Request) (*se
 		Grant: grants[form.Get("grant_type")], Holder: tokens.Holder{Name: request.Call.Caller},
 		Audience: form.Get("audience"), Scope: tokens.ParseScope(form.Get("scope")),
 		Area: wire.Area(form.Get("area")), Subject: form.Get("subject_token"),
+		OfSession: form.Get("subject_token_type") == identityType,
+		Code: tokens.Code{
+			Value: form.Get("code"), Client: wire.Pseudonym(form.Get("client_id")),
+			Redirect: form.Get("redirect_uri"), Verifier: form.Get("code_verifier"),
+		},
 	}
 	key, err := e.proofs.Key(request.Original, time.Now())
 	if err != nil {
@@ -96,28 +102,30 @@ func (e *tokenEndpoint) token(ctx context.Context, request *server.Request) (*se
 	}
 	return server.JSON(http.StatusOK, tokenResponse{
 		Token: issued.Text, Kind: "DPoP", Life: int(issued.Life.Seconds()), Issued: issuedType,
-		Scope: issued.Scope,
+		Scope: issued.Scope, Identity: issued.Identity,
 	}), nil
 }
 
 // tokenResponse is TokenResponse in the contract.
 type tokenResponse struct {
-	Token  string `json:"access_token"`
-	Kind   string `json:"token_type"`
-	Life   int    `json:"expires_in"`
-	Issued string `json:"issued_token_type"`
-	Scope  string `json:"scope"`
+	Token    string `json:"access_token"`
+	Kind     string `json:"token_type"`
+	Life     int    `json:"expires_in"`
+	Issued   string `json:"issued_token_type"`
+	Scope    string `json:"scope"`
+	Identity string `json:"id_token,omitzero"`
 }
 
 // isLater reports whether a request needs something that K02 does not do yet: a subject that is no
-// access token of K02, an agent, or a component in between.
+// token of K02, an agent, or a component in between.
 func isLater(form url.Values) bool {
 	for _, field := range laterFields {
 		if form.Has(field) {
 			return true
 		}
 	}
-	return form.Has("subject_token") && form.Get("subject_token_type") != issuedType
+	kind := form.Get("subject_token_type")
+	return form.Has("subject_token") && kind != issuedType && kind != identityType
 }
 
 // denied makes a problem of a refusal, so that the log has its reason. Other errors stay as they are.

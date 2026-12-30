@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
@@ -29,7 +30,14 @@ type Configuration struct {
 	Areas       []wire.Area  `json:"areas"`
 	Connections []Connection `json:"connections"`
 	Clients     []Client     `json:"clients"`
+	Sessions    Sessions     `json:"sessions"`
 	Services    []Service    `json:"services"`
+}
+
+// Sessions says how long people stay signed in at K01.
+type Sessions struct {
+	IdleMinutes int `json:"idle_minutes"`
+	Hours       int `json:"hours"`
 }
 
 // Connection is a connection to an IDM of the customer.
@@ -147,6 +155,19 @@ func (c Configuration) SignInClients() (signin.Clients, error) {
 		}
 	}
 	return signin.NewClients(listed...)
+}
+
+// SessionLimits returns how long sessions live: what the design allows, unless the operator has chosen
+// less (K02 LLD part 4, 4).
+func (c Configuration) SessionLimits() signin.Limits {
+	limits := signin.Limits{Life: 8 * time.Hour, Idle: 30 * time.Minute}
+	if c.Sessions.Hours != 0 {
+		limits.Life = time.Duration(c.Sessions.Hours) * time.Hour
+	}
+	if c.Sessions.IdleMinutes != 0 {
+		limits.Idle = time.Duration(c.Sessions.IdleMinutes) * time.Minute
+	}
+	return limits
 }
 
 // TokenServices returns the components that may act on their own account.

@@ -51,6 +51,7 @@ type parts struct {
 	revocations *postgres.Revocations
 	journal     *journal.Journal
 	tickets     *postgres.Tickets
+	sessions    *signin.Sessions
 	services    tokens.Services
 	clients     signin.Clients
 	idms        []*idm.Connection
@@ -94,6 +95,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made.journal.Attach(base)
 	made.people = postgres.NewDirectory(database, made.journal)
 	made.revocations, made.tickets = postgres.NewRevocations(database), postgres.NewTickets(database)
+	made.sessions = signin.NewSessions(made.tickets, postgres.NewSessions(database), chosen.SessionLimits())
 	made.directory = directory.New(made.people, names.New(made.keys), areas, chosen.AllowedGroups())
 	made.idms, err = openIDMs(base, made, chosen.Connections)
 	return made, err
@@ -112,7 +114,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 // to sign in to end a halt, and every crossing checks halts itself (K02 LLD 7.4).
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	issuer := tokens.NewIssuer(tokens.Settings{
-		Address: made.address, Services: made.services, Directory: made.people,
+		Address: made.address, Services: made.services, Directory: made.people, Sessions: made.sessions,
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
 		Keys: made.tokenKeys, Cutoffs: made.revocations,
 	})
@@ -120,6 +122,8 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))
 	maps.Copy(handlers, api.SignIn(made.provider(), base.Log))
+	maps.Copy(handlers, api.Sessions(made.sessions))
+	maps.Copy(handlers, api.Discovery(made.address))
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{{Contract: api.Identity, Handlers: handlers, Forms: map[string]server.Form{
 			"token": api.OAuth, "pushAuthorization": api.OAuth, "authorize": api.Page, "callback": api.Page,
