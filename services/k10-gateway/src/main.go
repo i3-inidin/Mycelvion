@@ -63,9 +63,10 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	engine.Catalogue, engine.Steps = entries, postgres.StepTokens{Database: database}
 	handlers := api.Administration(entries, decisions)
 	maps.Copy(handlers, api.Models(entries, engine.Router))
-	maps.Copy(handlers, api.Calls(entries, engine, halts))
+	maps.Copy(handlers, api.Calls(engine, halts))
 	maps.Copy(handlers, api.State(engine.Health))
 	settings := kernel.Guarded(halts, server.Provided{Contract: api.Model, Handlers: handlers})
 	settings.BodyLimit = bodyLimit

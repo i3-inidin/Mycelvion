@@ -11,9 +11,9 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/health"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/steps"
 )
 
 const (
@@ -21,6 +21,8 @@ const (
 	maxModels = 3
 	// spare is how much longer than the call its reservation lasts.
 	spare = time.Minute
+	// proving is the time that the proof of a call needs while the token behind it is still valid.
+	proving = 5 * time.Second
 )
 
 // Reasons against a model that show only while a call is under way (K10 LLD 3.6).
@@ -32,35 +34,14 @@ const (
 
 // Engine carries out calls.
 type Engine struct {
-	Router   *routing.Router
-	Health   *health.Providers
-	Carrier  Carrier
-	Budgets  Budgets
-	Chain    Chain
-	Problems *problem.Catalogue
-}
-
-// Plan is a call with the models that may take it.
-type Plan struct {
-	call   routing.Call
-	route  routing.Route
-	prompt wire.Hash
-}
-
-// Plan chooses the models for a call. If none may or can take it, that is proven before the caller
-// learns it. The hash stands for what the caller sent.
-func (e *Engine) Plan(
-	ctx context.Context, view *catalogue.View, call routing.Call, prompt wire.Hash,
-) (*Plan, error) {
-	route, err := e.Router.Route(ctx, view, call)
-	if err != nil {
-		return nil, err
-	}
-	plan := &Plan{call, route, prompt}
-	if len(route.Candidates) == 0 {
-		return nil, e.start(plan).refuse(ctx, route.Refusal())
-	}
-	return plan, nil
+	Catalogue Catalogue
+	Steps     steps.Tokens
+	Router    *routing.Router
+	Health    *health.Providers
+	Carrier   Carrier
+	Budgets   Budgets
+	Chain     Chain
+	Problems  *problem.Catalogue
 }
 
 // work lets a model do the call. It calls heard with every part of the answer that comes before its end.
@@ -83,6 +64,9 @@ type used struct {
 func (e *Engine) carryOut(ctx context.Context, plan *Plan, work work) (*Done, error) {
 	run := e.start(plan)
 	for _, candidate := range plan.route.Candidates {
+		if run.exhausted() {
+			break
+		}
 		attempt, reason, err := run.begin(ctx, candidate)
 		if err != nil {
 			run.failure = run.why(ctx, err)
@@ -92,7 +76,7 @@ func (e *Engine) carryOut(ctx context.Context, plan *Plan, work work) (*Done, er
 			run.left = append(run.left, routing.LeftOut{Model: candidate.Model.ID, Reason: reason})
 			continue
 		}
-		if again := run.try(ctx, candidate, attempt, work); !again || run.exhausted() {
+		if !run.try(ctx, candidate, attempt, work) {
 			break
 		}
 	}
@@ -133,8 +117,12 @@ type reservation struct {
 // start begins a run.
 func (e *Engine) start(plan *Plan) *run {
 	limits := routing.LimitsOf(plan.call.Task)
+	until := time.Now().Add(limits.Whole)
+	if last := plan.call.Until.Add(-proving); !plan.call.Until.IsZero() && last.Before(until) {
+		until = last
+	}
 	return &run{
-		Engine: e, Plan: plan, limits: limits, until: time.Now().Add(limits.Whole),
+		Engine: e, Plan: plan, limits: limits, until: until,
 		left: slices.Clone(plan.route.LeftOut), ceiling: math.Inf(1),
 	}
 }
@@ -196,6 +184,8 @@ func (r *run) missing() string {
 		return slices.ContainsFunc(r.left, func(each routing.LeftOut) bool { return each.Reason == reason })
 	}
 	switch {
+	case !time.Now().Before(r.until):
+		return tooLate
 	case leftFor(byMasking):
 		return "unavailable.masking"
 	case leftFor(byBudget):
@@ -221,18 +211,20 @@ func (r *run) finish(ctx context.Context) (*Done, error) {
 	if r.held != nil {
 		r.Budgets.Release(ctx, r.held.id)
 	}
-	if len(r.entries) == 0 {
+	step := r.call.Step.End(r.failure)
+	if len(r.entries) == 0 && step == nil {
 		return nil, r.failure
 	}
 	left := names(r.left)
 	for index := range r.entries {
 		r.entries[index].LeftOut = left
 	}
-	proofs, err := r.Chain.Prove(ctx, r.entries)
+	proofs, err := r.Chain.Prove(ctx, r.entries, step)
 	if err != nil {
 		return nil, err
 	}
-	proof := proofs[len(proofs)-1]
+	// The caller gets the entry about the last model, or that about the step if no model was asked.
+	proof := proofs[max(len(r.entries), 1)-1]
 	if r.failure != nil {
 		// The problem can be that of a halt, which all calls share.
 		failure := *r.failure
@@ -246,7 +238,7 @@ func (r *run) finish(ctx context.Context) (*Done, error) {
 // entry returns an entry with what is the same for all attempts of the call.
 func (r *run) entry() Entry {
 	return Entry{
-		Task: r.call.Task, DataClass: r.call.DataClass, Rules: r.route.Rules, Prompt: r.prompt,
+		Task: r.call.Task, DataClass: r.call.DataClass, Rules: r.route.Rules, Prompt: r.call.Prompt,
 		Fallbacks: len(r.entries),
 	}
 }

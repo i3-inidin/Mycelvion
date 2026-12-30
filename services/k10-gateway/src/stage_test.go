@@ -251,3 +251,14 @@ func decode[T any](t *testing.T, text []byte) T {
 	}
 	return value
 }
+
+// fieldsOf returns the fields of all entries of a type in the evidence chain.
+func fieldsOf[T any](s *stage, kind string) []T {
+	s.t.Helper()
+	written := s.Chain.Entries(kind)
+	found := make([]T, len(written))
+	for index, entry := range written {
+		found[index] = decode[T](s.t, entry.Fields)
+	}
+	return found
+}

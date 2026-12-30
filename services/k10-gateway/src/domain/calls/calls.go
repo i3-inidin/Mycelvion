@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/steps"
 )
 
 // Tokens are the tokens of a call.
@@ -60,9 +62,15 @@ type Budgets interface {
 	Release(ctx context.Context, id wire.ID)
 }
 
-// Chain writes what became of a call into the evidence chain: all entries or none.
+// Chain writes what became of a call into the evidence chain: all entries or none. The entry about the
+// step of an agent, if there is one, comes last.
 type Chain interface {
-	Prove(ctx context.Context, entries []Entry) ([]wire.EvidenceRef, error)
+	Prove(ctx context.Context, entries []Entry, step *steps.Entry) ([]wire.EvidenceRef, error)
+}
+
+// Catalogue has the providers and models of the installation, with the rules of an area.
+type Catalogue interface {
+	Read(ctx context.Context, area wire.Area) (*catalogue.View, error)
 }
 
 // Usage is what an answer has used, as the caller gets it.

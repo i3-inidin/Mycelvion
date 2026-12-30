@@ -28,7 +28,7 @@ func (w *world) ask(ctx context.Context, audience func(Part) error, candidates .
 	w.t.Helper()
 	w.protocol, w.proven = nil, nil
 	answer, done, err := w.Engine.Generate(ctx, &Plan{
-		call:  routing.Call{Task: "answer", DataClass: "internal", Input: 1_000},
+		call:  Call{Call: routing.Call{Task: "answer", DataClass: "internal", Input: 1_000}, Until: w.until},
 		route: routing.Route{Candidates: candidates, Rules: "works@3"},
 	}, Question{Messages: []Message{{Role: user, Content: "Why?"}}}, audience)
 	failure, known := problem.As(err)

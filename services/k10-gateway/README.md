@@ -4,7 +4,7 @@
 
 Sends every model call to a model that is allowed for its data class, within the budget. Design: [HLD](../../docs/components/K10-model-gateway/hld.md), [LLD](../../docs/components/K10-model-gateway/lld.md).
 
-Built so far are the catalogue (providers, models with their quality results, and the routing rules of the areas), the choice of the models for a call, and the calls for text (`generate`, also as a stream) and vectors (`embed`) with budget, circuit breakers and evidence. What is missing is listed in section 11 of the LLD.
+Built so far are the catalogue (providers, models with their quality results, and the routing rules of the areas), the choice of the models for a call, and the calls for text (`generate`, also as a stream) and vectors (`embed`) with budget, circuit breakers and evidence. A call of an agent is a step of its task plan: K10 uses the token once and writes what became of the step. What is missing is listed in section 11 of the LLD.
 
 ## Contracts
 
@@ -54,6 +54,7 @@ The counter `mycelvion.k10.costs.uncommitted` counts calls whose cost K16 did no
 - A change of the catalogue takes effect only with its entry in the evidence chain. If the transaction fails after the entry was written, the entry stands for a change without effect, and its revision comes a second time.
 - An entry in the catalogue lets nothing through by itself: K04 has to admit the model, and K03 decides about each call.
 - A provider gets a text only after K03 and K04 have allowed its model for the data class of the call (I-19), and the caller an answer only after K13 has the entry about it (I-03).
+- The token for the step of an agent counts once for all instances together; the database decides which of several uses is the first. A call that is not what the step names is refused, and the token is used all the same.
 - Without an answer of K02, K03 or K04 there is no model for a call. An answer of K04 is used for at most 60 seconds, one of K02 for as long as K02 allows.
 - Nothing is ever deleted, because evidence refers to it.
 - The database holds no personal data except the pseudonyms in rules for one person, and no credential.

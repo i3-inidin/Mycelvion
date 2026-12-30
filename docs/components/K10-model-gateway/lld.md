@@ -167,7 +167,7 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 
 ### 3.3 Budget and fallback
 
-0. **Step token** (agent calls, ADR-0020): verify the token (audience `k10`, `stp`), consume its `jti` once in the replicated store, and check that the call's task type, model route and data class match the plan step; a mismatch ends the call with `k10.forbidden.step` and writes `t.step` with `refused`. The step has the action `model.use` and the target `k10:<task type>/<data class>/<routing hint, or default>`, e.g. `k10:summarise/confidential/default`. Derived tokens of an assistant step (`stp.drv`, K05 as outer actor) are consumed the same way, charged to the step's K16 reservation, and get no `t.step` of their own; K05 writes it (K02 LLD part 2, 4.1).
+0. **Step token** (agent calls, ADR-0020): verify the token (audience `k10`, `stp`), consume its `jti` once in the replicated store, and check that the call's task type, model route and data class match the plan step; a mismatch ends the call with `k10.forbidden.step` and writes `t.step` with `refused`. The step has the action `model.use` and the target `k10:<task type>/<data class>/<routing hint, or default>`, e.g. `k10:summarise/confidential/default`; the hint for vectors is `fixed:<model>` if the call names one. Derived tokens of an assistant step (`stp.drv`, K05 as outer actor, target `k05:…`) are consumed the same way, charged to the step's K16 reservation, and get no `t.step` of their own; K05 writes it (K02 LLD part 2, 4.1). They serve only K05. A request that does not have the form of the contract or makes no sense, and a stream for which K10 has no place, are refused before that and do not cost the step.
 1. Reserve the estimated cost in K16 for all applicable budgets, for a minute longer than the call may take. If refused, try the next cheaper candidate that meets the quality floor; if none, fail with `k10.forbidden.budget`. What was reserved for a model that did not answer serves the next one if it is enough; otherwise K10 releases it first.
 2. Call the provider. On error (timeout, 5xx, rate limit) the circuit breaker counts the failure and the router takes the next candidate from the phase 2 order (fallback), re-reserving if needed. At most 2 fallbacks per call, and none after the first part of an answer went to the caller: nobody gets an answer that two models wrote. Then the call ends with `k10.unavailable.answer_broken`. A caller that does not want a stream has got nothing yet, so another model may follow one that broke off; both are paid. If the provider refuses the request itself, no other model is tried (`k10.invalid.model_input`). Without an answer of any candidate the call fails with `k10.unavailable.providers`, whose origin is the failure of the last one.
 3. Commit the actual cost to K16; release the rest.
@@ -189,7 +189,7 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 | `research` | best | 60 s | 180 s | 16,384 |
 | `embed`, `rerank` | best | 60 s | 120 s | – |
 
-The limit of the first part holds for every attempt, and no later pause may be longer; vectors and scores come in one part. The sign that a tool call grows (1.2) counts as a part, the thoughts of a model do not. The limit of the whole call holds for all attempts together, and the caller's deadline if it is earlier. No further model is tried when it is over. 180 seconds is the longest life of a step token (ADR-0020).
+The limit of the first part holds for every attempt, and no later pause may be longer; vectors and scores come in one part. The sign that a tool call grows (1.2) counts as a part, the thoughts of a model do not. The limit of the whole call holds for all attempts together, and the caller's deadline if it is earlier. No further model is tried when it is over. 180 seconds is the longest life of a step token (ADR-0020). Every call also ends 5 seconds before the token behind it expires (`k10.unavailable.deadline`), because K13 takes the evidence about it only with a token that is valid.
 
 ### 3.5 Passages
 
@@ -208,6 +208,20 @@ K10 writes one `f.model` for every provider that received the call, because each
 | `refused` | One entry without a provider: no model may or can take the call. The problem that the caller gets refers to it |
 
 `left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`, `masking` (the model needs masking, and that is not possible), `unknown` (a named model that is not in the catalogue or withdrawn). `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
+
+For the step of an agent, `t.step` follows in the same batch:
+
+| The call | Result | Reason |
+|---|---|---|
+| has given a complete answer | `done` | – |
+| brings a token that was used before | `refused` | `token_consumed` |
+| is not what the step names | `refused` | `step_mismatch` |
+| may not be made: no model, no budget | `refused` | `not_executed` |
+| met a halt, or K10 halts without a neighbour | `failed` | `halted` |
+| was given up because of a deadline, by its caller, or after a provider that was too slow | `failed` | `timeout` |
+| failed otherwise | `failed` | `target_error`; `internal` for a fault of K10 |
+
+An agent may try a step that has failed once more, but not one that was refused (K02 LLD part 2, 5): the next answer would be the same. The caller gets the reference of the last `f.model`, or that of `t.step` if there is none. If K10 dies between the use of the token and this batch, the step has no result, and its plan ends with its deadline.
 
 `prompt_hash` is the SHA-256 of the canonical form (RFC 8785) of the request as the caller sent it, so whoever has the request can show that it belongs to the entry. `output_hash` is that of the answer: a message of role `assistant` with its text and its proposals, as the one in `output`, or as the parts of a stream put together. If the answer broke off, it is the hash of what was written until then. Vectors and scores have no hash of their own.
 
@@ -272,6 +286,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | K03 or K04 unreachable | Halt (503); never route without the data class decision and the admission |
 | K16 unreachable | Halt for budgeted calls; configurable grace (default 0) |
 | K13 unreachable | Halt (I-03) |
+| Database of K10 unreachable | `k10.unavailable.provider` before anything else happens. The token of a step whose use nobody can note is not used |
 | K16 does not take the commit after an answer | The caller gets the answer. The amount is in `f.model`; an error in the log with the run and the counter `costs.uncommitted` say that K16 misses it. The reservation ends by itself |
 | Provider down | Circuit breaker, fallback within the allowed set |
 | All candidates down | `k10.unavailable.providers`, retryable |
@@ -289,6 +304,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 - An administrator who changes the endpoint of a provider cannot send data or a credential to a host of their own: the host must be on the operator's list too, which only the installation's configuration sets.
 - Tool calls proposed by models are returned to the caller as proposals; K10 never executes tools (that is K11).
 - Response size and token limits per call protect budgets and downstream components.
+- The token of a step counts once for all instances together. K10 keeps its ID until an hour after its end, because an expired token is refused anyway.
 
 ---
 
@@ -299,6 +315,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Routing | Every data class against every provider location: a disallowed combination never reaches the adapter |
 | Masking | Labelled test set, recall and precision per entity type; round trip restoration |
 | Budget | Reservation refused → cheaper candidate or error; no overspend under concurrency |
+| Steps | A token used twice, also at the same time; every kind of mismatch; a result for every way in which a call can end |
 | Fallback | Simulated provider errors, circuit breaker states |
 | Contract | OpenAPI against implementation; adapters against stand-ins of the providers that stream, break off, are slow, refuse and send nonsense |
 | Halt and evidence | A halt ends a running stream; without K13 no answer; every provider that got the data has its entry |
@@ -325,7 +342,8 @@ Where the code knowingly differs from this design.
 | Design | Code | Why |
 |---|---|---|
 | All operations (2) | The catalogue (5.1), `GET /v1/models`, `GET /v1/health`, `POST /v1/generations` for text and `POST /v1/embeddings` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
-| Step tokens (3.3) | A call of an agent answers `k10.unavailable.not_built` | One piece after the other |
+| Derived tokens are charged to the K16 reservation of the assistant's step (3.3) | Every call reserves for itself | K16 has no reservation inside another one yet (K16 LLD, L16-3) |
+| K10 asks K03, K13, K16 and K18 for an agent with a token of its own (3.3) | K10 exchanges the step token that it has consumed | K02 refuses to exchange a token that names an agent (K02 LLD 5.4). Until both sides agree on how a component goes on with the step, calls of agents work with the stand-in of K02, and an installation refuses them |
 | Masking (4) | A model that needs it is left out with the reason `masking`; if no other one remains, the call is refused with `k10.unavailable.masking` | One piece after the other |
 | Five families (1.2) | `openai-compatible` and `mistral`; a call for another one is answered with `k10.unavailable.not_built` | One piece after the other |
 | Providers show classical certificates, a registered exception (1.1; guideline 7.6) | `k10-adapter` accepts only certificates with ML-DSA, and no commercial provider has one yet. In front of such a provider the operator puts a TLS proxy with a certificate for the provider's host name from an authority of the operator, which is then the trust anchor; the proxy checks the provider's own certificate. It sees questions, answers and the credential and needs the same protection as the adapter. Model servers in the installation need none of this | The check that all units pass allows no exception for a single unit yet. When it does, the adapter gives up the setting `tlsauth=pq`, counts every use in `mycelvion.k10.tls.classical_handshakes`, and this row becomes the entry of the exception. Review 30 Jun 2027 |

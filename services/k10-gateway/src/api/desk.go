@@ -3,43 +3,43 @@
 package api
 
 import (
+	"cmp"
 	"context"
+	"fmt"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/calls"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/steps"
 )
 
 // desk takes the calls to models.
 type desk struct {
-	entries Entries
-	engine  *calls.Engine
-	gate    server.Gate
+	engine *calls.Engine
+	gate   server.Gate
 }
 
 // Calls returns the handlers that call models. A halt that the gate reports ends a call that is under
 // way.
-func Calls(entries Entries, engine *calls.Engine, gate server.Gate) server.Handlers {
-	taker := &desk{entries, engine, gate}
+func Calls(engine *calls.Engine, gate server.Gate) server.Handlers {
+	taker := &desk{engine, gate}
 	return server.Handlers{"generate": taker.generate, "embed": taker.embed}
 }
 
-// plan chooses the models for a call of the person behind it. The call of an agent is a step of its
-// task plan, which K10 cannot check yet.
+// plan chooses the models for a call of the person or agent behind it.
 func (d *desk) plan(ctx context.Context, request *server.Request, call routing.Call) (*calls.Plan, error) {
 	token := request.Call.Token
-	if _, agent := token.Agent(); agent {
-		return nil, Catalogue.New("unavailable.not_built")
-	}
 	call.Area, call.Person = token.Area, token.Subject
 	canonical, err := wire.CanonicalJSON(request.Body)
 	if err != nil {
 		return nil, err
 	}
-	view, err := d.entries.Read(ctx, token.Area)
-	if err != nil {
-		return nil, err
-	}
-	return d.engine.Plan(ctx, view, call, wire.SHA256(canonical))
+	// The target that the step of an agent has to name (K10 LLD 3.3).
+	target := fmt.Sprintf("k10:%s/%s/%s", call.Task, call.DataClass, cmp.Or(call.Hint, "default"))
+	return d.engine.Plan(ctx, calls.Call{
+		Call: call, Prompt: wire.SHA256(canonical), Step: steps.Of(request.Call, target),
+		Until: time.Unix(token.Expires, 0),
+	})
 }

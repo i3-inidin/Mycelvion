@@ -240,7 +240,8 @@ func TestNobodyIsToldWhenTheCallerHasLeft(t *testing.T) {
 	ctx, leave := context.WithCancel(t.Context())
 	leave()
 	_, _, err := w.Engine.Embed(ctx, &Plan{
-		call: routing.Call{Task: "embed"}, route: routing.Route{Candidates: []routing.Candidate{candidate("large", 5)}},
+		call:  Call{Call: routing.Call{Task: "embed"}},
+		route: routing.Route{Candidates: []routing.Candidate{candidate("large", 5)}},
 	}, []string{"text"})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("error %v", err)

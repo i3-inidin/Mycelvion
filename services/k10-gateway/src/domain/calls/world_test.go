@@ -10,12 +10,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/health"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/steps"
 )
 
 // answer lets a model end a call with an error.
@@ -31,6 +33,10 @@ type world struct {
 	says map[string]func(ctx context.Context, take func(Part) error) error
 	// question is what the last model got.
 	question Question
+	// step is the step that the calls carry out, and until the end of the token behind them; both can be
+	// missing.
+	step  *steps.Step
+	until time.Time
 	// budget is the largest amount that K16 grants.
 	budget   float64
 	broken   map[string]error
@@ -99,11 +105,16 @@ func (w *world) Release(ctx context.Context, _ wire.ID) {
 }
 
 // Prove implements Chain.
-func (w *world) Prove(ctx context.Context, entries []Entry) ([]wire.EvidenceRef, error) {
-	results := make([]string, len(entries))
-	proofs := make([]wire.EvidenceRef, len(entries))
-	for index, entry := range entries {
-		results[index] = entry.Model + ":" + string(entry.Result)
+func (w *world) Prove(ctx context.Context, entries []Entry, step *steps.Entry) ([]wire.EvidenceRef, error) {
+	var results []string
+	for _, entry := range entries {
+		results = append(results, entry.Model+":"+string(entry.Result))
+	}
+	if step != nil {
+		results = append(results, "step:"+step.Result)
+	}
+	proofs := make([]wire.EvidenceRef, len(results))
+	for index := range proofs {
 		proofs[index] = wire.EvidenceRef{Sequence: uint64(index + 1)}
 	}
 	w.note("prove %s", strings.Join(results, " "))
@@ -146,7 +157,7 @@ func (w *world) embed(ctx context.Context, candidates ...routing.Candidate) (*Do
 	w.t.Helper()
 	w.protocol, w.proven = nil, nil
 	vectors, done, err := w.Engine.Embed(ctx, &Plan{
-		call:  routing.Call{Task: "embed", DataClass: "internal", Input: 1_000},
+		call:  Call{Call: routing.Call{Task: "embed", DataClass: "internal", Input: 1_000}, Step: w.step},
 		route: routing.Route{Candidates: candidates, Rules: "works@3"},
 	}, []string{"text"})
 	if (err == nil) != (len(vectors) == 1) {

@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Calls of agents: each carries out the step that its token names, once, and ends with a result (`t.step`).
+- Every call ends before the token behind it does, because its evidence needs that token.
 - `generate`: answers of models, as a whole or as a stream, with passages as marked data. A stream ends with `done` only when the entry in the evidence chain is written.
 - The state of the providers: `health` for K15 and the event `k10.provider.state`.
 - `embed`: vectors for texts, from the first model in the order that answers, within the budget of K16, with evidence for every provider that got the texts.

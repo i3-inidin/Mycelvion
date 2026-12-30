@@ -134,6 +134,12 @@ func (d *desk) generate(ctx context.Context, request *server.Request) (*server.A
 	if err != nil {
 		return nil, unfit(err.Error())
 	}
+	if wanted.Stream {
+		// The token of a step counts once, so it must not be lost for want of a place.
+		if err := request.TakeStream(); err != nil {
+			return nil, err
+		}
+	}
 	plan, err := d.plan(ctx, request, routing.Call{
 		Task: wanted.Task, DataClass: wanted.DataClass, Hint: wanted.Routing, Session: (*routing.Session)(session),
 		Features: question.Features(), Input: question.Tokens(), Output: question.MaxOutputTokens,
