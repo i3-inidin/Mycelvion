@@ -4,28 +4,23 @@ package timestamptest
 
 import (
 	"crypto"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
-	"encoding/pem"
 	"io"
 	"math/big"
 	"net/http"
 	"sync"
-	"testing"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp"
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp/internal/form"
 )
 
-// forTimeStamps is the purpose of a key in ExtendedKeyUsage, and policy the one under which this authority
-// says it works.
-var forTimeStamps, policy = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 8}, asn1.ObjectIdentifier{1, 2, 3, 4, 1}
+// policy is the one under which this authority says it works.
+var policy = asn1.ObjectIdentifier{1, 2, 3, 4, 1}
 
 // Identity is a certificate for time stamps and how its key signs.
 type Identity struct {
@@ -53,7 +48,8 @@ type Changes struct {
 
 // Authority grants time stamps, by calls or over HTTP.
 type Authority struct {
-	// Trusted is the certificate a reader has to trust, in PEM form.
+	// Trusted is the certificate a reader has to trust, in PEM form. It is empty for an authority whose
+	// certificate comes from somebody else.
 	Trusted []byte
 
 	root    *x509.Certificate
@@ -63,73 +59,6 @@ type Authority struct {
 	signer  Identity
 	changes Changes
 	asked   int
-}
-
-// New returns an authority that signs with ECDSA.
-func New(t *testing.T) *Authority {
-	t.Helper()
-	rootKey, key := newKey(t), newKey(t)
-	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Root in a test"},
-		NotBefore: years(1990), NotAfter: years(2100),
-		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
-	}
-	root := sign(t, template, template, rootKey.Public(), rootKey)
-	made := &Authority{root: root, rootKey: rootKey}
-	made.Trusted = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: root.Raw})
-	made.signer = Identity{
-		Certificate: made.Certify(t, key.Public(), nil), Key: key,
-		Algorithm: form.ECDSAWithSHA256, Options: crypto.SHA256, Digest: form.SHA256,
-	}
-	return made
-}
-
-// years returns the beginning of a year.
-func years(year int) time.Time { return time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC) }
-
-// newKey returns a key for ECDSA.
-func newKey(t *testing.T) *ecdsa.PrivateKey {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return key
-}
-
-// sign makes a certificate.
-func sign(
-	t *testing.T, template, by *x509.Certificate, key crypto.PublicKey, with crypto.Signer,
-) *x509.Certificate {
-	t.Helper()
-	raw, err := x509.CreateCertificate(rand.Reader, template, by, key, with)
-	if err != nil {
-		t.Fatal(err)
-	}
-	made, err := x509.ParseCertificate(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return made
-}
-
-// Certify returns a certificate for time stamps from the root of the authority. A test can change what it
-// says before it is signed.
-func (a *Authority) Certify(
-	t *testing.T, key crypto.PublicKey, change func(*x509.Certificate),
-) *x509.Certificate {
-	t.Helper()
-	template := &x509.Certificate{
-		SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "Time stamps in a test"},
-		NotBefore: years(1990), NotAfter: years(2100), KeyUsage: x509.KeyUsageDigitalSignature,
-		ExtraExtensions: []pkix.Extension{{
-			Id: form.ExtendedKeyUsage, Critical: true, Value: marshal([]asn1.ObjectIdentifier{forTimeStamps}, ""),
-		}},
-	}
-	if change != nil {
-		change(template)
-	}
-	return sign(t, template, a.root, key, a.rootKey)
 }
 
 // Use lets the authority sign with another certificate and key from now on.

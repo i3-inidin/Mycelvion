@@ -11,3 +11,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `latestCheckpoint`, `getCheckpoint` and `health`, with an entry for every call that is refused.
 - The events `k13.checkpoint.created` and `k13.halted`.
 - Time stamps by RFC 3161 every 15 minutes, from one authority or a second one, with the entries `k13.timestamp` and `system.timestamp.gap` and the event `k13.timestamp.received`.
+- The configuration of an installation, one document of the contract `k13.configuration.v1`: which authorities are asked, whose certificates count, and how often.

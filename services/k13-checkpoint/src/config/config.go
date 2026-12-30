@@ -1,56 +1,103 @@
-// Package config reads the settings that only this unit has.
+// Package config reads what the operator has decided for this unit: the configuration of K13 in the
+// installation, one document (contract k13.configuration.v1).
 package config
 
 import (
+	_ "embed"
+	"encoding/json/v2"
 	"fmt"
 	"net/url"
-	"regexp"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
+	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/adapters/authorities"
 )
+
+// interval is the time between two time stamps when the operator has not chosen another one.
+const interval = 15 * time.Minute
+
+//go:embed generated/k13.configuration.v1.json
+var configurationText []byte
+
+// document is the contract of the configuration.
+var document = contract.MustLoad(configurationText)
 
 // Stamps says where time stamps come from (K13 LLD 4.2).
 type Stamps struct {
-	// Addresses are those of the authorities, in the order in which they are asked. There may be none.
-	Addresses []*url.URL
-	// Trusted are the certificates that count. It is nil without an address.
+	// Authorities are asked in this order. There may be none.
+	Authorities []authorities.Authority
+	// Trusted are the certificates that count for time stamps. It is nil without an authority.
 	Trusted *timestamp.Authorities
 	// Interval is the time between two time stamps.
 	Interval time.Duration
 }
 
-// provider is how the evidence chain takes the name of a provider (short_text in k13.event-types.v1).
-var provider = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$`)
+// configuration is the document.
+type configuration struct {
+	TimeStamps *timeStamps `json:"time_stamps"`
+}
 
-// Read reads the settings. What the reader finds itself is not part of the error; it reports that at the
-// end of the start.
+type timeStamps struct {
+	Authorities []struct {
+		Address     string `json:"address"`
+		TrustAnchor string `json:"trust_anchor"`
+	} `json:"authorities"`
+	Certificates    string `json:"certificates"`
+	IntervalMinutes int    `json:"interval_minutes"`
+}
+
+// Read returns the configuration from the file that the settings name.
 func Read(settings *config.Reader) (Stamps, error) {
-	read := Stamps{Interval: settings.Duration("TIMESTAMP_INTERVAL", 15*time.Minute, 5*time.Minute, time.Hour)}
-	for _, name := range []string{"TIMESTAMP_ADDRESS", "TIMESTAMP_SECOND_ADDRESS"} {
-		text := settings.Optional(name, "")
-		if text == "" {
-			continue
-		}
-		address, err := url.Parse(text)
-		if err != nil || (address.Scheme != "http" && address.Scheme != "https") || address.User != nil ||
-			!provider.MatchString(address.Hostname()) {
-			return Stamps{}, fmt.Errorf("%s is not an http or https address with a host name", name)
-		}
-		read.Addresses = append(read.Addresses, address)
+	text := settings.File("CONFIGURATION_FILE")
+	if err := settings.Err(); err != nil {
+		return Stamps{}, err
 	}
-	if len(read.Addresses) == 0 {
-		return read, nil
-	}
-	certificates := settings.File("TIMESTAMP_AUTHORITIES_FILE")
-	if certificates == nil {
-		return read, nil // the reader reports it
-	}
-	trusted, err := timestamp.ParseAuthorities(certificates)
+	read, err := Parse(text)
 	if err != nil {
-		return Stamps{}, fmt.Errorf("TIMESTAMP_AUTHORITIES_FILE: %w", err)
+		return Stamps{}, fmt.Errorf("configuration: %w", err)
 	}
-	read.Trusted = trusted
 	return read, nil
+}
+
+// Parse reads a configuration and checks it against the contract and what a schema cannot say.
+func Parse(text []byte) (Stamps, error) {
+	if err := document.CheckDocument(text); err != nil {
+		return Stamps{}, err
+	}
+	var read configuration
+	if err := json.Unmarshal(text, &read); err != nil {
+		return Stamps{}, fmt.Errorf("read document: %w", err)
+	}
+	if read.TimeStamps == nil {
+		return Stamps{Interval: interval}, nil
+	}
+	return read.TimeStamps.chosen()
+}
+
+// chosen returns the decision of the operator, with the defaults of the contract.
+func (s *timeStamps) chosen() (Stamps, error) {
+	made := Stamps{Interval: interval}
+	if s.IntervalMinutes != 0 {
+		made.Interval = time.Duration(s.IntervalMinutes) * time.Minute
+	}
+	var err error
+	if made.Trusted, err = timestamp.ParseAuthorities([]byte(s.Certificates)); err != nil {
+		return Stamps{}, fmt.Errorf("certificates for time stamps: %w", err)
+	}
+	for _, each := range s.Authorities {
+		address, err := url.Parse(each.Address)
+		if err != nil {
+			return Stamps{}, err
+		}
+		authority := authorities.Authority{Address: address}
+		if each.TrustAnchor != "" {
+			if authority.Anchor, err = timestamp.ParseCertificates([]byte(each.TrustAnchor)); err != nil {
+				return Stamps{}, fmt.Errorf("trust anchor of %s: %w", address.Hostname(), err)
+			}
+		}
+		made.Authorities = append(made.Authorities, authority)
+	}
+	return made, nil
 }

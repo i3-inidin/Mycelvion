@@ -7,7 +7,11 @@ import (
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/asn1"
+	"encoding/pem"
 	"errors"
 	"testing"
 	"time"
@@ -103,6 +107,37 @@ func TestEveryUsualSignatureCounts(t *testing.T) {
 	}
 }
 
+// A program that plays an authority gets its certificate from whoever plays the world around it.
+func TestAnAuthorityCanHaveItsCertificateFromSomebodyElse(t *testing.T) {
+	rootKey, errRoot := mldsa.GenerateKey(mldsa.MLDSA65())
+	key, errKey := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err := errors.Join(errRoot, errKey); err != nil {
+		t.Fatal(err)
+	}
+	root := &x509.Certificate{
+		Subject: pkix.Name{CommonName: "Somebody else"}, NotBefore: noon.Add(-time.Hour), NotAfter: noon.Add(time.Hour),
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+	}
+	own, errOwn := x509.CreateCertificate(rand.Reader, root, root, rootKey.PublicKey(), rootKey)
+	raw, errRaw := x509.CreateCertificate(rand.Reader, timestamptest.Template(), root, key.PublicKey(), rootKey)
+	leaf, errLeaf := x509.ParseCertificate(raw)
+	authority, err := timestamptest.With(tls.Certificate{PrivateKey: key, Leaf: leaf})
+	if err := errors.Join(errOwn, errRaw, errLeaf, err); err != nil {
+		t.Fatal(err)
+	}
+	authority.Trusted = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: own})
+	granted(t, authority)
+
+	for name, wrong := range map[string]tls.Certificate{
+		"no key": {Leaf: leaf}, "no certificate": {PrivateKey: key},
+		"another key": {Leaf: leaf, PrivateKey: timestamptest.New(t).Signer().Key},
+	} {
+		if _, err := timestamptest.With(wrong); err == nil {
+			t.Errorf("%s: there is an authority", name)
+		}
+	}
+}
+
 func TestARefusalIsNoTimeStamp(t *testing.T) {
 	authority := timestamptest.New(t)
 	authority.Change(timestamptest.Changes{Refusal: 2})
@@ -178,8 +213,9 @@ func TestAuthoritiesAreCertificates(t *testing.T) {
 	if _, err := timestamp.Open(stamp.Token, text, trusted); err != nil {
 		t.Error(err)
 	}
+	const damaged = "-----BEGIN CERTIFICATE-----\nAA=A\n-----END CERTIFICATE-----\n"
 	for name, wrong := range map[string]string{
-		"nothing": "", "text": "no certificate",
+		"nothing": "", "text": "no certificate", "a damaged one after a good one": string(authority.Trusted) + damaged,
 		"something else": "-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----\n",
 		"half":           "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
 	} {
