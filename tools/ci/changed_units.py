@@ -36,6 +36,8 @@ GLOBAL_TRIGGERS = {
     ".rustfmt.toml": ("rust",),
     ".clippy.toml": ("rust",),
     ".nvmrc": ("typescript",),
+    "tools/typescript/": ("typescript",),
+    ".editorconfig": ("typescript",),
 }
 # A change to what connects the units, or to the trust kernel, affects the whole platform. A change
 # inside any other service affects only that service.
@@ -58,8 +60,8 @@ GENERATED_SOURCES = re.compile(r"@generated from ((?:contracts/\S+ ?)+)")
 JOB_SECONDS = 300
 # What the checks of a unit take after that first compilation, for the unit itself and for each of
 # its test programs. Measured in CI; it only has to be good enough for jobs of similar length.
-UNIT_SECONDS = 7
-TEST_PROGRAM_SECONDS = 4
+UNIT_SECONDS = 8
+TEST_PROGRAM_SECONDS = 5
 # A job with more units than this is named by its number.
 NAMED_UNITS = 3
 
@@ -117,8 +119,9 @@ def affected(units: dict[str, str], changed: list[str]) -> set[str]:
 def effort(unit: str) -> int:
     """Estimate the seconds that the checks of a unit take when the shared code is compiled."""
     base = ROOT / unit
-    # Go makes one test program of every package, Cargo one of every file in tests/.
-    programs = {path.parent for path in base.rglob("*_test.go")} | set(base.glob("tests/*.rs"))
+    # Go makes one test program of every package, Cargo and Node.js one of every file in tests/.
+    programs = {path.parent for path in base.rglob("*_test.go")}
+    programs |= {*base.glob("tests/*.rs"), *base.glob("tests/**/*.test.ts")}
     return UNIT_SECONDS + TEST_PROGRAM_SECONDS * len(programs)
 
 

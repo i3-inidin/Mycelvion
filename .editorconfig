@@ -15,6 +15,10 @@ indent_size = 4
 [*.go]
 indent_style = tab
 
+# Prettier takes its settings from this file (chapter 5.3).
+[*.{ts,tsx,js,json,css,html}]
+max_line_length = 100
+
 [Makefile]
 indent_style = tab
 
