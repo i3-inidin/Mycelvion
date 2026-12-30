@@ -118,7 +118,7 @@ func (r *release) follow(
 	if err := base.Await(ctx, "rules in force", instance.Start); err != nil {
 		return nil, err
 	}
-	base.Log.Info("follows the rules in force", "instance", instance.ID())
+	base.Log.Info("follows the rules in force", "id", instance.ID())
 	base.Go("rules in force", instance.Run)
 	database.Last(instance.Leave)
 	base.Health.Add("rules in force", r.book.Current)
