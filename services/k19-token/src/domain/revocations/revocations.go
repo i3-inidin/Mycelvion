@@ -3,6 +3,7 @@
 package revocations
 
 import (
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -51,6 +52,12 @@ type Reach struct {
 
 // String is the form in which the ledger finds the tokens, e.g. area:finance.
 func (r Reach) String() string { return string(r.Scope) + ":" + r.Target }
+
+// ParseReach reads the form of String.
+func ParseReach(text string) Reach {
+	scope, target, _ := strings.Cut(text, ":")
+	return Reach{Scope: Scope(scope), Target: target}
+}
 
 // Forever is the cut-off for something that never comes back, such as a closed plan: every access token
 // that names it is from before.

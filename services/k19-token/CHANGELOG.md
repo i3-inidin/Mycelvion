@@ -10,3 +10,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `k19.action-token.v1` 0.4: a token is issued for the signed decision of K11; everything after that needs no access token; verifiers can list the epoch and the revoked tokens.
 - `k19.events.v1` 0.2: revoked tokens are listed one by one, with the reason.
 - The rules of the service, without any operation yet: the check of K11's signed decision, the content and the lifetime of a token, one token per attempt, one use, and what a revocation ends.
+- The ledger in PostgreSQL that applies these rules to locked rows, so that they also hold with several instances.

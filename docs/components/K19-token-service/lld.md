@@ -160,7 +160,7 @@ PostgreSQL through `libs/go-store`, with synchronous replication (K18 LLD).
 
 | Table | Content |
 |---|---|
-| `ledger` | One row: the epoch and the number of the last revocation. Its lock orders revocations and tokens that are about to leave |
+| `ledger` | One row: the epoch and the number of the last revocation. Its lock orders revocations and the tokens that enter or leave |
 | `token` | `jti`; plan, step and attempt; state and reason; whether it has left K19; epoch, start and end; the claims; what it can be revoked by (people, agents, runtimes, delegation, area, run, action, tool, signing key) with the times of access token and sign-in; key and hash of the request |
 | `revocation` | Number, scope, target and cut-off of the revocations of the last hour, for requests under way and for access tokens from before a cut-off |
 | `outbox` | Entries for K13 and events that are not sent yet |
@@ -222,4 +222,4 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| All operations | Every operation answers `not_built`. The rules of 1, 3.2, 4 and 5.2 exist and are tested | Built step by step: ledger, issue, use, revocation |
+| All operations | Every operation answers `not_built`. The rules of 1, 3.2, 4 and 5.2 and the ledger (7) that applies them exist and are tested | Built step by step: revocation, issue, use, epochs |

@@ -60,6 +60,11 @@ type Token struct {
 	Left bool
 }
 
+// Position is where the ledger stands: its epoch and the number of the last revocation.
+type Position struct {
+	Epoch, Number int64
+}
+
 // Open reports whether the token can still be used, or still leave K19.
 func (t Token) Open(now time.Time) bool {
 	return t.State == Reserved && now.Before(t.Claims.End())
