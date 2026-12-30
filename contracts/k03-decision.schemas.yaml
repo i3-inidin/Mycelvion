@@ -347,7 +347,8 @@ $defs:
       policies:
         description: >
           Cedar policy text. Every policy needs @id, beginning with the name of the set and a dot, and
-          @reason; a permit may carry @feature (ADR-0028). An empty text ends the rules of the set.
+          @reason; a permit may carry @feature (ADR-0028). Any other annotation is refused. An empty
+          text ends the rules of the set.
         type: string
         maxLength: 262144
       disabled_defaults:
