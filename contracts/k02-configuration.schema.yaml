@@ -1,10 +1,11 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k02.configuration:0.1"
+$id: "urn:mycelvion:contracts:k02.configuration:0.2"
 title: "K02 configuration of an installation (contract k02.configuration.v1)"
 description: >
-  What the operator decides for K02 (K02 LLD 7.3): the areas of the installation and the connections
-  to the customer's IDM. One JSON document per installation, kept in version control and read when a
-  unit starts. It never contains a secret. Version 0.1.0. Licence AGPL-3.0-only.
+  What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to
+  the customer's IDM, and the components that may act without a person. One JSON document per
+  installation, kept in version control and read when a unit starts. It never contains a secret.
+  Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.configuration.v1
 x-mycelvion-consumers: [k02]
 type: object
@@ -24,6 +25,14 @@ properties:
     type: array
     maxItems: 20
     items: { $ref: "#/$defs/Connection" }
+  services:
+    description: >
+      Components that may act on their own account, for background work that no person is behind. A
+      component that is not listed gets no token of its own; it can only go on with the token of the
+      person it was called with.
+    type: array
+    maxItems: 100
+    items: { $ref: "#/$defs/Service" }
 additionalProperties: false
 $defs:
   Connection:
@@ -58,4 +67,28 @@ $defs:
         minLength: 1
         maxLength: 256
       area: { $ref: "common.yaml#/$defs/Area" }
+    additionalProperties: false
+  Service:
+    type: object
+    required: [name, scopes]
+    properties:
+      name:
+        description: Name of the component in its certificate, e.g. k09 or k09-sharepoint.
+        type: string
+        pattern: "^k[0-9]{2}(-[a-z0-9]+)*$"
+        maxLength: 62
+      scopes:
+        description: What its tokens are for at most; a token has all of it when none is asked for.
+        type: array
+        minItems: 1
+        maxItems: 50
+        uniqueItems: true
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
+      areas:
+        description: Areas it works in; without them, all areas of the installation.
+        type: array
+        minItems: 1
+        maxItems: 100
+        uniqueItems: true
+        items: { $ref: "common.yaml#/$defs/Area" }
     additionalProperties: false

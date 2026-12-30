@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.14.0
+  version: 0.15.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -81,6 +81,7 @@ paths:
                   keys:
                     type: array
                     items: { type: object }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/authorize:
     get:
       tags: [OIDC]
@@ -109,8 +110,12 @@ paths:
       x-mycelvion-consumers: [all]
       summary: Token endpoint (authorization code, token exchange RFC 8693, client credentials with mTLS RFC 8705)
       description: >
-        Every request carries a DPoP proof (RFC 9449). Errors follow RFC 6749 section 5.2
-        and never name the failed check; the reason is in K13 (entry k02.token.exchange).
+        Every request carries a DPoP proof (RFC 9449); the new token is bound to the key of this
+        proof. The caller is the component in the certificate. On its own account it gets a token
+        only if the configuration lists it. In an exchange the subject token must be made out to it,
+        the token of an agent is refused, and rights, area and lifetime never grow. Errors follow RFC
+        6749 section 5.2, also for a request that breaks this contract. They never name the failed
+        check; the reason is in K13 (entry k02.token.exchange).
       parameters:
         - name: DPoP
           in: header
@@ -132,12 +137,12 @@ paths:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/TokenResponse" }
         "400":
-          description: OAuth error (invalid_request, invalid_grant, invalid_target, invalid_scope, use_dpop_nonce)
+          description: OAuth error (RFC 6749, 5.2; RFC 9449, 5)
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
         "401":
-          description: Client authentication failed
+          description: Client authentication failed (no certificate)
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
@@ -591,7 +596,9 @@ paths:
       tags: [Facts]
       operationId: getFacts
       summary: Facts about a principal for K03 decisions (state, groups, areas, delegation)
-      description: Only for K03 and K17 (K22 certificate). Contains pseudonyms only.
+      description: >
+        Only for K03 and K17 (K22 certificate). Contains pseudonyms only. The services K02 knows are
+        the components that the configuration lists.
       security:
         - mtls: []
       x-mycelvion-consumers: [k03, k17]
