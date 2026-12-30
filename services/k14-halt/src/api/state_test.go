@@ -59,7 +59,7 @@ func serve(t *testing.T) (*node, *client.Client) {
 	played.set(7, "mail/send", nil)
 	installation := servicetest.New(t)
 	address := installation.Serve("k14", server.Settings{
-		Catalogue: Catalogue, Provided: []server.Provided{New(played).Provided()}, Verifier: &callctx.Verifier{},
+		Catalogue: Catalogue, Provided: []server.Provided{New(played, nil).Provided()}, Verifier: &callctx.Verifier{},
 	})
 	return played, installation.Client("k09", halt.Provider(address), nil)
 }

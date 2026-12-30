@@ -28,14 +28,11 @@ const (
 	askTime  = 2 * time.Second
 	// maxAge is how long an answer counts.
 	maxAge = 3 * time.Second
-	// proposeTime is how long a command waits for a leader, and proposePause the time between two
-	// attempts.
-	proposeTime  = 5 * time.Second
-	proposePause = 100 * time.Millisecond
+	// leaderTime is how long a command or a reader waits for a leader, and leaderPause the time between
+	// two attempts.
+	leaderTime  = 5 * time.Second
+	leaderPause = 100 * time.Millisecond
 )
-
-// ErrNoMajority is returned while this node cannot know whether its book is current.
-var ErrNoMajority = errors.New("no majority of the nodes confirms the halts")
 
 var (
 	errNoLeader  = errors.New("no node leads the cluster")
@@ -173,7 +170,8 @@ func (n *Node) Changed() <-chan struct{} {
 	return changed
 }
 
-// State returns the halts in force, if this node can vouch for them.
+// State returns the halts in force, if this node can vouch for them. It asks nobody, so that thousands
+// can follow the state.
 func (n *Node) State() (halts.State, error) {
 	confirmed, err := n.vouched()
 	if err != nil {
@@ -184,23 +182,51 @@ func (n *Node) State() (halts.State, error) {
 	return state, nil
 }
 
+// Read gives the book to a function, which must neither keep nor change it. The book has everything
+// that any node has confirmed to anybody before.
+func (n *Node) Read(ctx context.Context, read func(book *halts.Book)) error {
+	ctx, cancel := context.WithTimeout(ctx, leaderTime)
+	defer cancel()
+	if err := insist(ctx, n.catchUp); err != nil {
+		return err
+	}
+	n.machine.read(read)
+	return nil
+}
+
 // Propose has a command written into the log of the cluster and returns what it has led to. Every
 // command can be repeated without a second effect, so one that gets lost in a change of the leader is
 // sent again.
 func (n *Node) Propose(ctx context.Context, command halts.Command) (halts.Outcome, error) {
-	ctx, cancel := context.WithTimeout(ctx, proposeTime)
+	ctx, cancel := context.WithTimeout(ctx, leaderTime)
 	defer cancel()
+	var result applied
+	err := insist(ctx, func(ctx context.Context) (err error) {
+		result, err = n.submit(ctx, command)
+		return err
+	})
+	if err != nil {
+		return halts.Outcome{}, err
+	}
+	// It counts already. This node only waits so that the caller finds it in the book.
+	_ = n.machine.wait(ctx, result.Position)
+	return result.Outcome, nil
+}
+
+// insist repeats something that needs the leader, because after the loss of one it takes a moment until
+// there is another.
+func insist(ctx context.Context, attempt func(ctx context.Context) error) error {
 	for {
-		result, err := n.submit(ctx, command)
+		once, cancel := context.WithTimeout(ctx, askTime)
+		err := attempt(once)
+		cancel()
 		if err == nil {
-			// It counts already. This node only waits so that the caller finds it in the book.
-			_ = n.machine.wait(ctx, result.Position)
-			return result.Outcome, nil
+			return nil
 		}
 		select {
 		case <-ctx.Done():
-			return halts.Outcome{}, fmt.Errorf("%w: %w", ErrNoMajority, err)
-		case <-time.After(proposePause):
+			return fmt.Errorf("%w: %w", halts.ErrNoMajority, err)
+		case <-time.After(leaderPause):
 		}
 	}
 }

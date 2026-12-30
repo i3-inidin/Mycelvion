@@ -15,6 +15,7 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-trust v0.0.0
@@ -29,7 +30,6 @@ require (
 	github.com/hashicorp/go-metrics v0.7.0 // indirect
 	github.com/hashicorp/go-msgpack/v2 v2.1.5 // indirect
 	github.com/hashicorp/golang-lru v1.0.2 // indirect
-	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0 // indirect
 	github.com/mattn/go-colorable v0.1.15 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect

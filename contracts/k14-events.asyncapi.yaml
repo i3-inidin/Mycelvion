@@ -8,7 +8,7 @@ info:
   tags:
   - name: k14
     description: "K14 Kill switch"
-  version: "0.2.0"
+  version: "0.2.1"
   description: >
     K14 events (K14 LLD, section 3.6), as CloudEvents 1.0. Crossings do not rely on these events; they
     follow the state endpoint and stream of k14.halt.v1. The events are for components that have to do

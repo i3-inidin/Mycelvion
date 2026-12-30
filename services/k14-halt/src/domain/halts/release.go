@@ -25,6 +25,18 @@ func (h *Halt) Approvals() []Approval {
 	return h.Release.Approvals
 }
 
+// Refuses returns why a person cannot agree to the release of the halt as it is now, or nothing.
+func (h *Halt) Refuses(person wire.Pseudonym) Fault {
+	approvals := h.Approvals()
+	switch {
+	case h.State != Active || h.Scope == System:
+		return WrongState
+	case len(approvals) > 0 && approvals[0].Author == person:
+		return SamePerson
+	}
+	return ""
+}
+
 // approve takes a person's consent to a release. With the last one the observation begins.
 func (b *Book) approve(at wire.Timestamp, approve Approve) Outcome {
 	record := b.find(approve.Halt)
@@ -35,11 +47,8 @@ func (b *Book) approve(at wire.Timestamp, approve Approve) Outcome {
 	if slices.ContainsFunc(before, approve.Approval.same) {
 		return Outcome{Halt: record.copied()} // a repeat
 	}
-	if record.State != Active || record.Scope == System {
-		return Outcome{Fault: WrongState}
-	}
-	if len(before) > 0 && before[0].Author == approve.Approval.Author {
-		return Outcome{Fault: SamePerson}
+	if fault := record.Refuses(approve.Approval.Author); fault != "" {
+		return Outcome{Fault: fault}
 	}
 	last := len(before)+1 == record.Consents()
 	if !slices.EqualFunc(before, approve.Before, Approval.same) || last != (approve.Statement != nil) {

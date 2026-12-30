@@ -21,6 +21,8 @@ const (
 	afterLoss   = "after-loss"
 	// longest is how far ahead the end of a permission may be.
 	longest = 24 * time.Hour
+	// longestMinutes is the longest observation that k14.halt.v1 knows.
+	longestMinutes = 1440
 )
 
 // always is the end of the permission in development, where nodes without data come together by
@@ -31,6 +33,9 @@ var always = time.Date(2100, time.January, 1, 0, 0, 0, 0, time.UTC)
 type Settings struct {
 	// Cluster describes this node and the others.
 	Cluster replica.Settings
+	// Minutes is how long a released halt is observed if nobody says it, and InstallationMinutes the
+	// same for a halt of the installation.
+	Minutes, InstallationMinutes int
 }
 
 // Read returns the settings of a unit in a profile. The error has what only this component checks; the
@@ -53,7 +58,11 @@ func Read(reader *config.Reader, profile string) (Settings, error) {
 	}
 	form, unclear := readForm(reader, profile)
 	cluster.Form = form
-	return Settings{Cluster: cluster}, errors.Join(small, mixed, unclear)
+	return Settings{
+		Cluster:             cluster,
+		Minutes:             reader.Number("OBSERVATION_MINUTES", 15, 1, longestMinutes),
+		InstallationMinutes: reader.Number("OBSERVATION_INSTALLATION_MINUTES", 60, 1, longestMinutes),
+	}, errors.Join(small, mixed, unclear)
 }
 
 // fault says what is wrong with a setting, by its full name and without its value.

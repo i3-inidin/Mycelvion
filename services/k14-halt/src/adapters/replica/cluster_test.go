@@ -160,6 +160,18 @@ func (c *cluster) silent(names ...string) {
 	}
 }
 
+// reads checks that a reader finds a halt on nodes at once, whichever node has taken it.
+func (c *cluster) reads(id wire.ID, names ...string) {
+	c.Helper()
+	for _, name := range names {
+		known := false
+		err := c.nodes[name].Read(c.Context(), func(book *halts.Book) { _, known = book.Halt(id) })
+		if err != nil || !known {
+			c.Errorf("node %s reads the halt: %v, %v", name, known, err)
+		}
+	}
+}
+
 // sees waits until a halt is in force on nodes.
 func (c *cluster) sees(target string, names ...string) {
 	c.Helper()

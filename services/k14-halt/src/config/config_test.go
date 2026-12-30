@@ -13,14 +13,33 @@ import (
 
 const three = "k14-1:8443,k14-2:8443, k14-3:8443"
 
-// read returns the settings and everything that is wrong with them.
-func read(profile string, settings map[string]string) (replica.Settings, error) {
+// all returns the settings and everything that is wrong with them.
+func all(profile string, settings map[string]string) (Settings, error) {
 	reader := config.New("k14", func(name string) (string, bool) {
 		value, found := settings[strings.TrimPrefix(name, "MYCELVION_K14_")]
 		return value, found
 	})
 	found, err := Read(reader, profile)
-	return found.Cluster, errors.Join(err, reader.Err())
+	return found, errors.Join(err, reader.Err())
+}
+
+// read returns what the settings say about the cluster.
+func read(profile string, settings map[string]string) (replica.Settings, error) {
+	found, err := all(profile, settings)
+	return found.Cluster, err
+}
+
+func TestObservation(t *testing.T) {
+	settings := map[string]string{"DATA_DIR": "/data"}
+	found, err := all(development, settings)
+	if err != nil || found.Minutes != 15 || found.InstallationMinutes != 60 {
+		t.Errorf("settings %+v, %v", found, err)
+	}
+	settings["OBSERVATION_MINUTES"], settings["OBSERVATION_INSTALLATION_MINUTES"] = "5", "1440"
+	found, err = all(development, settings)
+	if err != nil || found.Minutes != 5 || found.InstallationMinutes != 1440 {
+		t.Errorf("settings %+v, %v", found, err)
+	}
 }
 
 func TestSingleInstance(t *testing.T) {
@@ -88,6 +107,7 @@ func TestFaults(t *testing.T) {
 		"permission without an end": {map[string]string{"FORM": firstStart}, "FORM_UNTIL"},
 		"end without a permission":  {map[string]string{"FORM_UNTIL": soon}, "FORM"},
 		"permission for ever":       {map[string]string{"FORM": firstStart, "FORM_UNTIL": late}, "FORM_UNTIL"},
+		"no observation":            {map[string]string{"OBSERVATION_MINUTES": "0"}, "OBSERVATION_MINUTES"},
 	}
 	for name, example := range cases {
 		settings := map[string]string{"DATA_DIR": "/data", "INSTANCES": three, "INSTANCE": "1"}

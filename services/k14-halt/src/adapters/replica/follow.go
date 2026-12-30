@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/hashicorp/raft"
+
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/halts"
 )
 
 // Form is the operator's permission to form a new cluster, the same on every node (K14 LLD 3.8).
@@ -85,13 +87,19 @@ func (n *Node) follow(ctx context.Context) {
 	}
 }
 
-// confirm returns nil if the book has everything that was decided before now.
+// confirm returns nil if the book has everything that was decided before now. Without any data it tries
+// to form a cluster.
 func (n *Node) confirm(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
 	if !n.standing().Data {
 		return errors.Join(errNotFormed, n.form(ctx))
 	}
+	return n.catchUp(ctx)
+}
+
+// catchUp waits until the book has everything that the leader knows now.
+func (n *Node) catchUp(ctx context.Context) error {
 	reached, err := n.askLeader(ctx)
 	if err != nil {
 		return err
@@ -230,7 +238,7 @@ func (n *Node) vouched() (time.Time, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.confirmed.IsZero() || time.Since(n.confirmed) > maxAge {
-		return time.Time{}, fmt.Errorf("%w: %v", ErrNoMajority, n.fault)
+		return time.Time{}, fmt.Errorf("%w: %v", halts.ErrNoMajority, n.fault)
 	}
 	return n.confirmed, nil
 }

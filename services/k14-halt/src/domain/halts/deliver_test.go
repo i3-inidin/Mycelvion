@@ -102,6 +102,11 @@ func TestRoles(t *testing.T) {
 	known(Tool, false)
 	known(Agent, true)
 
+	f.order(anna, Area, "public")
+	known(Area, false)
+	f.order(anna, Area, "sales")
+	known(Area, true)
+
 	remembered := newOrder(anna, Tool, "mail/send")
 	remembered.Cause.Authority = ByRole
 	f.halted(f.apply(Command{Order: &remembered}))

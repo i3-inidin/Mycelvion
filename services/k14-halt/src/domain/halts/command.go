@@ -5,9 +5,14 @@ package halts
 
 import (
 	"encoding/json/jsontext"
+	"errors"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
+
+// ErrNoMajority is returned while nobody can know whether a book is current, and when a command has not
+// reached a majority of the nodes.
+var ErrNoMajority = errors.New("no majority of the nodes confirms the halts")
 
 // Purpose is the purpose of everything that K14 does by itself.
 const Purpose = "system.halt"

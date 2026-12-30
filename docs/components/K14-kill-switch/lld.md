@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.4 (exact halt model and limits, 2; who may order, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; difference between a missing component and a missing transport, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 30 Dec 2026, draft 0.5 (exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; difference between a missing component and a missing transport, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -69,7 +69,7 @@ A front agent (ADR-0027) is halted with scope `agent`; the whole external entry 
 
    | Who | Scopes | What allows it |
    |---|---|---|
-   | A person, through K01 | All except `system` | K03: action `halt.order` on the target `halt/<scope>/<target>` of kind `halt.<scope>` |
+   | A person, through K01 | All except `system` | K03: action `halt.order` on the resource `HaltScope` with the ID `<scope>` or `<scope>/<target>` (K03 LLD 4.1). Its default rules allow it to the group `halt-operators`, and for the installation to `halt-installation` |
    | K21 by rule (stage 2) | `agent`, `tool`, `action_type` | Its certificate; there is no person and no token |
    | A watcher | `system` | K14 itself (3.5) |
 
@@ -77,13 +77,15 @@ A front agent (ADR-0027) is halted with scope `agent`; the whole external entry 
 2. Raft commits it; the state version increases; the stream pushes it. Target: effective at all crossings within 2 s.
 3. The executor starts the follow-ups (3.6); the journal entry goes to K13 (3.7).
 
-**Remembered roles.** Stopping must not depend on K03. K14 therefore remembers for which scopes and in which area K03 has allowed a person to halt. It learns this from every order, and when somebody opens the list of halts it asks K03 for all their scopes, at most once an hour per person. If K03 gives no decision, a remembered role is enough to order, to confirm and to see halts; the evidence says `cached_role` and names the decision it comes from. A denial by K03 removes the role, and after 30 days without a new decision it is gone. A release never uses it.
+**Remembered roles.** Stopping must not depend on K03. K14 therefore remembers for which scopes K03 has allowed a person to halt in their area; for the scope `area` that is only the person's own one. It learns this from every order, and with every look at the halts it asks K03 for all scopes; what it knows already it writes down again when it is a day old. If K03 gives no decision, a remembered role is enough to order, to confirm and to see halts; the evidence says `cached_role` and names the decision it comes from. A denial by K03 removes the role, and after 30 days without a new decision it is gone. A refused call is no missing decision: whoever is blocked at K02 gets no further with a role. A release never uses one.
+
+**Who sees halts.** Whoever may order or release a halt sees it with its people and texts. The halts of K14 itself name nobody; whoever may order or release anything sees them. Whoever may do neither gets a refusal and no empty list, because that would say that nothing is halted.
 
 A repeat of an order with the same `Idempotency-Key` returns the halt it created; K14 keeps the keys for 24 hours.
 
 ### 3.3 Installation halt
 
-Requires either two different people with the role `halt.installation` (second confirmation within 10 minutes) or one person plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. A system halt needs neither and ends when its signal returns, after the observation phase.
+Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. A system halt needs neither and ends when its signal returns, after the observation phase.
 
 ### 3.4 Release and observation
 
@@ -129,6 +131,7 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 
 - The nodes talk to each other on a port of their own, over mTLS with `X25519MLKEM768`, and accept only the certificate name `k14` of the same installation. The port carries Raft's messages and three questions between the nodes: what a node knows of a cluster, how far the log is, and a command for the leader. A connection lives at most one hour, so that a revoked certificate loses its place.
 - Every node takes orders and checks them; the leader puts them into the log and sets the time. Every command can be repeated without a second effect, so a node repeats it for up to 5 s when the leader is lost in between.
+- Before a node shows halts to people or decides about one, it asks the leader how far the log is and waits until it has all of it. So nobody finds less than any node has confirmed before.
 - **Forming a cluster is an explicit step.** A node without data waits for the others; it never forms a new cluster by itself, because an empty state would release everything. The operator allows it on every node until the same time, at most 24 hours ahead, and says why:
 
   | Permission | Who has to agree | How the cluster begins |
@@ -147,7 +150,7 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 
 ### 3.9 What has to work during a halt
 
-A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14, K03 to decide `halt.order`, `halt.release` and `halt.read`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, and K13 to take entries (L14-3).
+A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, and K13 to take entries (L14-3).
 
 ---
 
@@ -159,7 +162,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 | Latency | Halt effective p99 ≤ 2 s |
 | One node lost | Nothing changes; replace the node, also with an empty volume, before another one is taken away |
 | Loss of majority | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert |
-| K13 down | Halts work, and `evidence_missing` stops everything; journal queued and forwarded later, gap marked |
+| K13 down | Halts work, and `evidence_missing` stops everything; journal queued and forwarded later, gap marked. K03 gives no decisions without K13, so what holds without K03 holds here too |
 | K03 down | Remembered roles for halting; releases need K03 |
 | K18 down | Halts work; releases wait |
 | K02 or K01 down | People cannot order any more: one minute without K02's list of revocations K14 accepts no token. Watchers and rules go on (L14-1) |
@@ -203,7 +206,7 @@ Fail-closed timing (crossings halt after 30 s without state), all scopes matched
 |---|---|---|
 | L14-1 | People reach K14 only through K01 and with a token of K02. When one of them is down, nobody can order a halt. A physical emergency button for on-premises sites would close this | A dedicated device with its own K22 certificate that can order a halt of the installation and nothing else; decide with the first customer |
 | L14-2 | `read_only` effect for crossing 2 in an installation halt | Default continue; configurable |
-| L14-3 | The LLDs of K02, K03 and K18 do not say yet that they keep the paths of 3.9 open; K03 answers `halted` to every question during an installation halt (K03 LLD 3.1) and K18 checks for halts before every signature (K18 LLD 4.3) | Each names the exception and tests it; `halt.*` joins the policy schema of K03 |
+| L14-3 | K03 decides about halts also during a halt (K03 LLD 3.1). The LLDs of K02 and K18 do not say yet that they keep their paths of 3.9 open; K18 checks for halts before every signature (K18 LLD 4.3) | Each names the exception and tests it |
 | L14-4 | K18 LLD 4.3 and K22 LLD 4 speak of a halt of a component or connector; there is no scope for it | New scope `component` with the name in the certificate, as soon as K22 can revoke by name |
 | L14-5 | Signed releases are kept with their halt for 90 days, then only their hash is left in the evidence chain | Keep the signed statements as long as the entries, as part of the audit package |
 | L14-6 | The second person learns of a waiting installation halt or release only from the list of halts | K01 shows it to everybody with the role; a message over the alert path of K15 |

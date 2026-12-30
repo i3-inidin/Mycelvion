@@ -60,7 +60,8 @@ func TestFirstStart(t *testing.T) {
 	c.start("3", form)
 	c.vouched(c.names...)
 	for _, name := range c.names {
-		c.propose(name, newOrder("tool/"+name))
+		halt := c.propose(name, newOrder("tool/"+name))
+		c.reads(halt.ID, c.names...)
 		c.sees("tool/"+name, c.names...)
 	}
 	if _, err := c.nodes["1"].Propose(t.Context(), newOrder("tool/1")); err != nil {
@@ -125,8 +126,11 @@ func TestLeaderCutOff(t *testing.T) {
 	if took := time.Since(cut); took > maxAge+2*time.Second {
 		t.Errorf("the leader vouched for %s", took)
 	}
-	if _, err := c.nodes[leader].Propose(t.Context(), newOrder("crm/update")); !errors.Is(err, ErrNoMajority) {
+	if _, err := c.nodes[leader].Propose(t.Context(), newOrder("crm/update")); !errors.Is(err, halts.ErrNoMajority) {
 		t.Errorf("without a majority: %v", err)
+	}
+	if err := c.nodes[leader].Read(t.Context(), func(*halts.Book) {}); !errors.Is(err, halts.ErrNoMajority) {
+		t.Errorf("a reader without a majority: %v", err)
 	}
 	c.propose(others[0], newOrder("mail/send"))
 	c.sees("mail/send", others...)

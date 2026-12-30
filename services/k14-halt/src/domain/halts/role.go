@@ -27,7 +27,8 @@ type Roles struct {
 	Denied   []Scope        `json:"denied,omitzero"`
 }
 
-// Role returns the remembered role of a person for a scope in an area.
+// Role returns the remembered role of a person for a scope in an area. For the scope area it covers
+// that area only.
 func (b *Book) Role(person wire.Pseudonym, area wire.Area, scope Scope) (Role, bool) {
 	role, known := b.Roles[roleName(person, area, scope)]
 	return role, known
@@ -43,13 +44,16 @@ func (b *Book) learnAll(at wire.Timestamp, roles Roles) {
 	}
 }
 
-// learn takes over the decision that allowed an order.
-func (b *Book) learn(at wire.Timestamp, scope Scope, cause Cause) {
-	if cause.Authority == ByDecision {
-		b.learnAll(at, Roles{
-			Person: cause.Principal, Area: cause.Area, Decision: cause.Decision, Allowed: []Scope{scope},
-		})
+// learn takes over the decision that allowed a person to halt something. For the scope area the role is
+// only for the person's own one, so a permission for another area says nothing about it.
+func (b *Book) learn(at wire.Timestamp, record *Record, cause Cause) {
+	foreign := record.Scope == Area && record.Target != string(cause.Area)
+	if cause.Authority != ByDecision || foreign {
+		return
 	}
+	b.learnAll(at, Roles{
+		Person: cause.Principal, Area: cause.Area, Decision: cause.Decision, Allowed: []Scope{record.Scope},
+	})
 }
 
 // roleName is the name of a role in the book. No part of it can contain the separator.

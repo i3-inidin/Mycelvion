@@ -24,7 +24,7 @@ func (b *Book) order(at wire.Timestamp, order Order) Outcome {
 	default:
 		record = b.begin(at, order)
 	}
-	b.learn(at, order.Scope, order.Cause)
+	b.learn(at, record, order.Cause)
 	b.Used[order.Key] = Use{Halt: record.ID, Content: order.Content, At: at}
 	return Outcome{Halt: record.copied()}
 }
@@ -87,7 +87,7 @@ func (b *Book) confirm(at wire.Timestamp, confirm Confirm) Outcome {
 		return Outcome{Fault: SamePerson}
 	}
 	b.consent(at, record, confirm.Cause)
-	b.learn(at, record.Scope, confirm.Cause)
+	b.learn(at, record, confirm.Cause)
 	return Outcome{Halt: record.copied()}
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/halts"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/orders"
 )
 
 const (
@@ -35,19 +36,25 @@ type Node interface {
 
 // Service answers the operations of k14.halt.v1.
 type Service struct {
-	node Node
+	node   Node
+	people *orders.Service
 }
 
-// New returns the service of a node.
-func New(node Node) *Service {
-	return &Service{node: node}
+// New returns the service of a node: its state for components, and what people do with halts.
+func New(node Node, people *orders.Service) *Service {
+	return &Service{node: node, people: people}
 }
 
-// Provided returns the contract with the operations that are built.
+// Provided returns the contract with its operations.
 func (s *Service) Provided() server.Provided {
 	return server.Provided{Contract: Halt, Handlers: server.Handlers{
 		"getState":    s.getState,
 		"streamState": s.streamState,
+		"listHalts":   s.listHalts,
+		"getHalt":     s.getHalt,
+		"orderHalt":   s.orderHalt,
+		"confirmHalt": s.confirmHalt,
+		"releaseHalt": s.releaseHalt,
 	}}
 }
 
