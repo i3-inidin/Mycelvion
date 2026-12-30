@@ -1,0 +1,2 @@
+contracts/k09-ingest.openapi.yaml -> src/api/generated/k09.ingest.v1.json
+contracts/k09-errors.yaml -> src/api/generated/k09.errors.v1.json

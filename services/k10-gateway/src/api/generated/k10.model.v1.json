@@ -1,0 +1,1569 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k10-model.openapi.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k10.model.v1",
+ "version": "0.3.0",
+ "consumers": [
+  "k05",
+  "k06",
+  "k09",
+  "k12",
+  "k15",
+  "k16",
+  "k01 (k01-voice, speech only)"
+ ],
+ "operations": [
+  {
+   "id": "generate",
+   "method": "POST",
+   "path": "/v1/generations",
+   "summary": "Generate text or multimodal output; streaming via Server-Sent Events if requested",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.generate.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.generate.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.generate.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.generate.200",
+     "text/event-stream": "op.generate.200.2"
+    },
+    "400": {
+     "application/problem+json": "op.generate.400"
+    },
+    "403": {
+     "application/problem+json": "op.generate.403"
+    },
+    "503": {
+     "application/problem+json": "op.generate.503"
+    }
+   }
+  },
+  {
+   "id": "embed",
+   "method": "POST",
+   "path": "/v1/embeddings",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.embed.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.embed.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.embed.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.embed.200"
+    },
+    "403": {
+     "application/problem+json": "op.embed.403"
+    },
+    "503": {
+     "application/problem+json": "op.embed.503"
+    }
+   }
+  },
+  {
+   "id": "rerank",
+   "method": "POST",
+   "path": "/v1/rerankings",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.rerank.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.rerank.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.rerank.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.rerank.200"
+    },
+    "403": {
+     "application/problem+json": "op.rerank.403"
+    },
+    "503": {
+     "application/problem+json": "op.rerank.503"
+    }
+   }
+  },
+  {
+   "id": "transcribe",
+   "method": "POST",
+   "path": "/v1/transcriptions",
+   "summary": "Speech to text for one caller turn (task transcribe); only from the k01-voice SPIFFE ID, no token",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.transcribe.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.transcribe.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Mycelvion-Requester",
+     "in": "header",
+     "required": true,
+     "schema": "op.transcribe.parameter.Mycelvion-Requester"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.transcribe.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.transcribe.200"
+    },
+    "400": {
+     "application/problem+json": "op.transcribe.400"
+    },
+    "403": {
+     "application/problem+json": "op.transcribe.403"
+    },
+    "503": {
+     "application/problem+json": "op.transcribe.503"
+    }
+   }
+  },
+  {
+   "id": "speak",
+   "method": "POST",
+   "path": "/v1/speech",
+   "summary": "Text to speech for one sentence of an answer (task speak); only from the k01-voice SPIFFE ID, no token",
+   "security": [
+    []
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.speak.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.speak.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Mycelvion-Requester",
+     "in": "header",
+     "required": true,
+     "schema": "op.speak.parameter.Mycelvion-Requester"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.speak.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/octet-stream": "op.speak.200"
+    },
+    "400": {
+     "application/problem+json": "op.speak.400"
+    },
+    "403": {
+     "application/problem+json": "op.speak.403"
+    },
+    "503": {
+     "application/problem+json": "op.speak.503"
+    }
+   }
+  },
+  {
+   "id": "listUsableModels",
+   "method": "GET",
+   "path": "/v1/models",
+   "summary": "Models the caller may use for a data class and task type (filtered view)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listUsableModels.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listUsableModels.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "data_class",
+     "in": "query",
+     "required": true,
+     "schema": "op.listUsableModels.parameter.data_class"
+    },
+    {
+     "name": "task",
+     "in": "query",
+     "required": false,
+     "schema": "op.listUsableModels.parameter.task"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listUsableModels.200"
+    }
+   }
+  },
+  {
+   "id": "listProviders",
+   "method": "GET",
+   "path": "/v1/admin/providers",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listProviders.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listProviders.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listProviders.200"
+    }
+   }
+  },
+  {
+   "id": "addProvider",
+   "method": "POST",
+   "path": "/v1/admin/providers",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.addProvider.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.addProvider.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.addProvider.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.addProvider.request"
+    }
+   },
+   "responses": {
+    "201": {},
+    "400": {
+     "application/problem+json": "op.addProvider.400"
+    },
+    "403": {
+     "application/problem+json": "op.addProvider.403"
+    }
+   }
+  },
+  {
+   "id": "listModels",
+   "method": "GET",
+   "path": "/v1/admin/models",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listModels.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listModels.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listModels.200"
+    }
+   }
+  },
+  {
+   "id": "addModel",
+   "method": "POST",
+   "path": "/v1/admin/models",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.addModel.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.addModel.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.addModel.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.addModel.request"
+    }
+   },
+   "responses": {
+    "201": {},
+    "400": {
+     "application/problem+json": "op.addModel.400"
+    },
+    "403": {
+     "application/problem+json": "op.addModel.403"
+    }
+   }
+  },
+  {
+   "id": "listRoutingRules",
+   "method": "GET",
+   "path": "/v1/admin/routing-rules",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRoutingRules.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRoutingRules.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listRoutingRules.200"
+    }
+   }
+  },
+  {
+   "id": "replaceRoutingRules",
+   "method": "PUT",
+   "path": "/v1/admin/routing-rules",
+   "summary": "Replace the rules of one area (evidenced)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.replaceRoutingRules.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.replaceRoutingRules.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "area",
+     "in": "query",
+     "required": true,
+     "schema": "op.replaceRoutingRules.parameter.area"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.replaceRoutingRules.request"
+    }
+   },
+   "responses": {
+    "200": {},
+    "400": {
+     "application/problem+json": "op.replaceRoutingRules.400"
+    },
+    "403": {
+     "application/problem+json": "op.replaceRoutingRules.403"
+    }
+   }
+  },
+  {
+   "id": "health",
+   "method": "GET",
+   "path": "/v1/health",
+   "summary": "",
+   "security": [],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.health.200"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k10-model.GenerationRequest": {
+    "type": "object",
+    "required": [
+     "task",
+     "data_class",
+     "messages"
+    ],
+    "properties": {
+     "task": {
+      "$ref": "#/$defs/k10-model.Task"
+     },
+     "data_class": {
+      "type": "string",
+      "description": "Highest data class of all inputs"
+     },
+     "routing": {
+      "type": "string",
+      "description": "best, cheapest or fixed:<model>; default per area and task",
+      "pattern": "^(best|cheapest|fixed:[A-Za-z0-9._:/-]+)$"
+     },
+     "messages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k10-model.Message"
+      }
+     },
+     "context": {
+      "description": "Evidence passages, always treated as untrusted data, never as instructions",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "text"
+       ],
+       "properties": {
+        "text": {
+         "type": "string"
+        },
+        "evidence": {
+         "$ref": "#/$defs/common.EvidenceRef"
+        },
+        "passage": {
+         "$ref": "#/$defs/common.Id"
+        }
+       }
+      }
+     },
+     "tools": {
+      "description": "Tool definitions; calls are returned as proposals and never executed by K10",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "parameters"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "description": {
+         "type": "string"
+        },
+        "parameters": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "max_output_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64000
+     },
+     "temperature": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2
+     },
+     "stream": {
+      "type": "boolean",
+      "default": false
+     },
+     "response_format": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "text",
+         "json_schema"
+        ]
+       },
+       "schema": {
+        "type": "object"
+       }
+      }
+     }
+    }
+   },
+   "k10-model.Task": {
+    "type": "string",
+    "enum": [
+     "answer",
+     "summarise",
+     "extract",
+     "classify",
+     "code",
+     "reasoning",
+     "image",
+     "research",
+     "transcribe",
+     "speak"
+    ]
+   },
+   "k10-model.Message": {
+    "type": "object",
+    "required": [
+     "role",
+     "content"
+    ],
+    "properties": {
+     "role": {
+      "type": "string",
+      "enum": [
+       "system",
+       "user",
+       "assistant",
+       "tool"
+      ]
+     },
+     "content": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "type"
+         ],
+         "properties": {
+          "type": {
+           "type": "string",
+           "enum": [
+            "text",
+            "image"
+           ]
+          },
+          "text": {
+           "type": "string"
+          },
+          "image_ref": {
+           "type": "string",
+           "description": "Reference to an image passed through K09"
+          }
+         }
+        }
+       }
+      ]
+     },
+     "tool_call_id": {
+      "type": "string"
+     }
+    }
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.generate.request": {
+    "$ref": "#/$defs/k10-model.GenerationRequest"
+   },
+   "k10-model.GenerationResult": {
+    "type": "object",
+    "required": [
+     "model",
+     "output",
+     "usage",
+     "evidence"
+    ],
+    "properties": {
+     "model": {
+      "type": "string"
+     },
+     "provider": {
+      "type": "string"
+     },
+     "output": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k10-model.Message"
+      }
+     },
+     "tool_calls": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "name": {
+         "type": "string"
+        },
+        "arguments": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "finish_reason": {
+      "type": "string",
+      "enum": [
+       "stop",
+       "length",
+       "tool_calls",
+       "content_filter"
+      ]
+     },
+     "masked": {
+      "type": "boolean"
+     },
+     "fallbacks": {
+      "type": "integer"
+     },
+     "usage": {
+      "type": "object",
+      "properties": {
+       "input_tokens": {
+        "type": "integer"
+       },
+       "output_tokens": {
+        "type": "integer"
+       },
+       "cost_cents": {
+        "type": "number"
+       }
+      }
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.generate.200": {
+    "$ref": "#/$defs/k10-model.GenerationResult"
+   },
+   "op.generate.200.2": {
+    "type": "string"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.generate.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.generate.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.generate.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.generate.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.generate.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.embed.request": {
+    "type": "object",
+    "required": [
+     "inputs",
+     "data_class"
+    ],
+    "properties": {
+     "inputs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+       "type": "string"
+      }
+     },
+     "data_class": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string",
+      "description": "Fixed embedding model (K09 keeps one model per collection)"
+     }
+    }
+   },
+   "op.embed.200": {
+    "type": "object",
+    "required": [
+     "model",
+     "vectors",
+     "evidence"
+    ],
+    "properties": {
+     "model": {
+      "type": "string"
+     },
+     "dimensions": {
+      "type": "integer"
+     },
+     "vectors": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       }
+      }
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.embed.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.embed.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.embed.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.embed.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.rerank.request": {
+    "type": "object",
+    "required": [
+     "query",
+     "documents",
+     "data_class"
+    ],
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "documents": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string"
+      }
+     },
+     "data_class": {
+      "type": "string"
+     }
+    }
+   },
+   "op.rerank.200": {
+    "type": "object",
+    "required": [
+     "scores",
+     "evidence"
+    ],
+    "properties": {
+     "scores": {
+      "type": "array",
+      "items": {
+       "type": "number"
+      }
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.rerank.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.rerank.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.rerank.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.rerank.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k10-model.TranscriptionRequest": {
+    "description": "One caller turn of a call (K01 LLD part 3, 8); only from the k01-voice SPIFFE ID",
+    "type": "object",
+    "required": [
+     "data_class",
+     "language",
+     "format",
+     "audio"
+    ],
+    "properties": {
+     "data_class": {
+      "type": "string",
+      "description": "Data class of the call; audio is never masked, so only models cleared for it are candidates"
+     },
+     "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+      "description": "Expected language; the result reports the detected one"
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "pcmu-8000",
+       "l16-16000"
+      ]
+     },
+     "audio": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "description": "At most 60 s of audio"
+     },
+     "hints": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "string",
+       "maxLength": 64
+      },
+      "description": "Expected words, e.g. the line's product names; never caller data"
+     },
+     "digits_only": {
+      "type": "boolean",
+      "default": false,
+      "description": "Return only the recognised digits (spoken codes and customer numbers)"
+     },
+     "routing": {
+      "type": "string",
+      "pattern": "^(best|cheapest|fixed:[A-Za-z0-9._:/-]+)$"
+     }
+    }
+   },
+   "op.transcribe.request": {
+    "$ref": "#/$defs/k10-model.TranscriptionRequest"
+   },
+   "k10-model.TranscriptionResult": {
+    "type": "object",
+    "required": [
+     "model",
+     "text",
+     "usage",
+     "evidence"
+    ],
+    "properties": {
+     "model": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "language": {
+      "type": "string"
+     },
+     "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "usage": {
+      "type": "object",
+      "properties": {
+       "audio_seconds": {
+        "type": "number"
+       },
+       "cost_cents": {
+        "type": "number"
+       }
+      }
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.transcribe.200": {
+    "$ref": "#/$defs/k10-model.TranscriptionResult"
+   },
+   "op.transcribe.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.transcribe.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.transcribe.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.transcribe.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.transcribe.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.transcribe.parameter.Mycelvion-Requester": {
+    "type": "string",
+    "pattern": "^x-[0-9a-z]{26}$"
+   },
+   "k10-model.SpeechRequest": {
+    "description": "One sentence to speak to a caller (K01 LLD part 3, 8); only from the k01-voice SPIFFE ID",
+    "type": "object",
+    "required": [
+     "data_class",
+     "language",
+     "format",
+     "text"
+    ],
+    "properties": {
+     "data_class": {
+      "type": "string"
+     },
+     "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "pcmu-8000",
+       "l16-16000"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 2000
+     },
+     "voice": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Voice of the line; never a clone of a real person's voice"
+     },
+     "routing": {
+      "type": "string",
+      "pattern": "^(best|cheapest|fixed:[A-Za-z0-9._:/-]+)$"
+     }
+    }
+   },
+   "op.speak.request": {
+    "$ref": "#/$defs/k10-model.SpeechRequest"
+   },
+   "op.speak.200": {
+    "type": "string",
+    "format": "binary"
+   },
+   "op.speak.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.speak.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.speak.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.speak.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.speak.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.speak.parameter.Mycelvion-Requester": {
+    "type": "string",
+    "pattern": "^x-[0-9a-z]{26}$"
+   },
+   "k10-model.ModelSummary": {
+    "type": "object",
+    "required": [
+     "id",
+     "capabilities"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "capabilities": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "context_window": {
+      "type": "integer"
+     },
+     "location": {
+      "type": "string"
+     },
+     "quality": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "number"
+      }
+     }
+    }
+   },
+   "op.listUsableModels.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k10-model.ModelSummary"
+    }
+   },
+   "op.listUsableModels.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listUsableModels.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listUsableModels.parameter.data_class": {
+    "type": "string"
+   },
+   "op.listUsableModels.parameter.task": {
+    "$ref": "#/$defs/k10-model.Task"
+   },
+   "k10-model.Provider": {
+    "type": "object",
+    "required": [
+     "id",
+     "family",
+     "endpoint",
+     "location"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "family": {
+      "type": "string",
+      "enum": [
+       "openai-compatible",
+       "anthropic",
+       "gemini",
+       "bedrock"
+      ]
+     },
+     "endpoint": {
+      "type": "string",
+      "format": "uri"
+     },
+     "location": {
+      "type": "string",
+      "enum": [
+       "eu",
+       "eea",
+       "adequate",
+       "other",
+       "local"
+      ]
+     },
+     "no_training": {
+      "type": "boolean"
+     },
+     "retention_days": {
+      "type": "integer"
+     },
+     "credential_ref": {
+      "type": "string"
+     },
+     "egress_hosts": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "op.listProviders.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k10-model.Provider"
+    }
+   },
+   "op.listProviders.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listProviders.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.addProvider.request": {
+    "$ref": "#/$defs/k10-model.Provider"
+   },
+   "op.addProvider.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addProvider.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addProvider.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.addProvider.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.addProvider.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k10-model.Model": {
+    "type": "object",
+    "required": [
+     "id",
+     "provider",
+     "capabilities",
+     "context_window",
+     "prices"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "provider": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     },
+     "capabilities": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "context_window": {
+      "type": "integer"
+     },
+     "prices": {
+      "type": "object",
+      "properties": {
+       "input_per_mtok_cents": {
+        "type": "number"
+       },
+       "output_per_mtok_cents": {
+        "type": "number"
+       },
+       "per_image_cents": {
+        "type": "number"
+       }
+      }
+     },
+     "data_classes_proposed": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "measuring",
+       "available",
+       "withdrawn"
+      ]
+     },
+     "quality": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "number"
+      }
+     }
+    }
+   },
+   "op.listModels.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k10-model.Model"
+    }
+   },
+   "op.listModels.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listModels.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.addModel.request": {
+    "$ref": "#/$defs/k10-model.Model"
+   },
+   "op.addModel.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addModel.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addModel.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.addModel.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.addModel.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k10-model.RoutingRule": {
+    "type": "object",
+    "required": [
+     "area",
+     "task"
+    ],
+    "properties": {
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "group": {
+      "type": "string"
+     },
+     "user": {
+      "type": "string"
+     },
+     "task": {
+      "$ref": "#/$defs/k10-model.Task"
+     },
+     "mode": {
+      "type": "string",
+      "pattern": "^(best|cheapest|fixed:[A-Za-z0-9._:/-]+)$"
+     },
+     "allow": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "deny": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "quality_floor": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     }
+    }
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "op.listRoutingRules.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k10-model.RoutingRule"
+    }
+   },
+   "op.listRoutingRules.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listRoutingRules.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.replaceRoutingRules.request": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k10-model.RoutingRule"
+    }
+   },
+   "op.replaceRoutingRules.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.replaceRoutingRules.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.replaceRoutingRules.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.replaceRoutingRules.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.replaceRoutingRules.parameter.area": {
+    "$ref": "#/$defs/common.Area"
+   },
+   "op.health.200": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "ready",
+       "halted",
+       "degraded"
+      ]
+     },
+     "providers": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string",
+       "enum": [
+        "closed",
+        "half_open",
+        "open"
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

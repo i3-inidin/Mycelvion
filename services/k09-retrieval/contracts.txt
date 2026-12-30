@@ -1,0 +1,4 @@
+contracts/k09-retrieval.openapi.yaml -> src/api/generated/k09.retrieval.v1.json
+contracts/k09-availability.openapi.yaml -> src/api/generated/k09.availability.v1.json
+contracts/k09-events.asyncapi.yaml -> src/api/generated/k09.events.v1.json
+contracts/k09-errors.yaml -> src/api/generated/k09.errors.v1.json

@@ -1,0 +1,3 @@
+contracts/k08-builder.openapi.yaml -> src/api/generated/k08.builder.v1.json
+contracts/k08-events.asyncapi.yaml -> src/api/generated/k08.events.v1.json
+contracts/k08-errors.yaml -> src/api/generated/k08.errors.v1.json
