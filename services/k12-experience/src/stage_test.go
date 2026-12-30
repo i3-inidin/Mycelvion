@@ -1,0 +1,149 @@
+// The stage of the tests: the running unit with a real database. The trust kernel around it consists of
+// stand-ins.
+
+package main
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
+)
+
+const (
+	anna   wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp41"
+	ben    wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp42"
+	helper wire.Pseudonym = "a-01h2xcejqtf2nbrexx3vqjhp51"
+)
+
+// stage is the running unit with everything around it.
+type stage struct {
+	*trusttest.Kernel
+
+	t        *testing.T
+	unit     *trusttest.Unit
+	database *store.Store
+
+	mu    sync.Mutex
+	clock time.Time
+}
+
+// start runs the unit at noon in the middle of a month.
+func start(t *testing.T) *stage {
+	t.Helper()
+	made := &stage{Kernel: trusttest.New(t), t: t, clock: time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)}
+	settings := storetest.Settings(t, made.Installation)
+	steps, err := postgres.Migrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if made.database, err = storetest.OpenWith(t, made.Installation, settings, steps); err != nil {
+		t.Fatal(err)
+	}
+	settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
+	own := component()
+	own.Build = func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+		connected, err := connect(ctx, base)
+		if err != nil {
+			return nil, err
+		}
+		connected.now = made.now
+		return serve(base, connected)
+	}
+	made.unit = made.Start(own, settings)
+	made.unit.Address()
+	return made
+}
+
+// now is the clock of the unit, and set changes it.
+func (s *stage) now() time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.clock
+}
+
+func (s *stage) set(moment time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.clock = moment
+}
+
+// client returns a client of the unit for a component that calls for a person in the area sales, or
+// for an agent of the person.
+func (s *stage) client(caller string, person wire.Pseudonym, agents ...wire.Pseudonym) *client.Client {
+	claims := callctx.Token{Subject: person, Area: "sales"}
+	for _, agent := range agents {
+		claims.Actor, claims.Delegation = &callctx.Actor{Subject: agent, Runtime: wire.NewID()}, wire.NewID()
+		claims.Step, claims.Autonomy = &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1}, "supervised"
+	}
+	provider := client.Provider{Workload: "k12", Address: s.unit.Address(), Contract: api.Experience}
+	return s.Client(caller, provider, s.Issuer.Session(claims))
+}
+
+// call sends a request in a run of its own and returns the code with which the unit refuses it, or an
+// empty text.
+func (s *stage) call(calls *client.Client, operation string, input client.Input, answer any) string {
+	s.t.Helper()
+	return s.callIn(servicetest.Run(s.t), calls, operation, input, answer)
+}
+
+// callIn sends a request in a given run.
+func (s *stage) callIn(
+	ctx context.Context, calls *client.Client, operation string, input client.Input, answer any,
+) string {
+	s.t.Helper()
+	_, err := calls.Call(ctx, operation, input, answer)
+	if received, answered := client.Received(err); answered {
+		return strings.TrimPrefix(received.Code, "k12.")
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return ""
+}
+
+// wait waits until something is as expected.
+func (s *stage) wait(what string, reached func() bool) {
+	s.t.Helper()
+	for end := time.Now().Add(30 * time.Second); !reached(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			s.t.Fatal("still waiting: " + what)
+		}
+	}
+}
+
+// keyed returns the header of a request with an Idempotency-Key.
+func keyed(key string) http.Header { return http.Header{"Idempotency-Key": {key}} }
+
+// text reads one value from the database as a text.
+func (s *stage) text(statement string, arguments ...any) (found string) {
+	s.t.Helper()
+	err := s.database.Read(s.t.Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(s.t.Context(), statement, arguments...).Scan(&found)
+	})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return found
+}
+
+// everything returns the whole database as a text, to look for what must not be in it.
+func (s *stage) everything() string {
+	s.t.Helper()
+	return s.text("SELECT database_to_xml(true, false, '')::text")
+}

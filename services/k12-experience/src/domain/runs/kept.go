@@ -52,3 +52,8 @@ type Rating struct {
 	Correction  *keys.Sealed
 	EntriesUsed []wire.ID
 }
+
+// CorrectionOf names the place where the words of a person about a record are sealed.
+func CorrectionOf(record wire.ID) string {
+	return "feedback/" + string(record)
+}

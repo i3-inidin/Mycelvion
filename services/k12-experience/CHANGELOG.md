@@ -10,3 +10,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Rules of run records: which component can send which origin, and how many parts are signals to learn from.
 - Run records and feedback in a database, in which people are only keyed hashes; the keys hold for one area and one
   year and are sealed in K18.
+- Operations `recordRun` and `addFeedback`, each proven in the evidence chain before it is kept.

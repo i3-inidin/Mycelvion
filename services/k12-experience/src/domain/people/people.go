@@ -3,6 +3,8 @@
 package people
 
 import (
+	"encoding/hex"
+	"fmt"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -22,3 +24,8 @@ func During(area wire.Area, moment time.Time) Period {
 
 // Hash stands for a person or a service account in the tables of run records.
 type Hash []byte
+
+// Holder names the place where the pseudonym behind a hash is sealed.
+func (p Period) Holder(hash Hash) string {
+	return fmt.Sprintf("holder/%s/%d/%s", p.Area, p.Year, hex.EncodeToString(hash))
+}
