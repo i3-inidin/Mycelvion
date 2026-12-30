@@ -119,7 +119,7 @@ func TestAnInstallationSaysOnlyWhatIsDifferent(t *testing.T) {
 		t.Errorf("installation: to acknowledge within %v", changed.Deadlines.Acknowledge)
 	}
 	product.Deadlines.Acknowledge, changed.Deadlines.Acknowledge = nil, nil
-	if changed.Grouping != 48*time.Hour || changed.Deadlines.RenewAdmission != 30*24*time.Hour ||
+	if changed.Grouping != 48*time.Hour || changed.RenewAdmission != 30*24*time.Hour ||
 		changed.Deadlines.ResolveExecution != 24*time.Hour || changed.Deadlines.ConfirmRevalidation != 72*time.Hour {
 		t.Errorf("installation: %+v", changed)
 	}

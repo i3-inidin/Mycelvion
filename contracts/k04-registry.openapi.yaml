@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.7.1
+  version: 0.9.0
   description: >
     Entries, versions, admissions, the admission check, skills, the agent directory and external
     agents (K04 LLD). Admission only restricts (I-16). Whoever owns an entry, wrote the version or
@@ -445,7 +445,7 @@ paths:
       operationId: checkAdmission
       security:
         - mtls: []
-      x-mycelvion-consumers: [k02, k03, k06, k07, k10, k11, k12]
+      x-mycelvion-consumers: [k02, k03, k06, k07, k10, k11, k12, k21]
       summary: "Is this admitted in this area, and with which limits"
       description: >
         Asked by components on their own account (purpose system.admissions) before something runs.

@@ -126,6 +126,8 @@ Duration, steps and parallel sessions that neither the manifest nor the admissio
 
 A model can be registered for the installation and by an area for itself, so two admissions of one subject can be in force in that area. If one of them is suspended or in revalidation, the model is not admitted; otherwise the entry of the area counts.
 
+The answer also names the origin of the version. K21 asks before an agent has to pass its tests again, and once more when no block was reported: an agent that is not admitted does not run, and one of origin `external` has no tests, so K04 blocks neither of them (3.2).
+
 Components ask on their own account with the purpose `system.admissions`, because the answer is the same whoever is behind the call. An instance that does not know the state of the platform (no current revocations of K02, no database) answers `halted` instead of guessing; the callers use what they have cached for at most 60 s and then halt (K03 LLD 9).
 
 ### 3.2 Revalidation (stage 2)

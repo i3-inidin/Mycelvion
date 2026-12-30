@@ -11,8 +11,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
 
-// Purpose is that of everything K21 does on its own account (contract k03.catalogues.v1).
-const Purpose = "system.incidents"
+const (
+	// Purpose is that of everything K21 does on its own account (contract k03.catalogues.v1).
+	Purpose = "system.incidents"
+	// MostOwners is the number of people that an incident can name.
+	MostOwners = 20
+)
 
 // State says where an incident stands.
 type State string
@@ -57,7 +61,9 @@ type Taken struct {
 	// Scope and Target say what is halted or revalidated.
 	Scope  signals.Part `json:"scope,omitzero"`
 	Target string       `json:"target,omitzero"`
-	Halt   wire.ID      `json:"halt,omitzero"`
+	// Entry is that of a revalidated agent in the registry. It is empty until K04 has been asked.
+	Entry wire.ID `json:"entry,omitzero"`
+	Halt  wire.ID `json:"halt,omitzero"`
 	// Code is the error with which it failed the last time.
 	Code     string         `json:"code,omitzero"`
 	Attempts int            `json:"attempts,omitzero"`
@@ -110,9 +116,10 @@ func (i *Incident) Takes(signal signals.Signal, window time.Duration) bool {
 }
 
 // ForOperations reports whether operations has to know of the incident besides those who answer for
-// it: it is critical, or an agent has nobody any more, or there is nobody to tell.
+// it: it is critical, or an agent has nobody any more, or there is nobody to tell, or there can be more
+// people than the incident names.
 func (i Incident) ForOperations() bool {
-	return i.Severity == rules.Critical || i.OwnersUnknown || len(i.Owners) == 0 ||
+	return i.Severity == rules.Critical || i.OwnersUnknown || len(i.Owners) == 0 || len(i.Owners) == MostOwners ||
 		i.Kind == signals.AgentOrphaned || i.Kind == signals.AgentGraceEnded
 }
 

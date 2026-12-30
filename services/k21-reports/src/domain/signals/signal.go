@@ -60,6 +60,10 @@ type Signal struct {
 	// Description is what a person wrote who reported it.
 	Description string             `json:"description,omitzero"`
 	Evidence    []wire.EvidenceRef `json:"evidence"`
+	// Reporter is that person. Nothing that leaves the unit has it.
+	Reporter wire.Pseudonym `json:"-"`
+	// Due is the day until when somebody has to act, if the source has said one.
+	Due wire.Timestamp `json:"-"`
 }
 
 // About returns the part of a subject that signals of a kind are about, with its value. Without one it
