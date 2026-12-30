@@ -1,10 +1,12 @@
-// Refusals in the evidence chain: the caller learns only the class of an error, so its reason must be
-// recorded before the answer leaves (interface catalogue 5).
+// Refusals: the caller learns only the class of an error, so its reason must be recorded in the
+// evidence chain before the answer leaves (interface catalogue 5). Then it gets the form its
+// operation has for errors.
 
 package server
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -25,6 +27,29 @@ type Refusal struct {
 // is a problem of the component's own catalogue, normally halted.evidence.
 type Recorder interface {
 	Refused(ctx context.Context, refusal Refusal) (wire.EvidenceRef, error)
+}
+
+// Form turns an error into the answer that the standard of an operation wants, such as OAuth. It
+// returns nil for an error that is sent as a problem. The answer may say less than the problem, but
+// never more.
+type Form func(failure *problem.Problem) *Answer
+
+// failure returns the problem for an error of a handler.
+func (s *Server) failure(ctx context.Context, err error) *problem.Problem {
+	if ctx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
+		return s.settings.Catalogue.New("unavailable.deadline", problem.WithCause(err))
+	}
+	return s.settings.Catalogue.From(err)
+}
+
+// ending returns the problem for the error of a stream. When a halt ended the stream, that is the
+// reason, whatever the work made of the end.
+func (s *Server) ending(ctx context.Context, err error) *problem.Problem {
+	failure := s.failure(ctx, err)
+	if halt, halted := problem.As(context.Cause(ctx)); halted && failure.Code != halt.Code {
+		return halt
+	}
+	return failure
 }
 
 // recordRefusal records the reason of a failure when its code asks for it and no entry of the
@@ -52,4 +77,22 @@ func (s *Server) recordRefusal(ctx context.Context, record *Record, failure *pro
 	}
 	failure.Evidence = &evidence
 	return failure
+}
+
+// inOwnForm returns an error in the form of its operation, or nil when it is sent as a problem. A
+// form that breaks the contract is a defect of the component; the caller gets the problem then.
+func (s *Server) inOwnForm(record Record, failure *problem.Problem) *Answer {
+	if record.form == nil {
+		return nil
+	}
+	answer := record.form(failure)
+	if answer == nil {
+		return nil
+	}
+	if err := answer.prepare(record.operation); err != nil {
+		s.settings.Log.Error("error in a form outside the contract", "operation", record.Operation,
+			"run", record.Run, "error", err)
+		return nil
+	}
+	return answer
 }

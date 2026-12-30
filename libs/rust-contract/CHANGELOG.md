@@ -1,0 +1,12 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- Operations of OpenAPI contracts: matching, callers, addresses, and the checks of parameters, bodies, answers and events of streams.
+- Contracts that describe one JSON document.
+- Types of the evidence chain with their writers and fields.
+- Error catalogues, and problems with their origin and the way back.

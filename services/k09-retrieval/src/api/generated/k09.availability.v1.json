@@ -1,0 +1,610 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k09-availability.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k09.availability.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "k05",
+  "k06",
+  "k07"
+ ],
+ "operations": [
+  {
+   "id": "getAvailability",
+   "method": "POST",
+   "path": "/v1/availability",
+   "summary": "Free/busy slots of people and rooms in a time window (Graph getSchedule)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getAvailability.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getAvailability.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.getAvailability.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.getAvailability.200"
+    },
+    "400": {
+     "application/problem+json": "op.getAvailability.400"
+    },
+    "403": {
+     "application/problem+json": "op.getAvailability.403"
+    },
+    "503": {
+     "application/problem+json": "op.getAvailability.503"
+    }
+   }
+  },
+  {
+   "id": "lookupDirectory",
+   "method": "GET",
+   "path": "/v1/directory",
+   "summary": "Address book lookup by name or address (Graph users and people)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.lookupDirectory.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.lookupDirectory.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "q",
+     "in": "query",
+     "required": true,
+     "schema": "op.lookupDirectory.parameter.q"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.lookupDirectory.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.lookupDirectory.200"
+    },
+    "403": {
+     "application/problem+json": "op.lookupDirectory.403"
+    },
+    "503": {
+     "application/problem+json": "op.lookupDirectory.503"
+    }
+   }
+  },
+  {
+   "id": "listPlaces",
+   "method": "GET",
+   "path": "/v1/places",
+   "summary": "Rooms and workspaces of the area (Graph places)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listPlaces.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listPlaces.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "building",
+     "in": "query",
+     "required": false,
+     "schema": "op.listPlaces.parameter.building"
+    },
+    {
+     "name": "min_capacity",
+     "in": "query",
+     "required": false,
+     "schema": "op.listPlaces.parameter.min_capacity"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listPlaces.200"
+    },
+    "403": {
+     "application/problem+json": "op.listPlaces.403"
+    },
+    "503": {
+     "application/problem+json": "op.listPlaces.503"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k09-availability.AvailabilityRequest": {
+    "type": "object",
+    "required": [
+     "participants",
+     "start",
+     "end"
+    ],
+    "properties": {
+     "participants": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/$defs/k09-availability.Participant"
+      }
+     },
+     "start": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "end": {
+      "$ref": "#/$defs/common.Timestamp",
+      "description": "At most 31 days after start"
+     },
+     "slot_minutes": {
+      "type": "integer",
+      "enum": [
+       15,
+       30,
+       60
+      ],
+      "default": 30
+     }
+    },
+    "additionalProperties": false
+   },
+   "k09-availability.Participant": {
+    "type": "object",
+    "required": [
+     "kind",
+     "id"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "self",
+       "person",
+       "place"
+      ]
+     },
+     "id": {
+      "type": "string",
+      "maxLength": 320,
+      "description": "Directory id or address; ignored for self"
+     }
+    }
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.getAvailability.request": {
+    "$ref": "#/$defs/k09-availability.AvailabilityRequest"
+   },
+   "k09-availability.AvailabilityResult": {
+    "type": "object",
+    "required": [
+     "participants",
+     "trust",
+     "data_class"
+    ],
+    "properties": {
+     "participants": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "participant",
+        "slots"
+       ],
+       "properties": {
+        "participant": {
+         "$ref": "#/$defs/k09-availability.Participant"
+        },
+        "slots": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/k09-availability.Slot"
+         }
+        },
+        "working_hours": {
+         "type": "object",
+         "properties": {
+          "time_zone": {
+           "type": "string",
+           "maxLength": 64
+          },
+          "days": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "mon",
+             "tue",
+             "wed",
+             "thu",
+             "fri",
+             "sat",
+             "sun"
+            ]
+           }
+          },
+          "start": {
+           "type": "string",
+           "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+          },
+          "end": {
+           "type": "string",
+           "pattern": "^[0-2][0-9]:[0-5][0-9]$"
+          }
+         }
+        }
+       }
+      }
+     },
+     "trust": {
+      "const": "internal"
+     },
+     "data_class": {
+      "const": "internal"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k09-availability.Slot": {
+    "type": "object",
+    "required": [
+     "start",
+     "end",
+     "status"
+    ],
+    "properties": {
+     "start": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "end": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "free",
+       "tentative",
+       "busy",
+       "out_of_office",
+       "working_elsewhere",
+       "unknown"
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "op.getAvailability.200": {
+    "$ref": "#/$defs/k09-availability.AvailabilityResult"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.getAvailability.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAvailability.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAvailability.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAvailability.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.getAvailability.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k09-availability.DirectoryEntry": {
+    "type": "object",
+    "required": [
+     "id",
+     "display_name"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 128
+     },
+     "display_name": {
+      "type": "string",
+      "maxLength": 256
+     },
+     "mail": {
+      "type": "string",
+      "format": "email"
+     },
+     "department": {
+      "type": "string",
+      "maxLength": 128
+     },
+     "job_title": {
+      "type": "string",
+      "maxLength": 128
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.lookupDirectory.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k09-availability.DirectoryEntry"
+    }
+   },
+   "op.lookupDirectory.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.lookupDirectory.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.lookupDirectory.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.lookupDirectory.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.lookupDirectory.parameter.q": {
+    "type": "string",
+    "minLength": 2,
+    "maxLength": 200
+   },
+   "op.lookupDirectory.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 25,
+    "default": 10
+   },
+   "k09-availability.Place": {
+    "type": "object",
+    "required": [
+     "id",
+     "display_name",
+     "mail"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 128
+     },
+     "display_name": {
+      "type": "string",
+      "maxLength": 256
+     },
+     "mail": {
+      "type": "string",
+      "format": "email",
+      "description": "Room mailbox; booking goes through calendar.write with the room as attendee"
+     },
+     "building": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "floor": {
+      "type": "string",
+      "maxLength": 20
+     },
+     "capacity": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "features": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "display",
+        "video_conference",
+        "whiteboard",
+        "wheelchair_access"
+       ]
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.listPlaces.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k09-availability.Place"
+    }
+   },
+   "op.listPlaces.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listPlaces.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listPlaces.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listPlaces.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listPlaces.parameter.building": {
+    "type": "string",
+    "maxLength": 100
+   },
+   "op.listPlaces.parameter.min_capacity": {
+    "type": "integer",
+    "minimum": 1
+   }
+  }
+ }
+}

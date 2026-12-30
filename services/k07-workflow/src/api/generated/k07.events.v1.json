@@ -1,0 +1,256 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k07-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k07.events.v1",
+ "version": "0.1.0",
+ "consumers": [
+  "k01",
+  "k06",
+  "k12",
+  "k15",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k07.run.started",
+   "subject": "mycelvion.k07.runs",
+   "schema": "event.runs.started"
+  },
+  {
+   "message": "k07.run.ended",
+   "subject": "mycelvion.k07.runs",
+   "schema": "event.runs.ended"
+  },
+  {
+   "message": "k07.task.created",
+   "subject": "mycelvion.k07.tasks",
+   "schema": "event.tasks.created"
+  },
+  {
+   "message": "k07.task.completed",
+   "subject": "mycelvion.k07.tasks",
+   "schema": "event.tasks.completed"
+  },
+  {
+   "message": "k07.app.event",
+   "subject": "mycelvion.k07.apps",
+   "schema": "event.apps.event"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k07-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k07\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "event.runs.started": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k07-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "run",
+         "definition",
+         "version"
+        ],
+        "properties": {
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "definition": {
+          "type": "string"
+         },
+         "version": {
+          "type": "string"
+         },
+         "trigger": {
+          "$ref": "#/$defs/common.Id"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.runs.ended": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k07-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "run",
+         "definition",
+         "state"
+        ],
+        "properties": {
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "definition": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "completed",
+           "failed",
+           "cancelled"
+          ]
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.tasks.created": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k07-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "task",
+         "run",
+         "assignee_kind"
+        ],
+        "properties": {
+         "task": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "assignee_kind": {
+          "type": "string",
+          "enum": [
+           "person",
+           "group",
+           "run_person"
+          ]
+         },
+         "due": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.tasks.completed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k07-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "task",
+         "run",
+         "outcome"
+        ],
+        "properties": {
+         "task": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "outcome": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.apps.event": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k07-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "app",
+         "type",
+         "event_id"
+        ],
+        "properties": {
+         "app": {
+          "type": "string"
+         },
+         "type": {
+          "type": "string"
+         },
+         "event_id": {
+          "type": "string"
+         },
+         "data": {
+          "type": "object",
+          "description": "Untrusted input (I-07)"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

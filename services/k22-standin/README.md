@@ -12,7 +12,7 @@ Development stand-in of K22, the certificate authority ([K22 LLD](../../docs/com
 
 ## Run locally
 
-The unit runs in a container with the other units of a test installation. At its first start it creates an authority and writes, for each component in `MYCELVION_K22_COMPONENTS`, the files `<name>/credential` and `<name>/bundle-key.pem` into the credential directory. Give each component only its own directory.
+The unit runs in a container with the other units of a test installation. At its first start it creates an authority and writes, for each component in `MYCELVION_K22_COMPONENTS`, the files `<name>/credential` and `<name>/bundle-key.pem` into the credential directory. For a component with several instances that know each other, e.g. `k14:3`, the directories are `k14-1` to `k14-3`, and all credentials are for the name `k14`. Give each instance only its own directory.
 
 At every start a component gets a new credential if its last one was used or has expired. So a restart of the stand-in is the way to let a component enrol again whose certificate has ended.
 
@@ -30,7 +30,7 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K22_ADDRESS` | `https://k22:8443` | Address in the certificates for revocation lists |
 | `MYCELVION_K22_AUTHORITY_DIR` | – | Directory with the authority, its key and its records |
 | `MYCELVION_K22_CREDENTIAL_DIR` | – | Directory that receives credentials and the bundle key |
-| `MYCELVION_K22_COMPONENTS` | – | Names that get a credential, separated by commas |
+| `MYCELVION_K22_COMPONENTS` | – | Names that get a credential, separated by commas, with the number of instances if there are several: `k13,k14:3` |
 
 ## Operations
 

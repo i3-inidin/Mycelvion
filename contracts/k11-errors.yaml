@@ -1,0 +1,9 @@
+# Errors of K11 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k11.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  The action gateway has no errors of its own yet; an action that was refused or failed has a
+  state (K11 LLD 2). Codes that every component has are in error-reasons.yaml.
+errors: []

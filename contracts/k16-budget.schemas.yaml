@@ -7,6 +7,44 @@ description: >
   size target (guideline 2.2). Part of k16.budget.v1; versioned with it.
 x-mycelvion-contract: k16.budget.v1
 $defs:
+  Cents:
+    description: >
+      Costs in cents of the installation's currency, EUR, with fractions, because a model call often
+      costs less than a cent. K16 counts in steps of 0.0001 cent and rounds up.
+    type: number
+    minimum: 0
+    maximum: 100000000000
+  Quantity:
+    description: A number of things, or an amount in whole cents, as the unit of a limit says
+    type: integer
+    minimum: 0
+    maximum: 1000000000000
+  Task:
+    description: Task type, e.g. one of k10.model.v1; usage is reported by it, never by person (ADR-0009)
+    type: string
+    pattern: "^[a-z0-9][a-z0-9_.-]{0,63}$"
+  Model:
+    description: Name of the model in the registry, with its version if there is one
+    type: string
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,199}$"
+  LimitName:
+    description: Name by which K11 refers to a limit, e.g. payments.daily-amount
+    type: string
+    pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+  KeyValues:
+    description: One value of a limit key or several; K16 keeps only hashes of them
+    anyOf:
+    - type: string
+      minLength: 1
+      maxLength: 320
+    - type: array
+      minItems: 1
+      maxItems: 100
+      uniqueItems: true
+      items:
+        type: string
+        minLength: 1
+        maxLength: 320
   Reservation:
     type: object
     required:
@@ -24,7 +62,9 @@ $defs:
         - released
         - expired
       amount_cents:
-        type: integer
+        description: "Reserved amount, once committed the actual one; missing for limits"
+        allOf:
+        - $ref: "#/$defs/Cents"
       expires:
         $ref: "common.yaml#/$defs/Timestamp"
   Budget:
@@ -37,7 +77,14 @@ $defs:
     - kind
     properties:
       id:
-        $ref: "common.yaml#/$defs/Id"
+        description: Given by K16
+        readOnly: true
+        allOf:
+        - $ref: "common.yaml#/$defs/Id"
+      area:
+        description: Area in which the budget applies; without it the area of the caller's token
+        allOf:
+        - $ref: "common.yaml#/$defs/Area"
       scope:
         type: string
         enum:
@@ -47,12 +94,15 @@ $defs:
         - agent
       subject:
         type: string
+        pattern: "^[^\\x00-\\x1f\\x7f]{1,200}$"
         description: "Area id, group id, pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>"
       amount_cents:
-        type: integer
-        minimum: 0
+        $ref: "#/$defs/Quantity"
       currency:
+        description: The one currency of the installation; whoever has prices in another converts them (K10)
         type: string
+        enum:
+        - EUR
         default: EUR
       period:
         type: string
@@ -61,22 +111,47 @@ $defs:
         - week
         - month
       kind:
+        description: A hard budget refuses what does not fit; a soft one only reports its thresholds
         type: string
         enum:
         - hard
         - soft
       thresholds:
+        description: Percentages of the amount at which k16.budget.threshold is published, once per period
         type: array
+        maxItems: 10
+        uniqueItems: true
         items:
           type: integer
           minimum: 1
           maximum: 100
+        default: [80, 100]
       used_cents:
-        type: integer
+        description: Used in the running period; with mine by the caller alone. Missing where it would show single people
         readOnly: true
+        allOf:
+        - $ref: "#/$defs/Cents"
       reserved_cents:
-        type: integer
+        description: Reserved by calls that are still running, shown as used_cents is
         readOnly: true
+        allOf:
+        - $ref: "#/$defs/Cents"
+      exhausted:
+        description: A hard budget has refused a call or is used up in the running period; for budgets of people only with mine
+        type: boolean
+        readOnly: true
+  BudgetChange:
+    description: What of a budget can change; a member that is missing stays as it is
+    type: object
+    minProperties: 1
+    additionalProperties: false
+    properties:
+      amount_cents:
+        $ref: "#/$defs/Budget/properties/amount_cents"
+      kind:
+        $ref: "#/$defs/Budget/properties/kind"
+      thresholds:
+        $ref: "#/$defs/Budget/properties/thresholds"
   Limit:
     type: object
     required:
@@ -88,20 +163,21 @@ $defs:
     - key
     properties:
       id:
-        $ref: "common.yaml#/$defs/Id"
+        description: Given by K16
+        readOnly: true
+        allOf:
+        - $ref: "common.yaml#/$defs/Id"
       area:
         $ref: "common.yaml#/$defs/Area"
       name:
-        type: string
-        pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
+        $ref: "#/$defs/LimitName"
       unit:
         type: string
         enum:
         - count
         - amount_cents
       maximum:
-        type: integer
-        minimum: 0
+        $ref: "#/$defs/Quantity"
       period:
         type: string
         enum:
@@ -110,7 +186,12 @@ $defs:
         - week
         - month
       key:
+        description: >
+          What has a counter of its own, e.g. agent and recipient: so much per agent and recipient.
+          Empty, there is one counter for the area. A recipient has its domain, so only one of the two
+          can be in a key.
         type: array
+        uniqueItems: true
         items:
           type: string
           enum:
@@ -120,3 +201,79 @@ $defs:
           - recipient_domain
           - target
           - tool
+  UsageRow:
+    description: Sum of usage for one value of the attribute that was asked for
+    type: object
+    required:
+    - key
+    - cost_cents
+    - calls
+    - input_tokens
+    - output_tokens
+    properties:
+      key:
+        description: Area, group id, task type, model, agent pseudonym or day (YYYY-MM-DD); other for the merged row
+        type: string
+      merged:
+        description: True for the one row that holds everything with fewer people than a row needs (K16 LLD 4)
+        type: boolean
+      cost_cents:
+        $ref: "#/$defs/Cents"
+      calls:
+        type: integer
+        minimum: 0
+      input_tokens:
+        type: integer
+        minimum: 0
+      output_tokens:
+        type: integer
+        minimum: 0
+  UsageExport:
+    description: Usage records of one person, for the answer to an access request
+    type: object
+    required:
+    - records
+    properties:
+      records:
+        type: array
+        items:
+          type: object
+          required:
+          - id
+          - time
+          - area
+          - task
+          - cost_cents
+          - run
+          properties:
+            id:
+              $ref: "common.yaml#/$defs/Id"
+            time:
+              $ref: "common.yaml#/$defs/Timestamp"
+            area:
+              $ref: "common.yaml#/$defs/Area"
+            groups:
+              description: Groups of the person that had a budget at that time
+              type: array
+              items:
+                type: string
+            agent:
+              type: string
+            task:
+              $ref: "#/$defs/Task"
+            model:
+              $ref: "#/$defs/Model"
+            cost_cents:
+              $ref: "#/$defs/Cents"
+            input_tokens:
+              type: integer
+              minimum: 0
+            output_tokens:
+              type: integer
+              minimum: 0
+            run:
+              $ref: "common.yaml#/$defs/Id"
+      next:
+        description: Value of after for the records that follow; missing at the end
+        allOf:
+        - $ref: "common.yaml#/$defs/Id"

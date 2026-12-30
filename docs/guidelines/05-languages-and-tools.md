@@ -42,13 +42,14 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 ## 5.5 Contracts and documents
 
 - OpenAPI and AsyncAPI: linted with Spectral using the repository ruleset [`.spectral.yaml`](../../.spectral.yaml) (`tools/lint-contracts.sh`; errors fail CI); Protobuf with `buf lint` and `buf breaking`.
-- All contracts: `tools/check_contracts.py` parses every file, validates JSON Schemas, resolves every `$ref` and Markdown link, and checks the component and ADR indexes; the K03 policy cases run with `contracts/k03-policies/tests/run.sh`. CI runs all of them (`.github/workflows/contracts.yml`).
+- All contracts: `tools/check_contracts.py` parses every file, validates JSON Schemas, resolves every `$ref` and Markdown link, refuses patterns that not every language can check, and checks the component and ADR indexes; the K03 policy cases run with `contracts/k03-policies/tests/run.sh`. CI runs all of them (`.github/workflows/contracts.yml`).
 - Markdown: `markdownlint` with default rules except line length.
 - Shell scripts: `shellcheck`; `set -euo pipefail` at the top.
 
 ## 5.6 Checks in CI
 
 - `.github/workflows/units.yml` checks every service, library and tool a change touches, and everything that depends on it; `tools/ci/changed_units.py` works out the list. A change to a toolchain, a lint rule or CI itself runs all of them.
+- A change to a contract, a library, the trust kernel, a `unit.json` or CI also runs the whole platform: `tools/stand` starts all units from their images and checks how they work together ([ADR-0043](../decisions/ADR-0043.md)). A change inside any other service runs only that service.
 - `tools/ci/check-go.sh <directory>` and `tools/ci/check-rust.sh <directory>` run all checks of one unit and report every failure at once. When a formatter or a lock file tool would change files, CI offers the difference as the artifact `fixes-…`; `git apply fixes.patch` takes it over.
 - Shell scripts, secrets and commit messages are checked for the whole repository (`.github/workflows/guidelines.yml`).
 

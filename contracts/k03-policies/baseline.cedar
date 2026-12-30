@@ -1,6 +1,6 @@
 // K03 baseline policy set (tier "baseline"), shipped and signed with the product release.
 // Only forbid rules. Customer policy sets cannot weaken them (Cedar: forbid wins).
-// K03 LLD, section 5.1. Version: 2. Licence: AGPL-3.0-only
+// K03 LLD, section 5.1. Version: 3. Licence: AGPL-3.0-only
 
 @id("baseline.area.principal")
 @reason("I-15")
@@ -84,14 +84,16 @@ unless { !(context has agent) && context has second_person && context.second_per
 @reason("I-06")
 forbid (principal, action in [
   Mycelvion::Action::"policy.read", Mycelvion::Action::"policy.manage", Mycelvion::Action::"audit.read",
+  Mycelvion::Action::"model.manage", Mycelvion::Action::"knowledge.manage",
   Mycelvion::Action::"feature.manage", Mycelvion::Action::"secret.manage",
+  Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage",
   Mycelvion::Action::"halt.order", Mycelvion::Action::"halt.release"
 ], resource)
 when { context has agent };
 
 @id("baseline.registry.no-agent")
-@reason("I-16: agents never manage or admit registry entries")
-forbid (principal, action in [Mycelvion::Action::"registry.manage", Mycelvion::Action::"registry.admit"], resource)
+@reason("I-16: agents never read, manage or admit registry entries")
+forbid (principal, action in [Mycelvion::Action::"registry.read", Mycelvion::Action::"registry.manage", Mycelvion::Action::"registry.admit"], resource)
 when { context has agent };
 
 @id("baseline.registry.no-self-admission")

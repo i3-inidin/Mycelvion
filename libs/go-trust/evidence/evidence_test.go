@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -74,6 +76,27 @@ func TestPersonalPartsStayApart(t *testing.T) {
 	}
 	if parts := kernel.Chain.Only(t, "k18.feature").Persons; len(parts) != 1 || parts[0].Pseudonym != person {
 		t.Errorf("personal parts %+v", parts)
+	}
+}
+
+func TestEveryUnitOfK02NamesPeople(t *testing.T) {
+	kernel, person := trusttest.New(t), wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp41")
+	calls := kernel.Client("k02-directory", evidence.Provider(kernel.Chain.Address), nil)
+	_, err := evidence.NewWriter("k02-directory", calls, servicetest.Catalogue(t, "k02")).Write(
+		servicetest.Run(t), evidence.Entry{
+			Type: "k02.person", Principal: person,
+			Fields: map[string]any{"change": "suspended", "source": "scim"},
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry := kernel.Chain.Only(t, "k02.person"); entry.Principal != person || entry.Source != "k02-directory" {
+		t.Errorf("entry of %s about %q", entry.Source, entry.Principal)
+	}
+	for _, workload := range []string{"k03", "k020", "k03-k02"} {
+		if evidence.NamesPeople(workload) {
+			t.Errorf("%s may name people without their token", workload)
+		}
 	}
 }
 
@@ -184,5 +207,48 @@ func TestRefusalOfAServerIsEvidence(t *testing.T) {
 	if halted := ask("k13"); halted == nil || halted.Code != "k14.halted.evidence" ||
 		halted.Status != http.StatusServiceUnavailable {
 		t.Errorf("without evidence the caller gets %+v", halted)
+	}
+}
+
+func TestAComponentFindsWhatItHasWritten(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	start := time.Now()
+	retrieval := func(object string) evidence.Entry {
+		return evidence.Entry{Type: "f.retrieval.evidence", Fields: map[string]any{
+			"evidence": object, "decision": "allowed", "route": "index",
+		}}
+	}
+	var written []wire.EvidenceRef
+	for _, object := range []string{"a", "b", "c", "d", "e", "f", "g"} {
+		place, err := writer(t, kernel, "k09").Write(ctx, retrieval(object))
+		if err != nil {
+			t.Fatal(err)
+		}
+		written = append(written, place)
+	}
+	if _, err := writer(t, kernel, "k03").Write(ctx, decision("", "allowed")); err != nil {
+		t.Fatal(err)
+	}
+	find := func(workload, kind string, since time.Time) []wire.EvidenceRef {
+		t.Helper()
+		found := []wire.EvidenceRef{}
+		reader := evidence.NewReader(kernel.Client(workload, evidence.Provider(kernel.Chain.Address), nil))
+		err := reader.Each(ctx, kind, since, func(entry evidence.Stored) error {
+			found = append(found, entry.Reference())
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if found := find("k09-ingest", "f.retrieval.evidence", start); !slices.Equal(found, written) {
+		t.Errorf("found %v, written %v", found, written)
+	}
+	if found := find("k09", "f.retrieval.evidence", time.Now().Add(time.Minute)); len(found) != 0 {
+		t.Errorf("found %v from the future", found)
+	}
+	if found := find("k03", "f.retrieval.evidence", start); len(found) != 0 {
+		t.Errorf("k03 finds entries of k09: %v", found)
 	}
 }

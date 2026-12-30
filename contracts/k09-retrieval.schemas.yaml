@@ -1,0 +1,350 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k09-retrieval.schemas"
+title: "Data types of k09.retrieval.v1"
+description: >
+  Schemas of k09-retrieval.openapi.yaml, kept apart from it because of the size target (guideline
+  2.2). Part of k09.retrieval.v1; versioned with it.
+x-mycelvion-contract: k09.retrieval.v1
+$defs:
+  Standard:
+    description: Standard of a source (ADR-0003)
+    type: string
+    enum: [graph, webdav, imap, git, s3, odata, rest, mcp]
+  Trust:
+    description: >
+      Derived from who can write, never from where something is stored (ADR-0037). External content
+      counts as untrusted input in agent sessions (K06, I-07).
+    type: string
+    enum: [internal, external]
+  DataClass:
+    description: Data class of the catalogue (k03-catalogues.yaml), e.g. confidential
+    type: string
+    pattern: "^[a-z][a-z0-9-]{0,62}$"
+  GroupList:
+    description: Groups by the object ID of the IDM (K02 LLD 6.3)
+    type: array
+    maxItems: 5000
+    uniqueItems: true
+    items: { type: string, minLength: 1, maxLength: 256 }
+  SpaceId:
+    description: >
+      Short name of a knowledge space, unique in its area. A token can be narrowed to it with the
+      scope read:space/<id>.
+    type: string
+    pattern: "^[a-z0-9][a-z0-9-]{0,62}$"
+
+  # Retrieval
+  RetrievalRequest:
+    type: object
+    required: [query]
+    properties:
+      query: { type: string, minLength: 1, maxLength: 4000 }
+      top_k: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      mode:
+        description: "auto: index and live sources; index or live: only these"
+        type: string
+        enum: [auto, index, live]
+        default: auto
+      spaces:
+        description: Restrict to knowledge spaces (must be within the token's scope)
+        type: array
+        maxItems: 50
+        items: { $ref: "#/$defs/SpaceId" }
+      statements_only:
+        type: boolean
+        default: false
+      min_status:
+        description: "Statements only from this status on: proposal, proven, reviewed, authoritative"
+        $ref: "#/$defs/StatementStatus"
+      languages:
+        description: Only passages in these languages; passages of an unknown language are left out
+        type: array
+        maxItems: 20
+        items: { type: string, pattern: "^[a-z]{2}$" }
+      deadline_ms: { type: integer, minimum: 200, maximum: 10000, default: 2000 }
+  RetrievalResult:
+    type: object
+    required: [snapshot, completeness, evidence]
+    properties:
+      snapshot:
+        type: object
+        required: [index_generation, deletion_watermark]
+        properties:
+          index_generation: { type: integer, minimum: 0, description: "Generation of the indexes of the area; 0 while it has none" }
+          deletion_watermark: { type: integer, minimum: 0, description: Number of the last deletion the answer takes into account }
+          policy_version:
+            description: >
+              Policies K03 decided with. Only together with evidence: without it nobody can tell
+              whether nothing was found or nothing was allowed.
+            type: string
+      completeness:
+        type: string
+        enum: [complete, partial, unavailable]
+      missing_source_types:
+        description: Only with partial; source standards that did not answer, without counts
+        type: array
+        items: { type: string }
+      mode:
+        description: >
+          How the index was searched: hybrid by words and by vectors, fulltext only by words, vector
+          only by vectors because the other index did not answer. Missing when no index was searched.
+        type: string
+        enum: [hybrid, fulltext, vector]
+      evidence:
+        description: Best hits first
+        type: array
+        items: { $ref: "#/$defs/Evidence" }
+  Anchor:
+    type: object
+    required: [object, revision]
+    properties:
+      object: { $ref: "common.yaml#/$defs/Id", description: "The object; for a statement the statement itself" }
+      revision: { type: integer, minimum: 1 }
+      start: { type: integer, minimum: 0, description: Character offset in the extracted text }
+      end: { type: integer, minimum: 0 }
+      page: { type: integer, minimum: 1 }
+      path: { type: string, description: "Element path (e.g. sheet, slide, heading), if any" }
+  Evidence:
+    type: object
+    required: [passage, text, anchor, source, route, data_class, evidence]
+    properties:
+      passage: { $ref: "common.yaml#/$defs/Id" }
+      text: { type: string }
+      anchor: { $ref: "#/$defs/Anchor" }
+      title: { type: string }
+      source:
+        type: object
+        required: [standard, trust]
+        properties:
+          standard:
+            description: Standard of the source; statement for a statement kept by K09 itself
+            type: string
+            enum: [graph, webdav, imap, git, s3, odata, rest, mcp, statement]
+          link: { type: string, format: uri, description: "Link to the item in the source, if it has one" }
+          trust: { $ref: "#/$defs/Trust" }
+      modified:
+        description: When the item was last changed in its source; for a statement when it was written
+        $ref: "common.yaml#/$defs/Timestamp"
+      language: { type: string, pattern: "^[a-z]{2}$" }
+      route: { type: string, enum: [index, live] }
+      data_class: { $ref: "#/$defs/DataClass" }
+      rights_version: { type: integer }
+      rights_check:
+        type: string
+        enum: [index, live_check, live_search]
+        description: "How the person's right to read was established: indexed rights within the data class's maximum age, a live check in the person's context, or a live search (ADR-0035)"
+      statement:
+        description: Only for a statement; what a reader needs to weigh it against others (K05 LLD)
+        type: object
+        required: [id, status, origin, created]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          status: { $ref: "#/$defs/StatementStatus" }
+          origin: { $ref: "#/$defs/StatementOrigin" }
+          created: { $ref: "common.yaml#/$defs/Timestamp" }
+          valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
+          valid_until: { $ref: "common.yaml#/$defs/Timestamp" }
+          relations: { $ref: "#/$defs/Relations" }
+      score: { type: number }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+
+  # Statements
+  StatementStatus:
+    type: string
+    enum: [proposal, proven, reviewed, authoritative, invalid, rejected]
+  StatementOrigin:
+    type: string
+    enum: [generated, human]
+  Relations:
+    type: array
+    maxItems: 100
+    items:
+      type: object
+      required: [kind, statement]
+      properties:
+        kind: { type: string, enum: [supports, contradicts, replaces, related] }
+        statement: { $ref: "common.yaml#/$defs/Id" }
+  StatementNew:
+    type: object
+    required: [space, text, sources]
+    properties:
+      space: { $ref: "#/$defs/SpaceId", description: Knowledge space the statement belongs to; its writers may create it }
+      text: { type: string, minLength: 1, maxLength: 4000 }
+      language: { type: string, pattern: "^[a-z]{2}$" }
+      sources:
+        description: Supporting passages (mandatory); the author must be allowed to read them
+        type: array
+        minItems: 1
+        maxItems: 100
+        items: { $ref: "common.yaml#/$defs/Id" }
+      owners:
+        description: People responsible for it, by their pseudonym; without it the author
+        type: array
+        minItems: 1
+        maxItems: 20
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      valid_from: { $ref: "common.yaml#/$defs/Timestamp" }
+      valid_until: { $ref: "common.yaml#/$defs/Timestamp" }
+      relations: { $ref: "#/$defs/Relations" }
+      scope:
+        description: Groups that may read it; without it the readers of its space
+        $ref: "#/$defs/GroupList"
+  Statement:
+    allOf:
+      - $ref: "#/$defs/StatementNew"
+      - type: object
+        required: [id, area, status, origin, data_class, created]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          area: { $ref: "common.yaml#/$defs/Area" }
+          status: { $ref: "#/$defs/StatementStatus" }
+          origin: { $ref: "#/$defs/StatementOrigin" }
+          data_class: { $ref: "#/$defs/DataClass", description: The highest class of its sources }
+          second_review:
+            type: object
+            required: [by, at]
+            properties:
+              by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+              at: { $ref: "common.yaml#/$defs/Timestamp" }
+          created: { $ref: "common.yaml#/$defs/Timestamp" }
+          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+
+  # Administration
+  Space:
+    description: >
+      A named part of the knowledge of an area: the sources assigned to it and the statements about
+      them, with the groups that write and read statements there.
+    type: object
+    required: [name, data_class, writers, readers]
+    properties:
+      name: { type: string, minLength: 1, maxLength: 64 }
+      data_class: { $ref: "#/$defs/DataClass", description: Highest data class of a statement in the space }
+      writers: { $ref: "#/$defs/GroupList" }
+      readers: { $ref: "#/$defs/GroupList" }
+  ConfiguredSpace:
+    allOf:
+      - $ref: "#/$defs/Space"
+      - type: object
+        required: [id, area]
+        properties:
+          id: { $ref: "#/$defs/SpaceId" }
+          area: { $ref: "common.yaml#/$defs/Area" }
+          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  SourceSettings:
+    description: What an administrator can change about a source later
+    type: object
+    properties:
+      space: { $ref: "#/$defs/SpaceId", description: Knowledge space its items belong to; without it none }
+      live: { type: boolean, default: true, description: Whether the source is asked live where its connector can do so }
+      mapping:
+        description: >
+          For rights_mode mapped; container (site, bucket, prefix, repository, entity set) as its
+          connector names it to group ids. The container * stands for every one that is not named.
+        type: object
+        additionalProperties: { $ref: "#/$defs/GroupList" }
+      organisation_group:
+        description: >
+          Group of the IDM that stands for anyone in the organisation. An item that the source opens to
+          the whole organisation is readable for this group; without it that opening gives nobody a right.
+        type: string
+        minLength: 1
+        maxLength: 256
+      labels:
+        description: >
+          Name of the mapping in k03.catalogues.v1 that translates the sensitivity labels of the source,
+          e.g. microsoft-purview. Without it an item with a label is refused.
+        type: string
+        pattern: "^[a-z][a-z0-9-]{0,62}$"
+      data_class_default: { $ref: "#/$defs/DataClass", description: "For items without a label; without it that of the catalogue" }
+      writers:
+        type: string
+        enum: [curated, organisation, external]
+        default: external
+        description: "Who can write into the source: a named group of editors (curated), any account of the organisation (organisation), or also people outside it, such as mail, ticket portals, guest or anonymous sharing (external). Mailboxes and containers with guest or anonymous sharing are always external (ADR-0037)"
+      trust:
+        $ref: "#/$defs/Trust"
+        description: "Derived from writers: internal only when writers is curated or organisation. A configuration asking for internal with writers external is refused with 400 (ADR-0037)"
+      max_rights_age: { type: string, format: duration, description: "May only be shorter than the data class limit in k03.catalogues.v1 (ADR-0035); for mapped sources by default P7D" }
+  SourceNew:
+    allOf:
+      - $ref: "#/$defs/SourceSettings"
+      - type: object
+        required: [name, standard, connector, rights_mode, area]
+        properties:
+          name: { type: string, minLength: 1, maxLength: 64 }
+          standard: { $ref: "#/$defs/Standard" }
+          connector:
+            description: >
+              Workload name of the source's connector (K22 LLD 3), e.g. k09-connector-handbook. Only the
+              holder of this certificate delivers for the source, and it serves no other one.
+            type: string
+            pattern: "^k09-connector-[a-z0-9]+(-[a-z0-9]+)*$"
+            maxLength: 62
+          area: { $ref: "common.yaml#/$defs/Area", description: Must be the area of the token }
+          idm:
+            description: IDM connection (K02 LLD 7.3) whose people the source names in its rights
+            type: string
+            pattern: "^[a-z0-9][a-z0-9-]{0,30}$"
+          rights_mode: { type: string, enum: [taken_over, mapped, live_only, row_owner] }
+          row_owner:
+            description: For rights_mode row_owner (ADR-0023); the record field and the IdP attribute it matches
+            type: object
+            required: [field, idp_attribute]
+            properties:
+              field: { type: string }
+              idp_attribute: { type: string }
+              special_fields:
+                description: Fields with data class personal-special, never indexed
+                type: array
+                items: { type: string }
+          config_ref:
+            description: Reference to the connector configuration in GitOps; secrets in K18
+            type: string
+            maxLength: 256
+  SourceChange:
+    allOf:
+      - $ref: "#/$defs/SourceSettings"
+      - type: object
+        properties:
+          stopped:
+            description: >
+              A stopped source delivers nothing and nothing of it is released any more; its items stay
+              until they are deleted. False starts it again.
+            type: boolean
+  Source:
+    allOf:
+      - $ref: "#/$defs/SourceNew"
+      - type: object
+        required: [id, state]
+        properties:
+          id: { $ref: "common.yaml#/$defs/Id" }
+          state: { type: string, enum: [configured, syncing, ready, degraded, stopped] }
+          last_sync: { $ref: "common.yaml#/$defs/Timestamp" }
+          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+
+  # Deletion
+  DeletionReason:
+    type: string
+    enum: [source_deleted, erasure, retention, admin]
+  Deletion:
+    type: object
+    required: [object, sequence, evidence]
+    properties:
+      object: { $ref: "common.yaml#/$defs/Id" }
+      sequence: { type: integer, minimum: 1, description: Number of the deletion in the installation; without gaps }
+      reason: { $ref: "#/$defs/DeletionReason" }
+      deleted: { $ref: "common.yaml#/$defs/Timestamp" }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+
+  # Requesters without an account (ADR-0027, ADR-0031)
+  Credential:
+    type: object
+    required: [id, type, expires]
+    properties:
+      id: { type: string }
+      type: { type: string, enum: [passkey, agent-key] }
+      jwk: { type: object, description: "agent-key" }
+      credential_id: { type: string, description: "passkey, base64url" }
+      cose_key: { type: string, description: "passkey public key, base64url COSE" }
+      expires: { type: string, format: date-time }

@@ -1,0 +1,142 @@
+//! One version of an `OpenAPI` contract, or of a contract that describes one JSON document or the
+//! types of the evidence chain.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use http::Method;
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::Unusable;
+use crate::check::{Fault, Schemas};
+use crate::described::Described;
+use crate::evidence::{DescribedType, EvidenceType};
+use crate::operation::Operation;
+
+/// The generated form.
+#[derive(Deserialize)]
+struct Generated {
+    contract: String,
+    version: String,
+    #[serde(default)]
+    consumers: Vec<String>,
+    #[serde(default)]
+    operations: Vec<Described>,
+    /// The name of the schema when the contract describes one document, such as a token.
+    schema: Option<String>,
+    #[serde(default)]
+    types: Vec<DescribedType>,
+    #[serde(default)]
+    schemas: Value,
+}
+
+/// A contract that requests, answers and documents are checked against.
+pub struct Contract {
+    name: String,
+    version: String,
+    operations: Vec<Operation>,
+    document: Option<String>,
+    types: Vec<EvidenceType>,
+    schemas: Arc<Schemas>,
+}
+
+impl Contract {
+    /// Reads a generated contract and compiles its schemas.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Unusable`] when the file or one of its schemas cannot be read.
+    pub fn load(generated: &[u8]) -> Result<Self, Unusable> {
+        let parsed: Generated = serde_json::from_slice(generated)
+            .map_err(|error| Unusable(format!("contract cannot be read: {error}")))?;
+        let name = parsed.contract;
+        let unusable = |reason: String| Unusable(format!("contract {name}: {reason}"));
+        let operations = parsed.operations.iter().flat_map(Described::schemas);
+        let types = parsed.types.iter().map(|each| each.fields.as_str());
+        let names = operations.chain(parsed.schema.as_deref()).chain(types);
+        let schemas = Schemas::compile(parsed.schemas, names).map_err(unusable)?;
+        let schemas = Arc::new(schemas);
+        let connect = |described| Operation::new(described, &parsed.consumers, &schemas);
+        let operations: Result<_, String> = parsed.operations.into_iter().map(connect).collect();
+        let types = parsed.types.into_iter();
+        Ok(Self {
+            types: types
+                .map(|each| EvidenceType::new(each, &schemas))
+                .collect(),
+            operations: operations.map_err(unusable)?,
+            version: parsed.version,
+            document: parsed.schema,
+            schemas,
+            name,
+        })
+    }
+
+    /// Returns the name of the contract, e.g. `k13.evidence.v1`.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Returns the version of the contract, e.g. `0.4.0`.
+    #[must_use]
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
+    /// Returns the number of the component that provides the contract, e.g. `k13`.
+    #[must_use]
+    pub fn component(&self) -> &str {
+        self.name.split('.').next().unwrap_or_default()
+    }
+
+    /// Returns all operations in the order of the contract.
+    #[must_use]
+    pub fn operations(&self) -> &[Operation] {
+        &self.operations
+    }
+
+    /// Returns the operation with an `operationId`.
+    #[must_use]
+    pub fn operation(&self, id: &str) -> Option<&Operation> {
+        self.operations
+            .iter()
+            .find(|operation| operation.id() == id)
+    }
+
+    /// Returns the operation for a request and the values of its path parameters. The path is
+    /// given as it came in, still encoded. A path with a fixed segment wins over one with a
+    /// parameter in the same place.
+    #[must_use]
+    pub fn find(
+        &self,
+        method: &Method,
+        path: &str,
+    ) -> Option<(&Operation, HashMap<String, String>)> {
+        let segments: Vec<&str> = path.split('/').collect();
+        self.operations
+            .iter()
+            .filter(|operation| operation.method() == method)
+            .filter_map(|operation| Some((operation, operation.values(&segments)?)))
+            .min_by_key(|(_, values)| values.len())
+    }
+
+    /// Returns the type of evidence with a name, e.g. `system.refused`.
+    #[must_use]
+    pub fn evidence_type(&self, name: &str) -> Option<&EvidenceType> {
+        self.types.iter().find(|each| each.name() == name)
+    }
+
+    /// Checks a JSON text against a contract that describes one document, such as the claims of
+    /// an access token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Fault`] when the text does not match, or when the contract describes none.
+    pub fn check_document(&self, text: &[u8]) -> Result<(), Fault> {
+        let Some(schema) = &self.document else {
+            return Err(Fault::new("document", "is not described by the contract"));
+        };
+        self.schemas.check_text("document", schema, text)
+    }
+}

@@ -7,8 +7,12 @@ Checks (each failure is printed as "path: message"):
 3. Every "$ref" with a file part points to an existing file, and its JSON pointer resolves.
 4. Every relative link in Markdown files resolves to an existing file or directory.
 5. Every error catalogue matches contracts/error-catalogue.schema.yaml and names each code once.
-6. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
+6. No pattern in a contract looks ahead, looks behind or refers back; not every language can check
+   such a pattern.
+7. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
    every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
+8. Every service has a unit.json that matches contracts/k18-unit.schema.yaml and names its directory.
+9. The collector of K15 keeps exactly the names of contracts/k15-telemetry.yaml.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
 """
@@ -25,6 +29,11 @@ from jsonschema.exceptions import SchemaError
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP = {".git", "node_modules"}
+# Lookahead, lookbehind and references to a group; RE2 (Go, Rust) has none of them.
+UNPORTABLE = re.compile(r"\(\?<?[=!]|\\[1-9]")
+# How the collector keeps names and covers people: a place and a list in JSON, or a place and a text.
+KEPT = re.compile(r"keep_keys\((resource|datapoint|span|log)\.attributes, (\[.*\])\)")
+COVERED = re.compile(r'replace\w+\((datapoint|span|log)\.\w+, (?:"value", )?("\\\\b[^"]*"), "\[person\]"\)')
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 errors: list[str] = []
 
@@ -59,16 +68,16 @@ def resolve_pointer(document: object, pointer: str) -> bool:
     return True
 
 
-def refs(node: object) -> list[str]:
-    """Collect every "$ref" value in a parsed document."""
+def texts(node: object, key: str) -> list[str]:
+    """Collect every text a parsed document has under a key, e.g. "$ref"."""
     found: list[str] = []
     stack = [node]
     while stack:
         item = stack.pop()
         if isinstance(item, dict):
-            ref = item.get("$ref")
-            if isinstance(ref, str):
-                found.append(ref)
+            text = item.get(key)
+            if isinstance(text, str):
+                found.append(text)
             stack.extend(item.values())
         elif isinstance(item, list):
             stack.extend(item)
@@ -105,8 +114,11 @@ def check_contracts() -> None:
                 Draft202012Validator.check_schema(document)
             except SchemaError as exc:
                 fail(path, f"invalid JSON Schema: {exc.message}")
-        for ref in refs(document):
+        for ref in texts(document, "$ref"):
             check_ref(path.resolve(), document, ref, cache)
+        for pattern in texts(document, "pattern"):
+            if UNPORTABLE.search(pattern):
+                fail(path, f"pattern {pattern} cannot be checked in every language")
 
 
 def check_error_catalogues() -> None:
@@ -160,12 +172,50 @@ def check_indexes() -> None:
         fail(decisions / "README.md", f"{name} listed but missing")
 
 
+def check_units() -> None:
+    """Run check 8 on the description of every service (ADR-0043)."""
+    validator = Draft202012Validator(load(ROOT / "contracts/k18-unit.schema.yaml"))
+    for directory in sorted(path for path in (ROOT / "services").iterdir() if path.is_dir()):
+        path = directory / "unit.json"
+        if not path.is_file():
+            fail(path, "is missing")
+            continue
+        document = load(path)
+        for problem in validator.iter_errors(document):
+            fail(path, f"{problem.json_path}: {problem.message}")
+        if document.get("unit") != directory.name:
+            fail(path, f"describes another unit: {document.get('unit')}")
+
+
+def check_collector() -> None:
+    """Run check 9 on the filter of the collector (K15 LLD 2)."""
+    contract = load(ROOT / "contracts/k15-telemetry.yaml")
+    path = ROOT / "services/k15-collector/files/collector.yaml"
+    rules = load(path)["processors"]["transform"]
+    signals = {"metric": "datapoint", "trace": "span", "log": "log"}
+    for signal, place in signals.items():
+        statements = [line for group in rules[f"{signal}_statements"] for line in group["statements"]]
+        kept = {found[1]: json.loads(found[2]) for line in statements if (found := KEPT.fullmatch(line))}
+        names = [each["name"] for each in contract["names"] if place == "log" or each["place"] == "all"]
+        if kept.get(place) != names:
+            fail(path, f"{signal}: the names are not those of contracts/k15-telemetry.yaml")
+        # The name of the sender comes from its certificate, not from its report.
+        sender = [each["name"] for each in contract["sender"] if each["name"] != "service.name"]
+        if kept.get("resource") != sender:
+            fail(path, f"{signal}: the names for the sender are not those of the contract")
+        covered = [json.loads(found[2]) for line in statements if (found := COVERED.fullmatch(line))]
+        if set(covered) != {contract["values"]["person"]} or len(covered) != (2 if place == "log" else 1):
+            fail(path, f"{signal}: people are not covered as the contract says")
+
+
 def main() -> int:
     """Run all checks and report the result."""
     check_contracts()
     check_error_catalogues()
     check_links()
     check_indexes()
+    check_units()
+    check_collector()
     for line in errors:
         print(line)
     print(f"{len(errors)} problem(s)" if errors else "contracts and documents: ok")

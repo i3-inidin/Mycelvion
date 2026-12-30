@@ -8,7 +8,6 @@ import (
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
-	_ "embed"
 	"encoding/pem"
 	"log/slog"
 	"net"
@@ -23,11 +22,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-identity/localca"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/companion"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 )
-
-//go:embed generated/errors.reasons.v1.json
-var reasons string
 
 // authority is one for all tests of a process, so that they can share a program in a container that
 // trusts it, e.g. a database.
@@ -102,12 +99,7 @@ func (i *Installation) Files(workload string) Files {
 // Catalogue returns the shared error codes as the catalogue of a component.
 func Catalogue(t *testing.T, component string) *problem.Catalogue {
 	t.Helper()
-	text := strings.Replace(reasons, `"errors.reasons.v1"`, `"`+component+`.errors.v1"`, 1)
-	catalogue, err := problem.Load(component, []byte(text))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return catalogue
+	return problem.Shared(component)
 }
 
 // Serve starts a server as a component and returns its address.
@@ -142,6 +134,21 @@ func (i *Installation) Listen(component string, certificateRequired bool, handle
 		}
 	})
 	return "https://" + listener.Addr().String()
+}
+
+// Program puts a companion in front of a program that is not ours, as in a real installation, and
+// returns the address of the companion. The program listens on http://<address>.
+func (i *Installation) Program(workload, address string, callers ...string) string {
+	i.t.Helper()
+	number, _, _ := strings.Cut(workload, "-")
+	front, err := companion.New(companion.Settings{
+		Target: &url.URL{Scheme: "http", Host: address}, Callers: callers,
+		Catalogue: Catalogue(i.t, number), Log: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	return i.Listen(workload, true, front)
 }
 
 // Client returns a client with which one component calls another.

@@ -44,6 +44,7 @@ Settings of a unit with events, in addition to those of [go-service](../go-servi
 - A unit starts and works without the transport. The notice `events` in its health report says that the connection is missing, that an event cannot be handled and why, or that an event was refused.
 - An event that does not match its contract is refused: it is logged with its identifier, stays in the stream of its provider until the retention ends, and the notice stays until the unit starts again. It is never handled in part.
 - Streams keep events for seven days by default, one stream per component.
+- The unit reports `events.published`, `events.handled` (done, failed, refused, repeated) and `events.delay` to K15, by subject.
 
 ## Security notes
 

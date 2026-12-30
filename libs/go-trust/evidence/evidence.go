@@ -10,6 +10,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -83,10 +84,12 @@ func NewWriter(workload string, calls *client.Client, catalogue *problem.Catalog
 	return &Writer{calls, workload, catalogue, NamesPeople(workload)}
 }
 
-// NamesPeople reports whether a component names the person of an entry itself instead of forwarding
-// a token: K02 issues the tokens, and K14 must work when no token can be had (K13 LLD 2.1).
+// NamesPeople reports whether a workload names the person of an entry itself instead of forwarding a
+// token: K02 issues the tokens, and K14 must work when no token can be had (K13 LLD 2.1). It holds
+// for every unit of the two components, e.g. k02-directory.
 func NamesPeople(workload string) bool {
-	return workload == "k02" || workload == "k14"
+	component, _, _ := strings.Cut(workload, "-")
+	return component == "k02" || component == "k14"
 }
 
 // newEntry is an entry as K13 takes it (NewEntry in the contract).

@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/mldsa"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"sync"
@@ -50,6 +51,8 @@ type Trust struct {
 	bundle Bundle
 	loaded time.Time
 	lists  map[listKey]*list
+	// loads are the lists that are on their way from K22.
+	loads map[listKey]*load
 }
 
 // NewTrust creates the trust of one installation from the bundle key installed out of band and
@@ -61,6 +64,7 @@ func NewTrust(ctx context.Context, installation string, key *mldsa.PublicKey, so
 		source:       source,
 		now:          time.Now,
 		lists:        map[listKey]*list{},
+		loads:        map[listKey]*load{},
 	}
 	if err := trust.refreshBundle(ctx); err != nil {
 		return nil, err
@@ -85,6 +89,18 @@ func (t *Trust) refreshBundle(ctx context.Context) error {
 	}
 	t.bundle, t.loaded = bundle, t.now()
 	return nil
+}
+
+// Anchors returns the current trust anchors in PEM form, for programs that are not ours and read
+// them from a file, e.g. a database.
+func (t *Trust) Anchors() []byte {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var text []byte
+	for _, anchor := range t.bundle.Anchors {
+		text = append(text, pem.EncodeToMemory(&pem.Block{Type: certificateBlock, Bytes: anchor.Raw})...)
+	}
+	return text
 }
 
 // Check verifies the chain a peer presented for one use (client or server) and that its certificate

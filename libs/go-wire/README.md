@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Go form of the common contract types ([`contracts/common.yaml`](../../contracts/common.yaml), [interface catalogue](../../docs/02-interface-catalog.md) 4): identifiers, time stamps, hashes, key and evidence references, pseudonyms, and the canonical JSON form (RFC 8785) over which hashes are computed. A value of one of these types is always well-formed. Consumers: every Go library and service.
+The Go form of the common contract types ([`contracts/common.yaml`](../../contracts/common.yaml), [interface catalogue](../../docs/02-interface-catalog.md) 4): identifiers, time stamps, durations, hashes, key and evidence references, pseudonyms, and the canonical JSON form (RFC 8785) over which hashes are computed. A value of one of these types is always well-formed. Consumers: every Go library and service.
 
 ## Contracts
 

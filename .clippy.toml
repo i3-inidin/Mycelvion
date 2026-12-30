@@ -1,0 +1,8 @@
+# Limits of coding guideline 2.1 for every Rust crate. clippy finds this file from any crate.
+too-many-lines-threshold = 80
+too-many-arguments-threshold = 5
+cognitive-complexity-threshold = 15
+excessive-nesting-threshold = 4
+# Tests may stop at the first thing that is not as expected; everything else returns an error.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

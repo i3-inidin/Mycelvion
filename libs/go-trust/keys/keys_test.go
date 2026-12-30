@@ -76,6 +76,30 @@ func TestDualSignaturesVerify(t *testing.T) {
 	}
 }
 
+func TestASystemOutsideGetsASignatureItCanVerify(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	const purpose = "k02.external-token"
+	own := service(t, kernel, "k02", kernel.Vault.Address)
+	text, err := jose.SignCompact(ctx, own.ExternalSigner(purpose), jose.Header{Type: "JWT"}, []byte("payload"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := own.KeySet(ctx, purpose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	message, err := jose.VerifyCompact(text, jose.Expectation{
+		Type: "JWT", Algorithms: []jose.Algorithm{jose.ES256}, Key: jose.KeysOf(set, purpose),
+	})
+	if err != nil || string(message.Payload) != "payload" {
+		t.Errorf("payload %q, %v", message.Payload, err)
+	}
+	_, err = jose.SignCompact(ctx, own.ExternalSigner("k02.access-token"), jose.Header{}, nil)
+	if found := code(t, err); found != "k02.internal.bad_response" {
+		t.Errorf("a purpose of the platform is signed with ES256: %s", found)
+	}
+}
+
 func TestOnlyAStatementIsSignedWithEd25519(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	own := service(t, kernel, "k14", kernel.Vault.Address)
@@ -166,6 +190,41 @@ func TestSealedDataBelongsToItsPlace(t *testing.T) {
 	}
 }
 
+func TestAnIndexFindsATextWithoutShowingIt(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k02", kernel.Vault.Address)
+	first, err := own.NewDataKey(ctx, "k02.data", "", "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := own.OpenDataKey(ctx, first.Key, first.Wrapped, "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := own.NewDataKey(ctx, "k02.data", "", "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := func(key *keys.DataKey, text, place string) string {
+		made, err := key.Index(text, place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(made)
+	}
+	want := index(first, "ada", "user")
+	if len(want) != 32 || index(again, "ada", "user") != want {
+		t.Error("the same text is not found again")
+	}
+	for _, different := range []string{
+		index(first, "eve", "user"), index(first, "ada", "mail"), index(other, "ada", "user"),
+	} {
+		if different == want {
+			t.Error("another text, place or key gives the same index")
+		}
+	}
+}
+
 func TestDataKeyOfARing(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	own := service(t, kernel, "k13", kernel.Vault.Address)
@@ -177,7 +236,7 @@ func TestDataKeyOfARing(t *testing.T) {
 		t.Error("a ring that does not exist gives a key")
 	}
 	for range 2 {
-		if err := own.CreateRing(ctx, ring, "default"); err != nil {
+		if err := own.CreateRing(ctx, ring); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,8 +277,21 @@ func TestTheTokenOfThePersonIsOnlyForTheirOwnRings(t *testing.T) {
 	if _, err := own.NewDataKey(ctx, "k12.data", "", ""); err != nil {
 		t.Errorf("a key of the component needs a token: %v", err)
 	}
-	if err := own.CreateRing(ctx, keys.Ring{Purpose: "k12.user", Holder: holder}, "default"); err == nil {
+	if err := own.CreateRing(ctx, keys.Ring{Purpose: "k12.user", Holder: holder}); err == nil {
 		t.Error("the ring of a person was created without a token")
+	}
+}
+
+func TestAKeyOnRequestIsCreatedOnce(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k02", kernel.Vault.Address)
+	for range 2 {
+		if err := own.CreateKey(ctx, "k02.external-token"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if set, err := own.KeySet(ctx, "k02.external-token"); err != nil || set.Len() != 1 {
+		t.Errorf("the key set has %d keys, %v", set.Len(), err)
 	}
 }
 

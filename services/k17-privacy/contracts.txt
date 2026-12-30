@@ -1,0 +1,3 @@
+contracts/k17-privacy.openapi.yaml -> src/api/generated/k17.privacy.v1.json
+contracts/k17-events.asyncapi.yaml -> src/api/generated/k17.events.v1.json
+contracts/k17-errors.yaml -> src/api/generated/k17.errors.v1.json

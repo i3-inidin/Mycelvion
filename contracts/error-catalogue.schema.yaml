@@ -3,7 +3,7 @@ $id: "urn:mycelvion:contracts:error-catalogue:0.1"
 title: "Mycelvion: error catalogue of a component"
 description: >
   Format of the files <kNN>-errors.yaml and of error-reasons.yaml (ADR-0042). A component returns
-  only codes from its own catalogue and from the shared reasons. Version 0.2.0.
+  only codes from its own catalogue and from the shared reasons. Version 0.3.0.
   Licence AGPL-3.0-only.
 x-mycelvion-contract: errors.catalogue.v1
 x-mycelvion-consumers: [all]
@@ -22,8 +22,8 @@ properties:
     pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+$"
   description: { type: string }
   errors:
+    description: The component's own codes; empty as long as the shared reasons are enough.
     type: array
-    minItems: 1
     items:
       $ref: "#/$defs/Entry"
 additionalProperties: false
