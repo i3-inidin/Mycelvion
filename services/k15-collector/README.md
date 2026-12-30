@@ -17,18 +17,17 @@ This is a program that is not ours: the [OpenTelemetry Collector](https://github
 
 The units apply the same rules before anything leaves them. This filter is for the unit that does not.
 
-Measurements go to the store [k15-metrics](../k15-metrics/README.md), log lines to [k15-logs](../k15-logs/README.md). The collector keeps nothing and tries nothing twice: the sender gets the answer of the store. When the store is away, the unit says in its health report that nobody observes it, and sends again.
+Measurements go to the store [k15-metrics](../k15-metrics/README.md), log lines to [k15-logs](../k15-logs/README.md), steps to [k15-traces](../k15-traces/README.md). The collector keeps nothing and tries nothing twice: the sender gets the answer of the store. When the store is away, the unit says in its health report that nobody observes it, and sends again.
 
 ## Not built yet
 
-- The store of K15 for traces. Until it exists, the collector writes what it keeps of the steps into the log of its container.
 - Counting per source what was dropped here (K15 LLD 2).
 
 ## Before a new version
 
 1. Read the release notes of the core and the contrib repository for changes to the `transform` processor, its language (OTTL), and the path `otelcol.client.metadata`.
 2. Set version and digest in `unit.json`, and in the test of [go-service](../../libs/go-service/README.md) that sends to the real program.
-3. The platform run in CI sends reports of a broken unit and fails when one of their forbidden parts arrives in a store, or when a unit is missing there. For steps it reads the log format of the `debug` exporter.
+3. The platform run in CI sends reports of a broken unit and fails when one of their forbidden parts arrives in a store, or when a unit is missing there.
 
 ## Security notes
 

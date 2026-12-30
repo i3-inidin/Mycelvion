@@ -177,17 +177,6 @@ func (s *Stand) compose(ctx context.Context, arguments ...string) error {
 	return nil
 }
 
-// Said returns everything a program has written into its log.
-func (s *Stand) Said(ctx context.Context, program string) (string, error) {
-	command := exec.CommandContext(ctx, "docker", "compose", "--file", s.path("compose.json"), //nolint:gosec // ours
-		"logs", "--no-color", "--no-log-prefix", program+"-program")
-	text, err := command.CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("read the log of %s: %w: %s", program, err, text)
-	}
-	return string(text), nil
-}
-
 // Report prints the state of all containers, how much memory they use, and why a unit is not ready.
 func (s *Stand) Report(ctx context.Context) error {
 	return errors.Join(

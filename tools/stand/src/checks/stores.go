@@ -17,9 +17,10 @@ import (
 const (
 	// collector is the program that takes the telemetry of all units. It uses every store.
 	collector = "k15-collector"
-	// metricStore keeps the measurements, logStore the log lines.
+	// metricStore keeps the measurements, logStore the log lines, traceStore the steps of runs.
 	metricStore = "k15-metrics"
 	logStore    = "k15-logs"
+	traceStore  = "k15-traces"
 	// maxAnswer bounds what a store may answer.
 	maxAnswer = 64 << 20
 )
@@ -67,6 +68,17 @@ func logged(ctx context.Context, stand *containers.Stand) (string, error) {
 	}
 	line := url.Values{"query": {`{service_name=~".+"} | run="logs-kept"`}}
 	found, err := ask(ctx, stand, logStore, "/loki/api/v1/query_range?"+line.Encode())
+	return senders + found, err
+}
+
+// traced returns the names of all who have sent steps to the store for them, and the steps of the broken
+// report with everything they have with them.
+func traced(ctx context.Context, stand *containers.Stand) (string, error) {
+	senders, err := ask(ctx, stand, traceStore, "/api/v2/search/tag/resource.service.name/values")
+	if err != nil {
+		return "", err
+	}
+	found, err := ask(ctx, stand, traceStore, "/api/v2/traces/"+brokenTrace)
 	return senders + found, err
 }
 

@@ -21,6 +21,8 @@ const (
 	firstReports = 30 * time.Second
 	// smuggled marks what a report brings along although it must not.
 	smuggled = "smuggled"
+	// brokenTrace is the trace of the broken unit.
+	brokenTrace = "5b8efff798038103d269b633813fc60c"
 )
 
 // broken holds one report of each kind from a unit that filters nothing: it has a name that is not on
@@ -34,7 +36,7 @@ var broken = map[string]string{
 				{"key": "run", "value": {"stringValue": "smuggled"}},
 				{"key": "kind", "value": {"stringValue": "metrics-kept"}}, ` + forbidden + `]}]}}]}]}]}`,
 	"traces": `{"resourceSpans": [{"resource": ` + sender + `, "scopeSpans": [{"scope": ` + scope + `,
-		"spans": [{"traceId": "5b8efff798038103d269b633813fc60c", "spanId": "eee19b7ec3c1b174",
+		"spans": [{"traceId": "` + brokenTrace + `", "spanId": "eee19b7ec3c1b174",
 			"name": "check", "kind": 2, "startTimeUnixNano": "NOW", "endTimeUnixNano": "NOW", "attributes": [
 				{"key": "operation", "value": {"stringValue": "a smuggled text"}},
 				{"key": "run", "value": {"stringValue": "traces-kept"}}, ` + forbidden + `],
@@ -90,7 +92,7 @@ func look(ctx context.Context, stand *containers.Stand, units *installation.Inst
 	if err != nil {
 		return err
 	}
-	said, err := stand.Said(ctx, collector)
+	steps, err := traced(ctx, stand)
 	if err != nil {
 		return err
 	}
@@ -100,7 +102,7 @@ func look(ctx context.Context, stand *containers.Stand, units *installation.Inst
 			faults = append(faults, fmt.Errorf("%s does not report to K15", unit.Name))
 		}
 	}
-	for kind, kept := range map[string]string{"metrics": series, "traces": said, "logs": lines} {
+	for kind, kept := range map[string]string{"metrics": series, "traces": steps, "logs": lines} {
 		if !strings.Contains(kept, kind+"-kept") {
 			faults = append(faults, fmt.Errorf("K15 has not kept what is allowed in %s", kind))
 		}

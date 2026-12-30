@@ -1,0 +1,25 @@
+# The store of K15 for the steps of runs (K15 LLD 1 and 2): one process with all parts of Tempo, which
+# keeps everything in one directory.
+server:
+  http_listen_port: 3200
+  log_format: json
+memory:
+  automemlimit_enabled: true
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        # The companion leads the reports of the collector to this port.
+        http: { endpoint: "0.0.0.0:4318" }
+storage:
+  trace:
+    backend: local
+    wal: { path: /var/tempo/wal }
+    local: { path: /var/tempo/blocks }
+overrides:
+  defaults:
+    # 7 days.
+    compaction: { block_retention: 168h }
+usage_report:
+  # The program reports nothing about the installation to its makers.
+  reporting_enabled: false
