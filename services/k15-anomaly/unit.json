@@ -1,0 +1,8 @@
+{
+  "unit": "k15-anomaly",
+  "workload": "k15-anomaly",
+  "provides": [],
+  "calls": [],
+  "publishes": "k15.events.v1",
+  "programs": ["k15-metrics"]
+}

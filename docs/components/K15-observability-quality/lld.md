@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.12 (what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.13 (what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -19,16 +19,18 @@
 | Dashboards | Operations, pilot targets, costs (from K16 reports) | Grafana |
 | Alerting | Rules and routing to on-call (customer or INIDIN, per site) | Alertmanager |
 | Quality runner | Runs test sets, computes pilot metrics | Go |
-| Anomaly detector | Rates per agent, tool, action type; deviations | Go, reads Prometheus |
+| Anomaly detector | Refusals and failures per agent, tool, action type and component; deviations | Go, reads Prometheus |
 
 ### 1.1 The programs and their ways
+
+Two units are our own: [`k15-quality-runner`](../../../services/k15-quality-runner/README.md), which answers the contract `k15.quality.v1` and has the name `k15` in its certificate, and [`k15-anomaly`](../../../services/k15-anomaly/README.md).
 
 The programs that are not ours run as units behind companions ([K18 LLD](../K18-keys-package-operations/lld.md) 5.1). Their configuration is in the directory `files/` of their service.
 
 | Unit | Program in the smallest profile | Asked by |
 |---|---|---|
 | [`k15-collector`](../../../services/k15-collector/README.md) | OpenTelemetry Collector | every unit |
-| [`k15-metrics`](../../../services/k15-metrics/README.md) | Prometheus | `k15-collector`, `k15-dashboards` |
+| [`k15-metrics`](../../../services/k15-metrics/README.md) | Prometheus | `k15-collector`, `k15-dashboards`, `k15-anomaly` |
 | [`k15-alerts`](../../../services/k15-alerts/README.md) | Alertmanager | `k15-metrics` |
 | [`k15-logs`](../../../services/k15-logs/README.md) | Grafana Loki, one process | `k15-collector`, `k15-dashboards` |
 | [`k15-traces`](../../../services/k15-traces/README.md) | Grafana Tempo, one process | `k15-collector`, `k15-dashboards` |
@@ -123,7 +125,14 @@ The unit `k15-alerts` makes one message of all alerts with the same name, repeat
 
 ## 5. Anomaly detection
 
-Rates per agent, tool and action type (rejections at K03, K11 and K20, halts, errors) compared with a rolling baseline (7 days, same hour). Deviations above a threshold (default z ≥ 4 and at least 20 events) produce `k15.anomaly`, consumed by K21 (stage 2) and shown in operations dashboards. People are never a dimension.
+The unit [`k15-anomaly`](../../../services/k15-anomaly/README.md) compares, for every agent, tool, action type and component, what was refused and what has failed with a rolling baseline: the last hour with the same hour of the last 7 days. Deviations above a threshold (default z ≥ 4 and at least 20 events) produce `k15.anomaly`, consumed by K14 and K21 (stage 2) and shown in the dashboard `overview`. People are never a dimension.
+
+- **What counts.** Refused is what ends with an error code of the class `forbidden`, whoever has refused it: K03, a crossing, K11 or K20. Failed is what ends with `internal` or `unavailable`, except a full queue and what is not built yet. Components are compared by the requests they answer (`requests.duration`), the others by what agents did not get (`refusals`, 2.1).
+- **Halts do not count.** People have ordered them, or K14 knows the reason, and there is an alert (3). While a released halt is under observation, it still refuses all actions, and any finding brings it back (K14 LLD 3.4). If its own refusals were a finding, nobody could ever release a halt.
+- **z** is the distance from the average of the days in standard deviations. Rare things vary by chance alone, so the standard deviation counts as at least the root of the average and as at least one event.
+- **Days.** Only days on which units have reported in the same hour count. With fewer than three nothing is found, and the measurement `k15.baseline.days` says so.
+- **After a finding** the count of the same subject begins anew, and it is compared again after five minutes. So K14 hears within its observation that something goes on, and never of what happened before the release.
+- **No memory.** The unit keeps nothing. After a start it can tell once more what it had told in the last hour.
 
 **Plan estimates (ADR-0020).** From `t.step` entries K15 compares each step's estimate with its actual duration per agent version, tool and crossing, and the rate of failed steps, retries and plans closed after a second failure. Systematic underestimation (steps that run into their cap) and rising retry rates produce `k15.anomaly` for K21; the caps themselves are never raised by K15.
 
@@ -157,3 +166,5 @@ What the code does differently from the sections above, and what it does not do 
 | 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
 | 3 | No rule for what nobody measures yet: gaps in the time stamps of K13, the time to an answer per question class at K05, keys and external certificates that end |
 | 3 | Nobody is told: the alerts arrive at `k15-alerts`, which has no receiver (L15-3) |
+| 5 | Tools and types of actions have no numbers yet: the crossings that know them (K11, K20) do not count their refusals (2.1) |
+| 5 | Estimates are not compared with durations, and neither are retries. A component sees only its own entries in the evidence chain (K13 LLD 5.1), so K15 cannot read `t.step`. The crossing that takes a step knows both numbers and would have to measure them. Plans that failed: `k02.task-plan.closed` does not name the agent |

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k15-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k15.events.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "k14",
   "k17",
@@ -64,6 +64,11 @@
     "type": "string",
     "format": "date-time"
    },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
    "event.findings.anomaly": {
     "allOf": [
      {
@@ -91,21 +96,35 @@
           ]
          },
          "subject": {
+          "description": "Pseudonym of the agent, name of the tool or of the type of actions, or name of the component in its certificate\n",
           "type": "string"
          },
          "metric": {
+          "description": "refused: a component has refused what somebody wanted. failed: a component, or something behind it, could not do it\n",
           "type": "string"
          },
+         "code": {
+          "description": "The error code that came most often",
+          "allOf": [
+           {
+            "$ref": "#/$defs/common.ProblemCode"
+           }
+          ]
+         },
          "value": {
+          "description": "Number of such errors in the window",
           "type": "number"
          },
          "baseline": {
+          "description": "Average of the same time on the days before",
           "type": "number"
          },
          "z": {
+          "description": "By how many standard deviations the value is above the baseline. The standard deviation counts as at least the root of the baseline and as at least one error\n",
           "type": "number"
          },
          "window": {
+          "description": "Length of the time that was compared, as a duration of ISO 8601: PT60M, or less after an earlier event\n",
           "type": "string"
          }
         }
