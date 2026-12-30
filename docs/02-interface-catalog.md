@@ -156,9 +156,12 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k19.events.v1` | K19 | K11, K15, K20, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k19-events.asyncapi.yaml) |
 | `k11.action.v1` | K11 | K01, K02, K06, K07, K08, K12, K20, K21 | OpenAPI | draft (stage 2), [file](../contracts/k11-action.openapi.yaml) |
 | `k11.action-types.v1` | K11 | K03 (Cedar actions), K06, K16, K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-action-types.yaml) |
+| `k11.parameter-corpus.v1` (test cases of the normal form) | K11 | K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-parameter-corpus.yaml) |
 | `k11.action-package.v1` | K11 | K03, K04, K08, K20 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k11-action-package.schema.yaml) |
 | `k11.rulebook.v1` | K11 | K01, K08, K20 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k11-rulebook.schema.yaml) |
 | `k11.decision.v1` | K11 | K19 | JSON Schema (JWS payload) | draft (stage 2), [file](../contracts/k11-decision.schema.yaml) |
+| `k11.tool.v1` (decided actions, inside K11) | K11 (`k11-adapter-<protocol>`) | K11 (`k11-action`) | OpenAPI | draft (stage 2), [file](../contracts/k11-tool.openapi.yaml) |
+| `k11.configuration.v1` (tools, targets and domains of an installation) | Operator | K11 | JSON Schema | draft (stage 2), [file](../contracts/k11-configuration.schema.yaml) |
 | `k11.receipt.v1` | K11 | K20, K21, targets | JSON Schema (JWS payload) | draft (stage 2), [file](../contracts/k11-receipt.schema.yaml) |
 | `k11.events.v1` | K11 | K01, K06, K12, K15, K21 | AsyncAPI | draft (stage 2), [file](../contracts/k11-events.asyncapi.yaml) |
 | `k20.guardian.v1` (check of typed actions, detection profile, probes) | K20 | K04, K07, K11, K15, K17, K21 | OpenAPI | draft (stage 2), [file](../contracts/k20-guardian.openapi.yaml) |

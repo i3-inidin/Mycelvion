@@ -17,7 +17,7 @@ A secret is a credential that a Mycelvion workload presents to a system outside 
 |---|---|---|
 | `k10-adapter` | Provider credentials (K10 LLD 1.1, provider record `credential_ref`) | First use, `k18.secret.changed`, cache expiry |
 | `k09-connector-<source>` | Source credentials per connector (K09 LLD 6) | Same |
-| `k11-adapter-<tool>` | Tool credentials where no user context applies (K11 LLD 4) | Same |
+| `k11-adapter-<protocol>` | Credentials of the tools it reaches, one per tool and named like it, where no user context applies (K11 LLD 4.1) | Same |
 | `k01-front` | SMS provider, smarthost, operator app backend (K01 LLD part 2, ADR-0030, ADR-0031) | Same |
 | `k01-voice-<family>` | Telephony provider per adapter family (K01 LLD part 3) | Same |
 
