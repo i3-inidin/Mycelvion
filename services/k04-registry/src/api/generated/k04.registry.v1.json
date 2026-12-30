@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.openapi.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml by tools/contracts/generate.py",
  "contract": "k04.registry.v1",
- "version": "0.6.3",
+ "version": "0.7.0",
  "consumers": [
   "k01",
   "k02",
@@ -1746,6 +1746,30 @@
          }
         ]
        },
+       "revalidation": {
+        "description": "In state revalidation, as soon as K08 has reported how the agent did with the cases of the incident. When it passed, the responsible person can restore the admission with this run.\n",
+        "type": "object",
+        "required": [
+         "test_run",
+         "result",
+         "reported"
+        ],
+        "properties": {
+         "test_run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "result": {
+          "type": "string",
+          "enum": [
+           "passed",
+           "failed"
+          ]
+         },
+         "reported": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       },
        "changed": {
         "$ref": "#/$defs/common.Timestamp"
        },
@@ -2050,6 +2074,7 @@
     ],
     "properties": {
      "state": {
+      "description": "revalidation is only for an agent of the platform, because K08 tests nothing else",
       "type": "string",
       "enum": [
        "suspended",
@@ -2062,7 +2087,12 @@
       "$ref": "#/$defs/k04-registry.Reason"
      },
      "incident": {
-      "$ref": "#/$defs/common.Id"
+      "description": "Incident of K21 behind the change. A revalidation needs one, because K08 tests with its cases; one incident leads to one revalidation of an admission.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
      },
      "revalidation_run": {
       "description": "K08 run that passed; required to restore from revalidation",

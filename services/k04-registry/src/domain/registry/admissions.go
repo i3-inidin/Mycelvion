@@ -93,8 +93,11 @@ func narrow(within, wanted limits.Limits, sessions bool) (limits.Limits, error) 
 func (r *Registry) Decide(
 	ctx context.Context, book Book, by Person, id wire.ID, decision Decision,
 ) (Admission, error) {
-	asked, err := r.reviewed(ctx, book, by, id)
+	asked, err := known(ctx, book, id)
 	if err != nil {
+		return Admission{}, err
+	}
+	if err := r.mayReview(ctx, by, asked); err != nil {
 		return Admission{}, err
 	}
 	today := DayOf(time.Now())
@@ -127,10 +130,8 @@ func (r *Registry) Decide(
 	return r.admit(ctx, book, Event(Admitted), decided)
 }
 
-// reviewed returns an admission for a decision by somebody who may admit it. Whoever has had a part in
-// it may not: the owner of the entry, the author of the version and whoever asked (four eyes, K04
-// LLD 3).
-func (r *Registry) reviewed(ctx context.Context, book Book, by Person, id wire.ID) (Admission, error) {
+// known returns an admission that a change is about.
+func known(ctx context.Context, book Book, id wire.ID) (Admission, error) {
 	found, err := book.Admission(ctx, id)
 	if err != nil {
 		return Admission{}, err
@@ -138,18 +139,25 @@ func (r *Registry) reviewed(ctx context.Context, book Book, by Person, id wire.I
 	if found == nil {
 		return Admission{}, unknown()
 	}
-	refused := r.allowed(ctx, Admit, found.About, found.Area)
-	var denial *Denial
-	if refused != nil && !errors.As(refused, &denial) {
-		return Admission{}, refused
-	}
-	if by.ID == found.About.Owner || by.ID == found.RequestedBy || by.ID == found.Author {
-		return Admission{}, refuse(SelfAdmission, "somebody else has to decide")
-	}
-	return *found, refused
+	return *found, nil
 }
 
-// admit puts an admission in force. The one before it is superseded.
+// mayReview returns nil when a person may admit something. Whoever has had a part in it may not: the
+// owner of the entry, the author of the version and whoever asked (four eyes, K04 LLD 3).
+func (r *Registry) mayReview(ctx context.Context, by Person, about Admission) error {
+	refused := r.allowed(ctx, Admit, about.About, about.Area)
+	var denial *Denial
+	if refused != nil && !errors.As(refused, &denial) {
+		return refused
+	}
+	if by.ID == about.About.Owner || by.ID == about.RequestedBy || by.ID == about.Author {
+		return refuse(SelfAdmission, "somebody else has to decide")
+	}
+	return refused
+}
+
+// admit puts an admission in force. The one before it is superseded, unless an incident blocks the same
+// version: only the tests of K08 end that.
 func (r *Registry) admit(
 	ctx context.Context, book Book, happened Event, admission Admission,
 ) (Admission, error) {
@@ -160,6 +168,9 @@ func (r *Registry) admit(
 	for _, before := range open {
 		if before.Area != admission.Area || !before.inForce() {
 			continue
+		}
+		if before.State == Revalidation && before.Number == admission.Number {
+			return Admission{}, refuse(StillBlocked, "an incident blocks this version until K08 has passed it")
 		}
 		before = before.becomes(Superseded, "another admission took its place")
 		if _, err := book.SaveAdmission(ctx, Event(Superseded), before); err != nil {

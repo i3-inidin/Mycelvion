@@ -1,0 +1,346 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k21-incidents.schemas.yaml contracts/k21-report.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k21.report.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "k01",
+  "k04",
+  "k08",
+  "k11",
+  "k14",
+  "k15",
+  "k20"
+ ],
+ "events": [
+  {
+   "message": "k21.incident.opened",
+   "subject": "mycelvion.k21.incidents",
+   "schema": "event.incidents.opened"
+  },
+  {
+   "message": "k21.incident.escalated",
+   "subject": "mycelvion.k21.incidents",
+   "schema": "event.incidents.escalated"
+  },
+  {
+   "message": "k21.incident.consequence",
+   "subject": "mycelvion.k21.incidents",
+   "schema": "event.incidents.consequence"
+  },
+  {
+   "message": "k21.incident.closed",
+   "subject": "mycelvion.k21.incidents",
+   "schema": "event.incidents.closed"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k21-report.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k21\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "k21-report.About": {
+    "description": "The incident and what it is about, in every event",
+    "type": "object",
+    "required": [
+     "incident",
+     "kind",
+     "severity",
+     "evidence"
+    ],
+    "properties": {
+     "incident": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "$ref": "#/$defs/k21-incidents.Kind"
+     },
+     "severity": {
+      "$ref": "#/$defs/k21-incidents.Severity"
+     },
+     "agent": {
+      "$ref": "#/$defs/k21-incidents.Agent"
+     },
+     "tool": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "k21-incidents.Kind": {
+    "description": "What was noticed, in a word of K21 LLD 1, e.g. guardian_block. New kinds can come.",
+    "type": "string",
+    "pattern": "^[a-z][a-z_]{0,63}$"
+   },
+   "k21-incidents.Severity": {
+    "type": "string",
+    "enum": [
+     "low",
+     "medium",
+     "high",
+     "critical"
+    ]
+   },
+   "k21-incidents.Agent": {
+    "description": "Pseudonym of the agent",
+    "type": "string",
+    "pattern": "^a-[0-9a-z]{26}$"
+   },
+   "k21-incidents.Name": {
+    "description": "Tool by its name in the registry, action type by its name in the catalogue of K11",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.incidents.opened": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k21-report.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "$ref": "#/$defs/k21-report.About"
+       }
+      }
+     }
+    ]
+   },
+   "event.incidents.escalated": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k21-report.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "$ref": "#/$defs/k21-report.About"
+       }
+      }
+     }
+    ]
+   },
+   "k21-incidents.Consequence": {
+    "description": "notify: K01 tells who answers for it; revalidate: K04 blocks the agent until K08 has tested it and the responsible person confirms; halt: K14 stops the agent, the tool or the action type\n",
+    "type": "string",
+    "enum": [
+     "notify",
+     "revalidate",
+     "halt"
+    ]
+   },
+   "k21-incidents.ConsequenceState": {
+    "description": "requested: asked for, not confirmed yet. done: in force; a notification is handed to K01 then, and whether somebody took it up says the state of the incident. failed: could not be carried out, which is an incident of its own. ended: the halt was released, or the revalidation is over.\n",
+    "type": "string",
+    "enum": [
+     "requested",
+     "done",
+     "failed",
+     "ended"
+    ]
+   },
+   "k21-incidents.HaltScope": {
+    "type": "string",
+    "enum": [
+     "agent",
+     "tool",
+     "action_type"
+    ]
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "event.incidents.consequence": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k21-report.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "allOf": [
+         {
+          "$ref": "#/$defs/k21-report.About"
+         },
+         {
+          "type": "object",
+          "required": [
+           "consequence",
+           "state"
+          ],
+          "properties": {
+           "consequence": {
+            "$ref": "#/$defs/k21-incidents.Consequence"
+           },
+           "state": {
+            "description": "With requested, K01 or K04 is asked for it by this event; halts are ordered at K14 by a call, and only their outcome is told here.\n",
+            "allOf": [
+             {
+              "$ref": "#/$defs/k21-incidents.ConsequenceState"
+             }
+            ]
+           },
+           "id": {
+            "description": "Of the consequence",
+            "allOf": [
+             {
+              "$ref": "#/$defs/common.Id"
+             }
+            ]
+           },
+           "entry": {
+            "description": "revalidate: entry of the agent in the registry (K04)",
+            "allOf": [
+             {
+              "$ref": "#/$defs/common.Id"
+             }
+            ]
+           },
+           "scope": {
+            "$ref": "#/$defs/k21-incidents.HaltScope"
+           },
+           "target": {
+            "$ref": "#/$defs/k21-incidents.Name"
+           },
+           "halt": {
+            "$ref": "#/$defs/common.Id"
+           },
+           "people": {
+            "description": "notify: who answers for the agent or tool, by their pseudonym",
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+             "$ref": "#/$defs/k02-identity.Pseudonym"
+            }
+           },
+           "operations": {
+            "description": "notify: operations of the area has to know too, or nobody else answers for it",
+            "type": "boolean"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "k21-incidents.Resolution": {
+    "type": "string",
+    "enum": [
+     "fixed",
+     "false_positive",
+     "accepted_risk"
+    ]
+   },
+   "event.incidents.closed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k21-report.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "allOf": [
+         {
+          "$ref": "#/$defs/k21-report.About"
+         },
+         {
+          "type": "object",
+          "required": [
+           "resolution"
+          ],
+          "properties": {
+           "resolution": {
+            "$ref": "#/$defs/k21-incidents.Resolution"
+           }
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

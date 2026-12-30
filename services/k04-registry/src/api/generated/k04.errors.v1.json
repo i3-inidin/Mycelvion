@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k04-errors.yaml by tools/contracts/generate.py",
  "contract": "k04.errors.v1",
- "version": "0.2.1",
+ "version": "0.2.2",
  "consumers": [
   "all"
  ],
@@ -85,7 +85,7 @@
    "title": "A check is still open",
    "reaction": "abort",
    "person_message": "changed_meanwhile",
-   "admin_message": "The admission is suspended until K08 has passed the revalidation of this version. See the open run in K08.",
+   "admin_message": "An incident blocks the agent. It comes back when K08 has passed it with the cases of the incident, and the responsible person confirms that run. See the open run in K08.",
    "alert": "none"
   },
   {

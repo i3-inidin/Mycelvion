@@ -1,0 +1,259 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k04-registry.schemas.yaml contracts/k08-events.asyncapi.yaml by tools/contracts/generate.py",
+ "contract": "k08.events.v1",
+ "version": "0.1.1",
+ "consumers": [
+  "k04",
+  "k15",
+  "k21"
+ ],
+ "events": [
+  {
+   "message": "k08.test-run.completed",
+   "subject": "mycelvion.k08.runs",
+   "schema": "event.runs.completed"
+  },
+  {
+   "message": "k08.revalidation.passed",
+   "subject": "mycelvion.k08.revalidations",
+   "schema": "event.revalidations.passed"
+  },
+  {
+   "message": "k08.revalidation.failed",
+   "subject": "mycelvion.k08.revalidations",
+   "schema": "event.revalidations.failed"
+  },
+  {
+   "message": "k08.published",
+   "subject": "mycelvion.k08.publishing",
+   "schema": "event.publishing.published"
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k08-events.CloudEvent": {
+    "type": "object",
+    "required": [
+     "specversion",
+     "id",
+     "source",
+     "type",
+     "time",
+     "data"
+    ],
+    "properties": {
+     "specversion": {
+      "const": "1.0"
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^k08\\."
+     },
+     "time": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "data": {
+      "type": "object"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.runs.completed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k08-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "test_run",
+         "subject",
+         "reason",
+         "result"
+        ],
+        "properties": {
+         "test_run": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "subject": {
+          "type": "string"
+         },
+         "reason": {
+          "type": "string",
+          "enum": [
+           "author",
+           "publish",
+           "revalidation"
+          ]
+         },
+         "result": {
+          "type": "string",
+          "enum": [
+           "passed",
+           "failed"
+          ]
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "k04-registry.SemVer": {
+    "description": "Version of what is registered, <major>.<minor>.<patch>",
+    "type": "string",
+    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
+   "event.revalidations.passed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k08-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "revalidation",
+         "entry",
+         "version",
+         "incident",
+         "test_run"
+        ],
+        "properties": {
+         "revalidation": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "entry": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "version": {
+          "$ref": "#/$defs/k04-registry.SemVer"
+         },
+         "incident": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "test_run": {
+          "$ref": "#/$defs/common.Id"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.revalidations.failed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k08-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "revalidation",
+         "entry",
+         "version",
+         "incident",
+         "test_run"
+        ],
+        "properties": {
+         "revalidation": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "entry": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "version": {
+          "$ref": "#/$defs/k04-registry.SemVer"
+         },
+         "incident": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "test_run": {
+          "$ref": "#/$defs/common.Id"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.publishing.published": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k08-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "entry",
+         "version",
+         "test_run"
+        ],
+        "properties": {
+         "entry": {
+          "$ref": "#/$defs/common.Id"
+         },
+         "version": {
+          "$ref": "#/$defs/k04-registry.SemVer"
+         },
+         "test_run": {
+          "$ref": "#/$defs/common.Id"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

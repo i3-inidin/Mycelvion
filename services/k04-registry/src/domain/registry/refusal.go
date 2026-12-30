@@ -19,6 +19,8 @@ const (
 	VersionExists   Reason = "conflict.version_exists"
 	WrongState      Reason = "conflict.state"
 	NotPassed       Reason = "conflict.not_passed"
+	StillBlocked    Reason = "conflict.revalidation_open"
+	Denied          Reason = "forbidden.denied"
 	SelfAdmission   Reason = "forbidden.self_admission"
 	NotBuilt        Reason = "unavailable.not_built"
 )

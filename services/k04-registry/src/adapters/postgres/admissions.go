@@ -20,8 +20,11 @@ const (
 	admissionColumns = `id, entry, major, minor, patch, area, limits, valid_until, state, hash,
   requested_by, requested, reviewer, decided, inherited_from, reason, incident, changed`
 
-	admissions = "SELECT " + admissionColumns + `, evidence_sequence, evidence_hash, version.created_by, version.origin
-FROM admission JOIN version USING (entry, major, minor, patch)`
+	// What K08 has found belongs to the incident that blocks the admission now.
+	admissions = "SELECT " + admissionColumns + `, evidence_sequence, evidence_hash, version.created_by,
+  version.origin, run, result, reported
+FROM admission JOIN version USING (entry, major, minor, patch)
+LEFT JOIN revalidation ON state = 'revalidation' AND revalidation.admission = admission.id AND cause = incident`
 	admissionByID  = admissions + " WHERE id = $1"
 	entryOfOne     = "SELECT entry FROM admission WHERE id = $1"
 	openAdmissions = admissions + `
@@ -44,17 +47,23 @@ func admissionOf(row pgx.CollectableRow) (registry.Admission, error) {
 	var found registry.Admission
 	var limits string
 	var until, requested, changed time.Time
-	var decided *time.Time
+	var decided, reported *time.Time
+	var run, result *string
 	err := row.Scan(&found.ID, &found.Entry, &found.Number.Major, &found.Number.Minor, &found.Number.Patch,
 		&found.Area, &limits, &until, &found.State, &found.Hash, &found.RequestedBy, &requested, &found.Reviewer,
 		&decided, &found.InheritedFrom, &found.Reason, &found.Incident, &changed,
-		&found.Evidence.Sequence, &found.Evidence.Hash, &found.Author, &found.Origin)
+		&found.Evidence.Sequence, &found.Evidence.Hash, &found.Author, &found.Origin, &run, &result, &reported)
 	if err != nil {
 		return registry.Admission{}, err
 	}
 	found.Until, found.Requested, found.Changed = registry.DayOf(until), wire.At(requested), wire.At(changed)
 	if decided != nil {
 		found.Decided = wire.At(*decided)
+	}
+	if reported != nil {
+		found.Revalidation = &registry.Retest{
+			Run: wire.ID(*run), Result: *result, Reported: wire.At(*reported),
+		}
 	}
 	if err := json.Unmarshal([]byte(limits), &found.Limits); err != nil {
 		return registry.Admission{}, fmt.Errorf("limits of admission %s: %w", found.ID, err)

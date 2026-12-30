@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
@@ -12,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/access"
+	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/incidents"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/adapters/testruns"
@@ -54,9 +56,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes := journal.New(database, kernel.Evidence(), bus, base.Log)
 	changes.Attach(base)
 	records := postgres.New(database, base.Catalogue, changes)
-	expiry := registry.NewExpiry(records, records, base.Log)
-	base.Health.AddNotice("admissions whose time is over", expiry.Waiting)
-	base.Go("admissions whose time is over", expiry.Run)
+	if err := attach(base, bus, records); err != nil {
+		return nil, err
+	}
 	tests := testruns.New(kernel.Client(testruns.Provider(base.Settings.Address("K08_ADDRESS"))))
 	rules := registry.New(access.New(kernel.Decisions(), kernel.Catalogues()), tests, records, kinds)
 	settings := kernel.Guarded(nil)
@@ -64,6 +66,16 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		Contract: api.Registry, Handlers: api.New(rules, records, current(settings)).Handlers(),
 	}}
 	return base.Serve(settings)
+}
+
+// attach starts what the unit does without a request: it ends admissions whose time is over, and does what
+// incidents and the tests after them ask for.
+func attach(base *unit.Base, bus *events.Bus, records *postgres.Registry) error {
+	expiry := registry.NewExpiry(records, records, base.Log)
+	base.Health.AddNotice("admissions whose time is over", expiry.Waiting)
+	base.Go("admissions whose time is over", expiry.Run)
+	blocks := registry.NewIncidents(records, base.Log)
+	return errors.Join(incidents.Follow(bus, blocks.Block), testruns.Follow(bus, blocks.Reported))
 }
 
 // current returns a check whether the unit has a list of what K02 has cut off that still counts.

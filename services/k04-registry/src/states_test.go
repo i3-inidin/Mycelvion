@@ -89,7 +89,7 @@ func TestWhatEndsAnAdmissionAndWhatDoesNot(t *testing.T) {
 	try("proposed", deputy, registry.Revoked, "")
 	made = stage.admitted(large, "1.0.0")
 	try("admitted", admin, registry.Admitted, "conflict.state")
-	try("admitted", owner, registry.Revalidation, "unavailable.not_built")
+	try("admitted", owner, registry.Revalidation, "invalid.request")
 	try("admitted", reviewer, registry.Suspended, "")
 	try("suspended", owner, registry.Suspended, "conflict.state")
 	try("suspended", owner, registry.Revoked, "")
