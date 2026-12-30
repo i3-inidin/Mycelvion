@@ -59,6 +59,13 @@ impl Timestamp {
     pub fn before(self, duration: Duration) -> Self {
         Self::at(self.0 - duration)
     }
+
+    /// Returns the time that has passed since another point, or zero when that point is not
+    /// earlier.
+    #[must_use]
+    pub fn since(self, other: Self) -> Duration {
+        Duration::try_from(self.0 - other.0).unwrap_or(Duration::ZERO)
+    }
 }
 
 impl fmt::Display for Timestamp {

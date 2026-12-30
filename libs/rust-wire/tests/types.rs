@@ -83,6 +83,8 @@ fn new_values_have_the_form_of_the_contract() {
     let later = now.after(Duration::from_millis(1500));
     assert!(later > now);
     assert_eq!(later.before(Duration::from_millis(1500)), now);
+    assert_eq!(later.since(now), Duration::from_millis(1500));
+    assert_eq!(now.since(later), Duration::ZERO);
 }
 
 #[test]
