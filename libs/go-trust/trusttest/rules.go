@@ -103,16 +103,15 @@ func (r *Rules) decide(_ context.Context, request *server.Request) (*server.Answ
 
 // decideBatch answers a question about many resources.
 func (r *Rules) decideBatch(_ context.Context, request *server.Request) (*server.Answer, error) {
-	var batch struct {
-		Action string              `json:"action"`
-		Items  []decision.Resource `json:"items"`
-	}
+	var batch decision.BatchQuestion
 	if err := request.Decode(&batch); err != nil {
 		return nil, err
 	}
 	results := make([]bool, len(batch.Items))
 	for index, resource := range batch.Items {
-		allowed, err := r.answer(request, decision.Question{Action: batch.Action, Resource: resource})
+		allowed, err := r.answer(request, decision.Question{
+			Action: batch.Action, Resource: resource, DataClass: batch.DataClass, Session: batch.Session,
+		})
 		if err != nil {
 			return nil, err
 		}

@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Kernel.Guarded`: the settings of a server whose callers, halts and refusals the trust kernel decides.
 - Package `contracttest`: a check of every contract a unit provides, for the tests of each component.
 - Stand-in for the collector of K15; `contracttest` checks that a unit reports to it and names nobody.
+- Decisions about many resources with a data class and the marks of an agent session, which only the session proxy of K06 may send.
 
 ### Fixed
 
