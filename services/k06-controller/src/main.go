@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-features"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
@@ -30,10 +31,19 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Events); err != nil {
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
+		return nil, err
+	}
+	switches, err := features.Connect(base, bus)
+	if err != nil {
+		return nil, err
+	}
+	front, err := switches.Guard("front.agents")
+	if err != nil {
 		return nil, err
 	}
 	return base.Serve(kernel.Guarded(kernel.Halts(false),
-		server.Provided{Contract: api.Runtime},
+		server.Provided{Contract: api.Runtime, Handlers: api.Sessions(front)},
 	))
 }

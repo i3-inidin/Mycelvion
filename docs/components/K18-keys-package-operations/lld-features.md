@@ -97,6 +97,14 @@ A new installation starts with every switchable feature off. The installation gu
 
 Components read `GET /v1/features/state?component=<id>` over mTLS (K22 certificate), get only the entries they enforce, and subscribe to `k18.feature`. `<id>` must be the component of the certificate. The state is also answered during a halt: a halt switches nothing off, and after its end no feature may be missing because its state got too old meanwhile.
 
+Every component does the same with it; in Go it is the library [`libs/go-features`](../../../libs/go-features/README.md):
+
+- It asks every 20 seconds, every 2 seconds while it has no answer, and at once after an event that names a newer state version than it knows.
+- An answer counts for 60 seconds from the moment of the question, because it may lack what changed afterwards. Then every feature is off until the next answer.
+- What an event `deactivated` names is off at once. An event `activated` alone switches nothing on; the answer of K18 does.
+- An answer with a lower state version than one that K18 has named before is no answer.
+- A component that asks for a feature that is not in the catalogue of its release, or that it does not enforce, does not start.
+
 ### 4.5 Order of a change, and the evidence chain as the authority
 
 K18 makes one change at a time. In one transaction it takes the lock on the state version, compares itself with the evidence chain, writes the entry `k18.feature` with the next state version, waits for the confirmation of K13, and stores the change together with its event. Without the confirmation nothing is stored (I-03).
