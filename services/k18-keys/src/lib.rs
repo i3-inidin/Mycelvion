@@ -19,22 +19,21 @@ use tracing::{info, warn};
 
 use crate::adapters::database::{Access, Database, Entries};
 use crate::adapters::holds::Holds;
+use crate::adapters::openbao::{self, OpenBao};
 use crate::adapters::test_store::TestStore;
 use crate::api::{Api, Refusals};
-use crate::config::Config;
+use crate::config::{Config, Store};
 use crate::domain::Refusal;
 use crate::domain::facade::{Facade, Ports};
 use crate::domain::journal::Journal;
 use crate::domain::rules::Rules;
+use crate::domain::store::KeyStore;
 
 /// The version of the program; the build of the image sets it.
 const VERSION: &str = match option_env!("MYCELVION_VERSION") {
     Some(version) => version,
     None => "development",
 };
-
-/// The only profile in which the key store for development may be used (K18 LLD 4.4).
-const DEVELOPMENT: &str = "development";
 
 /// The time between two signs of life of the key store, and between two rounds of a duty.
 const PULSE: Duration = Duration::from_secs(5);
@@ -53,12 +52,7 @@ pub fn component() -> Component<impl AsyncFnOnce(&mut Base) -> Result<Server, Ca
 
 /// Connects the unit.
 async fn build(base: &mut Base) -> Result<Server, Cause> {
-    if base.profile != DEVELOPMENT {
-        let profile = &base.profile;
-        let reason = "the only key store so far is the one for development";
-        return Err(format!("{reason}, which the profile {profile} does not allow").into());
-    }
-    let config = Config::read(&mut base.settings);
+    let config = Config::read(&mut base.settings, &base.profile);
     let mut kernel = Kernel::new(base);
     let (halts, cutoffs) = (kernel.halts(false)?, kernel.revocations()?);
     let evidence = kernel.evidence()?;
@@ -72,7 +66,7 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
     let ports = Ports {
         table,
-        store: Arc::new(TestStore::open(config.keys)?),
+        store: store(base, config.store)?,
         journal: Arc::clone(&journal),
         sections,
         destructions,
@@ -101,6 +95,17 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
         recorder: Some(Arc::new(refusals)),
     });
     Ok(server?)
+}
+
+/// Prepares the key store. Whether it answers is found out later, again and again.
+fn store(base: &Base, chosen: Store) -> Result<Arc<dyn KeyStore>, Cause> {
+    Ok(match chosen {
+        Store::Test(file) => Arc::new(TestStore::open(file)?),
+        Store::OpenBao(place) => {
+            let transport = base.identity.transport(openbao::WORKLOAD)?;
+            Arc::new(OpenBao::new(place, transport))
+        }
+    })
 }
 
 /// Opens the database as soon as it answers. Without it the unit is not ready.

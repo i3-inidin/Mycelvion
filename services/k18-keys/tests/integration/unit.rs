@@ -45,15 +45,21 @@ async fn the_unit_waits_for_its_database_and_is_not_ready_without_it() {
 
 #[tokio::test]
 async fn the_key_store_for_development_is_not_for_other_profiles() {
-    let values = [
-        ("INSTALLATION", "test"),
-        ("PROFILE", "standard"),
-        ("LISTEN", "127.0.0.1:0"),
-        ("HEALTH_LISTEN", "127.0.0.1:0"),
-    ];
-    let values = values.map(|(name, value)| (name, value.to_owned())).into();
-    let authority = LocalAuthority::new("test", "https://k22.test").unwrap();
-    let ended = unit(authority, values, CancellationToken::new()).await;
-    let error = format!("{:?}", ended.unwrap_err());
-    assert!(error.contains("the profile standard"), "{error}");
+    for (store, expected) in [
+        ("", "MYCELVION_K18_STORE is not set"),
+        ("test", "MYCELVION_K18_STORE must be one of openbao"),
+    ] {
+        let values = [
+            ("INSTALLATION", "test"),
+            ("PROFILE", "standard"),
+            ("LISTEN", "127.0.0.1:0"),
+            ("HEALTH_LISTEN", "127.0.0.1:0"),
+            ("STORE", store),
+        ];
+        let values = values.map(|(name, value)| (name, value.to_owned())).into();
+        let authority = LocalAuthority::new("test", "https://k22.test").unwrap();
+        let ended = unit(authority, values, CancellationToken::new()).await;
+        let error = format!("{:?}", ended.unwrap_err());
+        assert!(error.contains(expected), "{error}");
+    }
 }

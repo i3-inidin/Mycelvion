@@ -10,6 +10,10 @@ use zeroize::Zeroizing;
 use super::Refusal;
 use super::keys::{KeyVersion, Kind};
 
+/// The answer to a wrapped data key that somebody has changed, or that belongs elsewhere.
+pub const DOES_NOT_OPEN: Refusal =
+    Refusal::Invalid("the wrapped data key does not belong to this key and this context");
+
 /// What a key signs. The content itself never gets here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Input {
@@ -106,8 +110,8 @@ pub trait KeyStore: Send + Sync {
         context: &'a [u8],
     ) -> Pending<'a, Result<Vec<u8>, Refusal>>;
 
-    /// Opens a wrapped data key. One that does not open is [`Refusal::Invalid`]: the caller has
-    /// sent something else than it got.
+    /// Opens a wrapped data key. One that does not open is [`DOES_NOT_OPEN`]: the caller has sent
+    /// something else than it got.
     fn open<'a>(
         &'a self,
         key: &'a KeyVersion,

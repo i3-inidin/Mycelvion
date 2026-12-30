@@ -8,6 +8,7 @@ mod destruction;
 mod facade;
 mod journal;
 mod keys;
+mod openbao;
 mod operations;
 mod postgres;
 mod privacy;

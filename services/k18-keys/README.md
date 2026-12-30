@@ -4,7 +4,7 @@
 
 The key service: the only way to the keys of an installation. It signs, wraps and destroys by rule and keeps a journal of every use. Design: [HLD](../../docs/components/K18-keys-package-operations/hld.md), [LLD](../../docs/components/K18-keys-package-operations/lld.md) sections 1 to 4. Its certificate carries the name `k18`.
 
-**Built:** all operations of the contract, the rotation of all keys, the destruction of versions that nobody needs any more, and the takeover of the journal by K13. **Not built yet:** nobody is told of a new, locked or destroyed key or of a finished section by an event, a backup is not cleared of what was destroyed after it (LLD 6.2), and there is no key store for an installation in use: the unit starts only in the profile `development`.
+**Built:** all operations of the contract, the rotation of all keys, the destruction of versions that nobody needs any more, the takeover of the journal by K13, and two key stores: OpenBao, and one for development. **Not built yet:** nobody is told of a new, locked or destroyed key or of a finished section by an event, a backup is not cleared of what was destroyed after it (LLD 6.2), and the key stores Sigillarch, Azure Key Vault and PKCS#11 are missing, together with the wrapped post-quantum keys that a store without ML-DSA needs (LLD 4.11).
 
 `src/domain` decides without input and output: the key rules, who may do what (`admission`), rings, key versions, the rate limit, the hash chain of the journal and its sections, and the order of every use (`facade`). `src/adapters` connects it with the database, the evidence chain of K13, the halts of K14, the legal holds of K17 and the key store. `src/api` is the contract over HTTP.
 
@@ -22,11 +22,11 @@ The key service: the only way to the keys of an installation. It signs, wraps an
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs only K22 and its own database to start (I-23). `tools/containers/build.sh services/k18-keys` builds the image. In the profile `development` its keys are in the file `keys.json` of the state directory. That works for one instance, and only as long as directory and database stay together: a key that is in the database but not in the file answers `k18.halted.store`.
+The unit runs in a container with the other units of an installation. It needs only K22 and its own database to start (I-23). `tools/containers/build.sh services/k18-keys` builds the image. Without another key store its keys are in the file `keys.json` of the state directory, which only the profile `development` allows. That works for one instance, and only as long as directory and database stay together: a key that is in the database but not in the file answers `k18.halted.store`.
 
 ## Test
 
-`cargo test` in this directory. `tests/contract` asks for every operation while everything around the unit is away. `tests/integration` runs the whole unit with PostgreSQL in a container, so Docker must be there.
+`cargo test` in this directory. `tests/contract` asks for every operation while everything around the unit is away. `tests/integration` runs the whole unit with PostgreSQL and OpenBao in containers, so Docker must be there.
 
 ## Configuration
 
@@ -42,12 +42,17 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
 | `MYCELVION_K18_DATABASE_NAME` | – | Name of the database, which belongs to the unit alone |
 | `MYCELVION_K18_DATABASE_USER` | – | User that owns the database |
 | `MYCELVION_K18_DATABASE_PASSWORD_FILE` | – | File with the password of the user |
-| `MYCELVION_K18_STATE_DIR` | – | Directory of the unit; the key store for development keeps its file there |
+| `MYCELVION_K18_STATE_DIR` | – | Directory in which the key store for development keeps its file; not needed with another one |
+| `MYCELVION_K18_STORE` | `test` in the profile `development` | The key store: `openbao`, or `test`, which no other profile may have |
+| `MYCELVION_K18_K18_STORE_ADDRESS` | – | Address of OpenBao; it must speak the TLS of the installation and show a certificate with the name `k18-store` |
+| `MYCELVION_K18_STORE_MOUNT` | `transit` | Path of the Transit engine there |
+| `MYCELVION_K18_STORE_TOKEN_FILE` | – | File with the token of the unit there. It is read again for every request, so it can be replaced at any time |
 
 ## Operations
 
 - **Health** as in every unit. Without its database, or while no key of the store works, the unit is not ready; it goes on by itself when they are back. Purposes that the store does not serve are a notice. Without K02, K13 and K14 the unit is ready, because they need it to start. Without K14 it uses only the keys whose rule goes on during a halt.
 - **Keys:** at its start the unit creates the missing keys of the catalogue and lets the keys of every purpose work once. A purpose whose keys do not work answers `k18.halted.store` and gets another chance every 30 seconds.
+- **OpenBao** needs a Transit engine for K18 alone, the policy [`policy.hcl`](src/adapters/openbao/policy.hcl) and a token with it: `bao secrets enable transit`, `bao policy write k18-keys policy.hcl` and `bao token create -orphan -period=24h -policy=k18-keys -no-default-policy`. The unit renews the token; when it cannot, the log says so once, and the keys work until the token ends. With several nodes the address must lead to the active one. While OpenBao is sealed or away, no key works. Its storage and the database of the unit belong together, so back them up together. The key store cannot be changed later: keys of another one answer `k18.halted.store`.
 - **Upkeep:** one instance at a time rotates the keys by their age and replaces those that K14 has halted. A lock in the database says which one it is; when it ends, another one takes over within seconds. While something of it fails, `upkeep` is a notice, and the next attempt comes after 30 seconds. Every new version and every lock is in the journal with the caller `k18`.
 - **Destruction:** `destroy` locks the versions in the same moment as it accepts the request, and then lets the store destroy them, signs the certificate and writes the entry of K13. What fails on the way is repeated by `upkeep`, first after a minute; until then the certificate says `requested`. A ring that stays `requested` cannot be used and not be created again. The table `destructions` has all certificates and must be in every backup. Replaced versions whose time is over go in the same way.
 - **Refusals:** the reason of every refusal is in the journal with the run of the call, except when a component uses a purpose too often.
@@ -61,4 +66,5 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
 
 - A call needs the certificate of a consumer of the contract. Only the verification keys can be read without one.
 - The unit shows its database both its certificate and a password, and accepts only the server with the right name. The database holds no key material.
+- Whoever has the token for OpenBao, or administers OpenBao, can use the keys without their rules and without the journal. So nobody but the unit may have the token, and the audit log of OpenBao must be on.
 - A trigger keeps the program from changing the journal. Whoever has the rights of the unit can remove it; what they change then no longer fits the chain, or the section that K13 has.
