@@ -74,16 +74,21 @@ func (a *Answers) decide(ctx context.Context, request *server.Request) (*server.
 	}
 	finding := made.Findings[0]
 	answer := decided{
-		ID: made.ID, Result: "deny", Step: finding.Step, Reason: finding.Reason, Rules: finding.Rules,
+		ID: made.ID, Result: resultOf(finding), Step: finding.Step, Reason: finding.Reason, Rules: finding.Rules,
 		PolicyVersion: made.PolicyVersion, Evidence: made.Evidence,
-	}
-	if finding.Allowed {
-		answer.Result = "allow"
 	}
 	if !made.ReusableUntil.IsZero() {
 		answer.ValidUntil = wire.At(made.ReusableUntil)
 	}
 	return server.JSON(http.StatusOK, answer), nil
+}
+
+// resultOf returns a finding in the words of the contract.
+func resultOf(finding decision.Finding) string {
+	if finding.Allowed {
+		return "allow"
+	}
+	return "deny"
 }
 
 // decideBatch answers a question about many resources.

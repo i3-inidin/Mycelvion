@@ -257,3 +257,53 @@ func TestAComponentFindsWhatItHasWritten(t *testing.T) {
 		t.Errorf("k03 finds entries of k09: %v", found)
 	}
 }
+
+// behind returns the context of a call that a component makes while it works for a person.
+func behind(t *testing.T, person callctx.Token) context.Context {
+	t.Helper()
+	call := callctx.NewCall("operations")
+	call.Token = &person
+	ctx, cancel := callctx.With(t.Context(), call)
+	t.Cleanup(cancel)
+	return ctx
+}
+
+func TestAComponentFindsItsEntriesOfARun(t *testing.T) {
+	kernel := trusttest.New(t)
+	person := callctx.Token{Subject: "p-01h2xcejqtf2nbrexx3vqjhp41", Area: "sales"}
+	source := kernel.Issuer.Session(person)
+	chain := evidence.NewWriter("k03",
+		kernel.Client("k03", evidence.Provider(kernel.Chain.Address), source), servicetest.Catalogue(t, "k03"))
+	ctx, other := behind(t, person), behind(t, person)
+	var written []wire.EvidenceRef
+	for range 5 {
+		place, err := chain.Write(ctx, decision("", "allowed"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		written = append(written, place)
+		if _, err := chain.Write(other, decision("", "denied")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call, _ := callctx.From(ctx)
+	reader := evidence.NewReader(kernel.Client("k03", evidence.Provider(kernel.Chain.Address), nil))
+	for from, expected := range map[uint64][]wire.EvidenceRef{0: written, written[1].Sequence + 1: written[2:]} {
+		found := []wire.EvidenceRef{}
+		err := reader.OfRun(other, call.Run, "f.access", from, func(entry evidence.Stored) error {
+			if entry.Principal != person.Subject || entry.Area != person.Area || entry.Actor != "" {
+				t.Errorf("entry of %q with %q in %q", entry.Principal, entry.Actor, entry.Area)
+			}
+			found = append(found, entry.Reference())
+			return nil
+		})
+		if err != nil || !slices.Equal(found, expected) {
+			t.Errorf("from %d: found %v, expected %v, %v", from, found, expected, err)
+		}
+	}
+	enough := errors.New("enough")
+	err := reader.OfRun(ctx, call.Run, "f.access", 0, func(evidence.Stored) error { return enough })
+	if !errors.Is(err, enough) {
+		t.Errorf("the search goes on after %v", err)
+	}
+}

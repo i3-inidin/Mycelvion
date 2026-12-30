@@ -214,12 +214,42 @@ $defs:
       reason: { $ref: "#/$defs/Reason" }
       policy_version: { $ref: "#/$defs/PolicyVersion" }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  PastDecision:
+    description: A decision about one resource as its entry in the evidence chain has it (f.access)
+    type: object
+    required: [id, time, principal, action, resource, result, policy_version, evidence]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      time: { $ref: "common.yaml#/$defs/Timestamp" }
+      principal:
+        description: Whose rights were asked for
+        $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym"
+      actor:
+        description: Who acted for the principal, e.g. an agent
+        $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym"
+      action: { $ref: "#/$defs/Action" }
+      resource:
+        description: >
+          <type>/<ID>, with %XX for characters that a reference cannot have, or for a long ID
+          <type>@sha256:<hash of the ID>
+        type: string
+        maxLength: 256
+      result: { type: string, enum: [allow, deny] }
+      step: { $ref: "#/$defs/Step" }
+      reason: { $ref: "#/$defs/Reason" }
+      rules:
+        description: IDs of the policies that determined the result; empty when none applied
+        type: array
+        items: { $ref: "#/$defs/RuleId" }
+      policy_version: { $ref: "#/$defs/PolicyVersion" }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   Explanation:
     type: object
     required: [decision, steps]
     properties:
-      decision: { $ref: "#/$defs/Decision" }
+      decision: { $ref: "#/$defs/PastDecision" }
       steps:
+        description: Every step of the fixed order (K03 LLD 3.1)
         type: array
         items:
           type: object
@@ -229,16 +259,24 @@ $defs:
             name:
               type: string
               enum: [context, halt, principal, delegation, admission, policies, evidence]
-            outcome: { type: string, enum: [passed, failed, skipped] }
-            detail: { type: string, maxLength: 200 }
+            outcome:
+              description: >
+                skipped: the step does not look at such a question, or an earlier one had denied it
+              type: string
+              enum: [passed, failed, skipped]
+            detail: { description: Reason of a denial, type: string, maxLength: 200 }
       permits:
+        description: The policies that permitted it; only with the result allow
         type: array
         items: { $ref: "#/$defs/RuleId" }
       forbids:
+        description: The policies that forbade it
         type: array
         items: { $ref: "#/$defs/RuleId" }
       related:
-        description: Decisions of K16 and K11 in the same run (references), for the combined view (ADR-0017)
+        description: >
+          Decisions of K16 and K11 in the same run (references), for the combined view (ADR-0017).
+          Absent when K03 cannot read them, which does not mean that there are none
         type: array
         items:
           type: object

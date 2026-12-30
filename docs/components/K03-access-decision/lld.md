@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.19 (data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 30 Dec 2026, draft 0.20 (data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; decisions that were made before 10.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -81,7 +81,7 @@ If the purpose does not have the path of the caller, its first one counts. Agent
 
 ### 3.1 Steps
 
-Every decision runs these steps in this order. The first failing step ends the decision with deny (or halt), and its number is recorded in the evidence entry.
+Every decision runs these steps in this order. The first failing step ends the decision with deny (or halt), and its number is recorded in the evidence entry, with the ID of the decision.
 
 | Step | Name | Check | On failure |
 |---|---|---|---|
@@ -269,7 +269,7 @@ Catalogue changes follow the same lifecycle as policy sets (second person, K13 e
 
 ## 7. Per-hit decisions for retrieval (I-04)
 
-K09 calls `DecideBatch` (gRPC) with up to 1,000 hits for action `read`, each with its indexed attributes, immediately before releasing them to K05. K03 evaluates every item against the same policy version and facts snapshot and returns one boolean per item. K09 drops denied hits silently, without counts or placeholders (Mnemosarch pattern), and writes its own per-hit `f.retrieval.evidence` entries; K03 writes one `k03.decision.batch` entry with a hash over IDs and results, so the two can be matched. The hash is SHA-256 over the canonical JSON (RFC 8785) of the list of `[id, result]` in request order. A question has at most 4 MB; a caller whose hits need more, because very many groups may read them, asks several times.
+K09 calls `DecideBatch` (gRPC) with up to 1,000 hits for action `read`, each with its indexed attributes, immediately before releasing them to K05. K03 evaluates every item against the same policy version and facts snapshot and returns one boolean per item. K09 drops denied hits silently, without counts or placeholders (Mnemosarch pattern), and writes its own per-hit `f.retrieval.evidence` entries; K03 writes one `k03.decision.batch` entry with the ID of the batch, which K09's entries name, and a hash over IDs and results, so the two can be matched. The hash is SHA-256 over the canonical JSON (RFC 8785) of the list of `[id, result]` in request order. A question has at most 4 MB; a caller whose hits need more, because very many groups may read them, asks several times.
 
 **Task plans (ADR-0020).** K02 asks K03 for every step of a plan before it is signed (batch decision with the plan's principal, agent, purpose, data class and targets); the decision references go into the plan. At call time the crossing asks again with the step token, so a policy change between signing and use still applies.
 
@@ -312,12 +312,25 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 
 ## 10. Security
 
-- **No reason to the caller:** decisions carry rule IDs for the crossing's evidence, but crossings never pass them to users or agents. Explanations only via `audit.read` or to the person concerned through K17.
+- **No reason to the caller:** decisions carry rule IDs for the crossing's evidence, but crossings never pass them to users or agents. Explanations only via `audit.read` or to the person concerned through K17 (10.1).
 - **Subject from the token only:** a crossing cannot decide on behalf of a principal it does not hold a token for.
 - **Baseline cannot be weakened**, and every policy change needs two people and is evidenced before it takes effect.
 - **Agents cannot administer:** baseline forbids `policy.*`, `audit.read`, `feature.manage`, `secret.manage`, `model.manage`, `knowledge.manage`, `cost.*`, `privacy.manage`, `legal-hold.*`, `incident.*`, `registry.*`, `halt.order` and `halt.release` with an agent in the context.
 - **Least callers:** decisions are open to the crossings and services that need them, catalogues to every component, explanations to K01 and K17, changes of policy sets only to K01 (`x-mycelvion-consumers` per operation).
 - **Denials reveal nothing:** same response time class for deny and allow (no early exit visible in latency beyond the step that failed; measured in tests).
+
+### 10.1 Decisions that were made before
+
+`listDecisions` and `explainDecision` read the entries `f.access` of a run back from the evidence chain; K03 keeps no copy of its own. An entry names the step that denied, the reason and the rules. Which steps look at a question follows from its action and from who asked. So an explanation says what happened then: nothing is evaluated again, because rules and facts may have changed since.
+
+| Who | Sees |
+|---|---|
+| Person concerned | The decisions about their own requests, also those of an agent that acted for them. This needs no right and writes no entry. An agent cannot ask for them: agents never learn reasons (3.4) |
+| Reviewer | All decisions of the run, with `audit.read` on the area of their token. This is a decision like every other, so the evidence chain shows who has looked |
+
+- Everybody sees only decisions of the area of their token. One of another area is not found, and whether a decision exists is only said to somebody who may see it.
+- An entry that K03 cannot read ends the request with an error. Leaving it out would hide a decision.
+- Questions about many resources are not among them: their entry has only a hash of the results, and K09 records every hit itself (7).
 
 ---
 
@@ -345,7 +358,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | L03-4 | ~~Two policy languages~~ | Decided 14 Dec 2026: keep both; Cedar for access decisions in K03, OPA/Rego for content rules in the K11 rulebook (ADR-0017, O-01) |
 | L03-5 | Label mapping for sources other than Microsoft Purview (Google Drive labels, others) | Add per connector in the K09 LLD |
 | L03-6 | Action catalogue for stage 2 | Grows with K11; each action type becomes a Cedar action under its mode (`write`, `change`, `delete`) or `approve` |
-| L03-7 | `f.access` and `k03.decision.batch` (K13 catalogue) do not carry the ID of the decision, and the batch entry has neither step nor reason. K19 checks a decision by its ID (K19 LLD 3), and `f.retrieval.evidence` refers to a batch by it | Add `decision_id` to both and `step` and `reason` to the batch entry. Until then a decision cannot be found again, so `listDecisions` and `explainDecision` answer `k03.unavailable.not_built` |
+| L03-7 | ~~The entries of K03 do not name the decision~~ | Solved 30 Dec 2026: `f.access` and `k03.decision.batch` have `decision_id`, the batch also `step` and `reason` |
 | L03-8 | ~~How a role such as `policy-admins` comes out of a group of the IDM, and in which area it holds~~ With several areas K03 does not use the answer yet | The configuration of K02 gives groups their roles, per area (K02 LLD 3.4). With one area they stand among the groups in the facts, and nothing changes here. With several, the member `roles` of the facts says where each one holds, and K03 adds those of the area of the question; until then somebody with two areas has only the roles that hold in both |
 | L03-9 | Changing catalogues in a running installation (6) has no operation in the contract | Add it with the policy administration of catalogues; until then the shipped catalogue applies |
 | L03-10 | K08 may block an activation after a regression in shadow (K08 LLD 6.1), but no operation takes its verdict | K08 reports to the approvers; decide with K08 whether K03 waits for it |
@@ -364,4 +377,4 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | Step 4 checks agent, delegation and plan step | Every token with an actor and every service account is denied with `agents_closed` | K02 does not offer these facts yet |
 | Changes of catalogues (6), administration as its own deployment (1) | The shipped catalogues apply; the unit that decides also answers the operations about policy sets | L03-9; one unit is enough for the size of these operations |
 | Feature-bound rules follow the state of K18 (5.1) | They never apply | Nothing asks K18 yet; unknown is off |
-| Explanations (10) | `not_built` | L03-7 |
+| An explanation names the decisions of K16 and K11 in the same run (`related`, ADR-0017) | The member is absent | K03 can read only its own entries; K13 does not show entries to people yet |

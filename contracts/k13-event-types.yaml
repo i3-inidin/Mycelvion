@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.42.0
+version: 0.43.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -32,6 +32,7 @@ types:
     version: 1
     writers: [k03]
     fields:
+      decision_id: { type: id, note: "ID in the answer of K03" }
       decision: { type: code, values: [allowed, denied] }
       action: { type: code }
       step: { type: number, note: "step of the fixed order that ended the decision (K03 LLD 3.1)" }
@@ -45,10 +46,13 @@ types:
     version: 1
     writers: [k03]
     fields:
+      decision_id: { type: id, note: "ID in the answer of K03; batch of f.retrieval.evidence" }
       action: { type: code }
       items: { type: number }
       allowed: { type: number }
       items_hash: { type: hash, note: "hash over resource ids and results in request order" }
+      step: { type: number, note: "only when a step before the policies denied every item" }
+      reason: { type: code, note: "with step" }
       policy_version: { type: short_text }
       delegation: { type: id }
   k03.policy-set:

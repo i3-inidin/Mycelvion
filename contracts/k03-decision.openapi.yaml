@@ -63,14 +63,23 @@ paths:
       operationId: listDecisions
       x-mycelvion-consumers: [k01, k17]
       summary: Decisions of a run, for reviewers (permission audit.read on the area)
-      description: "Decisions of a run, for reviewers (permission audit.read on the area)."
+      description: >
+        Decisions of a run about single resources, in the order of the evidence chain. The reviewer
+        needs audit.read on the area of their token and sees the decisions of that area only.
+        Questions about many resources at once are not among them: K09 records every hit itself
+        (f.retrieval.evidence).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
-        - name: run
+        - $ref: "#/components/parameters/DecidedIn"
+        - name: after
           in: query
-          required: true
-          schema: { $ref: "common.yaml#/$defs/Id" }
+          description: Continue after the decision with this sequence number in the evidence chain
+          schema: { type: integer, minimum: 0 }
+        - name: limit
+          in: query
+          description: An answer with fewer decisions is the last one
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
       responses:
         "200":
           description: Decisions with rule IDs
@@ -78,7 +87,8 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "k03-decision.schemas.yaml#/$defs/Decision" }
+                items: { $ref: "k03-decision.schemas.yaml#/$defs/PastDecision" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/decisions/batch:
@@ -112,17 +122,23 @@ paths:
       operationId: explainDecision
       x-mycelvion-consumers: [k01, k17]
       summary: Full reasoning of one decision, for reviewers (audit.read) and for the person concerned
-      description: "Full reasoning of one decision, for reviewers (audit.read) and for the person concerned."
+      description: >
+        Full reasoning of one decision about a single resource. A person needs no right for the
+        decisions about their own requests, also when an agent acted for them; everybody else needs
+        audit.read on the area of their token. A decision of another area is not found. Whether a
+        decision exists is only said to somebody who may see it.
       parameters:
         - { name: decision, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/DecidedIn"
       responses:
         "200":
           description: Explanation
           content:
             application/json:
               schema: { $ref: "k03-decision.schemas.yaml#/$defs/Explanation" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
@@ -375,6 +391,12 @@ components:
     Run:
       name: Mycelvion-Run
       in: header
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    DecidedIn:
+      name: run
+      in: query
+      description: Run in which K03 has decided, as named by the entry in the evidence chain
       required: true
       schema: { $ref: "common.yaml#/$defs/Id" }
     Idempotency:

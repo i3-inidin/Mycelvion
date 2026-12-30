@@ -37,7 +37,9 @@ type Chain struct {
 // Entry is an entry as a test finds it in the chain.
 type Entry struct {
 	// Source is the component that wrote the entry, by its certificate.
-	Source  string
+	Source string
+	// Area comes from the forwarded token.
+	Area    wire.Area
 	Purpose string
 	Run     wire.ID
 	Type    string `json:"type"`
@@ -197,7 +199,7 @@ func attribute(call callctx.Call, entry *Entry) string {
 	if named && (entry.Principal != principal || entry.Actor != actor) {
 		return "principal and actor differ from the token"
 	}
-	entry.Principal, entry.Actor = principal, actor
+	entry.Principal, entry.Actor, entry.Area = principal, actor, call.Token.Area
 	return ""
 }
 
