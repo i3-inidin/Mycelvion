@@ -113,16 +113,21 @@ func (i *Installation) Programs(unit Unit) []string {
 	return used
 }
 
-// Users returns the workloads that use a program. The companion of a program is a unit, too, so a
-// program for everyone is among its own users.
+// Users returns the workloads that may use a program: the units that name it, and those of other
+// components that the program names. The companion of a program is a unit, too, so a program for everyone
+// is among its own users.
 func (i *Installation) Users(program string) []string {
 	var users []string
 	for _, unit := range i.Units {
 		if slices.Contains(i.Programs(unit), program) {
 			users = append(users, unit.Workload)
 		}
+		if unit.Workload == program && unit.Program != nil {
+			users = append(users, unit.Program.Consumers...)
+		}
 	}
-	return users
+	slices.Sort(users)
+	return slices.Compact(users)
 }
 
 // Reaches returns the workloads that a program calls through its companion.
@@ -159,6 +164,9 @@ func (i *Installation) Edges() string {
 		}
 		for _, program := range unit.Programs {
 			fmt.Fprintf(&text, "  uses %s\n", program)
+		}
+		if unit.Program != nil && len(unit.Program.Consumers) > 0 {
+			fmt.Fprintf(&text, "  may be used by %s\n", strings.Join(unit.Program.Consumers, ", "))
 		}
 		if unit.Outside != "" {
 			fmt.Fprintf(&text, "  reaches outside: %s\n", unit.Outside)

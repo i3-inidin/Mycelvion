@@ -79,15 +79,17 @@ func (f *faults) configuration(unit Unit) {
 	}
 }
 
-// programs checks that a unit uses only programs of its component, and that a program has users, a
-// companion, and nothing that its companion cannot give it. That is only the way to those it calls.
+// programs checks that a unit uses only programs of its component and those that name it as a consumer,
+// and that a program has users, a companion, and nothing that its companion cannot give it. That is only
+// the way to those it calls.
 func (f *faults) programs(unit Unit) {
 	for _, name := range unit.Programs {
 		isIt := func(each Unit) bool {
-			return each.Workload == name && each.Program != nil && !each.Program.Everyone
+			return each.Workload == name && each.Program != nil && !each.Program.Everyone &&
+				(each.Component() == unit.Component() || slices.Contains(each.Program.Consumers, unit.Workload))
 		}
-		if componentOf(name) != unit.Component() || !slices.ContainsFunc(f.units.Units, isIt) {
-			f.add("%s uses %s, which is no program of its component for certain units", unit.Name, name)
+		if !slices.ContainsFunc(f.units.Units, isIt) {
+			f.add("%s uses %s, which is no program that it may name", unit.Name, name)
 		}
 	}
 	if unit.Program == nil {
@@ -97,7 +99,7 @@ func (f *faults) programs(unit Unit) {
 		f.add("%s is a program, so all it can do in the installation is to be asked and to call", unit.Name)
 	}
 	if len(f.units.Users(unit.Workload)) == 0 {
-		f.add("no unit uses the program %s", unit.Name)
+		f.add("no unit may use the program %s", unit.Name)
 	}
 	if f.units.Companion == nil {
 		f.add("nothing can stand before the program %s", unit.Name)

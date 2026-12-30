@@ -20,5 +20,5 @@ The images come from `tools/containers/build.sh`. The stand keeps its files, inc
 
 - Two networks: `platform` has no way to the outside; only a unit whose description names something outside is also in `outside`.
 - Every unit gets only its own directories, a read-only root file system and no rights. A unit whose instances know each other runs as often as its description says; its name leads to any of them.
-- A program that is not ours is in a network that it shares only with its companion, runs as the user and with the rights its description names, keeps its data in a volume, and finds the files of its service in a directory that it cannot change. If it calls others, it finds its companion there at `companion:8480`.
+- A program that is not ours is in a network that it shares only with its companion, runs as the user and with the rights its description names, keeps its data in a volume, and finds the files of its service in a directory that it cannot change. If it calls others, it finds its companion there at `companion:8480`. The companion lets in the units that name the program, and those of other components that the program names.
 - PostgreSQL and NATS accept only TLS 1.3 with post-quantum algorithms and certificates of the installation. Their certificates are files that the stand writes once at the start.
