@@ -50,8 +50,9 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 ## 5.6 Checks in CI
 
 - `.github/workflows/units.yml` checks every service, library and tool a change touches, and everything that depends on it; `tools/ci/changed_units.py` works out the list. A change to a toolchain, a lint rule or CI itself runs all of them.
+- Units share jobs, because GitHub runs only a few jobs at a time for the whole repository: `changed_units.py` opens another job only when the checks of one would take longer than about five minutes. A job checks its units one after the other, goes on when one fails, and ends with the result and the time of each.
 - A change to a contract, a library, the trust kernel, a `unit.json` or CI also runs the whole platform: `tools/stand` starts all units from their images and checks how they work together ([ADR-0043](../decisions/ADR-0043.md)). A change inside any other service runs only that service.
-- `tools/ci/check-go.sh <directory>` and `tools/ci/check-rust.sh <directory>` run all checks of one unit and report every failure at once. When a formatter or a lock file tool would change files, CI offers the difference as the artifact `fixes-…`; `git apply fixes.patch` takes it over.
+- `tools/ci/check-go.sh <directory>` and `tools/ci/check-rust.sh <directory>` run all checks of one unit and report every failure at once; `tools/ci/check-units.sh go|rust <directory>...` does it for several. When a formatter or a lock file tool would change files, CI offers the difference as the artifact `fixes-…`; `git apply fixes.patch` takes it over.
 - Shell scripts, secrets and commit messages are checked for the whole repository (`.github/workflows/guidelines.yml`).
 
 ## 5.7 Tests
