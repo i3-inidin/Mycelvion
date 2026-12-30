@@ -5,6 +5,7 @@ package access
 import (
 	"context"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/registry"
@@ -12,12 +13,13 @@ import (
 
 // K03 implements registry.Access.
 type K03 struct {
-	decisions *decision.Client
+	decisions  *decision.Client
+	catalogues *catalogue.Follower
 }
 
 // New returns the access that K03 decides about.
-func New(decisions *decision.Client) *K03 {
-	return &K03{decisions: decisions}
+func New(decisions *decision.Client, catalogues *catalogue.Follower) *K03 {
+	return &K03{decisions: decisions, catalogues: catalogues}
 }
 
 // Require implements registry.Access.
@@ -47,26 +49,23 @@ func (k *K03) Readable(ctx context.Context, entries []registry.Entry, area wire.
 }
 
 // Purpose implements registry.Access.
-func (k *K03) Purpose(ctx context.Context, id string) (known, agents bool, err error) {
-	catalogues, err := k.decisions.Catalogues(ctx)
+func (k *K03) Purpose(id string) (known, agents bool, err error) {
+	current, err := k.catalogues.Catalogue()
 	if err != nil {
 		return false, false, err
 	}
-	purpose, known := catalogues.Purpose(id)
+	purpose, known := current.Purpose(id)
 	return known, purpose.AgentsAllowed, nil
 }
 
-// DataClasses implements registry.Access.
-func (k *K03) DataClasses(ctx context.Context) ([]string, error) {
-	catalogues, err := k.decisions.Catalogues(ctx)
+// DataClass implements registry.Access.
+func (k *K03) DataClass(id string) (known bool, err error) {
+	current, err := k.catalogues.Catalogue()
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	classes := make([]string, len(catalogues.DataClasses))
-	for index, class := range catalogues.DataClasses {
-		classes[index] = class.ID
-	}
-	return classes, nil
+	_, known = current.Class(id)
+	return known, nil
 }
 
 // resource describes an entry in one area as RegistryEntry of the policy schema.

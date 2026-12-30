@@ -5,7 +5,6 @@ package registry
 import (
 	"context"
 	"errors"
-	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/manifest"
@@ -29,7 +28,7 @@ func (r *Registry) AddVersion(
 	if err != nil {
 		return Version{}, err
 	}
-	if _, err := r.checkManifest(ctx, entry, version); err != nil {
+	if _, err := r.checkManifest(entry, version); err != nil {
 		return Version{}, err
 	}
 	return version, book.AddVersion(ctx, entry, version)
@@ -38,9 +37,7 @@ func (r *Registry) AddVersion(
 // checkManifest returns what the manifest of a version declares. It refuses one that does not fit its
 // kind, its entry or this installation. Entry and installation can change after a version was
 // registered, so this counts again when somebody asks for an admission.
-func (r *Registry) checkManifest(
-	ctx context.Context, entry Entry, version Version,
-) (manifest.Manifest, error) {
+func (r *Registry) checkManifest(entry Entry, version Version) (manifest.Manifest, error) {
 	declared, err := manifest.Read(string(entry.Kind), string(version.Origin), version.Manifest)
 	var fault *manifest.Fault
 	switch {
@@ -54,7 +51,7 @@ func (r *Registry) checkManifest(
 	if err := checkEntry(entry, version, declared); err != nil {
 		return declared, err
 	}
-	return declared, r.checkDataClasses(ctx, declared)
+	return declared, r.checkDataClasses(declared)
 }
 
 // checkEntry refuses a manifest that says something else than its entry and its version.
@@ -75,16 +72,13 @@ func checkEntry(entry Entry, version Version, declared manifest.Manifest) error 
 }
 
 // checkDataClasses refuses data classes that the installation does not have.
-func (r *Registry) checkDataClasses(ctx context.Context, declared manifest.Manifest) error {
-	if len(declared.DataClasses) == 0 {
-		return nil
-	}
-	known, err := r.access.DataClasses(ctx)
-	if err != nil {
-		return err
-	}
+func (r *Registry) checkDataClasses(declared manifest.Manifest) error {
 	for _, class := range declared.DataClasses {
-		if !slices.Contains(known, class) {
+		known, err := r.access.DataClass(class)
+		if err != nil {
+			return err
+		}
+		if !known {
 			return refuse(InvalidManifest, "data classes: "+class+" is not in the catalogue")
 		}
 	}

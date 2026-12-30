@@ -53,7 +53,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes := journal.New(database, kernel.Evidence(), bus, base.Log)
 	changes.Attach(base)
 	records := postgres.New(database, base.Catalogue, changes)
-	rules := registry.New(access.New(kernel.Decisions()), records, kinds)
+	rules := registry.New(access.New(kernel.Decisions(), kernel.Catalogues()), records, kinds)
 	settings := kernel.Guarded(nil)
 	settings.Provided = []server.Provided{{
 		Contract: api.Registry, Handlers: api.New(rules, records, current(settings)).Handlers(),

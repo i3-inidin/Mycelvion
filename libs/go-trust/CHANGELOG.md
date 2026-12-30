@@ -16,10 +16,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Stand-ins for K02, K03 and K18, and a way to run a unit against all of them.
 - `Kernel.Guarded`: the settings of a server whose callers, halts and refusals the trust kernel decides.
 - Package `contracttest`: a check of every contract a unit provides, for the tests of each component.
-- `decision.Client.Catalogues`: purposes and data classes of the installation, confirmed by K03 once a minute.
 - Stand-in for the collector of K15; `contracttest` checks that a unit reports to it and names nobody.
 - Decisions about many resources with a data class and the marks of an agent session, which only the session proxy of K06 may send.
-- Package `catalogue`: the data classes and sensitivity labels of K03, followed as long as the unit runs.
+- Package `catalogue`: the purposes, data classes and sensitivity labels of K03, followed as long as the unit runs.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
 

@@ -20,7 +20,7 @@ func (r *Registry) Request(
 	if err != nil {
 		return Admission{}, err
 	}
-	declared, err := r.checkManifest(ctx, entry, version)
+	declared, err := r.checkManifest(entry, version)
 	if err != nil {
 		return Admission{}, err
 	}

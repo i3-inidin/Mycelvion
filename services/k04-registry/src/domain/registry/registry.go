@@ -43,9 +43,9 @@ type Access interface {
 	// Readable says for each entry whether the person may read it. The area is that of the person.
 	Readable(ctx context.Context, entries []Entry, area wire.Area) ([]bool, error)
 	// Purpose says whether the installation has a purpose, and whether agents may work for it.
-	Purpose(ctx context.Context, id string) (known, agents bool, err error)
-	// DataClasses returns the data classes of the installation.
-	DataClasses(ctx context.Context) ([]string, error)
+	Purpose(id string) (known, agents bool, err error)
+	// DataClass says whether the installation has a data class.
+	DataClass(id string) (known bool, err error)
 }
 
 // Records are what is registered, for reading.

@@ -31,7 +31,7 @@ func (r *Registry) Register(ctx context.Context, book Book, by Person, wanted Ne
 	if err != nil {
 		return Entry{}, err
 	}
-	if err := r.checkPurpose(ctx, entry); err != nil {
+	if err := r.checkPurpose(entry); err != nil {
 		return Entry{}, err
 	}
 	if err := r.access.Require(ctx, Manage, entry, by.place(entry)); err != nil {
@@ -60,7 +60,7 @@ func (r *Registry) Change(
 		return Entry{}, err
 	}
 	if after.Purpose != before.Purpose {
-		if err := r.checkPurpose(ctx, after); err != nil {
+		if err := r.checkPurpose(after); err != nil {
 			return Entry{}, err
 		}
 	}
@@ -115,8 +115,8 @@ func (r *Registry) managed(ctx context.Context, book Book, by Person, id wire.ID
 
 // checkPurpose refuses a purpose that the installation does not have, or under which K03 would never let
 // an agent do anything.
-func (r *Registry) checkPurpose(ctx context.Context, entry Entry) error {
-	known, agents, err := r.access.Purpose(ctx, entry.Purpose)
+func (r *Registry) checkPurpose(entry Entry) error {
+	known, agents, err := r.access.Purpose(entry.Purpose)
 	switch {
 	case err != nil:
 		return err
