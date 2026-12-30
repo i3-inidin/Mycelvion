@@ -40,13 +40,18 @@ FROM incident i`
 	oneIncident    = incidentParts + " WHERE i.id = $1"
 	groupOf        = "SELECT group_key FROM incident WHERE id = $1"
 
+	incidentBehind     = incidentParts + " JOIN consequence of ON of.incident = i.id WHERE of.id = $1"
+	incidentBehindHalt = incidentParts +
+		" JOIN consequence of ON of.incident = i.id WHERE of.content ->> 'halt' = $1"
+
 	saveIncident = `INSERT INTO incident (id, group_key, content) VALUES ($1, $2, $3)
 ON CONFLICT (id) DO UPDATE SET content = excluded.content`
 	changeIncident = "UPDATE incident SET content = $2 WHERE id = $1"
 	saveSignal     = `INSERT INTO signal (id, incident, group_key, time, content, reporter)
 VALUES ($1, $2, $3, $4, $5, nullif($6, ''))`
-	saveConsequence = "INSERT INTO consequence (id, incident, content) VALUES ($1, $2, $3)"
-	saveRules       = `INSERT INTO incident_rule (incident, rule, active) SELECT $1, unnest($2::text[]), $3
+	saveConsequence = `INSERT INTO consequence (id, incident, content) VALUES ($1, $2, $3)
+ON CONFLICT (id) DO UPDATE SET content = excluded.content`
+	saveRules = `INSERT INTO incident_rule (incident, rule, active) SELECT $1, unnest($2::text[]), $3
 ON CONFLICT DO NOTHING`
 )
 
@@ -104,6 +109,16 @@ func (l *ledger) Newest(ctx context.Context, group string) (*incidents.Incident,
 // Incident implements desk.Ledger.
 func (l *ledger) Incident(ctx context.Context, id wire.ID) (*incidents.Incident, error) {
 	return one(ctx, l.tx, incidentOf, oneIncident, string(id))
+}
+
+// Behind implements desk.Ledger.
+func (l *ledger) Behind(ctx context.Context, consequence wire.ID) (*incidents.Incident, error) {
+	return one(ctx, l.tx, incidentOf, incidentBehind, string(consequence))
+}
+
+// BehindHalt implements desk.Ledger.
+func (l *ledger) BehindHalt(ctx context.Context, halt wire.ID) (*incidents.Incident, error) {
+	return one(ctx, l.tx, incidentOf, incidentBehindHalt, string(halt))
 }
 
 // Hold implements desk.Ledger. What it reads after the lock is what every change before has left.
@@ -186,16 +201,21 @@ func contentOf(incident incidents.Incident) ([]byte, error) {
 	return content, nil
 }
 
-// follow adds new consequences, and gives every change to the journal.
+// Keep implements desk.Ledger.
+func (l *ledger) Keep(ctx context.Context, incident wire.ID, taken incidents.Taken) error {
+	content, err := json.Marshal(taken)
+	if err != nil {
+		return fmt.Errorf("consequence %s: %w", taken.ID, err)
+	}
+	_, err = l.tx.Exec(ctx, saveConsequence, string(taken.ID), string(incident), content)
+	return err
+}
+
+// follow keeps the consequences that are new or have gone on, and gives every change to the journal.
 func (l *ledger) follow(ctx context.Context, incident incidents.Incident, changes []incidents.Change) error {
 	for _, each := range changes {
 		if each.What == incidents.HadConsequence {
-			content, err := json.Marshal(each.Taken)
-			if err != nil {
-				return fmt.Errorf("consequence %s: %w", each.Taken.ID, err)
-			}
-			_, err = l.tx.Exec(ctx, saveConsequence, string(each.Taken.ID), string(incident.ID), content)
-			if err != nil {
+			if err := l.Keep(ctx, incident.ID, each.Taken); err != nil {
 				return err
 			}
 		}

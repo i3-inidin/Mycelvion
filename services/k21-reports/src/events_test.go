@@ -26,7 +26,7 @@ import (
 // speakers are the components whose events K21 follows, each with its contract.
 var speakers = map[string]*contract.Contract{
 	"k02": intake.Identity, "k06": intake.Runtime, "k11": intake.Actions, "k12": intake.Learning,
-	"k13": intake.Evidence, "k15": intake.Quality, "k20": intake.Guardians,
+	"k13": intake.Evidence, "k14": intake.Halts, "k15": intake.Quality, "k20": intake.Guardians,
 }
 
 // news are the events of K21 that K01 follows.

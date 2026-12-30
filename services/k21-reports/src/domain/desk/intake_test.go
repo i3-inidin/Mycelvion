@@ -59,10 +59,10 @@ func (m *memory) Earlier(_ context.Context, group string, since time.Time, count
 	return found, nil
 }
 
-func (m *memory) Newest(_ context.Context, group string) (*incidents.Incident, error) {
+func (m *memory) Newest(ctx context.Context, group string) (*incidents.Incident, error) {
 	for _, each := range slices.Backward(m.steps) {
 		if each.Signal.Group() == group {
-			return &each.Incident, nil
+			return m.Incident(ctx, each.Incident.ID)
 		}
 	}
 	return nil, nil
@@ -86,11 +86,36 @@ func (m *memory) Hold(ctx context.Context, id wire.ID) (*incidents.Incident, err
 	return m.Incident(ctx, id)
 }
 
+// behind returns the newest state of the incident with a consequence that a condition is true for.
+func (m *memory) behind(condition func(incidents.Taken) bool) (*incidents.Incident, error) {
+	for _, each := range slices.Backward(m.steps) {
+		if _, found := each.Incident.Consequence(condition); found {
+			return &each.Incident, nil
+		}
+	}
+	return nil, nil
+}
+
+func (m *memory) Behind(_ context.Context, consequence wire.ID) (*incidents.Incident, error) {
+	return m.behind(func(each incidents.Taken) bool { return each.ID == consequence })
+}
+
+func (m *memory) BehindHalt(_ context.Context, halt wire.ID) (*incidents.Incident, error) {
+	return m.behind(func(each incidents.Taken) bool { return each.Halt == halt })
+}
+
 func (m *memory) Change(_ context.Context, incident incidents.Incident, changes []incidents.Change) error {
-	last := m.steps[len(m.steps)-1]
-	last.Incident, last.Changes = incident, changes
-	m.steps = append(m.steps, last)
+	m.steps = append(m.steps, Step{Incident: incident, Changes: changes})
 	return nil
+}
+
+func (m *memory) Keep(ctx context.Context, id wire.ID, taken incidents.Taken) error {
+	incident, err := m.Incident(ctx, id)
+	if err != nil {
+		return err
+	}
+	next, _ := incident.With(taken, noon)
+	return m.Change(ctx, next, nil)
 }
 
 func (m *memory) Plan(_ context.Context, duty Duty, about wire.ID, _ time.Time) error {

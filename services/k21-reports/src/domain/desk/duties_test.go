@@ -52,21 +52,26 @@ func unanswered(t *testing.T) (*memory, Work) {
 	return kept, want
 }
 
+// asking returns the duties when a register says who answers.
+func asking(kept *memory, says register) *Duties {
+	return NewDuties(NewIntake(kept, says, time.Hour), nil)
+}
+
 func TestItIsAskedAgainWhileThereIsNoAnswer(t *testing.T) {
 	kept, work := unanswered(t)
-	result, err := NewDuties(register(nil)).Do(t.Context(), kept, work)
+	result, err := asking(kept, nil).Do(t.Context(), kept, work)
 	if err != nil || result.Again != 10*time.Second || result.Reason == nil || len(kept.steps) != 1 {
 		t.Errorf("result %+v, %v", result, err)
 	}
 	work.Attempts = 9
-	if result, err = NewDuties(register(nil)).Do(t.Context(), kept, work); err != nil || result.Again != 5*time.Minute {
+	if result, err = asking(kept, nil).Do(t.Context(), kept, work); err != nil || result.Again != 5*time.Minute {
 		t.Errorf("after many attempts: %+v, %v", result, err)
 	}
 }
 
 func TestPeopleHearOfItAsSoonAsTheyAreKnown(t *testing.T) {
 	kept, work := unanswered(t)
-	if result, err := NewDuties(known).Do(t.Context(), kept, work); err != nil || result != (Result{}) {
+	if result, err := asking(kept, known).Do(t.Context(), kept, work); err != nil || result != (Result{}) {
 		t.Errorf("result %+v, %v", result, err)
 	}
 	last := kept.steps[len(kept.steps)-1]

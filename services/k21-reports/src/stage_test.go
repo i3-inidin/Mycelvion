@@ -1,4 +1,4 @@
-// The stage of the tests: the running unit with a real database. K02, K03, K13 and K14 are stand-ins;
+// The stage of the tests: the running unit with a real database. K02, K03, K04, K13 and K14 are stand-ins;
 // K03 decides by the rules that every installation starts with (contracts/k03-policies).
 
 package main
@@ -63,6 +63,7 @@ type stage struct {
 	settings map[string]string
 	database *store.Store
 	register *register
+	brakes   *brakes
 
 	mu      sync.Mutex
 	clients map[string]*client.Client
@@ -80,9 +81,13 @@ func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *
 	t.Helper()
 	kernel.Rules.Allow(decide)
 	register, all := startRegister(t, kernel)
+	brakes, address := startBrakes(t, kernel)
 	all["EVENTS_ADDRESS"], all["CONFIGURATION_FILE"] = "127.0.0.1:1", configuration
+	maps.Copy(all, address)
 	maps.Copy(all, settings)
-	made := &stage{Kernel: kernel, t: t, settings: all, register: register, clients: map[string]*client.Client{}}
+	made := &stage{
+		Kernel: kernel, t: t, settings: all, register: register, brakes: brakes, clients: map[string]*client.Client{},
+	}
 	made.unit = kernel.Start(component(), all)
 	made.address = made.unit.Address()
 	return made

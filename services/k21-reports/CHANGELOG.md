@@ -14,3 +14,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Those who answer for an agent (K02) or a tool (K04) are named on its incident and told. While K02 or K04 cannot say who they are, operations is told, and the unit asks again.
 - People list, read, acknowledge and close incidents; K03 decides about each with its area and those who answer for it. K08 reads one incident with its signals on its own account.
 - People report the behaviour of an agent or a tool. Nobody sees who did.
+- Halts by rule: K14 is ordered to halt the agent, the tool or the action type. An order without an answer is a critical incident at once and is repeated with the same key; one that K14 refuses has failed. The incident says when somebody has released the halt.

@@ -60,9 +60,9 @@ A component reports with its own events; K21 follows them (ADR-0036). A person r
 | `revalidate` | K04 blocks the agent until K08 has tested it (2.2) | K04 reports the admission as `revalidation` |
 | `halt` | K14 halt with scope agent, tool or action type (never installation by rule) | K14 has answered with the halt |
 
-6. **Close** with a resolution (fixed, false positive, accepted risk) by the responsible person or operations; evidenced. Closing releases no halt: people do that at K14 (K14 LLD 3.4).
+6. **Close** with a resolution (fixed, false positive, accepted risk) by the responsible person or operations; evidenced. Closing releases no halt: people do that at K14 (K14 LLD 3.4). The consequence has ended when K14 reports the release, and is in force again when K14 reports that the halt has returned.
 
-**A consequence that fails** is itself an incident of the highest severity (`consequence_failed`), at the first failure, and the incident shows it as `failed` or still `requested`, never as done. If K14 does not answer, K21 repeats the order with the same idempotency key, so that it cannot become two halts; it stops when K14 answers, when the incident is closed, or after 24 h, when K14 forgets the key. An answer that says no (not allowed, too many halts, no target) is not repeated: a person decides.
+**A consequence that fails** is itself an incident of the highest severity (`consequence_failed`), at the first failure, and the incident shows it as `failed` or still `requested`, never as done. If K14 does not answer, K21 repeats the order with the same idempotency key, so that it cannot become two halts: after a second at first, then at the latest every 10 seconds, because the platform goes on as soon as K14 is back. It stops when K14 answers, when the incident is closed, or after 24 h, when K14 forgets the key. An answer that says no (not allowed, too many halts, no target) is not repeated: a person decides.
 
 **Error views.** An incident names the runs, error codes and evidence entries of its signals. From there K01 leads an administrator to the traces in K15 and the entries in K13 (ADR-0042); K21 has no error view of its own.
 
@@ -163,5 +163,5 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 
 | Design | Code | Reason |
 |---|---|---|
-| Halts and revalidations are carried out (2, step 5; 2.2) | They stay `requested` | Not built yet |
+| Revalidations are carried out (2.2) | They stay `requested` | Not built yet |
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |

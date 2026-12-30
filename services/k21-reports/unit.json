@@ -46,6 +46,10 @@
       "subject": "mycelvion.k13.state"
     },
     {
+      "contract": "k14.events.v1",
+      "subject": "mycelvion.k14.halts"
+    },
+    {
       "contract": "k15.events.v1",
       "subject": "mycelvion.k15.findings"
     },

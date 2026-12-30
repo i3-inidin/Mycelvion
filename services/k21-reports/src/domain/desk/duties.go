@@ -4,6 +4,7 @@ package desk
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -18,7 +19,8 @@ const AskWho Duty = "owners"
 // Work is one piece of work that is due.
 type Work struct {
 	Duty Duty
-	// About is the ID of what it is about, for AskWho that of an incident.
+	// About is the ID of what it is about: for AskWho that of an incident, for OrderHalt that of a
+	// consequence.
 	About wire.ID
 	// Attempts counts those before this one.
 	Attempts int
@@ -32,23 +34,39 @@ type Result struct {
 	Reason error
 }
 
-// askPauses are the times until K02 or K04 is asked again. The last one counts for all further attempts:
-// an incident without its owners is only a matter of operations until somebody can say who they are.
-var askPauses = []time.Duration{2 * time.Second, 10 * time.Second, time.Minute, 5 * time.Minute}
+// askFirst is the time until K02 or K04 is asked again after an incident has opened without its owners,
+// and askPauses are those after that. The incident is only a matter of operations until somebody can say
+// who they are.
+const askFirst = 2 * time.Second
+
+var askPauses = []time.Duration{10 * time.Second, time.Minute, 5 * time.Minute}
 
 // Duties does what is due.
 type Duties struct {
-	directory Directory
+	intake *Intake
+	brake  Brake
 }
 
-// NewDuties returns the duties of K21.
-func NewDuties(directory Directory) *Duties {
-	return &Duties{directory: directory}
+// NewDuties returns the duties of K21. What goes wrong with them becomes a signal of the intake.
+func NewDuties(intake *Intake, brake Brake) *Duties {
+	return &Duties{intake: intake, brake: brake}
 }
 
 // Do does work inside of a change. After an error nothing has happened.
 func (d *Duties) Do(ctx context.Context, ledger Ledger, work Work) (Result, error) {
-	return d.askWho(ctx, ledger, work)
+	switch work.Duty {
+	case AskWho:
+		return d.askWho(ctx, ledger, work)
+	case OrderHalt:
+		return d.orderHalt(ctx, ledger, work)
+	default:
+		return Result{}, fmt.Errorf("there is no duty %q", work.Duty)
+	}
+}
+
+// pause returns the time until the next attempt; the last one counts for all further attempts.
+func pause(pauses []time.Duration, work Work) time.Duration {
+	return pauses[min(work.Attempts, len(pauses)-1)]
 }
 
 // askWho asks who answers for an incident. The incident is held only after the answer, so that signals do
@@ -59,9 +77,9 @@ func (d *Duties) askWho(ctx context.Context, ledger Ledger, work Work) (Result, 
 		return Result{}, err
 	}
 	part, name := asked.Kind.About(asked.Subject)
-	answers, err := d.directory.WhoAnswers(ctx, part, name)
+	answers, err := d.intake.directory.WhoAnswers(ctx, part, name)
 	if err != nil {
-		return Result{Again: askPauses[min(work.Attempts+1, len(askPauses)-1)], Reason: err}, nil
+		return Result{Again: pause(askPauses, work), Reason: err}, nil
 	}
 	current, err := ledger.Hold(ctx, work.About)
 	if err != nil || current == nil {

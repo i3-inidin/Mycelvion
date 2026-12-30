@@ -40,10 +40,16 @@ type Ledger interface {
 	Incident(ctx context.Context, id wire.ID) (*incidents.Incident, error)
 	// Hold returns an incident, or nil, and keeps out everything else about its group like Lock.
 	Hold(ctx context.Context, id wire.ID) (*incidents.Incident, error)
+	// Behind and BehindHalt return the incident that a consequence belongs to, or that a halt of K14
+	// follows from, or nil.
+	Behind(ctx context.Context, consequence wire.ID) (*incidents.Incident, error)
+	BehindHalt(ctx context.Context, halt wire.ID) (*incidents.Incident, error)
 	// Save keeps a signal with its incident, as Change does.
 	Save(ctx context.Context, step Step) error
 	// Change keeps an incident. Everybody else hears of the changes, and they are proven.
 	Change(ctx context.Context, incident incidents.Incident, changes []incidents.Change) error
+	// Keep keeps a consequence without telling anybody, after one more attempt like the one before.
+	Keep(ctx context.Context, incident wire.ID, taken incidents.Taken) error
 	// Plan lets work be done at some time, unless it is planned already.
 	Plan(ctx context.Context, duty Duty, about wire.ID, at time.Time) error
 }
@@ -130,14 +136,26 @@ func (i *Intake) take(
 		return nil, err
 	}
 	for _, change := range changes {
-		if change.Taken.State != incidents.Failed {
-			continue
-		}
-		if _, err := i.take(ctx, ledger, next.Failure(change.Taken, now), known); err != nil {
+		if err := i.begin(ctx, ledger, next, change.Taken, known); err != nil {
 			return nil, err
 		}
 	}
 	return &next, nil
+}
+
+// begin has a new consequence carried out. A notification needs nothing more: its event is on its way.
+func (i *Intake) begin(
+	ctx context.Context, ledger Ledger, incident incidents.Incident, taken incidents.Taken, known answers,
+) error {
+	now := time.Now()
+	switch {
+	case taken.State == incidents.Failed:
+		_, err := i.take(ctx, ledger, incident.Failure(taken, now), known)
+		return err
+	case taken.Consequence == rules.Halt:
+		return ledger.Plan(ctx, OrderHalt, taken.ID, now)
+	}
+	return nil
 }
 
 // incident returns the incident that a signal belongs to: the newest of its group, or a new one.
@@ -148,11 +166,11 @@ func (i *Intake) incident(
 	if err != nil || current.Takes(signal, i.grouping) {
 		return current, err
 	}
-	return begin(ctx, ledger, signal, known, now)
+	return open(ctx, ledger, signal, known, now)
 }
 
-// begin returns the incident that a signal opens.
-func begin(
+// open returns the incident that a signal opens.
+func open(
 	ctx context.Context, ledger Ledger, signal signals.Signal, known answers, now time.Time,
 ) (*incidents.Incident, error) {
 	part, name := signal.Kind.About(signal.Subject)
@@ -162,7 +180,7 @@ func begin(
 	}
 	begun := incidents.Begin(signal, found, now)
 	if found.Unknown {
-		return &begun, ledger.Plan(ctx, AskWho, begun.ID, now.Add(askPauses[0]))
+		return &begun, ledger.Plan(ctx, AskWho, begun.ID, now.Add(askFirst))
 	}
 	return &begun, nil
 }

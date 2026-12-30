@@ -33,7 +33,7 @@ func (r Report) signal(by wire.Pseudonym, now time.Time) signals.Signal {
 	return made
 }
 
-// Filed is a report that can be taken.
+// Filed is a signal that can be taken inside of a change, because it is known who answers for its incident.
 type Filed struct {
 	signal signals.Signal
 	known  answers
@@ -42,7 +42,11 @@ type Filed struct {
 // File prepares the report of a person: K02 or K04 is asked before the change begins who answers for the
 // agent or the tool. If there is no such thing, nobody does; the person does not hear of that.
 func (i *Intake) File(ctx context.Context, by wire.Pseudonym, report Report) Filed {
-	signal := report.signal(by, time.Now()).Readable()
+	return i.file(ctx, report.signal(by, time.Now()).Readable())
+}
+
+// file asks who answers for what a signal is about.
+func (i *Intake) file(ctx context.Context, signal signals.Signal) Filed {
 	part, name := signal.Kind.About(signal.Subject)
 	missing := about{part, name}
 	return Filed{signal: signal, known: answers{missing: i.ask(ctx, missing)}}

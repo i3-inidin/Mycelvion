@@ -46,10 +46,12 @@ func fieldsOf(incident incidents.Incident, change incidents.Change) map[string]a
 	return made
 }
 
-// newsOf returns the event about a change, or nil if there is none.
+// newsOf returns the event about a change, or nil if there is none. A halt is asked for at K14 by a call,
+// so an event tells only what has become of it.
 func newsOf(incident incidents.Incident, change incidents.Change) *news {
 	kind, told := eventTypes[change.What]
-	if !told {
+	taken := change.Taken
+	if !told || taken.Consequence == rules.Halt && taken.State == incidents.Requested {
 		return nil
 	}
 	made := &news{Type: kind, Data: map[string]any{}}
@@ -58,7 +60,6 @@ func newsOf(incident incidents.Incident, change incidents.Change) *news {
 	if change.What == incidents.WasClosed {
 		made.Data["resolution"] = incident.Resolution
 	}
-	taken := change.Taken
 	if change.What != incidents.HadConsequence {
 		return made
 	}
