@@ -13,7 +13,7 @@ The way of a Go component to its own PostgreSQL database. Consumers: every Go se
 
 A unit calls `store.Open` in its `Build` with its numbered SQL files. The start waits until the database answers, brings the schema to the version of the program, and refuses a schema that is newer than the program or was changed by hand. While the database does not answer, the unit is not ready. A unit that goes on from memory opens it with `store.Dispensable` and stays ready; the health report has a notice then.
 
-`Read` and `Write` run work in a transaction. Nothing is repeated: when the database fails, the caller gets the reason that the unit chose for it, by default `unavailable.provider`.
+`Read` and `Write` run work in a transaction. Nothing is repeated: when the database fails, the caller gets the reason that the unit chose for it, by default `unavailable.provider`. `Last` adds work that is done when the unit ends, before the connections close.
 
 ## Contracts
 

@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +25,8 @@ import (
 const (
 	connectTimeout = 5 * time.Second
 	pingTimeout    = time.Second
+	// lastTimeout bounds what is done at the end of a unit.
+	lastTimeout = 5 * time.Second
 	// serverLimit ends a statement or an open transaction that its unit has forgotten.
 	serverLimit = "30000"
 	// uniqueViolation is the SQLSTATE of a second row with the same key.
@@ -40,6 +44,9 @@ type Store struct {
 	failure   string
 	// report tells the health of the unit whether the database answers.
 	report func(health *unit.Health, name string, answers func() error)
+
+	mu   sync.Mutex
+	last []func(ctx context.Context) error
 }
 
 // Option changes how a unit uses its database.
@@ -86,10 +93,33 @@ func Open(
 	opened.report(base.Health, "database", func() error { return opened.ping(ctx) })
 	base.Go("database", func(ctx context.Context) error {
 		<-ctx.Done()
-		pool.Close()
+		opened.end(context.WithoutCancel(ctx), base.Log)
 		return nil
 	})
 	return opened, nil
+}
+
+// Last adds work that is done when the unit ends, before the connections close, e.g. to say that nobody
+// has to wait for this instance any more. The other parts of the unit end at the same time. All work
+// together has five seconds, and a unit that is killed does none of it.
+func (s *Store) Last(work func(ctx context.Context) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.last = append(s.last, work)
+}
+
+// end does the last work and closes the connections.
+func (s *Store) end(ctx context.Context, log *slog.Logger) {
+	defer s.pool.Close()
+	ctx, cancel := context.WithTimeout(ctx, lastTimeout)
+	defer cancel()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, work := range s.last {
+		if err := work(ctx); err != nil {
+			log.Warn("the last work in the database failed", "error", err)
+		}
+	}
 }
 
 // configure reads the settings of the connection. Nothing comes from the variables that PostgreSQL

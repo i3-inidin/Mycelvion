@@ -170,6 +170,31 @@ func TestAnOutageIsAReasonOrANotice(t *testing.T) {
 	})
 }
 
+func TestTheLastWorkStillReachesTheDatabase(t *testing.T) {
+	installation := servicetest.New(t)
+	settings := storetest.Settings(t, installation)
+	stop, err := unittest.Run(t, installation, "k09", settings, func(ctx context.Context, base *unit.Base) error {
+		opened, err := store.Open(ctx, base, schema(note), "")
+		if err != nil {
+			return err
+		}
+		opened.Last(func(context.Context) error { return errors.New("this does not keep the next from its turn") })
+		opened.Last(func(ctx context.Context) error { return opened.Write(ctx, add(ctx, 1)) })
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	again, err := storetest.OpenWith(t, installation, settings, schema(note))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found := count(t, again); found != 1 {
+		t.Errorf("%d notes after the end of the unit", found)
+	}
+}
+
 func TestSchemaMovesForwardOnce(t *testing.T) {
 	installation := servicetest.New(t)
 	settings := storetest.Settings(t, installation)
