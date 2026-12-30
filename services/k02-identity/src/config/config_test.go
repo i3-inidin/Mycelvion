@@ -45,11 +45,6 @@ func TestAValidConfigurationIsRead(t *testing.T) {
 	if staff == nil || staff.SubjectClaim != "oid" || partners != nil {
 		t.Errorf("sign-in %+v and %+v", staff, partners)
 	}
-	listing := read.Connections[0].Listing
-	if listing == nil || listing.SubjectAttribute != "externalId" || listing.IntervalMinutes != 5 ||
-		read.Connections[1].Listing != nil {
-		t.Errorf("listing %+v and %+v", listing, read.Connections[1].Listing)
-	}
 	services, err := read.TokenServices()
 	if err != nil || len(services["s-k09-sharepoint"].Areas) != 1 || len(services["s-k12"].Areas) != 2 {
 		t.Errorf("services %+v, %v", services, err)
@@ -97,6 +92,17 @@ func TestTheConfigurationSaysWhichIDMPushes(t *testing.T) {
 	if found.ID != "partners" || found.Issuer != "https://partners.example.org" || len(found.Tokens) != 2 ||
 		!found.Tokens[0].End.Equal(time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("pushing IDM %+v", found)
+	}
+}
+
+func TestTheConfigurationSaysWhereK02ReadsThePeople(t *testing.T) {
+	read, err := config.Parse([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	staff, partners := read.Connections[0].Listing, read.Connections[1].Listing
+	if staff == nil || staff.SubjectAttribute != "externalId" || staff.IntervalMinutes != 5 || partners != nil {
+		t.Errorf("listings %+v and %+v", staff, partners)
 	}
 }
 

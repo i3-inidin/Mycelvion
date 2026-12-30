@@ -83,15 +83,21 @@ func TestAListingThatCannotBeTrueChangesNothing(t *testing.T) {
 			if bench.state("ada") != directory.Active || bench.state("grace") != directory.Active {
 				t.Errorf("%s: somebody lost the platform", name)
 			}
-			bench.accounts, bench.silence = []reconcile.Entry{account("ada", "g-staff")}, nil
-			results = bench.compare(time.Minute)
-			if len(results) != 1 || results[0].Outcome != reconcile.Complete || bench.runs.State() != nil {
-				t.Errorf("%s: with a true listing %+v, %v", name, results, bench.runs.State())
-			}
-			if bench.state("grace") != directory.Deprovisioned {
-				t.Errorf("%s: with a true listing grace is %q", name, bench.state("grace"))
-			}
+			bench.believes(name)
 		})
+	}
+}
+
+// believes checks that a true listing counts again after one that could not be true: grace has left.
+func (b *bench) believes(name string) {
+	b.t.Helper()
+	b.accounts, b.silence = []reconcile.Entry{account("ada", "g-staff")}, nil
+	results := b.compare(time.Minute)
+	if len(results) != 1 || results[0].Outcome != reconcile.Complete || b.runs.State() != nil {
+		b.t.Errorf("%s: with a true listing %+v, %v", name, results, b.runs.State())
+	}
+	if found := b.state("grace"); found != directory.Deprovisioned {
+		b.t.Errorf("%s: with a true listing grace is %q", name, found)
 	}
 }
 

@@ -43,8 +43,8 @@ func TestWhoComesInWithAListing(t *testing.T) {
 		seen  directory.Observation
 		comes bool
 	}{
-		"in an allowed group":              {ada("", true, "g-other", "g-staff"), true},
-		"in no allowed group":              {ada("", true, "g-other"), false},
+		"in an allowed group":               {ada("", true, "g-other", "g-staff"), true},
+		"in no allowed group":               {ada("", true, "g-other"), false},
 		"disabled, but in an allowed group": {ada("", false, "g-staff"), false},
 	} {
 		own, people := follower(t, false)

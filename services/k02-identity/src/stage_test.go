@@ -122,7 +122,8 @@ func (s *stage) wait(what string, holds func() bool) {
 	s.t.Helper()
 	for end := time.Now().Add(patience); !holds(); time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(end) {
-			s.t.Fatalf("not seen in time: %s\n%s", what, strings.Join(s.unit.Log.Messages(), "\n"))
+			s.t.Errorf("not seen in time: %s\n%s", what, strings.Join(s.unit.Log.Messages(), "\n"))
+			s.t.Fatalf("the unit says %+v", s.unit.Report())
 		}
 	}
 }
