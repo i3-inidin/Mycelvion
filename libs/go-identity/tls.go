@@ -14,6 +14,10 @@ import (
 // maxHeader is what a component accepts in request headers (interface catalogue 3): 64 KB in total.
 const maxHeader = 64 << 10
 
+// quiet is how long nothing may come on a connection before its other end is asked whether it is still
+// there, and also how long that end has to answer.
+const quiet = 5 * time.Second
+
 // ErrWrongPeer is returned when the peer is a component of the installation, but not the one called.
 var ErrWrongPeer = errors.New("another component answered")
 
@@ -85,11 +89,14 @@ func Peer(state *tls.ConnectionState) (Name, bool) {
 	return name, err == nil
 }
 
-// Transport returns an HTTP transport for calls to one component.
+// Transport returns an HTTP transport for calls to one component. It gives up a connection whose other
+// end is gone without a word, as after a loss of power; otherwise all calls would go on waiting for that
+// end, although another instance of the component could answer them.
 func (i *Identity) Transport(component string) *http.Transport {
 	return &http.Transport{
 		TLSClientConfig:        i.ClientTLS(component),
 		ForceAttemptHTTP2:      true,
+		HTTP2:                  &http.HTTP2Config{SendPingTimeout: quiet, PingTimeout: quiet},
 		TLSHandshakeTimeout:    10 * time.Second,
 		IdleConnTimeout:        90 * time.Second,
 		MaxIdleConnsPerHost:    16,

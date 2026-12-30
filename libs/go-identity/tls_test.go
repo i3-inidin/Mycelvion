@@ -36,13 +36,25 @@ func newIdentity(t *testing.T, authority *localca.Authority, component string) *
 	return created
 }
 
-// serve starts a server that answers with the name of its peer and returns its address.
-func serve(t *testing.T, settings *tls.Config) string {
+// listen opens a port for a server.
+func listen(t *testing.T) net.Listener {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return listener
+}
+
+// serve starts a server that answers with the name of its peer and returns its address.
+func serve(t *testing.T, settings *tls.Config) string {
+	t.Helper()
+	return serveOn(t, listen(t), settings)
+}
+
+// serveOn does the same at a port that is open already.
+func serveOn(t *testing.T, listener net.Listener, settings *tls.Config) string {
+	t.Helper()
 	server := &http.Server{
 		TLSConfig:         settings,
 		ReadHeaderTimeout: 5 * time.Second,
