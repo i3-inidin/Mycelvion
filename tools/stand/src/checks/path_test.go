@@ -55,8 +55,9 @@ func TestOnlyTheExpectedRefusalCounts(t *testing.T) {
 }
 
 func TestAnIDTokenSaysWhomItIsAbout(t *testing.T) {
-	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"p-1","sid":"1"}`))
-	if about, err := subjectOf("e30." + payload + ".c2ln"); err != nil || about != "p-1" {
+	person := wire.Pseudonym("p-0123456789abcdefghjkmnpqrs")
+	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"` + string(person) + `","sid":"1"}`))
+	if about, err := subjectOf("e30." + payload + ".c2ln"); err != nil || about != person {
 		t.Errorf("it is about %q, %v", about, err)
 	}
 	for _, text := range []string{"", "e30." + payload, "e30.!.c2ln", "e30.e30x.c2ln"} {
