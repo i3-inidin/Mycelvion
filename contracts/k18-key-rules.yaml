@@ -10,7 +10,8 @@
 #                 named, nobody may do; K18 itself creates, rotates and removes keys as the rules say
 # ring            the keys belong to a person: one ring per person, or per person, year and retention
 #                 class
-# user_bound      only with the access token of the person of the ring
+# user_bound      signs, unwraps and is created only with the access token of the person of the
+#                 ring. Wrapping opens nothing and needs none
 # sign_in_max_s   and only if this person has signed in at most so many seconds ago
 # rotation_days   age at which a new version takes over; without it never
 # keep_days       how long a replaced version still verifies; without it until its destruction
@@ -22,7 +23,8 @@
 # k18.secret and k18.backup get their callers together with the units of K18 that use them (part 3
 # and 6.2 of the LLD); until then nobody can use them.
 contract: k18.key-rules.v1
-version: 0.1.0
+x-mycelvion-consumers: [k18]
+version: 0.1.1
 rules:
   - purpose: k01.edge-tls
     algorithms: [ES256]

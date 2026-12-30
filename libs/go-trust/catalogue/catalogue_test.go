@@ -5,6 +5,7 @@ package catalogue_test
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -54,6 +55,48 @@ func TestClassesAndLabelsAsShipped(t *testing.T) {
 	}
 	if class := current.Unlabelled(); class.ID != "confidential" {
 		t.Errorf("content without a label is %+v", class)
+	}
+}
+
+func TestClassesBeginWithTheOneThatNeedsTheLeastProtection(t *testing.T) {
+	follower := follow(t, trusttest.New(t))
+	if err := follower.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	current, err := follower.Catalogue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var classes []string
+	for _, class := range current.Classes() {
+		classes = append(classes, class.ID)
+		if class.Description == "" {
+			t.Errorf("nobody says what belongs to %s", class.ID)
+		}
+	}
+	if !slices.Equal(classes, []string{"public", "internal", "confidential", "restricted", "personal-special"}) {
+		t.Errorf("the classes by rank are %q", classes)
+	}
+}
+
+func TestPurposesAsShipped(t *testing.T) {
+	follower := follow(t, trusttest.New(t))
+	if err := follower.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	current, err := follower.Catalogue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if purpose, known := current.Purpose("answer-question"); !known || !purpose.AgentsAllowed ||
+		len(purpose.DataClasses) == 0 {
+		t.Errorf("answering questions is %+v", purpose)
+	}
+	if purpose, known := current.Purpose("operations"); !known || purpose.AgentsAllowed {
+		t.Errorf("operations are %+v", purpose)
+	}
+	if _, known := current.Purpose("system.catalogues"); known {
+		t.Error("a purpose of components is one of people")
 	}
 }
 

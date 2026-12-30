@@ -8,7 +8,7 @@ info:
   tags:
   - name: k05
     description: "K05 Assistant"
-  version: "0.1.0"
+  version: "0.2.0"
   description: "K05 events (K05 LLD, sections 2 and 4), as CloudEvents 1.0. Contain references and classes\
     \ only, never question or answer text. Used by K12 (L1 record) and K15 (quality).\n"
   license:
@@ -103,6 +103,12 @@ components:
                   type: integer
                 task:
                   type: string
+                question_class:
+                  description: Class of the question for the latency targets (ADR-0040)
+                  type: string
+                  enum:
+                  - simple
+                  - complex
                 evidence:
                   $ref: "common.yaml#/$defs/EvidenceRef"
     AnswerFeedback:

@@ -51,13 +51,14 @@ func Over(client *http.Client, address string) Send {
 	}
 }
 
-// judge says whether an answer means that the message has arrived.
+// judge says whether an answer means that the message has arrived. The protocol names the states after
+// which it helps to send a message again; after every other one it does not.
 func judge(status int, content []byte) error {
-	busy := status == http.StatusTooManyRequests || status >= http.StatusInternalServerError
-	switch {
-	case busy:
+	switch status {
+	case http.StatusOK:
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		return fmt.Errorf("the collector answers with status %d", status)
-	case status != http.StatusOK:
+	default:
 		return fmt.Errorf("%w: status %d", ErrRefused, status)
 	}
 	var answer struct {

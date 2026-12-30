@@ -7,220 +7,196 @@ description: >
   size target (guideline 2.2). Part of k11.action.v1; versioned with it.
 x-mycelvion-contract: k11.action.v1
 $defs:
+  ActionType:
+    description: Action type from k11.action-types.v1 or from an admitted package
+    type: string
+    pattern: "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
+  ToolRef:
+    description: Tool with version as K04 has admitted it, e.g. mail-gateway@1.4.0
+    type: string
+    pattern: "^[a-z0-9][a-z0-9-]{1,62}@[0-9]+\\.[0-9]+\\.[0-9]+$"
+  Target:
+    description: >
+      Target of the plan step: <system>:<resource>, e.g. graph:mailbox/self or erp:company-01. The
+      operator names the targets in the configuration of K11 (K11 LLD 2.5); self is the principal's own.
+    type: string
+    minLength: 3
+    maxLength: 256
+    pattern: "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
   Declaration:
     type: object
-    required:
-    - action
-    - tool
-    - target
-    - parameters
-    - plan_step
+    required: [action, tool, target, parameters, plan_step]
+    additionalProperties: false
     properties:
       plan_step:
-        description: "Step of the agent's signed task plan; action, tool and target must match the step (ADR-0020)"
+        description: >
+          Step of the agent's signed task plan; it has to be the step of the token, and target its
+          target (ADR-0020)
         $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
       retry_of:
-        description: "Only for the one retry of a failed step: the K13 entry t.step of the failed attempt"
+        description: >
+          Only for the second attempt of a step: the K13 entry t.step of the first one, with result
+          failed, or unresolved on an idempotent tool (K11 LLD 2.4)
         $ref: "common.yaml#/$defs/EvidenceRef"
-      action:
+      action: { $ref: "#/$defs/ActionType" }
+      tool: { $ref: "#/$defs/ToolRef" }
+      target: { $ref: "#/$defs/Target" }
+      parameters: { type: object, description: Validated against the action type's schema }
+      data_class:
+        description: >
+          Highest data class of what went into the parameters, as in the plan step. K03 decides with
+          this one or that of the target, whichever is higher.
         type: string
-        description: Action type from k11.action-types.v1
-      tool:
-        type: string
-      target:
-        type: string
-      parameters:
-        type: object
-        description: "Validated against the action type's schema"
-      task:
-        type: string
+        maxLength: 64
+      task: { type: string, maxLength: 200 }
       memory_entries:
         description: K12 entries the agent wants to use for this call
         type: array
-        items:
-          $ref: "common.yaml#/$defs/Id"
+        maxItems: 50
+        items: { $ref: "common.yaml#/$defs/Id" }
   DeclarationResult:
     type: object
-    required:
-    - id
-    - result
+    required: [id, state]
     properties:
-      id:
-        $ref: "common.yaml#/$defs/Id"
-      result:
-        type: string
-        enum:
-        - allow
-        - deny
-        - refer
-      referral:
-        $ref: "common.yaml#/$defs/Id"
-      token:
-        $ref: "common.yaml#/$defs/Signature"
-      token_expires:
-        $ref: "common.yaml#/$defs/Timestamp"
-      evidence:
-        $ref: "common.yaml#/$defs/EvidenceRef"
-  Referral:
-    type: object
-    required:
-    - id
-    - declaration
-    - state
-    properties:
-      id:
-        $ref: "common.yaml#/$defs/Id"
-      declaration:
-        $ref: "common.yaml#/$defs/Id"
-      action:
-        type: string
-      parameters:
-        type: object
-      facts:
-        type: object
-        description: Detector facts shown to the approver
-      rules:
-        type: array
-        items:
-          type: string
+      id: { $ref: "common.yaml#/$defs/Id" }
       state:
+        description: >
+          open: not decided yet, or the decision was interrupted by a halt; allowed: executable until
+          token_expires; referred: waits for a person; confirmed and rejected: that person has decided;
+          expired: the token or the time for a decision ran out unused
         type: string
-        enum:
-        - pending
-        - confirmed
-        - rejected
-        - expired
-      approver:
+        enum: [open, allowed, denied, referred, confirmed, rejected, executed, withdrawn, expired]
+      result:
+        description: The decision, as soon as there is one
         type: string
+        enum: [allow, deny, refer]
+      referral: { $ref: "common.yaml#/$defs/Id" }
+      token: { $ref: "common.yaml#/$defs/Signature", description: "Action token; only in the answer to declare" }
+      token_expires: { $ref: "common.yaml#/$defs/Timestamp" }
+      execution: { $ref: "common.yaml#/$defs/Id" }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  Referral:
+    description: >
+      A declaration that waits for a person. The person sees the normalised parameters, what the
+      detectors found and which rule asks for the decision, in words.
+    type: object
+    required: [id, declaration, state]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      declaration: { $ref: "common.yaml#/$defs/Id" }
+      state: { type: string, enum: [pending, confirmed, rejected, expired] }
+      action: { type: string }
+      tool: { type: string }
+      target: { type: string }
+      purpose: { type: string }
+      principal: { type: string, description: Pseudonym of the person the action is for }
+      agent: { type: string, description: Pseudonym of the agent that declared it }
+      parameters: { type: object }
       params_hash:
         description: "Parameter hash of the normalised parameters the approval is bound to (K11 LLD 2.2, 3.4)"
         $ref: "common.yaml#/$defs/Hash"
-      target:
-        type: string
-      purpose:
-        type: string
+      facts: { $ref: "k11-rulebook.schema.yaml#/$defs/Facts" }
+      rules:
+        description: Rules that ask for the decision, as <id>@<version>
+        type: array
+        items: { type: string }
+      reasons:
+        description: The same rules in words
+        type: array
+        items: { type: string }
+      created: { $ref: "common.yaml#/$defs/Timestamp" }
+      approver: { type: string, description: Pseudonym of the person who decided }
       expires:
-        description: "End of the approval's validity for a new declaration (default 15 min, at most 24 h)"
+        description: >
+          While pending, the end of the time for the decision (24 h); after a confirmation, the end of
+          its validity for a new declaration (default 15 min, at most 24 h)
         $ref: "common.yaml#/$defs/Timestamp"
   Execution:
     type: object
-    required:
-    - id
-    - declaration
-    - state
+    required: [id, declaration, state]
     properties:
-      id:
-        $ref: "common.yaml#/$defs/Id"
-      declaration:
-        $ref: "common.yaml#/$defs/Id"
+      id: { $ref: "common.yaml#/$defs/Id" }
+      declaration: { $ref: "common.yaml#/$defs/Id" }
       state:
+        description: >
+          done, failed (the target refused or reported an error, nothing took place), blocked by a
+          guardian, not_executed, unresolved (nobody knows yet), unknown (a person could not find out)
         type: string
-        enum:
-        - done
-        - not_executed
-        - blocked
-        - unresolved
-        - failed
-        - unknown
+        enum: [done, not_executed, blocked, unresolved, failed, unknown]
+      action: { type: string }
+      tool: { type: string }
+      target: { type: string }
+      parameters: { type: object, description: Only for people who have to resolve the execution }
+      started: { $ref: "common.yaml#/$defs/Timestamp" }
       guarantee:
         type: string
         description: "Outcome guarantee of the tool from its K04 manifest (ADR-0034, K11 LLD 2.4)"
-        enum:
-        - idempotent
-        - verifiable
-        - unverifiable
+        enum: [idempotent, verifiable, unverifiable]
       resolved_by:
         type: string
         description: "Who resolved an unresolved execution: the target's answer, the observer (H5) or a person"
-        enum:
-        - target
-        - observer
-        - person
+        enum: [target, observer, person]
       block_reason:
         type: string
         description: "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
-      receipt:
-        $ref: "common.yaml#/$defs/SignatureSet"
-      target_ref:
-        type: string
-        description: "Id in the target (message id, ticket id)"
-      evidence:
-        $ref: "common.yaml#/$defs/EvidenceRef"
+      receipt: { $ref: "common.yaml#/$defs/SignatureSet" }
+      target_ref: { type: string, maxLength: 512, description: "Id in the target (message id, ticket id)" }
+      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   ExecutionResolution:
     type: object
     description: "A person's resolution of an unresolved execution of an unverifiable tool (ADR-0034)"
-    required:
-    - outcome
-    - checked
+    required: [outcome, checked]
+    additionalProperties: false
     properties:
-      outcome:
-        type: string
-        enum:
-        - done
-        - not_executed
-        - unknown
+      outcome: { type: string, enum: [done, not_executed, unknown] }
       checked:
         type: string
-        description: "Where the person checked, as a code (no free text)"
-        enum:
-        - target_system
-        - recipient
-        - not_checkable
-      target_ref:
-        type: string
-        description: "Id in the target, if the person found the action"
-  RuleDocument:
+        description: "Where the person checked, as a code (no free text); not_checkable only with unknown"
+        enum: [target_system, recipient, not_checkable]
+      target_ref: { type: string, maxLength: 512, description: "Id in the target, if the person found the action" }
+  DryRun:
     type: object
-    required:
-    - id
-    - tier
-    - reason_code
-    - owner
-    - action_types
-    - rego
+    required: [action, target]
+    additionalProperties: false
     properties:
-      id:
+      action: { $ref: "#/$defs/ActionType" }
+      tool: { $ref: "#/$defs/ToolRef" }
+      target: { $ref: "#/$defs/Target" }
+      parameters: { type: object, description: "Missing while a plan does not know them yet" }
+      data_class: { type: string, maxLength: 64 }
+      on_behalf:
+        description: >
+          Whom the action would be for; needed from a component without an access token, refused with one
+        type: object
+        required: [principal, area, purpose]
+        additionalProperties: false
+        properties:
+          principal: { type: string, maxLength: 64, description: Pseudonym }
+          agent: { type: string, maxLength: 64, description: Pseudonym }
+          area: { $ref: "common.yaml#/$defs/Area" }
+          purpose: { type: string, maxLength: 64 }
+          autonomy: { type: string, maxLength: 32 }
+      rule_document:
+        description: Evaluate with this version in place of the active one of the same document
+        type: object
+        required: [id, version]
+        additionalProperties: false
+        properties:
+          id: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleId" }
+          version: { $ref: "k11-rulebook.schema.yaml#/$defs/RuleVersion" }
+  DryRunResult:
+    type: object
+    required: [result, complete]
+    properties:
+      result: { type: string, enum: [allow, deny, refer] }
+      complete:
+        description: Whether the rulebook was evaluated; false without parameters
+        type: boolean
+      step:
+        description: What ended it, for a denial
         type: string
-        pattern: "^[a-z0-9][a-z0-9.-]{1,62}$"
-      version:
-        type: integer
-      tier:
-        type: string
-        enum:
-        - baseline
-        - default
-        - exception
-      reason_code:
-        type: string
-      owner:
-        type: string
-      source:
-        type: string
-      action_types:
-        type: array
-        items:
-          type: string
-      data_classes:
-        type: array
-        items:
-          type: string
-      relaxes:
-        type: string
-        description: "For exceptions, the default rule they relax"
-      rego:
-        type: string
-      tests:
-        type: array
-        items:
-          type: object
-      state:
-        type: string
-        enum:
-        - proposed
-        - approved
-        - shadow
-        - active
-        - superseded
-        - rejected
-      signature:
-        $ref: "common.yaml#/$defs/SignatureSet"
+        enum: [validation, rulebook]
+      rules: { type: array, items: { type: string }, description: "Rules that had a say, as <id>@<version>" }
+      rulebook: { type: string, description: Version of the rulebook that was applied }
+      params_hash: { $ref: "common.yaml#/$defs/Hash" }
+      facts: { $ref: "k11-rulebook.schema.yaml#/$defs/Facts" }

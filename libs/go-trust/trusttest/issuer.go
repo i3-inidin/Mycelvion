@@ -98,7 +98,8 @@ func (i *Issuer) Verifier(component string) *callctx.Verifier {
 }
 
 // Fail lets every request for a token fail with an error of OAuth such as invalid_grant, or with
-// temporarily_unavailable for a halt; an empty text ends that.
+// temporarily_unavailable for a halt, and K02 halts whatever else is asked about people; an empty text
+// ends that.
 func (i *Issuer) Fail(failure string) {
 	i.mu.Lock()
 	defer i.mu.Unlock()

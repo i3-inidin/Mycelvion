@@ -1,4 +1,6 @@
-# Checks the coding guideline rules that apply to the whole repository.
+# Checks the coding guideline rules that apply to the whole repository. All of them share one job,
+# because each takes seconds and a job of its own would only wait for a runner. A check that fails
+# does not keep the next ones from running.
 name: guidelines
 
 on:
@@ -9,24 +11,14 @@ on:
 permissions:
   contents: read
 
+# Naming the shell makes GitHub set pipefail: a step fails when any part of a pipe fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  file-size:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check file size limits
-        run: tools/check-file-size.sh
-
-  shell:
-    name: shell scripts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: shellcheck on every tracked script
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=style
-
-  secrets:
-    name: secret scan
+  guidelines:
+    name: guidelines
     runs-on: ubuntu-latest
     env:
       GITLEAKS_VERSION: 8.30.1
@@ -34,7 +26,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Install the pinned scanner
+      - name: Check file size limits
+        run: tools/check-file-size.sh
+      - name: shellcheck on every tracked script
+        if: ${{ !cancelled() }}
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=style
+      - name: Conventional Commits, and a co-author line for commits by agents
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: tools/ci/check-commits.sh "$BASE" "$HEAD"
+      - name: Install the pinned secret scanner
+        if: ${{ !cancelled() }}
         run: |
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
           archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
@@ -42,19 +46,6 @@ jobs:
           curl -sSfLO "$base/$archive"
           curl -sSfL "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " $archive\$" | sha256sum --check --strict
           tar -xzf "$archive" gitleaks
-      - name: Scan the whole history
+      - name: Scan the whole history for secrets
+        if: ${{ !cancelled() }}
         run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose --exit-code 1 .'
-
-  commits:
-    name: commit messages
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
-      - name: Conventional Commits, and a co-author line for commits by agents
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: tools/ci/check-commits.sh "$BASE"

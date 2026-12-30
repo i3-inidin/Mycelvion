@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"slices"
 	"sync"
 	"testing"
@@ -32,6 +33,11 @@ func (n *node) State() (halts.State, error) {
 	return n.state, n.fault
 }
 
+func (n *node) current() error {
+	_, err := n.State()
+	return err
+}
+
 func (n *node) Changed() <-chan struct{} {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -58,9 +64,14 @@ func serve(t *testing.T) (*node, *client.Client) {
 	played := &node{changed: make(chan struct{})}
 	played.set(7, "mail/send", nil)
 	installation := servicetest.New(t)
-	address := installation.Serve("k14", server.Settings{
+	handler, err := server.New(server.Settings{
 		Catalogue: Catalogue, Provided: []server.Provided{New(played, nil).Provided()}, Verifier: &callctx.Verifier{},
+		Log: slog.New(slog.DiscardHandler),
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := installation.Listen("k14", true, SendOn(handler, played.current))
 	return played, installation.Client("k09", halt.Provider(address), nil)
 }
 
@@ -122,6 +133,34 @@ func TestStream(t *testing.T) {
 	if received, refused := client.Received(err); !refused || received.Code != "k14.halted.no_majority" {
 		t.Errorf("a new stream without a majority: %v", err)
 	}
+}
+
+// Callers keep their connection to a node until the node cannot vouch for the halts. Then their next
+// call takes a new one, which can lead to another node.
+func TestSendOn(t *testing.T) {
+	played, calls := serve(t)
+	ask := func() (connection string, err error) {
+		ctx := httptrace.WithClientTrace(servicetest.Run(t), &httptrace.ClientTrace{
+			GotConn: func(got httptrace.GotConnInfo) { connection = got.Conn.LocalAddr().String() },
+		})
+		_, err = calls.Call(ctx, "getState", client.Input{}, new(halt.State))
+		return connection, err
+	}
+	first, err := ask()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second, err := ask(); err != nil || second != first {
+		t.Errorf("a caller comes over %s and then over %s, %v", first, second, err)
+	}
+	played.set(8, "mail/send", errors.New("no majority"))
+	if last, err := ask(); err == nil || last != first {
+		t.Errorf("without a majority over %s: %v", last, err)
+	}
+	within(t, 5*time.Second, "a new connection", func() bool {
+		next, _ := ask()
+		return next != "" && next != first
+	})
 }
 
 // Components follow the state with the library that all of them have.

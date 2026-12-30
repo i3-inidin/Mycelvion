@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/push"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
@@ -47,6 +48,22 @@ type Connection struct {
 	Areas  []AreaOfGroup `json:"areas"`
 	// SignIn is nil when nobody signs in over the connection.
 	SignIn *SignIn `json:"sign_in"`
+	// SCIM is nil when the IDM pushes nothing.
+	SCIM *SCIM `json:"scim"`
+}
+
+// SCIM is how an IDM pushes its people.
+type SCIM struct {
+	Tokens []BearerToken `json:"tokens"`
+	// Groups says that the IDM pushes its groups as well.
+	Groups bool `json:"groups"`
+}
+
+// BearerToken is what the operator has of a token of the IDM.
+type BearerToken struct {
+	Hash wire.Hash `json:"hash"`
+	// ValidUntil is the last day of the token.
+	ValidUntil string `json:"valid_until"`
 }
 
 // SignIn is how K02 is a client of an IDM over OpenID Connect.
@@ -119,6 +136,9 @@ func Parse(text []byte) (Configuration, error) {
 	if _, err := read.SignInClients(); err != nil {
 		return Configuration{}, err
 	}
+	if _, err := read.PushingIDMs(); err != nil {
+		return Configuration{}, err
+	}
 	return read, nil
 }
 
@@ -135,15 +155,38 @@ func (c Configuration) DirectoryAreas() (directory.Areas, error) {
 	return directory.NewAreas(c.Areas, groups)
 }
 
-// AllowedGroups returns the groups whose members come in with their first sign-in.
-func (c Configuration) AllowedGroups() directory.Allowed {
-	allowed := directory.Allowed{}
+// DirectoryRules returns how the directory follows each IDM.
+func (c Configuration) DirectoryRules() directory.Rules {
+	rules := directory.Rules{}
 	for _, connection := range c.Connections {
+		var rule directory.Rule
 		if connection.SignIn != nil {
-			allowed[connection.Issuer] = connection.SignIn.AllowedGroups
+			rule.Allowed = connection.SignIn.AllowedGroups
 		}
+		rule.GroupsPushed = connection.SCIM != nil && connection.SCIM.Groups
+		rules[connection.Issuer] = rule
 	}
-	return allowed
+	return rules
+}
+
+// PushingIDMs returns the IDMs that push their people.
+func (c Configuration) PushingIDMs() (*push.Connections, error) {
+	var listed []push.Connection
+	for _, connection := range c.Connections {
+		if connection.SCIM == nil {
+			continue
+		}
+		pushing := push.Connection{ID: connection.ID, Issuer: connection.Issuer}
+		for _, token := range connection.SCIM.Tokens {
+			last, err := time.Parse(time.DateOnly, token.ValidUntil)
+			if err != nil {
+				return nil, fmt.Errorf("connection %q: end of a token: %w", connection.ID, err)
+			}
+			pushing.Tokens = append(pushing.Tokens, push.Token{Hash: token.Hash, End: last.AddDate(0, 0, 1)})
+		}
+		listed = append(listed, pushing)
+	}
+	return push.New(listed, time.Now())
 }
 
 // SignInClients returns the units of K01 over which people sign in.

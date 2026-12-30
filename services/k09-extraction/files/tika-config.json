@@ -1,0 +1,31 @@
+{
+  "server": {
+    "endpoints": ["rmeta", "version"],
+    "maxRequestSizeBytes": 67108864
+  },
+  "pipes": {
+    "numClients": 2,
+    "forkedJvmArgs": ["-Xmx768m"],
+    "maxWaitForClientMillis": 30000
+  },
+  "parse-context": {
+    "embedded-limits": {
+      "maxDepth": 10,
+      "maxCount": 1000
+    },
+    "output-limits": {
+      "writeLimit": 10000000
+    },
+    "timeout-limits": {
+      "totalTaskTimeoutMillis": 90000,
+      "progressTimeoutMillis": 60000
+    },
+    "temp-limits": {
+      "maxTempBytes": 268435456
+    },
+    "exception-reporting": {
+      "level": "MESSAGE_REDACTED",
+      "maxLength": 2000
+    }
+  }
+}

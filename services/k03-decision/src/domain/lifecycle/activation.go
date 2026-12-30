@@ -34,8 +34,13 @@ type Signer interface {
 	Verify(ctx context.Context, statement []byte, signature jsontext.Value) error
 }
 
+// sources are the states from which a version can take each of the steps of Activate.
+var sources = map[Change][]State{
+	ToShadow: {Approved}, ToActivate: {Approved, Shadow}, ToRollBack: {Superseded},
+}
+
 // Activate puts an approved version into force, or with ToRollBack one that was in force before. When
-// something fails on the way, the rules stay as they are.
+// something fails on the way, the rules stay as they are. With ToShadow they stay in any case.
 func (a *Administration) Activate(
 	ctx context.Context, call callctx.Call, set string, number int, change Change,
 ) (*Version, error) {
@@ -47,6 +52,9 @@ func (a *Administration) Activate(
 	version, _, err := a.consider(ctx, area, set, number, change)
 	if err != nil {
 		return nil, err
+	}
+	if change == ToShadow {
+		return a.observe(ctx, version)
 	}
 	preparation, err := a.Instances.Prepare(ctx, set, number)
 	if err != nil {
@@ -85,8 +93,8 @@ func (a *Administration) switchTo(
 	return version, err
 }
 
-// consider returns a version and the rules of its area with it in force, or why it cannot come into
-// force. Its checks run again, because the other sets of the area may have changed since the proposal.
+// consider returns a version and the rules of its area with it in force, or why the step is not possible.
+// Its checks run again, because the other sets of the area may have changed since the proposal.
 func (a *Administration) consider(
 	ctx context.Context, area wire.Area, set string, number int, change Change,
 ) (*Version, *policy.Combination, error) {
@@ -117,15 +125,13 @@ func (a *Administration) consider(
 	return version, rules, err
 }
 
-// canCome returns an error unless the version can take the place of the one that is in force. Zero
-// means that there is none.
+// canCome returns an error unless the version can take the place of the one that is in force, or show
+// what it would change there. Zero means that there is none.
 func (v Version) canCome(change Change, replaced int) error {
-	switch {
-	case change == ToRollBack && v.State == Superseded:
-		return nil
-	case change != ToActivate || v.State != Approved && v.State != Shadow:
+	if !slices.Contains(sources[change], v.State) {
 		return ErrState
-	case v.BasedOn != replaced:
+	}
+	if change != ToRollBack && v.BasedOn != replaced {
 		return ErrVersion
 	}
 	return nil

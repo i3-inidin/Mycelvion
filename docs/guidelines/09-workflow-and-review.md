@@ -10,7 +10,7 @@
 
 - Messages follow **Conventional Commits**: `<type>(<scope>): <summary>`, scope is the component (`k18`) or area (`contracts`, `docs`, `ci`). Types: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `chore`, `security`.
 - The summary is imperative, at most 72 characters, in English. The body says why.
-- A breaking contract change is marked with `!` and a `BREAKING CHANGE:` footer, and gets a new major version (interface catalogue section 2).
+- A breaking contract change is marked with `!` and a `BREAKING CHANGE:` footer, and gets a new version: the next minor one while the contract is a draft below 1.0, a new major one after that (interface catalogue section 2). CI compares every contract with the base.
 - One logical change per commit; formatting-only changes in a separate commit.
 
 ## 9.3 Pull requests

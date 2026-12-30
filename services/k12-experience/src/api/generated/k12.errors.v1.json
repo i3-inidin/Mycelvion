@@ -1,11 +1,40 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k12-errors.yaml by tools/contracts/generate.py",
  "contract": "k12.errors.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
  "errors": [
+  {
+   "code": "forbidden.origin",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "A component has sent a run record with a part whose origin it cannot produce (K12 LLD 3.1). The record was not kept, because it could turn content that was read into something to learn from. Check the version of the calling component.",
+   "alert": "warning"
+  },
+  {
+   "code": "forbidden.data_request",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "K12 knows no access request with this ID, so it gives out no records. It learns of requests from the events of K17; check whether K12 follows them (K12 LLD 3.6).",
+   "alert": "warning"
+  },
+  {
+   "code": "conflict.full",
+   "status": 409,
+   "title": "The store is full",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "The person has 100 entries in their personal store, which is the most. They can delete entries they no longer need in K01, under My data.",
+   "alert": "none"
+  },
   {
    "code": "invalid.context",
    "status": 400,

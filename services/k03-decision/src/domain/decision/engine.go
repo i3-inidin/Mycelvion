@@ -19,6 +19,9 @@ const (
 	active = "active"
 	// byPerson is the autonomy when no agent is involved.
 	byPerson = "person"
+	// modelUse is the action for which the resource itself needs an admission, and model is its kind in
+	// the registry.
+	modelUse, model = "model.use", "model"
 )
 
 // ErrOutdated is a halt: this instance does not have the rules in force, or cannot be sure of it.
@@ -32,6 +35,11 @@ type Rules interface {
 // Facts knows people and services. An error is a halt.
 type Facts interface {
 	About(ctx context.Context, ids ...wire.Pseudonym) (facts.Answer, error)
+}
+
+// Admissions knows what K04 has admitted. An error is a halt.
+type Admissions interface {
+	Of(ctx context.Context, things ...facts.Registered) (map[facts.Registered]facts.Admission, error)
 }
 
 // Halts knows the halt state. An error is the halt that covers the call or one of the action types.
@@ -53,9 +61,11 @@ type Engine struct {
 	Catalogues *catalogue.Catalogues
 	Rules      Rules
 	Facts      Facts
+	Admissions Admissions
 	Halts      Halts
 	Evidence   Evidence
 	Alarm      Alarm
+	Comparer   *Comparer
 }
 
 // Decide answers a question and writes the evidence before it returns. The call has a verified token:
@@ -82,6 +92,7 @@ func (e *Engine) Decide(ctx context.Context, call callctx.Call, question Questio
 	if err != nil {
 		return Decision{}, err
 	}
+	e.Comparer.take(t)
 	return decision, nil
 }
 
@@ -133,7 +144,7 @@ func (e *Engine) checkHalts(_ context.Context, t *trial) error {
 // can be newer.
 func (e *Engine) checkPrincipal(ctx context.Context, t *trial) error {
 	token := t.call.Token
-	if err := e.learn(ctx, t, token.Subject); err != nil {
+	if err := t.learn(ctx, e.Facts, token.Subject); err != nil {
 		return err
 	}
 	principal := t.people[token.Subject]
@@ -161,10 +172,25 @@ func (e *Engine) checkDelegation(_ context.Context, t *trial) error {
 	return nil
 }
 
-// checkAdmission is step 5. There is no registry yet that could admit a model.
-func (e *Engine) checkAdmission(_ context.Context, t *trial) error {
-	if t.question.Action == "model.use" {
-		t.deny(StepAdmission, AdmissionClosed)
+// checkAdmission is step 5: K04 has admitted the model in the area of the question, for content of its
+// data class. Agents, which need an admission too, do not get past step 4 yet.
+func (e *Engine) checkAdmission(ctx context.Context, t *trial) error {
+	if t.question.Action != modelUse {
+		return nil
+	}
+	places := t.open()
+	models := make([]facts.Registered, len(places))
+	for number, index := range places {
+		models[number] = facts.Registered{Kind: model, Subject: t.question.Resources[index].ID, Area: t.call.Token.Area}
+	}
+	admissions, err := e.Admissions.Of(ctx, models...)
+	if err != nil {
+		return err
+	}
+	for number, index := range places {
+		if !admissions[models[number]].Covers(t.class(index)) {
+			t.findings[index] = Finding{Step: StepAdmission, Reason: ModelNotAdmitted}
+		}
 	}
 	return nil
 }

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k08-builder.openapi.yaml contracts/k08-builder.schemas.yaml contracts/k08-test-case.schema.yaml by tools/contracts/generate.py",
  "contract": "k08.builder.v1",
- "version": "0.3.0",
+ "version": "0.3.1",
  "consumers": [
   "k01",
   "k04",
@@ -1124,7 +1124,8 @@
      "id",
      "subject",
      "reason",
-     "state"
+     "state",
+     "manifest_hash"
     ],
     "properties": {
      "id": {
@@ -1217,7 +1218,8 @@
       }
      },
      "manifest_hash": {
-      "$ref": "#/$defs/common.Hash"
+      "$ref": "#/$defs/common.Hash",
+      "description": "Hash of the manifest that was tested: SHA-256 over its canonical JSON (RFC 8785), as K04 computes it for a version. K04 admits an agent only when both are equal.\n"
      },
      "warnings": {
       "type": "array",

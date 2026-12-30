@@ -40,8 +40,10 @@ func TestActivationGoesStepByStep(t *testing.T) {
 	}
 }
 
-func TestOnlyAVersionInTheRightStateComesIntoForce(t *testing.T) {
-	possible := map[Change][]State{ToActivate: {Approved, Shadow}, ToRollBack: {Superseded}}
+func TestOnlyAVersionInTheRightStateTakesAStep(t *testing.T) {
+	possible := map[Change][]State{
+		ToShadow: {Approved}, ToActivate: {Approved, Shadow}, ToRollBack: {Superseded},
+	}
 	for change, from := range possible {
 		for _, state := range []State{Proposed, Approved, Shadow, Active, Superseded, Rejected} {
 			world := newWorld(t)

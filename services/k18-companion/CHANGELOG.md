@@ -7,3 +7,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - Certificate, users, limits and health for a program that is not ours.
+- The calls of the program itself, only to the workloads named for it, and programs that answer some paths at another port.

@@ -8,15 +8,15 @@ info:
   tags:
   - name: k02
     description: "K02 Identity"
-  version: 0.2.0
+  version: 0.3.0
   description: >
-    K02 events (K02 LLD, sections 5 and 6), as CloudEvents 1.0. Contain pseudonyms only,
+    K02 events (K02 LLD, sections 5 to 8), as CloudEvents 1.0. Contain pseudonyms only,
     never names or e-mail addresses. Each event is published after its K13 entry exists
     (outbox) and carries the entry's reference.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k02.events.v1
-  x-mycelvion-consumers: [k01, k03, k06, k07, k09, k10, k11, k12, k14, k15, k17, k19, k20]
+  x-mycelvion-consumers: [k01, k03, k06, k07, k09, k10, k11, k12, k14, k15, k17, k19, k20, k21]
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -57,6 +57,10 @@ channels:
     address: mycelvion.k02.revocations
     messages:
       revocation: { $ref: "#/components/messages/Revocation" }
+  findings:
+    address: mycelvion.k02.findings
+    messages:
+      finding: { $ref: "#/components/messages/Finding" }
 operations:
   publishPersons:
     action: send
@@ -82,6 +86,10 @@ operations:
     action: send
     description: "K02 publishes these events on mycelvion.k02.revocations: revocation."
     channel: { $ref: "#/channels/revocations" }
+  publishFindings:
+    action: send
+    description: "K02 publishes these events on mycelvion.k02.findings: finding."
+    channel: { $ref: "#/channels/findings" }
 components:
   schemas:
     CloudEvent:
@@ -126,10 +134,15 @@ components:
                 properties:
                   order: { $ref: "common.yaml#/$defs/Id" }
                   reason: { type: string, enum: [signer, key_revoked, deprovisioned, suspended, erasure, delegation_ended, agent_withdrawn, kill_switch, review_missed, expired] }
+                  agent:
+                    description: The agent the order was for; K21 tells its responsible person
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     TaskPlanClosed:
       name: k02.task-plan.closed
-      summary: For the crossings, which drop the plan's consumed-token entries, and for K15 (estimate against actual)
+      summary: >
+        For the crossings, which drop the plan's consumed-token entries, for K15 (estimate against
+        actual) and for K21 (plans that failed)
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -140,6 +153,9 @@ components:
                 properties:
                   plan: { $ref: "common.yaml#/$defs/Id" }
                   state: { type: string, enum: [closed, failed, expired] }
+                  agent:
+                    description: The agent that filed the plan
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     PersonProvisioned:
       name: k02.person.provisioned
@@ -223,6 +239,9 @@ components:
                   reason:
                     type: string
                     enum: [delegator, responsible, admin, deprovisioned, erasure, kill_switch, review_missed, expired]
+                  agent:
+                    description: The agent that held the delegation
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     DelegationReviewDue:
       name: k02.delegation.review-due
@@ -282,3 +301,36 @@ components:
                   kind: { type: string, enum: [principal, agent, runtime, delegation, area] }
                   id: { type: string }
                   revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
+    Finding:
+      name: k02.finding
+      summary: Something about an agent or a connection that needs a person, for K21
+      description: >
+        agent_orphaned: the owner or the responsible person of an agent is not active any more;
+        agent_reassigned: both are active again; agent_grace_ended: nobody took over in time, so the agent
+        stops (K02 LLD 6.5). trust_anchor_changed: an IDM shows another anchor than the configured one (8).
+        mapped_group_missing: a group with a mapping is gone at the IDM (6.3). standing_orders_scope_drift:
+        the group for standing orders and the scope at Exchange differ (5.6). plan_refused: a task plan was
+        refused; step_refused: a token was asked for a step that is not in the plan (part 2, 4).
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - properties:
+              data:
+                type: object
+                required: [finding, evidence]
+                properties:
+                  finding:
+                    type: string
+                    enum: [agent_orphaned, agent_reassigned, agent_grace_ended, trust_anchor_changed, mapped_group_missing, standing_orders_scope_drift, plan_refused, step_refused]
+                  agent:
+                    description: In every finding about an agent or its plan
+                    allOf: [{ $ref: "#/components/schemas/Pseudonym" }]
+                  area: { $ref: "common.yaml#/$defs/Area" }
+                  due:
+                    description: "agent_orphaned: end of the grace period"
+                    allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+                  reference:
+                    description: The connection, mapping or plan it is about; never a person or an address
+                    type: string
+                    pattern: "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }

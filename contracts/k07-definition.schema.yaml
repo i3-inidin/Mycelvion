@@ -1,6 +1,6 @@
 # K07 workflow definition (contract k07.definition.v1), K07 LLD 2.
 # Definitions are registered in K04 as kind workflow and interpreted by K07.
-# Licence: AGPL-3.0-only
+# Version 0.1.0. Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k07-definition.schema.yaml
 title: K07 workflow definition

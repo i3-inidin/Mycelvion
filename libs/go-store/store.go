@@ -46,25 +46,30 @@ type Store struct {
 	failure   string
 	// report tells the health of the unit whether the database answers.
 	report func(health *unit.Health, name string, answers func() error)
+	// parts are the libraries with tables in this database.
+	parts []Part
 
 	mu   sync.Mutex
 	last []func(ctx context.Context) error
 }
 
-// Option changes how a unit uses its database.
-type Option func(opened *Store)
+// Option changes how a unit uses its database: Dispensable, or a Part for the tables of a library.
+type Option interface{ set(opened *Store) }
+
+// setting is an Option that is only a change of the store.
+type setting func(opened *Store)
+
+func (s setting) set(opened *Store) { s(opened) }
 
 // Dispensable is for a unit that does its work from memory and goes on without its database: an outage
 // is a notice in the health report then, and the unit stays ready. It waits for the database at its
 // start all the same.
-func Dispensable(opened *Store) {
-	opened.report = (*unit.Health).AddNotice
-}
+var Dispensable Option = setting(func(opened *Store) { opened.report = (*unit.Health).AddNotice })
 
 // Open connects to the database and brings its schema to the version of the program. The unit waits
 // at its start until the database can be reached; without it, the unit is not ready, unless an option
 // says otherwise. The failure is the reason callers get when the database fails, e.g. halted.log;
-// empty means unavailable.provider.
+// empty means unavailable.provider. A library with tables in this database gives them as an option.
 func Open(
 	ctx context.Context, base *unit.Base, migrations fs.FS, failure string, options ...Option,
 ) (*Store, error) {
@@ -84,7 +89,7 @@ func Open(
 		report: (*unit.Health).Add,
 	}
 	for _, option := range options {
-		option(opened)
+		option.set(opened)
 	}
 	err = base.Await(ctx, "database", func(ctx context.Context) error { return opened.explain(opened.ping(ctx)) })
 	if err != nil {

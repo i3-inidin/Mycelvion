@@ -24,9 +24,21 @@ $defs:
     - transcribe
     - speak
   Capability:
-    description: What a model can do; K10 LLD 3.1 says which one a task type needs
+    description: >
+      What a model can do; K10 LLD 3.1 says which one a task type needs. temperature says that the
+      model has such a setting; many have none any more.
     type: string
-    enum: [text, tools, json-schema, image-in, image-out, embedding, rerank, speech-in, speech-out]
+    enum:
+    - text
+    - tools
+    - json-schema
+    - temperature
+    - image-in
+    - image-out
+    - embedding
+    - rerank
+    - speech-in
+    - speech-out
   ModelId:
     description: ID of a model in the catalogue, under which K04 admits it too
     type: string
@@ -57,10 +69,19 @@ $defs:
       description: { type: string }
       parameters: { type: object, description: JSON Schema of the arguments }
   ResponseFormat:
+    description: >
+      Providers hold a model only to a schema whose objects list every property as required and allow
+      no others (additionalProperties false). They refuse any other one (invalid.model_input).
     type: object
+    required: [type]
     properties:
       type: { type: string, enum: [text, json_schema] }
       schema: { type: object, description: Needed with json_schema }
+    if:
+      properties:
+        type: { const: json_schema }
+    then:
+      required: [schema]
   Message:
     type: object
     required:
@@ -148,6 +169,7 @@ $defs:
         minimum: 1
         maximum: 64000
       temperature:
+        description: A wish; a model without the capability temperature answers with its own setting
         type: number
         minimum: 0
         maximum: 2
@@ -165,7 +187,7 @@ $defs:
     properties:
       input_tokens: { type: integer, minimum: 0 }
       output_tokens: { type: integer, minimum: 0 }
-      cost_cents: { type: number, minimum: 0, description: Exact, with fractions of a cent }
+      cost_cents: { type: number, minimum: 0, description: "Exact, with fractions of a cent" }
       estimated: { type: boolean, description: The provider gave no number of tokens; K10 counted them }
   GenerationResult:
     type: object

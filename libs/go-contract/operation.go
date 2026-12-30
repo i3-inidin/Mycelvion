@@ -31,6 +31,7 @@ const (
 	jsonType    = "application/json"
 	problemType = "application/problem+json"
 	formType    = "application/x-www-form-urlencoded"
+	partsType   = "multipart/form-data"
 	streamType  = "text/event-stream"
 )
 
@@ -239,6 +240,8 @@ func (o *Operation) CheckRequest(contentType string, body []byte) (string, error
 		return mediaType, o.contract.checkJSON("body", name, body)
 	case mediaType == formType:
 		return mediaType, o.contract.checkForm(name, string(body))
+	case mediaType == partsType:
+		return mediaType, o.contract.checkParts(name, contentType, body)
 	}
 	return mediaType, nil
 }
@@ -293,9 +296,4 @@ func (o *Operation) CheckEvent(name string, data []byte) error {
 		return &Fault{"stream", []string{fmt.Sprintf("event %.64s is not in the contract", name)}}
 	}
 	return o.contract.checkJSON("event", schema, data)
-}
-
-// isJSON reports whether a media type is JSON.
-func isJSON(mediaType string) bool {
-	return mediaType == jsonType || strings.HasSuffix(mediaType, "+json")
 }

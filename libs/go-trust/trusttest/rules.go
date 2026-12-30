@@ -123,7 +123,8 @@ func (r *Rules) decideBatch(_ context.Context, request *server.Request) (*server
 	results := make([]bool, len(batch.Items))
 	for index, resource := range batch.Items {
 		allowed, err := r.answer(request, decision.Question{
-			Action: batch.Action, Resource: resource, DataClass: batch.DataClass, Session: batch.Session,
+			Action: batch.Action, Resource: resource, DataClass: batch.DataClass, ActionType: batch.ActionType,
+			SecondPerson: batch.SecondPerson, Session: batch.Session,
 		})
 		if err != nil {
 			return nil, err

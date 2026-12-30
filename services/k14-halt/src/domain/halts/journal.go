@@ -40,6 +40,8 @@ type Entry struct {
 	Halt      *HaltChange    `json:"halt,omitzero"`
 	Release   *ReleaseChange `json:"release,omitzero"`
 	Gap       *Gap           `json:"gap,omitzero"`
+	// Late says that a mark covers the entry: one that stands before it or has arrived.
+	Late bool `json:"late,omitzero"`
 }
 
 // HaltChange has the fields of the evidence type k14.halt.
@@ -71,7 +73,8 @@ type ReleaseChange struct {
 	Decision          wire.ID        `json:"decision,omitzero"`
 }
 
-// Gap has the fields of the evidence type k14.journal.gap.
+// Gap has the fields of the evidence type k14.journal.gap: since when entries had to wait, when K13 took
+// entries again, and how many had to wait until then.
 type Gap struct {
 	From    wire.Timestamp `json:"from"`
 	To      wire.Timestamp `json:"to"`

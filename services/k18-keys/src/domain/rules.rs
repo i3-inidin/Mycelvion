@@ -1,6 +1,8 @@
 //! The key rules: what every purpose is for, who may use its keys and how long they live (K18 LLD
 //! 3 and 4.3, contract `k18.key-rules.v1`).
 
+mod operation;
+
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -11,24 +13,9 @@ use serde::Deserialize;
 use super::keys::Kind;
 use super::rings::RingKind;
 
-const DAY: Duration = Duration::from_hours(24);
+pub use operation::Operation;
 
-/// What is done with a key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Operation {
-    /// Make a signature.
-    Sign,
-    /// Wrap a data key.
-    Wrap,
-    /// Open a wrapped data key.
-    Unwrap,
-    /// Create a ring, or a key that exists only on request.
-    Create,
-    /// Create a new version.
-    Rotate,
-    /// Destroy a ring or a version of its key.
-    Destroy,
-}
+const DAY: Duration = Duration::from_hours(24);
 
 /// What stops other purposes and not this one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -95,6 +82,19 @@ impl Rule {
         named.iter().any(|each| each == caller || each == number)
     }
 
+    /// Reports whether a caller may do anything at all with the keys of the purpose.
+    #[must_use]
+    pub fn concerns(&self, caller: &str) -> bool {
+        let mut operations = Operation::ALL.into_iter();
+        operations.any(|operation| self.allows(operation, caller))
+    }
+
+    /// Reports whether the keys sign, so that others need their verification keys.
+    #[must_use]
+    pub fn signs(&self) -> bool {
+        !self.algorithms.is_empty()
+    }
+
     /// Returns the kinds of the keys: one or two that sign, or one that wraps.
     #[must_use]
     pub fn kinds(&self) -> Vec<Kind> {
@@ -152,7 +152,7 @@ impl Rule {
                 "an algorithm that no key store has",
             ),
             (
-                is_dual && (has_ring || !are_a_pair(&self.algorithms)),
+                is_dual && (!self.is_in_catalogue() || !are_a_pair(&self.algorithms)),
                 "algorithms that do not sign together",
             ),
             (has_other_use, "a use that its keys cannot serve"),

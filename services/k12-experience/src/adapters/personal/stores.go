@@ -1,0 +1,229 @@
+// Package personal opens the personal stores of people (K12 LLD 2.3). K18 unwraps the key of a store
+// only for a request that carries the token of its person. So nobody else gets in, K12 itself included,
+// and no unwrapped key outlives the request.
+package personal
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/entries"
+)
+
+// purpose has a ring for each person in K18.
+const purpose = "k12.user"
+
+// errDeleted is returned when somebody deletes an entry in the moment in which it is added twice.
+var errDeleted = errors.New("the entry was deleted while it was added")
+
+// Keys creates rings, and wraps and unwraps data keys; keys.Service does.
+type Keys interface {
+	CreateRing(ctx context.Context, ring keys.Ring) error
+	NewDataKey(ctx context.Context, purpose, ring, binding string) (*keys.DataKey, error)
+	OpenDataKey(ctx context.Context, key wire.KeyRef, wrapped []byte, binding string) (*keys.DataKey, error)
+}
+
+// Rows keeps what is sealed; postgres.Store does.
+type Rows interface {
+	Personal(ctx context.Context, person wire.Pseudonym) (entries.Store, bool, error)
+	AddPersonal(ctx context.Context, person wire.Pseudonym, key wire.KeyRef, wrapped []byte) error
+	AddEntry(ctx context.Context, person wire.Pseudonym, kept entries.Kept) (bool, error)
+	ChangeEntry(ctx context.Context, person wire.Pseudonym, id wire.ID, sealed []byte) (bool, error)
+	DeleteEntry(ctx context.Context, person wire.Pseudonym, id wire.ID) (bool, error)
+}
+
+// Stores opens personal stores. The person of every method is the subject of the request's token.
+type Stores struct {
+	keys Keys
+	rows Rows
+	now  func() time.Time
+}
+
+// New returns the personal stores of an installation.
+func New(keys Keys, rows Rows, now func() time.Time) *Stores {
+	return &Stores{keys, rows, now}
+}
+
+// content is what is sealed of an entry. The hash is that of the instruction in the request, which a
+// repeat must match.
+type content struct {
+	Entry   entries.Entry `json:"entry"`
+	Request wire.Hash     `json:"request"`
+}
+
+// Entries returns everything in the store of a person, the newest first. Who has never written has no
+// store, and nothing is remembered then.
+func (s *Stores) Entries(ctx context.Context, person wire.Pseudonym) ([]entries.Entry, error) {
+	store, _, err := s.rows.Personal(ctx, person)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]entries.Entry, 0, len(store.Entries))
+	if len(store.Entries) == 0 {
+		return list, nil
+	}
+	key, err := s.keys.OpenDataKey(ctx, store.Key, store.Wrapped, binding(person))
+	if err != nil {
+		return nil, err
+	}
+	for _, kept := range store.Entries {
+		found, err := open(key, person, kept)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, found.Entry)
+	}
+	entries.Newest(list)
+	return list, nil
+}
+
+// Add keeps an instruction. The first one of a person creates their ring, with their token. A repeat of
+// a request returns the entry it has made.
+func (s *Stores) Add(
+	ctx context.Context, person wire.Pseudonym, request string, said entries.Instruction,
+) (entries.Entry, error) {
+	store, key, err := s.enter(ctx, person)
+	if err != nil {
+		return entries.Entry{}, err
+	}
+	canonical, err := wire.Canonical(said)
+	if err != nil {
+		return entries.Entry{}, err
+	}
+	added := content{Entry: said.Entry(wire.At(s.now())), Request: wire.SHA256(canonical)}
+	if before, found := store.For(request); found {
+		return repeated(key, person, before, added.Request)
+	}
+	sealed, err := seal(key, person, added)
+	if err != nil {
+		return entries.Entry{}, err
+	}
+	fresh, err := s.rows.AddEntry(ctx, person, entries.Kept{ID: added.Entry.ID, Request: request, Sealed: sealed})
+	if err != nil || fresh {
+		return added.Entry, err
+	}
+	// The same request came twice at the same time, and the other one was faster.
+	store, _, err = s.rows.Personal(ctx, person)
+	if err != nil {
+		return entries.Entry{}, err
+	}
+	before, found := store.For(request)
+	if !found {
+		return entries.Entry{}, errDeleted
+	}
+	return repeated(key, person, before, added.Request)
+}
+
+// enter returns the store of a person with its key, and creates both for the first entry.
+func (s *Stores) enter(ctx context.Context, person wire.Pseudonym) (entries.Store, *keys.DataKey, error) {
+	store, found, err := s.rows.Personal(ctx, person)
+	if err == nil && !found {
+		store, err = s.create(ctx, person)
+	}
+	if err != nil {
+		return store, nil, err
+	}
+	key, err := s.keys.OpenDataKey(ctx, store.Key, store.Wrapped, binding(person))
+	return store, key, err
+}
+
+// create makes the ring and the data key of a person. When two first entries come at the same time, the
+// key of the faster one counts.
+func (s *Stores) create(ctx context.Context, person wire.Pseudonym) (entries.Store, error) {
+	ring := keys.Ring{Purpose: purpose, Holder: person}
+	if err := s.keys.CreateRing(ctx, ring); err != nil {
+		return entries.Store{}, err
+	}
+	key, err := s.keys.NewDataKey(ctx, purpose, ring.ID(), binding(person))
+	if err != nil {
+		return entries.Store{}, err
+	}
+	if err := s.rows.AddPersonal(ctx, person, key.Key, key.Wrapped); err != nil {
+		return entries.Store{}, err
+	}
+	store, _, err := s.rows.Personal(ctx, person)
+	return store, err
+}
+
+// Change gives an entry another text. An empty text leaves the entry as it is.
+func (s *Stores) Change(
+	ctx context.Context, person wire.Pseudonym, id wire.ID, text string,
+) (entries.Entry, error) {
+	store, _, err := s.rows.Personal(ctx, person)
+	if err != nil {
+		return entries.Entry{}, err
+	}
+	place := slices.IndexFunc(store.Entries, func(kept entries.Kept) bool { return kept.ID == id })
+	if place < 0 {
+		return entries.Entry{}, entries.ErrUnknown
+	}
+	key, err := s.keys.OpenDataKey(ctx, store.Key, store.Wrapped, binding(person))
+	if err != nil {
+		return entries.Entry{}, err
+	}
+	found, err := open(key, person, store.Entries[place])
+	if err != nil || text == "" {
+		return found.Entry, err
+	}
+	found.Entry.Text, found.Entry.Changed = text, wire.At(s.now())
+	sealed, err := seal(key, person, found)
+	if err != nil {
+		return entries.Entry{}, err
+	}
+	changed, err := s.rows.ChangeEntry(ctx, person, id, sealed)
+	if err == nil && !changed {
+		err = entries.ErrUnknown
+	}
+	return found.Entry, err
+}
+
+// Delete deletes an entry. It needs no key, so it works without K18.
+func (s *Stores) Delete(ctx context.Context, person wire.Pseudonym, id wire.ID) error {
+	deleted, err := s.rows.DeleteEntry(ctx, person, id)
+	if err == nil && !deleted {
+		return entries.ErrUnknown
+	}
+	return err
+}
+
+// repeated returns the entry that a request has made before, if it has asked for the same.
+func repeated(
+	key *keys.DataKey, person wire.Pseudonym, before entries.Kept, request wire.Hash,
+) (entries.Entry, error) {
+	found, err := open(key, person, before)
+	if err == nil && found.Request != request {
+		err = entries.ErrOther
+	}
+	return found.Entry, err
+}
+
+// binding ties the data key of a store to its person.
+func binding(person wire.Pseudonym) string { return "k12.personal/" + string(person) }
+
+// place names where an entry is sealed, so that nobody can exchange rows.
+func place(person wire.Pseudonym, id wire.ID) string {
+	return binding(person) + "/" + string(id)
+}
+
+// seal returns an entry as it goes into the database.
+func seal(key *keys.DataKey, person wire.Pseudonym, sealed content) ([]byte, error) {
+	text, err := json.Marshal(sealed)
+	if err != nil {
+		return nil, err
+	}
+	return key.Seal(text, place(person, sealed.Entry.ID))
+}
+
+// open returns what seal has sealed.
+func open(key *keys.DataKey, person wire.Pseudonym, kept entries.Kept) (found content, err error) {
+	text, err := key.Open(kept.Sealed, place(person, kept.ID))
+	if err != nil {
+		return found, err
+	}
+	return found, json.Unmarshal(text, &found)
+}

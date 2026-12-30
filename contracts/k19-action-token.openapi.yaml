@@ -5,252 +5,243 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
-  description: "Issue, consume and revoke action tokens (K19 LLD). Issue and consume only for K11 (mTLS\
-    \ identity). Principal, agent and runtime key come from the forwarded access token (audience k19),\
-    \ never from the body. Each token is bound to one step of a signed task plan (ADR-0020); one\
-    \ replacement per step, against the failure entry in K13. Token claims: k19-action-token.schema.yaml.\n"
+  version: "0.4.0"
+  description: >
+    Issue, consume and revoke action tokens (K19 LLD). K11 issues with the access token of the agent's
+    step (audience k19): principal, agent, delegation, area and plan step come from it, and what the
+    token says about the action comes from the decision K11 has signed (k11.decision.v1). Everything
+    after the issue is between components: a token has to be consumed, revoked and listed also when the
+    access token is over (ADR-0038, I-23). K02 and K18 revoke through their events. Claims of the
+    token: k19-action-token.schema.yaml. Errors: k19-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k19.action-token.v1
-  x-mycelvion-consumers:
-  - k11
-  - k14
-  - k02
-  - k20
+  x-mycelvion-consumers: [k11, k14, k20]
 servers:
-- url: "https://k19-token.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: "https://k19-token.{namespace}.svc"
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
 tags:
-- name: Tokens
+  - name: Tokens
+  - name: Revocations
 paths:
   /v1/tokens:
     post:
-      tags:
-      - Tokens
+      tags: [Tokens]
       operationId: issue
-      description: "Issue. Returns: issued and sealed in K13."
+      x-mycelvion-consumers: [k11]
+      security:
+        - mtls: []
+          accessToken: []
+      summary: Issue the token for one attempt of a plan step
+      description: >
+        Issue the token for one attempt of a plan step. K19 compares the decision of K11 with the access
+        token, asks K16 for the reservation and K03 once more, and seals the token in K13 before K18
+        signs it. An attempt gets one token at most. The same key with the same request gets the token
+        with the same jti again, signed anew, because K19 keeps no token.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required:
-              - declaration
-              - plan_step
-              - params
-              - decisions
-              properties:
-                declaration:
-                  $ref: "common.yaml#/$defs/Id"
-                plan_step:
-                  $ref: "k02-identity.plans.schemas.yaml#/$defs/PlanStepRef"
-                retry_of:
-                  description: "Only for the one retry of the step: the K13 entry t.step of the first\
-                    \ attempt, with result failed, or unresolved on an idempotent tool (ADR-0034). For\
-                    \ any other unresolved write K19 answers 409 until K11 has resolved it per the tool's\
-                    \ outcome guarantee; unknown and blocked are never retried; a second failure closes the plan.\
-                    \ K19 checks sequence and hash against K13 (ADR-0038)."
-                  $ref: "common.yaml#/$defs/EvidenceRef"
-                params:
-                  $ref: "common.yaml#/$defs/Hash"
-                frame:
-                  type: object
-                  properties:
-                    resources:
-                      type: string
-                    max_calls:
-                      type: integer
-                    max_items:
-                      type: integer
-                decisions:
-                  type: object
-                  required:
-                  - k03
-                  - k16
-                  - k11
-                  properties:
-                    k03:
-                      $ref: "common.yaml#/$defs/Id"
-                    k16:
-                      $ref: "common.yaml#/$defs/Id"
-                    k11:
-                      description: "Signed rulebook decision (JWS, key k11.decision)"
-                      $ref: "common.yaml#/$defs/Signature"
-                    approval:
-                      $ref: "common.yaml#/$defs/Id"
+            schema: { $ref: "#/components/schemas/IssueRequest" }
       responses:
         "201":
           description: Issued and sealed in K13
           content:
             application/json:
-              schema:
-                type: object
-                required:
-                - token
-                - jti
-                - expires
-                - evidence
-                properties:
-                  token:
-                    $ref: "common.yaml#/$defs/Signature"
-                  jti:
-                    $ref: "common.yaml#/$defs/Id"
-                  expires:
-                    $ref: "common.yaml#/$defs/Timestamp"
-                  evidence:
-                    $ref: "common.yaml#/$defs/EvidenceRef"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "503":
-          $ref: "#/components/responses/Halted"
+              schema: { $ref: "#/components/schemas/IssuedToken" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/tokens/{jti}":
     get:
-      tags:
-      - Tokens
+      tags: [Tokens]
       operationId: getTokenState
-      description: "Get token state. Returns: state."
+      x-mycelvion-consumers: [k11, k20]
+      summary: State of a token; it answers during a halt too
+      description: State of a token. It answers during a halt too.
       parameters:
-      - $ref: "#/components/parameters/Jti"
+        - $ref: "#/components/parameters/Jti"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: State
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/TokenState"
-        "404":
-          $ref: "#/components/responses/Invalid"
+              schema: { $ref: "#/components/schemas/TokenState" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/tokens/{jti}/consume":
     post:
-      tags:
-      - Tokens
+      tags: [Tokens]
       operationId: consume
-      summary: Atomic consumption before execution; mismatches change nothing
-      description: "Atomic consumption before execution; mismatches change nothing."
+      x-mycelvion-consumers: [k11]
+      summary: Use a token up, immediately before the execution
+      description: >
+        Use a token up, immediately before the execution. It works once, and only the answer 200 permits
+        the execution. After 503, or when the answer is lost, the token counts as used up and nothing
+        may be executed with it. A wrong hash changes nothing (k19.conflict.mismatch); a token that is
+        used up, revoked, expired or of an older epoch gives k19.conflict.token_state.
       parameters:
-      - $ref: "#/components/parameters/Jti"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Jti"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-              - params
+              required: [params]
+              additionalProperties: false
               properties:
                 params:
+                  description: Hash of the parameters K11 is about to execute, computed anew (K11 LLD 2.2)
                   $ref: "common.yaml#/$defs/Hash"
-                  description: Hash K11 computed itself
-                items:
-                  type: integer
-                  description: "For read frames, items consumed by this use"
       responses:
         "200":
-          description: Consumed (or budget decremented)
+          description: Used up; the caller may execute
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/TokenState"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "503":
-          $ref: "#/components/responses/Halted"
+              schema: { $ref: "#/components/schemas/TokenState" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   "/v1/tokens/{jti}/revoke":
     post:
-      tags:
-      - Tokens
+      tags: [Tokens]
       operationId: revoke
-      description: "Revoke. Returns: invalid."
+      x-mycelvion-consumers: [k11, k14]
+      summary: Revoke one token; it works during a halt too
+      description: >
+        Revoke one token. It works during a halt too. The answer is the state afterwards; a token that
+        was used up before stays used up. An answer is only given once the revocation is stored; its
+        entry in K13 and its event follow (K19 LLD 5).
       parameters:
-      - $ref: "#/components/parameters/Jti"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Jti"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-              - reason
+              required: [reason]
+              additionalProperties: false
               properties:
                 reason:
+                  description: "withdrawn: K11, the declaration was withdrawn or ended; halt: K14"
                   type: string
-                  enum:
-                  - withdrawn
-                  - halt
-                  - delegation_revoked
-                  - runtime_killed
-                  - key_locked
+                  enum: [withdrawn, halt]
       responses:
         "200":
-          description: Invalid
+          description: State afterwards
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/TokenState"
+              schema: { $ref: "#/components/schemas/TokenState" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/revocations:
-    post:
-      tags:
-      - Tokens
-      operationId: revokeBulk
-      summary: "Revoke all open tokens matching a scope (K14, K02)"
-      description: "Revoke all open tokens matching a scope (K14, K02)."
+    get:
+      tags: [Revocations]
+      operationId: listRevocations
+      x-mycelvion-consumers: [k11, k20]
+      summary: Current epoch and the revoked tokens that have not expired yet
+      description: >
+        Current epoch and the revoked tokens that have not expired yet. A verifier follows
+        k19.events.v1 first and then reads this list, at its start and after it had lost the events.
+        It answers during a halt too. The purpose is system.revocations.
       parameters:
-      - $ref: "#/components/parameters/Run"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - scope
-              properties:
-                scope:
-                  type: string
-                  enum:
-                  - installation
-                  - area
-                  - agent
-                  - runtime
-                  - delegation
-                  - task
-                  - action_type
-                  - tool
-                target:
-                  type: string
-                reason:
-                  type: string
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: Count of revoked tokens
+          description: Epoch and revoked tokens
           content:
             application/json:
               schema:
                 type: object
+                required: [epoch, revoked, as_of]
                 properties:
+                  epoch: { $ref: "#/components/schemas/Epoch" }
                   revoked:
-                    type: integer
+                    description: jti of every token that was revoked and has not expired yet
+                    type: array
+                    items: { $ref: "common.yaml#/$defs/Id" }
+                  as_of: { $ref: "common.yaml#/$defs/Timestamp" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
+    post:
+      tags: [Revocations]
+      operationId: revokeBulk
+      x-mycelvion-consumers: [k14]
+      summary: Revoke all open tokens a halt applies to; it works during a halt too
+      description: >
+        Revoke all open tokens a halt applies to (K14 LLD 3.6). It works during a halt too. A request
+        for a token that is under way at the same moment gets none either.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope, reason]
+              additionalProperties: false
+              properties:
+                scope:
+                  description: "Scope of the halt in k14.halt.v1; task is a run"
+                  type: string
+                  enum: [installation, area, agent, task, action_type, tool]
+                target:
+                  description: What the halt applies to; a tool without a version means every version
+                  $ref: "k14-halt.schemas.yaml#/$defs/Target"
+                reason:
+                  type: string
+                  enum: [halt]
+              oneOf:
+                - properties: { scope: { const: installation }, target: false }
+                - properties: { scope: { enum: [area, agent, task, action_type, tool] } }
+                  required: [target]
+      responses:
+        "200":
+          description: Number of tokens that were open until now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
       type: mutualTLS
-      description: TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID); required on every call (ADR-0038).
+      description: >
+        TLS 1.3 with X25519MLKEM768 and the caller's ML-DSA-65 certificate from K22 (SPIFFE-style ID);
+        required on every call (ADR-0038).
     accessToken:
       type: http
       scheme: bearer
@@ -261,72 +252,106 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema:
-        type: string
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
     Idempotency:
       name: Idempotency-Key
       in: header
       required: true
-      schema:
-        type: string
-        maxLength: 128
+      schema: { type: string, maxLength: 128 }
     Jti:
       name: jti
       in: path
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
     Invalid:
       description: Invalid request or not found
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Conflict:
       description: Conflict with the current state or idempotency key
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
+      description: >
+        Halted, or a dependency (K03, K13, K14, K16, K18) unavailable; the caller must halt, not retry
+        blindly
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
   schemas:
+    Epoch:
+      description: >
+        Epoch of the ledger. Every later one is higher; tokens of an earlier one are invalid (K19 LLD 6)
+      type: integer
+      minimum: 0
+    IssueRequest:
+      type: object
+      required: [decision, question, runtime_key]
+      additionalProperties: false
+      properties:
+        decision:
+          description: >
+            Decision K11 has signed for the declaration (k11.decision.v1), at most 60 seconds old. Action,
+            tool, target, parameter hash, longest lifetime and the decisions behind it come from it.
+          $ref: "common.yaml#/$defs/Signature"
+        question:
+          description: >
+            The question K11 asked K03 for this decision. K19 asks it once more with the token of this
+            call, because a decision of K03 cannot be looked up (K03 LLD, L03-7).
+          $ref: "k03-decision.schemas.yaml#/$defs/DecisionRequest"
+        runtime_key:
+          description: >
+            Thumbprint (RFC 7638) of the key the agent's step token was bound to; it becomes cnf of the
+            action token. The access token of this call cannot name it, because an exchanged token is
+            bound to the key of K11 (RFC 9449). Only K11 compares it again, before it executes.
+          type: string
+          pattern: "^[A-Za-z0-9_-]{43}$"
+        retry_of:
+          description: >
+            Only for attempt 2, and then required: the K13 entry t.step of the first attempt, with result
+            failed, or unresolved on an idempotent tool (ADR-0034). K19 answers
+            k19.conflict.outcome_unresolved while the token of the first attempt is still open.
+          $ref: "common.yaml#/$defs/EvidenceRef"
+    IssuedToken:
+      type: object
+      required: [token, jti, expires, evidence]
+      properties:
+        token: { $ref: "common.yaml#/$defs/Signature" }
+        jti: { $ref: "common.yaml#/$defs/Id" }
+        expires: { $ref: "common.yaml#/$defs/Timestamp" }
+        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     TokenState:
       type: object
-      required:
-      - jti
-      - state
-      - epoch
+      required: [jti, state, epoch, expires]
       properties:
-        jti:
-          $ref: "common.yaml#/$defs/Id"
+        jti: { $ref: "common.yaml#/$defs/Id" }
         state:
+          description: "reserved: can be used once; consumed: used up; invalid: revoked or expired"
           type: string
-          enum:
-          - reserved
-          - consumed
-          - invalid
-        epoch:
-          type: integer
-        remaining_calls:
-          type: integer
-        expires:
-          $ref: "common.yaml#/$defs/Timestamp"
+          enum: [reserved, consumed, invalid]
+        reason:
+          description: Why a token is invalid; missing when its time is over
+          $ref: "#/components/schemas/RevocationReason"
+        epoch: { $ref: "#/components/schemas/Epoch" }
+        expires: { $ref: "common.yaml#/$defs/Timestamp" }
+    RevocationReason:
+      description: >
+        withdrawn: by K11; halt: by K14; delegation_revoked, runtime_stopped, plan_closed,
+        identity_revoked: events of K02; key_locked, restore: events of K18, or data lost by the ledger;
+        replaced: the token never left K19, and a later decision for the same attempt took its place
+      type: string
+      enum: [withdrawn, halt, delegation_revoked, runtime_stopped, plan_closed, identity_revoked, key_locked,
+             restore, replaced]

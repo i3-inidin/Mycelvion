@@ -1,0 +1,129 @@
+// The browser of a person. It knows nothing about the platform: it opens pages, keeps cookies, follows
+// redirects and fills in the login form of the identity provider.
+
+package outside
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+)
+
+const (
+	// Metadata is where the identity provider describes itself.
+	Metadata = "https://" + ProviderHost + "/realms/" + realmName + "/.well-known/openid-configuration"
+
+	// maxRedirects is where a browser stops following, maxPage how much of a page it reads.
+	maxRedirects = 10
+	maxPage      = 1 << 20
+	pageWait     = 30 * time.Second
+)
+
+// loginForm finds where the login form of a page leads.
+var loginForm = regexp.MustCompile(`<form[^>]*\saction="([^"]+)"`)
+
+// Way returns the way of a browser to the outside world. Places say for each host where it is, because
+// nobody else knows the names of this world.
+func Way(directory string, places map[string]string) (*http.Transport, error) {
+	trust, err := Trust(directory)
+	if err != nil {
+		return nil, err
+	}
+	return &http.Transport{
+		TLSClientConfig: trust, ForceAttemptHTTP2: true, TLSHandshakeTimeout: pageWait,
+		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(address)
+			if err != nil {
+				return nil, err
+			}
+			place, known := places[host]
+			if !known {
+				return nil, fmt.Errorf("there is no %s in the outside world", host)
+			}
+			var dialer net.Dialer
+			return dialer.DialContext(ctx, network, net.JoinHostPort(place, port))
+		},
+	}, nil
+}
+
+// Browser is the browser of one person.
+type Browser struct {
+	client *http.Client
+	page   string
+}
+
+// NewBrowser returns a browser without any cookies. Its way ends at Home, which K01 reads.
+func NewBrowser(way http.RoundTripper) (*Browser, error) {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		return nil, err
+	}
+	return &Browser{client: &http.Client{
+		Jar: jar, Transport: way, Timeout: pageWait,
+		CheckRedirect: func(next *http.Request, before []*http.Request) error {
+			if strings.HasPrefix(next.URL.String(), Home) {
+				return http.ErrUseLastResponse
+			}
+			if len(before) >= maxRedirects {
+				return errors.New("the redirects have no end")
+			}
+			return nil
+		},
+	}}, nil
+}
+
+// Open goes to an address. It returns the address at Home at which the way ends, or nil when a page
+// wants something from the person first.
+func (b *Browser) Open(ctx context.Context, address string) (*url.URL, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, err
+	}
+	return b.send(request)
+}
+
+// Login fills in the login form on the page and sends it.
+func (b *Browser) Login(ctx context.Context, name, password string) (*url.URL, error) {
+	found := loginForm.FindStringSubmatch(b.page)
+	if found == nil {
+		return nil, fmt.Errorf("there is no login form on the page:\n%s", b.page)
+	}
+	form := url.Values{"username": {name}, "password": {password}}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, html.UnescapeString(found[1]),
+		strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return b.send(request)
+}
+
+// Page returns what the person sees.
+func (b *Browser) Page() string { return b.page }
+
+// send sends a request and keeps the page that the browser gets to.
+func (b *Browser) send(request *http.Request) (*url.URL, error) {
+	response, err := b.client.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = response.Body.Close() }()
+	text, err := io.ReadAll(io.LimitReader(response.Body, maxPage))
+	if err != nil {
+		return nil, err
+	}
+	b.page = string(text)
+	if response.StatusCode != http.StatusFound && response.StatusCode != http.StatusSeeOther {
+		return nil, nil
+	}
+	return response.Location()
+}

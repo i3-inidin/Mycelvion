@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.6 (`t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 30 Dec 2026, draft 0.7 (exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-tool.openapi.yaml`](../../../contracts/k11-tool.openapi.yaml), [`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -44,7 +44,7 @@ flowchart LR
 
 ## 2. Action types
 
-The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml) defines per action type: parameter JSON Schema, mode (`read`, `write`, `change` or `delete`, ADR-0022), tool class, which parameters are content (checked by detectors), default token lifetime, and the K16 limit quantities it produces. Each product action type is also a Cedar action in K03's schema (under `execute` or `approve`); installation types come from packages (2.3). Stage 2 starts with `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`, and the internal `skill.publish` (class A, target K04, used by the K12 publisher) and `workflow.start` (class A, target K07: an agent hands work to people through an admitted workflow, K06 LLD 2.2). A dry run (`POST /v1/rulebook/evaluate`) runs schema, detectors and rulebook without state, token or execution, for K08 test runs and for testing proposed rule document versions.
+The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml) defines per action type: parameter JSON Schema, mode (`read`, `write`, `change` or `delete`, ADR-0022), tool class, which parameters are content (checked by detectors), which hold the addresses the action reaches (`recipients`) or an amount (`amount`), default token lifetime, and the K16 limit quantities it produces. Each product action type is also a Cedar action in K03's schema (under `execute` or `approve`); installation types come from packages (2.3). Stage 2 starts with `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`, and the internal `skill.publish` (class A, target K04, used by the K12 publisher) and `workflow.start` (class A, target K07: an agent hands work to people through an admitted workflow, K06 LLD 2.2). A dry run (`POST /v1/rulebook/evaluate`) runs schema, detectors and rulebook without state, token or execution, for K08 test runs and for testing proposed rule document versions.
 
 ### 2.1 Tool classes
 
@@ -58,15 +58,15 @@ The catalogue [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml
 
 Parameters are normalised **once**, at declaration, so that K11, K19, K20 and the approver all see the same values:
 
-1. The declaration API validates the parameters against the action type's schema. Every write type has `additionalProperties: false`; unknown fields are rejected, never dropped.
-2. It applies the schema defaults and the derived defaults the action type names (e.g. `from` = the principal's mailbox for `mail.send`). Strings are converted to Unicode NFC; numbers must lie in the I-JSON range (RFC 7493).
-3. The normalised parameters are stored with the declaration. From then on only they are used: by the rulebook, shown to the approver, hashed and executed.
-4. `params` = SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K19 LLD 1).
-5. `content_hash` = SHA-256 over the RFC 8785 canonical JSON of `{"params": <normalised parameters>, "bodies": [<SHA-256 of each content body>]}`. Bodies are the payloads K11 adds and the agent never passes (e.g. attachments fetched from K09), in the order of the action type's `content` list and, within it, array order.
-6. Tool adapters build the request only from the normalised parameters, the bodies and fixed constants of the action type; they never add or change a field that carries meaning. They never use batching endpoints (e.g. Microsoft Graph `$batch`): one request per action.
+1. **Read:** one JSON object as RFC 7493 wants it: no member twice, no half characters. A number is at most 2^53 - 1 in size and keeps its value as a double. Names an agent makes up (`inputs` of `workflow.start`) are in Unicode NFC.
+2. **Complete:** texts are converted to NFC. An optional member that is an empty list or an empty text is left out, because a translator cannot tell it from a missing one; if the schema has a default for it, it stays as declared. Then the schema defaults apply to missing members, and the derived defaults the action type names (`derived`; for `mail.send`, `from` = the target of the declaration). A declared value of a derived member has to be the same.
+3. **Check:** the result has to match the action type's schema, formats of times and dates included. Every write type has `additionalProperties: false`; unknown fields are rejected, never dropped. The schemas allow each value in one form only, so that nobody can read it differently: addresses without display names, quotes or comments, times in UTC and whole seconds, no control characters in texts that become a header or a name.
+4. The normalised parameters are stored with the declaration. From then on only they are used: by the rulebook, shown to the approver, hashed and executed.
+5. `params` = SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K19 LLD 1).
+6. `content_hash` = SHA-256 over the RFC 8785 canonical JSON of `{"params": <normalised parameters>, "bodies": [<SHA-256 of each content body, as sha256:<hex>>]}`. Bodies are the payloads K11 adds and the agent never passes (e.g. attachments fetched from K09), in the order of the action type's `content` list and, within it, array order.
+7. Tool adapters build the request only from the normalised parameters, the bodies and fixed constants of the action type; they never add or change a field that carries meaning. They never use batching endpoints (e.g. Microsoft Graph `$batch`): one request per action.
 
-For each action type and protocol, one shared corpus checks that the K11 adapter's request, read back by the K20 translator, yields the same `params` and `content_hash` (K20 LLD 2.1).
-
+The cases in [`k11-parameter-corpus.yaml`](../../../contracts/k11-parameter-corpus.yaml) say what comes out; K11 and the translators of K20 both have to pass them. For each action type and protocol, one shared corpus checks that the K11 adapter's request, read back by the K20 translator, yields the same `params` and `content_hash` (K20 LLD 2.1).
 
 ### 2.3 Action type packages (ADR-0023)
 
@@ -76,6 +76,7 @@ An installation adds its own action types as a package ([`k11-action-package.sch
 - Parameters are normalised and hashed as in 2.2; the package's `additionalProperties: false` is enforced at admission.
 - The tool adapter sends only the package's `routes`; the K20 translator for that tool gets the same routes as its allow-list (K20 LLD 2.1). A package cannot add a route to a product type or to another package.
 - Namespaces are unique per installation and never equal a product prefix.
+
 ### 2.4 Outcome guarantees (ADR-0034)
 
 The tool classes say what the target can prove; the **outcome guarantee** in the tool's K04 manifest (`outcome`) says what K11 may conclude when the target's answer is lost. K04 admits a tool only with a guarantee that its K08 tests show.
@@ -89,40 +90,85 @@ The tool classes say what the target can prove; the **outcome guarantee** in the
 - The idempotency key is `<plan>/<step>`, the same for both attempts of a step, so the target deduplicates the retry. The correlation value is the token `jti`, placed in the field the manifest names (e.g. an `X-Mycelvion-Token` mail header or a ticket's external reference).
 - A guarantee never widens the autonomy of the tool class (2.1). An `unverifiable` tool in an `unattended` run would leave unresolved steps unseen; K04 admits it only up to `supervised`.
 
+### 2.5 Tools and targets
+
+An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target. It never says what a target is: whose it is, in which area, how sensitive. The operator does, in the configuration of K11 ([`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml)), one entry per target:
+
+| Entry | Meaning |
+|---|---|
+| Name | `<system>:<resource>`, the text a task plan names, e.g. `graph:mailbox/self` or `erp:company-01`. `self` is the principal's own resource |
+| Tool | The tool that reaches it; a declaration with another tool is denied |
+| Kind, area, data class | The attributes K03 decides with ([K03 LLD](../K03-access-decision/lld.md) 4.1). A target `self` belongs to the area of the call, and its owner is the principal |
+| Resource | What the tool calls the target, e.g. the address of a mailbox. Only the adapter needs it |
+
+A target that is not listed does not exist for K11. The same configuration says over which adapter and through which guardian a tool is reached, and which domains belong to the organisation (which recipients are internal). Protocol, endpoint, tool class and outcome guarantee come from the manifest of the admitted version at K04.
+
 ---
 
 ## 3. H2: decision
 
 ### 3.1 Order (ADR-0017)
 
-1. **Declaration valid:** schema, target known, tool admitted (K04), purpose in catalogue, booking action types from front sessions only while the switchable feature `front.consumer-booking` is on (ADR-0028); the declaration's `plan_step` names an open step of the agent's signed plan whose action, tool and target equal the declaration (ADR-0020). A retry (`retry_of`) is accepted only for the step's second attempt and only if the first one is `failed`, not `unresolved`.
+1. **Declaration valid:** schema, target known, tool admitted (K04) and offering the action type, purpose in catalogue, booking action types from front sessions only while the switchable feature `front.consumer-booking` is on (ADR-0028); the declaration's `plan_step` names the open step of the agent's signed plan its token was issued for, with the same target (ADR-0020). A second attempt cites the `t.step` entry of the first one (`retry_of`), which has to be `failed`, or `unresolved` on an `idempotent` tool (2.4). After `unresolved` its parameters have to be the same, because the target takes both for one request.
 2. **K03** `Decide` with the action type as Cedar action and the target as resource → deny ends.
 3. **K16** `limits/check` with the quantities of the action type → deny ends (reservation kept until execution or withdrawal).
 4. **Rulebook:** detectors compute facts; OPA evaluates the active catalogue → `allow`, `deny` or `refer`, with rule IDs and catalogue version.
 5. **Approval** on `refer` (3.4).
 6. **K19** issue on `allow`.
 
-Each step writes its result; the declaration records the step that ended it. Denials are uniform to the agent (`k11.forbidden.denied`), reasons only in K13 and for the responsible person.
+Each step is stored before the next one begins, and no transaction stays open during a call to another component. The declaration records the step that ended it.
+
+**Denial or error.** A denial is an answer: `deny`, uniform to the agent, with the step and the reason only in K13 and for the responsible person. It ends the attempt (3.5). An error means that nothing was decided:
+
+| What is wrong | Answer | The attempt |
+|---|---|---|
+| The parameters do not fit the action type | `422 k11.invalid.parameters`, names the member | stays open |
+| Not the step of the token, or a second attempt without the right `retry_of` | `403 k11.forbidden.step` | stays open |
+| The attempt has ended already | `409 k11.conflict.step_used` | – |
+| Unknown action type or target; tool not admitted, without this action type or not the target's; purpose; feature off | `deny` at `validation` | ends |
+| K03, K16 or the rulebook says no | `deny` at that step | ends |
+| K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
 
 ### 3.2 Rulebook
 
-- **Rule documents:** YAML header (id, tier `baseline`/`default`/`exception`, reason code, owner, source, affected action types, data classes, version) plus a Rego module; signed with `k11.rule-document` (K18).
-- **Tiers:** an `exception` can only relax a `default`; it never overrides a `baseline` (enforced by the evaluation wrapper, not by rule authors).
-- **Result combination:** any baseline deny → deny; else any deny → deny unless an exception for that default applies; else any refer → refer; else allow.
-- **Input:** declaration, detector facts, K03 decision summary, principal and agent attributes (pseudonyms, autonomy, risk class), history facts (earlier denied declarations of the same task).
-- **Standard rules** from Actarius carried over: payment only for an open invoice; second human above an amount threshold (refer); mail only to the supplier's domain; no IBAN in outgoing mail; no re-declaration of a denied action with changed parameters. Authorisation-like rules moved out (O-02): roles → K03 policies, daily amounts and send limits → K16 limits.
-- **Lifecycle** like K03 policy sets: propose with tests, second person approves, shadow, activate after K13 entry.
+- **Rule documents** ([`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml)): a header (id, tier, type, title in words, reason code, owner, source, affected action types, data classes) plus a Rego module; signed with `k11.rule-document` (K18). The signature covers id, area, version and the hash of the content, so K20 can check a document it got from K11.
+- **Tiers:** `baseline` and `default` are shipped; an area adds documents of the tiers `default` and `exception`, which apply only there. An exception relaxes exactly one rule of the tier `default`; it never overrides a `baseline` (enforced by the evaluation wrapper, not by rule authors).
+- **Types** say what a module may define and see:
+
+| Type | Defines | Sees | Evaluated |
+|---|---|---|---|
+| `prohibition` | `deny` | Only the action: type, mode, target, parameters, facts | At the decision, again before execution on the actual content, and by the guardian (K20 LLD 2) |
+| `condition` | `deny` | Everything: also principal, agent, purpose, K03's decision, the record in the target, history | At the decision |
+| `referral` | `refer` | Everything | At the decision |
+| `exception` | `relax` | Everything | At the decision, only if its default rule denies or refers |
+
+- **Result combination:** any baseline deny → deny; else any deny → deny unless an exception for that default applies; else any refer that no confirmation covers (3.4) → refer; else allow. A module that fails or gives anything but true or false denies, with an alert.
+- **Facts** come from the detectors as numbers and codes, never as values. History is what the same run declared before and what was denied, rejected or blocked. What the target says about the object of the action (`record`, e.g. an open invoice) is read by K11 itself; a caller can never supply it.
+- **No way out.** Each document is compiled alone, as package `rule`, with a list of allowed built-in functions: those that compute with their arguments. Functions that reach the network, the clock, chance, the environment or the evaluator itself are not known to the compiler. The time is part of the input. Evaluation has a time limit; beyond it the document counts as failed.
+- **Standard rules:** payment only for an open invoice; second human above an amount threshold (refer); mail only to allowed domains; no IBAN in outgoing mail; no re-declaration of a denied action with changed parameters. Authorisation-like rules moved out (O-02): roles → K03 policies, daily amounts and send limits → K16 limits.
+- **Lifecycle** like K03 policy sets ([K03 LLD](../K03-access-decision/lld.md) 5.2): propose with tests (`rule.manage`), a second person approves (`rule.approve`), shadow, activate after signature and K13 entry, roll back. The version of the rulebook in an area names the active documents: `<first 16 hex digits of the SHA-256 over id, version and hash of each>`.
 
 ### 3.3 Signed decision
 
-The rulebook result is signed with `k11.decision` (K18) over declaration ID, parameter hash, result, rule IDs and catalogue version, so K19 can verify it (K19 LLD 3).
+When every step has passed, K11 signs what it decided with `k11.decision` (K18, ML-DSA-65): [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml). It names the action, tool, target, mode, parameter hash and lifetime K19 puts into the token, and the decision of K03 and the reservation of K16 it rests on, so none of them can be exchanged. K11 signs no refusal, so a signature always means allow; it is valid for 60 seconds.
 
 ### 3.4 Referral
 
-1. The decision is `refer`; K11 notifies eligible approvers (role from the rule, never the principal and never an agent; I-06).
-2. The approver sees the declaration (normalised parameters, detector facts, rule) in K01 and confirms or rejects with a justification. The approval is bound to the declaration ID, the parameter hash, action type, target, purpose, principal and agent.
-3. The agent must **declare again**; the new declaration runs steps 1–6. The rulebook sees the approval as a fact only if every bound value equals the new declaration's; if anything changed, the approval does not apply.
-4. An approval is usable until its `expires` time: default 15 minutes after confirmation, configurable per rule document up to 24 hours. After that it is `expired` and a new referral is needed. An approval is used for at most one token.
+1. The decision is `refer`. The event `k11.referral.changed` tells K01 and K06; the referral waits at most 24 hours.
+2. **Who decides:** a person whom K03 lets do so: Cedar action `action.approve` on the target, with the action type in the context (O-02: roles belong to K03, not to the rule). It is never the principal and never an agent (I-06, `baseline.approve.person-only`). K11 also refuses the principal itself.
+3. The approver sees the declaration (normalised parameters, detector facts, the rule in words) in K01 and confirms or rejects with a justification. The approval is bound to the parameter hash, action type, tool, target, purpose, principal, agent and the rules that referred.
+4. The agent must **declare again**; the new declaration runs steps 1–6. The confirmation covers a referring rule only if every bound value equals the new declaration's; if anything changed, or another rule refers, there is a new referral.
+5. A confirmation is usable until its `expires` time: default 15 minutes, configurable per rule document up to 24 hours. After that it is `expired` and a new referral is needed. It is used for at most one token.
+
+### 3.5 When an attempt of a step ends
+
+`declare` shows the step token, `execute` consumes it. K11 keeps every attempt it has seen and writes its `t.step` entry once, when it ends:
+
+| End | `t.step` | Then |
+|---|---|---|
+| Executed | By the outcome (4) | One retry after `failed`, or after `unresolved` on an `idempotent` tool |
+| Denied | `refused`, reason `not_executed` | No second attempt: the answer would be the same. Something else needs a new plan |
+| The step token expired without an execution, e.g. while a person was deciding | `failed`, reason `token_expired` | The second attempt can use the confirmation. After the end of the task grant the agent needs a new mandate; the confirmation is bound to values, not to a step, so it still counts |
 
 ---
 
@@ -158,9 +204,33 @@ sequenceDiagram
   - `verifiable`: the observer resolves to `done` or `not_executed` (5). Until then K02 and K19 refuse a retry.
   - `unverifiable`: the run's principal or the tool's owner resolves it (`POST /v1/executions/{execution}/resolution`, never an agent) as `done`, `not_executed` or `unknown`, after checking the target.
 
-  Each resolution writes `h.execution` (version 3, `resolved_by`) and a second `t.step` for the same attempt: `done`, `failed` with reason `not_executed`, or `unknown`. After `failed` the agent may use the step's one retry; `unknown` closes the step and the plan without a retry, the agent reports to the person, and K21 opens an incident. A second failure closes the plan (K02 LLD part 2, 5). Every unresolved execution is an event to K21.
+  Each resolution writes `h.execution` (version 3, `resolved_by`) and a second `t.step` for the same attempt: `done`, `failed` with reason `not_executed`, or `unknown`. After `failed` the agent may use the step's one retry; `unknown` closes the step and the plan without a retry, the agent reports to the person, and K21 opens an incident. A second failure closes the plan (K02 LLD part 2, 5). Every unresolved execution is an event to K21, with run, agent, tool and action type, so that K21 finds who answers for it.
 - **Guardian block:** a guardian answers a block with `403` and a problem body that carries the reason code and the token `jti` (K20 LLD 2). The execution becomes `blocked` with `block_reason` and K11 writes `t.step` with result `blocked` (ADR-0038); the token stays consumed and the step is never retried; the K16 reservation is released. K11 trusts the block only when K20's `k20.blocked` event or `h.guardian` entry for that `jti` arrives within the reconciliation window; otherwise the execution is treated as `unresolved`. The step closes the plan; the agent may declare again only under a new plan, and the rulebook sees the earlier block as a history fact.
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
+
+### 4.1 Adapters
+
+| Unit | Has | Has not |
+|---|---|---|
+| `k11-action` (certificate `k11`) | API, decision, rulebook, approvals, executor, PostgreSQL | A credential of a tool, a way out of the installation |
+| `k11-adapter-<protocol>` | The credentials (`secret/k11-adapter-<protocol>/<tool>`), the way to the tools of its protocol | A database, a say in what is sent |
+| `k11-observer` | The schedule of the reconciliation (5) | A credential, a way out |
+
+As in K10 (LLD 1.1), the unit that decides cannot reach a tool by itself, and the unit that can knows no rules. The gateway calls an adapter over [`k11.tool.v1`](../../../contracts/k11-tool.openapi.yaml) with its certificate and the purpose `system.tool-call`: one decided and consumed action. The adapter keeps nothing, repeats nothing, follows the halts of K14 itself, and connects only to a guardian (with the certificates of the installation) or to hosts on the operator's list.
+
+**What an answer means.** The adapter knows whether anything has left it, the gateway does not. So:
+
+| Answer | Meaning | Execution |
+|---|---|---|
+| An error (problem) | Nothing was sent | `failed` |
+| `done` | The tool has confirmed the action | `done` |
+| `failed` | The tool has refused it, e.g. status 4xx, or 5xx before the content was handed over | `failed` |
+| `blocked` | A guardian has stopped it | `blocked`, under the condition above |
+| `unresolved`, or no answer at all | Nobody knows. Every status 5xx of a REST tool belongs here, because it can come from a proxy after the tool has acted | `unresolved` |
+
+**What leaves the installation.** Action token and receipt name people and agents by pseudonym. The gateway hands them to the adapter only when a guardian or a tool of class A checks them. Any other tool gets the correlation value and nothing else of ours; a mail would carry the rest to its recipients.
+
+**SMTP** (`mail.send`): TLS from the first byte (RFC 8314). One message with one transaction: when the server refuses one recipient, the adapter ends the transaction, and nobody gets the mail. The two headers are longer than a line may be, so they are folded after every 76 characters, and the reader removes all white space from their values. A guardian answers a block, which HTTP answers with `403` and a problem, with the status `554 5.7.1` and the text `mycelvion-block <reason> <token jti>`. The message ID is `<<token jti>@<domain of the sender>>`; it is the `target_ref` of the execution.
 
 ---
 
@@ -170,11 +240,11 @@ Per tool, the observer reads the target's log (Graph message trace or sent items
 
 | Finding | Meaning | Action |
 |---|---|---|
-| Target action without receipt | Something acted outside the crossing | K21 incident, high |
+| Target action without receipt | Something acted outside the crossing | K21 incident (severity: K21 LLD 1) |
 | Receipt without target action | `verifiable`: `not_executed` once the log is complete past execution time plus `log_max_lag_s`; otherwise not yet decided | Resolve unresolved per 2.4; K21 if repeated |
-| Content hash mismatch | Content changed after the gateway | K21 incident, high |
+| Content hash mismatch | Content changed after the gateway | K21 incident (severity: K21 LLD 1) |
 | Receipt of a `blocked` execution, no target action | Expected: the guardian stopped it | None; counted for K15 |
-| Target action for a `blocked` execution | Guardian bypassed, or a forged block answer | K21 incident, high |
+| Target action for a `blocked` execution | Guardian bypassed, or a forged block answer | K21 incident (`action_after_block`; severity: K21 LLD 1) |
 
 The outcome signals feed K12 (L2) as `target_reconciliation`.
 
@@ -189,6 +259,10 @@ The outcome signals feed K12 (L2) as `target_reconciliation`.
 | Dependency failure (K03, K16, K19, K13, K14, K18) | Halt, never deny or allow |
 | Target down | Execution fails before consumption if detected by health check; after consumption → unresolved |
 | Rulebook evaluation error | Deny and K15 alert |
+
+### 6.1 Errors
+
+The shared reasons (ADR-0042) and those of [`k11-errors.yaml`](../../../contracts/k11-errors.yaml), which say what to check first. A denial, a block and a lost answer are states, not errors: whoever asked gets the declaration or the execution with its state.
 
 ---
 
@@ -214,3 +288,13 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 | L11-1 | Exact Actarius code to adopt | Declaration, adjudication, grant consumption and executor packages; review at implementation with origin and commit noted |
 | L11-2 | Detectors in K11 and K20 | Two independent implementations (Go here, Rust in K20) tested against one shared corpus (K20 LLD) |
 | L11-3 | Approvals in Teams | Adaptive Card via K01's Teams adapter |
+
+---
+
+## 10. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2) | Built part by part, the rules before what uses them |
+| Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
+| Action type packages (2.3) | Not loaded | They come with the packages of K04 |

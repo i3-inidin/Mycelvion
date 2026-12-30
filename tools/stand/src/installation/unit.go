@@ -1,4 +1,5 @@
-// What one unit says about itself: the file unit.json of its service (contract k18.unit.v1).
+// What one unit says about itself: the file unit.json of its service, or unit.<part>.json for a further unit
+// of the same program (contract k18.unit.v1).
 
 package installation
 
@@ -27,14 +28,22 @@ type Subject struct {
 
 // Unit is what a unit says about itself.
 type Unit struct {
-	Name      string    `json:"unit"`
-	Workload  string    `json:"workload"`
+	Name     string `json:"unit"`
+	Workload string `json:"workload"`
+	// Part is set for every unit of a program but the first.
+	Part      string    `json:"part"`
 	Provides  []string  `json:"provides"`
 	Calls     []string  `json:"calls"`
 	Publishes string    `json:"publishes"`
 	Follows   []Subject `json:"follows"`
 	Watches   []Subject `json:"watches"`
-	Database  bool      `json:"database"`
+	// Database says that the unit or the first one of its program has a database, DatabaseOf names the
+	// workload of another unit that has it. Keeper follows from both: the workload of the unit whose
+	// database this one works with, or nothing.
+	Database   bool   `json:"database"`
+	DatabaseOf string `json:"database_of"`
+	Keeper     string `json:"-"`
+
 	Volumes   []Volume  `json:"volumes"`
 	Instances int       `json:"instances"`
 	Outside   string    `json:"outside"`
@@ -48,6 +57,8 @@ type Unit struct {
 	Program *Program `json:"program"`
 	// Companion says that the unit stands before programs and has their names.
 	Companion bool `json:"companion"`
+	// Standalone says that people start the program themselves, outside of the installation.
+	Standalone bool `json:"standalone"`
 }
 
 // Volume is a directory of a unit that outlives its container.
@@ -57,9 +68,11 @@ type Volume struct {
 
 // Program is a program that is not ours, as its description says it has to run.
 type Program struct {
-	Image       string            `json:"image"`
-	User        string            `json:"user"`
-	Port        int               `json:"port"`
+	Image string `json:"image"`
+	User  string `json:"user"`
+	Port  int    `json:"port"`
+	// Paths are the paths that the program answers at another port.
+	Paths       map[string]int    `json:"paths"`
 	Health      string            `json:"health"`
 	Arguments   []string          `json:"arguments"`
 	Environment map[string]string `json:"environment"`
@@ -70,9 +83,10 @@ type Program struct {
 	// Everyone says that every unit uses the program.
 	Everyone bool `json:"everyone"`
 	// Files is the directory in which the program finds the files of its service, Content what they
-	// hold, by their paths below that directory.
+	// hold, by their paths below that directory. Checks are the commands that say whether they fit.
 	Files   string            `json:"files"`
 	Content map[string][]byte `json:"-"`
+	Checks  [][]string        `json:"checks"`
 }
 
 // Component returns the number of the component the unit belongs to, e.g. k13.
@@ -125,6 +139,9 @@ func read(repository fs.FS, name string) (Unit, error) {
 	if err := json.Unmarshal(text, &unit); err != nil {
 		return unit, err
 	}
+	if path.Base(name) != fileOf(unit.Part) {
+		return unit, fmt.Errorf("the description of this part belongs into %s", fileOf(unit.Part))
+	}
 	service := path.Dir(name)
 	if unit.Configuration != "" {
 		unit.Document, err = fs.ReadFile(repository, path.Join(service, "tests", "configuration.json"))
@@ -133,6 +150,26 @@ func read(repository fs.FS, name string) (Unit, error) {
 		unit.Program.Content, err = filesIn(repository, path.Join(service, "files"))
 	}
 	return unit, err
+}
+
+// keeper returns the workload of the unit whose database a unit works with. First has the workload of the
+// first unit of its program.
+func (u Unit) keeper(first string) string {
+	switch {
+	case u.DatabaseOf != "":
+		return u.DatabaseOf
+	case u.Database:
+		return first
+	}
+	return ""
+}
+
+// fileOf returns the name of the file that describes a part of a program, or the first unit of it.
+func fileOf(part string) string {
+	if part == "" {
+		return "unit.json"
+	}
+	return "unit." + part + ".json"
 }
 
 // filesIn reads all files below a directory.

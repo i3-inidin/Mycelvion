@@ -15,7 +15,7 @@ info:
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k18.events.v1
-  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k10, k11]
+  x-mycelvion-consumers: [k13, k14, k15, k17, k19, k02, k01, k03, k04, k06, k09, k10, k11, k20]
 defaultContentType: application/cloudevents+json
 servers:
   nats:
@@ -222,12 +222,15 @@ components:
                 properties:
                   feature: { type: string }
                   areas:
+                    description: Areas with the new state; empty with added, which means every area
                     type: array
                     items: { $ref: "common.yaml#/$defs/Area" }
                   change:
                     type: string
                     enum: [activated, deactivated, added]
-                  state_version: { type: integer }
+                  state_version:
+                    description: State version of the installation after the change (k18.features.v1)
+                    type: integer
                   catalogue_version: { type: string }
     SecretChanged:
       name: k18.secret.changed

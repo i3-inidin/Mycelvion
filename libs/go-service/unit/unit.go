@@ -165,9 +165,11 @@ func (b *Base) serve(ctx context.Context, component Component) error {
 func (b *Base) Serve(settings server.Settings) (Handler, error) {
 	settings.Catalogue, settings.Log = b.Catalogue, b.Log
 	settings.Observe = func(record server.Record) {
+		known, _ := b.Catalogue.Entry(record.Code)
 		b.Telemetry.Served(telemetry.Step{
 			Operation: record.Operation, Peer: record.Caller, Run: record.Run, Trace: record.Trace,
 			Started: record.Started, Duration: record.Duration, Code: record.Code, Origin: record.Origin,
+			Alert: known.Alert,
 		})
 	}
 	return server.New(settings)

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
+  version: "0.3.2"
   description: "Reservations, commits and releases for model budgets and action limits, budget and limit\
     \ administration, and aggregated reports (K16 LLD). The subject (principal, agent, area) comes from\
     \ the access token; groups from K02. Commit and release come on the caller's own account: what was\

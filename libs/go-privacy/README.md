@@ -1,0 +1,82 @@
+# go-privacy
+
+## Purpose
+
+What every component that keeps data of people does the same way towards K17 ([K17 LLD](../../docs/components/K17-codetermination-privacy/lld.md) 3.2): take the requests of people from the events, keep them in its own database, ask for legal holds before anything is deleted, act, and confirm until K17 has the result. Consumers: the holders in [`k17.holders.v1`](../../contracts/k17-holders.yaml), first `k16-budget`, then the units of K01, K02, K05, K09, K12 and K13 that keep data of people; `k17-privacy` for the registry and its tests.
+
+| Package | What it does |
+|---|---|
+| `privacy` | Follows the requests, carries them out with the duties of the component, confirms them |
+| `holders` | The registry of the components that keep data of people |
+| `privacytest` | Stand-in for K17, the cases that every holder passes, and a simulated holder as an example |
+
+### What a component brings
+
+1. An entry in `contracts/k17-holders.yaml`, and `mycelvion.k17.requests` of `k17.events.v1` under `follows` in its `unit.json`.
+2. The tables of the library beside its own: `store.Open(ctx, base, migrations, "", privacy.Tables())`.
+3. Its duties, one for each kind of request, and in its `Build`:
+
+   ```go
+   calls := kernel.Client(privacy.Provider(base.Settings.Address("K17_ADDRESS")))
+   holder, err := privacy.Follow(base, privacy.Parts{
+       Calls: calls, Database: database, Bus: bus, Own: api.Budget,
+   }, privacy.Duties{Access: …, Erasure: …, Rectification: …, Objection: …})
+   ```
+
+4. The operation from which K17 gets the data of a person, under `GET /v1/data-requests/{request}/…` in the contract of the component. `Holder.Person` says in its handler whose data it is, and refuses every other call.
+5. Before it deletes data of a person at the end of retention: `privacy.NewHolds(workload, calls)` and `Holds.Keep`.
+6. A test that runs `privacytest.Check` against the unit.
+
+### Duties
+
+A duty runs in one transaction with what the library notes about the request, so what it changes in the database happens exactly once. What it does elsewhere, such as an entry in the evidence chain, can happen again after a failure. It returns one of these answers:
+
+| Answer | Meaning |
+|---|---|
+| `Done(proof)` | All of it is done; the proof has evidence entries and destruction certificates |
+| `NothingHeld()` | There is nothing about the person |
+| `HandsOver()` | Only for access: there is data, and K17 can fetch it now |
+| `LeavesOpen(note, proof, objects…)` | The controller decides about the rest. The note is a fixed text without content or names |
+| `GoesOn(then, proof)` | There is more to do, now or later; the proofs of all steps are confirmed together |
+
+A step has 25 seconds. An error leaves the request as it was; the same step comes again after five seconds.
+
+## Contracts
+
+| Contract | Version | Role |
+|---|---|---|
+| `k17.privacy.v1` | 0.5 | `confirm` and `checkLegalHolds` called |
+| `k17.events.v1` | 0.2 | `k17.request.opened`, `resumed`, `completed` and `rejected` followed |
+| `k17.holders.v1` | 0.1 | registry, part of the program |
+| `k15.telemetry.v1` | 0.11 | `data-requests.waiting`, `data-requests.confirmed` |
+
+## Run locally
+
+Not a program.
+
+## Test
+
+Runs in CI: `tools/ci/check-go.sh libs/go-privacy`. The tests start the servers pinned in `storetest` and `eventstest` with Docker.
+
+## Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MYCELVION_<KNN>_K17_ADDRESS` | – | Address of `k17-privacy`; the unit reads it and makes the client |
+
+The unit also has the settings of [go-store](../go-store/README.md) and [go-events](../go-events/README.md).
+
+## Operations
+
+- Health notice `data requests`: how many requests the component has tried in vain, since when, and the last reason. The unit still does its work.
+- Without an answer of K17 nothing is deleted. The request waits in the database and is tried again every five seconds; one that fails does not hold up the others.
+- A request that K17 sends again is confirmed again with the same result. Several instances of a unit share the work.
+- A request goes 30 days after K17 has said that it is complete, or as soon as the controller refuses it. K17 fetches exports for seven days after the end.
+- Log lines and measurements name requests by their identifier and never the person.
+
+## Security notes
+
+- The unit does not start when its component is missing in the registry, lacks a duty, or does not give the export that the registry names. K17 would otherwise wait for it, or a person would not get their data.
+- The answer about legal holds is used for one step and never kept. A step that is under way when a hold begins still ends.
+- All calls to K17 are on the component's own account with the purpose `system.data-requests`; the certificate names the holder.
+- The table `privacy_request` has the pseudonym of the person and the kind of the request, and no content.
