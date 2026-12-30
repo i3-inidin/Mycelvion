@@ -1,0 +1,51 @@
+// Tests of the configuration of an installation (contract k02.configuration.v1).
+
+package config_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
+)
+
+const valid = `{
+  "areas": ["trade", "works"],
+  "connections": [
+    {"id": "staff", "issuer": "https://idm.example.org", "areas": [{"group": "g-1", "area": "works"}]},
+    {"id": "partners", "issuer": "https://partners.example.org"}
+  ]
+}`
+
+func TestAValidConfigurationIsRead(t *testing.T) {
+	read, err := config.Parse([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(read.Areas) != 2 || len(read.Connections) != 2 || read.Connections[0].Areas[0].Group != "g-1" {
+		t.Errorf("read %+v", read)
+	}
+	if _, err := config.Parse([]byte(`{"areas": ["default"], "connections": []}`)); err != nil {
+		t.Errorf("without a connection: %v", err)
+	}
+}
+
+func TestAFaultyConfigurationIsRefused(t *testing.T) {
+	for name, change := range map[string][2]string{
+		"unknown field":      {`"id": "staff"`, `"id": "staff", "colour": "blue"`},
+		"unknown area":       {`"area": "works"`, `"area": "nowhere"`},
+		"group leads twice":  {`{"group": "g-1"`, `{"group": "g-1", "area": "trade"}, {"group": "g-1"`},
+		"same name":          {`"id": "partners"`, `"id": "staff"`},
+		"same issuer":        {`https://partners.example.org`, `https://idm.example.org`},
+		"issuer without TLS": {`https://partners.example.org`, `http://partners.example.org`},
+		"no area":            {`["trade", "works"]`, `[]`},
+	} {
+		text := strings.Replace(valid, change[0], change[1], 1)
+		if text == valid {
+			t.Fatalf("%s: the test changes nothing", name)
+		}
+		if _, err := config.Parse([]byte(text)); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}

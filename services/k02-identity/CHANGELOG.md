@@ -1,0 +1,12 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow SemVer.
+
+## [Unreleased]
+
+### Added
+
+- Directory of people: pseudonyms, groups, areas, sealed names, and what follows from what the IDM says.
+- Evidence and events of every change through the outbox, in this order.
+- Facts about people for decisions, and the list of what was cut off.
+- Configuration of the installation as one checked document.
