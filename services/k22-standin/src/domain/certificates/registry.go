@@ -31,7 +31,7 @@ type Refusal string
 // The refusals the stand-in knows.
 const (
 	RequestInvalid    Refusal = "REQUEST_INVALID"
-	CredentialInvalid Refusal = "CREDENTIAL_INVALID"
+	CredentialInvalid Refusal = "CREDENTIAL_INVALID" //nolint:gosec // the name of a refusal
 	ProfileMismatch   Refusal = "PROFILE_MISMATCH"
 	KeyReused         Refusal = "KEY_REUSED"
 	NotAuthenticated  Refusal = "NOT_AUTHENTICATED"

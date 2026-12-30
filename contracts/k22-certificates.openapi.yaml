@@ -120,8 +120,12 @@ paths:
     get:
       tags: [Trust]
       operationId: getBundle
+      security: []
       summary: Newest trust bundle; components use the post-quantum hierarchy and verify the manifest with the bundle key installed out of band
-      description: "Newest trust bundle; components use the post-quantum hierarchy and verify the manifest with the bundle key installed out of band."
+      description: >
+        Newest trust bundle; components use the post-quantum hierarchy and verify the manifest with
+        the bundle key installed out of band. Readable without a certificate: a component checks K22
+        with it before it sends its enrolment credential.
       responses:
         "200":
           description: Bundle
@@ -137,8 +141,11 @@ paths:
     get:
       tags: [Trust]
       operationId: getRevocationList
+      security: []
       summary: Newest signed revocation list of one partition; refresh interval and behaviour without a fresh list in the K22 LLD
-      description: "Newest signed revocation list of one partition; refresh interval and behaviour without a fresh list in the K22 LLD."
+      description: >
+        Newest signed revocation list of one partition; refresh interval and behaviour without a fresh
+        list in the K22 LLD. Readable without a certificate, for the same reason as the bundle.
       responses:
         "200":
           description: Revocation list

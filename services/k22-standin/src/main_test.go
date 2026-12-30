@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -93,11 +94,11 @@ func start(t *testing.T, folder string) (*standin, func()) {
 func (s *standin) enrolment(component string) identity.Enrolment {
 	s.t.Helper()
 	directory := filepath.Join(s.folder, "credentials", component)
-	secret, err := os.ReadFile(filepath.Join(directory, "credential"))
+	secret, err := fs.ReadFile(os.DirFS(directory), "credential")
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	text, err := os.ReadFile(filepath.Join(directory, "bundle-key.pem"))
+	text, err := fs.ReadFile(os.DirFS(directory), "bundle-key.pem")
 	if err != nil {
 		s.t.Fatal(err)
 	}
