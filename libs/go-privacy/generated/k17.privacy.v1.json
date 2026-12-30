@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.5.0",
+ "version": "0.6.0",
  "consumers": [
   "k01",
   "k02",
@@ -1007,7 +1007,7 @@
       "$ref": "#/$defs/k17-privacy.Component"
      },
      "state": {
-      "description": "waiting: no confirmation yet. settled: the controller has decided about what the holder left open. All others are the result the holder confirmed.\n",
+      "description": "waiting: no confirmation yet, or none since K17 has to ask again. settled: the controller has decided about what the holder left open. All others are the result the holder confirmed.\n",
       "type": "string",
       "enum": [
        "waiting",
@@ -1017,6 +1017,10 @@
        "refused_legal_hold",
        "settled"
       ]
+     },
+     "asked": {
+      "description": "When K17 asked it the last time; missing while others come first (K17 LLD 3.3)",
+      "$ref": "#/$defs/common.Timestamp"
      },
      "confirmed": {
       "description": "Time of the last confirmation",
@@ -1361,6 +1365,11 @@
        "partial",
        "refused_legal_hold"
       ]
+     },
+     "round": {
+      "description": "The round of the event that the holder has acted on (k17.events.v1); missing means 1. A result of an earlier round does not count\n",
+      "type": "integer",
+      "minimum": 1
      },
      "export_ref": {
       "description": "Only for an access request, where the data is at the holder, e.g. /v1/data-requests/<request>/usage. K17 fetches it with the operation that the holder registry names (K17 LLD 3.2), never from an address in a confirmation.\n",

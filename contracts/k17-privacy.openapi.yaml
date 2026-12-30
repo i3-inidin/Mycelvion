@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.5.0"
+  version: "0.6.0"
   description: >
     Data requests of people with the confirmations of all holders and proof packages, legal holds, AI fact
     sheet, records of processing and pilot mode (K17 LLD). People use the purpose audit, holders of
@@ -66,7 +66,7 @@ paths:
       x-mycelvion-consumers: [k01]
       summary: Open a request about own data, or for somebody else (privacy.manage)
       description: >
-        Open a request. Every holder of personal data learns of it at once and acts, so an erasure cannot be
+        Open a request. The holders of personal data learn of it at once and act, so an erasure cannot be
         taken back. Only the data protection officer can name somebody else, a person in the area whom K02
         knows (k17.invalid.person). A second request of the same kind while one is open is k17.conflict.open.
       parameters:
@@ -123,9 +123,10 @@ paths:
       description: >
         A holder confirms what it has handed over or erased. It acts on the event k17.request.opened, so
         nobody is signed in: the certificate names it, the purpose is system.data-requests. done and
-        nothing_held are final; partial and refused_legal_hold can be followed by another result. The same
-        confirmation again is no error. Another one after a final result is k17.conflict.confirmed, one of a
-        component that was not asked k17.forbidden.holder.
+        nothing_held are final until K17 asks again (k17.request.resumed); partial and refused_legal_hold
+        can be followed by another result. The same confirmation again is no error. Another one after a
+        final result or for an earlier round is k17.conflict.confirmed, one of a component that was not
+        asked k17.forbidden.holder.
       security:
         - mtls: []
       parameters:

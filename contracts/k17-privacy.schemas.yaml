@@ -101,10 +101,13 @@ $defs:
       component: { $ref: "#/$defs/Component" }
       state:
         description: >
-          waiting: no confirmation yet. settled: the controller has decided about what the holder left
-          open. All others are the result the holder confirmed.
+          waiting: no confirmation yet, or none since K17 has to ask again. settled: the controller has
+          decided about what the holder left open. All others are the result the holder confirmed.
         type: string
         enum: [waiting, done, nothing_held, partial, refused_legal_hold, settled]
+      asked:
+        description: When K17 asked it the last time; missing while others come first (K17 LLD 3.3)
+        $ref: "common.yaml#/$defs/Timestamp"
       confirmed:
         description: Time of the last confirmation
         $ref: "common.yaml#/$defs/Timestamp"
@@ -137,6 +140,12 @@ $defs:
           a legal hold keeps data back; the holder goes on after k17.request.resumed.
         type: string
         enum: [done, nothing_held, partial, refused_legal_hold]
+      round:
+        description: >
+          The round of the event that the holder has acted on (k17.events.v1); missing means 1. A result of
+          an earlier round does not count
+        type: integer
+        minimum: 1
       export_ref:
         description: >
           Only for an access request, where the data is at the holder, e.g. /v1/data-requests/<request>/usage.

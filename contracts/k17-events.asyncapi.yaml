@@ -8,7 +8,7 @@ info:
   tags:
     - name: k17
       description: "K17 Codetermination privacy"
-  version: "0.2.0"
+  version: "0.3.0"
   description: >
     K17 events (K17 LLD, section 3), as CloudEvents 1.0. Every holder of personal data follows
     mycelvion.k17.requests and confirms through k17.privacy.v1; libs/go-privacy does that for units in Go.
@@ -83,6 +83,12 @@ components:
           minItems: 1
           items: { $ref: "k17-privacy.schemas.yaml#/$defs/Component" }
         due: { $ref: "common.yaml#/$defs/Timestamp" }
+        round:
+          description: >
+            Which asking this is, from 1; every k17.request.resumed has a higher one. A holder confirms with
+            it; missing means 1
+          type: integer
+          minimum: 1
         evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     Ended:
       type: object
@@ -97,7 +103,9 @@ components:
   messages:
     RequestOpened:
       name: k17.request.opened
-      summary: Every holder that is named acts and confirms.
+      summary: >
+        Every holder that is named acts and confirms. An erasure names K02 first and the others an hour
+        after its confirmation (K17 LLD 3.3). The event comes again for holders that do not confirm.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -106,8 +114,8 @@ components:
     RequestResumed:
       name: k17.request.resumed
       summary: >
-        No legal hold keeps data of the person any more; the holders that are named had kept some, go on
-        and confirm again.
+        The holders that are named act and confirm once more, also those that have confirmed before: no
+        legal hold keeps data of the person any more, or K02 has erased the person since then.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -128,7 +136,7 @@ components:
                   kind: { $ref: "k17-privacy.schemas.yaml#/$defs/RequestKind" }
                   due: { $ref: "common.yaml#/$defs/Timestamp" }
                   missing:
-                    description: Holders without a confirmation
+                    description: Holders that K17 has asked and that have not confirmed
                     type: array
                     minItems: 1
                     items: { $ref: "k17-privacy.schemas.yaml#/$defs/Component" }

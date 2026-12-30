@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.10 (repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
+| **Version** | 30 Dec 2026, draft 0.11 (order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -58,7 +58,7 @@ Third-party documents that merely mention a person are not erased automatically;
 ## 3. Request flow
 
 1. **Opening.** A person opens a request about themselves in K01. The data protection officer opens one for somebody else of their area, e.g. for a person who cannot sign in any more: K03 action `privacy.manage` on the `PrivacyScope` of the area, in the default policy set the group `privacy-officers`. K02 must know the person and must not have erased them. An agent can neither open nor see nor decide a request. A person has at most one open request of each kind. An erasure does not wait for an access request: what a holder has erased, it can no longer hand over, and K01 says so before.
-2. K17 writes `k17.request` to K13, keeps the request and publishes `k17.request.opened` with the person's pseudonym, the kind, the holders and the due date.
+2. K17 writes `k17.request` to K13, keeps the request and publishes `k17.request.opened` with the person's pseudonym, the kind, the holders and the due date. In an erasure K02 comes first (3.3).
 3. Each holder acts and calls `POST /v1/requests/{id}/confirmations` with its result (3.2). Nobody is signed in then, so holders call on their own account with purpose `system.data-requests`.
 4. When all holders have confirmed, K17 has the keys of the person destroyed (erasure) and assembles the **proof package** (3.4). For access requests, the data is delivered to the person in K01 for seven days: K17 gets each page from its holder in the moment in which it is asked for and keeps nothing of it, so there is no copy that would need a key of its own. Whoever opened the request for somebody else gets the data in their place, because that person cannot sign in.
 5. Deadline: one month (GDPR Art. 12(3)); K17 alerts after 14 days if holders are missing (3.3).
@@ -81,13 +81,13 @@ Every holder does the same, so units in Go use the library [`libs/go-privacy`](.
 
 1. It follows `mycelvion.k17.requests` and keeps every request that names it in its own database, in the same step in which it accepts the event.
 2. **Access:** it answers `done` with the address of the export, or `nothing_held`. An export is an operation of the holder's own contract under `GET /v1/data-requests/{request}/…`, only for K17 and with purpose `system.data-requests`: it knows the request from the event, gives at most 1,000 records at a time, the oldest first, and names the following page as `next`, which the caller sends as `after`. The holder registry names the operation; K17 calls no address that a confirmation names. A holder whose entry names no operation yet cannot confirm that it has data: K17 refuses that, because the person would never get it.
-3. **Erasure:** it asks K17 for legal holds. If one keeps its data, nothing is erased and the result is `refused_legal_hold`; it asks again after `k17.request.resumed`. Otherwise it erases and confirms `done` with its evidence, or `nothing_held`. Objects of others that mention the person are named in a `partial` confirmation for the controller (3.3).
+3. **Erasure:** it asks K17 for legal holds. If one keeps its data, nothing is erased and the result is `refused_legal_hold`; it asks again after `k17.request.resumed`. Otherwise it erases and confirms `done` with its evidence, or `nothing_held`. K17 can ask a second time (3.3): then it erases what has come since and confirms again. Objects of others that mention the person are named in a `partial` confirmation for the controller (3.3).
 4. **Rectification and objection:** what a holder cannot decide itself, it confirms as `partial` with a note in fixed words, e.g. that names come from the customer's IDM.
 5. Before it deletes data of a person at the end of retention, it asks for legal holds in the same way.
 
 Events can come twice and a confirmation can be repeated: acting twice changes nothing, and K17 records the same confirmation once. If K17 cannot be reached, the request waits in the holder and is tried again, nothing is deleted, and the health report of the holder says so.
 
-The event transport keeps an event for seven days (ADR-0036). A holder that does not run for longer would never learn of a request, so K17 publishes `k17.request.opened` again every six days for the holders that have not confirmed yet, and `k17.request.resumed` for those that have refused an erasure that no legal hold keeps back any more. A holder that has confirmed already sends its confirmation again.
+The event transport keeps an event for seven days (ADR-0036). A holder that does not run for longer would never learn of a request, so K17 publishes its last event again every six days for the holders that have not confirmed yet: `k17.request.opened`, or `k17.request.resumed` for those that it has asked a second time. Each asking has a number (`round`), which the holder names in its confirmation. In a round that it has confirmed already it only sends its confirmation again; in a new one, after `k17.request.resumed`, it acts again. A result of an earlier round does not count, so a confirmation that was late never stands for an erasure that has still to come.
 
 A holder keeps a request until 30 days after `k17.request.completed`, because K17 fetches the export then, at the longest until a year after the due date. After `k17.request.rejected` it drops it at once.
 
@@ -104,6 +104,8 @@ A holder keeps a request until 30 days after `k17.request.completed`, because K1
 | `rejected` | The controller has refused the request |
 
 The state follows from the parts of the holders and is not set by anybody. There is no way to complete a request without a holder: what a holder does not confirm stays visible as `waiting`, also after the due date.
+
+**Order of an erasure.** Somebody who can still sign in goes on leaving something under their pseudonym in every component, also in those that have erased already. So K17 asks K02 first and alone (`first` in the registry): it erases the person in the directory and ends their sessions, delegations and tokens, and from then on nobody acts under the pseudonym. One hour after K02 has confirmed, K17 asks all others; by then every call, task grant and reservation of the person is over. If a legal hold keeps the directory entry, K17 asks the others at once, because what no hold keeps is erased within the deadline. When K02 has erased the person at last, what the others have confirmed does not count any more, and K17 asks them a second time with `k17.request.resumed`. No request is complete with a confirmation from before the erasure in K02.
 
 **Deadline.** The request is due one month after its opening, on the last day of the month if the day does not exist. After 14 days with missing holders K17 publishes `k17.request.delayed` once, writes it to K13, marks the request, and its health report and measurements name the number of delayed requests and the missing components.
 
@@ -178,6 +180,6 @@ Complete erasure across all holders with proof package verification by the K13 v
 | L17-3 | An erasure begins when the person opens it, and cannot be taken back. Nobody looks first whether the controller must keep something (GDPR Art. 17(3)) except through a legal hold | Setting that holds back erasures until the data protection officer releases them |
 | L17-4 | The deadline can be extended by two months (GDPR Art. 12(3)) | Decision `extend` of the data protection officer, of which K17 tells the holders |
 | L17-5 | The data protection officer has to know the pseudonym of a person; no contract finds it by name | Search in the directory of K02 with `privacy.manage` |
-| L17-6 | After an erasure the person has a new pseudonym and does not find the old request in K01 | The data protection officer hands over the proof package |
+| L17-6 | As soon as K02 has erased the person, they have a new pseudonym and does not find the old request in K01 | The data protection officer hands over the proof package |
 | L17-7 | A person in several areas is erased in all of them, although only one controller was asked | Data protection officers of all areas of the person agree first |
 | L17-8 | How long K17 keeps its own requests and proof packages | Three years, like the class `standard` of the evidence chain; the operator can change it |
