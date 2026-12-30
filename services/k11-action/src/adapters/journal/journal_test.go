@@ -2,19 +2,25 @@ package journal_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"os"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k11-action/src/adapters/postgres"
@@ -49,29 +55,85 @@ func (b *bus) next(t *testing.T) events.Event {
 	}
 }
 
-// start returns a journal that sends its events, and its database.
-func start(t *testing.T) (*journal.Journal, *store.Store, *bus) {
+// chain stands in for K13. It takes nothing as long as it is down.
+type chain struct {
+	mu      sync.Mutex
+	down    bool
+	keys    []string
+	entries []string
+}
+
+func (c *chain) Write(ctx context.Context, entry evidence.Entry) (wire.EvidenceRef, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.keys = append(c.keys, entry.Key)
+	if c.down {
+		return wire.EvidenceRef{}, errors.New("k13 does not answer")
+	}
+	call, _ := callctx.From(ctx)
+	fields, _ := entry.Fields.(jsontext.Value)
+	c.entries = append(c.entries, fmt.Sprintf("%s %s %s %s", call.Purpose, call.Run, entry.Type, fields))
+	return wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256(fields)}, nil
+}
+
+// set says whether K13 is down from now on.
+func (c *chain) set(down bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.down = down
+}
+
+// tried returns the keys of all tries so far, and the entries that were taken.
+func (c *chain) tried() (keys, entries []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.keys), slices.Clone(c.entries)
+}
+
+// stage is a journal that sends what it gets, with those who receive it.
+type stage struct {
+	*journal.Journal
+	*bus
+
+	database *store.Store
+	chain    *chain
+	// noted are the attempts whose end is proven.
+	noted chan declaration.Attempt
+}
+
+// start returns the stage with an empty database.
+func start(t *testing.T) *stage {
 	t.Helper()
 	steps, err := postgres.Migrations()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var made *journal.Journal
-	var database *store.Store
-	installation, told := servicetest.New(t), &bus{make(chan events.Event, 10)}
+	installation := servicetest.New(t)
+	made := &stage{
+		bus: &bus{make(chan events.Event, 10)}, chain: &chain{}, noted: make(chan declaration.Attempt, 10),
+	}
 	_, err = unittest.Run(t, installation, "k11", storetest.Settings(t, installation),
 		func(ctx context.Context, base *unit.Base) (err error) {
-			if database, err = store.Open(ctx, base, steps, ""); err != nil {
+			if made.database, err = store.Open(ctx, base, steps, ""); err != nil {
 				return err
 			}
-			made = journal.New(database, told, base.Log)
+			made.Journal = journal.New(made.database, made.chain, made.bus, made.note, base.Log)
 			made.Attach(base)
 			return nil
 		})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return made, database, told
+	return made
+}
+
+// note implements journal.Note.
+func (s *stage) note(_ context.Context, _ pgx.Tx, at declaration.Attempt, entry wire.EvidenceRef) error {
+	if entry.Sequence != 7 {
+		return errors.New("not the place of the entry")
+	}
+	s.noted <- at
+	return nil
 }
 
 // noon is when the referral of these tests expires.
@@ -86,7 +148,7 @@ func waiting() referral.Referral {
 }
 
 func TestEventsFollowTheirChange(t *testing.T) {
-	made, database, told := start(t)
+	made := start(t)
 	ctx, about := t.Context(), waiting()
 	byAgent := declaration.Declaration{ID: wire.NewID(), Acting: "a-01h2xcejqtf2nbrexx3vqjhp51", Action: "mail.send"}
 	byAgent.Decision.Rules = []string{"baseline.text.account-number@1"}
@@ -94,13 +156,13 @@ func TestEventsFollowTheirChange(t *testing.T) {
 	byPerson := byAgent
 	byPerson.ID, byPerson.Acting = wire.NewID(), ""
 	gone := errors.New("the change fails")
-	err := database.Write(ctx, func(tx pgx.Tx) error {
+	err := made.database.Write(ctx, func(tx pgx.Tx) error {
 		return errors.Join(made.Changed(ctx, tx, about), gone)
 	})
 	if !errors.Is(err, gone) {
 		t.Fatal(err)
 	}
-	err = database.Write(ctx, func(tx pgx.Tx) error {
+	err = made.database.Write(ctx, func(tx pgx.Tx) error {
 		return errors.Join(
 			made.Refused(ctx, tx, byPerson), made.Refused(ctx, tx, byAgent), made.Changed(ctx, tx, about))
 	})
@@ -113,7 +175,7 @@ func TestEventsFollowTheirChange(t *testing.T) {
 		Stage       string           `json:"stage"`
 		Evidence    wire.EvidenceRef `json:"evidence"`
 	}
-	event := told.next(t)
+	event := made.next(t)
 	if err := event.Decode(&rejected); err != nil || event.Type != "k11.content.rejected" {
 		t.Fatalf("%s: %v", event.Type, err)
 	}
@@ -125,7 +187,7 @@ func TestEventsFollowTheirChange(t *testing.T) {
 		State    referral.State `json:"state"`
 		Expires  wire.Timestamp `json:"expires"`
 	}
-	event = told.next(t)
+	event = made.next(t)
 	if err := event.Decode(&changed); err != nil || event.Type != "k11.referral.changed" {
 		t.Fatalf("%s: %v", event.Type, err)
 	}
@@ -135,13 +197,67 @@ func TestEventsFollowTheirChange(t *testing.T) {
 }
 
 func TestAnEventOutsideTheContractUndoesTheChange(t *testing.T) {
-	made, database, _ := start(t)
+	made := start(t)
 	forgotten := waiting()
 	forgotten.State = "forgotten"
-	err := database.Write(t.Context(), func(tx pgx.Tx) error {
-		return made.Changed(t.Context(), tx, forgotten)
+	for name, tell := range map[string]func(context.Context, pgx.Tx, referral.Referral) error{
+		"event": made.Changed, "entry": made.Undecided,
+	} {
+		err := made.database.Write(t.Context(), func(tx pgx.Tx) error {
+			return tell(t.Context(), tx, forgotten)
+		})
+		if err == nil {
+			t.Errorf("an %s with an unknown state waits", name)
+		}
+	}
+}
+
+func TestWhatEndsWithoutACallIsProvenInItsRun(t *testing.T) {
+	made := start(t)
+	ctx, about := t.Context(), waiting()
+	about.Bound.Purpose, about.State = "finance.payments", referral.Expired
+	last := declaration.Declaration{
+		Purpose: "office.mail", Run: wire.NewID(), StepToken: wire.NewID(),
+		Attempt: declaration.Attempt{Plan: wire.NewID(), Step: 3, Number: 1},
+	}
+	made.chain.set(true)
+	err := made.database.Write(ctx, func(tx pgx.Tx) error {
+		return errors.Join(
+			made.Ended(ctx, tx, last, declaration.End{Result: declaration.Failed, Reason: declaration.TokenExpired}),
+			made.Undecided(ctx, tx, about))
 	})
-	if err == nil {
-		t.Error("an event with an unknown state waits")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for keys, _ := made.chain.tried(); len(keys) < 2; keys, _ = made.chain.tried() {
+		time.Sleep(20 * time.Millisecond)
+	}
+	made.chain.set(false)
+	select {
+	case at := <-made.noted:
+		if at != last.Attempt {
+			t.Errorf("the end of %+v is proven", at)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("nothing is proven")
+	}
+
+	var keys, entries []string
+	for end := time.Now().Add(10 * time.Second); len(entries) < 2 && time.Now().Before(end); {
+		time.Sleep(20 * time.Millisecond)
+		keys, entries = made.chain.tried()
+	}
+	wanted := []string{
+		fmt.Sprintf(`office.mail %s t.step {"attempt":1,"jti":%q,"plan":%q,`+
+			`"reason":"token_expired","result":"failed","step":3}`, last.Run, last.StepToken, last.Attempt.Plan),
+		fmt.Sprintf(`finance.payments %s h.approval {"declaration":%q,"referral":%q,"result":"expired"}`,
+			about.Run, about.Declaration, about.ID),
+	}
+	if !slices.Equal(entries, wanted) {
+		t.Errorf("%q\ninstead of\n%q", entries, wanted)
+	}
+	// Every try of an entry has the same key, so K13 knows a repeat.
+	if keys = slices.Compact(keys); len(keys) != 2 {
+		t.Errorf("%d keys for two entries", len(keys))
 	}
 }

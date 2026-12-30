@@ -98,6 +98,9 @@ type Records interface {
 	// confirmation that an Allow rests on is used up. ErrOvertaken means that the decision came too late
 	// and does not count.
 	End(ctx context.Context, decided Declaration, opened *referral.Referral) error
+	// Withdraw stores that a declaration was taken back, if it still is as the caller has seen it; otherwise
+	// it returns ErrOvertaken. A referral that nobody else waits for ends with it.
+	Withdraw(ctx context.Context, left Declaration) error
 	// Declaration returns a declaration without the text of its token, or ErrUnknown.
 	Declaration(ctx context.Context, id wire.ID) (Declaration, error)
 	// Earlier returns what came to nothing in a run before a declaration, oldest first.

@@ -60,6 +60,8 @@ type world struct {
 	ended    []declaration.Declaration
 	opened   []*referral.Referral
 	known    *declaration.Declaration
+	// used says that the action token was used before.
+	used bool
 }
 
 // newWorld returns a world in which everybody says yes to a mail.
@@ -191,7 +193,7 @@ func (w *world) Revoke(ctx context.Context, _ wire.ID) (bool, error) {
 	if ctx.Err() != nil {
 		w.t.Error("the token is revoked in a context that has ended")
 	}
-	return false, w.ask("revoke")
+	return w.used, w.ask("revoke")
 }
 
 func (w *world) Declared(context.Context, declaration.Declaration) error { return w.ask("declared") }
@@ -234,6 +236,8 @@ func (w *world) End(ctx context.Context, decided declaration.Declaration, opened
 	w.ended, w.opened = append(w.ended, decided), append(w.opened, opened)
 	return nil
 }
+
+func (w *world) Withdraw(context.Context, declaration.Declaration) error { return w.ask("withdraw") }
 
 func (w *world) Declaration(context.Context, wire.ID) (declaration.Declaration, error) {
 	return *w.known, w.ask("declaration")

@@ -20,11 +20,16 @@ const (
 ON CONFLICT DO NOTHING`
 	lockAttempts = `SELECT number, token::text, ending FROM attempt WHERE plan = $1 AND step = $2
 ORDER BY number FOR UPDATE`
-	lockAttempt = "SELECT FROM attempt WHERE plan = $1 AND step = $2 AND number = $3 FOR UPDATE"
-	setEnding   = "UPDATE attempt SET ending = $4 WHERE plan = $1 AND step = $2 AND number = $3"
+	lockAttempt = `SELECT ending IS NULL FROM attempt WHERE plan = $1 AND step = $2 AND number = $3
+FOR UPDATE`
+	setEnding = "UPDATE attempt SET ending = $4 WHERE plan = $1 AND step = $2 AND number = $3"
+	setProof  = `UPDATE attempt SET ending = ending || jsonb_build_object('evidence', $4::jsonb)
+WHERE plan = $1 AND step = $2 AND number = $3`
 
 	selectDeclaration = `SELECT id::text, plan::text, step, number, caller, request, run::text, created, state,
-  round, until, coalesce(referral::text, ''), record, token FROM declaration `
+  round, until, coalesce(referral::text, ''), record, token, (SELECT ending->'evidence' FROM attempt a
+    WHERE (a.plan, a.step, a.number) = (declaration.plan, declaration.step, declaration.number))
+FROM declaration `
 	declarationByID = selectDeclaration + "WHERE id = $1"
 	// declarationsBeside finds those of an attempt and the one of the same request.
 	declarationsBeside = selectDeclaration + `WHERE plan = $1 AND step = $2 AND number = $3
@@ -81,15 +86,16 @@ type record struct {
 
 // decision is a declaration.Decision with the names of its members in the database.
 type decision struct {
-	Result       rulebook.Result    `json:"result,omitzero"`
-	Step         declaration.Step   `json:"step,omitzero"`
-	Reason       declaration.Reason `json:"reason,omitzero"`
-	Rules        []string           `json:"rules,omitempty"`
-	Rulebook     string             `json:"rulebook,omitzero"`
-	Facts        wire.Hash          `json:"facts,omitzero"`
-	Referral     wire.ID            `json:"referral,omitzero"`
-	Evidence     wire.EvidenceRef   `json:"evidence,omitzero"`
-	StepEvidence wire.EvidenceRef   `json:"step_evidence,omitzero"`
+	Result   rulebook.Result    `json:"result,omitzero"`
+	Step     declaration.Step   `json:"step,omitzero"`
+	Reason   declaration.Reason `json:"reason,omitzero"`
+	Rules    []string           `json:"rules,omitempty"`
+	Rulebook string             `json:"rulebook,omitzero"`
+	Facts    wire.Hash          `json:"facts,omitzero"`
+	Referral wire.ID            `json:"referral,omitzero"`
+	Evidence wire.EvidenceRef   `json:"evidence,omitzero"`
+	// StepEvidence stands with the attempt, which can also end later.
+	StepEvidence wire.EvidenceRef `json:"-"`
 }
 
 // ending is a declaration.End with the names of its members in the database.
@@ -174,9 +180,25 @@ func readAttempt(row pgx.CollectableRow) (declaration.Seen, error) {
 	return found, err
 }
 
+// lockUsable locks an attempt, or returns ErrOvertaken when it has ended in the meantime.
+func lockUsable(ctx context.Context, tx pgx.Tx, at declaration.Attempt) error {
+	var usable bool
+	err := tx.QueryRow(ctx, lockAttempt, string(at.Plan), at.Step, at.Number).Scan(&usable)
+	if err == nil && !usable {
+		return declaration.ErrOvertaken
+	}
+	return err
+}
+
 // endAttempt stores how an attempt has ended.
 func endAttempt(ctx context.Context, tx pgx.Tx, at declaration.Attempt, ended declaration.End) error {
 	_, err := tx.Exec(ctx, setEnding, string(at.Plan), at.Step, at.Number, ending(ended))
+	return err
+}
+
+// NoteEnd keeps the entry that proves the end of an attempt, because a second attempt has to cite it.
+func NoteEnd(ctx context.Context, tx pgx.Tx, at declaration.Attempt, entry wire.EvidenceRef) error {
+	_, err := tx.Exec(ctx, setProof, string(at.Plan), at.Step, at.Number, entry)
 	return err
 }
 
@@ -198,10 +220,15 @@ func readDeclaration(row pgx.CollectableRow) (kept, error) {
 	var found kept
 	var rest record
 	var asked wire.ID
+	var ended *wire.EvidenceRef
 	err := row.Scan(&found.ID, &found.Attempt.Plan, &found.Attempt.Step, &found.Attempt.Number, &found.Caller,
-		&found.Key, &found.Run, &found.Created, &found.State, &found.Round, &found.Until, &asked, &rest, &found.token)
+		&found.Key, &found.Run, &found.Created, &found.State, &found.Round, &found.Until, &asked, &rest, &found.token,
+		&ended)
 	rest.read(&found.Declaration)
 	found.Decision.Referral = asked
+	if ended != nil {
+		found.Decision.StepEvidence = *ended
+	}
 	return found, err
 }
 

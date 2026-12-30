@@ -15,7 +15,8 @@ Every operation answers `k11.unavailable.not_built` until it is built; identity,
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
 | `rulebook` | The rules: what the module of one may do, its tests, how the rules in force become one decision, and those of the product in `shipped` (LLD 3.2) |
 | `adapters/postgres` | Attempts, declarations and referrals in the unit's own database (LLD 6.2) |
-| `adapters/journal` | The events about them, sent after the change they belong to |
+| `adapters/journal` | The events about them and the entries about what ends without a call, sent after the change they belong to |
+| `adapters/upkeep` | Ends attempts and referrals whose time is over (LLD 3.5), and deletes what is older than 30 days (6.2) |
 
 ## Contracts
 
