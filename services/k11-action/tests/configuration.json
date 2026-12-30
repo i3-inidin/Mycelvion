@@ -1,0 +1,27 @@
+{
+  "domains": ["example.org"],
+  "tools": [
+    {
+      "id": "mail-gateway",
+      "adapter": "k11-adapter-smtp",
+      "guardian": { "name": "k20-smtp", "endpoint": "smtp://k20-smtp.example.org:8465" }
+    },
+    { "id": "erp", "adapter": "k11-adapter-rest" }
+  ],
+  "targets": [
+    {
+      "name": "smtp:mailbox/self",
+      "tool": "mail-gateway",
+      "kind": "mailbox",
+      "data_class": "internal"
+    },
+    {
+      "name": "erp:company-01",
+      "tool": "erp",
+      "kind": "erp-payment",
+      "area": "default",
+      "data_class": "confidential",
+      "resource": "company-01"
+    }
+  ]
+}

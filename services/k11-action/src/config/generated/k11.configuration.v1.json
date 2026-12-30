@@ -1,0 +1,160 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k11-action.schemas.yaml contracts/k11-configuration.schema.yaml by tools/contracts/generate.py",
+ "contract": "k11.configuration.v1",
+ "version": "",
+ "consumers": [
+  "k11"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k11-configuration.Domain": {
+    "type": "string",
+    "maxLength": 253,
+    "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$"
+   },
+   "k11-configuration.Tool": {
+    "type": "object",
+    "required": [
+     "id",
+     "adapter"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/k11-configuration.ToolId"
+     },
+     "adapter": {
+      "description": "Unit of K11 that reaches the tool, by the name in its certificate, e.g. k11-adapter-smtp",
+      "type": "string",
+      "pattern": "^k11-adapter(-[a-z0-9]+)+$"
+     },
+     "guardian": {
+      "$ref": "#/$defs/k11-configuration.Guardian"
+     }
+    }
+   },
+   "k11-configuration.ToolId": {
+    "description": "ID of the tool, the subject of its admission at K04 without the version",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k11-configuration.Guardian": {
+    "description": "The guardian in front of the tool (K20). It has to be here exactly when the manifest of the tool says that there is one; otherwise K11 denies every declaration for the tool.\n",
+    "type": "object",
+    "required": [
+     "name",
+     "endpoint"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string",
+      "pattern": "^k20(-[a-z0-9]+)*$",
+      "description": "Name in its certificate"
+     },
+     "endpoint": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 500,
+      "pattern": "^(https|smtp)://"
+     }
+    }
+   },
+   "k11-configuration.Target": {
+    "type": "object",
+    "required": [
+     "name",
+     "tool",
+     "kind",
+     "data_class"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "$ref": "#/$defs/k11-action.Target"
+     },
+     "tool": {
+      "$ref": "#/$defs/k11-configuration.ToolId"
+     },
+     "kind": {
+      "description": "Kind of the target in K03 (K03 LLD 4.1), e.g. mailbox",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9.-]*$"
+     },
+     "area": {
+      "description": "Area the target belongs to. A target <system>:<resource>/self has none; it belongs to the area of the call.\n",
+      "$ref": "#/$defs/common.Area"
+     },
+     "data_class": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "From k03.catalogues.v1"
+     },
+     "resource": {
+      "description": "What the tool calls the target, e.g. the address of a mailbox. It is in no log and in no evidence.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+     }
+    }
+   },
+   "k11-action.Target": {
+    "description": "Target of the plan step: <system>:<resource>, e.g. graph:mailbox/self or erp:company-01. The operator names the targets in the configuration of K11 (K11 LLD 2.5); self is the principal's own.\n",
+    "type": "string",
+    "minLength": 3,
+    "maxLength": 256,
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}:[A-Za-z0-9][A-Za-z0-9._/-]{0,190}$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "document": {
+    "title": "K11 configuration of an installation (contract k11.configuration.v1)",
+    "description": "What the operator decides for K11 (K11 LLD 2.5): the tools it reaches and over which adapter, what their targets are, and which domains belong to the organisation. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k11.configuration.v1",
+    "x-mycelvion-consumers": [
+     "k11"
+    ],
+    "type": "object",
+    "required": [
+     "domains",
+     "tools",
+     "targets"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "domains": {
+      "description": "Mail domains of the organisation, in lower case and ASCII form. Recipients in them are internal, all others external; a subdomain counts only when it is listed.\n",
+      "type": "array",
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k11-configuration.Domain"
+      }
+     },
+     "tools": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k11-configuration.Tool"
+      }
+     },
+     "targets": {
+      "description": "A target that is not listed does not exist for K11",
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+       "$ref": "#/$defs/k11-configuration.Target"
+      }
+     }
+    }
+   }
+  }
+ }
+}

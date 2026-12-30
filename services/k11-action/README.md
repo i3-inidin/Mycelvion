@@ -4,11 +4,12 @@
 
 Takes every action from its declaration through decision and approval to its receipt. Design: [HLD](../../docs/components/K11-action-gateway/hld.md), [LLD](../../docs/components/K11-action-gateway/lld.md).
 
-Every operation answers `k11.unavailable.not_built` until it is built; identity, contracts, halts, evidence and events are real. What exists already is in `src/domain`:
+Every operation answers `k11.unavailable.not_built` until it is built; identity, contracts, halts, evidence and events are real. What exists already is in `src/domain`, and in `src/config` the reader of the configuration:
 
 | Package | Task |
 |---|---|
 | `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
+| `installation` | What is connected: targets, tools and the domains of the organisation (LLD 2.5) |
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
 | `rulebook` | The rules: what the module of one may do, its tests, how the rules in force become one decision, and those of the product in `shipped` (LLD 3.2) |
 
@@ -18,7 +19,8 @@ Every operation answers `k11.unavailable.not_built` until it is built; identity,
 |---|---|---|
 | `k11.action.v1` | 0.7 | provided |
 | `k11.events.v1` | 0.6 | published |
-| `k11.action-types.v1` | 0.5 | embedded; the types of actions of the product |
+| `k11.action-types.v1` | 0.6 | embedded; the types of actions of the product |
+| `k11.configuration.v1` | 0.1 | embedded; what the operator connects with K11 |
 | `k11.rulebook.v1` | 0.2 | provided and embedded; what a module may call and what it sees |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
