@@ -9,18 +9,20 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 | `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, data class, age of rights, trust. No access to any store |
 | `records` | The metadata in PostgreSQL: schema, transactions, queries |
 | `journal` | Events of a change, sent after it through the outbox |
+| `deletion` | The one way to delete an object: next number, proof, effect, event |
 | `originals` | Originals in an S3-compatible store, sealed with a data key per revision |
 | `program` | Requests to the programs that are not ours, behind their companions, and a watch over them |
-| `knowledgetest` | These programs in containers, for tests only |
+| `knowledgetest` | These programs in containers, and a component that hears the events of K09; for tests only |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `k09.retrieval.v1` | 0.12 | names of sources and knowledge spaces in JSON |
-| `k09.ingest.v1` | 0.6 | names of the sync state in JSON |
+| `k09.ingest.v1` | 0.7 | names of the sync state in JSON |
 | `k09.events.v1` | 0.2 | events, checked against the contract of the unit |
-| `k03.catalogues.v1` | 0.9 | data classes, ages of rights, sensitivity labels |
+| `k13.event-types.v1` | 0.37 | evidence type `w.deletion` |
+| `k03.catalogues.v1` | 0.10 | data classes, ages of rights, sensitivity labels |
 | `k18.key-service.v1` | 0.5 | data keys under the purpose `k09.data` |
 | S3 API with AWS Signature Version 4 | – | the store for originals; only `PUT`, `GET`, `HEAD` and `DELETE` |
 
@@ -41,8 +43,8 @@ Settings of the database as in [go-store](../go-store/README.md), with the prefi
 | `MYCELVION_K09_K09_ORIGINALS_ADDRESS` | – | Address of the store's companion. Without it the unit starts, but keeps and reads no original |
 | `MYCELVION_K09_ORIGINALS_BUCKET` | `originals` | Bucket; it must exist |
 | `MYCELVION_K09_ORIGINALS_REGION` | `garage` | Region the store expects in signatures |
-| `MYCELVION_K09_ORIGINALS_ACCESS_ID` | – | Name of the access key that may use the bucket |
-| `MYCELVION_K09_ORIGINALS_ACCESS_FILE` | – | File with this access key |
+| `MYCELVION_K09_ORIGINALS_ACCESS_ID` | – | Name of the access key for an S3 service of the operator. Without it the unit uses the key of [k09-originals](../../services/k09-originals/README.md), which is public |
+| `MYCELVION_K09_ORIGINALS_ACCESS_FILE` | – | File with this access key; needed when a name is set |
 
 ## Operations
 
@@ -56,5 +58,5 @@ Settings of the database as in [go-store](../go-store/README.md), with the prefi
 - Titles, links and texts of items are never in the metadata in the clear.
 - A deletion takes the name, the readers and the wrapped keys of an item with it in the same transaction. What stays are hashes, by which content that was erased is recognised.
 - The store for originals gets only sealed content under names that say nothing. Every revision has a data key of its own under `k09.data`; once its wrapped form is deleted, no copy of the original can be opened.
-- Signatures for the store are HMAC-SHA-256, as its protocol demands. They give access to the bucket and protect nothing else.
+- Signatures for the store are HMAC-SHA-256, as its protocol demands. They give access to the bucket and protect nothing else. The access key of the store that Mycelvion brings along is in the code: its companion decides who gets in, not the key.
 - Errors of the database and of the programs reach the log, never a caller.

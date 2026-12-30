@@ -19,6 +19,13 @@ import (
 // timeout bounds one request to the store.
 const timeout = 30 * time.Second
 
+// The access to the store that Mycelvion brings along (services/k09-originals). Everyone can read it here:
+// it protects nothing, because the companion before the store decides by the certificate who gets in.
+const (
+	bundledID    = "GK00000000000000000000000000000000"
+	bundledProof = "0000000000000000000000000000000000000000000000000000000000000000"
+)
+
 // Store is a bucket of an S3-compatible store.
 type Store struct {
 	program *program.Program
@@ -33,9 +40,12 @@ func Open(base *unit.Base) *Store {
 	if made.program.Known() {
 		made.bucket = "/" + base.Settings.Optional("ORIGINALS_BUCKET", "originals")
 		made.signer = signer{
-			id:     base.Settings.Text("ORIGINALS_ACCESS_ID"),
+			id:     base.Settings.Optional("ORIGINALS_ACCESS_ID", bundledID),
 			region: base.Settings.Optional("ORIGINALS_REGION", "garage"),
-			secret: bytes.TrimSpace(base.Settings.File("ORIGINALS_ACCESS_FILE")),
+			proof:  []byte(bundledProof),
+		}
+		if made.signer.id != bundledID {
+			made.signer.proof = bytes.TrimSpace(base.Settings.File("ORIGINALS_ACCESS_FILE"))
 		}
 	}
 	made.program.Watch(base, func(ctx context.Context) error {

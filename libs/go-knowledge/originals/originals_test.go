@@ -173,13 +173,13 @@ func TestNothingIsKeptWithoutStoreOrKeys(t *testing.T) {
 		t.Errorf("after the outage: %v", err)
 	}
 	expect(t, keep(open(t, kernel, nil).Keeper), "k09.unavailable.provider")
-	wrong := filepath.Join(t.TempDir(), "wrong")
-	if err := os.WriteFile(wrong, []byte(strings.Repeat("0", 64)), 0o600); err != nil {
+	unknown := filepath.Join(t.TempDir(), "unknown")
+	if err := os.WriteFile(unknown, []byte(strings.Repeat("1", 64)+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	refused := maps.Clone(settings)
-	refused["ORIGINALS_ACCESS_FILE"] = wrong
-	expect(t, keep(open(t, kernel, refused).Keeper), "k09.unavailable.provider")
+	own := maps.Clone(settings)
+	own["ORIGINALS_ACCESS_ID"], own["ORIGINALS_ACCESS_FILE"] = "GK"+strings.Repeat("1", 32), unknown
+	expect(t, keep(open(t, kernel, own).Keeper), "k09.unavailable.provider")
 	kernel.Vault.Fail("halted.provider")
 	expect(t, keep(stage.Keeper), "k09.halted.keys")
 }

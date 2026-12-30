@@ -182,7 +182,7 @@ func (s *Source) TrustOf(item Origin, open []string) Trust {
 	if item.ExternalAuthor != nil {
 		outside = *item.ExternalAuthor
 	}
-	if outside || item.MediaType == mail || slices.Contains(open, item.Container) {
+	if outside || formatOf(item.MediaType) == mail || slices.Contains(open, item.Container) {
 		return TrustExternal
 	}
 	return s.Trust()

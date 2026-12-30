@@ -21,7 +21,7 @@ const (
 // signer signs with the access key of a bucket.
 type signer struct {
 	id, region string
-	secret     []byte
+	proof      []byte
 }
 
 // sign adds the signature to a request with this body. The path must not need any encoding.
@@ -35,7 +35,7 @@ func (s signer) sign(request *http.Request, body []byte, now time.Time) {
 		signedHeaders, hash,
 	}, "\n")
 	scope := strings.Join([]string{day, s.region, "s3", "aws4_request"}, "/")
-	key := append([]byte("AWS4"), s.secret...)
+	key := append([]byte("AWS4"), s.proof...)
 	for part := range strings.SplitSeq(scope, "/") {
 		key = mac(key, part)
 	}
