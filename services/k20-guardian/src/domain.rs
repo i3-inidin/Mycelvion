@@ -1,0 +1,13 @@
+//! What a guardian decides (K20 LLD 2), without any input or output.
+
+pub mod action_type;
+pub mod block;
+pub mod parameters;
+pub mod rest;
+pub mod route;
+
+/// What the operator has written about a guardian contradicts itself or the contracts. The guardian
+/// does not start.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct Contradiction(String);

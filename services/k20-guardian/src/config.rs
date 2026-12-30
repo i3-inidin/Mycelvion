@@ -1,12 +1,16 @@
-//! The settings of the unit besides those that every unit has, and the document in which the operator
-//! configures the guardian (`k20.configuration.v1`, K20 LLD 5.1).
+//! The settings of the unit besides those that every unit has, and the document in which the
+//! operator configures the guardian (`k20.configuration.v1`, K20 LLD 5.1).
 
 use std::collections::BTreeMap;
 
+use http::{HeaderName, Uri};
 use mycelvion_contract::{Cause, Contract};
 use mycelvion_service::Settings;
 use serde::Deserialize;
-use serde_json::Value;
+
+use crate::domain::action_type::{self, ActionTypes};
+use crate::domain::rest::{Passing, Translator};
+use crate::domain::route::{self, Routes, Target};
 
 /// The generated contract of the document.
 const CONTRACT: &[u8] = include_bytes!("config/generated/k20.configuration.v1.json");
@@ -39,7 +43,7 @@ pub struct Document {
     pub targets: Vec<Target>,
     /// Action types from the packages of the installation.
     #[serde(default)]
-    pub types: BTreeMap<String, PackageType>,
+    pub types: BTreeMap<String, action_type::Description>,
     /// The way to a tool with a REST interface.
     pub rest: Rest,
 }
@@ -51,27 +55,6 @@ pub struct Tool {
     pub id: String,
     /// The versions the document was checked for.
     pub versions: Vec<String>,
-}
-
-/// A target of the tool.
-#[derive(Debug, Deserialize)]
-pub struct Target {
-    /// The name in task plans and action tokens, e.g. `erp:company-01`.
-    pub name: String,
-    /// What the tool calls it.
-    pub resource: String,
-    /// The area it belongs to; without one it is open to every area.
-    pub area: Option<String>,
-}
-
-/// An action type of a package.
-#[derive(Debug, Deserialize)]
-pub struct PackageType {
-    /// The JSON Schema of its parameters.
-    pub parameters: Value,
-    /// The parameters with content.
-    #[serde(default)]
-    pub content: Vec<String>,
 }
 
 /// The way to a tool with a REST interface.
@@ -95,20 +78,7 @@ pub struct Rest {
     #[serde(default = "half_a_minute")]
     pub answer_seconds: u64,
     /// The only requests that can reach the tool.
-    pub routes: Vec<Route>,
-}
-
-/// A request that can reach the tool.
-#[derive(Debug, Deserialize)]
-pub struct Route {
-    /// The action type it carries out.
-    pub action: String,
-    /// The HTTP method.
-    pub method: String,
-    /// The path below the address of the tool, with parameters in braces.
-    pub path: String,
-    /// The target, when the path does not name one.
-    pub target: Option<String>,
+    pub routes: Vec<route::Description>,
 }
 
 fn authorization() -> String {
@@ -131,6 +101,25 @@ impl Document {
         checked.map_err(|fault| format!("the configuration of the guardian: {fault}"))?;
         let document = mycelvion_wire::read(text)?;
         Ok(document)
+    }
+
+    /// Returns the translator for the requests to the tool.
+    ///
+    /// # Errors
+    ///
+    /// Returns what contradicts itself in the document.
+    pub fn translator(&self) -> Result<Translator, Cause> {
+        let types = ActionTypes::new(self.types.clone())?;
+        let routes = Routes::new(&self.rest.routes, &types, self.targets.clone())?;
+        let name = |text: &String| HeaderName::from_bytes(text.as_bytes());
+        let passing = Passing {
+            credential: name(&self.rest.credential_header)?,
+            idempotency: self.rest.idempotency_header.as_ref().map(name).transpose()?,
+            correlation: self.rest.correlation_header.as_ref().map(name).transpose()?,
+        };
+        let address: Uri = self.rest.address.parse()?;
+        let base = address.path().trim_end_matches('/').to_owned();
+        Ok(Translator::new(routes, passing, base)?)
     }
 }
 

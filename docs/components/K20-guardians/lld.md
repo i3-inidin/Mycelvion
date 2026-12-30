@@ -56,7 +56,7 @@ A guardian and its target must never read the same request differently (parser d
 
 | Part of the request | Rule |
 |---|---|
-| Method, path | One of the configured routes. A segment `{name}` is the parameter of that name, `{$target}` what the tool calls the target. Values are percent-encoded: every byte except `A–Z a–z 0–9 - . _ ~` as `%` and two capital hexadecimal digits; any other spelling of the same value is blocked. A value with a slash, a backslash or a control character, and `.` and `..`, cannot be in a path |
+| Method, path | One of the configured routes. A segment `{name}` is the parameter of that name, `{$target}` what the tool calls the target. Values are percent-encoded: every byte except `A–Z a–z 0–9 - . _ ~` as `%` and two capital hexadecimal digits; any other spelling of the same value is blocked. A value with a slash, a backslash, a percent sign or a control character, and `.` and `..`, cannot be in a path |
 | Query | None |
 | Body | One JSON object, `application/json` in UTF-8, with all other parameters as members, at most 1 MB. `DELETE` has none |
 | Credential | In the configured header, `Authorization` by default. Forwarded unchanged, never stored or logged |
@@ -167,7 +167,7 @@ One document per guardian ([`k20-configuration.schema.yaml`](../../../contracts/
 }
 ```
 
-The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target or a resource that stands there twice; two routes that can match the same request.
+The guardian does not start when the document contradicts itself: a route of an action type that nobody knows; a package type with the name of a product type; a path that names a parameter which the type does not have, does not require, or which is neither a text nor a whole number; a route with both `{$target}` and `target`, or with neither; a target that is not in the list, or that stands there twice; two routes that can match the same request; a header for the tool that the guardian writes itself.
 
 The connection to the tool is TLS 1.3 with `X25519MLKEM768`, and its certificate has to come from the configured trust anchor. `classical_tls` allows a key exchange without a post-quantum part for this one tool; it is a registered exception (guideline 7.6), and each use of it is counted.
 

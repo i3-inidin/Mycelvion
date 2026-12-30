@@ -7,7 +7,7 @@ description: >
   guardian, kept in version control with approvers of its own and read when the unit starts. The
   guardian does not start with a document that contradicts itself. It never contains a secret: the
   credential of the tool comes with each request (ADR-0033).
-  Version 0.1.0. Licence AGPL-3.0-only.
+  Version 0.1.1. Licence AGPL-3.0-only.
 x-mycelvion-contract: k20.configuration.v1
 x-mycelvion-consumers: [k20]
 type: object
@@ -44,8 +44,7 @@ properties:
     items: { type: string, maxLength: 62, pattern: "^k11(-[a-z0-9]+)*$" }
   targets:
     description: >
-      What the tool calls its targets, for routes whose path names one ({$target}). A target that is not
-      here cannot be reached over such a route.
+      The targets behind the tool and what it calls them. A target that is not here cannot be reached.
     type: array
     maxItems: 10000
     items: { $ref: "#/$defs/Target" }
@@ -173,5 +172,5 @@ $defs:
         maxLength: 500
         pattern: "^(/([A-Za-z0-9._~-]*[A-Za-z0-9_~-]|\\{[a-z][a-z0-9_]*\\}|\\{\\$target\\}))+$"
       target:
-        description: The target of this route, needed exactly when its path does not name one
+        description: The target of this route, one of targets; needed exactly when its path names none
         $ref: "#/$defs/TargetName"

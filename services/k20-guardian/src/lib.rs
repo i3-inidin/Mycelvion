@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod config;
+pub mod domain;
 
 use std::sync::Arc;
 
@@ -34,6 +35,8 @@ fn build(base: &mut Base) -> Result<Server, Cause> {
     let (evidence, halts) = (kernel.evidence()?, kernel.halts(true)?);
     base.settings.check()?;
     let document = Document::read(&config.document)?;
+    // Nothing is forwarded yet, but a document that contradicts itself has to show at once.
+    document.translator()?;
     let (tool, routes) = (document.tool.id.as_str(), document.rest.routes.len());
     info!(tool, routes, "the guardian knows its tool");
     let server = Server::new(Parts {

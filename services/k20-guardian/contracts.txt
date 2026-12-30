@@ -2,3 +2,5 @@
 contracts/k20-guardian.openapi.yaml -> src/api/generated/k20.guardian.v1.json
 contracts/k20-errors.yaml -> src/api/generated/k20.errors.v1.json
 contracts/k20-configuration.schema.yaml -> src/config/generated/k20.configuration.v1.json
+contracts/k11-action-types.yaml -> src/domain/generated/k11.action-types.v1.json
+contracts/k11-parameter-corpus.yaml -> tests/corpus/generated/k11.parameter-corpus.v1.json

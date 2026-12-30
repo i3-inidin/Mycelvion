@@ -4,7 +4,7 @@
 
 A guardian: the last barrier before one tool. It checks every request on its own once more and can only block. Design: [HLD](../../docs/components/K20-guardians/hld.md), [LLD](../../docs/components/K20-guardians/lld.md). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several guardians.
 
-The unit is a hull: identity, contract, errors, halts, evidence and the document that configures it are real. Every operation answers `k20.unavailable.not_built` until it is built, and nothing is forwarded to the tool.
+Identity, contract, errors, halts, evidence and the document that configures the guardian are real. `src/domain` reads requests to a tool with a REST interface and rebuilds them. Every operation answers `k20.unavailable.not_built` until it is built, and nothing is forwarded to the tool.
 
 ## Contracts
 
@@ -13,6 +13,8 @@ The unit is a hull: identity, contract, errors, halts, evidence and the document
 | `k20.guardian.v1` | 0.5 | provided |
 | `k20.errors.v1` | 0.1 | the errors of the unit |
 | `k20.configuration.v1` | 0.1 | the document of the operator |
+| `k11.action-types.v1` | 0.5 | the parameters of the action types of the product; compiled in |
+| `k11.parameter-corpus.v1` | 0.1 | tests: the same hashes as in K11 |
 | `k13.evidence.v1`, `k14.halt.v1` | – | called through [rust-trust](../../libs/rust-trust/README.md) |
 
 ## Run locally
@@ -31,7 +33,7 @@ The settings of every unit ([rust-service](../../libs/rust-service/README.md)) a
 |---|---|---|
 | `MYCELVION_K20_CONFIGURATION_FILE` | – | File with the document `k20.configuration.v1`: tool, senders, targets and routes ([LLD](../../docs/components/K20-guardians/lld.md) 5.1). [An example](tests/configuration.json) is that of the test installation |
 
-The unit reads the document once, when it starts. A document that does not match its contract ends the start.
+The unit reads the document once, when it starts. A document that does not match its contract, or that contradicts itself, ends the start.
 
 ## Operations
 

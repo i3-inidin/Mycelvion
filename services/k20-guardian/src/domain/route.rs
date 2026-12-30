@@ -1,0 +1,232 @@
+//! The only requests that can reach a tool with a REST interface (K20 LLD 2.1 and 5.1).
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use http::Method;
+use mycelvion_contract::percent::{decode, encode};
+use mycelvion_wire::Area;
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+use super::Contradiction;
+use super::action_type::{ActionType, ActionTypes, Form};
+
+/// What stands in a path for the target.
+const TARGET: &str = "$target";
+
+/// The largest whole number that every reader of JSON keeps (RFC 7493, 2.2).
+const LARGEST: i64 = (1 << 53) - 1;
+
+/// A target of the tool.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Target {
+    /// The name in task plans and action tokens, e.g. `erp:company-01`.
+    pub name: String,
+    /// What the tool calls it.
+    pub resource: String,
+    /// The area it belongs to; without one it is open to every area.
+    pub area: Option<Area>,
+}
+
+/// A route as the operator describes it.
+#[derive(Debug, Deserialize)]
+pub struct Description {
+    /// The action type the request carries out.
+    pub action: String,
+    /// The HTTP method.
+    pub method: String,
+    /// The path below the address of the tool, with parameters in braces.
+    pub path: String,
+    /// The name of the target, when the path does not name one.
+    pub target: Option<String>,
+}
+
+/// All routes to a tool.
+pub struct Routes {
+    routes: Vec<Route>,
+    /// The targets by what the tool calls them.
+    resources: HashMap<String, Arc<Target>>,
+}
+
+struct Route {
+    action: Arc<ActionType>,
+    method: Method,
+    segments: Vec<Segment>,
+    /// The target of a path that does not name one.
+    target: Option<Arc<Target>>,
+}
+
+enum Segment {
+    Fixed(String),
+    Target,
+    Parameter(String, Form),
+}
+
+/// What a path says.
+pub struct Found {
+    /// The type of the action.
+    pub action: Arc<ActionType>,
+    /// The target.
+    pub target: Arc<Target>,
+    /// The parameters in the path.
+    pub values: Map<String, Value>,
+}
+
+impl Routes {
+    /// Puts the routes together and checks that each request can only match one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Contradiction`] with what does not fit.
+    pub fn new(
+        described: &[Description],
+        types: &ActionTypes,
+        targets: Vec<Target>,
+    ) -> Result<Self, Contradiction> {
+        let (mut names, mut resources) = (HashMap::new(), HashMap::new());
+        for target in targets.into_iter().map(Arc::new) {
+            let same_name = names.insert(target.name.clone(), Arc::clone(&target));
+            let same_resource = resources.insert(target.resource.clone(), Arc::clone(&target));
+            if same_name.is_some() || same_resource.is_some() {
+                let reason = format!("target {} or its resource is there twice", target.name);
+                return Err(Contradiction(reason));
+            }
+        }
+        let mut routes: Vec<Route> = Vec::with_capacity(described.len());
+        for each in described {
+            let route = Route::new(each, types, &names);
+            let route = route.map_err(|reason| {
+                let (method, path) = (&each.method, &each.path);
+                Contradiction(format!("route {method} {path}: {reason}"))
+            })?;
+            if routes.iter().any(|other| other.overlaps(&route)) {
+                let (method, path) = (&each.method, &each.path);
+                let reason = "another route takes the same requests";
+                return Err(Contradiction(format!("route {method} {path}: {reason}")));
+            }
+            routes.push(route);
+        }
+        Ok(Self { routes, resources })
+    }
+
+    /// Returns what a path says that is still encoded, or `None` when no route takes it.
+    #[must_use]
+    pub fn find(&self, method: &Method, path: &str) -> Option<Found> {
+        let segments: Vec<&str> = path.strip_prefix('/')?.split('/').collect();
+        let mut routes = self.routes.iter().filter(|route| route.method == *method);
+        routes.find_map(|route| route.read(&segments, &self.resources))
+    }
+}
+
+impl Route {
+    fn new(
+        described: &Description,
+        types: &ActionTypes,
+        targets: &HashMap<String, Arc<Target>>,
+    ) -> Result<Self, String> {
+        let action = types.find(&described.action);
+        let action = action.ok_or_else(|| format!("nobody knows {}", described.action))?;
+        let path = described.path.trim_start_matches('/').split('/');
+        let segments = path.map(|text| Segment::new(text, action));
+        let segments: Vec<_> = segments.collect::<Result<_, _>>()?;
+        let mut names = HashSet::new();
+        if !segments.iter().all(|segment| segment.is_new(&mut names)) {
+            return Err("a parameter or the target is there twice".to_owned());
+        }
+        let target = match (&described.target, names.contains(TARGET)) {
+            (None, true) => None,
+            (Some(name), false) => {
+                let known = targets.get(name).cloned();
+                Some(known.ok_or_else(|| format!("{name} is not among the targets"))?)
+            }
+            _ => return Err("either its path or its target has to name the target".to_owned()),
+        };
+        Ok(Self {
+            method: described.method.parse().map_err(|_| "no method")?,
+            action: Arc::clone(action),
+            segments,
+            target,
+        })
+    }
+
+    /// Reports whether there can be a request that both routes take.
+    fn overlaps(&self, other: &Self) -> bool {
+        let mut pairs = self.segments.iter().zip(&other.segments);
+        self.method == other.method
+            && self.segments.len() == other.segments.len()
+            && pairs.all(|pair| match pair {
+                (Segment::Fixed(one), Segment::Fixed(two)) => one == two,
+                _ => true,
+            })
+    }
+
+    /// Reads the segments of a path, or returns `None` when they are not those of the route.
+    fn read(&self, segments: &[&str], resources: &HashMap<String, Arc<Target>>) -> Option<Found> {
+        if segments.len() != self.segments.len() {
+            return None;
+        }
+        let (mut target, mut values) = (self.target.clone(), Map::new());
+        for (segment, text) in self.segments.iter().zip(segments) {
+            match segment {
+                Segment::Fixed(expected) if expected == text => {}
+                Segment::Fixed(_) => return None,
+                Segment::Target => target = Some(Arc::clone(resources.get(&value(text)?)?)),
+                Segment::Parameter(name, Form::Text) => {
+                    values.insert(name.clone(), value(text)?.into());
+                }
+                Segment::Parameter(name, Form::Whole) => {
+                    values.insert(name.clone(), whole(text)?.into());
+                }
+            }
+        }
+        Some(Found {
+            action: Arc::clone(&self.action),
+            target: target?,
+            values,
+        })
+    }
+}
+
+impl Segment {
+    fn new(text: &str, action: &ActionType) -> Result<Self, String> {
+        let name = text.strip_prefix('{').and_then(|rest| rest.strip_suffix('}'));
+        let Some(name) = name else {
+            return Ok(Self::Fixed(text.to_owned()));
+        };
+        if name == TARGET {
+            return Ok(Self::Target);
+        }
+        let form = action.in_path(name);
+        let reason = || format!("{name} is no parameter that is always there and fits into a path");
+        Ok(Self::Parameter(name.to_owned(), form.ok_or_else(reason)?))
+    }
+
+    /// Reports whether the name of the segment is not among those before it.
+    fn is_new<'a>(&'a self, names: &mut HashSet<&'a str>) -> bool {
+        match self {
+            Self::Fixed(_) => true,
+            Self::Target => names.insert(TARGET),
+            Self::Parameter(name, _) => names.insert(name),
+        }
+    }
+}
+
+/// Reads a text in a path. Each has one spelling only, and none could lead a reader to another path,
+/// also one that decodes it twice.
+fn value(text: &str) -> Option<String> {
+    let value = decode(text)?;
+    let leads_away = |letter: char| matches!(letter, '/' | '\\' | '%') || letter.is_control();
+    let is_plain = !matches!(value.as_str(), "" | "." | "..") && !value.contains(leads_away);
+    (is_plain && encode(&value) == text).then_some(value)
+}
+
+/// Reads a whole number in a path, which has one spelling as well.
+fn whole(text: &str) -> Option<i64> {
+    let number: i64 = text.parse().ok()?;
+    let is_exact = (-LARGEST..=LARGEST).contains(&number);
+    (is_exact && number.to_string() == text).then_some(number)
+}
+
+#[cfg(test)]
+mod tests;
