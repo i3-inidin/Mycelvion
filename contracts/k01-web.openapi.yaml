@@ -43,7 +43,7 @@ paths:
         - name: return_to
           in: query
           description: Page of the application that opens after the sign-in; a path on this host
-          schema: { type: string, maxLength: 512, pattern: "^/([A-Za-z0-9._~-]+/?)*$", default: / }
+          schema: { type: string, maxLength: 512, pattern: "^/([A-Za-z0-9._~-]+(/[A-Za-z0-9._~-]+)*/?)?$", default: / }
         - name: fresh
           in: query
           description: The person signs in anew, even if the IDM still knows them (K02 LLD part 4, 3)
