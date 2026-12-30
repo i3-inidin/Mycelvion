@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+bytes = "1.12.2"
 http = "1.6.0"
 mycelvion-callctx = { path = "../../libs/rust-callctx" }
 mycelvion-contract = { path = "../../libs/rust-contract" }
@@ -23,7 +24,6 @@ thiserror = "2.0.27"
 tracing = "0.1.45"
 
 [dev-dependencies]
-bytes = "1.12.2"
 http-body-util = "0.1.5"
 mycelvion-trust = { path = "../../libs/rust-trust", features = ["local-kernel"] }
 tokio = { version = "1.55.1", features = ["macros", "net", "rt", "time"] }

@@ -10,3 +10,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The document that configures a guardian: its tool, senders, targets and routes.
 - Reading of requests to a tool with a REST interface: only the routes of the document, one spelling for every value, unknown headers and members blocked, and the request to the tool made of what was read.
 - Checks of action token and receipt: signatures of K19 and K11, time, tool, action, target, area and step, and the hashes of parameters and contents.
+- The order of all checks: halts first and last, one use right before the tool, and an entry in the evidence chain for everything that is stopped.

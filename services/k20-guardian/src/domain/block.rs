@@ -1,5 +1,8 @@
 //! Why a guardian does not let a request through (K20 LLD 2.4).
 
+use std::error::Error;
+use std::fmt;
+
 /// The reason, as the sender, the evidence chain and the event `k20.blocked` name it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reason {
@@ -74,3 +77,19 @@ impl Block {
         self
     }
 }
+
+impl fmt::Display for Block {
+    /// Writes the line for the log.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: {}", self.reason.word(), self.check)?;
+        for rule in &self.rules {
+            write!(formatter, " {rule}")?;
+        }
+        match &self.detail {
+            Some(detail) => write!(formatter, " ({detail})"),
+            None => Ok(()),
+        }
+    }
+}
+
+impl Error for Block {}

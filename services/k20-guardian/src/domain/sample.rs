@@ -8,12 +8,15 @@ use mycelvion_trust::local_kernel::LocalKeys;
 use mycelvion_wire::Timestamp;
 use serde_json::{Value, json};
 
-use super::rest::{Arrived, Asked};
+use super::rest::{Arrived, Asked, Translator};
 use super::{receipt, token};
 use crate::config::Document;
 
 /// The document of the test installation.
 pub const CONFIGURATION: &[u8] = include_bytes!("../../tests/configuration.json");
+
+/// The path of the request.
+pub const PATH: &str = "/companies/company-01/payments";
 
 /// The payment that the body of the request asks for.
 pub const PAYMENT: &str =
@@ -24,6 +27,55 @@ pub const TOKEN: &str = "019413b1-8a40-7000-8000-000000000001";
 
 /// The hash of the parameters of the case "a payment" in the corpus of K11.
 pub const PARAMS: &str = "sha256:d087be63ccf26733df6d6a77f8cdb28db9cbe6dbad2e3b65f63d3eccfe6d865c";
+
+/// A request in the making.
+pub struct Sent {
+    /// The method.
+    pub method: Method,
+    /// The path and the query.
+    pub uri: Uri,
+    /// Every header.
+    pub headers: HeaderMap,
+    /// The body.
+    pub body: Vec<u8>,
+}
+
+impl Sent {
+    /// Returns the request as the guardian gets it.
+    pub fn arrived(&self) -> Arrived<'_> {
+        Arrived {
+            method: &self.method,
+            uri: &self.uri,
+            headers: &self.headers,
+            body: &self.body,
+        }
+    }
+}
+
+/// Returns the request for the payment without token and receipt.
+pub fn payment() -> Sent {
+    let headers = [
+        ("content-type", "application/json"),
+        ("content-length", "82"),
+        ("host", "k20"),
+        ("user-agent", "Go-http-client/1.1"),
+        ("accept-encoding", "gzip"),
+        ("authorization", "Bearer sample"),
+        ("x-request-reference", TOKEN),
+        ("mycelvion-purpose", "system.tool-call"),
+        ("traceparent", "00-1-2-01"),
+    ];
+    let named = |(name, value)| {
+        let name = HeaderName::from_static(name);
+        (name, HeaderValue::from_static(value))
+    };
+    Sent {
+        method: Method::POST,
+        uri: Uri::from_static(PATH),
+        headers: headers.into_iter().map(named).collect(),
+        body: PAYMENT.into(),
+    }
+}
 
 /// What K19 and K11 say about the payment.
 pub struct Sample {
@@ -72,6 +124,13 @@ impl Sample {
         self.keys.published(purpose).unwrap().unwrap()
     }
 
+    /// Returns the request for the payment with everything that K19 and K11 say about it.
+    pub fn request(&self) -> Sent {
+        let mut sent = payment();
+        sent.headers.extend(self.headers());
+        sent
+    }
+
     /// Returns the headers of K19 and K11.
     pub fn headers(&self) -> HeaderMap {
         let kind = "mycelvion-action+jwt";
@@ -96,17 +155,14 @@ pub fn encoded(set: &Value) -> String {
     URL_SAFE_NO_PAD.encode(set.to_string())
 }
 
+/// Returns the translator of the test installation.
+pub fn translator() -> Translator {
+    let document = Document::read(CONFIGURATION).unwrap();
+    document.translator().unwrap()
+}
+
 /// Returns what the guardian reads from the request itself.
 pub fn asked() -> Asked {
-    let mut headers = header(http::header::CONTENT_TYPE, "application/json");
-    let correlation = HeaderName::from_static("x-request-reference");
-    headers.insert(correlation, HeaderValue::from_static(TOKEN));
-    let translator = Document::read(CONFIGURATION).unwrap().translator();
-    let arrived = Arrived {
-        method: &Method::POST,
-        uri: &Uri::from_static("/companies/company-01/payments"),
-        headers: &headers,
-        body: PAYMENT.as_bytes(),
-    };
-    translator.unwrap().read(arrived).unwrap_or_else(|block| panic!("{block:?}"))
+    let read = translator().read(payment().arrived());
+    read.unwrap_or_else(|block| panic!("{block:?}"))
 }

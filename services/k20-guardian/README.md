@@ -4,7 +4,7 @@
 
 A guardian: the last barrier before one tool. It checks every request on its own once more and can only block. Design: [HLD](../../docs/components/K20-guardians/hld.md), [LLD](../../docs/components/K20-guardians/lld.md). Its certificate carries the name `k20`, or `k20-<name>` where an installation has several guardians.
 
-Identity, contract, errors, halts, evidence and the document that configures the guardian are real. `src/domain` reads requests to a tool with a REST interface, rebuilds them, and checks them against action token and receipt. Every operation answers `k20.unavailable.not_built` until it is built, and nothing is forwarded to the tool.
+Identity, contract, errors, halts, evidence and the document that configures the guardian are real. `src/domain` reads requests to a tool with a REST interface, rebuilds them, and checks them against action token and receipt; `guard.rs` has the order of all checks. Every operation answers `k20.unavailable.not_built` until it is built, and nothing is forwarded to the tool.
 
 ## Contracts
 

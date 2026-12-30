@@ -1,50 +1,12 @@
 //! Requests to the tool of the test installation, and everything that could be read in two ways.
 
-use http::{HeaderMap, HeaderName, HeaderValue, Method, Uri};
+use http::{HeaderName, HeaderValue, Method};
 use serde_json::json;
 
-use super::{Arrived, Asked, MAX_BODY, Translator};
+use super::{Asked, MAX_BODY};
 use crate::config::Document;
 use crate::domain::block::Reason;
-use crate::domain::sample::{CONFIGURATION, PAYMENT};
-
-const PATH: &str = "/companies/company-01/payments";
-
-/// A request in the making.
-struct Sent {
-    method: Method,
-    uri: Uri,
-    headers: HeaderMap,
-    body: Vec<u8>,
-}
-
-/// Returns a request that the guardian knows.
-fn payment() -> Sent {
-    let mut sent = Sent {
-        method: Method::POST,
-        uri: Uri::from_static(PATH),
-        headers: HeaderMap::new(),
-        body: PAYMENT.into(),
-    };
-    for (name, value) in [
-        ("content-type", "application/json"),
-        ("content-length", "82"),
-        ("host", "k20"),
-        ("user-agent", "Go-http-client/1.1"),
-        ("accept-encoding", "gzip"),
-        ("authorization", "Bearer sample"),
-        (
-            "x-request-reference",
-            "019413b1-8a40-7000-8000-000000000001",
-        ),
-        ("mycelvion-action-token", "a.b.c"),
-        ("mycelvion-purpose", "system.tool-call"),
-        ("traceparent", "00-1-2-01"),
-    ] {
-        sent = sent.with(name, value);
-    }
-    sent
-}
+use crate::domain::sample::{CONFIGURATION, PATH, PAYMENT, Sent, payment, translator};
 
 impl Sent {
     fn with(mut self, name: &'static str, value: &'static str) -> Self {
@@ -67,15 +29,7 @@ impl Sent {
     }
 
     fn arrive(&self) -> Result<Asked, String> {
-        let document = Document::read(CONFIGURATION).unwrap();
-        let translator: Translator = document.translator().unwrap();
-        let arrived = Arrived {
-            method: &self.method,
-            uri: &self.uri,
-            headers: &self.headers,
-            body: &self.body,
-        };
-        translator.read(arrived).map_err(|block| {
+        translator().read(self.arrived()).map_err(|block| {
             assert_eq!(block.reason, Reason::UnsupportedRequest);
             block.check.to_owned()
         })
