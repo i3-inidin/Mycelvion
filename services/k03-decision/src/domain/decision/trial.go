@@ -109,12 +109,18 @@ func (t *trial) learn(ctx context.Context, source Facts, ids ...wire.Pseudonym) 
 	return nil
 }
 
-// context returns the circumstances for one resource: its data class counts when the question has none.
-func (t *trial) context(index int) cedar.Record {
-	class := t.question.DataClass
-	if class == "" {
-		class, _ = t.question.Resources[index].Attributes["data_class"].(string)
+// class returns the data class that counts for one resource: its own when the question has none.
+func (t *trial) class(index int) string {
+	if t.question.DataClass != "" {
+		return t.question.DataClass
 	}
+	class, _ := t.question.Resources[index].Attributes["data_class"].(string)
+	return class
+}
+
+// context returns the circumstances for one resource.
+func (t *trial) context(index int) cedar.Record {
+	class := t.class(index)
 	found, known := t.contexts[class]
 	if !known {
 		circumstances := t.circumstances

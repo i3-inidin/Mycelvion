@@ -25,26 +25,28 @@ const (
 // proof is the place in the evidence chain that every decision gets here.
 var proof = wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}
 
-// world answers for K02, K13, K14 and the policies, and remembers what it was asked. It has versions in
-// shadow mode only for the area sales with the rules in force there.
+// world answers for K02, K04, K13, K14 and the policies, and remembers what it was asked. It has versions
+// in shadow mode only for the area sales with the rules in force there.
 type world struct {
 	t      testing.TB
 	engine *Engine
 
 	people  map[wire.Pseudonym]*facts.Principal
+	models  map[facts.Registered]facts.Admission
 	shadows []Shadow
 	// The failures of each dependency.
-	noRules, noFacts, halted, noEvidence error
+	noRules, noFacts, noRegistry, halted, noEvidence error
 
 	asked    []wire.Pseudonym
+	wanted   []facts.Registered
 	halts    [][]string
 	recorded []Decision
 	alarms   []string
 	since    time.Time
 }
 
-// newWorld has the shipped policies plus sets of an area, and three active people: clara leads anna,
-// and bob is in no group.
+// newWorld has the shipped policies plus sets of an area, a model that is admitted in the area sales up
+// to internal content, and three active people: clara leads anna, and bob is in no group.
 func newWorld(t testing.TB, area ...*policy.Set) *world {
 	t.Helper()
 	product, err := policy.ReadShipped()
@@ -64,9 +66,14 @@ func newWorld(t testing.TB, area ...*policy.Set) *world {
 		bob:   {ID: bob, State: "active", Areas: []string{"sales"}},
 		clara: {ID: clara, State: "active", Areas: []string{"sales"}, Groups: []string{"policy-admins"}},
 	}}
+	made.models = map[facts.Registered]facts.Admission{
+		{Kind: "model", Subject: "large-3", Area: "sales"}: {
+			Admitted: true, DataClasses: []string{"public", "internal"},
+		},
+	}
 	made.engine = &Engine{
-		Schema: product.Schema, Catalogues: catalogues, Rules: inForce{made, rules}, Facts: made, Halts: made,
-		Evidence: made, Alarm: made.alarm, Comparer: NewComparer(made, made),
+		Schema: product.Schema, Catalogues: catalogues, Rules: inForce{made, rules}, Facts: made, Admissions: made,
+		Halts: made, Evidence: made, Alarm: made.alarm, Comparer: NewComparer(made, made),
 	}
 	return made
 }
@@ -99,6 +106,14 @@ func (w *world) About(_ context.Context, ids ...wire.Pseudonym) (facts.Answer, e
 		}
 	}
 	return answer, w.noFacts
+}
+
+// Of implements Admissions.
+func (w *world) Of(
+	_ context.Context, things ...facts.Registered,
+) (map[facts.Registered]facts.Admission, error) {
+	w.wanted = append(w.wanted, things...)
+	return w.models, w.noRegistry
 }
 
 // Check implements Halts.
@@ -139,6 +154,17 @@ func document(id string) Resource {
 		"area": "sales", "data_class": "internal", "source": "files",
 		"readers": []any{"g-team"}, "reader_persons": []any{},
 	}}
+}
+
+// models asks whether models of the EU may get content of a data class.
+func models(class string, ids ...string) Question {
+	resources := make([]Resource, len(ids))
+	for index, id := range ids {
+		resources[index] = Resource{Type: "Model", ID: id, Attributes: map[string]any{
+			"data_classes": []any{"public", "internal", "confidential"}, "location": "eu",
+		}}
+	}
+	return Question{Action: "model.use", Batch: len(ids) > 1, DataClass: class, Resources: resources}
 }
 
 // reading asks whether documents may be read.
