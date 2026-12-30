@@ -11,6 +11,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 - the nodes (`src/adapters/replica`): all of them keep the same halts, and none vouches for halts that could be out of date;
 - the ways to K03 and K18 (`src/adapters/permits`);
 - what a change means for others (`src/domain/deliver`): one courier each for the entries of the evidence chain (`src/adapters/journal`), the events (`src/adapters/announcements`) and the revocations at K19 (`src/adapters/revocations`);
+- what K15 gets to know about halts (`src/adapters/levels`);
 - the watchers (`src/domain/watch`): all that K14 does by itself (LLD 3.5), with what it hears from K13 and K15 and its questions to K13 and K18 (`src/adapters/signals`);
 - the interface (`src/api`).
 
@@ -20,14 +21,15 @@ Every component can follow the state; people can halt, confirm, release and see 
 |---|---|---|
 | `k14.halt.v1` | 0.5 | provided |
 | `k14.events.v1` | 0.2 | provided: published on `mycelvion.k14.halts` |
-| `k13.event-types.v1` | 0.35 | the fields of the entries `k14.halt`, `k14.release` and `k14.journal.gap` |
-| `k03.decision.v1` | 0.4 | called: may this person halt, release or see it |
+| `k13.event-types.v1` | 0.37 | the fields of the entries `k14.halt`, `k14.release` and `k14.journal.gap` |
+| `k03.decision.v1` | 0.6 | called: may this person halt, release or see it |
 | `k18.key-service.v1` | – | called: signatures of releases (purpose `k14.release`), and whether K18 works |
 | `k13.evidence.v1` | – | called: every change of a halt, whether K13 works, and through [go-trust](../../libs/go-trust/README.md) the reasons of refusals |
 | `k19.action-token.v1` | – | called: `revoke` and `revokeBulk`, when `K19_ADDRESS` is set |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k13.events.v1` | 0.1 | watched: `k13.heartbeat` and `k13.halted` |
 | `k15.events.v1` | 0.1 | followed: `k15.anomaly` |
+| `k15.telemetry.v1` | 0.3 | names of the measurements `halts.in-force`, `halts.age` and `outbox.age` |
 
 ## Run locally
 
@@ -71,6 +73,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - **Ports:** 8443 for the contract; 8444 only between the instances.
 - **Ready** means that this instance vouches for the state. Otherwise the reason `majority` says what is missing, e.g. which instance cannot be reached.
 - **Notices** in the health report need somebody although the unit works: `evidence chain` (K13 is missing, halted, or its heartbeats do not come), `keys` (K18 is missing or halted), `events` (the transport is missing or an event cannot be handled), and `journal`, `announcements` and `revocations`: something waits for K13, for the transport or for K19, with how much, since when and why. K14 tries again every five seconds. Only the instance that leads asks and delivers, so look at all of them.
+- **Measurements** besides those of every unit: `halts.in-force` and `halts.age` by scope, from every instance that vouches for the halts, so take the highest number; and from the instance that leads `outbox.age`, with the same names as the notices, for what a receiver does not take.
 - **An entry that K13 refuses** holds up all later ones, because the chain has them in their order or not at all. K14 leaves none out. The notice `journal` has the reason; it is a defect of one of the two components, most likely different versions of the catalogue of entries.
 - **First start:** give all instances `FORM=first-start` with the same `FORM_UNTIL` and start all of them. Afterwards the two settings do nothing; remove them.
 - **One instance lost:** start it again with the same number, with its volume or an empty one. It gets everything from the others. Wait until it is ready before another one is taken away.

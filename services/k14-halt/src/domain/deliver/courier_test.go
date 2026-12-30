@@ -91,12 +91,15 @@ func (s *stage) expect(after time.Duration, want ...string) {
 	}
 }
 
-// says checks how the notice in the health report begins.
+// says checks how the notice in the health report begins. K15 gets a time only when there is a notice.
 func (s *stage) says(want string) {
 	s.Helper()
 	fault := s.courier.Fault()
 	if (fault == nil) != (want == "") || (fault != nil && !strings.HasPrefix(fault.Error(), want)) {
 		s.Errorf("the health report says %v, expected %q", fault, want)
+	}
+	if waits := s.courier.Waits(); (waits == 0) != (want == "") {
+		s.Errorf("something waits for %s, and the health report says %v", waits, fault)
 	}
 }
 
@@ -118,8 +121,8 @@ func TestAway(t *testing.T) {
 		s.node.Order(t, halts.Tool, "crm/update")
 		s.expect(20 * time.Second)
 		s.says("2 wait for the event transport, the oldest for 21s: no answer")
-		if s.tried != 5 {
-			s.Errorf("%d attempts in 21 seconds", s.tried)
+		if waits := s.courier.Waits(); s.tried != 5 || waits != 21*time.Second {
+			s.Errorf("%d attempts in %s", s.tried, waits)
 		}
 		s.change(false, "")
 		s.expect(4*time.Second, "k14.halted", "k14.halted")

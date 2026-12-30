@@ -119,6 +119,17 @@ func (c *Courier) report(open errand, fault error) {
 	}
 }
 
+// Waits returns for how long the oldest thing waits that the receiver has not taken, or zero as long as
+// everything arrives.
+func (c *Courier) Waits() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.fault == nil {
+		return 0
+	}
+	return time.Since(c.open.since)
+}
+
 // Fault says what waits and why, or nothing as long as everything arrives.
 func (c *Courier) Fault() error {
 	c.mu.Lock()

@@ -8,12 +8,14 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/announcements"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/levels"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/permits"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/replica"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/revocations"
@@ -61,6 +63,7 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	base.Go("node", node.Run)
 	base.Health.Add("majority", node.Current)
+	levels.Report(base.Telemetry, node.State)
 	bus, err := events.Connect(base, announcements.Contract)
 	if err != nil {
 		return nil, err
@@ -103,11 +106,14 @@ type background struct {
 	askChain, askKeys watch.Ask
 }
 
-// deliver lets the leader bring to others what a change of the halts means for them.
+// deliver lets the leader bring to others what a change of the halts means for them. K15 and the health
+// report learn what waits.
 func (b *background) deliver() {
+	age := b.Telemetry.Gauge("outbox.age", "s", telemetry.Kind)
 	start := func(name string, courier *deliver.Courier) {
 		b.Go("deliver "+name, courier.Run)
 		b.Health.AddNotice(name, courier.Fault)
+		b.Telemetry.Before(func() { age.Set(courier.Waits().Seconds(), name) })
 	}
 	start("journal", deliver.NewJournal(b.node, journal.At(b.kernel.Evidence()), b.askChain, b.Log))
 	start("announcements", deliver.NewAnnouncements(b.node, announcements.At(b.bus), b.Log))

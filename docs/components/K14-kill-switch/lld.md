@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.6 (exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 30 Dec 2026, draft 0.7 (a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -171,13 +171,18 @@ A halted installation must be able to come back. During a halt of any scope, als
 | Nodes | 3 (Raft), spread over zones where available; 5 are possible, a single one only for development |
 | Latency | Halt effective p99 ≤ 2 s. Measured in CI with three nodes and nine crossings on one machine, from the order of a person until a crossing refuses the call: half within 45 ms, 99 of 100 within 75 ms, the longest 76 ms (50 orders) |
 | One node lost or cut off from the others | Nothing halts. A crossing that was connected to it takes another one, and a halt ordered in the meantime reaches it later: after 12 to 14 s in the same measurement, and in no case does it work longer than 30 s without a current state. An order without an answer is repeated with the same key. Replace the node, also with an empty volume, before another one is taken away |
-| Loss of majority | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert |
+| Loss of majority | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert, because most nodes are not ready |
 | K13 down | Halts work, and `evidence_missing` stops everything; journal queued and forwarded later, gap marked. K03 gives no decisions without K13, so what holds without K03 holds here too |
 | K03 down | Remembered roles for halting; releases need K03 |
 | K18 down | Halts work; releases wait |
 | K02 or K01 down | People cannot order any more: one minute without K02's list of revocations K14 accepts no token. Watchers and rules go on (L14-1) |
 | K19 down | Follow-ups wait and are shown at the halt and in the health report; K11 and K20 follow the state and stop anyway |
 | Event transport down | State and streams do not use it; events wait; K13 is asked directly |
+
+**What K15 gets** besides the measurements of every unit (K15 LLD 2.1):
+
+- Every node that can vouch for the halts reports `halts.in-force` and `halts.age` for all scopes, also those with none, so an alert takes the highest number of all nodes. A node that cannot vouch is not ready and says nothing about halts: an old number would look like the current one.
+- The leader reports with `outbox.age` for how long the oldest entry (`journal`), event (`announcements`) or revocation (`revocations`) waits that its receiver does not take.
 
 ---
 
