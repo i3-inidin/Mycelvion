@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
 - `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from the contract `k15.telemetry.v1`.
 - `companion` tells the program who calls, by the certificate of the caller.
+- `servicetest.Outside`: a host of the outside world and its browsers, for tests of units with an outer door.
 - `door`: the outer door of a unit that people reach, with a certificate of its own and a log without the addresses of their devices.
 - A unit can tell a caller from outside with a code of its own what they have to do, such as signing in.
 - An answer names the run in the header `Mycelvion-Run` when the caller has not named one. Errors in a form of their own know the run too.

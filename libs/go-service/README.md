@@ -13,7 +13,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `companion` | Stands in front of a program that is not ours and has its identity in the installation |
 | `door` | The outer door of a unit that people reach: a listener with a certificate that browsers know, and a log without the addresses of their devices |
 | `telemetry` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
-| `servicetest` | An installation inside a test process, with real certificates and connections |
+| `servicetest` | An installation inside a test process, with real certificates and connections, and the browsers outside of it |
 | `unittest` | A small unit inside a test, for libraries that work within the frame of a unit |
 | `trial` | One call of an operation with a sample message, for tests that know only the contract |
 | `containertest` | Programs that are not ours, in containers for tests: databases, the event transport, key stores |

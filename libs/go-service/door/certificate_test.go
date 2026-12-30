@@ -6,6 +6,7 @@ import (
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"log/slog"
 	"math/big"
@@ -30,7 +31,12 @@ func issue(t *testing.T, number int64, life time.Duration) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Bundle(t, der, private)
+	key, err := x509.MarshalPKCS8PrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
+		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key})...)
 }
 
 func TestADoorFollowsItsCertificate(t *testing.T) {
