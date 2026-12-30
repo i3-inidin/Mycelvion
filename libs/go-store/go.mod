@@ -9,6 +9,8 @@ godebug (
 )
 
 require (
+	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0
@@ -16,8 +18,6 @@ require (
 )
 
 require (
-	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0 // indirect
-	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect

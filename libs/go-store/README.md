@@ -8,6 +8,7 @@ The way of a Go component to its own PostgreSQL database. Consumers: every Go se
 |---|---|
 | `store` | Connection, schema and transactions |
 | `outbox` | Messages that belong to a change and are sent after it: evidence entries and events, also one that leads to the next |
+| `once` | A request with an `Idempotency-Key` is carried out one time; a repeat within 24 hours gets the first answer |
 | `storetest` | A real PostgreSQL server in a container for tests |
 
 A unit calls `store.Open` in its `Build` with its numbered SQL files. The start waits until the database answers, brings the schema to the version of the program, and refuses a schema that is newer than the program or was changed by hand. While the database does not answer, the unit is not ready.
@@ -18,7 +19,7 @@ A unit calls `store.Open` in its `Build` with its numbered SQL files. The start 
 
 | Contract | Version | Role |
 |---|---|---|
-| `errors.reasons.v1` | 0.4 | `unavailable.provider`, `internal.unexpected` |
+| `errors.reasons.v1` | 0.4 | `unavailable.provider`, `conflict.idempotency`, `internal.unexpected` |
 
 ## Run locally
 
@@ -57,3 +58,4 @@ A program with this library sets `tlsauth=pq` in the `godebug` block of its `go.
 - A role signs in with certificate **and** password: certificates of the installation have an empty subject, and PostgreSQL maps only the subject to a role. The password is not bound to the TLS channel, because that binding is not defined for ML-DSA signatures (RFC 5929).
 - Settings that PostgreSQL clients read from their own variables do not decide where a unit connects.
 - An error answer never carries text of the database; it stays in the log.
+- A key of `once` belongs to the component, the person and the agent that sent it; nobody gets an answer meant for someone else. Answers are stored as they were sent, so an operation whose answer must not be kept in the clear does not use the package.
