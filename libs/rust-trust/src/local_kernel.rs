@@ -5,6 +5,7 @@
 mod chain;
 mod halts;
 mod key_service;
+mod local_keys;
 mod revoked;
 
 use std::sync::Arc;
@@ -18,6 +19,7 @@ use mycelvion_service::{Parts, Provided};
 pub use chain::{Chain, Written};
 pub use halts::Halts;
 pub use key_service::KeyService;
+pub use local_keys::LocalKeys;
 pub use revoked::Revoked;
 
 /// The stand-ins of one installation: no entries, no halts, nothing revoked. A component that

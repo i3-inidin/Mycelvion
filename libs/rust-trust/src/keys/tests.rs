@@ -17,7 +17,7 @@ const TOKENS: &str = "k19.action-token";
 async fn keys() -> (KeyService, Keys) {
     let installation = Installation::new().unwrap();
     let service = KeyService::start(&installation).await.unwrap();
-    service.renew(TOKENS, None).unwrap();
+    service.keys.renew(TOKENS, None).unwrap();
     let provider = provider(service.address()).unwrap();
     let calls = installation.client("k20", provider).await.unwrap();
     (service, Keys::new(calls, catalogue("k20").unwrap()))
@@ -40,18 +40,19 @@ fn only(set: &KeySet) -> &str {
 async fn signatures_fit_the_published_keys() {
     let (service, keys) = keys().await;
     let set = keys.of(TOKENS).await.unwrap();
-    let token = service.token(TOKENS, "sample+jwt", &json!({"jti": "1"})).unwrap();
+    let payload = json!({"jti": "1"});
+    let token = service.keys.token(TOKENS, "sample+jwt", &payload);
     let key_of = |header: &Header| set.find_for(TOKENS, header.key_id.as_deref()?).cloned();
-    let message = verify(&token, "sample+jwt", &[Algorithm::MlDsa65], key_of).unwrap();
+    let message = verify(&token.unwrap(), "sample+jwt", &[Algorithm::MlDsa65], key_of).unwrap();
     assert_eq!(message.payload, br#"{"jti":"1"}"#);
 
     for (purpose, classical) in [
         ("k11.receipt", Algorithm::Es256),
         ("k11.rule-document", Algorithm::EdDsa),
     ] {
-        service.renew(purpose, Some(classical)).unwrap();
+        service.keys.renew(purpose, Some(classical)).unwrap();
         let set = keys.of(purpose).await.unwrap();
-        let signed = service.sign(purpose, b"signed for years").unwrap();
+        let signed = service.keys.sign(purpose, b"signed for years").unwrap();
         let key_of = |header: &Header| set.find_for(purpose, header.key_id.as_deref()?).cloned();
         assert_eq!(signed.verify(None, key_of).unwrap(), b"signed for years");
     }
@@ -61,7 +62,7 @@ async fn signatures_fit_the_published_keys() {
 async fn a_new_key_is_known_after_a_minute() {
     let (service, keys) = keys().await;
     assert_eq!(only(&keys.of(TOKENS).await.unwrap()), "k19.action-token/post-quantum@1");
-    service.renew(TOKENS, None).unwrap();
+    service.keys.renew(TOKENS, None).unwrap();
     pause();
     advance(Duration::from_secs(59)).await;
     assert_eq!(only(&keys.of(TOKENS).await.unwrap()), "k19.action-token/post-quantum@1");
