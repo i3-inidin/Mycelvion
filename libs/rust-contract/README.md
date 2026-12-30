@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Makes the contracts in `contracts/` executable for Rust ([I-21](../../docs/01-high-level-design.md), [ADR-0042](../../docs/decisions/ADR-0042.md)): which operation a request is for, who may call it, whether requests, answers, events of a stream and entries of the evidence chain match their schemas, and errors with their chain back to the origin. It is the counterpart of [`go-contract`](../go-contract/README.md) and [`go-problem`](../go-problem/README.md). Consumers: `rust-service`, K18.
+Makes the contracts in `contracts/` executable for Rust ([I-21](../../docs/01-high-level-design.md), [ADR-0042](../../docs/decisions/ADR-0042.md)): which operation a request is for, who may call it, whether requests, answers, events of a stream and entries of the evidence chain match their schemas, and errors with their chain back to the origin. It is the counterpart of [`go-contract`](../go-contract/README.md) and [`go-problem`](../go-problem/README.md). Consumers: `rust-service`, K18, K20.
 
 ## Contracts
 

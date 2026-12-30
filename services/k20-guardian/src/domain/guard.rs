@@ -1,0 +1,270 @@
+//! The order of the checks (K20 LLD 2). A request that does not pass all of them never reaches the
+//! tool, and one that passes reaches it once.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use bytes::Bytes;
+use http::Response;
+use mycelvion_callctx::Call;
+use mycelvion_contract::{Catalogue, Class, Problem, with_causes};
+use mycelvion_trust::halt::{Scope, Use};
+use mycelvion_wire::{Id, Timestamp};
+use tracing::error;
+
+use super::block::{Block, Reason};
+use super::ports::{
+    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Record, Standing, State,
+    Stop, Way,
+};
+use super::receipt::{self, Receipts};
+use super::rest::{Arrived, Onward, Translator};
+use super::token::{self, Token, Tokens, Tool};
+
+/// The time that has to be left for the tool.
+const LEAST: Duration = Duration::from_secs(1);
+
+/// Whom the guardian asks.
+pub struct Ports {
+    /// K14.
+    pub halts: Arc<dyn Halts>,
+    /// K18.
+    pub keys: Arc<dyn KeySource>,
+    /// K19.
+    pub ledger: Arc<dyn Ledger>,
+    /// The rulebook of K11.
+    pub prohibitions: Arc<dyn Prohibitions>,
+    /// The database of the guardian.
+    pub memory: Arc<dyn Memory>,
+    /// The way to the tool.
+    pub way: Arc<dyn Way>,
+    /// K13.
+    pub evidence: Arc<dyn Evidence>,
+}
+
+/// What the guardian knows by itself.
+pub struct Knowledge {
+    /// The tool behind it.
+    pub tool: Tool,
+    /// Reads the requests to the tool.
+    pub translator: Translator,
+    /// Reads action tokens.
+    pub tokens: Tokens,
+    /// Reads receipts.
+    pub receipts: Receipts,
+    /// The errors of the component.
+    pub catalogue: Arc<Catalogue>,
+    /// How long the tool may take for its answer.
+    pub patience: Duration,
+}
+
+/// Decides about every request to one tool.
+pub struct Guard {
+    own: Knowledge,
+    ports: Ports,
+}
+
+/// What became of a request (K20 LLD 2.3).
+#[derive(Debug)]
+pub enum Outcome {
+    /// The tool has answered.
+    Forwarded(Response<Bytes>),
+    /// Nothing went to the tool.
+    Stopped(Failure),
+    /// The request went to the tool, and nobody knows whether it has acted.
+    Unanswered(Failure),
+}
+
+/// What the sender gets instead of an answer of the tool.
+#[derive(Debug)]
+pub struct Failure {
+    /// The error.
+    pub problem: Problem,
+    /// The ID of the action token, only when its signature is valid: everybody can write an ID into
+    /// a token that nobody has signed.
+    pub token: Option<Id>,
+}
+
+/// A request that has passed every check, and the open connection for it.
+struct Passed {
+    connection: Box<dyn Connection>,
+    onward: Onward,
+}
+
+impl Guard {
+    /// Puts the parts together.
+    #[must_use]
+    pub fn new(own: Knowledge, ports: Ports) -> Self {
+        Self { own, ports }
+    }
+
+    /// Takes a request through all checks to the tool. The caller of the call has to be a sender
+    /// that the guardian knows.
+    pub async fn pass(&self, call: &Call, arrived: Arrived<'_>) -> Outcome {
+        let mut token = None;
+        let passed = self.check(call, arrived, &mut token).await;
+        let token = token.map(|token| token.claims.id);
+        let Passed { connection, onward } = match passed {
+            Ok(passed) => passed,
+            Err(stop) => return self.stop(call, stop, token).await,
+        };
+        match connection.send(onward, self.time_for_tool(call)).await {
+            Ok(answer) => Outcome::Forwarded(answer),
+            Err(problem) => Outcome::Unanswered(Failure { problem, token }),
+        }
+    }
+
+    /// Blocks a request that could not even be read.
+    pub async fn block(&self, call: &Call, block: Block) -> Outcome {
+        self.stop(call, block.into(), None).await
+    }
+
+    /// Goes through the checks. The token is kept as soon as its signature is valid.
+    async fn check(
+        &self,
+        call: &Call,
+        arrived: Arrived<'_>,
+        known: &mut Option<Token>,
+    ) -> Result<Passed, Stop> {
+        let (own, ports) = (&self.own, &self.ports);
+        let tool = Use {
+            scope: Scope::Tool,
+            target: &own.tool.id,
+        };
+        ports.halts.check(call, &[tool])?;
+        let asked = own.translator.read(arrived)?;
+
+        let keys = ports.keys.of(token::PURPOSE).await?;
+        let token = &*known.insert(own.tokens.read(arrived.headers, &keys)?);
+        token.check(&asked, &own.tool, Timestamp::now())?;
+        let state = ports.ledger.state(call, &token.claims.id).await?;
+        check_state(token, state)?;
+
+        let keys = ports.keys.of(receipt::PURPOSE).await?;
+        let receipt = own.receipts.read(arrived.headers, &keys)?;
+        receipt.check(&asked, token)?;
+        receipt.check_contents(&asked, token)?;
+        ports.prohibitions.check(call, &asked, token).await?;
+
+        // Everything that can still fail comes before the token is used up here.
+        let connection = ports.way.open().await?;
+        let mut uses = uses(token);
+        uses.push(tool);
+        ports.halts.check(call, &uses)?;
+        if self.time_for_tool(call) < LEAST {
+            return Err(own.catalogue.problem("unavailable.deadline").into());
+        }
+        ports.memory.use_once(token).await?;
+        Ok(Passed {
+            connection,
+            onward: asked.onward,
+        })
+    }
+
+    /// Returns how long the tool may take: no longer than its configuration allows, and than the
+    /// sender waits.
+    fn time_for_tool(&self, call: &Call) -> Duration {
+        let left = call.time_left().unwrap_or(self.own.patience);
+        left.min(self.own.patience)
+    }
+
+    /// Stops a request. The answer goes out only when the evidence chain knows why.
+    async fn stop(&self, call: &Call, stop: Stop, token: Option<Id>) -> Outcome {
+        // The entry is needed even when the sender has no time left; writing has its own limit.
+        let call = Call {
+            deadline: None,
+            ..call.clone()
+        };
+        let problem = match stop {
+            Stop::Blocked(block) => self.blocked(&call, block, token.as_ref()).await,
+            Stop::Missing(problem) => self.missing(&call, problem, token.as_ref()).await,
+        };
+        Outcome::Stopped(Failure { problem, token })
+    }
+
+    /// Writes down a block. Without the entry the guardian halts instead (I-03).
+    async fn blocked(&self, call: &Call, block: Block, token: Option<&Id>) -> Problem {
+        let record = Record {
+            reason: block.reason.word(),
+            check: block.check,
+            token,
+            rules: &block.rules,
+        };
+        let written = self.ports.evidence.stopped(call, record).await;
+        let code = format!("forbidden.{}", block.reason.word());
+        let problem = self.own.catalogue.problem(&code).because(block);
+        match written {
+            Ok(entry) => problem.with_evidence(entry),
+            Err(missing) => {
+                without_evidence(call, &problem);
+                missing
+            }
+        }
+    }
+
+    /// Writes down that the guardian halts, if K13 is there. A tool that cannot be reached and a
+    /// sender without time are no decisions about the request, so they have no entry.
+    async fn missing(&self, call: &Call, problem: Problem, token: Option<&Id>) -> Problem {
+        let reason = match problem.class() {
+            Class::Halted => "halted",
+            Class::Internal => "internal",
+            _ => return problem,
+        };
+        let record = Record {
+            reason,
+            check: last_part(problem.code()),
+            token,
+            rules: &[],
+        };
+        let written = self.ports.evidence.stopped(call, record).await;
+        if let Ok(entry) = written {
+            return problem.with_evidence(entry);
+        }
+        without_evidence(call, &problem);
+        problem
+    }
+}
+
+/// Returns the reason in an error code.
+#[must_use]
+pub fn last_part(code: &str) -> &str {
+    code.rsplit('.').next().unwrap_or(code)
+}
+
+/// Keeps in the log what the evidence chain could not take.
+fn without_evidence(call: &Call, problem: &Problem) {
+    let (run, code, error) = (call.run.as_str(), problem.code(), with_causes(problem));
+    error!(run, code, error, "request stopped without evidence");
+}
+
+/// Checks that K11 has consumed the token and that K19 has not forgotten anything since.
+fn check_state(token: &Token, state: State) -> Result<(), Block> {
+    let check = match state.standing {
+        Standing::Open => "not_consumed",
+        Standing::Revoked => "revoked",
+        Standing::Expired => "expired",
+        Standing::Consumed if state.epoch != token.claims.epoch => "epoch",
+        Standing::Consumed => return Ok(()),
+    };
+    Err(Block::new(Reason::TokenInvalid, check))
+}
+
+/// Returns everything the token names that a halt can cover. The run comes with the call.
+fn uses(token: &Token) -> Vec<Use<'_>> {
+    let Token { claims, key } = token;
+    let agents = token
+        .actors()
+        .map(|actor| (Scope::Agent, actor.subject.as_str()));
+    let others = [
+        (Scope::Area, claims.area.as_str()),
+        (Scope::Tool, claims.tool.as_str()),
+        (Scope::ActionType, claims.action.as_str()),
+        (Scope::Token, claims.id.as_str()),
+        (Scope::Key, key.as_str()),
+    ];
+    let all = agents.chain(others);
+    all.map(|(scope, target)| Use { scope, target }).collect()
+}
+
+#[cfg(test)]
+mod tests;

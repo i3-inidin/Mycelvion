@@ -545,7 +545,7 @@
   },
   {
    "type": "h.guardian",
-   "version": 3,
+   "version": 4,
    "writers": [
     "k20"
    ],
@@ -3011,7 +3011,8 @@
        "graph",
        "smtp",
        "rest",
-       "ext_authz"
+       "ext_authz",
+       "library"
       ]
      },
      "source": {
@@ -3042,12 +3043,21 @@
        "internal"
       ]
      },
+     "check": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
      "jti": {
       "$ref": "#/$defs/common.Id"
      },
      "rules": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
      }
     },
     "additionalProperties": false

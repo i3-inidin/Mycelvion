@@ -1,0 +1,17 @@
+{
+  "tool": { "id": "erp-payments", "versions": ["3.2.0"] },
+  "senders": ["k11-adapter-rest"],
+  "targets": [
+    { "name": "erp:company-01", "resource": "company-01", "area": "default" },
+    { "name": "erp:company-02", "resource": "company-02", "area": "default" }
+  ],
+  "rest": {
+    "address": "https://erp.example.org/api/v2",
+    "trust_anchor": "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n",
+    "correlation_header": "X-Request-Reference",
+    "routes": [
+      { "action": "payment.create", "method": "POST", "path": "/companies/{$target}/payments" },
+      { "action": "payment.approve", "method": "PUT", "path": "/companies/{$target}/payments/{payment}/approval" }
+    ]
+  }
+}

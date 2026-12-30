@@ -1,18 +1,15 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.2.0",
+ "version": "0.5.0",
  "consumers": [
   "all"
  ],
  "content": {
   "title": "K15 names in telemetry",
   "x-mycelvion-contract": "k15.telemetry.v1",
-  "x-mycelvion-consumers": [
-   "all"
-  ],
-  "version": "0.2.0",
-  "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person].\n",
+  "version": "0.5.0",
+  "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person]. The place says where a name may stand: all are measurements, steps and log lines; steps are steps and log lines; logs are log lines only. The store keeps a series for every combination of values that a measurement has, so a name whose values never come back, such as a run, has no place there.\n",
   "sender": [
    {
     "name": "service.namespace",
@@ -63,7 +60,7 @@
    },
    {
     "name": "run",
-    "place": "all",
+    "place": "steps",
     "holds": "Identifier of the run"
    },
    {
@@ -115,6 +112,11 @@
     "name": "task_type",
     "place": "all",
     "holds": "Task type of K05"
+   },
+   {
+    "name": "question_class",
+    "place": "all",
+    "holds": "Class of a question for the latency targets of K05 (ADR-0040)"
    },
    {
     "name": "data_class",
@@ -279,7 +281,7 @@
    },
    {
     "name": "ready",
-    "unit": "1",
+    "unit": "{unit}",
     "attributes": [],
     "holds": "1 when the unit is ready"
    },
@@ -361,6 +363,25 @@
     ],
     "when": "The unit follows events",
     "holds": "Time from an event until the unit has handled it"
+   },
+   {
+    "name": "data-requests.waiting",
+    "unit": "{request}",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit keeps personal data",
+    "holds": "Requests of people that K17 still waits for, by what they wait for"
+   },
+   {
+    "name": "data-requests.confirmed",
+    "unit": "{request}",
+    "attributes": [
+     "kind",
+     "outcome"
+    ],
+    "when": "The unit keeps personal data",
+    "holds": "Confirmations that K17 has taken, by the kind of the request and by the result"
    }
   ]
  }

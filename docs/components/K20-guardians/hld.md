@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.2 (guardians hold no credentials, ADR-0033) |
+| **Version** | 30 Dec 2026, draft 0.3 (one guardian per tool, K20-D5; memory of its own, K20-D6; state of a token from K19; guardians hold no credentials, ADR-0033) |
 | **Build stage** | 2 |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K20, I-17; [ADR-0005](../../decisions/ADR-0005.md), [ADR-0014](../../decisions/ADR-0014.md); analysis 3.3, 3.6, 3.7 (Actarius guardian and its gaps); [K11 LLD](../K11-action-gateway/lld.md), [K19 LLD](../K19-token-service/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -32,10 +32,13 @@ Guardians are the **last barrier** in front of target systems. Independently of 
 |---|---|---|
 | Provided | Proxy endpoints per protocol (Microsoft Graph, SMTP, REST), Envoy `ext_authz` service | `k20.guardian.v1` (OpenAPI for the check API; protocols as their standards) |
 | Provided | Detection profile, probe results | same contract |
+| Provided | Answer to the sender when nothing was forwarded, or no answer came back | `k20.stop.v1` (JSON Schema) |
 | Provided | Events: blocked, probe failed | `k20.events.v1` (AsyncAPI) |
+| Read | Tool, targets, routes and limits of one guardian | `k20.configuration.v1` (JSON Schema) |
 | Used | Verification keys | `k18.verification-keys.v1` (K19, K11 keys) |
-| Used | Revocations, halts | `k19.events.v1`, `k14.halt.v1` |
-| Used | Prohibition rule documents (signed) | from K11's rulebook catalogue, verified by signature |
+| Used | State of a token: consumed, revoked, epoch | `k19.action-token.v1` |
+| Used | Halts | `k14.halt.v1` |
+| Used | Prohibition rule documents (signed) | `k11.action.v1`, verified by signature |
 | Used | Evidence | `k13.evidence.v1` |
 
 ## 5. Key design decisions
@@ -45,7 +48,9 @@ Guardians are the **last barrier** in front of target systems. Independently of 
 | K20-D1 | **Own process, own deployment, own namespace and keys**, operated separately from K11 | Analysis 3.6: Actarius' guardian was in the gateway process ("shared") |
 | K20-D2 | **Written in Rust** with its **own detector implementation**, tested against the same corpus as K11's Go detectors | Two independent implementations catch each other's gaps (N-version) |
 | K20-D3 | **Three forms:** protocol proxy (Graph, SMTP, REST), Envoy `ext_authz` service, library for targets that integrate | A proxy sees only HTTP; translators per protocol map traffic back to typed actions |
-| K20-D4 | **Fail-closed:** if keys, K14 state or rules cannot be loaded, the guardian blocks | Last barrier must not open on failure |
+| K20-D4 | **Fail-closed:** if keys, K14 state or rules cannot be loaded, the guardian lets nothing pass | Last barrier must not open on failure |
+| K20-D5 | **One guardian per tool**, all of the same program with different configurations | What goes wrong at one tool stays there; the network lets each guardian reach one target; a small configuration can be read by the person who approves it |
+| K20-D6 | **A database of its own** remembers used tokens and counts for the limits | Two instances must agree that a token is used up before one of them forwards, also after a restart. One statement in PostgreSQL does that; stores that copy to each other do it only with a protocol of their own |
 
 ## 6. Risks
 
