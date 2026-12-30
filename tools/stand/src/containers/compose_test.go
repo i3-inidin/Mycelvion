@@ -258,6 +258,7 @@ func TestAFurtherUnitOfAProgramKnowsItsPart(t *testing.T) {
 		"MYCELVION_K02_UNIT":               "directory",
 		"MYCELVION_K02_DATABASE_NAME":      "k02",
 		"MYCELVION_K02_CONFIGURATION_FILE": "/run/configuration/configuration.json",
+		"MYCELVION_K02_ISSUER":             "https://mycelvion.example.org",
 	})
 	hasSettings(t, first, map[string]string{"MYCELVION_K02_UNIT": "", "MYCELVION_K02_DATABASE_NAME": "k02"})
 	if further.Image != first.Image {
