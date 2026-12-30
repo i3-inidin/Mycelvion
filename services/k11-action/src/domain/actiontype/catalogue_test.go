@@ -35,19 +35,23 @@ func TestACatalogueThatContradictsItselfIsRefused(t *testing.T) {
 	const parameters = `"parameters":{"type":"object","required":["amount","text"],"additionalProperties":false,` +
 		`"properties":{"amount":{"type":"integer"},"text":{"type":"string"},"fee":{"type":"integer"},` +
 		`"to":{"type":"array","items":{"$ref":"#/addresses"}}}}`
+	const counted = `"limits":{"test.per-day":1},`
 	for name, each := range map[string]struct {
 		entry, parameters string
 		works             bool
 	}{
-		"consistent":                  {`"content":["text"],"recipients":["to"],"amount":"amount"`, parameters, true},
-		"content that does not exist": {`"content":["txt"]`, parameters, false},
-		"recipients nobody can name":  {`"recipients":["cc"]`, parameters, false},
-		"an amount that is a text":    {`"amount":"text"`, parameters, false},
-		"an amount that can miss":     {`"amount":"fee"`, parameters, false},
+		"consistent": {
+			counted + `"content":["text"],"recipients":["to"],"amount":"amount"`, parameters, true,
+		},
+		"content that does not exist": {counted + `"content":["txt"]`, parameters, false},
+		"recipients nobody can name":  {counted + `"recipients":["cc"]`, parameters, false},
+		"an amount that is a text":    {counted + `"amount":"text"`, parameters, false},
+		"an amount that can miss":     {counted + `"amount":"fee"`, parameters, false},
+		"no limit":                    {`"limits":{}`, parameters, false},
 		"a limit that can miss":       {`"limits":{"payments.fees":"fee"}`, parameters, false},
-		"a derived member nobody has": {`"derived":{"from":"target"}`, parameters, false},
-		"derived from the agent":      {`"derived":{"text":"agent"}`, parameters, false},
-		"a schema that is none":       {`"content":[]`, `"parameters":{"type":"objekt"}`, false},
+		"a derived member nobody has": {counted + `"derived":{"from":"target"}`, parameters, false},
+		"derived from the agent":      {counted + `"derived":{"text":"agent"}`, parameters, false},
+		"a schema that is none":       {counted + `"content":[]`, `"parameters":{"type":"objekt"}`, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Load([]byte(`{"content":{"addresses":{"type":"string"},"types":{"test.do":{` +
@@ -107,6 +111,15 @@ func TestWhatAnActionReachesAndCosts(t *testing.T) {
 	costs = map[string]int64{"payments.daily-amount": 120000, "payments.daily-count": 1}
 	if found := payment.Quantities(); !maps.Equal(found, costs) || payment.AmountCents() != 120000 {
 		t.Errorf("quantities %v and an amount of %d", found, payment.AmountCents())
+	}
+	if found := payment.Attachments(); found != 0 {
+		t.Errorf("%d attachments of a payment", found)
+	}
+	mail, err = kind(t, "mail.send").Normalise([]byte(`{"to":["ada@example.org"],"subject":"","body":"",`+
+		`"attachments":[{"name":"a","passage_or_object":"k09:1"},{"name":"b","passage_or_object":"k09:2"}]}`),
+		"graph:mailbox/self")
+	if err != nil || mail.Attachments() != 2 {
+		t.Errorf("%d attachments of a mail, %v", mail.Attachments(), err)
 	}
 	if found := payment.Recipients(); len(found) != 0 {
 		t.Errorf("recipients of a payment: %v", found)
