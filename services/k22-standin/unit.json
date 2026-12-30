@@ -1,0 +1,8 @@
+{
+  "unit": "k22-standin",
+  "workload": "k22",
+  "provides": [
+    "k22.certificates.v1"
+  ],
+  "calls": []
+}

@@ -26,12 +26,14 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// The purposes with a second, classical signature (K18 LLD 3); all others sign with ML-DSA only.
+// The purposes with a classical signature (K18 LLD 3); all others sign with ML-DSA only.
 var (
 	withEd25519 = []string{
 		"k03.policy", "k04.package", "k11.rule-document", "k13.checkpoint", "k14.release", "k17.proof", "k18.journal",
 	}
 	withECDSA = []string{"k11.receipt"}
+	// onlyECDSA are signatures that a system outside the platform verifies.
+	onlyECDSA = []string{"k02.external-token"}
 )
 
 // Vault is a key service in memory.
@@ -76,16 +78,28 @@ func startVault(kernel *Kernel) *Vault {
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,
-		"createKey": vault.create,
+		"createKey": vault.create, "health": vault.health,
 	})
 	return vault
 }
 
-// Fail lets every use of a key fail with a reason such as halted.provider; an empty reason ends that.
+// Fail lets every use of a key fail with a reason such as halted.provider, and the key service says
+// that it is halted; an empty reason ends that.
 func (v *Vault) Fail(reason string) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.failure = reason
+}
+
+// health says whether keys can be used.
+func (v *Vault) health(context.Context, *server.Request) (*server.Answer, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	state := "ready"
+	if v.failure != "" {
+		state = "halted"
+	}
+	return server.JSON(http.StatusOK, map[string]any{"state": state, "adapters": []any{}}), nil
 }
 
 // Used returns how often an operation such as "sign k19.action-token" took place.
@@ -111,18 +125,21 @@ func (v *Vault) signingFor(purpose string) (*signingKeys, error) {
 	if found, known := v.signing[purpose]; known {
 		return found, nil
 	}
-	made := &signingKeys{}
+	made, public := &signingKeys{}, map[string]crypto.PublicKey{}
 	var err error
-	if made.postQuantum, err = mldsa.GenerateKey(mldsa.MLDSA65()); err != nil {
-		return nil, err
+	external := slices.Contains(onlyECDSA, purpose)
+	if !external {
+		if made.postQuantum, err = mldsa.GenerateKey(mldsa.MLDSA65()); err != nil {
+			return nil, err
+		}
+		public["/post-quantum@1"] = made.postQuantum.PublicKey()
 	}
-	public := map[string]crypto.PublicKey{"/post-quantum@1": made.postQuantum.PublicKey()}
 	if slices.Contains(withEd25519, purpose) {
 		if public["/classical@1"], made.edwards, err = ed25519.GenerateKey(rand.Reader); err != nil {
 			return nil, err
 		}
 	}
-	if slices.Contains(withECDSA, purpose) {
+	if external || slices.Contains(withECDSA, purpose) {
 		if made.ecdsa, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader); err != nil {
 			return nil, err
 		}

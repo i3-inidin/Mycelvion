@@ -1,0 +1,18 @@
+# Errors of K19 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k19.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of the token service (K19 LLD 3). Codes that every component has are in
+  error-reasons.yaml.
+errors:
+  - code: conflict.outcome_unresolved
+    status: 409
+    title: The outcome is not known yet
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      An earlier attempt of this action has no known outcome, so no second token is issued
+      (ADR-0034). K11 resolves the attempt first, if necessary through a person.
+    alert: warning

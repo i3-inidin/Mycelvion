@@ -1,0 +1,161 @@
+// Stand-ins for what the engine asks, for all tests of this package.
+
+package decision
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/catalogue"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/facts"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
+)
+
+const (
+	anna  wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp41"
+	bob   wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp42"
+	clara wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp43"
+	agent wire.Pseudonym = "a-01h2xcejqtf2nbrexx3vqjhp44"
+	front wire.Pseudonym = "sa-01h2xcejqtf2nbrexx3vqjhp45"
+)
+
+// proof is the place in the evidence chain that every decision gets here.
+var proof = wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}
+
+// world answers for K02, K13, K14 and the policies, and remembers what it was asked.
+type world struct {
+	t      testing.TB
+	engine *Engine
+
+	people map[wire.Pseudonym]*facts.Principal
+	// The failures of each dependency.
+	noRules, noFacts, halted, noEvidence error
+
+	asked    []wire.Pseudonym
+	halts    [][]string
+	recorded []Decision
+	alarms   []string
+	since    time.Time
+}
+
+// newWorld has the shipped policies plus sets of an area, and three active people: clara leads anna,
+// and bob is in no group.
+func newWorld(t testing.TB, area ...*policy.Set) *world {
+	t.Helper()
+	product, err := policy.ReadShipped()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := product.Combine(area, func(string) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalogues, err := catalogue.ReadShipped()
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := &world{t: t, since: time.Now(), people: map[wire.Pseudonym]*facts.Principal{
+		anna:  {ID: anna, State: "active", Areas: []string{"sales"}, Groups: []string{"g-team"}, Manager: clara},
+		bob:   {ID: bob, State: "active", Areas: []string{"sales"}},
+		clara: {ID: clara, State: "active", Areas: []string{"sales"}, Groups: []string{"policy-admins"}},
+	}}
+	made.engine = &Engine{
+		Schema: product.Schema, Catalogues: catalogues, Rules: inForce{made, rules}, Facts: made, Halts: made,
+		Evidence: made, Alarm: made.alarm,
+	}
+	return made
+}
+
+// inForce implements Rules.
+type inForce struct {
+	world *world
+	rules *policy.Combination
+}
+
+func (i inForce) InForce(wire.Area) (*policy.Combination, error) {
+	return i.rules, i.world.noRules
+}
+
+// About implements Facts.
+func (w *world) About(_ context.Context, ids ...wire.Pseudonym) (facts.Answer, error) {
+	w.asked = append(w.asked, ids...)
+	answer := facts.Answer{Principals: map[wire.Pseudonym]*facts.Principal{}, Asked: w.since}
+	for _, id := range ids {
+		if found := w.people[id]; found != nil {
+			answer.Principals[id] = found
+		}
+	}
+	return answer, w.noFacts
+}
+
+// Check implements Halts.
+func (w *world) Check(_ callctx.Call, actionTypes ...string) error {
+	w.halts = append(w.halts, actionTypes)
+	return w.halted
+}
+
+// Record implements Evidence.
+func (w *world) Record(_ context.Context, decision Decision) (wire.EvidenceRef, error) {
+	if w.noEvidence != nil {
+		return wire.EvidenceRef{}, w.noEvidence
+	}
+	w.recorded = append(w.recorded, decision)
+	return proof, nil
+}
+
+// alarm implements Alarm.
+func (w *world) alarm(_ context.Context, fault policy.Fault, _ string) {
+	w.alarms = append(w.alarms, fault.Rule)
+}
+
+// callOf returns a call of K09 for a person in the area sales, who signed in a minute ago.
+func callOf(subject wire.Pseudonym) callctx.Call {
+	call := callctx.NewCall("answer-question")
+	call.Caller = "k09"
+	now := time.Now()
+	call.Token = &callctx.Token{
+		Subject: subject, Area: "sales", AuthTime: now.Add(-time.Minute).Unix(), IssuedAt: now.Unix(),
+		Expires: now.Add(5 * time.Minute).Unix(), ID: wire.NewID(),
+	}
+	return call
+}
+
+// document returns a document of the area sales that the group of anna may read.
+func document(id string) Resource {
+	return Resource{Type: "Document", ID: id, Attributes: map[string]any{
+		"area": "sales", "data_class": "internal", "source": "files",
+		"readers": []any{"g-team"}, "reader_persons": []any{},
+	}}
+}
+
+// reading asks whether documents may be read.
+func reading(resources ...Resource) Question {
+	return Question{Action: "read", Batch: len(resources) > 1, Resources: resources}
+}
+
+// decide asks the engine and fails the test on an error.
+func (w *world) decide(call callctx.Call, question Question) Decision {
+	w.t.Helper()
+	decision, err := w.engine.Decide(w.t.Context(), call, question)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return decision
+}
+
+// oneRule returns a set of the area sales with one rule.
+func oneRule(t *testing.T, rule string) *policy.Set {
+	t.Helper()
+	product, err := policy.ReadShipped()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := product.Schema.ReadRules("sales", policy.Area, []byte(`@id("sales.one") @reason("test") `+rule))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &policy.Set{Name: "sales", Tier: policy.Area, Version: 1, Hash: wire.SHA256([]byte(rule)), Rules: rules}
+}

@@ -1,4 +1,5 @@
-// Server-Sent Events: a stream of JSON messages with keep-alives, ended by the caller or the unit.
+// Server-Sent Events: a stream of JSON messages with keep-alives, ended by the caller, the unit, a
+// halt or a failure.
 
 package server
 
@@ -11,10 +12,16 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 )
 
-// eventTimeout is how long a caller may take to accept one event.
-const eventTimeout = 10 * time.Second
+const (
+	// eventTimeout is how long a caller may take to accept one event.
+	eventTimeout = 10 * time.Second
+	// gateInterval is the time between two looks at the gate while something runs. A halt takes
+	// effect within two seconds (K14 LLD 3.1).
+	gateInterval = time.Second
+)
 
 // Events writes to one stream.
 type Events struct {
@@ -24,8 +31,8 @@ type Events struct {
 	controller *http.ResponseController
 }
 
-// Context carries the call. It ends when the caller disconnects, at the deadline of the call, or
-// when the unit stops.
+// Context carries the call. It ends when the caller disconnects, at the deadline of the call, when
+// the unit stops, or when a halt covers the call; then the problem of the halt is its cause.
 func (e *Events) Context() context.Context {
 	return e.ctx
 }
@@ -59,22 +66,66 @@ func (e *Events) write(text string) error {
 	return e.controller.Flush()
 }
 
+// WhileOpen returns a context that ends when the gate closes for a call, with the problem of the gate
+// as its cause. It is for work that takes longer than a request normally does: a stream has it
+// already, any other handler asks for it. The gate may be nil. The returned function must be called
+// when the work is done.
+func WhileOpen(ctx context.Context, gate Gate, call callctx.Call) (context.Context, context.CancelFunc) {
+	ctx, end := context.WithCancelCause(ctx)
+	if gate != nil {
+		go watch(ctx, gate, call, end)
+	}
+	return ctx, func() { end(nil) }
+}
+
+// watch asks the gate until it is closed or the work is done.
+func watch(ctx context.Context, gate Gate, call callctx.Call, end context.CancelCauseFunc) {
+	ticker := time.NewTicker(gateInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if closed := gate.Check(call); closed != nil {
+				end(closed)
+				return
+			}
+		}
+	}
+}
+
 // stoppingKey is the key of the context that ends as soon as the unit is told to stop.
 type stoppingKey struct{}
 
-// stream runs the stream of an answer, for which process took a place.
-func (s *Server) stream(w http.ResponseWriter, r *http.Request, answer *Answer) error {
+// stream runs the stream of an answer, for which process took a place. It returns the problem with
+// which the stream ended, if there is one, and what could not be sent. A caller that has left gets
+// nothing any more, so what the stream says then is no failure.
+func (s *Server) stream(
+	w http.ResponseWriter, r *http.Request, answer *Answer, record *Record,
+) (*problem.Problem, error) {
 	defer func() { <-s.streams }()
-	ctx, cancel := callctx.With(r.Context(), answer.call)
-	defer cancel()
-	if stopping, known := ctx.Value(stoppingKey{}).(context.Context); known {
-		defer context.AfterFunc(stopping, cancel)()
+	running, end := WhileOpen(r.Context(), answer.gate, answer.call)
+	defer end()
+	if stopping, known := running.Value(stoppingKey{}).(context.Context); known {
+		defer context.AfterFunc(stopping, end)()
 	}
+	ctx, cancel := callctx.With(running, answer.call)
+	defer cancel()
 	controller := http.NewResponseController(w)
 	if err := controller.SetReadDeadline(time.Time{}); err != nil {
-		return fmt.Errorf("keep the stream open: %w", err)
+		return nil, fmt.Errorf("keep the stream open: %w", err)
 	}
 	w.Header().Set("Content-Type", answer.MediaType)
 	w.WriteHeader(answer.Status)
-	return answer.Stream(&Events{ctx: ctx, operation: answer.operation, writer: w, controller: controller})
+	events := &Events{ctx: ctx, operation: answer.operation, writer: w, controller: controller}
+	err := s.protected(answer.operation, func() error { return answer.Stream(events) })
+	if err == nil || r.Context().Err() != nil {
+		return nil, err
+	}
+	failure := s.recordRefusal(r.Context(), record, s.ending(ctx, err))
+	if _, declared := answer.operation.Events[problem.Event]; !declared {
+		return failure, nil
+	}
+	return failure, events.Send(problem.Event, failure)
 }

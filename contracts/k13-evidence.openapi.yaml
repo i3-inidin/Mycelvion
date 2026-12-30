@@ -74,8 +74,9 @@ paths:
       summary: Search entries by run, type, time or area (without personal parts)
       description: >
         Search entries by run, type, time or area (without personal parts). Without a token a
-        component finds only entries it has written itself and must name their run; with a token the
-        rights of the person decide (K13 LLD 5.1).
+        component finds only entries it has written itself and must name their run, or one type
+        together with from: after a restore a component does not know the runs whose effects it has
+        lost, e.g. K09 its deletions. With a token the rights of the person decide (K13 LLD 5.1).
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

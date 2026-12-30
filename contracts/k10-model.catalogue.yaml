@@ -1,0 +1,270 @@
+# Path items of the catalogue in k10-model.openapi.yaml (k10.model.v1): providers, models, routing
+# rules and quality results, moved here to keep the contract within the size target (guideline 2.2).
+# Versioned with k10-model.openapi.yaml. Licence: AGPL-3.0-only
+#
+# Every change needs the K03 right model.manage and is evidenced as k10.catalogue before it takes
+# effect. Entries are never deleted, only withdrawn, because evidence refers to them.
+admin-providers:
+  get:
+    tags: [Catalogue]
+    operationId: listProviders
+    summary: All providers, also withdrawn ones
+    description: "All providers, also withdrawn ones."
+    x-mycelvion-consumers: [k01]
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Providers
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Provider" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Catalogue]
+    operationId: addProvider
+    summary: Add a provider
+    description: "Add a provider. It is used as soon as one of its models is admitted and allowed."
+    x-mycelvion-consumers: [k01]
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Provider" }
+    responses:
+      "201":
+        description: Added
+        content:
+          application/json:
+            schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Provider" }
+      "400": { $ref: "k10-model.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k10-model.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }
+admin-providers-provider:
+  parameters:
+    - name: provider
+      in: path
+      required: true
+      schema: { $ref: "k10-model.schemas.yaml#/$defs/ProviderId" }
+  put:
+    tags: [Catalogue]
+    operationId: changeProvider
+    summary: Change a provider or withdraw it (state)
+    description: "Change a provider or withdraw it (state). The ID in the body is that of the path."
+    x-mycelvion-consumers: [k01]
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Idempotency"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/IfMatch"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Provider" }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Provider" }
+      "400": { $ref: "k10-model.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k10-model.openapi.yaml#/components/responses/NotFound" }
+      "409": { $ref: "k10-model.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }
+admin-models:
+  get:
+    tags: [Catalogue]
+    operationId: listModels
+    summary: All models with their prices and scores, also withdrawn ones
+    description: >
+      All models with their prices and scores, also withdrawn ones. K15 and K16 read them with
+      their certificate; a person needs the K03 right model.manage.
+    x-mycelvion-consumers: [k01, k15, k16]
+    security:
+      - mtls: []
+      - mtls: []
+        accessToken: []
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Models
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Model" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }
+  post:
+    tags: [Catalogue]
+    operationId: addModel
+    summary: Add a model; its quality is measured next
+    description: >
+      Add a model; its quality is measured next. Until it has a result for a task type, it is used
+      for it only when a call or a rule names it (fixed). K04 has to admit it as well.
+    x-mycelvion-consumers: [k01]
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Model" }
+    responses:
+      "201":
+        description: Added
+        content:
+          application/json:
+            schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Model" }
+      "400": { $ref: "k10-model.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k10-model.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }
+admin-models-model:
+  parameters:
+    - name: model
+      in: path
+      required: true
+      schema: { $ref: "k10-model.schemas.yaml#/$defs/ModelId" }
+  put:
+    tags: [Catalogue]
+    operationId: changeModel
+    summary: Change a model or withdraw it (state)
+    description: "Change a model or withdraw it (state). The ID in the body is that of the path."
+    x-mycelvion-consumers: [k01]
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Idempotency"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/IfMatch"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Model" }
+    responses:
+      "200":
+        description: Changed
+        content:
+          application/json:
+            schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Model" }
+      "400": { $ref: "k10-model.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k10-model.openapi.yaml#/components/responses/NotFound" }
+      "409": { $ref: "k10-model.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }
+models-model-quality:
+  parameters:
+    - name: model
+      in: path
+      required: true
+      schema: { $ref: "k10-model.schemas.yaml#/$defs/ModelId" }
+  post:
+    tags: [Catalogue]
+    operationId: recordQuality
+    summary: Record the result of a test set for the current version of a model
+    description: >
+      Record the result of a test set for the current version of a model. Only the quality runner of
+      K10 does; a newer result for the same task type replaces the older one in the routing. If the
+      model has another version by now, or a newer result, the answer is k10.conflict.revision.
+    x-mycelvion-consumers: [k10-quality-runner]
+    security:
+      - mtls: []
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/QualityResult" }
+    responses:
+      "201":
+        description: Recorded
+        content:
+          application/json:
+            schema: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/Model" }
+      "400": { $ref: "k10-model.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k10-model.openapi.yaml#/components/responses/NotFound" }
+      "409": { $ref: "k10-model.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }
+admin-routing-rules:
+  get:
+    tags: [Catalogue]
+    operationId: listRoutingRules
+    summary: The rules of the area of the token
+    description: "The rules of the area of the token."
+    x-mycelvion-consumers: [k01]
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Rules
+        headers:
+          ETag:
+            description: Revision of the area's rules in double quotes, for If-Match; "0" without rules
+            schema: { type: string }
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/RoutingRule" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }
+  put:
+    tags: [Catalogue]
+    operationId: replaceRoutingRules
+    summary: Replace all rules of one area
+    description: "Replace all rules of one area. Each rule names this area."
+    x-mycelvion-consumers: [k01]
+    parameters:
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Run"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/Idempotency"
+      - $ref: "k10-model.openapi.yaml#/components/parameters/IfMatch"
+      - name: area
+        in: query
+        required: true
+        schema: { $ref: "common.yaml#/$defs/Area" }
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: array
+            maxItems: 1000
+            items: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/RoutingRule" }
+    responses:
+      "200":
+        description: Replaced
+        headers:
+          ETag:
+            description: New revision of the area's rules in double quotes
+            schema: { type: string }
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k10-model.catalogue.schemas.yaml#/$defs/RoutingRule" }
+      "400": { $ref: "k10-model.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k10-model.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k10-model.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k10-model.openapi.yaml#/components/responses/Halted" }

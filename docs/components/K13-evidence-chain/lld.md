@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.18 (when a time stamp is asked for, when it counts, and what a gap is 4.2; checkpoints have a contract of their own 1.1; what is compared before signing, and when, exact 4.1; every unit reports its own halt 3.2; lines of a checkpoint exact 4.1; form and place of personal parts exact 2.3, repeats about people 3.1; when K14 hears of a halt 3.2; every tree is compared with the one before 3.1, what is checked before it is shown 5.1; rounds and what happens after a failure 3.1, deviations 11; units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 30 Dec 2026, draft 0.19 (`w.rights`, `k09.space`, own entries by type and time 5.1; `f.model` version 2: one entry per provider that received the call, with result and reason; `k10.catalogue` version 2 with revision; when a time stamp is asked for, when it counts, and what a gap is 4.2; checkpoints have a contract of their own 1.1; what is compared before signing, and when, exact 4.1; every unit reports its own halt 3.2; lines of a checkpoint exact 4.1; form and place of personal parts exact 2.3, repeats about people 3.1; when K14 hears of a halt 3.2; every tree is compared with the one before 3.1, what is checked before it is shown 5.1; rounds and what happens after a failure 3.1, deviations 11; units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml) with [`k13-evidence.schemas.yaml`](../../../contracts/k13-evidence.schemas.yaml), [`k13-checkpoints.openapi.yaml`](../../../contracts/k13-checkpoints.openapi.yaml), [`k13-errors.yaml`](../../../contracts/k13-errors.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -102,9 +102,9 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `f.question` | K05 | Channel, question hash, data class |
 | `f.access` | K03 | Decision, rule and version, reason code |
 | `f.retrieval.evidence` | K09 | Evidence reference with version, decision, live or index |
-| `f.model` | K10 | Model, provider, data class, routing rule, tokens, costs |
+| `f.model` | K10 | Model, provider, data class, routing rule, result and reason, models left out, tokens, costs; one entry per provider that received the call, or one with result `refused` when nothing left K10 (K10 LLD 3.4) |
 | `f.answer` | K05 | Answer hash, evidence references, status, abstention yes/no, memory entries used (references only) |
-| `w.ingest`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, kind of derivative |
+| `w.ingest`, `w.rights`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, version of the rights with a hash of the readers, kind of derivative |
 | `h.declaration`, `h.decision`, `h.approval`, `h.execution`, `h.reconciliation` | K11 | Stage 2; fields with the K11 LLD and `k13.event-types.v1` |
 | `h.token.issued`, `h.token.consumed`, `h.token.revoked` | K19 | Stage 2; fields with the K19 LLD and `k13.event-types.v1` |
 | `h.guardian` | K20 | Stage 2; blocks only, fields with the K20 LLD |
@@ -115,7 +115,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
 | `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |
-| `k14.halt`, `k14.release` | K14 | Scope, trigger, second person |
+| `k14.halt`, `k14.release`, `k14.journal.gap` | K14 | Halt, change and its time, scope, target, effect, reason code, what allowed it, second person; the gap stands before entries that K14 had to forward late |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
 | `system.timestamp.gap` | K13 | Period without time stamp and reason; one entry when the gap has begun, still without its end, and one when it has ended (4.2) |
@@ -212,7 +212,7 @@ On the customer's request, a witness outside our administration countersigns eve
 
 | Reader | What | Check |
 |---|---|---|
-| Components | Their own entries of a run (e.g. K11 for "unresolved") | mTLS, purpose. Without a token a component sees only entries of which it is the source, and a search must name the run |
+| Components | Their own entries of a run (e.g. K11 for "unresolved") | mTLS, purpose. Without a token a component sees only entries of which it is the source, and a search must name the run, or one type and a start time (K09 finds the deletions that a restored database does not know, K09 LLD 3.4) |
 | Internal audit, security | All entries of their areas without personal parts | K03, action `audit.read` on the area's `AuditScope` |
 | Employee representatives | Summaries and entries without personal parts | K03, role from K17 |
 | K17 | Personal parts for access requests and erasure, in an audit package | K03, request from K17 |

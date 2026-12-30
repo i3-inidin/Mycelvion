@@ -1,10 +1,13 @@
 // Package outbox sends messages that belong to a change of the database: they are written in the
 // same transaction and sent afterwards, in their order and at least once. What a message means, and
-// where it goes, is up to the unit.
+// where it goes, is up to the unit. A message can lead to a next one, such as an entry of the
+// evidence chain to the event that carries its reference.
 package outbox
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -12,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -40,11 +44,26 @@ func Put(ctx context.Context, tx pgx.Tx, message Message) error {
 	return err
 }
 
+// Since returns since when the oldest message of a kind waits, or the zero time when none does.
+func Since(ctx context.Context, tx pgx.Tx, kind string) (time.Time, error) {
+	var created time.Time
+	err := tx.QueryRow(ctx,
+		"SELECT created FROM outbox WHERE kind = $1 ORDER BY sequence LIMIT 1", kind).Scan(&created)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	return created, err
+}
+
 // Relay sends the messages of one database. Several instances may run; one of them sends at a time.
 type Relay struct {
 	store *store.Store
-	send  func(ctx context.Context, message Message) error
-	log   *slog.Logger
+	// kind is the only kind of messages this relay sends; empty means every kind.
+	kind string
+	take func(ctx context.Context, tx pgx.Tx, message Message) error
+	log  *slog.Logger
+	// age is how long the oldest message waits that could not be sent.
+	age telemetry.Gauge
 
 	mu sync.Mutex
 
@@ -53,9 +72,23 @@ type Relay struct {
 	reason error
 }
 
-// NewRelay returns a relay that sends with the given function.
+// NewRelay returns a relay that sends messages of every kind with the given function.
 func NewRelay(from *store.Store, log *slog.Logger, send func(ctx context.Context, message Message) error) *Relay {
-	return &Relay{store: from, send: send, log: log}
+	return NewStep(from, log, "", func(ctx context.Context, _ pgx.Tx, message Message) error {
+		return send(ctx, message)
+	})
+}
+
+// NewStep returns a relay for the messages of one kind; those of other kinds neither wait for it nor
+// hold it up. It works in the transaction that removes the message, so what take writes there, such
+// as the next message, exists exactly when the message is gone. What take does elsewhere can happen
+// again.
+func NewStep(
+	from *store.Store, log *slog.Logger, kind string,
+	take func(ctx context.Context, tx pgx.Tx, message Message) error,
+) *Relay {
+	age := from.Telemetry().Gauge("outbox.age", "s", telemetry.Kind)
+	return &Relay{store: from, kind: kind, take: take, log: log, age: age}
 }
 
 // Run sends what Flush has left over, until the context ends.
@@ -75,9 +108,9 @@ func (r *Relay) Run(ctx context.Context) error {
 	return nil
 }
 
-// Flush sends everything that is in the outbox now. When it returns nil, the messages of every
-// transaction that ended before the call are sent. An error is that of the message that could not be
-// sent; it and all later ones wait.
+// Flush sends everything of its kind that is in the outbox now. When it returns nil, the messages of
+// every transaction that ended before the call are sent. An error is that of the message that could
+// not be sent; it and all later ones wait.
 func (r *Relay) Flush(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -105,17 +138,14 @@ func (r *Relay) round(ctx context.Context) (int, error) {
 	sent := 0
 	var failure error
 	err := r.store.Write(ctx, func(tx pgx.Tx) error {
-		messages, err := oldest(ctx, tx)
+		messages, err := oldest(ctx, tx, r.kind)
 		if err != nil {
 			return err
 		}
 		for _, message := range messages {
-			if failure = r.send(ctx, message); failure != nil {
+			if failure = r.one(ctx, tx, message); failure != nil {
 				r.note(message.Created, failure)
 				break
-			}
-			if _, err := tx.Exec(ctx, "DELETE FROM outbox WHERE id = $1", string(message.ID)); err != nil {
-				return err
 			}
 			sent++
 		}
@@ -130,17 +160,37 @@ func (r *Relay) round(ctx context.Context) (int, error) {
 	return sent, failure
 }
 
-// note keeps the state for Waiting.
+// one removes a message and sends it. A failure undoes only what belongs to this message, so those
+// before it stay sent.
+func (r *Relay) one(ctx context.Context, tx pgx.Tx, message Message) error {
+	return pgx.BeginFunc(ctx, tx, func(part pgx.Tx) error {
+		if _, err := part.Exec(ctx, "DELETE FROM outbox WHERE id = $1", string(message.ID)); err != nil {
+			return err
+		}
+		return r.take(ctx, part, message)
+	})
+}
+
+// note keeps the state for Waiting, and reports how long the oldest message waits.
 func (r *Relay) note(since time.Time, reason error) {
+	waited := 0.0
+	if reason != nil {
+		// The clock of the database can be ahead.
+		waited = max(0, time.Since(since).Seconds())
+	}
+	r.age.Set(waited, cmp.Or(r.kind, "all"))
 	r.state.Lock()
 	defer r.state.Unlock()
 	r.waits, r.reason = since, reason
 }
 
-// oldest reads and locks the first messages.
-func oldest(ctx context.Context, tx pgx.Tx) ([]Message, error) {
-	rows, err := tx.Query(ctx,
-		"SELECT id::text, kind, content, created FROM outbox ORDER BY sequence LIMIT $1 FOR UPDATE", batch)
+// oldest reads and locks the first messages of a kind, or of all.
+func oldest(ctx context.Context, tx pgx.Tx, kind string) ([]Message, error) {
+	query, arguments := "SELECT id::text, kind, content, created FROM outbox", []any{batch}
+	if kind != "" {
+		query, arguments = query+" WHERE kind = $2", append(arguments, kind)
+	}
+	rows, err := tx.Query(ctx, query+" ORDER BY sequence LIMIT $1 FOR UPDATE", arguments...)
 	if err != nil {
 		return nil, err
 	}

@@ -14,8 +14,8 @@ import (
 	"strings"
 )
 
-// logLines is how much of a program's log a failed test shows.
-const logLines = "40"
+// logLines is how much of a program's log a test sees.
+const logLines = "500"
 
 // Program is what runs in a container.
 type Program struct {
@@ -92,7 +92,7 @@ func freeAddress() (string, error) {
 	return "", last
 }
 
-// Log returns the end of what the program has written, to explain a failure.
+// Log returns the end of what the program has written.
 func (c *Container) Log() string {
 	show := exec.Command("docker", "logs", "--tail", logLines, c.id) //nolint:gosec // own container
 	text, err := show.CombinedOutput()

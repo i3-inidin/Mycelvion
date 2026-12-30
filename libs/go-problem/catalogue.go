@@ -3,6 +3,7 @@
 package problem
 
 import (
+	_ "embed"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -24,6 +25,9 @@ const (
 
 // unexpected is the shared reason for an error nobody named; every catalogue has it.
 const unexpected = "internal.unexpected"
+
+//go:embed generated/errors.reasons.v1.json
+var reasons []byte
 
 // Entry describes one error code of a component.
 type Entry struct {
@@ -54,6 +58,21 @@ type Catalogue struct {
 // Load reads a generated error catalogue (tools/contracts/generate.py). The component is its number,
 // e.g. k13.
 func Load(component string, generated []byte) (*Catalogue, error) {
+	return load(component, component+".errors.v1", generated)
+}
+
+// Shared returns a catalogue with only the reasons that every component has: for programs without
+// errors of their own, and for tests. The component is its number, e.g. k09.
+func Shared(component string) *Catalogue {
+	catalogue, err := load(component, "errors.reasons.v1", reasons)
+	if err != nil {
+		panic(err)
+	}
+	return catalogue
+}
+
+// load reads the errors of a contract as the catalogue of a component.
+func load(component, contract string, generated []byte) (*Catalogue, error) {
 	var document struct {
 		Contract string  `json:"contract"`
 		Errors   []Entry `json:"errors"`
@@ -61,7 +80,7 @@ func Load(component string, generated []byte) (*Catalogue, error) {
 	if err := json.Unmarshal(generated, &document); err != nil {
 		return nil, fmt.Errorf("read error catalogue of %s: %w", component, err)
 	}
-	if document.Contract != component+".errors.v1" {
+	if document.Contract != contract {
 		return nil, fmt.Errorf("error catalogue %q does not belong to %s", document.Contract, component)
 	}
 	entries := make(map[string]Entry, len(document.Errors))

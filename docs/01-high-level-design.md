@@ -326,7 +326,7 @@ Stage 0 turns this table into a dependency matrix that states, per component, wh
 | K07 Workflows | K04, K06, K11, K13 |
 | K08 Agent builder | K04, K15 |
 | K09 Knowledge layer | K02, K03, K10 (embeddings), K13, K14, K18 |
-| K10 Model gateway | K03, K04, K13, K14, K16 |
+| K10 Model gateway | K02 (groups, for routing rules), K03, K04, K13, K14, K16, K18 (credentials of the providers) |
 | K11 Action gateway | K03, K04, K13, K14, K16, K18, K19, K21 |
 | K20 Guardians | Verification keys of K19 and K11, prohibitions from the rulebook, K13, K14, K21 |
 | K12 Learning loop | Stage 1 (L1, personal memory): K05, K09, K13, K18. Later: K04, K03, K11 (H5 signal; L5 publishing as actions), K15, K17 |
@@ -334,7 +334,7 @@ Stage 0 turns this table into a dependency matrix that states, per component, wh
 | K14 Kill switch | K13 |
 | K21 Reporting system | K08 (revalidation), K11, K13, K14, K15, K20 |
 | K15 Observability | K13 |
-| K16 Costs | K04, K15 |
+| K16 Costs | K02 (groups), K03 (administration, reports), K13; K17 for data requests |
 | K17 Co-determination, data protection | K09, K12, K13 |
 | K18 Keys, package, operations | K22 (certificates of its callers) |
 | K22 Certificate authority | (base: installation root, key store) |

@@ -1,0 +1,1 @@
+contracts/k18-unit.schema.yaml -> src/installation/generated/k18.unit.v1.json

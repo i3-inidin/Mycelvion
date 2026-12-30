@@ -1,0 +1,181 @@
+// Command k03-decision: decides who may do what to which resource, and records every decision.
+package main
+
+import (
+	"context"
+	"log/slog"
+	"os"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/halts"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/identity"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/signatures"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/catalogue"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/decision"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/facts"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/rollout"
+)
+
+// bodyLimit is the size of the largest question: 1,000 documents with about a hundred groups of readers
+// each. A policy set with its tests has room in it as well.
+const bodyLimit = 4 << 20
+
+// version is set when the image is built.
+var version = "development"
+
+func main() {
+	os.Exit(unit.Main(component(), os.Args[1:]))
+}
+
+// component describes the unit. The other components know it by the number of K03.
+func component() unit.Component {
+	return unit.Component{Workload: "k03", Version: version, Catalogue: api.Catalogue, Build: build}
+}
+
+// build connects the unit. An operation without a handler answers that it is not built yet.
+func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+	kernel, err := trust.Connect(base)
+	if err != nil {
+		return nil, err
+	}
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
+		return nil, err
+	}
+	people, err := know(base, kernel, bus)
+	if err != nil {
+		return nil, err
+	}
+	product, err := unpack()
+	if err != nil {
+		return nil, err
+	}
+	kept, err := product.follow(ctx, base, kernel, bus)
+	if err != nil {
+		return nil, err
+	}
+	engine, follower := product.engine, kernel.Halts(false)
+	written := journal.Journal{Chain: kernel.Evidence()}
+	engine.Facts, engine.Halts = people, halts.State{Follower: follower}
+	engine.Evidence, engine.Alarm = written, alarm(base.Log)
+	product.administration.Evidence = written
+	answers := api.Answers{
+		Decider: engine, Catalogues: engine.Catalogues.Text, Policies: product.administration, Once: kept.Once,
+		Health: func() api.Health {
+			return api.Health{
+				State: state(base.Health.Report()), PolicyVersion: product.book.Version(), FactsAge: people.Age(),
+			}
+		},
+	}
+	guarded := kernel.Guarded(follower, answers.Provided())
+	guarded.BodyLimit = bodyLimit
+	return base.Serve(guarded)
+}
+
+// know connects the facts of K02 with the events that make them outdated.
+func know(base *unit.Base, kernel *trust.Kernel, bus *events.Bus) (*facts.Cache, error) {
+	settings := config.Read(base.Settings)
+	source := identity.NewFacts(kernel.Client(identity.Provider(settings.FactsAddress)), base.Catalogue)
+	people := facts.NewCache(source.About)
+	return people, identity.Watch(bus, people)
+}
+
+// release is what the product release brings: an engine, the rules in force, which are the shipped ones
+// at first, and the administration of those that areas add. All of them still need their connections.
+type release struct {
+	engine         *decision.Engine
+	administration *lifecycle.Administration
+	book           *rollout.Book
+}
+
+// follow connects the rules in force with the database, where the instances of the unit agree on them.
+func (r *release) follow(
+	ctx context.Context, base *unit.Base, kernel *trust.Kernel, bus *events.Bus,
+) (*postgres.Policies, error) {
+	database, err := postgres.Open(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	steps := journal.NewEvents(database, bus, base.Log)
+	steps.Attach(base)
+	kept := postgres.NewPolicies(database, base.Catalogue, steps)
+	signer := signatures.Signer{Keys: kernel.Keys(false)}
+	instance := rollout.NewInstance(kept, r.administration.Checker, signer, r.book, unfollowed(base.Log))
+	if err := base.Await(ctx, "rules in force", instance.Start); err != nil {
+		return nil, err
+	}
+	base.Log.Info("follows the rules in force", "instance", instance.ID())
+	base.Go("rules in force", instance.Run)
+	database.Last(instance.Leave)
+	base.Health.Add("rules in force", r.book.Current)
+	base.Health.AddNotice("rules of areas", r.book.Failures)
+	r.administration.Store, r.administration.Instances, r.administration.Signer = kept, instance, signer
+	return kept, nil
+}
+
+// unpack reads and checks the content of the product release.
+func unpack() (*release, error) {
+	product, err := policy.ReadShipped()
+	if err != nil {
+		return nil, err
+	}
+	catalogues, err := catalogue.ReadShipped()
+	if err != nil {
+		return nil, err
+	}
+	checker, err := lifecycle.NewChecker(product)
+	if err != nil {
+		return nil, err
+	}
+	rules, err := checker.Combine(nil)
+	if err != nil {
+		return nil, err
+	}
+	book := rollout.NewBook(rules)
+	engine := &decision.Engine{Schema: product.Schema, Catalogues: catalogues, Rules: book}
+	return &release{engine: engine, book: book, administration: &lifecycle.Administration{
+		Shipped: product, Checker: checker, Decider: engine, Rules: book,
+	}}, nil
+}
+
+// state says in one word how the unit is: a unit that is not ready halts every question, and one with
+// a notice, e.g. without the event transport, still decides.
+func state(report unit.Report) string {
+	switch {
+	case !report.Ready:
+		return "halted"
+	case len(report.Notices) > 0:
+		return "degraded"
+	}
+	return "ready"
+}
+
+// unfollowed reports when the instance cannot follow the rules in force, and when it can again.
+func unfollowed(log *slog.Logger) func(err error) {
+	return func(err error) {
+		if err != nil {
+			log.Warn("the rules in force are not confirmed", "error", err)
+			return
+		}
+		log.Info("the rules in force are confirmed again")
+	}
+}
+
+// alarm reports a rule that cannot be evaluated: it denies until somebody changes it. The cause can
+// name people, so it stays out of the log.
+func alarm(log *slog.Logger) decision.Alarm {
+	return func(ctx context.Context, fault policy.Fault, version string) {
+		call, _ := callctx.From(ctx)
+		log.Error("a rule cannot be evaluated and denies", "rule", fault.Rule, "policy_version", version,
+			"run", string(call.Run))
+	}
+}

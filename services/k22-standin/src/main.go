@@ -65,25 +65,25 @@ func open(installation string, reader *settings.Reader) (*certificates.Registry,
 		return nil, fmt.Errorf("encode bundle key: %w", err)
 	}
 	key := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
-	for _, name := range chosen.Components {
-		if err := files.WriteBundleKey(chosen.CredentialDirectory, name, key); err != nil {
+	for _, place := range chosen.Places {
+		if err := files.WriteBundleKey(chosen.CredentialDirectory, place.Directory, key); err != nil {
 			return nil, err
 		}
-		if err := handOut(registry, chosen.CredentialDirectory, name); err != nil {
+		if err := handOut(registry, chosen.CredentialDirectory, place); err != nil {
 			return nil, err
 		}
 	}
 	return registry, nil
 }
 
-// handOut gives a component a new credential unless it still has one it can use.
-func handOut(registry *certificates.Registry, directory, name string) error {
-	if !registry.NeedsCredential(name) {
+// handOut puts a new credential into a place unless there is still one that can be used.
+func handOut(registry *certificates.Registry, directory string, place config.Place) error {
+	if !registry.NeedsCredential(place.Directory) {
 		return nil
 	}
-	secret, err := registry.NewCredential(name)
+	secret, err := registry.NewCredential(place.Directory, place.Component)
 	if err != nil {
 		return err
 	}
-	return files.WriteCredential(directory, name, secret)
+	return files.WriteCredential(directory, place.Directory, secret)
 }
