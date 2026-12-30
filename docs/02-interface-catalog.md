@@ -48,6 +48,8 @@ Component calls without a person or agent behind them (e.g. K13 writing to K18, 
 
 Every OpenAPI contract declares both schemes, `mtls` and `accessToken`, and states per operation which it needs (ADR-0038): *person or agent* `[{mtls, accessToken}]` (the default), *component* `[{mtls}]`, or *either* `[{mtls}, {mtls, accessToken}]` where a component acts on its own account and forwards a token only when a person or agent is behind the call. The trust kernel never needs a K02 token for a component call: K13 writes and the K14 halt state are *either*; K18 and K22 decide by certificate.
 
+K01 has callers **from outside**, without a certificate of the installation. Its contracts name how they prove themselves: a browser with the cookie of a session (`session`, with `csrf` for a request that changes something), a person's own program with an access token alone (`accessToken`). For them K01 makes the whole context itself; purpose, run and trace that such a caller sends are not read (K01 LLD part 4).
+
 Post-quantum rules (coding guideline 7, ADR-0018): there is no classical fallback between components; a handshake with another group fails. Tokens and DPoP proofs are signed with ML-DSA-65 and are several kilobytes each, so every component and proxy accepts request headers of at least **64 KB** in total and **16 KB** per header.
 
 ## 4. Common types
@@ -139,7 +141,8 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k17.holders.v1` (holders of personal data and how they erase) | K17; each holder adds its entry | all | YAML catalogue | draft, [file](../contracts/k17-holders.yaml) |
 | `k05.assistant.v1` | K05 | K01, K06, K07 (agents, assistant steps), K17 (conversations of an access request) | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
 | `k05.events.v1` | K05 | K12, K15 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
-| `k01.api.v1` (public REST API, inbound agent requests) | K01 | people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml) |
+| `k01.api.v1` (public REST API, inbound agent requests) | K01 | web application, people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml) |
+| `k01.web.v1` (sign-in and session of the web application) | K01 | web application | OpenAPI | draft, [file](../contracts/k01-web.openapi.yaml) |
 | `k01.mcp-tools.v1` (MCP server tools) | K01 | people's MCP clients; external agents only through `request` (ADR-0022) | MCP 2025-11-25, JSON Schema | draft, [file](../contracts/k01-mcp-tools.json) |
 | `k01.external.v1` | K01 | Website widget, external agents, registered partners | OpenAPI | draft (stage 3), [file](../contracts/k01-external.openapi.yaml) |
 | `k01.verification.v1` (E1 verification methods and credential bindings, ADR-0031) | K01 | Website widget, external agents | OpenAPI | draft (stage 3), [file](../contracts/k01-verification.openapi.yaml) |
