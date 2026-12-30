@@ -43,6 +43,8 @@ Settings of a unit with a database, in addition to those of [go-service](../go-s
 
 The server needs `ssl_groups = X25519MLKEM768`, TLS 1.3, an ML-DSA-65 certificate of the installation, and access lines of the form `hostssl … scram-sha-256 clientcert=verify-ca`.
 
+A program with this library sets `tlsauth=pq` in the `godebug` block of its `go.mod`, which every service does (guideline 7.6). Without it Go 1.27 tells the server that it does not accept ML-DSA signatures in certificates, and OpenSSL refuses the connection with "no suitable signature algorithm". Go 1.28 no longer sends that statement.
+
 ## Operations
 
 - Health condition `database`: the server answers.

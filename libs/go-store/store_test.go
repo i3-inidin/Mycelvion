@@ -66,9 +66,9 @@ func TestConnectionIsPostQuantumAndTheClientIsKnown(t *testing.T) {
 		}
 		state := channel.ConnectionState()
 		if state.Version != tls.VersionTLS13 || state.CurveID != tls.X25519MLKEM768 ||
-			state.PeerCertificates[0].PublicKeyAlgorithm != x509.MLDSA65 {
+			state.PeerCertificates[0].SignatureAlgorithm != x509.MLDSA65 {
 			t.Errorf("version %x, group %s, certificate %s",
-				state.Version, state.CurveID, state.PeerCertificates[0].PublicKeyAlgorithm)
+				state.Version, state.CurveID, state.PeerCertificates[0].SignatureAlgorithm)
 		}
 		var issuer string
 		err := tx.QueryRow(t.Context(),

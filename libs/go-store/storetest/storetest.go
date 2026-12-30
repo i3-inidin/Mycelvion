@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,11 +20,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-identity"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 )
 
@@ -33,7 +30,7 @@ const (
 	image = "postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc"
 	// workload is the name in the server's certificate.
 	workload  = "k18-database"
-	startWait = 2 * time.Minute
+	startWait = 30 * time.Second
 
 	access = "local all all trust\nhostssl all all all scram-sha-256 clientcert=verify-ca\n"
 	// start gives the server its files with the owner it asks for, and then runs the image as usual.
@@ -111,45 +108,13 @@ func OpenWith(
 	t *testing.T, installation *servicetest.Installation, settings map[string]string, migrations fs.FS,
 ) (*store.Store, error) {
 	t.Helper()
-	all := map[string]string{
-		"INSTALLATION": "test", "PROFILE": "development", "LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
-		"START_WAIT": "5s",
-	}
-	for name, value := range settings {
-		all[name] = value
-	}
-	reader := config.New("k09", func(name string) (string, bool) {
-		value, found := all[strings.TrimPrefix(name, "MYCELVION_K09_")]
-		return value, found
+	var opened *store.Store
+	_, err := unittest.Run(t, installation, "k09", settings, func(ctx context.Context, base *unit.Base) error {
+		made, err := store.Open(ctx, base, migrations, "")
+		opened = made
+		return err
 	})
-	opened, ended := make(chan *store.Store, 1), make(chan error, 1)
-	component := unit.Component{
-		Workload: "k09", Version: "test", Catalogue: servicetest.Catalogue(t, "k09"),
-		Enrol: func(context.Context, identity.Name, *config.Reader) (*identity.Identity, error) {
-			return installation.Authority.Identity(context.WithoutCancel(t.Context()), "k09")
-		},
-		Build: func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
-			made, err := store.Open(ctx, base, migrations, "")
-			if err != nil {
-				return nil, err
-			}
-			opened <- made
-			return base.Serve(server.Settings{})
-		},
-	}
-	ctx, stop := context.WithCancel(context.Background())
-	go func() { ended <- unit.Run(ctx, component, reader, slog.New(slog.DiscardHandler)) }()
-	select {
-	case made := <-opened:
-		t.Cleanup(func() {
-			stop()
-			<-ended
-		})
-		return made, nil
-	case err := <-ended:
-		stop()
-		return nil, err
-	}
+	return opened, err
 }
 
 // launch starts the server with the first test that needs it.
