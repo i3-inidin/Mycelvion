@@ -7,14 +7,13 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"net/url"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -29,15 +28,16 @@ const (
 
 // Provider is K02. It implements signin.Provider.
 type Provider struct {
-	calls     *client.Client
-	address   string
+	endpoint  tokens.Endpoint
+	verifier  *callctx.Verifier
 	catalogue *problem.Catalogue
+	// address is the one that browsers know, which is that of K01 and of K02 at the same time.
+	address string
 }
 
-// New returns the provider. The client is one for K02; the address is the one that browsers know, which
-// is that of K01 and of K02 at the same time.
-func New(calls *client.Client, address string, catalogue *problem.Catalogue) *Provider {
-	return &Provider{calls: calls, address: address, catalogue: catalogue}
+// New returns the provider. The verifier is that for the access tokens of the unit.
+func New(endpoint tokens.Endpoint, verifier *callctx.Verifier, catalogue *problem.Catalogue) *Provider {
+	return &Provider{endpoint: endpoint, verifier: verifier, catalogue: catalogue, address: verifier.Issuer}
 }
 
 // Begin implements signin.Provider.
@@ -46,14 +46,10 @@ func (p *Provider) Begin(ctx context.Context, wish signin.Wish, state string) (s
 	if err != nil {
 		return "", signin.Proof{}, fmt.Errorf("key of a sign-in: %w", err)
 	}
-	key, err := jose.NewLocalSigner("", private)
+	proof := signin.Proof{Nonce: rand.Text(), Verifier: rand.Text() + rand.Text(), Seed: private.Bytes()}
+	key, err := keyOf(proof.Seed)
 	if err != nil {
-		return "", signin.Proof{}, fmt.Errorf("key of a sign-in: %w", err)
-	}
-	verifier := make([]byte, 32)
-	_, _ = rand.Read(verifier) // never fails (crypto/rand)
-	proof := signin.Proof{
-		Nonce: rand.Text(), Verifier: base64.RawURLEncoding.EncodeToString(verifier), Seed: private.Bytes(),
+		return "", signin.Proof{}, err
 	}
 	challenge := sha256.Sum256([]byte(proof.Verifier))
 	form := url.Values{
@@ -70,7 +66,7 @@ func (p *Provider) Begin(ctx context.Context, wish signin.Wish, state string) (s
 	var pushed struct {
 		Request string `json:"request_uri"`
 	}
-	_, err = p.calls.Call(ctx, "pushAuthorization",
+	_, err = p.endpoint.Calls.Call(ctx, "pushAuthorization",
 		client.Input{Raw: []byte(form.Encode()), MediaType: formType}, &pushed)
 	if err != nil {
 		return "", signin.Proof{}, p.refused(err)
@@ -79,20 +75,14 @@ func (p *Provider) Begin(ctx context.Context, wish signin.Wish, state string) (s
 	return p.address + "/v1/authorize?" + query.Encode(), proof, nil
 }
 
-// refused returns the problem of a sign-in that K02 does not begin. If K02 refuses the request itself,
-// the two configurations do not fit, and the log says what K02 has against it. The person can only try
-// later, and no stranger can fill the evidence chain with it.
+// refused returns the problem of a request that K02 does not carry out. If K02 refuses it, the two
+// configurations do not fit, and the log says what K02 has against it. The person can only try later, and
+// no stranger can fill the evidence chain with it.
 func (p *Provider) refused(err error) error {
-	var answer *client.Declared
-	if !errors.As(err, &answer) {
-		return err
-	}
-	var reason struct {
-		Code string `json:"error"`
-	}
-	if json.Unmarshal(answer.Body, &reason) != nil {
+	reason := tokens.Refusal(err)
+	if reason == "" {
 		return err
 	}
 	return p.catalogue.New("unavailable.provider",
-		problem.WithCause(fmt.Errorf("k02 does not begin a sign-in of %s: %s", self, reason.Code)))
+		problem.WithCause(fmt.Errorf("k02 refuses a sign-in of %s: %s", self, reason)))
 }

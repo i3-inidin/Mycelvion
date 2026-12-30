@@ -30,7 +30,7 @@ var protection = http.Header{
 // service lets people sign in.
 func Outside(identity *client.Client, service *signin.Service) []server.Provided {
 	forms := reduced(Web)
-	forms["signIn"] = asPage
+	forms["signIn"], forms["signedIn"] = asPage, asPage
 	return []server.Provided{
 		{Contract: Web, Handlers: signIn(service), Outside: signedOut, Forms: forms},
 		{Contract: API, Outside: signedOut, Forms: reduced(API)},

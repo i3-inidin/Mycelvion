@@ -7,20 +7,36 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
-// provider is a K02 that knows one address. It keeps the state and the purpose of the last call.
+const person = "p-01h2xcejqtf2nbrexx3vqjhp41"
+
+// provider is a K02 that knows one address, one code and one person. It keeps the last call.
 type provider struct {
-	state, purpose string
-	failure        error
+	state   string
+	call    callctx.Call
+	failure error
 }
 
 // Begin implements signin.Provider.
 func (p *provider) Begin(ctx context.Context, _ signin.Wish, state string) (string, signin.Proof, error) {
-	call, _ := callctx.From(ctx)
-	p.state, p.purpose = state, call.Purpose
+	p.call, _ = callctx.From(ctx)
+	p.state = state
 	return "https://k02", signin.Proof{Nonce: "once"}, p.failure
+}
+
+// Redeem implements signin.Provider.
+func (p *provider) Redeem(ctx context.Context, code string, proof signin.Proof) (*signin.Arrival, error) {
+	p.call, _ = callctx.From(ctx)
+	if code != "the code" || proof.Nonce != "once" {
+		return nil, signin.ErrStale
+	}
+	return &signin.Arrival{
+		Session: &session.Session{Person: person}, Token: &callctx.Token{Subject: person},
+	}, nil
 }
 
 // attempts remembers the attempts of a test by both of their values.
@@ -32,12 +48,50 @@ func (a attempts) Put(_ context.Context, state, browser string, attempt signin.A
 	return nil
 }
 
+// Take implements signin.Attempts.
+func (a attempts) Take(_ context.Context, state, browser string) (*signin.Attempt, error) {
+	key := [2]string{state, browser}
+	attempt, found := a[key]
+	if !found {
+		return nil, nil
+	}
+	delete(a, key)
+	return &attempt, nil
+}
+
+// sessions keeps the sessions that begin, and in whose name their entries are.
+type sessions struct {
+	begun []*session.Session
+	names []wire.Pseudonym
+}
+
+// Add implements session.Store.
+func (s *sessions) Add(_ context.Context, _ string, begun *session.Session) error {
+	s.begun = append(s.begun, begun)
+	return nil
+}
+
+// Remove implements session.Store.
+func (s *sessions) Remove(context.Context, string) error { return nil }
+
+// Started implements session.Journal.
+func (s *sessions) Started(ctx context.Context, _ *session.Session) error {
+	call, _ := callctx.From(ctx)
+	s.names = append(s.names, call.Token.Subject)
+	return nil
+}
+
+// newService returns the service with stand-ins for everything around it.
+func newService(k02 *provider, kept attempts, begun *sessions) *signin.Service {
+	return signin.New("https://k02", k02, kept, session.New(begun, begun))
+}
+
 func TestASignInRemembersWhatItNeeds(t *testing.T) {
 	k02, kept, ctx := &provider{}, attempts{}, servicetest.Run(t)
 	wish := signin.Wish{Page: "/spaces", Fresh: true}
-	address, err := signin.New(k02, kept).Begin(ctx, wish, "browser")
-	if err != nil || address != "https://k02" || k02.purpose != "system.sign-in" {
-		t.Fatalf("the browser goes to %q, purpose %q, %v", address, k02.purpose, err)
+	address, err := newService(k02, kept, &sessions{}).Begin(ctx, wish, "browser")
+	if err != nil || address != "https://k02" || k02.call.Purpose != "system.sign-in" {
+		t.Fatalf("the browser goes to %q, purpose %q, %v", address, k02.call.Purpose, err)
 	}
 	call, _ := callctx.From(ctx)
 	attempt := kept[[2]string{k02.state, "browser"}]
@@ -49,7 +103,8 @@ func TestASignInRemembersWhatItNeeds(t *testing.T) {
 func TestNoAttemptThatK02DoesNotKnow(t *testing.T) {
 	kept := attempts{}
 	away := errors.New("k02 does not answer")
-	_, err := signin.New(&provider{failure: away}, kept).Begin(servicetest.Run(t), signin.Wish{Page: "/"}, "browser")
+	service := newService(&provider{failure: away}, kept, &sessions{})
+	_, err := service.Begin(servicetest.Run(t), signin.Wish{Page: "/"}, "browser")
 	if !errors.Is(err, away) || len(kept) != 0 {
 		t.Errorf("%d attempts, %v", len(kept), err)
 	}

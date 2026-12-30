@@ -37,8 +37,8 @@ func provider(t *testing.T, status int, answer any) (*openid.Provider, <-chan ur
 			Contract: tokens.Contract, Handlers: server.Handlers{"pushAuthorization": push},
 		}},
 	})
-	calls := installation.Client("k01", tokens.Provider(address), nil)
-	return openid.New(calls, home, servicetest.Catalogue(t, "k01")), pushed
+	endpoint := tokens.Endpoint{Calls: installation.Client("k01", tokens.Provider(address), nil), Address: address}
+	return openid.New(endpoint, &callctx.Verifier{Issuer: home}, servicetest.Catalogue(t, "k01")), pushed
 }
 
 // thumbprint returns the one of the key that a seed makes.

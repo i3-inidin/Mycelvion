@@ -12,9 +12,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -48,13 +50,15 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	k02 := base.Settings.Address("K02_ADDRESS")
-	provider := openid.New(kernel.Client(tokens.Provider(k02)), base.Settings.Address("ISSUER"), api.Catalogue)
-	attempts := postgres.NewAttempts(database, kernel.Keys(false).Box(dataPurpose))
+	k02, box := base.Settings.Address("K02_ADDRESS"), kernel.Keys(false).Box(dataPurpose)
 	inside := kernel.Guarded(kernel.Halts(false), server.Provided{Contract: api.API})
+	sessions := session.New(postgres.NewSessions(database, box), journal.NewSessions(kernel.Evidence()))
+	provider := openid.New(
+		tokens.Endpoint{Calls: kernel.Client(tokens.Provider(k02)), Address: k02}, inside.Verifier, api.Catalogue)
 	outside := inside
 	outside.Log = outer.Log()
-	outside.Provided = api.Outside(kernel.Client(api.IdentityProvider(k02)), signin.New(provider, attempts))
+	outside.Provided = api.Outside(kernel.Client(api.IdentityProvider(k02)),
+		signin.New(inside.Verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions))
 	answering, err := base.Serve(outside)
 	if err != nil {
 		return nil, err

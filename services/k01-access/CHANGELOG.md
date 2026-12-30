@@ -10,3 +10,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The way of browsers and of the customer's IDM through the outer door to K02.
 - Answers for callers from outside that name neither a reason nor another component.
 - The begin of a sign-in over K02, and pages for people when it cannot begin.
+- The end of a sign-in: a session with an entry in the evidence chain, and its cookie in the browser.
