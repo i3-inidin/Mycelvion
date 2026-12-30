@@ -45,7 +45,8 @@ func Provider(address string) client.Provider {
 
 // Source gets the tokens a component needs to call others. With a person's token in the call it asks
 // for one for the next component (RFC 8693); the person stays the subject, and nothing is added to
-// their rights. Without one it asks for a token of the component itself (RFC 6749, 4.4).
+// their rights. Without one it asks for a token of the component itself (RFC 6749, 4.4), in the area that
+// the call names.
 type Source struct {
 	calls     *client.Client
 	address   string
@@ -80,6 +81,10 @@ func (s *Source) Token(ctx context.Context, call callctx.Call, audience string) 
 		form.Set("subject_token_type", inputType)
 	} else {
 		form.Set("grant_type", "client_credentials")
+		if call.Area != "" {
+			basis = "area " + string(call.Area)
+			form.Set("area", string(call.Area))
+		}
 	}
 	name := basis + "/" + audience
 	if text, found := s.find(name); found {

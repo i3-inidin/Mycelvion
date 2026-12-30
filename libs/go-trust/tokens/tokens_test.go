@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -110,11 +111,22 @@ func TestAnAgentHasATokenForItsStep(t *testing.T) {
 func TestAComponentGetsATokenOfItsOwn(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	call, _ := callctx.From(ctx)
-	if _, _, err := source(t, kernel, "k09").Token(ctx, call, "k03"); err != nil {
-		t.Fatal(err)
+	own := source(t, kernel, "k09")
+	for _, area := range []wire.Area{"", "sales", "works", "sales", ""} {
+		call.Area = area
+		if _, _, err := own.Token(ctx, call, "k03"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if issued := kernel.Issuer.Issued(); len(issued) != 1 || issued[0].Subject != "s-k09" {
-		t.Errorf("issued %+v", issued)
+	// Each area has a token of its own, which is used again.
+	var areas []wire.Area
+	for _, issued := range kernel.Issuer.Issued() {
+		if areas = append(areas, issued.Area); issued.Subject != "s-k09" {
+			t.Errorf("issued %+v", issued)
+		}
+	}
+	if !slices.Equal(areas, []wire.Area{"", "sales", "works"}) {
+		t.Errorf("tokens for the areas %q", areas)
 	}
 }
 
