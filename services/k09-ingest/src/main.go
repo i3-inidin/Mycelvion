@@ -7,16 +7,20 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/deletion"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/fulltext"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/journal"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/originals"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/records"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/adapters/extraction"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/adapters/people"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/derivation"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/ingest"
 )
 
@@ -44,12 +48,13 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	directory, chain := kernel.Client(tokens.Provider(base.Settings.Address("K02_ADDRESS"))), kernel.Evidence()
+	keeper := originals.NewKeeper(kernel.Keys(false), originals.Open(base), api.Catalogue)
 	service := &ingest.Service{
-		Originals: originals.NewKeeper(kernel.Keys(false), originals.Open(base), api.Catalogue),
-		Chain:     chain, Classes: kernel.Catalogues(), People: people.New(directory, api.Catalogue),
+		Originals: keeper, Chain: chain, Classes: kernel.Catalogues(), People: people.New(directory, api.Catalogue),
 		Problems: api.Catalogue, Log: base.Log, Backlog: chosen.Backlog,
 	}
-	settings := kernel.Guarded(kernel.Halts(false))
+	halts := kernel.Halts(false)
+	settings := kernel.Guarded(halts)
 	database, err := records.Open(ctx, base)
 	if err != nil {
 		return nil, err
@@ -57,9 +62,25 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	told := journal.Attach(base, database, bus)
 	service.Records, service.Journal = database, told
 	service.Deletions = &deletion.Service{Records: database, Chain: chain, Journal: told}
+	if chosen.Workers > 0 {
+		work(base, chosen.Workers, &derivation.Service{
+			Records: database, Originals: keeper, Texts: extraction.Open(base), Index: fulltext.Open(base),
+			Chain: chain, Gate: halts, Problems: api.Catalogue, Log: base.Log,
+		})
+	}
 	settings.BodyLimit, settings.InFlight = chosen.BodyLimit, chosen.InFlight
 	settings.Provided = []server.Provided{
 		{Contract: api.Ingest, Handlers: api.Deliveries(service, database.Once)},
 	}
 	return base.Serve(settings)
+}
+
+// work starts the workers of the derivation, and the count of what they have left.
+func work(base *unit.Base, workers int, service *derivation.Service) {
+	service.Waiting = base.Telemetry.Gauge("work.waiting", "{job}", telemetry.Kind)
+	service.GivenUp = base.Telemetry.Gauge("work.given_up", "{job}", telemetry.Kind)
+	base.Go("count of the work", service.Count)
+	for range workers {
+		base.Go("derivation", service.Work)
+	}
 }
