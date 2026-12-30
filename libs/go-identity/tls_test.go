@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -201,6 +202,41 @@ func TestWithoutAFreshListOnlyKnownPeersAreAccepted(t *testing.T) {
 	trust.SetClock(func() time.Time { return time.Now().Add(25 * time.Hour) })
 	if _, err := trust.Check(known, x509.ExtKeyUsageClientAuth); !errors.Is(err, identity.ErrUntrusted) {
 		t.Errorf("got %v for an expired certificate, want ErrUntrusted", err)
+	}
+}
+
+// slowSource counts the lists it hands out and takes its time for each.
+type slowSource struct {
+	identity.Source
+	lists atomic.Int32
+}
+
+func (s *slowSource) RevocationList(ctx context.Context, authority string, partition int) ([]byte, error) {
+	s.lists.Add(1)
+	time.Sleep(100 * time.Millisecond)
+	return s.Source.RevocationList(ctx, authority, partition)
+}
+
+func TestConnectionsAtTheSameTimeShareOneLoadOfTheList(t *testing.T) {
+	authority := newAuthority(t, "test")
+	source := &slowSource{Source: authority}
+	server := newIdentity(t, authority, "k13")
+	server.Trust().SetSource(source)
+	peer := newIdentity(t, authority, "k05").Certificate()
+	refused := make(chan error, 20)
+	for range cap(refused) {
+		go func() {
+			_, err := server.Trust().Check([]*x509.Certificate{peer}, x509.ExtKeyUsageClientAuth)
+			refused <- err
+		}()
+	}
+	for range cap(refused) {
+		if err := <-refused; err != nil {
+			t.Error(err)
+		}
+	}
+	if lists := source.lists.Load(); lists != 1 {
+		t.Errorf("the list was loaded %d times", lists)
 	}
 }
 
