@@ -14,3 +14,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Facts about the components that act on their own account.
 - Connection to the customer's IDM over OpenID Connect: pinned channel, metadata and keys, checks of the id_token, keys with which the IDM recognises K02.
 - Description of the unit for whoever runs it.
+- Way of a person from K01 to the IDM and back with a code: pushed requests, registered addresses and scopes, values that are good once, the same browser, and who may come in with a sign-in.

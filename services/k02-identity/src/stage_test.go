@@ -5,8 +5,10 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -89,6 +91,17 @@ func startWith(t *testing.T, configuration string) *stage {
 		t.Fatal(err)
 	}
 	return made
+}
+
+// stranger returns a way to the unit for somebody who has no certificate.
+func (s *stage) stranger() *http.Transport {
+	s.t.Helper()
+	way := s.Identity("k12").Transport("k02")
+	way.TLSClientConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		return &tls.Certificate{}, nil
+	}
+	s.t.Cleanup(way.CloseIdleConnections)
+	return way
 }
 
 // wait returns as soon as a condition holds.

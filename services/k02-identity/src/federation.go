@@ -1,4 +1,5 @@
-// The connections to the customer's IDMs over which people sign in (K02 LLD part 4, 1).
+// The way of people through K02: the connections to the customer's IDMs, and K02 as the OpenID provider
+// of K01 (K02 LLD part 4).
 
 package main
 
@@ -9,6 +10,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 )
 
 const (
@@ -20,10 +22,10 @@ const (
 	callbackPath = "/v1/callback/"
 )
 
-// openIDMs opens every connection of the configuration over which people sign in. An IDM that does not
-// answer keeps nothing else from working, so it is a notice in the health report.
-func openIDMs(base *unit.Base, made *parts, connections []config.Connection) (map[string]*idm.Connection, error) {
-	opened := map[string]*idm.Connection{}
+// openIDMs opens every connection of the configuration over which people sign in, in their order. An
+// IDM that does not answer keeps nothing else from working, so it is a notice in the health report.
+func openIDMs(base *unit.Base, made *parts, connections []config.Connection) ([]*idm.Connection, error) {
+	var opened []*idm.Connection
 	for _, each := range connections {
 		if each.SignIn == nil {
 			continue
@@ -32,7 +34,7 @@ func openIDMs(base *unit.Base, made *parts, connections []config.Connection) (ma
 		if err != nil {
 			return nil, err
 		}
-		opened[each.ID] = connection
+		opened = append(opened, connection)
 		base.Health.AddNotice("sign-in over "+each.ID, connection.State)
 		base.Go("sign-in over "+each.ID, connection.Run)
 	}
@@ -58,6 +60,18 @@ func settingsOf(connection config.Connection, address string) idm.Settings {
 		settings.GroupsClaim = "groups"
 	}
 	return settings
+}
+
+// provider returns K02 as the OpenID provider of K01 (K02 LLD part 4, 3).
+func (p *parts) provider() *signin.Provider {
+	connections := make([]signin.IDM, len(p.idms))
+	for index, connection := range p.idms {
+		connections[index] = connection
+	}
+	return signin.NewProvider(signin.Settings{
+		Address: p.address, Clients: p.clients, Connections: connections,
+		Directory: p.directory, Tickets: p.tickets, Records: p.journal,
+	})
 }
 
 // clientKeys returns the keys by which an IDM recognises K02. K18 makes them only when there is an IDM

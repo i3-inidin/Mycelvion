@@ -25,17 +25,26 @@ func (s Scope) String() string {
 	return strings.Join(s, " ")
 }
 
-// narrow returns what a token gets when a holder asks for a scope: all that is allowed when it asks
-// for nothing, and never more than that. Entries are compared as they are; an entry that is allowed
-// only by the meaning of a wider one is refused.
-func narrow(wanted, allowed Scope) (Scope, error) {
+// Narrow returns what somebody gets who asks for a part of the scope: all of it when they ask for
+// nothing, and nothing when they ask for more than it. Entries are compared as they are; an entry that
+// is allowed only by the meaning of a wider one is not in the scope.
+func (s Scope) Narrow(wanted Scope) (Scope, bool) {
 	if len(wanted) == 0 {
-		return allowed, nil
+		return s, true
 	}
 	for _, entry := range wanted {
-		if !slices.Contains(allowed, entry) {
-			return nil, refuse(invalidScope, WiderScope, nil)
+		if !slices.Contains(s, entry) {
+			return nil, false
 		}
 	}
-	return wanted, nil
+	return wanted, true
+}
+
+// narrow returns what a token gets when its holder asks for a scope.
+func narrow(wanted, allowed Scope) (Scope, error) {
+	scope, within := allowed.Narrow(wanted)
+	if !within {
+		return nil, refuse(invalidScope, WiderScope, nil)
+	}
+	return scope, nil
 }

@@ -22,7 +22,7 @@ const (
 	// clientProof is how K02 proves itself at an IDM: with a statement that it signs.
 	clientProof = "private_key_jwt"
 	// rs256 is the classical algorithm with which most IDMs sign, a registered exception (K02 LLD
-	// part 4, 3). K02 only verifies it, only here, and only with keys of at least minModulus bits.
+	// part 4, "Deviations"). K02 only verifies it, only here, and only with keys of at least minModulus bits.
 	rs256      = "RS256"
 	minModulus = 2048
 )

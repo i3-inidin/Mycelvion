@@ -32,6 +32,10 @@ var (
 	ErrUnknown = errors.New("no such person")
 	// ErrInactive says that a person may not use the platform, whatever a sign-in at the IDM says.
 	ErrInactive = errors.New("the person is suspended or has left")
+	// ErrNotAllowed says that somebody is in none of the groups that let people in with a sign-in.
+	ErrNotAllowed = errors.New("the person is in no allowed group")
+	// ErrNoArea says that the groups of a person lead to no area.
+	ErrNoArea = errors.New("the person belongs to no area")
 	// ErrMeanwhile says that somebody else changed the same person at the same time.
 	ErrMeanwhile = errors.New("the person was changed meanwhile")
 )

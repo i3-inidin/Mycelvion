@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json/v2"
 	"log/slog"
 	"net/http"
@@ -233,12 +232,8 @@ func (s *stage) post(transport http.RoundTripper, form, proof string) (int, stri
 
 func TestARefusalSaysNoMoreThanOAuthWants(t *testing.T) {
 	stage := start(t)
-	k12, stranger := stage.Identity("k12").Transport("k02"), stage.Identity("k12").Transport("k02")
-	stranger.TLSClientConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-		return &tls.Certificate{}, nil
-	}
+	k12, stranger := stage.Identity("k12").Transport("k02"), stage.stranger()
 	defer k12.CloseIdleConnections()
-	defer stranger.CloseIdleConnections()
 	exchange := url.Values{
 		"grant_type": {"urn:ietf:params:oauth:grant-type:token-exchange"}, "audience": {"k10"},
 		"subject_token": {"x"}, "subject_token_type": {"urn:ietf:params:oauth:token-type:jwt"},

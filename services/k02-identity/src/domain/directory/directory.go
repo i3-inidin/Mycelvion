@@ -33,14 +33,43 @@ type Vault interface {
 
 // Directory applies to the people of an installation what their IDM says.
 type Directory struct {
-	people People
-	vault  Vault
-	areas  Areas
+	people  People
+	vault   Vault
+	areas   Areas
+	allowed Allowed
 }
 
 // New returns the directory.
-func New(people People, vault Vault, areas Areas) *Directory {
-	return &Directory{people: people, vault: vault, areas: areas}
+func New(people People, vault Vault, areas Areas, allowed Allowed) *Directory {
+	return &Directory{people: people, vault: vault, areas: areas, allowed: allowed}
+}
+
+// SignIn brings the directory in line with what the IDM says about somebody who has just signed in
+// there, and returns the person if they may use the platform (K02 LLD 6.2). With an error it returns
+// the person as well, if the directory knows them.
+func (d *Directory) SignIn(ctx context.Context, seen Observation) (*Person, error) {
+	seen.Source, seen.Active = SignIn, true
+	known, err := d.people.Find(ctx, seen.Subject)
+	switch {
+	case err != nil:
+		return nil, err
+	case known != nil && known.State != Active:
+		return known, ErrInactive
+	case known == nil && !d.allowed.includes(seen.Subject.Issuer, seen.Groups):
+		return nil, ErrNotAllowed
+	case known == nil && len(d.areas.Of(seen.Subject.Issuer, seen.Groups)) == 0:
+		return nil, ErrNoArea
+	}
+	person, err := d.Observe(ctx, seen)
+	switch {
+	case err != nil:
+		return known, err
+	case person.Source == SignIn && !d.allowed.includes(person.Subject.Issuer, person.Groups):
+		return person, ErrNotAllowed
+	case len(person.Areas) == 0:
+		return person, ErrNoArea
+	}
+	return person, nil
 }
 
 // Observe brings the directory in line with what the IDM says about a person, and returns the person.

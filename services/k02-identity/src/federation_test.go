@@ -17,7 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 )
 
-// connected returns a configuration in which people sign in over an IDM.
+// connected returns a configuration in which people sign in at an IDM over K01.
 func connected(t *testing.T, issuer, anchor string) string {
 	t.Helper()
 	text, err := json.Marshal(map[string]any{
@@ -27,7 +27,12 @@ func connected(t *testing.T, issuer, anchor string) string {
 			"areas": []map[string]string{
 				{"group": "g-works", "area": "works"}, {"group": "g-trade", "area": "trade"},
 			},
-			"sign_in": map[string]any{"client_id": "mycelvion", "trust_anchor": anchor},
+			"sign_in": map[string]any{
+				"client_id": "mycelvion", "trust_anchor": anchor, "allowed_groups": []string{"g-staff"},
+			},
+		}},
+		"clients": []any{map[string]any{
+			"name": "k01", "redirects": []string{home}, "scopes": []string{"read:knowledge", "read:model"},
 		}},
 	})
 	if err != nil {
@@ -39,7 +44,7 @@ func connected(t *testing.T, issuer, anchor string) string {
 func TestAnIDMRecognisesK02ByItsKeys(t *testing.T) {
 	there := idmtest.New(t)
 	stage := startWith(t, connected(t, there.Address, there.Anchor))
-	connection, ctx := stage.idms["staff"], servicetest.Run(t)
+	connection, ctx := stage.idms[0], servicetest.Run(t)
 	stage.wait("the connection to the IDM", func() bool { return connection.State() == nil })
 
 	calls := stage.Client("k01", tokens.Provider(stage.unit.Address()), nil)

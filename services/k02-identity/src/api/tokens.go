@@ -16,6 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
@@ -128,13 +129,18 @@ func denied(err error) error {
 	return err
 }
 
-// OAuth gives the errors of the token endpoint the form of RFC 6749, 5.2. An error inside K02 has no
-// such form and stays a problem.
+// OAuth gives the errors of the operations for clients the form of RFC 6749, 5.2. An error inside K02
+// has no such form and stays a problem.
 func OAuth(failure *problem.Problem) *server.Answer {
 	var refusal *tokens.Refusal
+	var fault *signin.Fault
 	switch {
 	case errors.As(failure, &refusal):
 		return oauthError(http.StatusBadRequest, refusal.Answer)
+	case errors.As(failure, &fault) && fault.Answer == signin.InvalidClient:
+		return oauthError(http.StatusUnauthorized, fault.Answer)
+	case errors.As(failure, &fault):
+		return oauthError(http.StatusBadRequest, fault.Answer)
 	case failure.Class == problem.Invalid:
 		return oauthError(http.StatusBadRequest, "invalid_request")
 	case failure.Class == problem.Halted, failure.Class == problem.Unavailable:

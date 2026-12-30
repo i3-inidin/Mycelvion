@@ -122,6 +122,9 @@ func readAnchors(text string) (*x509.CertPool, error) {
 	}
 }
 
+// ID implements signin.IDM.
+func (c *Connection) ID() string { return c.settings.ID }
+
 // Run reads the metadata and the keys of the IDM again and again until the context ends.
 func (c *Connection) Run(ctx context.Context) error {
 	for {

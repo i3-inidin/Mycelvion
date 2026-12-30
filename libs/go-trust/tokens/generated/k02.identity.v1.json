@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.16.0",
+ "version": "0.17.0",
  "consumers": [
   "k01",
   "k03",
@@ -70,18 +70,63 @@
    }
   },
   {
+   "id": "pushAuthorization",
+   "method": "POST",
+   "path": "/v1/par",
+   "summary": "Push the request for a sign-in (RFC 9126), authorization code flow with PKCE",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.pushAuthorization.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.pushAuthorization.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/x-www-form-urlencoded": "op.pushAuthorization.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.pushAuthorization.201"
+    },
+    "400": {
+     "application/json": "op.pushAuthorization.400"
+    },
+    "401": {
+     "application/json": "op.pushAuthorization.401"
+    },
+    "403": {
+     "application/problem+json": "op.pushAuthorization.403"
+    },
+    "503": {
+     "application/json": "op.pushAuthorization.503"
+    }
+   }
+  },
+  {
    "id": "authorize",
    "method": "GET",
    "path": "/v1/authorize",
-   "summary": "Authorization code flow with PKCE (only client K01); redirects to the customer's IDM",
+   "summary": "Start of a sign-in in the browser of the person; redirects to the customer's IDM",
    "security": [],
    "parameters": [
-    {
-     "name": "response_type",
-     "in": "query",
-     "required": true,
-     "schema": "op.authorize.parameter.response_type"
-    },
     {
      "name": "client_id",
      "in": "query",
@@ -89,51 +134,76 @@
      "schema": "op.authorize.parameter.client_id"
     },
     {
-     "name": "redirect_uri",
+     "name": "request_uri",
      "in": "query",
      "required": true,
-     "schema": "op.authorize.parameter.redirect_uri"
+     "schema": "op.authorize.parameter.request_uri"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "302": {},
+    "400": {
+     "text/plain": "op.authorize.400"
     },
+    "500": {
+     "text/plain": "op.authorize.500"
+    },
+    "503": {
+     "text/plain": "op.authorize.503"
+    }
+   }
+  },
+  {
+   "id": "callback",
+   "method": "GET",
+   "path": "/v1/callback/{connection}",
+   "summary": "Return of the browser from the customer's IDM; redirects to K01",
+   "security": [],
+   "parameters": [
     {
-     "name": "scope",
-     "in": "query",
+     "name": "connection",
+     "in": "path",
      "required": true,
-     "schema": "op.authorize.parameter.scope"
+     "schema": "op.callback.parameter.connection"
     },
     {
      "name": "state",
      "in": "query",
      "required": true,
-     "schema": "op.authorize.parameter.state"
+     "schema": "op.callback.parameter.state"
     },
     {
-     "name": "code_challenge",
-     "in": "query",
-     "required": true,
-     "schema": "op.authorize.parameter.code_challenge"
-    },
-    {
-     "name": "code_challenge_method",
-     "in": "query",
-     "required": true,
-     "schema": "op.authorize.parameter.code_challenge_method"
-    },
-    {
-     "name": "dpop_jkt",
-     "in": "query",
-     "required": true,
-     "schema": "op.authorize.parameter.dpop_jkt"
-    },
-    {
-     "name": "idp_hint",
+     "name": "code",
      "in": "query",
      "required": false,
-     "schema": "op.authorize.parameter.idp_hint"
+     "schema": "op.callback.parameter.code"
+    },
+    {
+     "name": "iss",
+     "in": "query",
+     "required": false,
+     "schema": "op.callback.parameter.iss"
+    },
+    {
+     "name": "error",
+     "in": "query",
+     "required": false,
+     "schema": "op.callback.parameter.error"
     }
    ],
    "request": null,
    "responses": {
-    "302": {}
+    "302": {},
+    "400": {
+     "text/plain": "op.callback.400"
+    },
+    "500": {
+     "text/plain": "op.callback.500"
+    },
+    "503": {
+     "text/plain": "op.callback.503"
+    }
    }
   },
   {
@@ -2124,32 +2194,190 @@
    "op.clientKeys.503": {
     "$ref": "#/$defs/common.Problem"
    },
-   "op.authorize.parameter.response_type": {
-    "const": "code"
+   "k02-identity.AuthorizationRequest": {
+    "description": "Request for a sign-in (RFC 6749, 4.1.1; RFC 7636, 4.3; RFC 9449, 10; OpenID Connect Core 1.0, 3.1.2.1). K02 refuses every other parameter, because ignoring one would look like agreement.\n",
+    "type": "object",
+    "required": [
+     "response_type",
+     "client_id",
+     "redirect_uri",
+     "scope",
+     "state",
+     "code_challenge",
+     "code_challenge_method",
+     "dpop_jkt"
+    ],
+    "properties": {
+     "response_type": {
+      "const": "code"
+     },
+     "client_id": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "s- and the name in the certificate"
+     },
+     "redirect_uri": {
+      "description": "Exactly one of the registered addresses",
+      "type": "string",
+      "format": "uri",
+      "maxLength": 1024
+     },
+     "scope": {
+      "description": "openid and what the tokens are to be for; with openid alone, everything registered",
+      "type": "string",
+      "pattern": "(^| )openid( |$)",
+      "maxLength": 4096
+     },
+     "state": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+     },
+     "nonce": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+     },
+     "code_challenge": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+     },
+     "code_challenge_method": {
+      "const": "S256"
+     },
+     "dpop_jkt": {
+      "description": "Thumbprint of the key with which K01 will redeem the code",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+     },
+     "max_age": {
+      "description": "How many seconds ago the person may have signed in at the IDM",
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,4}$"
+     },
+     "prompt": {
+      "description": "The person signs in anew, even if the IDM still knows them",
+      "const": "login"
+     },
+     "idp_hint": {
+      "description": "IDM connection id; without it, the first one with a sign-in",
+      "type": "string",
+      "maxLength": 31
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.pushAuthorization.request": {
+    "$ref": "#/$defs/k02-identity.AuthorizationRequest"
+   },
+   "k02-identity.PushedAuthorization": {
+    "type": "object",
+    "required": [
+     "request_uri",
+     "expires_in"
+    ],
+    "properties": {
+     "request_uri": {
+      "type": "string",
+      "pattern": "^urn:ietf:params:oauth:request_uri:"
+     },
+     "expires_in": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     }
+    }
+   },
+   "op.pushAuthorization.201": {
+    "$ref": "#/$defs/k02-identity.PushedAuthorization"
+   },
+   "k02-identity.OAuthError": {
+    "type": "object",
+    "required": [
+     "error"
+    ],
+    "properties": {
+     "error": {
+      "type": "string",
+      "enum": [
+       "invalid_request",
+       "invalid_client",
+       "invalid_grant",
+       "unauthorized_client",
+       "unsupported_grant_type",
+       "invalid_scope",
+       "invalid_target",
+       "invalid_dpop_proof",
+       "use_dpop_nonce",
+       "temporarily_unavailable"
+      ]
+     },
+     "error_description": {
+      "description": "Generic text only",
+      "type": "string"
+     }
+    }
+   },
+   "op.pushAuthorization.400": {
+    "$ref": "#/$defs/k02-identity.OAuthError"
+   },
+   "op.pushAuthorization.401": {
+    "$ref": "#/$defs/k02-identity.OAuthError"
+   },
+   "op.pushAuthorization.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.pushAuthorization.503": {
+    "$ref": "#/$defs/k02-identity.OAuthError"
+   },
+   "op.pushAuthorization.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.pushAuthorization.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.authorize.400": {
+    "type": "string"
+   },
+   "op.authorize.500": {
+    "type": "string"
+   },
+   "op.authorize.503": {
+    "type": "string"
    },
    "op.authorize.parameter.client_id": {
     "type": "string"
    },
-   "op.authorize.parameter.redirect_uri": {
-    "type": "string",
-    "format": "uri"
-   },
-   "op.authorize.parameter.scope": {
+   "op.authorize.parameter.request_uri": {
     "type": "string"
    },
-   "op.authorize.parameter.state": {
+   "op.callback.400": {
     "type": "string"
    },
-   "op.authorize.parameter.code_challenge": {
+   "op.callback.500": {
     "type": "string"
    },
-   "op.authorize.parameter.code_challenge_method": {
-    "const": "S256"
-   },
-   "op.authorize.parameter.dpop_jkt": {
+   "op.callback.503": {
     "type": "string"
    },
-   "op.authorize.parameter.idp_hint": {
+   "op.callback.parameter.connection": {
+    "type": "string"
+   },
+   "op.callback.parameter.state": {
+    "type": "string"
+   },
+   "op.callback.parameter.code": {
+    "type": "string"
+   },
+   "op.callback.parameter.iss": {
+    "type": "string"
+   },
+   "op.callback.parameter.error": {
     "type": "string"
    },
    "k02-identity.CodeGrant": {
@@ -2317,33 +2545,6 @@
    "op.token.200": {
     "$ref": "#/$defs/k02-identity.TokenResponse"
    },
-   "k02-identity.OAuthError": {
-    "type": "object",
-    "required": [
-     "error"
-    ],
-    "properties": {
-     "error": {
-      "type": "string",
-      "enum": [
-       "invalid_request",
-       "invalid_client",
-       "invalid_grant",
-       "unauthorized_client",
-       "unsupported_grant_type",
-       "invalid_scope",
-       "invalid_target",
-       "invalid_dpop_proof",
-       "use_dpop_nonce",
-       "temporarily_unavailable"
-      ]
-     },
-     "error_description": {
-      "description": "Generic text only",
-      "type": "string"
-     }
-    }
-   },
    "op.token.400": {
     "$ref": "#/$defs/k02-identity.OAuthError"
    },
@@ -2439,11 +2640,6 @@
       "$ref": "#/$defs/common.Id"
      }
     }
-   },
-   "common.Id": {
-    "description": "UUIDv7 per RFC 9562.",
-    "type": "string",
-    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
    },
    "op.startRuntime.request": {
     "$ref": "#/$defs/k02-identity.RuntimeStart"

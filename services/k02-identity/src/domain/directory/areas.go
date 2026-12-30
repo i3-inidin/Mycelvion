@@ -1,4 +1,5 @@
-// Areas of people (K02 LLD 3.3, ADR-0024).
+// What the groups of the IDM decide: the areas of people (K02 LLD 3.3, ADR-0024), and who may come in
+// with a first sign-in (6.2).
 
 package directory
 
@@ -56,4 +57,13 @@ func (a Areas) Of(issuer string, groups []string) []wire.Area {
 	}
 	slices.Sort(found)
 	return slices.Compact(found)
+}
+
+// Allowed has the groups of each issuer whose members come in with their first sign-in. Without any,
+// a sign-in brings nobody new.
+type Allowed map[string][]string
+
+// includes reports whether one of the groups of a person at an IDM is allowed.
+func (a Allowed) includes(issuer string, groups []string) bool {
+	return slices.ContainsFunc(groups, func(group string) bool { return slices.Contains(a[issuer], group) })
 }

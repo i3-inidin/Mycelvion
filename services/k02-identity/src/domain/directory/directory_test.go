@@ -64,7 +64,7 @@ func (p plain) Seal(
 	return &directory.SealedNames{Data: []byte(names.Display)}, p.failure
 }
 
-// start returns a directory with one area, and its memory.
+// start returns a directory with one area and one allowed group, and its memory.
 func start(t *testing.T) (*directory.Directory, *memory) {
 	t.Helper()
 	areas, err := directory.NewAreas([]wire.Area{"default"}, nil)
@@ -72,7 +72,7 @@ func start(t *testing.T) (*directory.Directory, *memory) {
 		t.Fatal(err)
 	}
 	people := &memory{people: map[directory.Subject]directory.Person{}}
-	return directory.New(people, plain{}, areas), people
+	return directory.New(people, plain{}, areas, directory.Allowed{issuer: {"g-staff"}}), people
 }
 
 // ada returns what a source says about one person.
@@ -266,7 +266,7 @@ func TestWithoutASealedNameNobodyIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	people, failure := &memory{people: map[directory.Subject]directory.Person{}}, errors.New("no key")
-	own := directory.New(people, plain{failure}, areas)
+	own := directory.New(people, plain{failure}, areas, nil)
 	_, err = own.Observe(t.Context(), ada(directory.SCIM, true))
 	if !errors.Is(err, failure) || len(people.people) != 0 {
 		t.Errorf("%d people, %v", len(people.people), err)

@@ -5,7 +5,6 @@ package signin
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
@@ -13,6 +12,8 @@ import (
 
 // IDM is a connection to an IDM of the customer over which people sign in.
 type IDM interface {
+	// ID names the connection in the configuration, in logs and in the evidence chain.
+	ID() string
 	// Begin returns the address at the IDM at which a person signs in.
 	Begin(attempt Attempt) (string, error)
 	// Complete returns what the IDM says about the person who comes back from it. It returns
@@ -56,41 +57,3 @@ type Statement struct {
 // ErrNoIDM says that an IDM cannot be asked at the moment. Nobody can sign in there; nothing is wrong
 // with the person.
 var ErrNoIDM = errors.New("the IDM does not answer as it should")
-
-// Reason says in the evidence chain and in the log why somebody was not signed in.
-type Reason string
-
-// The reasons that lie in the answer of an IDM.
-const (
-	// ByIDM says that the IDM itself did not sign the person in.
-	ByIDM Reason = "idm_refused"
-	// OtherIDM says that the answer comes from another IDM than the one that was asked.
-	OtherIDM Reason = "other_idm"
-	// BadToken says that the id_token is not one of this IDM for this attempt.
-	BadToken Reason = "id_token"
-	// SignInTime says that the IDM does not tell when the person signed in, or that it is too long ago.
-	SignInTime Reason = "sign_in_time"
-	// NoSubject says that the IDM does not tell who the person is in a way that never changes.
-	NoSubject Reason = "subject"
-	// BadGroups says that the IDM does not tell all groups of the person.
-	BadGroups Reason = "groups"
-)
-
-// Refusal says that nobody was signed in, and why.
-type Refusal struct {
-	Reason Reason
-	cause  error
-}
-
-// Refuse returns a refusal with what exactly was wrong.
-func Refuse(reason Reason, cause error) *Refusal {
-	return &Refusal{Reason: reason, cause: cause}
-}
-
-// Error implements error.
-func (r *Refusal) Error() string {
-	return fmt.Sprintf("no sign-in: %s: %v", r.Reason, r.cause)
-}
-
-// Unwrap returns what exactly was wrong.
-func (r *Refusal) Unwrap() error { return r.cause }

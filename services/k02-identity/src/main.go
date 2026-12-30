@@ -22,6 +22,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
@@ -48,8 +49,11 @@ type parts struct {
 	directory   *directory.Directory
 	people      *postgres.Directory
 	revocations *postgres.Revocations
+	journal     *journal.Journal
+	tickets     *postgres.Tickets
 	services    tokens.Services
-	idms        map[string]*idm.Connection
+	clients     signin.Clients
+	idms        []*idm.Connection
 }
 
 // tokenKeys returns the keys that verify access tokens.
@@ -75,6 +79,9 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if made.services, err = chosen.TokenServices(); err != nil {
 		return nil, err
 	}
+	if made.clients, err = chosen.SignInClients(); err != nil {
+		return nil, err
+	}
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -83,10 +90,11 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	changes := journal.New(database, made.chain, bus, base.Log)
-	changes.Attach(base)
-	made.people, made.revocations = postgres.NewDirectory(database, changes), postgres.NewRevocations(database)
-	made.directory = directory.New(made.people, names.New(made.keys), areas)
+	made.journal = journal.New(database, made.chain, bus, base.Log)
+	made.journal.Attach(base)
+	made.people = postgres.NewDirectory(database, made.journal)
+	made.revocations, made.tickets = postgres.NewRevocations(database), postgres.NewTickets(database)
+	made.directory = directory.New(made.people, names.New(made.keys), areas, chosen.AllowedGroups())
 	made.idms, err = openIDMs(base, made, chosen.Connections)
 	return made, err
 }
@@ -111,10 +119,11 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	handlers := api.Directory(made.people, made.services, made.revocations)
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))
+	maps.Copy(handlers, api.SignIn(made.provider(), base.Log))
 	return base.Serve(server.Settings{
-		Provided: []server.Provided{{
-			Contract: api.Identity, Handlers: handlers, Forms: map[string]server.Form{"token": api.OAuth},
-		}},
+		Provided: []server.Provided{{Contract: api.Identity, Handlers: handlers, Forms: map[string]server.Form{
+			"token": api.OAuth, "pushAuthorization": api.OAuth, "authorize": api.Page, "callback": api.Page,
+		}}},
 		Verifier: &callctx.Verifier{
 			Issuer: made.address, Audience: "k02", Cutoffs: made.revocations, Keys: made.tokenKeys,
 		},

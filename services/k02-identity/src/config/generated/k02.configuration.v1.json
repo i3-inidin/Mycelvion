@@ -56,16 +56,19 @@
     ],
     "properties": {
      "group": {
-      "description": "Immutable identifier of the group at the IDM, never its name.",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 256
+      "$ref": "#/$defs/k02-configuration.Group"
      },
      "area": {
       "$ref": "#/$defs/common.Area"
      }
     },
     "additionalProperties": false
+   },
+   "k02-configuration.Group": {
+    "description": "Immutable identifier of the group at the IDM, never its name.",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 256
    },
    "k02-configuration.SignIn": {
     "description": "K02 as a client of the IDM over OpenID Connect (K02 LLD part 4, section 1). K02 proves itself with a signature, so there is no secret here either.\n",
@@ -112,6 +115,15 @@
      "groups_claim": {
       "description": "Claim with the immutable identifiers of all groups of the person, nested ones included; without it, groups.\n",
       "$ref": "#/$defs/k02-configuration.Claim"
+     },
+     "allowed_groups": {
+      "description": "Immutable identifiers of the groups whose members come in with their first sign-in (K02 LLD 6.2). Without them a sign-in brings nobody new, and only people whom SCIM or the reconciler has brought can sign in.\n",
+      "type": "array",
+      "maxItems": 1000,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k02-configuration.Group"
+      }
      }
     },
     "additionalProperties": false
@@ -120,6 +132,51 @@
     "type": "string",
     "pattern": "^[a-zA-Z0-9:/._-]+$",
     "maxLength": 255
+   },
+   "k02-configuration.Client": {
+    "type": "object",
+    "required": [
+     "name",
+     "redirects",
+     "scopes"
+    ],
+    "properties": {
+     "name": {
+      "description": "Name of the unit in its certificate. Its client_id is s- and this name.",
+      "type": "string",
+      "pattern": "^k01(-[a-z0-9]+)*$",
+      "maxLength": 62
+     },
+     "redirects": {
+      "description": "The only addresses to which the browser of a person goes back, compared exactly.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "format": "uri",
+       "pattern": "^https://[^#]+$",
+       "maxLength": 1024
+      }
+     },
+     "scopes": {
+      "description": "What the tokens of people are for at most when they sign in over this unit.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Scope"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.Scope": {
+    "description": "<mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or send), change (alter what exists), delete, disclose (give information to someone other than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).\n",
+    "type": "string",
+    "pattern": "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
    },
    "k02-configuration.Service": {
     "type": "object",
@@ -157,14 +214,9 @@
     },
     "additionalProperties": false
    },
-   "k02-identity.Scope": {
-    "description": "<mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or send), change (alter what exists), delete, disclose (give information to someone other than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).\n",
-    "type": "string",
-    "pattern": "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
-   },
    "document": {
     "title": "K02 configuration of an installation (contract k02.configuration.v1)",
-    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, and the components that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.3.0. Licence AGPL-3.0-only.\n",
+    "description": "What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to the customer's IDM, the components over which people sign in, and those that may act without a person. One JSON document per installation, kept in version control and read when a unit starts. It never contains a secret. Version 0.4.0. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k02.configuration.v1",
     "x-mycelvion-consumers": [
      "k02"
@@ -191,6 +243,14 @@
       "maxItems": 20,
       "items": {
        "$ref": "#/$defs/k02-configuration.Connection"
+      }
+     },
+     "clients": {
+      "description": "Components over which people sign in (K02 LLD part 4, section 3): the units of K01. Without one nobody can sign in.\n",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+       "$ref": "#/$defs/k02-configuration.Client"
       }
      },
      "services": {

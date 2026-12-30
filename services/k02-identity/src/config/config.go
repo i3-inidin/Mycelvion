@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
@@ -27,6 +28,7 @@ var document = contract.MustLoad(configurationText)
 type Configuration struct {
 	Areas       []wire.Area  `json:"areas"`
 	Connections []Connection `json:"connections"`
+	Clients     []Client     `json:"clients"`
 	Services    []Service    `json:"services"`
 }
 
@@ -47,12 +49,21 @@ type SignIn struct {
 	Scopes       []string `json:"scopes"`
 	SubjectClaim string   `json:"subject_claim"`
 	GroupsClaim  string   `json:"groups_claim"`
+	// AllowedGroups let their members in with the first sign-in.
+	AllowedGroups []string `json:"allowed_groups"`
 }
 
 // AreaOfGroup makes the members of a group members of an area.
 type AreaOfGroup struct {
 	Group string    `json:"group"`
 	Area  wire.Area `json:"area"`
+}
+
+// Client is a unit of K01 over which people sign in.
+type Client struct {
+	Name      string   `json:"name"`
+	Redirects []string `json:"redirects"`
+	Scopes    []string `json:"scopes"`
 }
 
 // Service is a component that may act on its own account.
@@ -97,6 +108,9 @@ func Parse(text []byte) (Configuration, error) {
 	if _, err := read.TokenServices(); err != nil {
 		return Configuration{}, err
 	}
+	if _, err := read.SignInClients(); err != nil {
+		return Configuration{}, err
+	}
 	return read, nil
 }
 
@@ -111,6 +125,28 @@ func (c Configuration) DirectoryAreas() (directory.Areas, error) {
 		}
 	}
 	return directory.NewAreas(c.Areas, groups)
+}
+
+// AllowedGroups returns the groups whose members come in with their first sign-in.
+func (c Configuration) AllowedGroups() directory.Allowed {
+	allowed := directory.Allowed{}
+	for _, connection := range c.Connections {
+		if connection.SignIn != nil {
+			allowed[connection.Issuer] = connection.SignIn.AllowedGroups
+		}
+	}
+	return allowed
+}
+
+// SignInClients returns the units of K01 over which people sign in.
+func (c Configuration) SignInClients() (signin.Clients, error) {
+	listed := make([]signin.Client, len(c.Clients))
+	for index, each := range c.Clients {
+		listed[index] = signin.Client{
+			Name: each.Name, Redirects: each.Redirects, Scope: tokens.NewScope(each.Scopes...),
+		}
+	}
+	return signin.NewClients(listed...)
 }
 
 // TokenServices returns the components that may act on their own account.
