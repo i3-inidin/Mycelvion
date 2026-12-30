@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k14-halt.openapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k14-halt.openapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
  "contract": "k14.halt.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k01",
   "k03",
@@ -22,7 +22,7 @@
    "id": "getState",
    "method": "GET",
    "path": "/v1/state",
-   "summary": "All active halts with a state version",
+   "summary": "All halts in force with a state version",
    "security": [
     [
      "mtls"
@@ -45,7 +45,10 @@
     "200": {
      "application/json": "op.getState.200"
     },
-    "304": {}
+    "304": {},
+    "503": {
+     "application/problem+json": "op.getState.503"
+    }
    }
   },
   {
@@ -67,6 +70,9 @@
    "responses": {
     "200": {
      "text/event-stream": "op.streamState.200"
+    },
+    "503": {
+     "application/problem+json": "op.streamState.503"
     }
    },
    "events": {
@@ -78,25 +84,55 @@
    "id": "listHalts",
    "method": "GET",
    "path": "/v1/halts",
-   "summary": "",
+   "summary": "Halts, the newest first",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
    ],
+   "consumers": [
+    "k01"
+   ],
    "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listHalts.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listHalts.parameter.Mycelvion-Run"
+    },
     {
      "name": "state",
      "in": "query",
      "required": false,
      "schema": "op.listHalts.parameter.state"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listHalts.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listHalts.200"
+    },
+    "400": {
+     "application/problem+json": "op.listHalts.400"
+    },
+    "403": {
+     "application/problem+json": "op.listHalts.403"
+    },
+    "503": {
+     "application/problem+json": "op.listHalts.503"
     }
    }
   },
@@ -104,7 +140,7 @@
    "id": "orderHalt",
    "method": "POST",
    "path": "/v1/halts",
-   "summary": "",
+   "summary": "Order a halt",
    "security": [
     [
      "mtls"
@@ -114,7 +150,17 @@
      "mtls"
     ]
    ],
+   "consumers": [
+    "k01",
+    "k21"
+   ],
    "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.orderHalt.parameter.Mycelvion-Purpose"
+    },
     {
      "name": "Mycelvion-Run",
      "in": "header",
@@ -143,6 +189,62 @@
     },
     "403": {
      "application/problem+json": "op.orderHalt.403"
+    },
+    "409": {
+     "application/problem+json": "op.orderHalt.409"
+    },
+    "503": {
+     "application/problem+json": "op.orderHalt.503"
+    }
+   }
+  },
+  {
+   "id": "getHalt",
+   "method": "GET",
+   "path": "/v1/halts/{halt}",
+   "summary": "One halt with its signed release",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "halt",
+     "in": "path",
+     "required": true,
+     "schema": "op.getHalt.parameter.halt"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getHalt.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getHalt.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getHalt.200"
+    },
+    "400": {
+     "application/problem+json": "op.getHalt.400"
+    },
+    "403": {
+     "application/problem+json": "op.getHalt.403"
+    },
+    "503": {
+     "application/problem+json": "op.getHalt.503"
     }
    }
   },
@@ -157,12 +259,21 @@
      "mtls"
     ]
    ],
+   "consumers": [
+    "k01"
+   ],
    "parameters": [
     {
      "name": "halt",
      "in": "path",
      "required": true,
      "schema": "op.confirmHalt.parameter.halt"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.confirmHalt.parameter.Mycelvion-Purpose"
     },
     {
      "name": "Mycelvion-Run",
@@ -176,11 +287,17 @@
     "200": {
      "application/json": "op.confirmHalt.200"
     },
+    "400": {
+     "application/problem+json": "op.confirmHalt.400"
+    },
     "403": {
      "application/problem+json": "op.confirmHalt.403"
     },
     "409": {
      "application/problem+json": "op.confirmHalt.409"
+    },
+    "503": {
+     "application/problem+json": "op.confirmHalt.503"
     }
    }
   },
@@ -195,12 +312,21 @@
      "mtls"
     ]
    ],
+   "consumers": [
+    "k01"
+   ],
    "parameters": [
     {
      "name": "halt",
      "in": "path",
      "required": true,
      "schema": "op.releaseHalt.parameter.halt"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.releaseHalt.parameter.Mycelvion-Purpose"
     },
     {
      "name": "Mycelvion-Run",
@@ -218,6 +344,9 @@
    "responses": {
     "200": {
      "application/json": "op.releaseHalt.200"
+    },
+    "400": {
+     "application/problem+json": "op.releaseHalt.400"
     },
     "403": {
      "application/problem+json": "op.releaseHalt.403"
@@ -243,12 +372,14 @@
     ],
     "properties": {
      "version": {
+      "description": "Grows with every change, also over the loss of all nodes of K14; an older one is never a confirmation of a newer one\n",
       "type": "integer"
      },
      "issued": {
       "$ref": "#/$defs/common.Timestamp"
      },
      "evidence_chain": {
+      "description": "missing as long as the halt evidence_missing is active",
       "type": "string",
       "enum": [
        "ok",
@@ -256,9 +387,10 @@
       ]
      },
      "halts": {
+      "description": "Every halt that is active or in observation",
       "type": "array",
       "items": {
-       "$ref": "#/$defs/k14-halt.Halt"
+       "$ref": "#/$defs/k14-halt.CurrentHalt"
       }
      }
     }
@@ -268,81 +400,30 @@
     "type": "string",
     "format": "date-time"
    },
-   "k14-halt.Halt": {
-    "allOf": [
-     {
-      "$ref": "#/$defs/k14-halt.HaltOrder"
-     },
-     {
-      "type": "object",
-      "required": [
-       "id",
-       "state",
-       "created"
-      ],
-      "properties": {
-       "id": {
-        "$ref": "#/$defs/common.Id"
-       },
-       "state": {
-        "type": "string",
-        "enum": [
-         "pending",
-         "active",
-         "observation",
-         "released"
-        ]
-       },
-       "authors": {
-        "type": "array",
-        "items": {
-         "type": "string"
-        }
-       },
-       "created": {
-        "$ref": "#/$defs/common.Timestamp"
-       },
-       "observation_until": {
-        "$ref": "#/$defs/common.Timestamp"
-       },
-       "released": {
-        "$ref": "#/$defs/common.Timestamp"
-       }
-      }
-     }
-    ]
-   },
-   "k14-halt.HaltOrder": {
+   "k14-halt.CurrentHalt": {
+    "description": "A halt in force as every component sees it, without the people and texts behind it.",
     "type": "object",
     "required": [
+     "id",
      "scope",
+     "effect",
      "reason",
-     "effect"
+     "state",
+     "created"
     ],
     "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
      "scope": {
-      "type": "string",
-      "enum": [
-       "installation",
-       "area",
-       "agent",
-       "tool",
-       "action_type",
-       "task",
-       "token",
-       "key",
-       "system"
-      ]
+      "$ref": "#/$defs/k14-halt.Scope"
      },
      "target": {
-      "type": "string"
+      "$ref": "#/$defs/k14-halt.Target"
      },
      "effect": {
-      "type": "string",
-      "enum": [
-       "stop",
-       "read_only"
-      ]
+      "description": "What it stops now, so read_only during the observation",
+      "$ref": "#/$defs/k14-halt.Effect"
      },
      "reason": {
       "type": "object",
@@ -351,85 +432,77 @@
       ],
       "properties": {
        "code": {
-        "type": "string",
-        "enum": [
-         "incident",
-         "misuse",
-         "test",
-         "evidence_missing",
-         "keys_unavailable",
-         "report",
-         "other"
-        ]
-       },
-       "text": {
-        "type": "string",
-        "maxLength": 500
+        "$ref": "#/$defs/k14-halt.ReasonCode"
        }
-      }
+      },
+      "additionalProperties": false
      },
-     "review_ref": {
+     "state": {
       "type": "string",
-      "description": "Documented review instead of a second person (installation scope)"
+      "enum": [
+       "active",
+       "observation"
+      ]
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "observation_until": {
+      "$ref": "#/$defs/common.Timestamp"
      }
-    }
+    },
+    "additionalProperties": false
    },
    "common.Id": {
     "description": "UUIDv7 per RFC 9562.",
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
    },
-   "op.getState.200": {
-    "$ref": "#/$defs/k14-halt.State"
-   },
-   "op.getState.parameter.If-None-Match": {
-    "type": "string"
-   },
-   "op.streamState.200": {
-    "type": "string"
-   },
-   "op.streamState.event.state": {
-    "$ref": "#/$defs/k14-halt.State"
-   },
-   "k14-halt.KeepAlive": {
-    "type": "object",
-    "required": [
-     "version",
-     "issued"
-    ],
-    "properties": {
-     "version": {
-      "type": "integer",
-      "description": "Version of the state that is still current"
-     },
-     "issued": {
-      "$ref": "#/$defs/common.Timestamp"
-     }
-    }
-   },
-   "op.streamState.event.keepalive": {
-    "$ref": "#/$defs/k14-halt.KeepAlive"
-   },
-   "op.listHalts.200": {
-    "type": "array",
-    "items": {
-     "$ref": "#/$defs/k14-halt.Halt"
-    }
-   },
-   "op.listHalts.parameter.state": {
+   "k14-halt.Scope": {
+    "description": "What a halt covers (K14 LLD 2). Halts of scope system come only from the watchers of K14; they cover the whole installation, need no second person and end when their signal returns.\n",
     "type": "string",
     "enum": [
-     "pending",
-     "active",
-     "observation",
-     "released"
+     "installation",
+     "area",
+     "agent",
+     "tool",
+     "action_type",
+     "task",
+     "token",
+     "key",
+     "system"
     ]
    },
-   "op.orderHalt.request": {
-    "$ref": "#/$defs/k14-halt.HaltOrder"
+   "k14-halt.Target": {
+    "description": "What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run of the task, the jti of the token, or the key with its version. Installation and system have none.\n",
+    "type": "string",
+    "maxLength": 256,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
    },
-   "op.orderHalt.201": {
-    "$ref": "#/$defs/k14-halt.Halt"
+   "k14-halt.Effect": {
+    "description": "stop: every call the halt covers. read_only: actions and the components that take part in them; reading and models go on.\n",
+    "type": "string",
+    "enum": [
+     "stop",
+     "read_only"
+    ]
+   },
+   "k14-halt.ReasonCode": {
+    "description": "evidence_missing and keys_unavailable come only from the watchers of K14; state_lost is the halt with which K14 begins after the loss of its own data (K14 LLD 3.8).\n",
+    "type": "string",
+    "enum": [
+     "incident",
+     "misuse",
+     "test",
+     "report",
+     "other",
+     "evidence_missing",
+     "keys_unavailable",
+     "state_lost"
+    ]
+   },
+   "op.getState.200": {
+    "$ref": "#/$defs/k14-halt.State"
    },
    "common.Problem": {
     "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
@@ -556,21 +629,577 @@
      }
     }
    },
+   "op.getState.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getState.parameter.If-None-Match": {
+    "type": "string"
+   },
+   "op.streamState.200": {
+    "type": "string"
+   },
+   "k14-halt.State-2": {
+    "$ref": "#/$defs/k14-halt.State"
+   },
+   "op.streamState.event.state": {
+    "$ref": "#/$defs/k14-halt.State-2"
+   },
+   "k14-halt.KeepAlive": {
+    "$ref": "#/$defs/k14-halt.KeepAlive-2"
+   },
+   "k14-halt.KeepAlive-2": {
+    "type": "object",
+    "required": [
+     "version",
+     "issued"
+    ],
+    "properties": {
+     "version": {
+      "description": "Version of the state that is still current",
+      "type": "integer"
+     },
+     "issued": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.streamState.event.keepalive": {
+    "$ref": "#/$defs/k14-halt.KeepAlive"
+   },
+   "op.streamState.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "k14-halt.Halt": {
+    "description": "A halt with the people and texts behind it, for those who may see halts.",
+    "type": "object",
+    "required": [
+     "id",
+     "scope",
+     "effect",
+     "reason",
+     "state",
+     "authors",
+     "created"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "scope": {
+      "$ref": "#/$defs/k14-halt.Scope"
+     },
+     "target": {
+      "$ref": "#/$defs/k14-halt.Target"
+     },
+     "effect": {
+      "description": "As ordered; during the observation a halt stops actions only",
+      "$ref": "#/$defs/k14-halt.Effect"
+     },
+     "reason": {
+      "type": "object",
+      "required": [
+       "code"
+      ],
+      "properties": {
+       "code": {
+        "$ref": "#/$defs/k14-halt.ReasonCode"
+       },
+       "text": {
+        "type": "string",
+        "maxLength": 500
+       }
+      },
+      "additionalProperties": false
+     },
+     "review_ref": {
+      "$ref": "#/$defs/k14-halt.ReviewRef"
+     },
+     "state": {
+      "description": "pending: waits for the second person and stops nothing yet. active: in force. observation: released, but it still stops actions, and a new halt or an anomaly makes it active again. released: over. lapsed: over without ever being in force, because nobody confirmed it in time.\n",
+      "type": "string",
+      "enum": [
+       "pending",
+       "active",
+       "observation",
+       "released",
+       "lapsed"
+      ]
+     },
+     "authors": {
+      "description": "Who ordered it, then who confirmed it; s-k21 stands for a rule, s-k14 for K14 itself",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "$ref": "#/$defs/k02-access-token.Pseudonym"
+      }
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "confirm_until": {
+      "description": "Until then the second person can confirm; only while pending",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "observation_until": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "released": {
+      "description": "End of a halt that is released or lapsed",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "release": {
+      "$ref": "#/$defs/k14-halt.Release"
+     },
+     "follow_ups": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k14-halt.FollowUp"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k14-halt.ReviewRef": {
+    "description": "Reference to the documented review that stands in for the second person (K14 LLD 3.3)",
+    "type": "string",
+    "maxLength": 256,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k14-halt.Release": {
+    "description": "The release by people; a system halt that ends by itself has none.",
+    "type": "object",
+    "required": [
+     "approvals",
+     "observation_minutes"
+    ],
+    "properties": {
+     "approvals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "author",
+        "justification",
+        "approved"
+       ],
+       "properties": {
+        "author": {
+         "$ref": "#/$defs/k02-access-token.Pseudonym"
+        },
+        "justification": {
+         "type": "string",
+         "maxLength": 1000
+        },
+        "approved": {
+         "$ref": "#/$defs/common.Timestamp"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "confirm_until": {
+      "description": "Until then the second person can approve; only while one is missing",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "observation_minutes": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "statement": {
+      "description": "The signed release (key purpose k14.release); only in the answer of getHalt",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.SignatureSet"
+       },
+       {
+        "properties": {
+         "payload": {
+          "contentMediaType": "application/json",
+          "contentSchema": {
+           "$ref": "#/$defs/k14-halt.ReleaseStatement"
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.SignatureSet": {
+    "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
+    "type": "object",
+    "required": [
+     "signatures"
+    ],
+    "properties": {
+     "payload": {
+      "type": "string",
+      "contentEncoding": "base64url"
+     },
+     "signatures": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "protected",
+        "signature"
+       ],
+       "properties": {
+        "protected": {
+         "type": "string",
+         "contentEncoding": "base64url",
+         "description": "Header with alg and kid"
+        },
+        "signature": {
+         "type": "string",
+         "contentEncoding": "base64url"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k14-halt.ReleaseStatement": {
+    "description": "What K14 signs when people release a halt (K14 LLD 3.4).",
+    "type": "object",
+    "required": [
+     "type",
+     "installation",
+     "halt",
+     "scope",
+     "effect",
+     "approvals",
+     "observation_minutes",
+     "issued"
+    ],
+    "properties": {
+     "type": {
+      "const": "mycelvion.halt-release.v1"
+     },
+     "installation": {
+      "type": "string"
+     },
+     "halt": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "scope": {
+      "$ref": "#/$defs/k14-halt.Scope"
+     },
+     "target": {
+      "$ref": "#/$defs/k14-halt.Target"
+     },
+     "effect": {
+      "$ref": "#/$defs/k14-halt.Effect"
+     },
+     "approvals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "author",
+        "justification_hash",
+        "approved"
+       ],
+       "properties": {
+        "author": {
+         "$ref": "#/$defs/k02-access-token.Pseudonym"
+        },
+        "justification_hash": {
+         "$ref": "#/$defs/common.Hash"
+        },
+        "approved": {
+         "$ref": "#/$defs/common.Timestamp"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "observation_minutes": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "issued": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k14-halt.FollowUp": {
+    "description": "What K14 has to order from another component because of the halt, besides the state and the events that everybody follows (K14 LLD 3.6).\n",
+    "type": "object",
+    "required": [
+     "component"
+    ],
+    "properties": {
+     "component": {
+      "type": "string",
+      "pattern": "^k[0-9]{2}$"
+     },
+     "done": {
+      "description": "When the component confirmed it; absent as long as K14 tries",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.listHalts.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k14-halt.Halt"
+    }
+   },
+   "op.listHalts.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listHalts.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listHalts.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listHalts.parameter.state": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "active",
+     "observation",
+     "released",
+     "lapsed"
+    ]
+   },
+   "op.listHalts.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 200,
+    "default": 100
+   },
+   "k14-halt.HaltOrder": {
+    "description": "Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type.\n",
+    "type": "object",
+    "required": [
+     "scope",
+     "effect",
+     "reason"
+    ],
+    "properties": {
+     "scope": {
+      "type": "string",
+      "enum": [
+       "installation",
+       "area",
+       "agent",
+       "tool",
+       "action_type",
+       "task",
+       "token",
+       "key"
+      ]
+     },
+     "target": {
+      "$ref": "#/$defs/k14-halt.Target"
+     },
+     "effect": {
+      "$ref": "#/$defs/k14-halt.Effect"
+     },
+     "reason": {
+      "type": "object",
+      "required": [
+       "code"
+      ],
+      "properties": {
+       "code": {
+        "type": "string",
+        "enum": [
+         "incident",
+         "misuse",
+         "test",
+         "report",
+         "other"
+        ]
+       },
+       "text": {
+        "description": "For the people who decide about the release; stays in K14",
+        "type": "string",
+        "maxLength": 500
+       }
+      },
+      "additionalProperties": false
+     },
+     "review_ref": {
+      "$ref": "#/$defs/k14-halt.ReviewRef"
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "properties": {
+       "scope": {
+        "const": "installation"
+       },
+       "target": false
+      }
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "area"
+       },
+       "target": {
+        "$ref": "#/$defs/common.Area"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "agent"
+       },
+       "target": {
+        "pattern": "^a-[0-9a-z]{26}$"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "enum": [
+         "tool",
+         "action_type"
+        ]
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "enum": [
+         "task",
+         "token"
+        ]
+       },
+       "target": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     },
+     {
+      "properties": {
+       "scope": {
+        "const": "key"
+       },
+       "target": {
+        "$ref": "#/$defs/common.KeyRef"
+       },
+       "review_ref": false
+      },
+      "required": [
+       "target"
+      ]
+     }
+    ]
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "common.KeyRef": {
+    "description": "Reference to a key, never the key itself. Form <purpose>/<key>@<version>.",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*@[0-9]+$"
+   },
+   "op.orderHalt.request": {
+    "$ref": "#/$defs/k14-halt.HaltOrder"
+   },
+   "op.orderHalt.201": {
+    "$ref": "#/$defs/k14-halt.Halt"
+   },
    "op.orderHalt.400": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.orderHalt.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.orderHalt.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.orderHalt.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
    "op.orderHalt.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
    "op.orderHalt.parameter.Idempotency-Key": {
     "type": "string",
+    "minLength": 1,
     "maxLength": 128
+   },
+   "op.getHalt.200": {
+    "$ref": "#/$defs/k14-halt.Halt"
+   },
+   "op.getHalt.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getHalt.parameter.halt": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getHalt.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getHalt.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
    },
    "op.confirmHalt.200": {
     "$ref": "#/$defs/k14-halt.Halt"
+   },
+   "op.confirmHalt.400": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.confirmHalt.403": {
     "$ref": "#/$defs/common.Problem"
@@ -578,8 +1207,14 @@
    "op.confirmHalt.409": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.confirmHalt.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.confirmHalt.parameter.halt": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.confirmHalt.parameter.Mycelvion-Purpose": {
+    "type": "string"
    },
    "op.confirmHalt.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
@@ -591,18 +1226,25 @@
     ],
     "properties": {
      "justification": {
+      "description": "Why the halt can end; stays in K14, only its hash is signed and proved",
       "type": "string",
+      "minLength": 10,
       "maxLength": 1000
      },
      "observation_minutes": {
+      "description": "Without it, the time the operator has set for the scope",
       "type": "integer",
-      "minimum": 0,
+      "minimum": 1,
       "maximum": 1440
      }
-    }
+    },
+    "additionalProperties": false
    },
    "op.releaseHalt.200": {
     "$ref": "#/$defs/k14-halt.Halt"
+   },
+   "op.releaseHalt.400": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.releaseHalt.403": {
     "$ref": "#/$defs/common.Problem"
@@ -615,6 +1257,9 @@
    },
    "op.releaseHalt.parameter.halt": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.releaseHalt.parameter.Mycelvion-Purpose": {
+    "type": "string"
    },
    "op.releaseHalt.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"

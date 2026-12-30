@@ -8,9 +8,12 @@ info:
   tags:
   - name: k14
     description: "K14 Kill switch"
-  version: "0.1.1"
-  description: "K14 events (K14 LLD, section 3), as CloudEvents 1.0. Crossings do not rely on these events;\
-    \ they follow the state endpoint and stream of k14.halt.v1.\n"
+  version: "0.2.0"
+  description: >
+    K14 events (K14 LLD, section 3.6), as CloudEvents 1.0. Crossings do not rely on these events; they
+    follow the state endpoint and stream of k14.halt.v1. The events are for components that have to do
+    something once because of a halt, such as K02, which revokes runtimes and tokens. The time of an
+    event is the time of the change, also when K14 could publish it only later.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k14.events.v1
@@ -43,7 +46,7 @@ channels:
 operations:
   publishHalts:
     action: send
-    description: "K14 publishes these events on mycelvion.k14.halts: halted, released and observation ended."
+    description: "K14 publishes these events on mycelvion.k14.halts, in the order of the changes: halted, released and observation ended."
     channel:
       $ref: "#/channels/halts"
 components:
@@ -74,6 +77,9 @@ components:
   messages:
     Halted:
       name: k14.halted
+      description: >
+        A halt is in force now. A halt that comes back during its observation is published again, with
+        returned. An order that waits for a second person stops nothing and is no event.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -89,18 +95,19 @@ components:
                 halt:
                   $ref: "common.yaml#/$defs/Id"
                 scope:
-                  type: string
+                  $ref: "k14-halt.schemas.yaml#/$defs/Scope"
                 target:
-                  type: string
+                  $ref: "k14-halt.schemas.yaml#/$defs/Target"
                 effect:
-                  type: string
-                  enum:
-                  - stop
-                  - read_only
+                  $ref: "k14-halt.schemas.yaml#/$defs/Effect"
                 reason:
-                  type: string
+                  $ref: "k14-halt.schemas.yaml#/$defs/ReasonCode"
+                returned:
+                  type: boolean
     Released:
       name: k14.released
+      description: >
+        The observation has begun; until its end the halt still stops actions.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -117,6 +124,7 @@ components:
                   $ref: "common.yaml#/$defs/Timestamp"
     ObservationEnded:
       name: k14.observation.ended
+      description: The halt is over.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
