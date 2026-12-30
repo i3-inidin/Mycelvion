@@ -105,7 +105,11 @@ func (a *API) shown(ctx context.Context, found checkpoints.Signed, err error) (*
 // health says how the signing goes. What this instance does not know is absent.
 func (a *API) health(context.Context, *server.Request) (*server.Answer, error) {
 	state, last := a.Signer.Report()
-	stamp := a.Stamper.Last()
+	stamp, gap := a.Stamper.Report()
+	var since wire.Timestamp
+	if gap != nil {
+		since = gap.From
+	}
 	return server.JSON(http.StatusOK, struct {
 		Signing      checkpoints.State `json:"signing"`
 		Last         wire.Timestamp    `json:"last_checkpoint,omitzero"`
@@ -114,5 +118,6 @@ func (a *API) health(context.Context, *server.Request) (*server.Answer, error) {
 		Stamped      wire.Timestamp    `json:"last_timestamp,omitzero"`
 		StampedEpoch uint64            `json:"last_timestamp_epoch,omitzero"`
 		StampedSize  uint64            `json:"last_timestamp_size,omitzero"`
-	}{state, last.Created, last.Epoch, last.Size, stamp.Time, stamp.Epoch, stamp.Size}), nil
+		Gap          wire.Timestamp    `json:"timestamp_gap_since,omitzero"`
+	}{state, last.Created, last.Epoch, last.Size, stamp.Time, stamp.Epoch, stamp.Size, since}), nil
 }

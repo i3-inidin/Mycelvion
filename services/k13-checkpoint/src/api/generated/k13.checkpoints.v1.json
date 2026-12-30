@@ -327,6 +327,10 @@
       "type": "integer",
       "minimum": 1
      },
+     "timestamp_gap_since": {
+      "description": "Since when checkpoints have waited too long for a time stamp (K13 LLD 4.2); absent if none does. While the store does not answer it is what was known last, and signing is delayed.\n",
+      "$ref": "#/$defs/common.Timestamp"
+     },
      "epoch": {
       "type": "integer",
       "minimum": 1

@@ -49,6 +49,7 @@ type Stamper struct {
 
 	mu    sync.Mutex
 	last  Stamp
+	gap   *Gap
 	fault error
 }
 
@@ -58,11 +59,12 @@ func New(interval time.Duration, ports Ports, log *slog.Logger) *Stamper {
 	return &Stamper{interval: interval, ports: ports, log: log}
 }
 
-// Last returns the last time stamp, or an empty one if none is known.
-func (s *Stamper) Last() Stamp {
+// Report returns the last time stamp, which is empty if none is known, and the gap that has not ended yet, or
+// nil.
+func (s *Stamper) Report() (Stamp, *Gap) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.last
+	return s.last, s.gap
 }
 
 // Fault returns why there is no time stamp although one is due, or nil.
@@ -114,7 +116,7 @@ func (s *Stamper) stamp(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.keep(state.Stamp)
+	s.keep(state.Stamp, state.Gap)
 	if state.Since.IsZero() || s.canWait(state) {
 		return nil
 	}
@@ -183,7 +185,7 @@ func (s *Stamper) add(ctx context.Context, state State, stamp Stamp) error {
 	if err != nil || !added {
 		return err
 	}
-	s.keep(stamp)
+	s.keep(stamp, nil)
 	s.log.Info("time stamp received", "entries", stamp.Size, "provider", stamp.Provider)
 	if apart := stamp.Time.Sub(stamp.Received.Time).Abs(); apart > drift {
 		s.log.Warn("the clock of the authority is not ours", "provider", stamp.Provider, "ms", apart.Milliseconds())
@@ -201,9 +203,9 @@ func (s *Stamper) add(ctx context.Context, state State, stamp Stamp) error {
 	return nil
 }
 
-// keep remembers the last time stamp for those who ask.
-func (s *Stamper) keep(stamp Stamp) {
+// keep remembers the last time stamp and the gap that is open for those who ask.
+func (s *Stamper) keep(stamp Stamp, gap *Gap) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.last = stamp
+	s.last, s.gap = stamp, gap
 }

@@ -158,6 +158,11 @@ components:
             checkpoint with its time stamp; the latest checkpoint mostly has none yet.
           type: integer
           minimum: 1
+        timestamp_gap_since:
+          description: >
+            Since when checkpoints have waited too long for a time stamp (K13 LLD 4.2); absent if none
+            does. While the store does not answer it is what was known last, and signing is delayed.
+          $ref: "common.yaml#/$defs/Timestamp"
         epoch: { type: integer, minimum: 1 }
         size:
           description: Size of the tree the latest checkpoint is about
