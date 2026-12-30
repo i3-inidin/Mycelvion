@@ -38,14 +38,26 @@ func versionOf(row pgx.CollectableRow) (registry.Version, error) {
 	return found, err
 }
 
+// readVersion returns a version of an entry, or nil.
+func readVersion(
+	ctx context.Context, tx pgx.Tx, entry wire.ID, number registry.Number,
+) (*registry.Version, error) {
+	return one(ctx, tx, versionOf, versionByID, string(entry), number.Major, number.Minor, number.Patch)
+}
+
 // Version implements registry.Records.
 func (r *Registry) Version(ctx context.Context, entry wire.ID, number registry.Number) (*registry.Version, error) {
 	var found *registry.Version
 	err := r.store.Read(ctx, func(tx pgx.Tx) (err error) {
-		found, err = one(ctx, tx, versionOf, versionByID, string(entry), number.Major, number.Minor, number.Patch)
+		found, err = readVersion(ctx, tx, entry, number)
 		return err
 	})
 	return found, err
+}
+
+// Version implements registry.Book.
+func (b *book) Version(ctx context.Context, entry wire.ID, number registry.Number) (*registry.Version, error) {
+	return readVersion(ctx, b.tx, entry, number)
 }
 
 // Versions implements registry.Records.
@@ -53,12 +65,8 @@ func (r *Registry) Versions(
 	ctx context.Context, entry wire.ID, below registry.Number, limit int,
 ) ([]registry.Version, error) {
 	var found []registry.Version
-	err := r.store.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, versionsBelow, string(entry), below.Major, below.Minor, below.Patch, limit)
-		if err != nil {
-			return err
-		}
-		found, err = pgx.CollectRows(rows, versionOf)
+	err := r.store.Read(ctx, func(tx pgx.Tx) (err error) {
+		found, err = all(ctx, tx, versionOf, versionsBelow, string(entry), below.Major, below.Minor, below.Patch, limit)
 		return err
 	})
 	return found, err

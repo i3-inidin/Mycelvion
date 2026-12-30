@@ -14,9 +14,12 @@ const (
 	KindNotEnabled  Reason = "invalid.kind_not_enabled"
 	InvalidManifest Reason = "invalid.manifest"
 	InvalidPurpose  Reason = "invalid.purpose"
+	InvalidLimits   Reason = "invalid.limits"
 	SubjectTaken    Reason = "conflict.subject_taken"
 	VersionExists   Reason = "conflict.version_exists"
 	WrongState      Reason = "conflict.state"
+	SelfAdmission   Reason = "forbidden.self_admission"
+	NotBuilt        Reason = "unavailable.not_built"
 )
 
 // Refusal is the answer to a request that the rules do not allow. The detail is for the caller.
@@ -46,6 +49,12 @@ func Taken() error {
 // Exists is the refusal of a version whose number the entry has already.
 func Exists() error {
 	return refuse(VersionExists, "the entry has this version already, and a version never changes")
+}
+
+// Pending is the refusal of a second request for a version and an area before somebody has decided about
+// the first one.
+func Pending() error {
+	return refuse(WrongState, "the version is proposed for this area already")
 }
 
 // Denial says that K03 does not let the person behind the call do something.

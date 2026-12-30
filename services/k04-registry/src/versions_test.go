@@ -4,7 +4,6 @@ package main
 
 import (
 	"fmt"
-	"maps"
 	"net/url"
 	"strings"
 	"testing"
@@ -12,43 +11,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/registry"
 )
-
-// members are those of a JSON object.
-type members = map[string]any
-
-// ofAgent returns the manifest of an agent with some members changed.
-func ofAgent(changes members) members {
-	made := members{
-		"description": "Answers questions about orders", "instructions": "Answer from the sources only.",
-		"models": []string{"large-3"}, "data_classes": []string{"internal"}, "autonomy": "assist",
-		"rule_of_two": []string{"sensitive_data"},
-	}
-	maps.Copy(made, changes)
-	return made
-}
-
-// ofWorkflow returns the manifest of a workflow with some members changed.
-func ofWorkflow(changes members) members {
-	made := members{
-		"name": "onboarding", "version": "1.0.0", "purpose": "answer-question",
-		"steps": []members{{"id": "pause", "kind": "wait", "duration": "P1D"}},
-	}
-	maps.Copy(made, changes)
-	return made
-}
-
-// versionOf returns a request for a version with some members changed.
-func versionOf(number string, manifest, changes members) members {
-	made := members{"version": number, "manifest": manifest}
-	maps.Copy(made, changes)
-	return made
-}
-
-// addVersion registers a version and returns the code of an error.
-func (s *stage) addVersion(by wire.Pseudonym, id wire.ID, wanted members) string {
-	s.t.Helper()
-	return s.do(request{by: by, operation: "registerVersion", entry: id, body: wanted}, nil)
-}
 
 func TestAVersionIsProvenAndNeverChanges(t *testing.T) {
 	stage, listener := startWithEvents(t)
@@ -80,8 +42,9 @@ func TestAVersionIsProvenAndNeverChanges(t *testing.T) {
 	if text := fields(t, proof); text != want || proof.Principal != deputy {
 		t.Errorf("proof of %s: %s", proof.Principal, text)
 	}
-	stage.wait("both events", func() bool { return len(listener.data(t)) == 2 })
-	if data := listener.data(t)[1]; data["version"] != "1.2.0" || data["change"] != "version_added" {
+	stage.wait("both events", func() bool { return len(listener.data(t, "k04.entry.changed")) == 2 })
+	data := listener.data(t, "k04.entry.changed")[1]
+	if data["version"] != "1.2.0" || data["change"] != "version_added" {
 		t.Errorf("event %v", data)
 	}
 	again := versionOf("1.2.0", ofAgent(members{"instructions": "Answer everything."}), nil)

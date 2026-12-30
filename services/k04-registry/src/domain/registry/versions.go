@@ -29,38 +29,41 @@ func (r *Registry) AddVersion(
 	if err != nil {
 		return Version{}, err
 	}
-	if err := r.checkManifest(ctx, entry, version); err != nil {
+	if _, err := r.checkManifest(ctx, entry, version); err != nil {
 		return Version{}, err
 	}
 	return version, book.AddVersion(ctx, entry, version)
 }
 
-// checkManifest refuses a manifest that does not fit its kind, its entry or this installation.
-func (r *Registry) checkManifest(ctx context.Context, entry Entry, version Version) error {
+// checkManifest returns what the manifest of a version declares. It refuses one that does not fit its
+// kind, its entry or this installation. Entry and installation can change after a version was
+// registered, so this counts again when somebody asks for an admission.
+func (r *Registry) checkManifest(
+	ctx context.Context, entry Entry, version Version,
+) (manifest.Manifest, error) {
 	declared, err := manifest.Read(string(entry.Kind), string(version.Origin), version.Manifest)
 	var fault *manifest.Fault
 	switch {
 	case errors.As(err, &fault) && fault.AboutPeople:
-		return refuse(InvalidPurpose, fault.Detail)
+		return declared, refuse(InvalidPurpose, fault.Detail)
 	case errors.As(err, &fault):
-		return refuse(InvalidManifest, fault.Detail)
+		return declared, refuse(InvalidManifest, fault.Detail)
 	case err != nil:
-		return err
+		return declared, err
+	}
+	if err := checkEntry(entry, version, declared); err != nil {
+		return declared, err
+	}
+	return declared, r.checkDataClasses(ctx, declared)
+}
+
+// checkEntry refuses a manifest that says something else than its entry and its version.
+func checkEntry(entry Entry, version Version, declared manifest.Manifest) error {
+	switch {
 	case declared.Name != "" && declared.Name != entry.Subject:
 		return refuse(InvalidManifest, "its name is not the subject of the entry")
 	case declared.Version != "" && declared.Version != version.Number.String():
 		return refuse(InvalidManifest, "its version is not the one that is registered")
-	}
-	if err := checkEntry(entry, declared); err != nil {
-		return err
-	}
-	return r.checkDataClasses(ctx, declared)
-}
-
-// checkEntry refuses a manifest that says something else than its entry. The entry can change later, so
-// this counts again when somebody asks for an admission.
-func checkEntry(entry Entry, declared manifest.Manifest) error {
-	switch {
 	case declared.Purpose != "" && declared.Purpose != entry.Purpose:
 		return refuse(InvalidManifest, "its purpose is not that of the entry")
 	case declared.PeopleRelated && entry.Risk != High:

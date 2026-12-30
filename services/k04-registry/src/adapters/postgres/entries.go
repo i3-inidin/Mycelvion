@@ -17,6 +17,7 @@ import (
 const (
 	entryColumns = "id, kind, subject, name, area, owner, responsible, purpose, risk_class, cost_ref, state, created"
 	entryByID    = "SELECT " + entryColumns + " FROM entry WHERE id = $1"
+	entriesByID  = "SELECT " + entryColumns + " FROM entry WHERE id = ANY ($1::text[])"
 	// lockEntry keeps out every other change of the entry, and of everything that belongs to it.
 	lockEntry = entryByID + " FOR UPDATE"
 
@@ -59,13 +60,9 @@ func (r *Registry) Entries(ctx context.Context, filter registry.Filter) ([]regis
 		areas[index] = string(area)
 	}
 	var found []registry.Entry
-	err := r.store.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, entriesByFilter, string(filter.After), string(filter.Kind),
+	err := r.store.Read(ctx, func(tx pgx.Tx) (err error) {
+		found, err = all(ctx, tx, entryOf, entriesByFilter, string(filter.After), string(filter.Kind),
 			filter.Subject, areas, string(filter.Owner), filter.Limit)
-		if err != nil {
-			return err
-		}
-		found, err = pgx.CollectRows(rows, entryOf)
 		return err
 	})
 	return found, err

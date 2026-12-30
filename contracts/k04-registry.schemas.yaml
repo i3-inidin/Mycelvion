@@ -164,10 +164,13 @@ $defs:
       area: { $ref: "common.yaml#/$defs/Area" }
       limits: { $ref: "#/$defs/Limits" }
       valid_until:
-        description: Last day; at most 12 months ahead, 6 months for risk class high, which is also the default
+        description: >
+          Last day (UTC); at most 12 months after the request, 6 months for risk class high, which is
+          also the default
         type: string
         format: date
   AdmissionDecision:
+    description: Limits and valid_until belong to admit; a rejection leaves them as they were asked for
     type: object
     required: [decision, reason]
     properties:

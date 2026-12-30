@@ -72,8 +72,8 @@ func TestARegisteredEntryIsProvenThenAnnounced(t *testing.T) {
 		!strings.Contains(text, `{"responsible":"`+string(deputy)+`"}`) {
 		t.Errorf("people of the proof %s", text)
 	}
-	stage.wait("the event", func() bool { return len(listener.data(t)) == 1 })
-	data := listener.data(t)[0]
+	stage.wait("the event", func() bool { return len(listener.data(t, "k04.entry.changed")) == 1 })
+	data := listener.data(t, "k04.entry.changed")[0]
 	if data["evidence"] == nil {
 		t.Error("the event does not name its proof")
 	}

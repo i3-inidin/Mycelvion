@@ -32,7 +32,8 @@ import (
 
 const patience = 20 * time.Second
 
-// The people of the tests. The owner and the deputy answer for the entries.
+// The people of the tests. The owner and the deputy answer for the entries; administrator and reviewer
+// are the registry administrators of the area works.
 const (
 	owner     wire.Pseudonym = "p-aaaaaaaaaaaaaaaaaaaaaaaaaa"
 	deputy    wire.Pseudonym = "p-bbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -40,11 +41,13 @@ const (
 	auditor   wire.Pseudonym = "p-dddddddddddddddddddddddddd"
 	colleague wire.Pseudonym = "p-eeeeeeeeeeeeeeeeeeeeeeeeee"
 	outsider  wire.Pseudonym = "p-ffffffffffffffffffffffffff"
+	reviewer  wire.Pseudonym = "p-gggggggggggggggggggggggggg"
 )
 
 // areas says in which area somebody works.
 var areas = map[wire.Pseudonym]wire.Area{
-	owner: "works", deputy: "works", admin: "works", auditor: "works", colleague: "works", outsider: "trade",
+	owner: "works", deputy: "works", admin: "works", auditor: "works", colleague: "works", reviewer: "works",
+	outsider: "trade",
 }
 
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
@@ -95,19 +98,23 @@ func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *
 }
 
 // decide says what K03 allows: owner and responsible person manage an entry, registry administrators
-// all entries of their area, and auditors read.
+// all entries of their area, and auditors read. Registry administrators admit what is not their own and
+// has no high risk.
 func decide(asked trusttest.Asked) bool {
 	about := func(name string) string { return fmt.Sprint(asked.Resource.Attributes[name]) }
 	who := string(asked.Subject)
 	if asked.Acting != "" || about("area") != string(areas[asked.Subject]) {
 		return false
 	}
-	answers := about("owner") == who || about("responsible") == who || asked.Subject == admin
+	administers := asked.Subject == admin || asked.Subject == reviewer
+	answers := about("owner") == who || about("responsible") == who || administers
 	switch registry.Action(asked.Action) {
 	case registry.Read:
 		return answers || asked.Subject == auditor
 	case registry.Manage:
 		return answers
+	case registry.Admit:
+		return administers && about("owner") != who && about("risk_class") != string(registry.High)
 	}
 	return false
 }
@@ -119,6 +126,7 @@ type request struct {
 	operation string
 	entry     wire.ID
 	version   string
+	admission wire.ID
 	query     url.Values
 	// key is the Idempotency-Key; every request that changes something has one of its own otherwise.
 	key  string
@@ -137,7 +145,9 @@ func (s *stage) do(wanted request, into any) string {
 	}
 	ctx, cancel := callctx.With(s.t.Context(), call)
 	defer cancel()
-	path := map[string]string{"entry": string(wanted.entry), "version": wanted.version}
+	path := map[string]string{
+		"entry": string(wanted.entry), "version": wanted.version, "admission": string(wanted.admission),
+	}
 	input := client.Input{Path: path, Query: wanted.query, Body: wanted.body}
 	if wanted.body != nil {
 		key := wanted.key
@@ -208,7 +218,10 @@ func model(subject string) map[string]any {
 }
 
 // follows are the events of K04 that the consumer of the tests gets.
-var follows = []transport.Follow{{Provider: api.Events, Subject: "mycelvion.k04.entries"}}
+var follows = []transport.Follow{
+	{Provider: api.Events, Subject: "mycelvion.k04.entries"},
+	{Provider: api.Events, Subject: "mycelvion.k04.admissions"},
+}
 
 // heard keeps the events a consumer got.
 type heard struct {
@@ -238,16 +251,21 @@ func (h *heard) add(_ context.Context, event events.Event) error {
 	return nil
 }
 
-// data returns the data of the events so far.
-func (h *heard) data(t *testing.T) []map[string]any {
+// data returns the data of the events of a type so far.
+func (h *heard) data(t *testing.T, kind string) []map[string]any {
 	t.Helper()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	found := make([]map[string]any, len(h.events))
-	for index, event := range h.events {
-		if err := event.Decode(&found[index]); err != nil {
+	var found []map[string]any
+	for _, event := range h.events {
+		if event.Type != kind {
+			continue
+		}
+		var data map[string]any
+		if err := event.Decode(&data); err != nil {
 			t.Fatal(err)
 		}
+		found = append(found, data)
 	}
 	return found
 }

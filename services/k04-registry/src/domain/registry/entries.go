@@ -49,14 +49,12 @@ func (r *Registry) Change(
 	if err != nil {
 		return Entry{}, err
 	}
-	after, happened := before.with(wanted), Changed
+	after := before.with(wanted)
 	switch {
 	case after == before:
 		return before, nil
 	case before.State == Retired:
 		return Entry{}, refuse(WrongState, "the entry is retired")
-	case after.State == Retired:
-		happened = Retirement
 	}
 	if err := after.checkPeople(); err != nil {
 		return Entry{}, err
@@ -66,7 +64,41 @@ func (r *Registry) Change(
 			return Entry{}, err
 		}
 	}
-	return after, book.SaveEntry(ctx, happened, after)
+	open, err := book.Open(ctx, id)
+	if err != nil {
+		return Entry{}, err
+	}
+	if after.State == Retired {
+		return after, retire(ctx, book, after, open)
+	}
+	if err := checkOpen(before, after, open); err != nil {
+		return Entry{}, err
+	}
+	return after, book.SaveEntry(ctx, Changed, after)
+}
+
+// checkOpen refuses to change what a reviewer is looking at. Purpose and risk class also stay as they
+// were reviewed as long as an admission is in force (K04 LLD 3).
+func checkOpen(before, after Entry, open []Admission) error {
+	reviewed := after.Purpose != before.Purpose || after.Risk != before.Risk
+	people := after.Owner != before.Owner || after.Responsible != before.Responsible
+	for _, admission := range open {
+		if reviewed || people && admission.State == Proposed {
+			return refuse(WrongState, "an admission of the entry is proposed or in force")
+		}
+	}
+	return nil
+}
+
+// retire ends an entry and with it all its admissions.
+func retire(ctx context.Context, book Book, entry Entry, open []Admission) error {
+	for _, admission := range open {
+		admission = admission.becomes(Revoked, "the entry was retired")
+		if _, err := book.SaveAdmission(ctx, Event(Revoked), admission); err != nil {
+			return err
+		}
+	}
+	return book.SaveEntry(ctx, Retirement, entry)
 }
 
 // managed returns an entry for a change by somebody who may manage it.
@@ -78,7 +110,7 @@ func (r *Registry) managed(ctx context.Context, book Book, by Person, id wire.ID
 	if entry == nil {
 		return Entry{}, unknown()
 	}
-	return *entry, r.allowed(ctx, by, Manage, *entry)
+	return *entry, r.allowed(ctx, Manage, *entry, by.place(*entry))
 }
 
 // checkPurpose refuses a purpose that the installation does not have, or under which K03 would never let
@@ -106,7 +138,10 @@ func (r *Registry) Entry(ctx context.Context, by *Person, id wire.ID) (Entry, er
 	if entry == nil {
 		return Entry{}, unknown()
 	}
-	return *entry, r.readable(ctx, by, *entry)
+	if by == nil {
+		return *entry, nil
+	}
+	return *entry, r.readable(ctx, *entry, by.place(*entry))
 }
 
 // Entries returns a page of entries. A person gets those of their area and of the installation that

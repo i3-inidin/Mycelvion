@@ -9,9 +9,9 @@ import (
 	"errors"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/limits"
 )
 
 //go:embed generated/k04.manifest.v1.json
@@ -23,10 +23,6 @@ var document = contract.MustLoad(text)
 // allowed is what an agent or a tool may do with data about other people. Whatever else the contract
 // names is there to be refused: no setting allows it (ADR-0026).
 var allowed = []string{"availability", "absence", "working_time", "stated_wishes"}
-
-// productPrefixes begin the action types that the product ships; no package has them (contract
-// k11.action-package.v1).
-var productPrefixes = []string{"mail", "file", "calendar", "ticket", "workflow", "payment", "skill"}
 
 // skill is the form of SKILL.md: name and description between two lines, then the instructions.
 var skill = regexp.MustCompile(`^---\nname: ([a-z0-9-]+)\ndescription: [^\n]*[^\s][^\n]*\n---\n(?s:.*)[^\s]`)
@@ -46,36 +42,50 @@ func (f *Fault) Error() string { return f.Detail }
 type Manifest struct {
 	// Name, Version and Purpose are what a workflow says about itself, and a skill has a name. The
 	// others leave that to their entry.
+	Name, Version, Purpose string
+	// DataClasses are all that it names.
+	DataClasses    []string
+	Organisational bool
+	PeopleRelated  bool
+	// Limits are the widest that an admission can have.
+	Limits limits.Limits
+}
+
+// content has the members of every kind that the registry looks at.
+type content struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
 	Purpose string `json:"purpose"`
 
-	DataClasses    []string `json:"data_classes"`
+	ActionTypes []string        `json:"action_types"`
+	Tools       []string        `json:"tools"`
+	Models      []string        `json:"models"`
+	DataClasses []string        `json:"data_classes"`
+	Autonomy    limits.Autonomy `json:"autonomy"`
+	RuleOfTwo   []string        `json:"rule_of_two"`
+	MaxRuntime  limits.Duration `json:"max_runtime"`
+	MaxSteps    int             `json:"max_steps"`
+	MaxSessions int             `json:"max_sessions"`
+
 	Organisational bool     `json:"organisational"`
 	PeopleRelated  bool     `json:"people_related"`
+	AboutPeople    []string `json:"about_people"`
 
-	// These are only checked.
-	DataClass   string           `json:"data_class"`
-	AboutPeople []string         `json:"about_people"`
-	Body        string           `json:"body"`
-	Package     *actionTypeGroup `json:"package"`
-}
+	ToolClass string `json:"tool_class"`
+	Guardian  bool   `json:"guardian"`
+	Outcome   struct {
+		Guarantee string `json:"guarantee"`
+	} `json:"outcome"`
 
-// actionTypeGroup is what an installation adds to the action types of the product (k11.action-package.v1).
-type actionTypeGroup struct {
-	Namespace   string                    `json:"namespace"`
-	Types       map[string]jsontext.Value `json:"types"`
-	TargetKinds []struct {
-		Kind      string `json:"kind"`
-		DataClass string `json:"data_class"`
-	} `json:"target_kinds"`
-	ScopePatterns []string `json:"scope_patterns"`
+	DataClass string           `json:"data_class"`
+	Body      string           `json:"body"`
+	Package   *actionTypeGroup `json:"package"`
 }
 
 // Read checks a manifest and returns what the registry needs of it. Every error about its content is a
 // Fault.
-func Read(kind, origin string, content jsontext.Value) (Manifest, error) {
-	whole, err := json.Marshal(map[string]any{"kind": kind, "origin": origin, "manifest": content})
+func Read(kind, origin string, manifest jsontext.Value) (Manifest, error) {
+	whole, err := json.Marshal(map[string]any{"kind": kind, "origin": origin, "manifest": manifest})
 	if err != nil {
 		return Manifest{}, &Fault{Detail: "the manifest is not valid JSON"}
 	}
@@ -86,8 +96,8 @@ func Read(kind, origin string, content jsontext.Value) (Manifest, error) {
 		}
 		return Manifest{}, err
 	}
-	var found Manifest
-	if err := json.Unmarshal(content, &found); err != nil {
+	var found content
+	if err := json.Unmarshal(manifest, &found); err != nil {
 		return Manifest{}, &Fault{Detail: "the manifest cannot be read"}
 	}
 	for _, use := range found.AboutPeople {
@@ -95,53 +105,77 @@ func Read(kind, origin string, content jsontext.Value) (Manifest, error) {
 			return Manifest{}, &Fault{AboutPeople: true, Detail: "about_people: nothing on the platform may do " + use}
 		}
 	}
+	if kind == "agent" && origin == "external" {
+		return found.client(), nil
+	}
 	return found.of(kind)
 }
 
-// of checks what the schema cannot say about a kind.
-func (m Manifest) of(kind string) (Manifest, error) {
+// client returns what an AI client declares. It plans and acts outside the platform, always for the
+// person in front of it, and only reads.
+func (c content) client() Manifest {
+	return Manifest{DataClasses: c.DataClasses, Limits: limits.Limits{
+		Tools: c.Tools, DataClasses: c.DataClasses, Autonomy: limits.Assist,
+	}}
+}
+
+// of returns what a manifest of a kind declares, and refuses what the schema cannot see.
+func (c content) of(kind string) (Manifest, error) {
 	switch kind {
-	case "workflow":
-		return m, nil
+	case "agent":
+		return c.agent()
+	case "tool":
+		return Manifest{Limits: limits.Limits{ActionTypes: c.ActionTypes, Autonomy: c.ceiling()}}, nil
 	case "skill":
-		parts := skill.FindStringSubmatch(m.Body)
+		parts := skill.FindStringSubmatch(c.Body)
 		if parts == nil {
 			return Manifest{}, &Fault{Detail: "body: SKILL.md begins with name and description between two lines ---"}
 		}
-		m.Name = parts[1]
-		return m, nil
+		return Manifest{Name: parts[1]}, nil
 	case "knowledge_space":
-		m.DataClasses = []string{m.DataClass}
+		return Manifest{DataClasses: []string{c.DataClass}}, nil
 	case "model":
-		// This is the version of its provider.
-		m.Version = ""
+		return Manifest{DataClasses: c.DataClasses, Limits: limits.Limits{DataClasses: c.DataClasses}}, nil
 	case "app":
-		if m.Package != nil {
-			for _, target := range m.Package.TargetKinds {
-				m.DataClasses = append(m.DataClasses, target.DataClass)
-			}
-			return m, m.Package.check()
-		}
+		return c.app()
 	}
-	return m, nil
+	return Manifest{Name: c.Name, Version: c.Version, Purpose: c.Purpose}, nil
 }
 
-// check refuses a package that reaches into the names of others.
-func (g *actionTypeGroup) check() error {
-	if slices.Contains(productPrefixes, g.Namespace) {
-		return &Fault{Detail: "package: the namespace " + g.Namespace + " belongs to the product"}
-	}
-	names := slices.Clone(g.ScopePatterns)
-	for name := range g.Types {
-		names = append(names, name)
-	}
-	for _, target := range g.TargetKinds {
-		names = append(names, target.Kind)
-	}
-	for _, name := range names {
-		if !strings.HasPrefix(name, g.Namespace+".") {
-			return &Fault{Detail: "package: " + name + " is outside of the namespace " + g.Namespace}
+// agent returns what an agent of the platform declares. What it does not name it may not have.
+func (c content) agent() (Manifest, error) {
+	if c.MaxRuntime != "" {
+		if _, err := c.MaxRuntime.Length(); err != nil {
+			return Manifest{}, &Fault{Detail: "max_runtime: " + err.Error()}
 		}
 	}
-	return nil
+	return Manifest{
+		DataClasses: c.DataClasses, Organisational: c.Organisational, PeopleRelated: c.PeopleRelated,
+		Limits: limits.Limits{
+			ActionTypes: orNone(c.ActionTypes), Tools: orNone(c.Tools), Models: c.Models,
+			DataClasses: c.DataClasses, Autonomy: c.Autonomy, RuleOfTwo: c.RuleOfTwo,
+			MaxRuntime: c.MaxRuntime, MaxSteps: c.MaxSteps, MaxSessions: c.MaxSessions,
+		},
+	}, nil
+}
+
+// orNone returns an empty list for one that is not there.
+func orNone(list []string) []string {
+	if list == nil {
+		return []string{}
+	}
+	return list
+}
+
+// ceiling returns the highest autonomy with which an agent may use a tool: what its class allows, more
+// with a guardian in front of it, and never unattended when somebody has to find out about a lost
+// answer (K11 LLD 2.1 and 2.4).
+func (c content) ceiling() limits.Autonomy {
+	switch {
+	case c.ToolClass == "C" && !c.Guardian:
+		return limits.Assist
+	case c.ToolClass == "B" && !c.Guardian, c.Outcome.Guarantee == "unverifiable":
+		return limits.Supervised
+	}
+	return limits.Unattended
 }

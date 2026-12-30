@@ -17,6 +17,7 @@ type Action string
 const (
 	Read   Action = "registry.read"
 	Manage Action = "registry.manage"
+	Admit  Action = "registry.admit"
 )
 
 // Person is who is behind a request, in the area for which they signed in.
@@ -57,6 +58,11 @@ type Records interface {
 	Version(ctx context.Context, entry wire.ID, number Number) (*Version, error)
 	// Versions returns the versions of an entry with lower numbers than the given one, newest first.
 	Versions(ctx context.Context, entry wire.ID, below Number, limit int) ([]Version, error)
+	// Admission returns nil when there is no such admission.
+	Admission(ctx context.Context, id wire.ID) (*Admission, error)
+	// Admissions returns the admissions that a filter lets through, in the order in which somebody
+	// asked for them.
+	Admissions(ctx context.Context, filter AdmissionFilter) ([]Admission, error)
 }
 
 // Book is the registry inside of one change. Everything a change writes takes effect together, and only
@@ -68,6 +74,16 @@ type Book interface {
 	SaveEntry(ctx context.Context, happened Event, entry Entry) error
 	// AddVersion keeps a version, proves it and announces it. The number of a version is used once.
 	AddVersion(ctx context.Context, entry Entry, version Version) error
+	// Version returns nil when the entry has no such version.
+	Version(ctx context.Context, entry wire.ID, number Number) (*Version, error)
+	// Admission returns an admission or nil. As long as this change goes on, nobody else can change it,
+	// its entry or another admission of the entry.
+	Admission(ctx context.Context, id wire.ID) (*Admission, error)
+	// Open returns the admissions of an entry that are proposed or in force, in every area.
+	Open(ctx context.Context, entry wire.ID) ([]Admission, error)
+	// SaveAdmission keeps an admission, proves what happened to it and announces it. It returns the
+	// admission with its proof.
+	SaveAdmission(ctx context.Context, happened Event, admission Admission) (Admission, error)
 }
 
 // Registry applies the rules.
@@ -90,23 +106,21 @@ func (r *Registry) enabled(kind Kind) error {
 	return nil
 }
 
-// readable returns nil when a person may read an entry. For everybody else it does not exist.
-func (r *Registry) readable(ctx context.Context, by *Person, entry Entry) error {
-	if by == nil {
-		return nil
-	}
-	return hide(r.access.Require(ctx, Read, entry, by.place(entry)))
+// readable returns nil when the person behind the call may read an entry in an area. For everybody else
+// it does not exist.
+func (r *Registry) readable(ctx context.Context, entry Entry, area wire.Area) error {
+	return hide(r.access.Require(ctx, Read, entry, area))
 }
 
-// allowed returns nil when a person may do something with an entry. Whoever may not even read it does
-// not learn that it exists (K04 LLD 3.4).
-func (r *Registry) allowed(ctx context.Context, by Person, action Action, entry Entry) error {
-	err := r.access.Require(ctx, action, entry, by.place(entry))
+// allowed returns nil when the person behind the call may do something with an entry in an area. Whoever
+// may not even read it does not learn that it exists (K04 LLD 3.4).
+func (r *Registry) allowed(ctx context.Context, action Action, entry Entry, area wire.Area) error {
+	err := r.access.Require(ctx, action, entry, area)
 	var denial *Denial
 	if !errors.As(err, &denial) {
 		return err
 	}
-	if hidden := r.readable(ctx, &by, entry); hidden != nil {
+	if hidden := r.readable(ctx, entry, area); hidden != nil {
 		return hidden
 	}
 	return err

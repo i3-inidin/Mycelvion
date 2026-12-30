@@ -104,3 +104,14 @@ func one[T any](
 	}
 	return &found, nil
 }
+
+// all returns what a query finds in all rows.
+func all[T any](
+	ctx context.Context, tx pgx.Tx, read pgx.RowToFunc[T], query string, arguments ...any,
+) ([]T, error) {
+	rows, err := tx.Query(ctx, query, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, read)
+}
