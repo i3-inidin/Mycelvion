@@ -49,8 +49,8 @@ A new release may add entries, always in the off state (ADR-0028 point 5). Remov
 |---|---|---|
 | **Switch change** | `feature`, `area`, `state` (on, off), `version` (the state version it made), `changed`, `changed_by` (pseudonym), `reason`, `jurisdictions` (ISO 3166-1 alpha-2 list), `warning_hash` (for on), `evidence` | The newest change of a feature in an area is its state; without one it is off, so a new area starts with every feature off. Changes are never altered and are kept for the life of the installation: they are the history |
 | **State version** | One number for the installation, together with the version of the catalogue it belongs to | Every change takes the next number and has it in its evidence entry and its event. A reader that knows a higher one ignores an answer with a lower one |
-| **Known features** | The features K18 has added from the catalogue | Comparing them with the catalogue of a release shows what it adds and removes |
 | **Challenge** | `id`, `feature`, `areas`, `warning` (text and hash), `phrase`, `prepared_by` (pseudonym), `expires` (prepare + 10 minutes, or first confirmation + 24 hours), `second_person_required`, `refusals`, `state` (open, waiting_second, confirmed, refused) | Single use; never reused after confirm, expiry or refusal. Kept, so that the hash of a warning in the evidence chain leads to the text that was shown |
+| **Position** | Version and features of the newest catalogue taken over, and the time of the newest entry of the evidence chain that K18 has looked at | A comparison goes back one hour before that time (4.5) |
 | **Installation setting** | `activation_second_person` (default false) | Changing it is itself a switch change with the same deliberate step |
 
 Stored in K18.O's PostgreSQL database (CloudNativePG), backed up per part 1, 6.2. Reasons and warnings are texts by people; they are sealed with `k18.data` and never leave K18 except to the administrators of the feature. K13 holds their hashes. After a restore, K18 brings its state up to the evidence chain and republishes it before K14 lifts the halt (4.5).
@@ -101,7 +101,7 @@ Components read `GET /v1/features/state?component=<id>` over mTLS (K22 certifica
 
 K18 makes one change at a time. In one transaction it takes the lock on the state version, compares itself with the evidence chain, writes the entry `k18.feature` with the next state version, waits for the confirmation of K13, and stores the change together with its event. Without the confirmation nothing is stored (I-03).
 
-The outcome of a write can stay unknown: K13 may have taken the entry although its answer got lost, or K18 may stop before it has stored the change. **The entry decides.** K18 compares itself with the chain at its start, every minute and before every change, takes over each entry `activated`, `deactivated` or `added` with a higher state version than its own, and publishes it like its own change. So a change whose entry exists takes effect within a minute, and the same comparison brings back what a restore has lost. What comes from the chain has no person and no reason in K18; the chain has the person as the principal of the entry and the hash of the reason.
+The outcome of a write can stay unknown: K13 may have taken the entry although its answer got lost, or K18 may stop before it has stored the change. **The entry decides.** K18 compares itself with the chain at its start, every minute and before every change, takes over each entry `activated`, `deactivated` or `added` that it has not stored, in the order of the chain, and publishes it like its own change. So a change whose entry exists takes effect within a minute, and the same comparison brings back what a restore has lost. An entry can arrive so late that another change has taken its state version meanwhile; it takes effect with the next number then, because components ignore a number they know already. What comes from the chain has no person and no reason in K18; the chain has the person as the principal of the entry and the hash of the reason.
 
 At its start K18 also compares the catalogue of the release with the features it knows: it adds new ones (`added`) and switches off, with evidence, what the release no longer has. A release with an older catalogue than the stored one changes nothing, so that going back to it destroys no decision. Until the first comparison has succeeded, components get a halt instead of a state, and the features are off (6).
 
@@ -134,3 +134,11 @@ A feature that is off is reported to callers as "not offered", never as a legal 
 ## 7. Tests
 
 Deactivation takes effect in every enforcing component within 60 seconds; activation with a missing or wrong phrase or warning hash fails; old sign-in refused; challenge of another person refused; expired challenge refused; second person equal to the preparer refused; agent token refused; unreachable state means off; restore replays switches; a change whose confirmation got lost takes effect; an older release changes nothing; every change has exactly one `k18.feature` entry; hard limits have no endpoint that changes them.
+
+## 8. Deviations
+
+Where the code (`services/k18-features`) knowingly differs from this design.
+
+| Design | Code | Why |
+|---|---|---|
+| All operations (4) | Only `getFeatureState` with the comparison and the catalogue (4.4, 4.5) is built; every other operation answers `k18.unavailable.not_built` | One piece after the other |
