@@ -4,6 +4,7 @@ package checks
 
 import (
 	"encoding/json/v2"
+	"io/fs"
 	"os"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 // operationOf returns an operation of a contract that a service of this repository provides.
 func operationOf(t *testing.T, path, id string) *contract.Operation {
 	t.Helper()
-	text, err := os.ReadFile("../../../../" + path)
+	text, err := fs.ReadFile(os.DirFS("../../../.."), path)
 	if err != nil {
 		t.Fatal(err)
 	}
