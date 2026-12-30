@@ -9,6 +9,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `unit` | Start, settings, enrolment, health, orderly end |
 | `server` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
+| `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands in front of a program that is not ours and has its identity in the installation |
 | `telemetry` | Reports measurements, steps of runs and log lines to K15, with names from a closed list and never with content |
