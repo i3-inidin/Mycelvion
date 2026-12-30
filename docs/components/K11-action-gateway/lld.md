@@ -144,9 +144,17 @@ Each step is stored before the next one begins, and no transaction stays open du
 
 - **Result combination:** any baseline deny → deny; else any deny → deny unless an exception for that default applies; else any refer that no confirmation covers (3.4) → refer; else allow. A module that fails or gives anything but true or false denies, with an alert.
 - **Facts** come from the detectors as numbers and codes, never as values. History is what the same run declared before and what was denied, rejected or blocked. What the target says about the object of the action (`record`, e.g. an open invoice) is read by K11 itself; a caller can never supply it.
+- **What detectors find** is in the table below; the cases in [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml) say it exactly, and K11 and K20 both have to pass them.
 - **No way out.** Each document is compiled alone, as package `rule`, with a list of allowed built-in functions: those that compute with their arguments. Functions that reach the network, the clock, chance, the environment or the evaluator itself are not known to the compiler. The time is part of the input. Evaluation has a time limit; beyond it the document counts as failed.
 - **Standard rules:** payment only for an open invoice; second human above an amount threshold (refer); mail only to allowed domains; no IBAN in outgoing mail; no re-declaration of a denied action with changed parameters. Authorisation-like rules moved out (O-02): roles → K03 policies, daily amounts and send limits → K16 limits.
 - **Lifecycle** like K03 policy sets ([K03 LLD](../K03-access-decision/lld.md) 5.2): propose with tests (`rule.manage`), a second person approves (`rule.approve`), shadow, activate after signature and K13 entry, roll back. The version of the rulebook in an area names the active documents: `<first 16 hex digits of the SHA-256 over id, version and hash of each>`.
+
+**What detectors find.** The texts of the content are searched as one text: the members the action type lists, in its order, with an end of line between them; below a member in the order of the normal form; where the type leaves an object to the agent, with the names of its members. The text is searched as it is and, if it has markup, also as a reader of the page sees it: without tags and comments, with characters that stand there by name or number. Letters and digits of another shape and digits of other scripts count as plain ones, marks nobody sees as nothing.
+
+| Facts | Found | Not found |
+|---|---|---|
+| Account numbers | IBAN with the structure of its country and right check digits: plain; with up to 8 marks between two signs; over ends of lines and from the subject into the body; in Base64, also of Base64; in German and English number words | Paraphrases, pictures, references, other encodings and languages, letters of other alphabets that only look alike |
+| Recipients | How many, how many of them in the domains of the organisation, and the domains of the others. A subdomain is internal only if it is listed | Forwarding rules and lists behind an address |
 
 ### 3.3 Signed decision
 
@@ -271,7 +279,7 @@ The shared reasons (ADR-0042) and those of [`k11-errors.yaml`](../../../contract
 - Credentials only inside K11 adapters, per tool, from K18; egress allow-list per tool.
 - Agents authenticate with their step token (audience `k11`, `stp`) and runtime key (DPoP); the token's `cnf` must match. K11 calls K19, K03, K16 and K02 with its K22 certificate.
 - All content checked twice: K11 rulebook and K20 guardian (independent process and keys).
-- Detection profile published (what detectors find and what not: paraphrases, images, references are not detected).
+- Detection profile published: what detectors find and what not (3.2).
 
 ---
 
@@ -295,6 +303,6 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2) | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for account numbers and recipients (3.2) | Built part by part, the rules before what uses them |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |

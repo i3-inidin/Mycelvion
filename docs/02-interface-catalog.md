@@ -156,6 +156,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k11.action.v1` | K11 | K01, K02, K06, K07, K08, K12, K20, K21 | OpenAPI | draft (stage 2), [file](../contracts/k11-action.openapi.yaml) |
 | `k11.action-types.v1` | K11 | K03 (Cedar actions), K06, K16, K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-action-types.yaml) |
 | `k11.parameter-corpus.v1` (test cases of the normal form) | K11 | K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-parameter-corpus.yaml) |
+| `k11.detector-corpus.v1` (test cases of the detectors) | K11 | K20 | YAML catalogue | draft (stage 2), [file](../contracts/k11-detector-corpus.yaml) |
 | `k11.action-package.v1` | K11 | K03, K04, K08, K20 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k11-action-package.schema.yaml) |
 | `k11.rulebook.v1` | K11 | K01, K08, K20 | JSON Schema (YAML) | draft (stage 2), [file](../contracts/k11-rulebook.schema.yaml) |
 | `k11.decision.v1` | K11 | K19 | JSON Schema (JWS payload) | draft (stage 2), [file](../contracts/k11-decision.schema.yaml) |
