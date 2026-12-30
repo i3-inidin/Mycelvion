@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"os"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/deletion"
@@ -23,6 +24,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/derivation"
 	"github.com/i3-inidin/Mycelvion/services/k09-ingest/src/domain/ingest"
 )
+
+// settling lies between two looks at whether the unit is ready.
+const settling = 100 * time.Millisecond
 
 // version is set when the image is built.
 var version = "development"
@@ -81,6 +85,21 @@ func work(base *unit.Base, workers int, service *derivation.Service) {
 	service.GivenUp = base.Telemetry.Gauge("work.given_up", "{job}", telemetry.Kind)
 	base.Go("count of the work", service.Count)
 	for range workers {
-		base.Go("derivation", service.Work)
+		base.Go("derivation", func(ctx context.Context) error {
+			begin(ctx, base)
+			return service.Work(ctx)
+		})
+	}
+}
+
+// begin waits until the unit is ready for the first time. Before that the workers do not know the halt state
+// yet, and every one of them would report that its work waits.
+func begin(ctx context.Context, base *unit.Base) {
+	for !base.Health.Report().Ready {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(settling):
+		}
 	}
 }

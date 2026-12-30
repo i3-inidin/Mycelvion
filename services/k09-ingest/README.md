@@ -42,6 +42,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - Health as in every unit. One log line per request, without content. The unit is not ready without the database and without the catalogues of K03.
 - Health notice `k09-originals`: the store does not answer. New content is refused as `k09.unavailable.provider`; rights and deletions still arrive.
 - Health notices `k09-extraction` and `k09-search`: the program does not answer. Everything is still taken in, and the work waits until the program is back.
+- The workers begin when the unit is ready for the first time.
 - Log lines `work waits` and `work goes on`: a worker cannot do anything at the moment, because of a halt or because something that it needs is away; the attribute `code` says which.
 - Log line `work failed`: an attempt failed and is repeated later. `work given up`: nobody tries again, and the item is not found by this content. The attribute `id` names the object, `code` the reason; `unreadable` means that the original is broken, protected or too large.
 - Measurements `work.waiting` and `work.given_up` by kind of work (`derive`, `remove`). Alert when `work.waiting` grows for long, and whenever `work.given_up` is not 0.
