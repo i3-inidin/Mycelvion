@@ -26,11 +26,15 @@ type Answers struct {
 	desk    *desk.Desk
 	intake  *desk.Intake
 	changes Changes
+	current func(ctx context.Context) error
 }
 
-// New returns the answers.
-func New(work *desk.Desk, intake *desk.Intake, changes Changes) *Answers {
-	return &Answers{desk: work, intake: intake, changes: changes}
+// New returns the answers. The check says whether K02's list of what is cut off still counts; only a
+// request without a token needs it.
+func New(
+	work *desk.Desk, intake *desk.Intake, changes Changes, current func(ctx context.Context) error,
+) *Answers {
+	return &Answers{desk: work, intake: intake, changes: changes, current: current}
 }
 
 // Handlers returns the operations that are built.

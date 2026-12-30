@@ -143,6 +143,7 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | Event transport away | Signals wait there. What K21 publishes waits in its outbox |
 | K13 away | Incidents still open and halts are still ordered: they protect, and the entries wait in the outbox. Requests of people halt (`halted.evidence`); nothing of them takes effect without proof |
 | K14 away | Section 2: incident at the first failure, the order is repeated with the same key |
+| The whole installation is halted | K21 goes on: it checks no halts itself (K14 LLD 3.1), so it takes signals and reports. K03 decides nothing then, so nobody sees or changes an incident (L21-6) |
 | K02 or K04 away | The incident opens without its owners, only operations sees it, and K21 asks again |
 | K04 or K08 does not take a revalidation | 2.2: counts as failed after 5 minutes |
 | K03 away | Nobody sees or changes an incident; the processing of signals goes on |
@@ -158,6 +159,7 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | L21-3 | Step tokens refused at a crossing (`t.step`, `refused`) reach K21 through no event; only the refusals of K02 do | Each crossing reports them with an event of its own |
 | L21-4 | A rights violation in the quality tests (K15 LLD 4) names the test run, not an agent or tool, so no rule can halt anything for it | K15 names what was tested |
 | L21-5 | Review day of a legal hold (K17 LLD 3.1) and a suspected compromise of the CA (K22 LLD) should reach K21, but no contract carries them | Event of K17; operations reports the second one by hand |
+| L21-6 | During a halt of the installation, and while the state of K14 is unknown, K03 halts every decision except those about halts (K03 LLD, evaluation). So nobody can read then what has happened | K03 decides about `incident.read` and `incident.manage` then as well |
 
 ---
 

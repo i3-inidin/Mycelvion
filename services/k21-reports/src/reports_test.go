@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/desk"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/rules"
@@ -54,6 +56,19 @@ func TestWhatAPersonReportsIsAnIncident(t *testing.T) {
 	stage.wait("the entries", func() bool { return len(stage.changes(signals.Reported)) == len(want) })
 	if proven := stage.changes(signals.Reported); !slices.Equal(proven, want) {
 		t.Errorf("proven %q", proven)
+	}
+}
+
+// What people see must reach K21 also when everything else stands still.
+func TestPeopleReportWhileK14IsAway(t *testing.T) {
+	kernel := trusttest.New(t)
+	settings := storetest.Settings(t, kernel.Installation)
+	settings["K14_ADDRESS"] = "https://127.0.0.1:1"
+	stage := begin(t, kernel, settings)
+	stage.rules()
+	stage.must(report("agent", agent), nil)
+	if found := stage.listed(owner, nil); len(found) != 1 || found[0].Kind != signals.Reported {
+		t.Errorf("incidents %+v", found)
 	}
 }
 

@@ -69,6 +69,10 @@ func (a *Answers) getIncident(ctx context.Context, request *server.Request) (*se
 		by = new(person(request.Call.Token))
 	case request.Call.Caller != builder:
 		return nil, Catalogue.New("forbidden.denied", problem.WithCause(errNobody))
+	default:
+		if err := a.current(ctx); err != nil {
+			return nil, err
+		}
 	}
 	found, err := a.desk.Incident(ctx, by, wire.ID(request.Path["incident"]))
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
@@ -32,8 +33,7 @@ func component() unit.Component {
 	return unit.Component{Workload: "k21", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build connects the unit. An operation without a handler answers that it is not built yet. A unit
-// whose configuration cannot work does not start.
+// build connects the unit. A unit whose configuration cannot work does not start.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
@@ -62,8 +62,21 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err := intake.Follow(bus, taking); err != nil {
 		return nil, err
 	}
-	answers := api.New(desk.New(access.New(kernel.Decisions()), records, taking), taking, records)
-	return base.Serve(kernel.Guarded(kernel.Halts(false),
-		server.Provided{Contract: api.Incidents, Handlers: answers.Handlers()},
-	))
+	// K21 checks no halts itself (K21 LLD 5): people report what they see also while others are stopped.
+	settings := kernel.Guarded(nil)
+	work := desk.New(access.New(kernel.Decisions()), records, taking)
+	settings.Provided = []server.Provided{{
+		Contract: api.Incidents, Handlers: api.New(work, taking, records, current(settings)).Handlers(),
+	}}
+	return base.Serve(settings)
+}
+
+// current returns a check whether the unit has a list of what K02 has cut off that still counts.
+func current(settings server.Settings) func(ctx context.Context) error {
+	return func(ctx context.Context) error {
+		if _, err := settings.Verifier.Cutoffs.RevokedBefore(ctx, "component", "k21"); err != nil {
+			return api.Catalogue.New("halted.provider", problem.WithCause(err))
+		}
+		return nil
+	}
 }

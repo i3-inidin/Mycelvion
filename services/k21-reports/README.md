@@ -100,7 +100,7 @@ A signal that names something in a form that no contract can carry counts withou
 |---|---|
 | K02, K03 | Requests answer `halted.provider`: nobody sees or changes incidents and rules. Signals go on |
 | K13 | No rule changes, and nobody reports something or handles an incident: `halted.evidence`. Signals go on, see the notice above |
-| K14 | Requests answer `halted.halt_state`, and the unit is not ready. Signals go on; halts wait, see the notice above |
+| K14 | Signals and reports go on; halts wait, see the notice above. K03 decides nothing without K14, so nobody sees or changes incidents after some seconds |
 | K02, K04 | An incident opens without its owners, and no agent is blocked for its tests, see the notices above |
 | Database | Requests answer `halted.provider`, and the unit is not ready. Events come again until it is back |
 | Event transport | Signals wait there, up to 7 days |
@@ -113,5 +113,6 @@ A signal that names something in a form that no contract can carry counts withou
 - Only K08 reads an incident without a person behind the call, and never what people wrote.
 - Somebody who may not read an incident gets the same answer as for one that does not exist.
 - K21 keeps who reported something or wrote a note, only for requests of these people about their own data, and shows it to nobody.
+- The unit checks no halts itself: people have to be able to report something while everything else stands still.
 - K21 orders halts only by a rule that is in force, on its own account and never for the whole installation. It cannot release one.
 - No signal and no incident names a person as its subject. K21 never reads the place of an action in a target system, because it can hold an address.

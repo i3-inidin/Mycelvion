@@ -8,7 +8,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
@@ -35,7 +34,7 @@ type order struct {
 	person bool
 }
 
-// brakes plays K14: nothing is halted, and it takes orders or answers with an error.
+// brakes plays K14: it takes orders or answers with an error.
 type brakes struct {
 	catalogue *problem.Catalogue
 
@@ -51,34 +50,10 @@ func startBrakes(t *testing.T, kernel *trusttest.Kernel) (*brakes, map[string]st
 	made := &brakes{catalogue: servicetest.Catalogue(t, "k14"), halts: map[string]wire.ID{}}
 	return made, map[string]string{"K14_ADDRESS": kernel.Serve("k14", server.Settings{
 		Catalogue: made.catalogue, Verifier: kernel.Issuer.Verifier("k14"),
-		Provided: []server.Provided{{Contract: halt.Contract, Handlers: server.Handlers{
-			"orderHalt": made.order, "getState": made.state, "streamState": made.stream,
-		}}},
+		Provided: []server.Provided{{
+			Contract: halt.Contract, Handlers: server.Handlers{"orderHalt": made.order},
+		}},
 	})}
-}
-
-// nothing is the halt state of an installation without a halt.
-func nothing() map[string]any {
-	return map[string]any{"version": 1, "issued": wire.Now(), "halts": []any{}}
-}
-
-func (b *brakes) state(context.Context, *server.Request) (*server.Answer, error) {
-	return server.JSON(http.StatusOK, nothing()), nil
-}
-
-func (b *brakes) stream(context.Context, *server.Request) (*server.Answer, error) {
-	return server.Stream(func(events *server.Events) error {
-		for events.Context().Err() == nil {
-			if err := events.Send("state", nothing()); err != nil {
-				return err
-			}
-			select {
-			case <-events.Context().Done():
-			case <-time.After(5 * time.Second):
-			}
-		}
-		return nil
-	}), nil
 }
 
 // order takes an order. One with a key that it knows is the same halt.
