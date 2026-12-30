@@ -2,6 +2,8 @@
 //! keeps its key in memory and exists only behind the feature `local-ca`; a running installation
 //! gets its certificates from K22.
 
+mod files;
+
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -27,6 +29,8 @@ use crate::bundle::{Entry, FORM, Manifest, POST_QUANTUM};
 use crate::certificate::{digest, key_of, single_uri};
 use crate::envelope::{message, seal};
 use crate::{BundleKey, Identity, Name, Pending, Refusal, SignedBundle, Source, Trust};
+
+pub use files::Files;
 
 /// The name of the authority in addresses.
 const ID: &str = "development";
