@@ -7,7 +7,7 @@ The way of a Go component to its own PostgreSQL database. Consumers: every Go se
 | Package | What it does |
 |---|---|
 | `store` | Connection, schema and transactions |
-| `outbox` | Messages that belong to a change and are sent after it: evidence entries and events |
+| `outbox` | Messages that belong to a change and are sent after it: evidence entries and events, also one that leads to the next |
 | `storetest` | A real PostgreSQL server in a container for tests |
 
 A unit calls `store.Open` in its `Build` with its numbered SQL files. The start waits until the database answers, brings the schema to the version of the program, and refuses a schema that is newer than the program or was changed by hand. While the database does not answer, the unit is not ready.

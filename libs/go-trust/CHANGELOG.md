@@ -16,3 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Stand-ins for K02, K03 and K18, and a way to run a unit against all of them.
 - `Kernel.Guarded`: the settings of a server whose callers, halts and refusals the trust kernel decides.
 - Package `contracttest`: a check of every contract a unit provides, for the tests of each component.
+
+### Fixed
+
+- Every unit of K02 and K14 can name the person of an entry, not only the one with the name of the component.

@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - Server that serves contracts with all checks of the interface catalogue, and streams of events that match the contract.
 - Refusals are written into the evidence chain before the answer leaves, where the error catalogue asks for it.
+- Errors of an operation in a form of its own, where its contract declares one, such as OAuth.
 - Operations that also run during a halt.
 - Client that calls by contract, keeps the origin of errors, repeats at most once, and follows streams of events.
 - Start, settings, health and orderly end of a unit.

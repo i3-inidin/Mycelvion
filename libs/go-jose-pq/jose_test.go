@@ -236,6 +236,30 @@ func TestKeySetKeepsOldVersionsForVerification(t *testing.T) {
 	}
 }
 
+func TestAKeySetIsPublishedAsItWasRead(t *testing.T) {
+	retired := newSigner(t, "k02.access-token/main@1").Public()
+	retired.Active = false
+	current := newSigner(t, "k02.access-token/main@2").Public()
+	set, err := NewKeySet(current, retired)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := json.Marshal(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := ParseKeySet(written)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key, found := read.Active(MLDSA65); !found || key.KeyID != current.KeyID || read.Len() != 2 {
+		t.Errorf("active is %s among %d keys", key.KeyID, read.Len())
+	}
+	if again, err := json.Marshal(read); err != nil || string(again) != string(written) {
+		t.Errorf("another text for the same keys, %v", err)
+	}
+}
+
 func FuzzVerifyCompact(f *testing.F) {
 	f.Add("a.b.c")
 	f.Add("eyJhbGciOiJNTC1EU0EtNjUifQ..")

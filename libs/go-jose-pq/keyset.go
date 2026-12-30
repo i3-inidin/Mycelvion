@@ -5,6 +5,9 @@ package jose
 import (
 	"encoding/json/v2"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 )
 
 // KeySet holds verification keys by their identifier.
@@ -34,6 +37,15 @@ func ParseKeySet(data []byte) (KeySet, error) {
 		return KeySet{}, fmt.Errorf("read key set: %w", err)
 	}
 	return NewKeySet(document.Keys...)
+}
+
+// MarshalJSON writes the set as a JWK set in the order of the identifiers, for a component that
+// publishes keys of the key service.
+func (s KeySet) MarshalJSON() ([]byte, error) {
+	keys := slices.SortedFunc(maps.Values(s.keys), func(one, other PublicKey) int {
+		return strings.Compare(one.KeyID, other.KeyID)
+	})
+	return json.Marshal(map[string][]PublicKey{"keys": keys})
 }
 
 // Find returns the key with an identifier.
