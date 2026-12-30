@@ -17,8 +17,9 @@ defaults:
   run:
     shell: bash
 
+# A newer run of a pull request ends the one before; on main every commit has its own.
 concurrency:
-  group: units-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -286,20 +287,18 @@ jobs:
       base: ${{ github.event.pull_request.base.sha || github.event.before }}
 
   result:
-    # One stable check name for branch protection, whatever units a change affects.
+    # One stable check name for branch protection, whatever units a change affects. It runs only when
+    # a job failed or ran out of time: GitHub takes a skipped check for a passed one, and a job that
+    # says that everything is fine would wait for a runner longer than most checks take.
     name: units result
     needs: [plan, go, rust, typescript, images, platform, others]
-    if: always()
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     steps:
-      - name: Fail if any job failed or was cancelled
+      - name: Name the jobs that failed or ran out of time
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do
-            case "$result" in
-              success|skipped) ;;
-              *) exit 1 ;;
-            esac
-          done
+          jq -r 'to_entries[] | select(.value.result | . != "success" and . != "skipped")
+            | "::error::\(.key): \(.value.result)"' <<<"$NEEDS"
+          exit 1
