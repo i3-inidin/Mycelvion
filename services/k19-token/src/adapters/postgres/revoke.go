@@ -51,8 +51,8 @@ func (l *Ledger) Revoke(ctx context.Context, taken revocations.Revocation) (int,
 		if len(ended) == 0 {
 			return nil
 		}
-		names := texts(ended, func(id wire.ID) string { return string(id) })
-		if _, err := tx.Exec(ctx, endRows, names, string(ledger.Invalid), string(taken.Reason)); err != nil {
+		_, err = tx.Exec(ctx, endRows, texts(ended, plain), string(ledger.Invalid), string(taken.Reason))
+		if err != nil {
 			return err
 		}
 		return l.journal.Revoked(ctx, tx, taken, ended)

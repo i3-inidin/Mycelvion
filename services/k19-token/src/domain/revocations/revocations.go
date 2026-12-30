@@ -12,6 +12,9 @@ import (
 // Scope says what the tokens have in common that a revocation ends.
 type Scope string
 
+// Purpose is that of the runs in which K19 revokes on its own account (k03.catalogues.v1).
+const Purpose = "system.revocations"
+
 // The scopes of the evidence type h.token.revoked. A task is a run, as in k14.halt.v1.
 const (
 	Token        Scope = "token"
@@ -74,6 +77,8 @@ type Revocation struct {
 	Event wire.ID
 	// Number is its place in the order of all revocations; the ledger gives it.
 	Number int64
+	// Epoch is the one that begins with it, if it ends all tokens because the ledger was restored.
+	Epoch int64
 }
 
 // Basis is what counts for a revocation about a token.

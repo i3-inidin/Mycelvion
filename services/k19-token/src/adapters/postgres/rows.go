@@ -22,8 +22,8 @@ const (
 	// lockStep lets requests for the same plan step wait for each other, before the step has any row.
 	lockStep = "SELECT pg_advisory_xact_lock(hashtextextended($1, 19))"
 
-	selectRow = `SELECT claims, state, reason, has_left, key, request, content, run::text, reaches, seen,
-  authorized, signed_in FROM token `
+	selectRow = `SELECT claims, state, reason, has_left, key, coalesce(request, ''), coalesce(content, ''),
+  coalesce(run::text, ''), reaches, seen, authorized, signed_in FROM token `
 	rowByID = selectRow + "WHERE id = $1"
 	lockRow = rowByID + " FOR UPDATE"
 	// rowsBeside finds the tokens of a plan step and the one of the same request.
@@ -70,10 +70,15 @@ func readToken(row pgx.CollectableRow) (ledger.Token, error) {
 	var found ledger.Token
 	var claims []byte
 	var reaches []string
+	var authorized, signedIn *time.Time
 	err := row.Scan(&claims, &found.State, &found.Reason, &found.Left, &found.Key, &found.Request, &found.Content,
-		&found.Run, &reaches, &found.Seen, &found.Authorized, &found.SignedIn)
+		&found.Run, &reaches, &found.Seen, &authorized, &signedIn)
 	if err != nil {
 		return found, err
+	}
+	// Both are missing only for a token that the ledger had lost.
+	if authorized != nil && signedIn != nil {
+		found.Authorized, found.SignedIn = *authorized, *signedIn
 	}
 	if err := json.Unmarshal(claims, &found.Claims); err != nil {
 		return found, fmt.Errorf("claims in the ledger: %w", err)

@@ -4,7 +4,7 @@
 
 Issues the single-use token without which no tool acts. Design: [HLD](../../docs/components/K19-token-service/hld.md), [LLD](../../docs/components/K19-token-service/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k19.unavailable.not_built` until it is built. The rules are there: what makes a decision of K11 valid, what a token says, and how it lives and ends. So is the ledger in PostgreSQL that applies them; the unit does not open it yet.
+The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k19.unavailable.not_built` until it is built. The rules are there: what makes a decision of K11 valid, what a token says, and how it lives and ends. So is the ledger in PostgreSQL that applies them, and the comparison with the evidence chain that finds out whether the ledger has lost something; the unit does not use them yet.
 
 ## Contracts
 
@@ -24,7 +24,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 `go test ./...` in this directory, with Docker: the tests of the ledger start PostgreSQL in a container. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts.
 
-What must never happen is tested in three ways: the rules with generated sequences of requests, uses and revocations; the ledger with two instances that use the same tokens at the same moment; and the same while the connections to the database break.
+What must never happen is tested in four ways: the rules with generated sequences of requests, uses and revocations; the ledger with two instances that use the same tokens at the same moment; the same while the connections to the database break; and a ledger that is set back to every step of a generated history.
 
 ## Configuration
 

@@ -21,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/epochs"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/ledger"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/revocations"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/tokens"
@@ -44,6 +45,8 @@ type stage struct {
 	clock time.Time
 	// broken lets the journal fail.
 	broken error
+	// chain is what is proven.
+	chain epochs.Proven
 }
 
 // open returns the ledgers in an empty database.
@@ -89,6 +92,7 @@ func (s *stage) breaks(reason error) {
 
 // Used implements postgres.Journal.
 func (s *stage) Used(ctx context.Context, tx pgx.Tx, token ledger.Token) error {
+	s.prove(epochs.Proven{Consumed: []wire.ID{token.Claims.ID}})
 	return s.write(ctx, tx, "used", token)
 }
 
@@ -99,8 +103,26 @@ func (s *stage) Replaced(ctx context.Context, tx pgx.Tx, token ledger.Token) err
 
 // Revoked implements postgres.Journal.
 func (s *stage) Revoked(ctx context.Context, tx pgx.Tx, by revocations.Revocation, ended []wire.ID) error {
+	s.prove(epochs.Proven{Epoch: by.Epoch, Revision: by.Number})
 	text := fmt.Sprint(by.Reach, " ", by.Number, " ", len(ended))
 	return outbox.Put(ctx, tx, outbox.Message{ID: wire.NewID(), Kind: "revoked", Content: []byte(text)})
+}
+
+// prove adds something to the evidence chain.
+func (s *stage) prove(more epochs.Proven) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.chain.Issued = append(s.chain.Issued, more.Issued...)
+	s.chain.Consumed = append(s.chain.Consumed, more.Consumed...)
+	s.chain.Epoch = max(s.chain.Epoch, more.Epoch)
+	s.chain.Revision = max(s.chain.Revision, more.Revision)
+}
+
+// Proven implements epochs.Chain.
+func (s *stage) Proven(context.Context, time.Time) (epochs.Proven, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.chain, nil
 }
 
 // write puts the identifier of a token into the outbox.
