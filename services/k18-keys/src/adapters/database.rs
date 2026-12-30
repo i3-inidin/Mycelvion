@@ -4,6 +4,7 @@
 mod journal;
 mod keys;
 mod schema;
+mod sections;
 mod secure;
 
 use std::error::Error as _;

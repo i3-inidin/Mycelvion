@@ -1,8 +1,10 @@
 //! The facade: every use and every change of a key goes this way (K18 LLD 4.2). First the checks,
 //! then an entry in the journal, then the key store, then another entry, and only then the answer.
 
+mod attest;
 mod create;
 mod describe;
+mod evidence;
 mod proofs;
 mod publish;
 mod rotate;
@@ -17,9 +19,11 @@ use mycelvion_wire::{KeyRef, Timestamp};
 
 use super::Refusal;
 use super::admission::{Admission, Halts};
+use super::evidence::Evidence;
 use super::journal::{Journal, JournalRef, Outcome, Record};
 use super::keys::{KeyTable, KeyVersion};
 use super::rules::{Rule, Rules};
+use super::sections::Sections;
 use super::store::KeyStore;
 
 use proofs::Proofs;
@@ -38,6 +42,10 @@ pub struct Ports {
     pub store: Arc<dyn KeyStore>,
     /// The journal of this instance.
     pub journal: Arc<dyn Journal>,
+    /// The sections of all journals.
+    pub sections: Arc<dyn Sections>,
+    /// The evidence chain of K13.
+    pub evidence: Arc<dyn Evidence>,
     /// The halts of K14.
     pub halts: Arc<dyn Halts>,
 }
@@ -48,12 +56,15 @@ pub struct Facade {
     table: Arc<dyn KeyTable>,
     store: Arc<dyn KeyStore>,
     journal: Arc<dyn Journal>,
+    sections: Arc<dyn Sections>,
+    evidence: Arc<dyn Evidence>,
     proofs: Proofs,
 }
 
 impl Facade {
     /// Puts the facade together. It serves a purpose as soon as
-    /// [`look_after_store`](Self::look_after_store) has seen its keys work.
+    /// [`look_after_store`](Self::look_after_store) has seen its keys work and
+    /// [`look_after_evidence`](Self::look_after_evidence) how far K13 is.
     #[must_use]
     pub fn new(rules: Rules, ports: Ports) -> Self {
         Self {
@@ -62,6 +73,8 @@ impl Facade {
             table: ports.table,
             store: ports.store,
             journal: ports.journal,
+            sections: ports.sections,
+            evidence: ports.evidence,
         }
     }
 

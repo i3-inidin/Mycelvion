@@ -1,7 +1,5 @@
 //! What components do with keys, over real connections.
 
-use std::time::Duration;
-
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use mycelvion_jose_pq::{Algorithm, PublicKey};
@@ -9,11 +7,10 @@ use mycelvion_mldsa_mu::representative;
 use mycelvion_trust::halt::Scope;
 use mycelvion_wire::Hash;
 use serde_json::{Value, json};
-use tokio::time::sleep;
 
 use crate::caller::Caller;
 use crate::postgres::TestDatabase;
-use crate::running::watch;
+use crate::running::{until, watch};
 
 const PERSON: &str = "p-01h2xcejqtf2nbrexx3vqjhp41";
 const OTHER: &str = "p-01h2xcejqtf2nbrexx3vqjhp42";
@@ -81,17 +78,6 @@ async fn journal(database: &TestDatabase, caller: &Caller) -> Vec<String> {
         format!("{} {}", part("operation"), part("result"))
     };
     rows.iter().map(|row| line(row.get(0))).collect()
-}
-
-/// Waits until something has got around.
-async fn until(mut is_so: impl AsyncFnMut() -> bool) {
-    for _ in 0..200 {
-        if is_so().await {
-            return;
-        }
-        sleep(Duration::from_millis(50)).await;
-    }
-    panic!("it did not get around");
 }
 
 #[tokio::test]

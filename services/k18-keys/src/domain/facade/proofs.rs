@@ -182,6 +182,8 @@ impl Facade {
             ("halted", Some("the journal cannot be written".to_owned()))
         } else if known.outage().is_some() {
             ("halted", Some("the key store serves nothing".to_owned()))
+        } else if let Err(refusal) = self.admission.backlog().check() {
+            ("halted", Some(refusal.to_string()))
         } else if unserved.is_empty() {
             ("ready", None)
         } else {

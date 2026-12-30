@@ -12,5 +12,6 @@ mod postgres;
 mod rotation;
 mod running;
 mod schema;
+mod sections;
 mod stores;
 mod unit;

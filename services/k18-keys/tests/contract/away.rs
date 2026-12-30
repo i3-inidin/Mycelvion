@@ -6,14 +6,17 @@ use std::sync::Arc;
 use k18_keys::api::RULES;
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
+use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::facade::{Facade, Ports};
-use k18_keys::domain::journal::{Journal, JournalRef, Record};
+use k18_keys::domain::journal::{Chain, Journal, JournalRef, Record, Written};
 use k18_keys::domain::keys::{KeyTable, KeyVersion, Kind, Published};
 use k18_keys::domain::rules::Rules;
+use k18_keys::domain::sections::{Section, Sections};
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::Problem;
-use mycelvion_wire::{KeyRef, Timestamp};
+use mycelvion_jose_pq::SignatureSet;
+use mycelvion_wire::{EvidenceRef, Id, KeyRef, Timestamp};
 use zeroize::Zeroizing;
 
 /// Stands where nothing answers.
@@ -25,6 +28,8 @@ pub fn facade() -> Arc<Facade> {
         table: Arc::new(Away),
         store: Arc::new(Away),
         journal: Arc::new(Away),
+        sections: Arc::new(Away),
+        evidence: Arc::new(Away),
         halts: Arc::new(Away),
     };
     Arc::new(Facade::new(Rules::parse(RULES).unwrap(), ports))
@@ -96,6 +101,46 @@ impl KeyTable for Away {
 
     fn keeps_house(&self) -> Pending<'_, Result<bool, Refusal>> {
         no_database()
+    }
+}
+
+impl Sections for Away {
+    fn due(&self, _: Timestamp) -> Pending<'_, Result<Vec<Chain>, Refusal>> {
+        no_database()
+    }
+
+    fn entries<'a>(&'a self, _: &'a Chain) -> Pending<'a, Result<Vec<Written>, Refusal>> {
+        no_database()
+    }
+
+    fn add<'a>(&'a self, _: &'a Section) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
+    fn waiting(&self) -> Pending<'_, Result<Vec<Section>, Refusal>> {
+        no_database()
+    }
+
+    fn signed<'a>(&'a self, _: &'a Id, _: &'a SignatureSet) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
+    fn taken_over<'a>(&'a self, _: &'a Id, _: &'a EvidenceRef) -> Pending<'a, Result<(), Refusal>> {
+        no_database()
+    }
+
+    fn oldest(&self) -> Pending<'_, Result<Option<Timestamp>, Refusal>> {
+        no_database()
+    }
+
+    fn remove(&self, _: Timestamp) -> Pending<'_, Result<u64, Refusal>> {
+        no_database()
+    }
+}
+
+impl Evidence for Away {
+    fn take_over<'a>(&'a self, _: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        Box::pin(ready(Err(Refusal::Evidence("it is away".to_owned()))))
     }
 }
 

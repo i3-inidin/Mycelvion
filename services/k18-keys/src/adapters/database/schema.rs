@@ -7,11 +7,15 @@ use super::{Session, refusal};
 use crate::domain::Refusal;
 
 /// The steps in their order. One that has run anywhere never changes.
-const STEPS: [(&str, &str); 2] = [
+const STEPS: [(&str, &str); 3] = [
     ("0001_keys.sql", include_str!("migrations/0001_keys.sql")),
     (
         "0002_rotation.sql",
         include_str!("migrations/0002_rotation.sql"),
+    ),
+    (
+        "0003_sections.sql",
+        include_str!("migrations/0003_sections.sql"),
     ),
 ];
 

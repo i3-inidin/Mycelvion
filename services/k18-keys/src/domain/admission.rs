@@ -1,5 +1,6 @@
-//! Who may do what with which keys (K18 LLD 4.3): the rule, the person of a ring, halts and the
-//! rate, in this order. Whether the key itself exists and can be used comes only after that.
+//! Who may do what with which keys (K18 LLD 4.3): the rule, the person of a ring, halts, the
+//! evidence and the rate, in this order. Whether the key itself exists and can be used comes only
+//! after that.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -9,6 +10,7 @@ use mycelvion_contract::Problem;
 use mycelvion_wire::{KeyRef, Timestamp};
 
 use super::Refusal;
+use super::evidence::Backlog;
 use super::keys::Kind;
 use super::rate::Rates;
 use super::rings::Ring;
@@ -83,6 +85,7 @@ pub struct Admission {
     rules: Rules,
     rates: Rates,
     halts: Arc<dyn Halts>,
+    backlog: Backlog,
 }
 
 impl Admission {
@@ -93,7 +96,14 @@ impl Admission {
             rules,
             rates: Rates::default(),
             halts,
+            backlog: Backlog::default(),
         }
+    }
+
+    /// Returns what is known about the entries that K13 has not taken over.
+    #[must_use]
+    pub fn backlog(&self) -> &Backlog {
+        &self.backlog
     }
 
     /// Returns all rules.
@@ -120,7 +130,7 @@ impl Admission {
     /// # Errors
     ///
     /// Returns [`Refusal::Rule`] when the person of the ring is not behind the call, the problem of
-    /// a halt, or [`Refusal::Rate`].
+    /// a halt, [`Refusal::Evidence`], or [`Refusal::Rate`].
     pub fn check(
         &self,
         call: &Call,
@@ -133,6 +143,9 @@ impl Admission {
         }
         if !rule.continues(Stop::Halt) {
             self.halts.check(call)?;
+        }
+        if !rule.continues(Stop::Evidence) {
+            self.backlog.check()?;
         }
         let caller = call.caller.as_deref().unwrap_or_default();
         let (purpose, most) = (rule.purpose.as_str(), rule.max_per_second);

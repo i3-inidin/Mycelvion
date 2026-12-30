@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.14 (rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
+| **Version** | 30 Dec 2026, draft 0.15 (what the section of a journal says, how long it stays, and what stops when K13 does not take it, 4.3 and 4.6; rotation of wrapping keys and of the edge key, and how fast a halted key is replaced, 4.7; order of all checks, and what needs the person of a ring, 4.3; health and purposes without a key of their own, 4.4 and 4.11; keys belong to the installation or to a person, not to an area, 2; key rules as a contract file, 3 and 4.3; what goes on during a halt, 4.3; takeover of the journal, 4.6; a halted key, 4.7; a ring after its destruction, 4.8; Ed25519 signs a short statement instead of a hash, 4.2; a replaced version signs five minutes longer for callers that name it, 4.7; consumers of the contract; part 3 secrets and key `k18.secret`, ADR-0038; NATS JetStream in the package 5.1, ADR-0036; threat table names the K18-D7 exception, 7; path-pinned egress for domain-bound agent keys, G-51; egress of `k01-front`, `k01-voice` and the K20 code routes, 6.3; readiness item R-15 for feature switches; readiness check 5.5 and installation guide; legal hold in 4.8, ring creation by K12 in 4.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-features.md](lld-features.md): operator feature switches (ADR-0028) |
 | **Part 3** | [lld-secrets.md](lld-secrets.md): secrets held by components (ADR-0038) |
@@ -143,11 +143,12 @@ The facade checks in a fixed order and stops at the first failure:
 2. The key's purpose belongs to the component according to the key rule; the operation is allowed.
 3. If `user_bound`, to sign, to unwrap and to create the ring: the call carries the person's access token (audience `k18`), forwarded by the calling component, and its `sub` is the ring's holder (4.5). For `k02.order` its `auth_time` is at most 5 minutes old. The facade verifies the token with its own keys of `k02.access-token` and asks K02 only for the list of revocations. Wrapping opens nothing and needs no person.
 4. No halt from K14 for the call or the installation, and a current state of K14.
-5. Rate within `max_per_second`, counted per component and instance.
-6. The key exists, no halt names it, and its state allows the use (4.7).
-7. The key store has proven that it serves the purpose (4.11).
+5. K13 has taken over the journal up to 15 minutes ago (4.6), unless the purpose goes on without that.
+6. Rate within `max_per_second`, counted per component and instance.
+7. The key exists, no halt names it, and its state allows the use (4.7).
+8. The key store has proven that it serves the purpose (4.11).
 
-The journal has the reason of every refusal, except too many uses (5), which would fill it. If the reason cannot be written, the answer is `k18.halted.journal`.
+The journal has the reason of every refusal, except too many uses (6), which would fill it. If the reason cannot be written, the answer is `k18.halted.journal`.
 
 **During a halt** a purpose goes on only if it is needed to see, to prove or to end the halt (K14 LLD 3.9). The key rules say so with `continues: [halt]`: tokens and data of K02, checkpoints and personal parts of K13, releases of K14 and the TLS endpoint of K01. The same purposes work before K14 has given its first state, because K13, K02 and K14 need them to start. A halt of the key itself stops them too. Halts with the effect `read_only` stop crossing 3 and not the facade.
 
@@ -181,7 +182,7 @@ Default per deployment site and profile:
 
 For development and tests there is a `store-test` adapter with keys in memory, and in a file of the unit's state directory so that a restart finds them. The facade starts with it only if the `development` profile is set; in every other profile it refuses to start.
 
-**Health** (`GET /v1/health`) is `halted` while the journal cannot be written, the key store does not answer or no key of it has worked yet, and `degraded` while it does not serve every purpose. The answer names those purposes; the reasons are in the log. A halt of K14 changes nothing here, because K14 asks for the health to find out whether keys can be used.
+**Health** (`GET /v1/health`) is `halted` while the journal cannot be written, the key store does not answer, no key of it has worked yet or K13 is too far behind (4.6), and `degraded` while it does not serve every purpose. The answer names those purposes; the reasons are in the log. A halt of K14 changes nothing here, because K14 asks for the health to find out whether keys can be used.
 
 ### 4.5 Keys per user (I-13)
 
@@ -193,11 +194,12 @@ For development and tests there is a `store-test` adapter with keys in memory, a
 ### 4.6 Journal and evidence chain
 
 - Every facade instance keeps its own hash chain in the journal (sequence number, previous hash). It holds the chain with a lock of the database that ends with its connection; an instance that starts goes on with the first chain that nobody holds.
-- Every 1,000 entries or every minute, the facade signs a section with `k18.journal`. These signatures have no entries of their own; the section is their proof.
-- The facade writes every section as an entry `k18.journal.section` into K13 and repeats it with the same key until K13 has confirmed it. Only then may the facade remove journal entries older than 30 days.
+- Every 1,000 entries or every minute, the facade signs a section with `k18.journal` (`SignatureSet`, 4.11): the chain, its first and its last entry, and the hash of the last one, which stands for all entries before it. These signatures have no entries of their own; the section is their proof.
+- Before it signs, the facade follows the entries from the end of the last section. It never hands over a chain that is not what was written. Then nothing after that place gets into K13, and the facade halts like without K13.
+- The facade writes every section as an entry `k18.journal.section` into K13 and repeats it with the same key until K13 has confirmed it. Only then may the facade remove journal entries older than 30 days, section by section and together with the signature. The last section of a chain stays, because the chain goes on after it. K13 keeps all sections.
 - One instance at a time keeps house for all: it makes and hands over the sections of every chain, rotates keys and finishes destructions. A lock in the database says which one it is.
 - **Mutual dependency with K13:** K13 signs its checkpoints via the facade. These signatures appear in the journal like any other use. K13 includes them in the *next* checkpoint. This avoids a loop.
-- If K13 is unreachable for more than 15 minutes, the facade halts (except for `k13.checkpoint`, so K13 can start again). That is I-03. What counts is the age of the oldest entry that K13 has not taken over.
+- If K13 is unreachable for more than 15 minutes, the facade halts (except for `k13.checkpoint`, so K13 can start again). That is I-03. What counts is the age of the oldest entry that K13 has not taken over; every instance reads it every 5 seconds, and one that does not know it yet halts. K13 needs no key of K18 to take over a section, so both get out of this by themselves.
 
 ### 4.7 Rotation and verification keys
 

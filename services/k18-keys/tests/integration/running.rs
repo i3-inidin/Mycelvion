@@ -97,6 +97,7 @@ pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
         ("HEALTH_LISTEN", health.clone()),
         ("ISSUER", "https://k02.test".to_owned()),
         ("K02_ADDRESS", kernel.revoked.address().to_owned()),
+        ("K13_ADDRESS", kernel.chain.address().to_owned()),
         ("K14_ADDRESS", kernel.halts.address().to_owned()),
         ("K15_COLLECTOR_ADDRESS", collector.address().to_owned()),
         ("TELEMETRY_INTERVAL", "1s".to_owned()),
@@ -115,4 +116,15 @@ pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
     };
     let (ended, ()) = join!(unit(authority, values, stop.clone()), looking);
     ended.unwrap();
+}
+
+/// Waits until something has got around.
+pub async fn until(mut is_so: impl AsyncFnMut() -> bool) {
+    for _ in 0..400 {
+        if is_so().await {
+            return;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+    panic!("it did not get around");
 }

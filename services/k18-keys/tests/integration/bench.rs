@@ -8,15 +8,17 @@ use k18_keys::adapters::test_store::TestStore;
 use k18_keys::api::RULES;
 use k18_keys::domain::Refusal;
 use k18_keys::domain::admission::Halts;
+use k18_keys::domain::evidence::Evidence;
 use k18_keys::domain::facade::{Facade, Ports, SignOrder, Signed, UnwrapOrder, WrapOrder, Wrapped};
 use k18_keys::domain::journal::{Journal, JournalRef, Record};
 use k18_keys::domain::keys::{KeyVersion, Kind};
 use k18_keys::domain::rules::Rules;
+use k18_keys::domain::sections::Section;
 use k18_keys::domain::store::{Created, Input, KeyStore};
 use mycelvion_callctx::{Call, Pending};
 use mycelvion_contract::Problem;
 use mycelvion_jose_pq::Algorithm;
-use mycelvion_wire::KeyRef;
+use mycelvion_wire::{EvidenceRef, KeyRef};
 use zeroize::Zeroizing;
 
 use crate::postgres::TestDatabase;
@@ -101,6 +103,31 @@ impl KeyStore for Counted {
     }
 }
 
+/// Takes sections as K13 does, unless a test lets it be away.
+#[derive(Default)]
+pub struct Taken {
+    /// Set while it takes nothing.
+    pub is_away: Mutex<bool>,
+    /// What it has.
+    pub sections: Mutex<Vec<Section>>,
+}
+
+impl Evidence for Taken {
+    fn take_over<'a>(&'a self, section: &'a Section) -> Pending<'a, Result<EvidenceRef, Refusal>> {
+        if *self.is_away.lock().unwrap() {
+            let refusal = Refusal::Evidence("k13 is away".to_owned());
+            return Box::pin(ready(Err(refusal)));
+        }
+        let mut sections = self.sections.lock().unwrap();
+        sections.push(section.clone());
+        let place = EvidenceRef {
+            sequence: u64::try_from(sections.len()).unwrap(),
+            hash: section.content.last_hash.clone(),
+        };
+        Box::pin(ready(Ok(place)))
+    }
+}
+
 /// The keys that K14 has halted.
 #[derive(Default)]
 pub struct HaltedKeys(Mutex<Vec<String>>);
@@ -128,6 +155,8 @@ pub struct Bench {
     pub facade: Facade,
     /// Its journal.
     pub journal: Arc<Limited>,
+    /// The evidence chain that it writes to.
+    pub evidence: Arc<Taken>,
     /// The halts that it sees.
     pub halts: Arc<HaltedKeys>,
     /// Its database.
@@ -140,7 +169,7 @@ impl Bench {
     pub async fn new(lacks: Option<Kind>) -> Self {
         let database = TestDatabase::new().await;
         let access = database.access(database.sign_in()).await;
-        let table = Database::open(Arc::clone(&access)).await.unwrap();
+        let table = Arc::new(Database::open(Arc::clone(&access)).await.unwrap());
         let (entries, writer) = Entries::new(access);
         tokio::spawn(async { drop(writer.await) });
         let journal = Arc::new(Limited {
@@ -152,20 +181,25 @@ impl Bench {
             lacks,
             uses: Mutex::new(0),
         });
-        let halts = Arc::new(HaltedKeys::default());
+        let (evidence, halts) = (Arc::new(Taken::default()), Arc::new(HaltedKeys::default()));
         let (used_journal, used_store) = (Arc::clone(&journal), Arc::clone(&store));
-        let used_halts = Arc::clone(&halts);
+        let (used_evidence, used_halts) = (Arc::clone(&evidence), Arc::clone(&halts));
+        let sections = Arc::clone(&table);
         let ports = Ports {
-            table: Arc::new(table),
+            table,
             store: used_store,
             journal: used_journal,
+            sections,
+            evidence: used_evidence,
             halts: used_halts,
         };
         let facade = Facade::new(Rules::parse(RULES).unwrap(), ports);
         facade.look_after_store().await;
+        facade.look_after_evidence().await.unwrap();
         Self {
             facade,
             journal,
+            evidence,
             halts,
             database,
             store,

@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- The takeover of the journal by K13: sections of 1,000 entries or of a minute, signed with both keys of the journal. Without it all keys but those of K13's checkpoints stop after 15 minutes. Entries that K13 has go after 30 days.
 - New versions of keys: by age, at once for a key that K14 has halted, and with `rotateKey` for the key of the edge. A halted signing key is locked for good.
 - The operations `sign`, `wrap`, `unwrap`, `createKey`, `getKey`, `jwksForPurpose`, `jwksAll` and `health` of `k18.key-service.v1`. Every use is checked by rule, person, halt and rate, and is in the journal before it happens and before its result leaves.
 - Reports to K15: measurements, steps of runs and log lines.
