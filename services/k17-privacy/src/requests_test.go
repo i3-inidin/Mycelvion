@@ -26,16 +26,21 @@ const words = "Mia Sample does not want to be here any more"
 
 // dataRequest is what K01 gets about a request.
 type dataRequest struct {
-	ID       wire.ID          `json:"id"`
-	Kind     string           `json:"kind"`
-	Subject  wire.Pseudonym   `json:"subject"`
-	OnBehalf bool             `json:"on_behalf"`
-	Note     string           `json:"note"`
-	State    string           `json:"state"`
-	Due      string           `json:"due"`
-	Delayed  bool             `json:"delayed"`
-	Evidence wire.EvidenceRef `json:"evidence"`
-	Holders  []struct {
+	ID        wire.ID          `json:"id"`
+	Kind      string           `json:"kind"`
+	Subject   wire.Pseudonym   `json:"subject"`
+	OnBehalf  bool             `json:"on_behalf"`
+	Note      string           `json:"note"`
+	State     string           `json:"state"`
+	Due       string           `json:"due"`
+	Delayed   bool             `json:"delayed"`
+	Evidence  wire.EvidenceRef `json:"evidence"`
+	Decisions []struct {
+		Decision      string `json:"decision"`
+		Holder        string `json:"holder"`
+		Justification string `json:"justification"`
+	} `json:"decisions"`
+	Holders []struct {
 		Component   string    `json:"component"`
 		State       string    `json:"state"`
 		Export      bool      `json:"export"`

@@ -22,8 +22,9 @@ import (
 
 const (
 	unfinished = "SELECT id::text FROM data_request WHERE ended IS NULL ORDER BY id"
-	// lockFree leaves out a request that somebody else is changing at the moment. The next round sees it.
-	lockFree = lockRequest + " SKIP LOCKED"
+	// lockFree leaves out a request that has ended in the meantime, or that somebody else is changing at the
+	// moment. The next round sees it.
+	lockFree = "SELECT id FROM data_request WHERE id = $1 AND ended IS NULL FOR UPDATE SKIP LOCKED"
 	// heldFor returns the holders whose data of a person a legal hold keeps.
 	heldFor = `SELECT DISTINCT unnest(holders) FROM legal_hold JOIN legal_hold_person ON hold = id
 WHERE person = $1 AND ` + inForce
@@ -99,7 +100,7 @@ func (r *Requests) unfinished(ctx context.Context) (found []wire.ID, err error) 
 	return found, err
 }
 
-// proceed does what is due in one request and returns it; nil if somebody else has it at the moment.
+// proceed does what is due in one request and returns it; nil if it has ended or somebody else has it.
 func (r *Requests) proceed(ctx context.Context, id wire.ID) (request *requests.Request, err error) {
 	ctx, cancel := callctx.With(ctx, callctx.NewCall(privacy.Purpose))
 	defer cancel()

@@ -73,6 +73,8 @@ type Request struct {
 	Ended   time.Time
 	Refused bool
 	Parts   []Part
+	// Decisions are those of the controller, in their order.
+	Decisions []Decision
 }
 
 // Holder is a component that a new request asks.
@@ -132,14 +134,18 @@ const (
 	WasConfirmed Change = "confirmed"
 	WasResumed   Change = "resumed"
 	WasDelayed   Change = "delayed"
+	WasSettled   Change = "settled"
+	WasRejected  Change = "rejected"
 )
 
 // Step is a change of a request with what belongs to it.
 type Step struct {
 	Change Change
-	// Holder and Result are those of a confirmation.
+	// Holder is the one that has confirmed, or whose part is settled; Result is what it has confirmed.
 	Holder string
 	Result Result
+	// Reason is the justification of a decision. Only its hash leaves K17.
+	Reason string
 	// Missing are the holders without a confirmation when the request is delayed.
 	Missing []string
 }

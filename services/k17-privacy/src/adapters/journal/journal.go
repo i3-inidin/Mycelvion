@@ -92,6 +92,11 @@ func (j *Journal) Changed(
 		fields["holder"], fields["result"] = step.Holder, step.Result
 	case requests.WasDelayed:
 		fields["missing"] = step.Missing
+	case requests.WasSettled:
+		fields["holder"] = step.Holder
+	}
+	if step.Reason != "" {
+		fields["reason_hash"] = wire.SHA256([]byte(step.Reason))
 	}
 	return j.chain.Write(ctx, entry)
 }
@@ -116,6 +121,17 @@ func (j *Journal) Late(
 	return j.tell(ctx, tx, "k17.request.delayed", map[string]any{
 		"request": request.ID, "kind": request.Kind, "due": wire.At(request.Due), "missing": missing,
 		"evidence": entry,
+	})
+}
+
+// Ended tells that a request has ended.
+func (j *Journal) Ended(ctx context.Context, tx pgx.Tx, request requests.Request, entry wire.EvidenceRef) error {
+	kind := "k17.request.completed"
+	if request.Refused {
+		kind = "k17.request.rejected"
+	}
+	return j.tell(ctx, tx, kind, map[string]any{
+		"request": request.ID, "kind": request.Kind, "subject": request.Subject, "evidence": entry,
 	})
 }
 

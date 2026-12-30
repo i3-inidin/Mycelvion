@@ -16,21 +16,22 @@ import (
 
 // requestRow is a request as it is stored, in the order of selectRequests. The note is sealed.
 type requestRow struct {
-	ID       wire.ID
-	Kind     requests.Kind
-	Subject  wire.Pseudonym
-	Opener   wire.Pseudonym
-	Area     wire.Area
-	Note     *keys.Sealed
-	Opened   time.Time
-	Due      time.Time
-	Evidence *wire.EvidenceRef
-	Resumed  *wire.EvidenceRef
-	Told     bool
-	Delayed  *time.Time
-	Ended    *time.Time
-	Rejected bool
-	Parts    []partRow
+	ID        wire.ID
+	Kind      requests.Kind
+	Subject   wire.Pseudonym
+	Opener    wire.Pseudonym
+	Area      wire.Area
+	Note      *keys.Sealed
+	Opened    time.Time
+	Due       time.Time
+	Evidence  *wire.EvidenceRef
+	Resumed   *wire.EvidenceRef
+	Told      bool
+	Delayed   *time.Time
+	Ended     *time.Time
+	Rejected  bool
+	Parts     []partRow
+	Decisions []decisionRow
 }
 
 // partRow is the part of a holder as it is stored.
@@ -45,6 +46,14 @@ type partRow struct {
 	Evidence  *wire.EvidenceRef      `json:"evidence"`
 }
 
+// decisionRow is a decision of the controller as it is stored.
+type decisionRow struct {
+	Decision      requests.Verdict `json:"decision"`
+	Holder        string           `json:"holder"`
+	Justification *keys.Sealed     `json:"justification"`
+	At            time.Time        `json:"at"`
+}
+
 // readRequests returns the rows of a statement that begins with selectRequests.
 func readRequests(ctx context.Context, tx pgx.Tx, statement string, arguments ...any) ([]requestRow, error) {
 	rows, err := tx.Query(ctx, statement, arguments...)
@@ -54,13 +63,14 @@ func readRequests(ctx context.Context, tx pgx.Tx, statement string, arguments ..
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[requestRow])
 }
 
-// request returns the request without its note. Whether a holder can hand data over is what the registry
+// request returns the request without its texts. Whether a holder can hand data over is what the registry
 // says now, so that a holder can confirm as soon as it names an export.
 func (r requestRow) request(holders []requests.Holder) requests.Request {
 	found := requests.Request{
 		ID: r.ID, Kind: r.Kind, Subject: r.Subject, Opener: r.Opener, Area: r.Area, Opened: r.Opened, Due: r.Due,
 		Evidence: value(r.Evidence), Resumed: value(r.Resumed), Told: r.Told, Delayed: value(r.Delayed),
 		Ended: value(r.Ended), Refused: r.Rejected, Parts: make([]requests.Part, len(r.Parts)),
+		Decisions: make([]requests.Decision, len(r.Decisions)),
 	}
 	for index, each := range r.Parts {
 		found.Parts[index] = requests.Part{
@@ -71,6 +81,9 @@ func (r requestRow) request(holders []requests.Holder) requests.Request {
 				return holder.Component == each.Component && holder.Exports
 			}),
 		}
+	}
+	for index, each := range r.Decisions {
+		found.Decisions[index] = requests.Decision{Verdict: each.Decision, Holder: each.Holder, At: each.At}
 	}
 	return found
 }

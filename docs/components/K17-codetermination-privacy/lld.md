@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.13 (when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
+| **Version** | 30 Dec 2026, draft 0.14 (what the controller can decide when 3.3; when a held holder is asked again 3.1; review of a hold after a refused release and who can be named 3.1; halts 3.5; order of an erasure 3.3; repeated events and how long a holder keeps a request 3.2; holder registry as a contract 2; what a holder does 3.2; states, deadline and decisions 3.3; keys and proof package 3.4; evidence and events 3.5; two people and register of legal holds 3.1; holders call on their own account; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; review of people-related agents; attestation records 6) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml) with [`k17-privacy.holds.yaml`](../../../contracts/k17-privacy.holds.yaml) and [`k17-privacy.schemas.yaml`](../../../contracts/k17-privacy.schemas.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml), [`k17-holders.yaml`](../../../contracts/k17-holders.yaml), [`k17-errors.yaml`](../../../contracts/k17-errors.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -111,8 +111,10 @@ The state follows from the parts of the holders and is not set by anybody. There
 
 **Decisions** need `privacy.manage` and a justification, which the person concerned can read:
 
-- `settle` closes the `partial` part of a holder. For an erasure the data protection officer names those of the listed objects that are to be erased; K17 has K09 erase them on behalf of that person (`POST /v1/erasures`) and settles the part when K09 has accepted.
-- `reject` ends a request that is not complete (GDPR Art. 12(4)). What holders have done until then stays done; those that have not acted drop the request (`k17.request.rejected`).
+- `settle` closes the `partial` part of a holder. For an erasure the data protection officer names those of the listed objects that are to be erased; K17 has K09 erase them on behalf of that person (`POST /v1/erasures`) and settles the part when K09 has accepted. All others stay. No other holder erases single objects, and nothing is erased that K09 has not listed.
+- `reject` ends a request that still waits for a holder, a decision or the end of a legal hold (GDPR Art. 12(4)). What holders have done until then stays done; those that have not acted drop the request (`k17.request.rejected`). When everything is confirmed, there is nothing left to refuse.
+
+Who has decided is in the evidence chain; the request shows the decision and its justification.
 
 ### 3.4 Keys and proof package
 

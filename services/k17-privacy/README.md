@@ -8,7 +8,8 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 |---|---|
 | Legal holds with two people, register, answers to holders, reviews (LLD 3.1) | built |
 | Requests of people: opening, the order of the holders, confirmations, deadline (LLD 3, 3.3) | built |
-| Decisions of the controller, handing over the data of an access request (LLD 3, 3.3) | `k17.unavailable.not_built` |
+| Decisions of the controller (LLD 3.3) | built |
+| Handing over the data of an access request (LLD 3) | `k17.unavailable.not_built` |
 | Destruction of keys, proof package (LLD 3.4) | `k17.unavailable.not_built` |
 | Fact sheet, records of processing, pilot mode (LLD 4 and 5) | `k17.unavailable.not_built` |
 
@@ -20,6 +21,7 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | `k17.events.v1` | 0.3 | published |
 | `k17.holders.v1` | 0.2 | who keeps data of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1` | – | called: whether a person can be named in an area |
+| `k09.retrieval.v1` | 0.12 | called: erases the objects that the controller has chosen |
 | `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -28,7 +30,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory; the tests start PostgreSQL and NATS in containers. The rules of requests and legal holds are tested without anything else (`src/domain`). The tests in `src` run the whole unit: stand-ins answer for the trust kernel and for the directory of K02, a consumer follows the events, and a simulated K16 does what a holder does ([privacytest](../../libs/go-privacy/README.md)). The clock of the unit belongs to the test. One test checks every operation of the contracts.
+`go test ./...` in this directory; the tests start PostgreSQL and NATS in containers. The rules of requests and legal holds are tested without anything else (`src/domain`). The tests in `src` run the whole unit: stand-ins answer for the trust kernel, for the directory of K02 and for K09, a consumer follows the events, and a simulated K16 does what a holder does ([privacytest](../../libs/go-privacy/README.md)). The clock of the unit belongs to the test. One test checks every operation of the contracts.
 
 ## Configuration
 
@@ -37,6 +39,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | Setting | Meaning |
 |---|---|
 | `FACTS_ADDRESS` | Where K02 answers questions about people, if its directory is a unit of its own; otherwise `K02_ADDRESS` |
+| `K09_ADDRESS` | Where K09 erases objects that the controller has chosen |
 
 ## Operations
 
@@ -50,7 +53,7 @@ Health as in every unit. Notices that need somebody although the unit works:
 | `requests of people: they wait: <reason>` | Nobody is asked again and no deadline is looked at, e.g. because K13 does not take entries; the next look follows after a minute |
 | `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
 
-Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open a request without K13 and K18, and no confirmation counts without K13. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
+Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open or decide a request without K13 and K18, and no confirmation counts without K13. Without K09 a decision that erases objects changes nothing and can be repeated. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
 
 A request shows `open` until the event transport has its first event, and every holder that has not confirmed stays `waiting`, also after the due date.
 
@@ -62,6 +65,7 @@ One log line per request, without content.
 - Everybody can open and see their own requests without a right. So the unit itself refuses agents and every other purpose than `audit` there.
 - A holder confirms only its own part: the certificate names it. It confirms a round, so a late confirmation from before the erasure in K02 counts for nothing.
 - Nobody can complete a request without a holder.
+- A decision about a request needs `privacy.manage` in its area. K09 erases objects in the name of the person who decides, and only those that it has listed itself.
 - Nobody confirms their own proposal, neither of a hold nor of its release. An attempt is in the evidence chain.
 - A change takes effect only after K13 has taken its entry. The entry has the holders, the number of people and the hash of the justification, never the case or a person.
 - Case references, justifications and the notes of people are sealed with `k17.data` before they reach the database. Pseudonyms are in the clear there, because holders ask with them.

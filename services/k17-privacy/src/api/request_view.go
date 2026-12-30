@@ -11,19 +11,20 @@ import (
 
 // dataRequest is a request.
 type dataRequest struct {
-	ID       wire.ID          `json:"id"`
-	Kind     requests.Kind    `json:"kind"`
-	Subject  wire.Pseudonym   `json:"subject"`
-	OnBehalf bool             `json:"on_behalf"`
-	Area     wire.Area        `json:"area"`
-	Note     string           `json:"note,omitzero"`
-	State    requests.State   `json:"state"`
-	Opened   wire.Timestamp   `json:"opened"`
-	Due      wire.Timestamp   `json:"due"`
-	Delayed  bool             `json:"delayed"`
-	Holders  []holderPart     `json:"holders"`
-	Ended    wire.Timestamp   `json:"ended,omitzero"`
-	Evidence wire.EvidenceRef `json:"evidence"`
+	ID        wire.ID          `json:"id"`
+	Kind      requests.Kind    `json:"kind"`
+	Subject   wire.Pseudonym   `json:"subject"`
+	OnBehalf  bool             `json:"on_behalf"`
+	Area      wire.Area        `json:"area"`
+	Note      string           `json:"note,omitzero"`
+	State     requests.State   `json:"state"`
+	Opened    wire.Timestamp   `json:"opened"`
+	Due       wire.Timestamp   `json:"due"`
+	Delayed   bool             `json:"delayed"`
+	Holders   []holderPart     `json:"holders"`
+	Decisions []decisionMade   `json:"decisions,omitempty"`
+	Ended     wire.Timestamp   `json:"ended,omitzero"`
+	Evidence  wire.EvidenceRef `json:"evidence"`
 }
 
 // holderPart is the part of one holder. While it waits, an earlier confirmation is not shown, because it
@@ -39,6 +40,14 @@ type holderPart struct {
 	ObjectsOpen  int                `json:"objects_open,omitzero"`
 	Objects      []wire.ID          `json:"objects,omitempty"`
 	Note         string             `json:"note,omitzero"`
+}
+
+// decisionMade is what the controller has decided.
+type decisionMade struct {
+	Decision      requests.Verdict `json:"decision"`
+	Holder        string           `json:"holder,omitzero"`
+	Justification string           `json:"justification"`
+	At            wire.Timestamp   `json:"at"`
 }
 
 // showRequest returns a request as the contract has it. Which objects of others mention the person is
@@ -63,6 +72,11 @@ func showRequest(request requests.Request, officer bool) dataRequest {
 			}
 		}
 		shown.Holders[index] = part
+	}
+	for _, each := range request.Decisions {
+		shown.Decisions = append(shown.Decisions, decisionMade{
+			Decision: each.Verdict, Holder: each.Holder, Justification: each.Justification, At: wire.At(each.At),
+		})
 	}
 	return shown
 }

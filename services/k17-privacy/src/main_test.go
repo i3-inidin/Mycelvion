@@ -16,6 +16,6 @@ func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 // The event transport is not there, which must not stop the unit.
 func TestContracts(t *testing.T) {
 	settings := storetest.Settings(t, servicetest.New(t))
-	settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
+	settings["EVENTS_ADDRESS"], settings["K09_ADDRESS"] = "127.0.0.1:1", "https://127.0.0.1:1"
 	contracttest.Check(t, contracttest.Unit{Component: component(), Settings: settings, NoHalts: true})
 }
