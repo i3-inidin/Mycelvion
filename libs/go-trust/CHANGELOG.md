@@ -20,3 +20,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - Every unit of K02 and K14 can name the person of an entry, not only the one with the name of the component.
+- The stand-ins for K13 and K18 say whether they work, for components that watch them.

@@ -76,16 +76,28 @@ func startVault(kernel *Kernel) *Vault {
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,
-		"createKey": vault.create,
+		"createKey": vault.create, "health": vault.health,
 	})
 	return vault
 }
 
-// Fail lets every use of a key fail with a reason such as halted.provider; an empty reason ends that.
+// Fail lets every use of a key fail with a reason such as halted.provider, and the key service says
+// that it is halted; an empty reason ends that.
 func (v *Vault) Fail(reason string) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.failure = reason
+}
+
+// health says whether keys can be used.
+func (v *Vault) health(context.Context, *server.Request) (*server.Answer, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	state := "ready"
+	if v.failure != "" {
+		state = "halted"
+	}
+	return server.JSON(http.StatusOK, map[string]any{"state": state, "adapters": []any{}}), nil
 }
 
 // Used returns how often an operation such as "sign k19.action-token" took place.

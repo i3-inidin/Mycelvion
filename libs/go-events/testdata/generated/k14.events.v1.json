@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k14-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k14-events.asyncapi.yaml contracts/k14-halt.schemas.yaml by tools/contracts/generate.py",
  "contract": "k14.events.v1",
- "version": "0.1.1",
+ "version": "0.2.0",
  "consumers": [
   "k02",
   "k06",
@@ -72,6 +72,49 @@
     "type": "string",
     "format": "date-time"
    },
+   "k14-halt.Scope": {
+    "description": "What a halt covers (K14 LLD 2). Halts of scope system come only from the watchers of K14; they cover the whole installation, need no second person and end when their signal returns.\n",
+    "type": "string",
+    "enum": [
+     "installation",
+     "area",
+     "agent",
+     "tool",
+     "action_type",
+     "task",
+     "token",
+     "key",
+     "system"
+    ]
+   },
+   "k14-halt.Target": {
+    "description": "What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run of the task, the jti of the token, or the key with its version. Installation and system have none.\n",
+    "type": "string",
+    "maxLength": 256,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+   },
+   "k14-halt.Effect": {
+    "description": "stop: every call the halt covers. read_only: actions and the components that take part in them; reading and models go on.\n",
+    "type": "string",
+    "enum": [
+     "stop",
+     "read_only"
+    ]
+   },
+   "k14-halt.ReasonCode": {
+    "description": "evidence_missing and keys_unavailable come only from the watchers of K14; state_lost is the halt with which K14 begins after the loss of its own data (K14 LLD 3.8).\n",
+    "type": "string",
+    "enum": [
+     "incident",
+     "misuse",
+     "test",
+     "report",
+     "other",
+     "evidence_missing",
+     "keys_unavailable",
+     "state_lost"
+    ]
+   },
    "event.halts.halted": {
     "allOf": [
      {
@@ -92,20 +135,19 @@
           "$ref": "#/$defs/common.Id"
          },
          "scope": {
-          "type": "string"
+          "$ref": "#/$defs/k14-halt.Scope"
          },
          "target": {
-          "type": "string"
+          "$ref": "#/$defs/k14-halt.Target"
          },
          "effect": {
-          "type": "string",
-          "enum": [
-           "stop",
-           "read_only"
-          ]
+          "$ref": "#/$defs/k14-halt.Effect"
          },
          "reason": {
-          "type": "string"
+          "$ref": "#/$defs/k14-halt.ReasonCode"
+         },
+         "returned": {
+          "type": "boolean"
          }
         }
        }

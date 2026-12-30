@@ -1,0 +1,234 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k14-halt.schemas"
+title: "Data types of k14.halt.v1"
+description: >
+  Schemas of k14-halt.openapi.yaml and k14-events.asyncapi.yaml, in a file of their own to keep the
+  contract within the size target (guideline 2.2). Part of k14.halt.v1; versioned with it.
+x-mycelvion-contract: k14.halt.v1
+$defs:
+  Scope:
+    description: >
+      What a halt covers (K14 LLD 2). Halts of scope system come only from the watchers of K14; they
+      cover the whole installation, need no second person and end when their signal returns.
+    type: string
+    enum: [installation, area, agent, tool, action_type, task, token, key, system]
+  Target:
+    description: >
+      What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run
+      of the task, the jti of the token, or the key with its version. Installation and system have none.
+    type: string
+    maxLength: 256
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+  Effect:
+    description: >
+      stop: every call the halt covers. read_only: actions and the components that take part in them;
+      reading and models go on.
+    type: string
+    enum: [stop, read_only]
+  ReasonCode:
+    description: >
+      evidence_missing and keys_unavailable come only from the watchers of K14; state_lost is the halt
+      with which K14 begins after the loss of its own data (K14 LLD 3.8).
+    type: string
+    enum: [incident, misuse, test, report, other, evidence_missing, keys_unavailable, state_lost]
+  ReviewRef:
+    description: Reference to the documented review that stands in for the second person (K14 LLD 3.3)
+    type: string
+    maxLength: 256
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+  HaltOrder:
+    description: >
+      Without an access token only K21 orders, by rule, and only for an agent, a tool or an action type.
+    type: object
+    required: [scope, effect, reason]
+    properties:
+      scope:
+        type: string
+        enum: [installation, area, agent, tool, action_type, task, token, key]
+      target: { $ref: "#/$defs/Target" }
+      effect: { $ref: "#/$defs/Effect" }
+      reason:
+        type: object
+        required: [code]
+        properties:
+          code: { type: string, enum: [incident, misuse, test, report, other] }
+          text:
+            description: For the people who decide about the release; stays in K14
+            type: string
+            maxLength: 500
+        additionalProperties: false
+      review_ref: { $ref: "#/$defs/ReviewRef" }
+    additionalProperties: false
+    oneOf:
+      - properties: { scope: { const: installation }, target: false }
+      - properties: { scope: { const: area }, target: { $ref: "common.yaml#/$defs/Area" }, review_ref: false }
+        required: [target]
+      - properties: { scope: { const: agent }, target: { pattern: "^a-[0-9a-z]{26}$" }, review_ref: false }
+        required: [target]
+      - properties: { scope: { enum: [tool, action_type] }, review_ref: false }
+        required: [target]
+      - properties: { scope: { enum: [task, token] }, target: { $ref: "common.yaml#/$defs/Id" }, review_ref: false }
+        required: [target]
+      - properties: { scope: { const: key }, target: { $ref: "common.yaml#/$defs/KeyRef" }, review_ref: false }
+        required: [target]
+  Halt:
+    description: A halt with the people and texts behind it, for those who may see halts.
+    type: object
+    required: [id, scope, effect, reason, state, authors, created]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      scope: { $ref: "#/$defs/Scope" }
+      target: { $ref: "#/$defs/Target" }
+      effect:
+        description: As ordered; during the observation a halt stops actions only
+        $ref: "#/$defs/Effect"
+      reason:
+        type: object
+        required: [code]
+        properties:
+          code: { $ref: "#/$defs/ReasonCode" }
+          text: { type: string, maxLength: 500 }
+        additionalProperties: false
+      review_ref: { $ref: "#/$defs/ReviewRef" }
+      state:
+        description: >
+          pending: waits for the second person and stops nothing yet. active: in force. observation:
+          released, but it still stops actions, and a new halt or an anomaly makes it active again.
+          released: over. lapsed: over without ever being in force, because nobody confirmed it in time.
+        type: string
+        enum: [pending, active, observation, released, lapsed]
+      authors:
+        description: Who ordered it, then who confirmed it; s-k21 stands for a rule, s-k14 for K14 itself
+        type: array
+        minItems: 1
+        maxItems: 2
+        items: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
+      created: { $ref: "common.yaml#/$defs/Timestamp" }
+      confirm_until:
+        description: Until then the second person can confirm; only while pending
+        $ref: "common.yaml#/$defs/Timestamp"
+      observation_until: { $ref: "common.yaml#/$defs/Timestamp" }
+      released:
+        description: End of a halt that is released or lapsed
+        $ref: "common.yaml#/$defs/Timestamp"
+      release: { $ref: "#/$defs/Release" }
+      follow_ups:
+        type: array
+        items: { $ref: "#/$defs/FollowUp" }
+    additionalProperties: false
+  Release:
+    description: The release by people; a system halt that ends by itself has none.
+    type: object
+    required: [approvals, observation_minutes]
+    properties:
+      approvals:
+        type: array
+        minItems: 1
+        maxItems: 2
+        items:
+          type: object
+          required: [author, justification, approved]
+          properties:
+            author: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
+            justification: { type: string, maxLength: 1000 }
+            approved: { $ref: "common.yaml#/$defs/Timestamp" }
+          additionalProperties: false
+      confirm_until:
+        description: Until then the second person can approve; only while one is missing
+        $ref: "common.yaml#/$defs/Timestamp"
+      observation_minutes: { type: integer, minimum: 1 }
+      statement:
+        description: The signed release (key purpose k14.release); only in the answer of getHalt
+        allOf:
+          - $ref: "common.yaml#/$defs/SignatureSet"
+          - properties:
+              payload:
+                contentMediaType: application/json
+                contentSchema: { $ref: "#/$defs/ReleaseStatement" }
+    additionalProperties: false
+  ReleaseStatement:
+    description: What K14 signs when people release a halt (K14 LLD 3.4).
+    type: object
+    required: [type, installation, halt, scope, effect, approvals, observation_minutes, issued]
+    properties:
+      type: { const: mycelvion.halt-release.v1 }
+      installation: { type: string }
+      halt: { $ref: "common.yaml#/$defs/Id" }
+      scope: { $ref: "#/$defs/Scope" }
+      target: { $ref: "#/$defs/Target" }
+      effect: { $ref: "#/$defs/Effect" }
+      approvals:
+        type: array
+        minItems: 1
+        maxItems: 2
+        items:
+          type: object
+          required: [author, justification_hash, approved]
+          properties:
+            author: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
+            justification_hash: { $ref: "common.yaml#/$defs/Hash" }
+            approved: { $ref: "common.yaml#/$defs/Timestamp" }
+          additionalProperties: false
+      observation_minutes: { type: integer, minimum: 1 }
+      issued: { $ref: "common.yaml#/$defs/Timestamp" }
+    additionalProperties: false
+  FollowUp:
+    description: >
+      What K14 has to order from another component because of the halt, besides the state and the events
+      that everybody follows (K14 LLD 3.6).
+    type: object
+    required: [component]
+    properties:
+      component: { type: string, pattern: "^k[0-9]{2}$" }
+      done:
+        description: When the component confirmed it; absent as long as K14 tries
+        $ref: "common.yaml#/$defs/Timestamp"
+    additionalProperties: false
+  CurrentHalt:
+    description: A halt in force as every component sees it, without the people and texts behind it.
+    type: object
+    required: [id, scope, effect, reason, state, created]
+    properties:
+      id: { $ref: "common.yaml#/$defs/Id" }
+      scope: { $ref: "#/$defs/Scope" }
+      target: { $ref: "#/$defs/Target" }
+      effect:
+        description: What it stops now, so read_only during the observation
+        $ref: "#/$defs/Effect"
+      reason:
+        type: object
+        required: [code]
+        properties:
+          code: { $ref: "#/$defs/ReasonCode" }
+        additionalProperties: false
+      state: { type: string, enum: [active, observation] }
+      created: { $ref: "common.yaml#/$defs/Timestamp" }
+      observation_until: { $ref: "common.yaml#/$defs/Timestamp" }
+    additionalProperties: false
+  State:
+    type: object
+    required: [version, issued, halts]
+    properties:
+      version:
+        description: >
+          Grows with every change, also over the loss of all nodes of K14; an older one is never a
+          confirmation of a newer one
+        type: integer
+      issued: { $ref: "common.yaml#/$defs/Timestamp" }
+      evidence_chain:
+        description: missing as long as the halt evidence_missing is active
+        type: string
+        enum: [ok, missing]
+      halts:
+        description: Every halt that is active or in observation
+        type: array
+        items: { $ref: "#/$defs/CurrentHalt" }
+  KeepAlive:
+    type: object
+    required: [version, issued]
+    properties:
+      version:
+        description: Version of the state that is still current
+        type: integer
+      issued: { $ref: "common.yaml#/$defs/Timestamp" }
