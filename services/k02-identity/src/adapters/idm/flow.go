@@ -93,23 +93,12 @@ func (c *Connection) Complete(
 // redeem exchanges a code for the id_token of the person. The IDM's other tokens are dropped: K02
 // needs none (K02 LLD 5.6 will).
 func (c *Connection) redeem(ctx context.Context, from *provider, verifier, code string) (string, error) {
-	proof, err := c.assertion(ctx)
-	if err != nil {
-		return "", err
-	}
-	form := url.Values{
+	status, text, err := c.exchange(ctx, from, url.Values{
 		"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {c.settings.Redirect},
-		"client_id": {c.settings.ClientID}, "code_verifier": {verifier},
-		"client_assertion_type": {assertionType}, "client_assertion": {proof},
-	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, from.Token, strings.NewReader(form.Encode()))
+		"code_verifier": {verifier},
+	})
 	if err != nil {
-		return "", err
-	}
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	status, text, err := c.ask(request)
-	if err != nil {
-		return "", fmt.Errorf("%w: redeem a code: %w", signin.ErrNoIDM, err)
+		return "", fmt.Errorf("redeem a code: %w", err)
 	}
 	var read struct {
 		Token string `json:"id_token"`
@@ -128,6 +117,27 @@ func (c *Connection) redeem(ctx context.Context, from *provider, verifier, code 
 	}
 	// Anything else is not about the person, e.g. invalid_client when the IDM does not know K02's key.
 	return "", fmt.Errorf("%w: it does not redeem a code, status %d, error %.80q", signin.ErrNoIDM, status, read.Error)
+}
+
+// exchange asks the IDM for a token. K02 proves itself with a statement that it signs.
+func (c *Connection) exchange(ctx context.Context, from *provider, form url.Values) (int, []byte, error) {
+	proof, err := c.assertion(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	form.Set("client_id", c.settings.ClientID)
+	form.Set("client_assertion_type", assertionType)
+	form.Set("client_assertion", proof)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, from.Token, strings.NewReader(form.Encode()))
+	if err != nil {
+		return 0, nil, err
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	status, text, err := c.ask(request)
+	if err != nil {
+		return 0, nil, fmt.Errorf("%w: %w", signin.ErrNoIDM, err)
+	}
+	return status, text, nil
 }
 
 // assertion returns a statement by which the IDM recognises K02 (RFC 7523). It is good for one use,
