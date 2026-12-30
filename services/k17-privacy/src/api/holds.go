@@ -64,10 +64,8 @@ type holdReference struct {
 func show(hold holds.Hold) legalHold {
 	shown := legalHold{
 		ID: hold.ID, Area: hold.Area, State: hold.State, Case: hold.Case, Persons: hold.Persons,
-		Holders: hold.Holders, ReviewDue: wire.At(hold.ReviewDue), Steps: make([]holdStep, len(hold.Steps)),
-	}
-	if !hold.Since.IsZero() {
-		shown.Since = wire.At(hold.Since)
+		Holders: hold.Holders, Since: moment(hold.Since), ReviewDue: wire.At(hold.ReviewDue),
+		Steps: make([]holdStep, len(hold.Steps)),
 	}
 	for index, each := range hold.Steps {
 		shown.Steps[index] = holdStep{each.Change, each.By, wire.At(each.At), each.Justification}

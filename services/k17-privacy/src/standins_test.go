@@ -114,12 +114,14 @@ func (h *heard) follow(_ context.Context, base *unit.Base) error {
 	return nil
 }
 
-// add keeps an event as its type and its data, in the order of the names.
+// add keeps an event as its type and its data, in the order of the names. An entry of the evidence chain
+// has to be there where the contract wants one, but no test knows its number.
 func (h *heard) add(_ context.Context, event events.Event) error {
 	var data map[string]any
 	if err := event.Decode(&data); err != nil {
 		return err
 	}
+	delete(data, "evidence")
 	text, err := json.Marshal(data, json.Deterministic(true))
 	if err != nil {
 		return err

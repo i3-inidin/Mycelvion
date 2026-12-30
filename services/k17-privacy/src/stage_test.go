@@ -31,7 +31,7 @@ import (
 )
 
 // The people of the tests. Lena and Lars set legal holds, Dora answers for data protection, Mia and Mats
-// have only their own data. All of them belong to the area default, Olga does Lena's work in another one.
+// have only their own data. All of them belong to the area default, Olga does everything in another one.
 const (
 	mia  wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp41"
 	mats wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp42"
@@ -47,11 +47,12 @@ const (
 	patience = 20 * time.Second
 )
 
-// rights has what K03 allows whom. The area is always that of the token.
+// rights has what K03 allows whom. The area is always that of the token. Nobody needs a right for their
+// own requests.
 var rights = map[wire.Pseudonym][]string{
 	lena: {"legal-hold.read", "legal-hold.manage"},
 	lars: {"legal-hold.read", "legal-hold.manage"},
-	olga: {"legal-hold.read", "legal-hold.manage"},
+	olga: {"legal-hold.read", "legal-hold.manage", "privacy.manage"},
 	dora: {"legal-hold.read", "privacy.manage"},
 }
 
@@ -60,6 +61,7 @@ type stage struct {
 	*trusttest.Kernel
 
 	t         *testing.T
+	carrier   *eventstest.Transport
 	unit      *trusttest.Unit
 	directory *directory
 	heard     *heard
@@ -83,8 +85,8 @@ func start(t *testing.T) *stage {
 		return false
 	})
 	made.directory = startDirectory(t, made.Kernel)
-	carrier := eventstest.Start(t, made.Installation,
-		transport.Unit{Workload: "k17", Publishes: api.Events}, transport.Unit{Workload: "k01", Follows: followed})
+	made.carrier = eventstest.Start(t, made.Installation, transport.Unit{Workload: "k17", Publishes: api.Events},
+		transport.Unit{Workload: "k01", Follows: followed}, transport.Unit{Workload: "k16", Follows: followed[:1]})
 	settings := storetest.Settings(t, made.Installation)
 	steps, err := postgres.Migrations()
 	if err != nil {
@@ -94,19 +96,21 @@ func start(t *testing.T) *stage {
 		t.Fatal(err)
 	}
 	settings["FACTS_ADDRESS"] = made.directory.address
-	maps.Copy(settings, carrier.Settings())
+	settings["TELEMETRY_INTERVAL"] = "1s"
+	maps.Copy(settings, made.carrier.Settings())
 	own := component()
 	own.Build = func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		connected, err := connect(ctx, base)
 		if err != nil {
 			return nil, err
 		}
-		connected.holds.Now, connected.pause = made.now, 100*time.Millisecond
+		connected.holds.Now, connected.requests.Now = made.now, made.now
+		connected.pause = 100 * time.Millisecond
 		return serve(base, connected)
 	}
 	made.unit = made.Start(own, settings)
 	made.unit.Address()
-	if _, err := unittest.Run(t, made.Installation, "k01", carrier.Settings(), made.heard.follow); err != nil {
+	if _, err := unittest.Run(t, made.Installation, "k01", made.carrier.Settings(), made.heard.follow); err != nil {
 		t.Fatal(err)
 	}
 	return made

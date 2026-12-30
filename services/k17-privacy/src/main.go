@@ -3,11 +3,14 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
@@ -18,6 +21,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/rounds"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
 // texts is the purpose of K18 that seals what people write.
@@ -40,11 +44,12 @@ func component() unit.Component {
 
 // parts is what the unit consists of.
 type parts struct {
-	kernel  *trust.Kernel
-	rights  *decision.Client
-	people  *identity.People
-	journal *journal.Journal
-	holds   *postgres.Holds
+	kernel   *trust.Kernel
+	rights   *decision.Client
+	people   *identity.People
+	journal  *journal.Journal
+	holds    *postgres.Holds
+	requests *postgres.Requests
 	// pause is the constant above, except in tests.
 	pause time.Duration
 }
@@ -80,13 +85,32 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made := &parts{
 		kernel: kernel, rights: kernel.Decisions(), pause: pause,
 		people:  identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
-		journal: journal.New(database, kernel.Evidence(), bus, base.Log),
+		journal: journal.New(database, kernel.Evidence(), bus, postgres.Told, base.Log),
 	}
-	made.holds = &postgres.Holds{Records: postgres.Records{
+	records := postgres.Records{
 		Database: database, Catalogue: api.Catalogue, Texts: kernel.Keys(false).Box(texts), Journal: made.journal,
 		Now: time.Now,
-	}}
+	}
+	made.holds = &postgres.Holds{Records: records}
+	late := base.Telemetry.Gauge("data-requests.delayed", "{request}", telemetry.Kind, telemetry.Provider)
+	made.requests = &postgres.Requests{
+		Records: records, Holders: registry(),
+		Measure: func(kind requests.Kind, holder string, count int) {
+			late.Set(float64(count), string(kind), holder)
+		},
+	}
 	return made, nil
+}
+
+// registry returns the holders that every request asks (contract k17.holders.v1).
+func registry() []requests.Holder {
+	var found []requests.Holder
+	for _, each := range holders.All() {
+		found = append(found, requests.Holder{
+			Component: each.Component, First: each.First, Exports: each.Export != nil,
+		})
+	}
+	return found
 }
 
 // serve answers the contract with the parts. No halt stops K17 itself; what needs K03 or K18 waits with
@@ -94,6 +118,8 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	made.journal.Attach(base)
 	rounds.Start(base, "reviews of legal holds", made.pause, made.holds.Review)
+	rounds.Start(base, "requests of people", made.pause, made.requests.Proceed)
 	handlers := api.Holds(made.holds, made.rights, made.people)
+	maps.Copy(handlers, api.Requests(made.requests, made.rights, made.people))
 	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Privacy, Handlers: handlers}))
 }

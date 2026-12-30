@@ -13,7 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 )
 
-// Work is one round. The notice is what somebody has to know although the round has worked, e.g. that
+// Work is one round. The notice is what somebody has to know even if the round has worked, e.g. that
 // legal holds have to be reviewed; it is empty if there is nothing.
 type Work func(ctx context.Context) (notice string, err error)
 
@@ -58,11 +58,15 @@ func (r *rounds) run(ctx context.Context) error {
 func (r *rounds) keep(notice string, err error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.state = nil
-	if err != nil {
-		r.state = fmt.Errorf("they wait: %w", err)
-	} else if notice != "" {
+	switch {
+	case err == nil && notice == "":
+		r.state = nil
+	case err == nil:
 		r.state = errors.New(notice)
+	case notice == "":
+		r.state = fmt.Errorf("they wait: %w", err)
+	default:
+		r.state = fmt.Errorf("%s; they wait: %w", notice, err)
 	}
 }
 

@@ -21,7 +21,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 |---|---|---|
 | `k14.halt.v1` | 0.5 | provided |
 | `k14.events.v1` | 0.2 | provided: published on `mycelvion.k14.halts` |
-| `k13.event-types.v1` | 0.42 | the fields of the entries `k14.halt`, `k14.release` and `k14.journal.gap` |
+| `k13.event-types.v1` | 0.43 | the fields of the entries `k14.halt`, `k14.release` and `k14.journal.gap` |
 | `k03.decision.v1` | 0.6 | called: may this person halt, release or see it |
 | `k18.key-service.v1` | – | called: signatures of releases (purpose `k14.release`), and whether K18 works |
 | `k13.evidence.v1` | – | called: every change of a halt, whether K13 works, and through [go-trust](../../libs/go-trust/README.md) the reasons of refusals |

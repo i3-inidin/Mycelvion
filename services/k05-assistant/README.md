@@ -45,7 +45,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `k09.retrieval.v1` | 0.12 | called: evidence, deletions |
 | `k09.events.v1` | 0.2 | followed: statements that are not valid any more |
 | `k10.model.v1` | 0.5 | called: plans, answers, checks |
-| `k12.experience.v1` | 0.5 | called: preferences, records of runs, feedback |
+| `k12.experience.v1` | 0.6 | called: preferences, records of runs, feedback |
 | `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | 0.5, 0.2, 0.2 | legal holds and requests of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1`, `k03.decision.v1` (data classes), `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
