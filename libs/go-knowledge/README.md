@@ -6,7 +6,7 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 
 | Package | What it does |
 |---|---|
-| `knowledge` | Model and rules: sources, knowledge spaces, data class of an item, age of rights, readers, trust. No access to any store |
+| `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, data class, age of rights, trust. No access to any store |
 | `records` | The metadata in PostgreSQL: schema, transactions, queries |
 | `journal` | Events of a change, sent after it through the outbox |
 | `originals` | Originals in an S3-compatible store, sealed with a data key per revision |
@@ -54,6 +54,7 @@ Settings of the database as in [go-store](../go-store/README.md), with the prefi
 
 - `records` writes no evidence. A unit writes the entry to K13 before the change applies (I-03) and saves its reference with the change.
 - Titles, links and texts of items are never in the metadata in the clear.
+- A deletion takes the name, the readers and the wrapped keys of an item with it in the same transaction. What stays are hashes, by which content that was erased is recognised.
 - The store for originals gets only sealed content under names that say nothing. Every revision has a data key of its own under `k09.data`; once its wrapped form is deleted, no copy of the original can be opened.
 - Signatures for the store are HMAC-SHA-256, as its protocol demands. They give access to the bucket and protect nothing else.
 - Errors of the database and of the programs reach the log, never a caller.

@@ -1,17 +1,47 @@
-// Items: what K09 keeps of an item of a source.
+// Items: what K09 keeps of an item of a source (K09 LLD 2.1).
 
 package knowledge
 
 import (
+	"slices"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// Description is what people see of an item besides its text. It is kept sealed only.
+// Object is an item of a source as K09 keeps it.
+type Object struct {
+	ID     wire.ID
+	Source wire.ID
+	Area   wire.Area
+	// Name is the ID of the item in its source. After the deletion of the object only its hash is left.
+	Name      string
+	Container string
+	DataClass string
+	// ExternalAuthor is nil when the connector cannot tell.
+	ExternalAuthor *bool
+	// Revision is the number of the current revision, Rights the version of the current rights. An item of
+	// a mapped source has no rights of its own and version 0.
+	Revision int
+	Rights   int
+	// Described is the hash of the description. The indexes hold the description as well; what does not
+	// match is never released.
+	Described wire.Hash
+	// Confirmed is when the source last confirmed the rights of this item.
+	Confirmed time.Time
+	// Evidence is the entry about the last ingest that changed something.
+	Evidence wire.EvidenceRef
+}
+
+// Description is what people see of an item besides its text. The metadata hold it only sealed.
 type Description struct {
 	Title string `json:"title,omitzero"`
 	Link  string `json:"link,omitzero"`
+}
+
+// Hash returns the hash of the description.
+func (d Description) Hash() (wire.Hash, error) {
+	return hash(d)
 }
 
 // Revision is one state of the content of an object. Its content never changes.
@@ -22,7 +52,7 @@ type Revision struct {
 	Content   wire.Hash
 	Size      int
 	MediaType string
-	// Language is empty when neither the source nor the extraction knows it.
+	// Language is empty when the source does not know it.
 	Language      string
 	SourceVersion string
 	// Modified is when the item got this content in its source.
@@ -37,3 +67,78 @@ type Revision struct {
 	// Evidence is the entry about its ingest.
 	Evidence wire.EvidenceRef
 }
+
+// Rights say who may read an object when its source gives them (ADR-0003). They never change; other
+// rights are a new version.
+type Rights struct {
+	Version int              `json:"-"`
+	Groups  []string         `json:"groups"`
+	Persons []wire.Pseudonym `json:"persons"`
+	// Owner is empty when the source names none, or somebody K02 does not know.
+	Owner wire.Pseudonym `json:"owner"`
+	// Stale says that the source reported a change nobody has read yet. Such rights have no readers
+	// (ADR-0035).
+	Stale    bool             `json:"stale"`
+	Evidence wire.EvidenceRef `json:"-"`
+}
+
+// NewRights returns rights without repetitions. The order in which a source names its readers does not
+// make them different.
+func NewRights(groups []string, persons []wire.Pseudonym, owner wire.Pseudonym) Rights {
+	return Rights{Groups: distinct(groups), Persons: distinct(persons), Owner: owner}
+}
+
+// Hash returns the hash over everybody who may read, as the evidence chain keeps it.
+func (r Rights) Hash() (wire.Hash, error) {
+	return hash(r)
+}
+
+// distinct returns the sorted names, each once, and never nil.
+func distinct[T ~string](names []T) []T {
+	sorted := append([]T{}, names...)
+	slices.Sort(sorted)
+	return slices.Compact(sorted)
+}
+
+// hash returns the hash of the canonical JSON form of a value.
+func hash(value any) (wire.Hash, error) {
+	text, err := wire.Canonical(value)
+	if err != nil {
+		return "", err
+	}
+	return wire.SHA256(text), nil
+}
+
+// Reason says why an object was deleted.
+type Reason string
+
+// The reasons of a deletion.
+const (
+	DeletedInSource Reason = "source_deleted"
+	Erasure         Reason = "erasure"
+	Retention       Reason = "retention"
+	Administration  Reason = "admin"
+)
+
+// Deletion is the deletion of an object. The numbers have no gaps, so whoever knows the last one knows
+// that nothing before it is missing (K09 LLD 3.4).
+type Deletion struct {
+	Sequence int64
+	Object   wire.ID
+	Reason   Reason
+	// Request is the request K17 decided about; only with Erasure.
+	Request  wire.ID
+	Time     time.Time
+	Evidence wire.EvidenceRef
+}
+
+// Work is something that has to be done for an object after a change.
+type Work string
+
+// The kinds of work.
+const (
+	// Derive makes text and passages of a revision.
+	Derive Work = "derive"
+	// Remove takes a deleted object out of every store.
+	Remove Work = "remove"
+)
