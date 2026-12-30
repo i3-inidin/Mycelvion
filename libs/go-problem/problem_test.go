@@ -5,7 +5,6 @@ package problem
 import (
 	"errors"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -18,16 +17,7 @@ const testHash = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456
 // catalogueFor makes a component's catalogue out of the shared reasons.
 func catalogueFor(t *testing.T, component string) *Catalogue {
 	t.Helper()
-	generated, err := os.ReadFile("testdata/generated/errors.reasons.v1.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	text := strings.Replace(string(generated), `"errors.reasons.v1"`, `"`+component+`.errors.v1"`, 1)
-	catalogue, err := Load(component, []byte(text))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return catalogue
+	return Shared(component)
 }
 
 func TestNewTakesStatusTitleAndRetryFromTheCatalogue(t *testing.T) {

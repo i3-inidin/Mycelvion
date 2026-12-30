@@ -1,1 +1,0 @@
-contracts/error-reasons.yaml -> servicetest/generated/errors.reasons.v1.json

@@ -5,7 +5,6 @@ package checks
 
 import (
 	"context"
-	_ "embed"
 	"errors"
 	"fmt"
 	"net/http"
@@ -21,9 +20,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
-
-//go:embed generated/errors.reasons.v1.json
-var reasons string
 
 // Names returns every name a caller can have in a contract. The stand gives certificates to those
 // that have no unit yet, so that the checks can call as them.
@@ -143,12 +139,7 @@ func (r *round) peer(ctx context.Context, unit installation.Unit, caller string)
 		return nil, err
 	}
 	component, _, _ := strings.Cut(caller, "-")
-	text := strings.Replace(reasons, `"errors.reasons.v1"`, `"`+component+`.errors.v1"`, 1)
-	catalogue, err := problem.Load(component, []byte(text))
-	if err != nil {
-		return nil, err
-	}
-	return &peer{transport: own.Transport(unit.Workload), catalogue: catalogue}, nil
+	return &peer{transport: own.Transport(unit.Workload), catalogue: problem.Shared(component)}, nil
 }
 
 // call calls one operation and judges the answer.
