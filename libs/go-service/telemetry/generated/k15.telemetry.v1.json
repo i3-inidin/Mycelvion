@@ -366,6 +366,25 @@
     ],
     "when": "The unit follows events",
     "holds": "Time from an event until the unit has handled it"
+   },
+   {
+    "name": "data-requests.waiting",
+    "unit": "{request}",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit keeps personal data",
+    "holds": "Requests of people that K17 still waits for, by what they wait for"
+   },
+   {
+    "name": "data-requests.confirmed",
+    "unit": "{request}",
+    "attributes": [
+     "kind",
+     "outcome"
+    ],
+    "when": "The unit keeps personal data",
+    "holds": "Confirmations that K17 has taken, by the kind of the request and by the result"
    }
   ]
  }

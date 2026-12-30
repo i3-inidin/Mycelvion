@@ -128,8 +128,9 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `k15.telemetry.v1` (names, senders and standard measurements in telemetry) | K15 | all | YAML catalogue; the telemetry itself is OTLP over HTTP | draft, [file](../contracts/k15-telemetry.yaml) |
 | `k15.quality.v1` | K15 | K01, K17, K21 | OpenAPI | draft, [file](../contracts/k15-quality.openapi.yaml) |
 | `k15.events.v1` | K15 | K14, K17, K21 | AsyncAPI | draft, [file](../contracts/k15-events.asyncapi.yaml) |
-| `k17.privacy.v1` | K17 | K01, all holders of personal data, K13 and K18 (legal hold check) | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml) |
-| `k17.events.v1` | K17 | all holders of personal data | AsyncAPI | draft, [file](../contracts/k17-events.asyncapi.yaml) |
+| `k17.privacy.v1` (data requests, legal holds, fact sheet, pilot mode) | K17 | K01, all holders of personal data, K18 (legal hold check) | OpenAPI | draft, [file](../contracts/k17-privacy.openapi.yaml), [legal holds](../contracts/k17-privacy.holds.yaml) |
+| `k17.events.v1` | K17 | K01, all holders of personal data, K18, K21 | AsyncAPI | draft, [file](../contracts/k17-events.asyncapi.yaml) |
+| `k17.holders.v1` (holders of personal data and how they erase) | K17; each holder adds its entry | all | YAML catalogue | draft, [file](../contracts/k17-holders.yaml) |
 | `k05.assistant.v1` | K05 | K01, K06, K07 (agents, assistant steps), K17 (conversations of an access request) | OpenAPI | draft, [file](../contracts/k05-assistant.openapi.yaml) |
 | `k05.events.v1` | K05 | K12, K15 | AsyncAPI | draft, [file](../contracts/k05-events.asyncapi.yaml) |
 | `k01.api.v1` (public REST API, inbound agent requests) | K01 | people's clients, K06 (requests with a `disclose` step) | OpenAPI | draft, [file](../contracts/k01-api.openapi.yaml) |

@@ -1,0 +1,61 @@
+# Holders of personal data (contract k17.holders.v1), K17 LLD, section 2.
+# Licence: AGPL-3.0-only
+#
+# component   the holder; it follows k17.request.opened and confirms every request (k17.privacy.v1)
+# holds       what it keeps about a person, in words for the person and the data protection officer
+# access      what it hands over (GDPR Art. 15)
+# erasure     what it does to erase (GDPR Art. 17)
+# export      where K17 gets the pages of an export: an operation of the holder's own contract that
+#             takes the request in its path and an optional "after", and answers a JSON object whose
+#             "next", if there is one, starts the following page (K17 LLD 3.2)
+# rings       keys of the person that K17 has K18 destroy after all holders have confirmed; one ring
+#             per person, or per person, year and retention class of the evidence chain (K13 LLD 2.3)
+x-mycelvion-contract: k17.holders.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  The components that keep personal data. K17 asks each of them in every request and never says that a
+  request is complete before all have confirmed. A component that begins to keep personal data adds
+  itself here in the same change; without that K17 would forget it.
+holders:
+  - component: k01
+    holds: Sessions
+    access: Active sessions
+    erasure: Sessions are deleted
+  - component: k02
+    holds: Directory entry with the name, delegations, standing orders and the order key
+    access: Directory entry, delegations, standing orders and agents of the person
+    erasure: >-
+      The data key of the directory entry is destroyed, delegations and standing orders end; the
+      pseudonym stays without a name so that it is never used again
+    rings:
+      - { purpose: k02.order, per: person }
+  - component: k05
+    holds: Conversations
+    access: Conversations
+    erasure: The keys of the conversations are destroyed
+  - component: k09
+    holds: Objects of sources that belong to the person, e.g. of their own mailbox
+    access: List of these objects
+    erasure: >-
+      These objects are erased with everything derived from them; objects of others that mention the
+      person are listed for the decision of the controller
+  - component: k12
+    holds: Personal store and references in run records
+    access: Entries of the personal store
+    erasure: References in run records are removed; the keys of the personal store are destroyed
+    rings:
+      - { purpose: k12.user, per: person }
+  - component: k13
+    holds: Personal parts of entries in the evidence chain
+    access: These parts, with their entries
+    erasure: >-
+      The index of the person is removed and the keys of the personal parts are destroyed; the entries
+      stay and can still be verified
+    rings:
+      - { purpose: k13.person, per: person-year-class }
+  - component: k16
+    holds: Usage records, reservations and counters
+    access: Usage records
+    erasure: Usage records, reservations and counters are deleted; sums without a person stay
+    export: { contract: k16.budget.v1, operation: exportUsage }

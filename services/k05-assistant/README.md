@@ -43,7 +43,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `k09.retrieval.v1` | 0.12 | called: evidence |
 | `k10.model.v1` | 0.4 | called: plans, answers, checks |
 | `k12.experience.v1` | 0.4 | called: preferences, feedback |
-| `k17.privacy.v1` | 0.4 | called: legal holds |
+| `k17.privacy.v1` | 0.5 | called: legal holds |
 | `k02.identity.v1`, `k03.decision.v1` (data classes), `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
