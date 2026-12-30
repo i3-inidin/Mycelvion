@@ -108,7 +108,11 @@ func TestAnAuditorReadsTheEntriesOfAnArea(t *testing.T) {
 		t.Errorf("without K03: %q, %s", found, code)
 	}
 	unit.end()
-	chained(t, unit.entries(), 4) // the decisions are entries of K03; K13 adds none about a denial
+	stored := unit.entries()
+	chained(t, stored, 5) // decisions are entries of K03; K13 adds one only about what is not built
+	if last := stored[4]; last.Type != "system.refused" || last.Principal != person {
+		t.Errorf("the last entry: %+v", last)
+	}
 }
 
 func TestAnAuditorSeesSingleEntriesOfAnArea(t *testing.T) {

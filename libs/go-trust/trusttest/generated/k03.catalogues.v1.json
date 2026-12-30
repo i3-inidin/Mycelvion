@@ -1,11 +1,11 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.10.0",
+ "version": "0.11.0",
  "consumers": [],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "data_classes": [
    {
     "id": "public",
@@ -246,6 +246,10 @@
    {
     "id": "system.admissions",
     "description": "Ask what is admitted, and read entries and manifests (K04)"
+   },
+   {
+    "id": "system.checkpoint",
+    "description": "Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)"
    }
   ],
   "scope_patterns": [
