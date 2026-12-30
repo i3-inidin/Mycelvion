@@ -6,4 +6,5 @@ mod journal;
 mod keys;
 mod postgres;
 mod schema;
+mod stores;
 mod unit;

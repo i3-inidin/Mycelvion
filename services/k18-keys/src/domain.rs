@@ -6,5 +6,6 @@ pub mod rate;
 pub mod refusal;
 pub mod rings;
 pub mod rules;
+pub mod store;
 
 pub use refusal::Refusal;

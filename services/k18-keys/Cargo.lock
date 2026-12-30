@@ -869,6 +869,8 @@ dependencies = [
 name = "k18-keys"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
+ "base64",
  "bytes",
  "http",
  "http-body-util",
@@ -876,6 +878,7 @@ dependencies = [
  "mycelvion-contract",
  "mycelvion-identity",
  "mycelvion-jose-pq",
+ "mycelvion-mldsa-mu",
  "mycelvion-service",
  "mycelvion-trust",
  "mycelvion-wire",
@@ -887,6 +890,7 @@ dependencies = [
  "tokio-postgres",
  "tokio-util",
  "tracing",
+ "zeroize",
 ]
 
 [[package]]
@@ -1027,6 +1031,14 @@ dependencies = [
  "mycelvion-wire",
  "serde",
  "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "mycelvion-mldsa-mu"
+version = "0.1.0"
+dependencies = [
+ "aws-lc-sys",
  "thiserror",
 ]
 

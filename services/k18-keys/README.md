@@ -4,7 +4,7 @@
 
 The key service: the only way to the keys of an installation. It signs, wraps and destroys by rule and keeps a journal of every use. Design: [HLD](../../docs/components/K18-keys-package-operations/hld.md), [LLD](../../docs/components/K18-keys-package-operations/lld.md) sections 1 to 4. Its certificate carries the name `k18`.
 
-The unit is a hull: identity, contract, errors and database are real, and every operation answers `k18.unavailable.not_built` until it is built. What decides about a use is there already in `src/domain`: the key rules, the life of a key version, rings, the rate limit and the hash chain of the journal. `src/adapters/database` keeps the key versions and the journal.
+The unit is a hull: identity, contract, errors and database are real, and every operation answers `k18.unavailable.not_built` until it is built. What decides about a use is there already in `src/domain`: the key rules, the life of a key version, rings, the rate limit and the hash chain of the journal. `src/adapters/database` keeps the key versions and the journal. The keys themselves are in a key store behind the port `src/domain/store.rs`; `src/adapters/test_store.rs` is the one for development and tests.
 
 ## Contracts
 

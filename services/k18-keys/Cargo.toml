@@ -9,10 +9,13 @@ repository = "https://github.com/i3-inidin/Mycelvion"
 publish = false
 
 [dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 mycelvion-callctx = { path = "../../libs/rust-callctx" }
 mycelvion-contract = { path = "../../libs/rust-contract" }
 mycelvion-identity = { path = "../../libs/rust-identity" }
 mycelvion-jose-pq = { path = "../../libs/rust-jose-pq" }
+mycelvion-mldsa-mu = { path = "../../libs/rust-mldsa-mu" }
 mycelvion-service = { path = "../../libs/rust-service" }
 mycelvion-trust = { path = "../../libs/rust-trust" }
 mycelvion-wire = { path = "../../libs/rust-wire" }
@@ -23,6 +26,7 @@ tokio = { version = "1.55.1", features = ["macros", "net", "rt", "sync", "time"]
 tokio-postgres = { version = "0.7.19", default-features = false, features = ["with-time-0_3"] }
 tokio-util = "0.7.20"
 tracing = "0.1.45"
+zeroize = "1.9.2"
 
 [dev-dependencies]
 bytes = "1.12.2"
