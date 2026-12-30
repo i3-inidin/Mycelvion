@@ -1,11 +1,11 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.11.0",
+ "version": "0.12.0",
  "consumers": [],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "data_classes": [
    {
     "id": "public",
@@ -250,6 +250,10 @@
    {
     "id": "system.sign-in",
     "description": "Let a person sign in, from the first request to the begin of the session (K01 LLD part 4, 2)"
+   },
+   {
+    "id": "system.sessions",
+    "description": "Tell a person about their session in the web application, change it and end it (K01 LLD part 4, 3)"
    }
   ],
   "scope_patterns": [
