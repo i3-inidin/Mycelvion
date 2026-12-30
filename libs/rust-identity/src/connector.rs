@@ -1,6 +1,7 @@
 //! The client side of connections between components, and the HTTP client on top of it.
 
 use std::io;
+use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -15,7 +16,7 @@ use hyper_util::client::legacy::connect::{Connected, Connection};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use rustls::pki_types::ServerName;
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::net::TcpStream;
+use tokio::net::{TcpStream, lookup_host};
 use tokio::time::timeout;
 use tokio_rustls::TlsConnector;
 use tokio_rustls::client::TlsStream;
@@ -30,6 +31,10 @@ use crate::{Pending, Refusal, Trust};
 const IDLE: Duration = Duration::from_secs(90);
 const IDLE_CONNECTIONS: usize = 16;
 const MAX_HEADERS: u32 = 64 << 10;
+
+/// How long nothing may come on a connection before its other end is asked whether it is still
+/// there, and also how long that end has to answer.
+const QUIET: Duration = Duration::from_secs(5);
 
 /// Calls one component over HTTP. Its connections come from a [`Connector`].
 pub type Transport = Client<Connector, Full<Bytes>>;
@@ -115,7 +120,7 @@ impl Connector {
             return Err(Refusal::Unreachable("address without a host".to_owned()));
         };
         let port = address.port_u16().unwrap_or(443);
-        let stream = timeout(HANDSHAKE, TcpStream::connect((host, port)))
+        let stream = timeout(HANDSHAKE, reach(host, port))
             .await
             .map_err(|_| Refusal::Unreachable("no connection in time".to_owned()))?
             .and_then(|stream| stream.set_nodelay(true).map(|()| stream))
@@ -139,14 +144,41 @@ impl Service<Uri> for Connector {
     }
 }
 
-/// Returns the HTTP client over a connector.
+/// Connects to a host.
+async fn reach(host: &str, port: u16) -> io::Result<TcpStream> {
+    let places: Vec<SocketAddr> = lookup_host((host, port)).await?.collect();
+    connect(&places).await
+}
+
+/// Connects to the first address that answers. All share the time, so one whose machine is gone
+/// without a word does not hide the others.
+async fn connect(places: &[SocketAddr]) -> io::Result<TcpStream> {
+    let number = u32::try_from(places.len()).unwrap_or(u32::MAX);
+    let mut failure = io::ErrorKind::AddrNotAvailable.into();
+    for place in places {
+        match timeout(HANDSHAKE / number, TcpStream::connect(place)).await {
+            Ok(Ok(stream)) => return Ok(stream),
+            Ok(Err(error)) => failure = error,
+            Err(late) => failure = late.into(),
+        }
+    }
+    Err(failure)
+}
+
+/// Returns the HTTP client over a connector. It gives up a connection whose other end is gone
+/// without a word, as after a loss of power; otherwise all calls would go on waiting for that end,
+/// although another instance of the component could answer them.
 pub(crate) fn transport(connector: Connector) -> Transport {
     Client::builder(TokioExecutor::new())
+        .timer(TokioTimer::new())
         .pool_timer(TokioTimer::new())
         .pool_idle_timeout(IDLE)
         .pool_max_idle_per_host(IDLE_CONNECTIONS)
         .http1_max_buf_size(MAX_HEADERS as usize)
         .http2_max_header_list_size(MAX_HEADERS)
+        .http2_keep_alive_interval(QUIET)
+        .http2_keep_alive_timeout(QUIET)
+        .http2_keep_alive_while_idle(true)
         .build(connector)
 }
 
@@ -203,3 +235,7 @@ impl Write for Channel {
         Write::poll_write_vectored(Pin::new(&mut self.0), context, data)
     }
 }
+
+#[cfg(test)]
+#[cfg(feature = "local-ca")]
+mod tests;
