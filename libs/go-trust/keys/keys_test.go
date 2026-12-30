@@ -76,6 +76,30 @@ func TestDualSignaturesVerify(t *testing.T) {
 	}
 }
 
+func TestASystemOutsideGetsASignatureItCanVerify(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	const purpose = "k02.external-token"
+	own := service(t, kernel, "k02", kernel.Vault.Address)
+	text, err := jose.SignCompact(ctx, own.ExternalSigner(purpose), jose.Header{Type: "JWT"}, []byte("payload"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := own.KeySet(ctx, purpose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	message, err := jose.VerifyCompact(text, jose.Expectation{
+		Type: "JWT", Algorithms: []jose.Algorithm{jose.ES256}, Key: jose.KeysOf(set, purpose),
+	})
+	if err != nil || string(message.Payload) != "payload" {
+		t.Errorf("payload %q, %v", message.Payload, err)
+	}
+	_, err = jose.SignCompact(ctx, own.ExternalSigner("k02.access-token"), jose.Header{}, nil)
+	if found := code(t, err); found != "k02.internal.bad_response" {
+		t.Errorf("a purpose of the platform is signed with ES256: %s", found)
+	}
+}
+
 func TestOnlyAStatementIsSignedWithEd25519(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	own := service(t, kernel, "k14", kernel.Vault.Address)
