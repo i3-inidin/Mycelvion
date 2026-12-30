@@ -1,5 +1,7 @@
 //! The client side of connections between components, and the HTTP client on top of it.
 
+mod tried;
+
 use std::io;
 use std::net::SocketAddr;
 use std::pin::Pin;
@@ -26,6 +28,8 @@ use crate::anchors::{Anchors, Usage};
 use crate::refusal::{describe, excerpt};
 use crate::tls::{self, Demand, HANDSHAKE, Shown};
 use crate::{Pending, Refusal, Trust};
+
+use tried::Tried;
 
 /// The limits of HTTP connections (interface catalogue 3).
 const IDLE: Duration = Duration::from_secs(90);
@@ -57,6 +61,7 @@ pub(crate) enum Proof {
 pub struct Connector {
     tls: TlsConnector,
     trust: Option<Arc<Trust>>,
+    tried: Arc<Tried>,
 }
 
 impl Connector {
@@ -79,6 +84,7 @@ impl Connector {
         Ok(Self {
             tls: settings.into(),
             trust,
+            tried: Arc::default(),
         })
     }
 
@@ -123,24 +129,30 @@ impl Connector {
             return Err(Refusal::Unreachable("address without a host".to_owned()));
         };
         let port = address.port_u16().unwrap_or(443);
-        let places: Vec<SocketAddr> = timeout(HANDSHAKE, lookup_host((host, port)))
+        let places = timeout(HANDSHAKE, lookup_host((host, port)))
             .await
             .map_err(|_| Refusal::Unreachable("no address in time".to_owned()))?
             .map_err(|error| Refusal::Unreachable(describe(&error)))?
             .collect();
-        let secured = self.reach(host, &places).await?;
+        let secured = self.reach(host, places).await?;
         Ok(Channel(TokioIo::new(secured)))
     }
 
     /// Connects to the first address of a host at which the component proves its name. All share
     /// the time: an instance whose machine is gone or whose process hangs gives no answer in its
-    /// share, and so it does not hide the others.
-    async fn reach(&self, host: &str, places: &[SocketAddr]) -> Result<Secured, Refusal> {
+    /// share, and so it does not hide the others. When the caller gives up sooner, the next attempt
+    /// begins with another address.
+    async fn reach(&self, host: &str, mut places: Vec<SocketAddr>) -> Result<Secured, Refusal> {
         let number = u32::try_from(places.len()).unwrap_or(u32::MAX);
         let mut refusal = Refusal::Unreachable("host without an address".to_owned());
+        self.tried.sort(&mut places);
         for place in places {
-            match timeout(HANDSHAKE / number, self.connect(host, *place)).await {
-                Ok(Ok(stream)) => return Ok(stream),
+            self.tried.begin(place);
+            match timeout(HANDSHAKE / number, self.connect(host, place)).await {
+                Ok(Ok(stream)) => {
+                    self.tried.forget(place);
+                    return Ok(stream);
+                }
                 Ok(Err(reason)) => refusal = reason,
                 Err(_) => refusal = Refusal::Unreachable(format!("{place} did not answer in time")),
             }
