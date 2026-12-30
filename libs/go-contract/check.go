@@ -90,7 +90,12 @@ func (c *Contract) checkForm(name, text string) error {
 
 // check validates a decoded value.
 func (c *Contract) check(place, name string, value any) error {
-	err := c.schemas[name].Validate(value)
+	return validate(place, c.schemas[name], value)
+}
+
+// validate checks a decoded value against a schema.
+func validate(place string, schema *jsonschema.Schema, value any) error {
+	err := schema.Validate(value)
 	if err == nil {
 		return nil
 	}

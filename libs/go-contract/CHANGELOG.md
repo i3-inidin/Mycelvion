@@ -16,3 +16,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 - `golang.org/x/text` 0.45.0: 0.14.0 could be made to loop for ever or to stop with crafted input (CVE-2026-56852, CVE-2026-56851). Neither function is called here.
 - Multipart bodies: their parts are checked as the fields of the request, read and written.
+- `Form`: a schema that belongs to a program and not to a contract, such as the form in which a model has to answer.
