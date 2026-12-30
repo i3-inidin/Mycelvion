@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k13-evidence.openapi.yaml contracts/k13-evidence.schemas.yaml by tools/contracts/generate.py",
  "contract": "k13.evidence.v1",
- "version": "0.3.1",
+ "version": "0.4.0",
  "consumers": [
   "k01",
   "k02",
@@ -626,7 +626,7 @@
       "type": "object"
      },
      "personal_parts": {
-      "description": "Only in audit packages with the corresponding approval and for K17; otherwise empty",
+      "description": "Only in audit packages with the corresponding approval, also those for K17; absent in every other answer\n",
       "type": "array",
       "items": {
        "$ref": "#/$defs/k13-evidence.PersonalPart"
@@ -668,6 +668,7 @@
     "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
    "k13-evidence.PersonalPart": {
+    "description": "What an entry says about one person, encrypted with AES-256-GCM (K13 LLD 2.3). The plaintext is the canonical form (RFC 8785) of the person's `fields`.\n",
     "type": "object",
     "required": [
      "ring",
@@ -677,16 +678,20 @@
     ],
     "properties": {
      "ring": {
+      "description": "Ring of the person, `k13.person/<pseudonym>/<year>/<retention class>`",
       "type": "string"
      },
      "key": {
+      "description": "Key of the ring that wraps the data key",
       "$ref": "#/$defs/common.KeyRef"
      },
      "ciphertext": {
+      "description": "Nonce (12 bytes), ciphertext and tag (16 bytes). The additional data are the canonical form of an object with `previous` and `type` of the entry.\n",
       "type": "string",
       "contentEncoding": "base64"
      },
      "wrapped_key": {
+      "description": "The data key as K18 has wrapped it, with the type of the entry as its `context`",
       "type": "string",
       "contentEncoding": "base64"
      }
@@ -921,7 +926,7 @@
        ],
        "properties": {
         "pseudonym": {
-         "$ref": "#/$defs/k02-access-token.Pseudonym"
+         "$ref": "#/$defs/k13-evidence.PersonConcerned"
         },
         "fields": {
          "type": "object"
@@ -931,6 +936,11 @@
      }
     },
     "additionalProperties": false
+   },
+   "k13-evidence.PersonConcerned": {
+    "description": "Pseudonym of a person an entry says something about: p- of the organisation, x- of an external party for one conversation (K02 LLD 3.1)\n",
+    "type": "string",
+    "pattern": "^[px]-[0-9a-z]{26}$"
    },
    "op.writeEntry.request": {
     "$ref": "#/$defs/k13-evidence.NewEntry"

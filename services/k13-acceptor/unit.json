@@ -5,7 +5,8 @@
     "k13.evidence.v1"
   ],
   "calls": [
-    "k02.identity.v1"
+    "k02.identity.v1",
+    "k18.key-service.v1"
   ],
   "publishes": "k13.events.v1",
   "database": true,

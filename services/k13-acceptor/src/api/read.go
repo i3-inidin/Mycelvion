@@ -1,4 +1,4 @@
-// Reading entries (K13 LLD 5.1). Personal parts are in no answer of this file.
+// Reading entries (K13 LLD 5.1).
 
 package api
 
@@ -86,9 +86,12 @@ func (a *API) searchEntries(ctx context.Context, request *server.Request) (*serv
 	return server.JSON(http.StatusOK, page), nil
 }
 
-// stored returns an entry in the form of the contract.
+// stored returns an entry in the form of the contract, without its personal parts: only audit packages
+// have them.
 func (a *API) stored(found chain.Placed) storedEntry {
-	return storedEntry{a.epoch, found.Sequence, found.Leaf, found.Entry}
+	shown := found.Entry
+	shown.PersonalParts = nil
+	return storedEntry{a.epoch, found.Sequence, found.Leaf, shown}
 }
 
 // sourceFor returns whose entries a caller may read: a component its own. What people may read is

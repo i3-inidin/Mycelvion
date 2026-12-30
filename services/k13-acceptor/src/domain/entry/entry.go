@@ -8,6 +8,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/transparency-dev/merkle/rfc6962"
 
@@ -39,8 +40,28 @@ type Entry struct {
 	Principal wire.Pseudonym `json:"principal,omitzero"`
 	Actor     wire.Pseudonym `json:"actor,omitzero"`
 	Fields    jsontext.Value `json:"fields"`
+	// PersonalParts hold what the entry says about people, encrypted.
+	PersonalParts []PersonalPart `json:"personal_parts,omitzero"`
 	// Previous is the leaf of the entry before this one.
 	Previous wire.Hash `json:"previous"`
+}
+
+// PersonalPart is what an entry says about one person, under a data key of its own (K13 LLD 2.3). It
+// is part of the leaf in this form, so the leaf stays the same when nobody can open it any more.
+type PersonalPart struct {
+	// Ring opens the part: that of the person, the year and the retention class.
+	Ring string `json:"ring"`
+	// Key is the key of the ring with which the data key is wrapped.
+	Key        wire.KeyRef `json:"key"`
+	Ciphertext []byte      `json:"ciphertext"`
+	WrappedKey []byte      `json:"wrapped_key"`
+}
+
+// Person returns the pseudonym of the person the part is about. It is the second element of the ring.
+func (p PersonalPart) Person() string {
+	_, rest, _ := strings.Cut(p.Ring, "/")
+	person, _, _ := strings.Cut(rest, "/")
+	return person
 }
 
 // Canonical returns the bytes that are stored and hashed (RFC 8785).

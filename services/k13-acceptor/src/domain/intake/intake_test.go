@@ -3,6 +3,7 @@ package intake_test
 import (
 	"encoding/json/jsontext"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -110,9 +111,12 @@ func TestWhatDoesNotFitTheCatalogueIsRefused(t *testing.T) {
 		"foreign type": {"k09", question(), intake.ErrDenied},
 		"too large": {"k05", intake.Submission{Key: "1", Type: "f.answer", Version: 1, Fields: fullLists()},
 			entry.ErrTooLarge},
-		"personal part": {"k05", change(func(s *intake.Submission) {
-			s.Persons = []intake.Person{{Pseudonym: person, Fields: jsontext.Value(`{}`)}}
-		}), intake.ErrNotBuilt},
+		"personal part of a type without any": {"k05", change(func(s *intake.Submission) {
+			s.Persons = []intake.Person{{Pseudonym: string(person), Fields: jsontext.Value(`{}`)}}
+		}), intake.ErrField},
+		"unknown personal field": {"k11", approval(`{"name":"x"}`), intake.ErrField},
+		"the same person twice":  {"k11", approval(`{}`, `{}`), intake.ErrField},
+		"too many people":        {"k11", crowd(1000), entry.ErrTooLarge},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := intake.NewRules(evidence.Types).Check(caller(test.writer), test.submission)
@@ -121,6 +125,27 @@ func TestWhatDoesNotFitTheCatalogueIsRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+// approval returns an entry of K11 with personal parts that all belong to the same person.
+func approval(parts ...string) intake.Submission {
+	made := intake.Submission{
+		Key: "1", Type: "h.approval", Version: 1, Fields: jsontext.Value(`{"result":"confirmed"}`),
+	}
+	for _, part := range parts {
+		made.Persons = append(made.Persons, intake.Person{Pseudonym: string(person), Fields: jsontext.Value(part)})
+	}
+	return made
+}
+
+// crowd returns an entry of K11 about many people.
+func crowd(count int) intake.Submission {
+	made := approval()
+	for number := range count {
+		pseudonym := fmt.Sprintf("p-%026d", number)
+		made.Persons = append(made.Persons, intake.Person{Pseudonym: pseudonym, Fields: jsontext.Value(`{}`)})
+	}
+	return made
 }
 
 // fullLists returns the fields of an answer whose two lists are as long as the catalogue allows.
@@ -147,6 +172,48 @@ func TestPersonalDataInAFieldIsRefusedAndNotRepeated(t *testing.T) {
 				t.Errorf("the reason repeats the value: %v", err)
 			}
 		}
+	}
+}
+
+func TestWhatIsSaidAboutPeopleIsNotRepeatedInAReason(t *testing.T) {
+	const canary = "Erika Mustermann of the third floor, whose title is longer than a field"
+	_, err := intake.NewRules(evidence.Types).Check(caller("k11"), approval(`{"approver":"`+canary+`"}`))
+	if !errors.Is(err, intake.ErrField) || strings.Contains(err.Error(), "Erika") {
+		t.Errorf("error %v", err)
+	}
+}
+
+func TestTheOrderOfPeopleMakesNoDifference(t *testing.T) {
+	rules, from := intake.NewRules(evidence.Types), caller("k11")
+	one := intake.Person{Pseudonym: string(person), Fields: jsontext.Value(`{"approver": "a"}`)}
+	two := intake.Person{Pseudonym: string(other), Fields: jsontext.Value(`{"approver": "b"}`)}
+	check := func(persons ...intake.Person) intake.Draft {
+		submission := approval()
+		submission.Persons = persons
+		draft, err := rules.Check(from, submission)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return draft
+	}
+	first, second := check(one, two), check(two, one)
+	if !first.Equal(second) || first.Persons[0].Pseudonym != string(person) || first.Retention != "standard" {
+		t.Errorf("drafts %+v and %+v", first, second)
+	}
+	stored := first.Entry
+	stored.PersonalParts = []entry.PersonalPart{
+		{Ring: "k13.person/" + string(person) + "/2026/standard"},
+		{Ring: "k13.person/" + string(other) + "/2026/standard"},
+	}
+	if !second.Matches(stored) {
+		t.Error("the same people do not match")
+	}
+	if check(one).Matches(stored) || check(one).Equal(first) {
+		t.Error("fewer people match")
+	}
+	two.Fields = jsontext.Value(`{"approver": "c"}`)
+	if check(one, two).Equal(first) {
+		t.Error("other fields are equal")
 	}
 }
 

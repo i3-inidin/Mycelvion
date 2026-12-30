@@ -182,8 +182,6 @@ func explain(err error) error {
 		return Catalogue.New("invalid.request", problem.WithDetail(err.Error()), problem.WithCause(err))
 	case errors.Is(err, intake.ErrDenied):
 		return Catalogue.New("forbidden.denied", problem.WithCause(err))
-	case errors.Is(err, intake.ErrNotBuilt):
-		return Catalogue.New("unavailable.not_built", problem.WithDetail(err.Error()), problem.WithCause(err))
 	case errors.Is(err, chain.ErrConflict):
 		return Catalogue.New("conflict.idempotency", problem.WithCause(err))
 	case errors.Is(err, chain.ErrNotFound):

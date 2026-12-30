@@ -1,7 +1,7 @@
 // Package chain is the only writer of the evidence chain (K13 LLD 3). It gives every entry its place,
 // records it in the index and appends it to the log, and confirms it when both hold it durably. An
 // entry that is not confirmed did not happen for its writer: nothing is kept here to be written later.
-// Readers work beside the writer (read.go).
+// Those who want something written wait outside (write.go), readers work beside the writer (read.go).
 package chain
 
 import (
@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
 )
 
 const (
@@ -27,9 +27,6 @@ const (
 	probePause = 5 * time.Second
 	retryPause = time.Second
 )
-
-// ErrConflict is returned when an idempotency key was used before with different content.
-var ErrConflict = errors.New("the idempotency key was used before with different content")
 
 // Reason says what is wrong when the chain takes no entries.
 type Reason string
@@ -81,6 +78,7 @@ type Place struct {
 type Chain struct {
 	index Index
 	tree  Tree
+	keys  personal.Keys
 	log   *slog.Logger
 	queue chan *submission
 	// doubts takes what readers find wrong with log or index.
@@ -97,24 +95,10 @@ type Chain struct {
 	stopped chan struct{}
 }
 
-// submission is what one caller waits for: entries that are taken together or not at all.
-type submission struct {
-	// ctx tells the writer whether the caller still waits.
-	ctx    context.Context
-	drafts []intake.Draft
-	result chan result
-}
-
-// result is the answer to a submission.
-type result struct {
-	places []Place
-	err    error
-}
-
 // New returns a chain that takes nothing until Run has brought index and log together.
-func New(index Index, tree Tree, log *slog.Logger) *Chain {
+func New(index Index, tree Tree, keys personal.Keys, log *slog.Logger) *Chain {
 	return &Chain{
-		index: index, tree: tree, log: log, queue: make(chan *submission), doubts: make(chan error, 1),
+		index: index, tree: tree, keys: keys, log: log, queue: make(chan *submission), doubts: make(chan error, 1),
 		halt: &Halt{Log, errors.New("the log is being opened")}, since: time.Now(),
 	}
 }
@@ -148,32 +132,6 @@ func (c *Chain) open() (<-chan struct{}, error) {
 		return nil, c.halt
 	}
 	return c.stopped, nil
-}
-
-// Write adds entries, all or none, and returns their places in the same order. It returns only after
-// they are durable; an entry whose key was used before for the same content keeps its first place.
-// The error is ErrConflict, a *Halt, or that of the context. After the last two an entry may have got
-// its place nevertheless; the caller finds out by writing it again with the same key.
-func (c *Chain) Write(ctx context.Context, drafts []intake.Draft) ([]Place, error) {
-	waiting := &submission{ctx, drafts, make(chan result, 1)}
-	for {
-		stopped, err := c.open()
-		if err != nil {
-			return nil, err
-		}
-		select {
-		case c.queue <- waiting:
-			select {
-			case answer := <-waiting.result:
-				return answer.places, answer.err
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			}
-		case <-stopped:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
 }
 
 // Run writes until the context ends. After every failure it compares index and log before it takes

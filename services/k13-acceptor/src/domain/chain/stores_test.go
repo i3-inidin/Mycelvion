@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal/personaltest"
 )
 
 // errStore is the failure of a store.
@@ -30,6 +31,8 @@ type state struct {
 	indexDown bool
 	// calls holds the names of the writing operations in their order.
 	calls []string
+	// people has the keys of personal parts.
+	people *personaltest.Keys
 
 	log      [][]byte
 	leaves   []wire.Hash
@@ -43,6 +46,7 @@ func newState(seed uint64) *state {
 	return &state{
 		random: rand.New(rand.NewPCG(seed, 0)), //nolint:gosec // a test that can be repeated, no secret
 		keys:   map[chain.Key]uint64{}, contents: map[uint64][]byte{}, changed: map[uint64]bool{},
+		people: personaltest.New(),
 	}
 }
 

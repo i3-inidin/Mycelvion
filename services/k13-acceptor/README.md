@@ -4,38 +4,41 @@
 
 Takes entries into the evidence chain, keeps them in the log and answers for them ([K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 1.1). It is the unit that every other component calls; its certificate carries the name `k13`.
 
-Built so far: writing entries, reading them as the component that wrote them, the tree and its proofs, health and the heartbeat to K14. Every other operation answers `k13.unavailable.not_built`; so do an entry with personal parts and reading with the token of a person, which K03 has to decide on.
+Built so far: writing entries, also about people, reading them as the component that wrote them, the tree and its proofs, health and the heartbeat to K14. Every other operation answers `k13.unavailable.not_built`; so does reading with the token of a person, which K03 has to decide on.
 
 | Package | Task |
 |---|---|
 | `src/domain/entry` | What the log holds: the form of an entry, its canonical bytes and its leaf |
 | `src/domain/intake` | Whether an entry is taken: catalogue, writer, principal and actor |
+| `src/domain/personal` | What an entry says about people: one encrypted part for each |
 | `src/domain/chain` | Places, `previous`, repeats, confirmation, what happens after a failure, and reading |
 | `src/domain/heartbeat` | What K14 hears, and when |
 | `src/adapters/tree` | The log: entries and Merkle tree as files, written by Tessera |
 | `src/adapters/index` | The index in PostgreSQL |
+| `src/adapters/vault` | Rings and data keys of K18 |
 | `src/api` | The operations of the contract, and the entries K13 writes about its own refusals |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.3 | provided, except for checkpoints (`k13-checkpoint`) and audit packages (`k13-package`) |
+| `k13.evidence.v1` | 0.4 | provided, except for checkpoints (`k13-checkpoint`) and audit packages (`k13-package`) |
 | `k13.event-types.v1` | 0.34 | decides which entries are taken |
 | `k13.events.v1` | 0.1 | published: `k13.heartbeat` and `k13.halted` |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
+| `k18.key-service.v1` | – | called through go-trust for the keys of personal parts (purpose `k13.person`) |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, a PostgreSQL database and a volume. It starts and works without K02: only calls with a token have to wait for it (I-23). It also works without the event transport, but then K14 hears nothing and asks for its health.
+The unit runs in a container with the other units of an installation. It needs K22, a PostgreSQL database and a volume. It starts and works without K02 and K18: only calls with a token have to wait for the one, and entries about people for the other (I-23). It also works without the event transport, but then K14 hears nothing and asks for its health.
 
 ## Test
 
-`go test ./...` in this directory. The tests of the index and of the whole unit start PostgreSQL and NATS in containers and need Docker. The tests of the chain run it over stores in memory that fail before, during and after every step, and restart it at any time. The tests of the unit write with the library that every component uses, and take the database, the volume and K02 away.
+`go test ./...` in this directory. The tests of the index and of the whole unit start PostgreSQL and NATS in containers and need Docker. The tests of the chain run it over stores in memory that fail before, during and after every step, and restart it at any time. The tests of the unit write with the library that every component uses, and take the database, the volume, K02 and K18 away.
 
 ## Configuration
 
-Besides the settings of every unit ([go-service](../../libs/go-service/README.md)), of its database ([go-store](../../libs/go-store/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)) and of the check of tokens ([go-trust](../../libs/go-trust/README.md): `K02_ADDRESS`, `ISSUER`), with the prefix `MYCELVION_K13_`:
+Besides the settings of every unit ([go-service](../../libs/go-service/README.md)), of its database ([go-store](../../libs/go-store/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)) and of the trust kernel ([go-trust](../../libs/go-trust/README.md): `K02_ADDRESS`, `ISSUER`, `K18_ADDRESS`), with the prefix `MYCELVION_K13_`:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -53,8 +56,11 @@ The volume of the log has one directory for each epoch (`epoch-1`), a file `lock
 
 The chain halts with the reason `log` when a store does not work and goes on by itself as soon as it does. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other, and stays halted until they no longer do; K14 hears of that at once.
 
+An entry about people gets its keys before it joins a round, so K18 slows down nobody else. Without K18 such an entry is answered with `k13.halted.keys`, and the chain goes on.
+
 ## Security notes
 
+- What an entry says about people is never written, logged or answered in plaintext. Each person has an encrypted part under their own ring in K18; when the ring is destroyed, the part is gone and the proofs stay.
 - An entry's source is the name in the caller's certificate, its principal and actor are those of the forwarded token. Only K02 and K14 may name people without one.
 - Reasons for a refusal name fields, never their values.
 - A component that may not write a type, or that names a person without that person's token, is refused, and K13 records that as `system.refused` in its own chain. If it cannot, it answers with a halt.

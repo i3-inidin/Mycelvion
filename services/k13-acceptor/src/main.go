@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/index"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/vault"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
@@ -56,7 +57,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	verifier, settings := kernel.Verifier(), config.Read(base.Settings)
+	verifier, keys, settings := kernel.Verifier(), vault.New(kernel.Keys(false)), config.Read(base.Settings)
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -69,7 +70,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	evidence := chain.New(entries, log, base.Log)
+	evidence := chain.New(entries, log, keys, base.Log)
 	base.Go("chain", func(ctx context.Context) error { return errors.Join(evidence.Run(ctx), log.Close()) })
 	base.Health.Add("chain", evidence.Ready)
 	base.Go("heartbeat", heartbeat.New(evidence, sender(bus), base.Log).Run)

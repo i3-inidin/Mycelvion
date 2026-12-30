@@ -6,6 +6,8 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
@@ -18,8 +20,6 @@ var (
 	ErrField = errors.New("the entry does not match its event type")
 	// ErrDenied is wrapped when a component may not write what it sent.
 	ErrDenied = errors.New("the component may not write this entry")
-	// ErrNotBuilt is returned for entries with personal parts, which need keys from K18.
-	ErrNotBuilt = errors.New("personal parts are not built yet")
 )
 
 // Caller is who writes, in which context.
@@ -46,16 +46,22 @@ type Submission struct {
 	Persons   []Person       `json:"persons"`
 }
 
-// Person is the personal part of an entry for one person, in plaintext.
+// Person is what an entry says about one person, in plaintext. It never leaves the unit in this form.
 type Person struct {
-	Pseudonym wire.Pseudonym `json:"pseudonym"`
+	// Pseudonym is p-… for people of the organisation and x-… for external parties.
+	Pseudonym string         `json:"pseudonym"`
 	Fields    jsontext.Value `json:"fields"`
 }
 
-// Draft is an entry that K13 takes. It lacks only its place: time and predecessor.
+// Draft is an entry that K13 takes. It lacks what depends on its place: time, predecessor and the
+// encrypted form of its personal parts.
 type Draft struct {
 	Key   string
 	Entry entry.Entry
+	// Persons are sorted by pseudonym and have their fields in canonical form.
+	Persons []Person
+	// Retention is the retention class of the personal parts.
+	Retention string
 }
 
 // Rules checks entries against a catalogue of event types.
@@ -78,25 +84,54 @@ func (r *Rules) Check(caller Caller, submission Submission) (Draft, error) {
 	if !kind.AllowsWriter(caller.Workload) {
 		return Draft{}, fmt.Errorf("%w: %s does not write %s", ErrDenied, caller.Workload, kind.Name)
 	}
-	if err := kind.CheckFields(submission.Fields); err != nil {
-		return Draft{}, fmt.Errorf("%w: %w", ErrField, err)
+	fields, err := canonical(submission.Fields, kind.CheckFields)
+	if err != nil {
+		return Draft{}, err
 	}
-	if len(submission.Persons) > 0 {
-		return Draft{}, ErrNotBuilt
+	persons, err := concerned(kind, submission.Persons)
+	if err != nil {
+		return Draft{}, err
 	}
 	principal, actor, err := attribute(caller, submission)
 	if err != nil {
 		return Draft{}, err
 	}
-	fields, err := wire.CanonicalJSON(submission.Fields)
-	if err != nil {
-		return Draft{}, fmt.Errorf("%w: %w", ErrField, err)
-	}
-	draft := Draft{Key: submission.Key, Entry: entry.Entry{
+	draft := Draft{Key: submission.Key, Persons: persons, Retention: kind.Retention, Entry: entry.Entry{
 		Type: kind.Name, Version: kind.Version, Source: caller.Source, Area: caller.Area,
 		Run: caller.Run, Purpose: caller.Purpose, Principal: principal, Actor: actor, Fields: fields,
 	}}
 	return draft, draft.checkSize()
+}
+
+// canonical returns the canonical form of fields that pass a check.
+func canonical(fields jsontext.Value, check func([]byte) error) (jsontext.Value, error) {
+	if err := check(fields); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrField, err)
+	}
+	text, err := wire.CanonicalJSON(fields)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrField, err)
+	}
+	return text, nil
+}
+
+// concerned returns what an entry says about people in the form of a draft.
+func concerned(kind *contract.EvidenceType, named []Person) ([]Person, error) {
+	var persons []Person
+	for _, person := range named {
+		fields, err := canonical(person.Fields, kind.CheckPersonal)
+		if err != nil {
+			return nil, err
+		}
+		persons = append(persons, Person{person.Pseudonym, fields})
+	}
+	slices.SortFunc(persons, func(a, b Person) int { return strings.Compare(a.Pseudonym, b.Pseudonym) })
+	for index := 1; index < len(persons); index++ {
+		if persons[index-1].Pseudonym == persons[index].Pseudonym {
+			return nil, fmt.Errorf("%w: persons names somebody twice", ErrField)
+		}
+	}
+	return persons, nil
 }
 
 // attribute returns who is behind an entry. The token of the call decides, and what the entry says must
@@ -121,21 +156,42 @@ func differs(named, proven wire.Pseudonym) bool {
 	return named != "" && named != proven
 }
 
-// checkSize refuses an entry that would not fit into the log before it gets a place. Time and
-// predecessor have a fixed length, so any values will do.
+// checkSize refuses an entry that would not fit into the log before it gets a place and before K18 has
+// to make keys for it. Time and predecessor have a fixed length, so any values will do. A personal part
+// is counted with less than it will need; its exact size is known only with its key.
 func (d Draft) checkSize() error {
 	sized := d.Entry
 	sized.Time, sized.Previous = wire.Now(), entry.Empty
+	for _, person := range d.Persons {
+		sized.PersonalParts = append(sized.PersonalParts, entry.PersonalPart{
+			Ring: person.Pseudonym, Key: wire.KeyRef(person.Pseudonym), Ciphertext: person.Fields,
+		})
+	}
 	_, err := sized.Canonical()
 	return err
 }
 
-// Matches reports whether a stored entry has the content of the draft. Time and predecessor belong to
-// the place and not to the content.
+// Matches reports whether a stored entry has the content of the draft, as far as everybody can see it:
+// what it says about people is encrypted, so only the people themselves are compared. Time and
+// predecessor belong to the place and not to the content.
 func (d Draft) Matches(stored entry.Entry) bool {
-	own := d.Entry
-	return own.Type == stored.Type && own.Version == stored.Version && own.Source == stored.Source &&
-		own.Area == stored.Area && own.Run == stored.Run && own.Purpose == stored.Purpose &&
-		own.Principal == stored.Principal && own.Actor == stored.Actor &&
-		string(own.Fields) == string(stored.Fields)
+	return same(d.Entry, stored) &&
+		slices.EqualFunc(d.Persons, stored.PersonalParts, func(person Person, part entry.PersonalPart) bool {
+			return person.Pseudonym == part.Person()
+		})
+}
+
+// Equal reports whether two drafts have the same content.
+func (d Draft) Equal(other Draft) bool {
+	return same(d.Entry, other.Entry) && slices.EqualFunc(d.Persons, other.Persons, func(a, b Person) bool {
+		return a.Pseudonym == b.Pseudonym && string(a.Fields) == string(b.Fields)
+	})
+}
+
+// same reports whether two entries say the same, apart from their places and personal parts.
+func same(a, b entry.Entry) bool {
+	return a.Type == b.Type && a.Version == b.Version && a.Source == b.Source &&
+		a.Area == b.Area && a.Run == b.Run && a.Purpose == b.Purpose &&
+		a.Principal == b.Principal && a.Actor == b.Actor &&
+		string(a.Fields) == string(b.Fields)
 }

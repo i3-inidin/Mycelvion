@@ -10,6 +10,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
 )
 
 // plan is what a round is going to write.
@@ -110,15 +111,19 @@ func (p *plan) take(waiting *submission) result {
 	if err := waiting.ctx.Err(); err != nil {
 		return result{err: err}
 	}
-	if conflicts(p.known, waiting.drafts) {
+	unsure, conflict := p.compare(waiting)
+	if conflict {
 		return result{err: ErrConflict}
+	}
+	if len(unsure) > 0 {
+		return result{unsure: unsure}
 	}
 	head, placed, places := p.head, p.placed, make([]Place, len(waiting.drafts))
 	var added []Key
 	for index, draft := range waiting.drafts {
 		key := keyOf(draft)
 		if _, used := p.known[key]; !used {
-			next, err := put(head, draft)
+			next, err := put(head, draft, waiting.parts[index])
 			if err != nil {
 				for _, each := range added {
 					delete(p.known, each)
@@ -135,21 +140,24 @@ func (p *plan) take(waiting *submission) result {
 	return result{places: places}
 }
 
-// conflicts reports whether a draft uses a key that belongs to different content, either of an entry
-// that has its place or of a draft before it.
-func conflicts(known map[Key]Placed, drafts []intake.Draft) bool {
-	own := make(map[Key]entry.Entry, len(drafts))
-	for _, draft := range drafts {
+// compare looks at the drafts of a submission whose keys were used before, by an entry that has its
+// place or by a draft before it. It reports whether one of them has different content, and returns those
+// of which the round cannot tell.
+func (p *plan) compare(waiting *submission) (unsure []repeat, conflict bool) {
+	own := make(map[Key]intake.Draft, len(waiting.drafts))
+	for _, draft := range waiting.drafts {
 		key := keyOf(draft)
-		if stored, used := known[key]; used && !draft.Matches(stored.Entry) {
-			return true
+		stored, used := p.known[key]
+		earlier, twice := own[key]
+		if (used && !draft.Matches(stored.Entry)) || (twice && !draft.Equal(earlier)) {
+			return nil, true
 		}
-		if earlier, twice := own[key]; twice && !draft.Matches(earlier) {
-			return true
+		if used && len(draft.Persons) > 0 && !waiting.same[stored.Sequence] {
+			unsure = append(unsure, repeat{draft, stored})
 		}
-		own[key] = draft.Entry
+		own[key] = draft
 	}
-	return false
+	return unsure, false
 }
 
 // keyOf returns the key under which a draft can be repeated.
@@ -157,10 +165,13 @@ func keyOf(draft intake.Draft) Key {
 	return Key{draft.Entry.Source, draft.Key}
 }
 
-// put gives a draft the place behind a head.
-func put(head Head, draft intake.Draft) (Placed, error) {
+// put gives a draft and its personal parts the place behind a head.
+func put(head Head, draft intake.Draft, parts personal.Parts) (Placed, error) {
 	stored := draft.Entry
 	stored.Time, stored.Previous = wire.Now(), head.Leaf
+	if err := parts.SealInto(&stored); err != nil {
+		return Placed{}, err
+	}
 	content, err := stored.Canonical()
 	if err != nil {
 		return Placed{}, err
