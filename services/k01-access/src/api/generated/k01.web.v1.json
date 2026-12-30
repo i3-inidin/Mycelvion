@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k01-web.openapi.yaml by tools/contracts/generate.py",
  "contract": "k01.web.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "web application"
  ],
@@ -43,6 +43,9 @@
     },
     "500": {
      "text/html": "op.signIn.500"
+    },
+    "502": {
+     "text/html": "op.signIn.502"
     },
     "503": {
      "text/html": "op.signIn.503"
@@ -89,6 +92,9 @@
     },
     "403": {
      "text/html": "op.signedIn.403"
+    },
+    "429": {
+     "text/html": "op.signedIn.429"
     },
     "500": {
      "text/html": "op.signedIn.500"
@@ -197,6 +203,9 @@
    "op.signIn.500": {
     "type": "string"
    },
+   "op.signIn.502": {
+    "type": "string"
+   },
    "op.signIn.503": {
     "type": "string"
    },
@@ -218,6 +227,9 @@
     "type": "string"
    },
    "op.signedIn.403": {
+    "type": "string"
+   },
+   "op.signedIn.429": {
     "type": "string"
    },
    "op.signedIn.500": {
