@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k21-incidents.schemas.yaml contracts/k21-report.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k21.report.v1",
- "version": "0.2.0",
+ "version": "0.2.1",
  "consumers": [
   "k01",
   "k04",
@@ -252,7 +252,7 @@
             "$ref": "#/$defs/k21-incidents.Consequence"
            },
            "state": {
-            "description": "With requested, K01 or K04 is asked for it by this event; halts are ordered at K14 by a call, and only their outcome is told here.\n",
+            "description": "With requested, K01 or K04 is asked for it by this event. K04 answers with k04.admission.changed, the state revalidation and the ID of the incident, also when the agent is blocked already. Halts are ordered at K14 by a call, and only their outcome is told here.\n",
             "allOf": [
              {
               "$ref": "#/$defs/k21-incidents.ConsequenceState"

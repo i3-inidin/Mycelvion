@@ -142,7 +142,7 @@ func (s *stage) do(wanted request, into any) string {
 	input := client.Input{
 		Path: map[string]string{"incident": string(wanted.incident)}, Query: wanted.query, Body: wanted.body,
 	}
-	if wanted.body != nil {
+	if wanted.body != nil || wanted.key != "" {
 		key := wanted.key
 		if key == "" {
 			key = string(wire.NewID())

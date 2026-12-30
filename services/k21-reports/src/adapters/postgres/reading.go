@@ -63,24 +63,23 @@ func signalOf(row pgx.CollectableRow) (signals.Signal, error) {
 	return found, err
 }
 
-// Reported implements desk.Book.
-func (b *book) Reported(ctx context.Context, incident incidents.Incident) error {
-	_, err := b.journal.Prove(ctx, b.tx, incident, incidents.Change{What: incidents.WasReported})
+// Author implements desk.Book.
+func (b *book) Author(ctx context.Context, incident wire.ID, by wire.Pseudonym) error {
+	_, err := b.tx.Exec(ctx, noteAuthor, string(incident), string(by))
 	return err
 }
 
-// Handled implements desk.Book. The entry is written last, so that little can go wrong after it.
-func (b *book) Handled(
-	ctx context.Context, by wire.Pseudonym, incident incidents.Incident, change incidents.Change,
+// Prove implements desk.Book. The entry is written last, so that little can go wrong after it.
+func (b *book) Prove(
+	ctx context.Context, incident incidents.Incident, change incidents.Change,
 ) (incidents.Incident, error) {
 	if err := b.Change(ctx, incident, nil); err != nil {
 		return incident, err
 	}
-	if incident.Note == "" {
-		by = ""
-	}
-	if _, err := b.tx.Exec(ctx, noteAuthor, string(incident.ID), string(by)); err != nil {
-		return incident, err
+	if change.What == incidents.HadConsequence {
+		if err := b.Keep(ctx, incident.ID, change.Taken); err != nil {
+			return incident, err
+		}
 	}
 	proof, err := b.journal.Prove(ctx, b.tx, incident, change)
 	if err != nil {

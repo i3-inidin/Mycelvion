@@ -58,7 +58,8 @@ func (i *Intake) Report(ctx context.Context, book Book, filed Filed) (wire.ID, e
 	if err != nil {
 		return "", err
 	}
-	return filed.signal.ID, book.Reported(ctx, *incident)
+	_, err = book.Prove(ctx, *incident, incidents.Change{What: incidents.WasReported})
+	return filed.signal.ID, err
 }
 
 // ask asks who answers for something. When nobody can say it, the incident opens all the same and says

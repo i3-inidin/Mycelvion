@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/desk"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
@@ -19,6 +20,8 @@ import (
 var (
 	//go:embed generated/k02.events.v1.json
 	identityText []byte
+	//go:embed generated/k04.events.v1.json
+	registryText []byte
 	//go:embed generated/k06.events.v1.json
 	runtimeText []byte
 	//go:embed generated/k11.events.v1.json
@@ -38,6 +41,7 @@ var (
 // The contracts of the events that K21 follows.
 var (
 	Identity  = contract.MustLoad(identityText)
+	Registry  = contract.MustLoad(registryText)
 	Runtime   = contract.MustLoad(runtimeText)
 	Actions   = contract.MustLoad(actionText)
 	Learning  = contract.MustLoad(learningText)
@@ -54,6 +58,7 @@ var Follows = []transport.Follow{
 	{Provider: Identity, Subject: "mycelvion.k02.standing-orders"},
 	{Provider: Identity, Subject: "mycelvion.k02.task-plans"},
 	{Provider: Identity, Subject: "mycelvion.k02.findings"},
+	{Provider: Registry, Subject: "mycelvion.k04.admissions"},
 	{Provider: Runtime, Subject: "mycelvion.k06.triggers"},
 	{Provider: Actions, Subject: "mycelvion.k11.findings"},
 	{Provider: Learning, Subject: "mycelvion.k12.failures"},
@@ -69,6 +74,8 @@ type Taker interface {
 	Take(ctx context.Context, signal signals.Signal) error
 	// Halted takes that a halt is in force again, or that somebody has released it.
 	Halted(ctx context.Context, halt wire.ID, inForce bool) error
+	// Admitted takes that an agent has to pass its tests again, or that this is over.
+	Admitted(ctx context.Context, said desk.Admission) error
 }
 
 // Follow gives a taker the signal of every event, or what it says about a consequence. Each event is

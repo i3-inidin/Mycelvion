@@ -26,7 +26,7 @@ func telling() rules.InForce {
 
 func TestAnIncidentNamesThoseWhoAnswerForItsAgent(t *testing.T) {
 	kept := &memory{rules: []rules.InForce{telling()}}
-	if err := NewIntake(kept, known, time.Hour).Take(t.Context(), block("mail.send", noon)); err != nil {
+	if err := NewIntake(kept, known, hourly).Take(t.Context(), block("mail.send", noon)); err != nil {
 		t.Fatal(err)
 	}
 	made := kept.steps[0].Incident
@@ -41,7 +41,7 @@ func TestAnIncidentNamesThoseWhoAnswerForItsAgent(t *testing.T) {
 func unanswered(t *testing.T) (*memory, Work) {
 	t.Helper()
 	kept := &memory{rules: []rules.InForce{telling()}}
-	if err := NewIntake(kept, register(nil), time.Hour).Take(t.Context(), block("mail.send", noon)); err != nil {
+	if err := NewIntake(kept, register(nil), hourly).Take(t.Context(), block("mail.send", noon)); err != nil {
 		t.Fatal(err)
 	}
 	opened := kept.steps[0].Incident
@@ -54,7 +54,7 @@ func unanswered(t *testing.T) (*memory, Work) {
 
 // asking returns the duties when a register says who answers.
 func asking(kept *memory, says register) *Duties {
-	return NewDuties(NewIntake(kept, says, time.Hour), nil)
+	return NewDuties(NewIntake(kept, says, hourly), nil)
 }
 
 func TestItIsAskedAgainWhileThereIsNoAnswer(t *testing.T) {
@@ -83,7 +83,7 @@ func TestPeopleHearOfItAsSoonAsTheyAreKnown(t *testing.T) {
 
 func TestNobodyIsToldAgainOfWhatTheyKnow(t *testing.T) {
 	kept := &memory{rules: []rules.InForce{telling()}}
-	if err := NewIntake(kept, known, time.Hour).Take(t.Context(), block("mail.send", noon)); err != nil {
+	if err := NewIntake(kept, known, hourly).Take(t.Context(), block("mail.send", noon)); err != nil {
 		t.Fatal(err)
 	}
 	incident := kept.steps[0].Incident

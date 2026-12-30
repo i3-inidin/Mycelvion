@@ -35,7 +35,7 @@ func ordering(t *testing.T) (*memory, Work) {
 	t.Helper()
 	kept := &memory{rules: []rules.InForce{halting()}}
 	for range 2 {
-		if err := NewIntake(kept, known, 24*time.Hour).Take(t.Context(), block("mail.send", time.Now())); err != nil {
+		if err := NewIntake(kept, known, daily).Take(t.Context(), block("mail.send", time.Now())); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -68,7 +68,7 @@ func TestAHaltIsInForceWhenK14HasAnswered(t *testing.T) {
 		t.Errorf("before the order: %+v", halt)
 	}
 	asked := &brake{}
-	result, err := NewDuties(NewIntake(kept, known, time.Hour), asked).Do(t.Context(), kept, work)
+	result, err := NewDuties(NewIntake(kept, known, hourly), asked).Do(t.Context(), kept, work)
 	if err != nil || result != (Result{}) || len(asked.orders) != 1 {
 		t.Fatalf("result %+v, %v, orders %+v", result, err, asked.orders)
 	}
@@ -85,7 +85,7 @@ func TestAHaltIsInForceWhenK14HasAnswered(t *testing.T) {
 func TestAnOrderWithoutAnAnswerIsAnIncidentAndIsRepeated(t *testing.T) {
 	kept, work := ordering(t)
 	asked := &brake{fault: noAnswer}
-	duties := NewDuties(NewIntake(kept, known, time.Hour), asked)
+	duties := NewDuties(NewIntake(kept, known, hourly), asked)
 	for attempt := range 3 {
 		work.Attempts = attempt
 		result, err := duties.Do(t.Context(), kept, work)
@@ -131,7 +131,7 @@ func TestAnOrderIsNotRepeatedForever(t *testing.T) {
 		kept, work := ordering(t)
 		one.change(&kept.steps[len(kept.steps)-1].Incident)
 		asked := &brake{fault: one.fault}
-		result, err := NewDuties(NewIntake(kept, known, time.Hour), asked).Do(t.Context(), kept, work)
+		result, err := NewDuties(NewIntake(kept, known, hourly), asked).Do(t.Context(), kept, work)
 		halt, failures := kept.state(t, work)
 		if err != nil || result != (Result{}) || len(asked.orders) != one.orders || halt.State != incidents.Failed ||
 			halt.Code != one.code || failures != one.failures {
@@ -142,7 +142,7 @@ func TestAnOrderIsNotRepeatedForever(t *testing.T) {
 
 func TestAHaltEndsWhenSomebodyReleasesIt(t *testing.T) {
 	kept, work := ordering(t)
-	taking := NewIntake(kept, known, time.Hour)
+	taking := NewIntake(kept, known, hourly)
 	if _, err := NewDuties(taking, &brake{}).Do(t.Context(), kept, work); err != nil {
 		t.Fatal(err)
 	}

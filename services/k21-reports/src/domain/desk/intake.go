@@ -44,6 +44,8 @@ type Ledger interface {
 	// follows from, or nil.
 	Behind(ctx context.Context, consequence wire.ID) (*incidents.Incident, error)
 	BehindHalt(ctx context.Context, halt wire.ID) (*incidents.Incident, error)
+	// Blocking returns the incidents whose revalidation keeps an agent from running.
+	Blocking(ctx context.Context, entry wire.ID) ([]wire.ID, error)
 	// Save keeps a signal with its incident, as Change does.
 	Save(ctx context.Context, step Step) error
 	// Change keeps an incident. Everybody else hears of the changes, and they are proven.
@@ -59,24 +61,33 @@ type Keeper interface {
 	Within(ctx context.Context, work func(ledger Ledger) error) error
 }
 
-// Directory knows who answers for an agent or a tool.
+// Directory knows agents and tools.
 type Directory interface {
 	// WhoAnswers returns them. That nobody does is an answer as well; an error means that K02 or K04
 	// cannot say it now.
 	WhoAnswers(ctx context.Context, part signals.Part, name string) (incidents.Answerable, error)
+	// Entry returns the entry of an agent in the registry; it is empty when the agent has none.
+	Entry(ctx context.Context, agent wire.Pseudonym) (wire.ID, error)
+}
+
+// Times says how long K21 waits for something.
+type Times struct {
+	// Grouping is the time after its last signal in which an incident takes further ones.
+	Grouping time.Duration
+	// Block is the time in which K04 has to block an agent.
+	Block time.Duration
 }
 
 // Intake takes signals.
 type Intake struct {
 	keeper    Keeper
 	directory Directory
-	grouping  time.Duration
+	times     Times
 }
 
-// NewIntake returns the intake. Grouping is the time after its last signal in which an incident takes
-// further ones.
-func NewIntake(keeper Keeper, directory Directory, grouping time.Duration) *Intake {
-	return &Intake{keeper: keeper, directory: directory, grouping: grouping}
+// NewIntake returns the intake.
+func NewIntake(keeper Keeper, directory Directory, times Times) *Intake {
+	return &Intake{keeper: keeper, directory: directory, times: times}
 }
 
 // about names what an incident is about. As an error it ends a change that has to know first who answers
@@ -154,6 +165,11 @@ func (i *Intake) begin(
 		return err
 	case taken.Consequence == rules.Halt:
 		return ledger.Plan(ctx, OrderHalt, taken.ID, now)
+	case taken.Consequence == rules.Revalidate:
+		if err := ledger.Plan(ctx, AskBlock, taken.ID, now); err != nil {
+			return err
+		}
+		return ledger.Plan(ctx, CheckBlock, taken.ID, now.Add(i.times.Block))
 	}
 	return nil
 }
@@ -163,7 +179,7 @@ func (i *Intake) incident(
 	ctx context.Context, ledger Ledger, signal signals.Signal, known answers, now time.Time,
 ) (*incidents.Incident, error) {
 	current, err := ledger.Newest(ctx, signal.Group())
-	if err != nil || current.Takes(signal, i.grouping) {
+	if err != nil || current.Takes(signal, i.times.Grouping) {
 		return current, err
 	}
 	return open(ctx, ledger, signal, known, now)

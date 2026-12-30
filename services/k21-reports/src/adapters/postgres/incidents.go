@@ -43,6 +43,8 @@ FROM incident i`
 	incidentBehind     = incidentParts + " JOIN consequence of ON of.incident = i.id WHERE of.id = $1"
 	incidentBehindHalt = incidentParts +
 		" JOIN consequence of ON of.incident = i.id WHERE of.content ->> 'halt' = $1"
+	incidentsBlocking = `SELECT DISTINCT incident FROM consequence
+WHERE content ->> 'entry' = $1 AND state = 'done' ORDER BY incident`
 
 	saveIncident = `INSERT INTO incident (id, group_key, content) VALUES ($1, $2, $3)
 ON CONFLICT (id) DO UPDATE SET content = excluded.content`
@@ -119,6 +121,11 @@ func (l *ledger) Behind(ctx context.Context, consequence wire.ID) (*incidents.In
 // BehindHalt implements desk.Ledger.
 func (l *ledger) BehindHalt(ctx context.Context, halt wire.ID) (*incidents.Incident, error) {
 	return one(ctx, l.tx, incidentOf, incidentBehindHalt, string(halt))
+}
+
+// Blocking implements desk.Ledger.
+func (l *ledger) Blocking(ctx context.Context, entry wire.ID) ([]wire.ID, error) {
+	return all(ctx, l.tx, pgx.RowTo[wire.ID], incidentsBlocking, string(entry))
 }
 
 // Hold implements desk.Ledger. What it reads after the lock is what every change before has left.

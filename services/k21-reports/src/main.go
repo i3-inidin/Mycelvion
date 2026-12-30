@@ -55,13 +55,14 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes.Attach(base)
 	records := postgres.New(database, base.Catalogue, changes)
 	records.Enforce(base, chosen.Rules)
-	taking := desk.NewIntake(records, directory.New(kernel, base.Settings), chosen.Grouping)
-	duties := desk.NewDuties(taking, brake.New(kernel, base.Settings))
-	records.Work(base, duties, desk.AskWho, desk.OrderHalt)
+	taking := desk.NewIntake(records, directory.New(kernel, base.Settings), desk.Times{
+		Grouping: chosen.Grouping, Block: chosen.Revalidation,
+	})
+	records.Work(base, desk.NewDuties(taking, brake.New(kernel, base.Settings)), desk.All...)
 	if err := intake.Follow(bus, taking); err != nil {
 		return nil, err
 	}
-	answers := api.New(desk.New(access.New(kernel.Decisions()), records), taking, records)
+	answers := api.New(desk.New(access.New(kernel.Decisions()), records, taking), taking, records)
 	return base.Serve(kernel.Guarded(kernel.Halts(false),
 		server.Provided{Contract: api.Incidents, Handlers: answers.Handlers()},
 	))

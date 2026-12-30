@@ -17,6 +17,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/directory"
 )
 
+// registered is the entry of the agent in the registry.
+const registered = "0190b7a1-5c1e-7c3a-9d56-3f0a3a5b1c02"
+
 // register plays K02 and K04. The owner and the deputy answer for the one agent and for every tool; the
 // tool mail also has an entry in the area of the outsider.
 type register struct {
@@ -74,7 +77,7 @@ func (r *register) getAgent(_ context.Context, request *server.Request) (*server
 	return server.JSON(http.StatusOK, map[string]any{
 		"name": "assistant", "pseudonym": agent, "state": "active", "version": "1", "owner": owner,
 		"responsible": deputy, "area": "works", "autonomy_ceiling": "supervised", "max_runtime": "PT1H",
-		"allowed_scopes": []string{"read:calendar/self"},
+		"allowed_scopes": []string{"read:calendar/self"}, "admission_ref": registered,
 	}), nil
 }
 

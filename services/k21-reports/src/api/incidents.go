@@ -77,6 +77,13 @@ func (a *Answers) getIncident(ctx context.Context, request *server.Request) (*se
 	return server.JSON(http.StatusOK, found), nil
 }
 
+// revalidateIncident sends the agent of an incident to its tests again.
+func (a *Answers) revalidateIncident(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	return a.change(ctx, request, http.StatusAccepted, func(book desk.Book) (any, error) {
+		return a.desk.Revalidate(ctx, book, person(request.Call.Token), wire.ID(request.Path["incident"]))
+	})
+}
+
 // updateIncident acknowledges or closes an incident.
 func (a *Answers) updateIncident(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	var wanted incidents.Handling

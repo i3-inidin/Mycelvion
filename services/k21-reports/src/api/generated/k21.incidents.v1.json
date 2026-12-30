@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k21-incidents.openapi.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k21.incidents.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k01",
   "k08",
@@ -661,6 +661,14 @@
      },
      "target": {
       "$ref": "#/$defs/k21-incidents.Name"
+     },
+     "entry": {
+      "description": "revalidate: entry of the agent in the registry (K04), where the responsible person lets it run again. It is missing until K04 has been asked.\n",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Id"
+       }
+      ]
      },
      "halt": {
       "description": "The halt at K14, where people release it; closing the incident does not",

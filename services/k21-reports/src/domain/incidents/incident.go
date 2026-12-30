@@ -61,7 +61,9 @@ type Taken struct {
 	// Scope and Target say what is halted or revalidated.
 	Scope  signals.Part `json:"scope,omitzero"`
 	Target string       `json:"target,omitzero"`
-	Halt   wire.ID      `json:"halt,omitzero"`
+	// Entry is that of a revalidated agent in the registry. It is empty until K04 has been asked.
+	Entry wire.ID `json:"entry,omitzero"`
+	Halt  wire.ID `json:"halt,omitzero"`
 	// Code is the error with which it failed the last time.
 	Code     string         `json:"code,omitzero"`
 	Attempts int            `json:"attempts,omitzero"`

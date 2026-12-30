@@ -25,7 +25,8 @@ import (
 
 // speakers are the components whose events K21 follows, each with its contract.
 var speakers = map[string]*contract.Contract{
-	"k02": intake.Identity, "k06": intake.Runtime, "k11": intake.Actions, "k12": intake.Learning,
+	"k02": intake.Identity, "k04": intake.Registry, "k06": intake.Runtime, "k11": intake.Actions,
+	"k12": intake.Learning,
 	"k13": intake.Evidence, "k14": intake.Halts, "k15": intake.Quality, "k20": intake.Guardians,
 }
 
@@ -45,6 +46,12 @@ type traffic struct {
 // startWithEvents runs the unit with an event transport.
 func startWithEvents(t *testing.T) (*stage, *traffic) {
 	t.Helper()
+	return startConfigured(t, "")
+}
+
+// startConfigured runs it with a configuration of its own, unless the text is empty.
+func startConfigured(t *testing.T, configuration string) (*stage, *traffic) {
+	t.Helper()
 	kernel := trusttest.New(t)
 	units := []transport.Unit{
 		{Workload: "k21", Publishes: api.Report, Follows: intake.Follows},
@@ -56,6 +63,9 @@ func startWithEvents(t *testing.T) (*stage, *traffic) {
 	made := &traffic{buses: map[string]*events.Bus{}, carrier: eventstest.Start(t, kernel.Installation, units...)}
 	settings := storetest.Settings(t, kernel.Installation)
 	maps.Copy(settings, made.carrier.Settings())
+	if configuration != "" {
+		settings["CONFIGURATION_FILE"] = written(t, configuration)
+	}
 	made.stage = begin(t, kernel, settings)
 	made.join("k01", nil, func(bus *events.Bus) error { return bus.Follow(news.Provider, news.Subject, made.hear) })
 	return made.stage, made

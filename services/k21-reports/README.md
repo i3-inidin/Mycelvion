@@ -13,16 +13,18 @@ What is built:
 - **Incidents for people:** those who answer for an agent or a tool see its incidents, operations and auditors those of their area, and K03 decides about each. They acknowledge and close incidents. K08 reads the signals of an incident for a revalidation.
 - **Reports:** everybody who is signed in reports the behaviour of an agent or a tool. The report is a signal like the others, takes effect only with its proof, and the answer does not say whether the agent or tool exists.
 
-Not built yet: obligations, and revalidations, which stay `requested`. Operations that are not built answer `k21.unavailable.not_built`.
+- **Revalidation:** by rule, or because somebody who handles the incident asks for it, K04 is asked to block the agent until it has passed its tests again. The incident is `revalidating` when K04 has reported the block, and `acknowledged` when the agent runs again. If K04 does not report it in time, the revalidation has failed, which is an incident of its own.
+
+Not built yet: obligations. Operations that are not built answer `k21.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k21.incidents.v1` | 0.3 | provided |
+| `k21.incidents.v1` | 0.4 | provided |
 | `k21.report.v1` | 0.2 | published |
 | `k21.configuration.v1` | 0.1 | read at the start |
-| `k02.events.v1`, `k06.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k14.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
+| `k02.events.v1`, `k04.events.v1`, `k06.events.v1`, `k11.events.v1`, `k12.events.v1`, `k13.events.v1`, `k14.events.v1`, `k15.events.v1`, `k20.events.v1` | – | followed; the subjects are in [`unit.json`](unit.json) |
 | `k04.registry.v1` | 0.5 | called for those who answer for a tool |
 | `k14.halt.v1` | 0.4 | called to order halts, and followed |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
@@ -86,6 +88,7 @@ Health as in every unit. One log line per request, without content.
 | `rules of the configuration` | New or changed rules are not in force yet, because the evidence chain does not have them. The rules of before count, and the unit tries again every 5 seconds. A new installation takes signals only when its first rules are in force; until then they wait at the event transport |
 | `work that is due: owners` | K02 or K04 cannot say who answers for some incidents. Only operations was told of them; the unit asks again, at first after seconds and then every 5 minutes |
 | `work that is due: halts` | K14 has not taken orders to halt something. **What should be halted still runs**, and there is a critical incident about it. The unit repeats the orders every few seconds for up to 24 hours. Halt it at K14 as soon as a node there answers |
+| `work that is due: revalidations` | K02 does not say which entry of the registry an agent has, so K04 has not been asked to block it. **The agent still runs.** After the time of the configuration there is a critical incident about it |
 | `evidence of incidents` | Entries wait because K13 does not take them. Incidents open all the same; their events wait for the entries |
 | `events of incidents` | Events wait because the event transport does not take them, so K01 has not told anybody yet |
 | `events` | The unit cannot follow the events of others, or has refused one that does not match its contract |
@@ -97,7 +100,7 @@ A signal that names something in a form that no contract can carry counts withou
 | K02, K03 | Requests answer `halted.provider`: nobody sees or changes incidents and rules. Signals go on |
 | K13 | No rule changes, and nobody reports something or handles an incident: `halted.evidence`. Signals go on, see the notice above |
 | K14 | Requests answer `halted.halt_state`, and the unit is not ready. Signals go on; halts wait, see the notice above |
-| K02, K04 | An incident opens without its owners, see the notice above |
+| K02, K04 | An incident opens without its owners, and no agent is blocked for its tests, see the notices above |
 | Database | Requests answer `halted.provider`, and the unit is not ready. Events come again until it is back |
 | Event transport | Signals wait there, up to 7 days |
 

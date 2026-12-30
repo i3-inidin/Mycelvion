@@ -65,14 +65,11 @@ func (n *NotTaken) Unwrap() error { return n.Cause }
 // orderHalt orders a halt. The incident is held only after the answer, so that signals do not wait for
 // K14. An order that K14 does not answer is an incident of its own at once, and is repeated.
 func (d *Duties) orderHalt(ctx context.Context, ledger Ledger, work Work) (Result, error) {
-	incident, err := ledger.Behind(ctx, work.About)
+	incident, halt, err := requested(ctx, ledger, work)
 	if err != nil || incident == nil {
 		return Result{}, err
 	}
-	halt, _ := incident.Consequence(func(each incidents.Taken) bool { return each.ID == work.About })
 	switch {
-	case halt.State != incidents.Requested:
-		return Result{}, nil
 	case incident.State == incidents.Closed:
 		halt.State = incidents.Failed
 		return Result{}, progress(ctx, ledger, incident.ID, halt)

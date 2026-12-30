@@ -49,23 +49,22 @@ type Book interface {
 	LatestRule(ctx context.Context, id string) (*rules.InForce, error)
 	// BeginRule proves a version of a rule and brings it into force in the place of the one before.
 	BeginRule(ctx context.Context, begins rules.InForce) error
-	// Handled proves what a person has done with an incident, keeps it and returns it with its proof.
-	Handled(
-		ctx context.Context, by wire.Pseudonym, incident incidents.Incident, change incidents.Change,
-	) (incidents.Incident, error)
-	// Reported proves that a person has reported something that belongs to an incident.
-	Reported(ctx context.Context, incident incidents.Incident) error
+	// Prove proves what a person has done with an incident, keeps it and returns it with its proof.
+	Prove(ctx context.Context, incident incidents.Incident, change incidents.Change) (incidents.Incident, error)
+	// Author keeps who has written the note of an incident; nobody has when by is empty.
+	Author(ctx context.Context, incident wire.ID, by wire.Pseudonym) error
 }
 
 // Desk applies the rules about who may do what.
 type Desk struct {
 	access  Access
 	records Records
+	intake  *Intake
 }
 
 // New returns the desk.
-func New(access Access, records Records) *Desk {
-	return &Desk{access: access, records: records}
+func New(access Access, records Records, intake *Intake) *Desk {
+	return &Desk{access: access, records: records, intake: intake}
 }
 
 // Denial says that K03 does not let the person behind the call do something.
@@ -83,6 +82,7 @@ type Reason string
 // The reasons.
 const (
 	NotFound    Reason = "invalid.not_found"
+	NoAgent     Reason = "invalid.no_agent"
 	InvalidRule Reason = "invalid.rule"
 	RuleExists  Reason = "conflict.rule_exists"
 	WrongState  Reason = "conflict.state"

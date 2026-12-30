@@ -83,12 +83,12 @@ A rule cannot halt what its signals never name, and nothing that K21 itself or a
 
 By rule, or because somebody who handles the incident asks for it:
 
-1. K21 publishes `k21.incident.consequence` with `revalidate`, the agent and its entry. K04 sets the admission to `revalidation` (K04 LLD 3.2) and reports it with the ID of the incident. From then on the consequence is in force and the incident `revalidating`.
+1. K21 asks K02 which entry of the registry the agent has, and publishes `k21.incident.consequence` with `revalidate`, the agent and this entry. K04 sets the admission to `revalidation` (K04 LLD 3.2) and reports it with the ID of the incident, also when another incident has blocked the agent already. From then on the consequence is in force and the incident `revalidating`.
 2. K08 gets the signals of the incident from K21 and runs the tests of the agent with them as cases (K08 LLD 6).
 3. K21 notes the result. After a pass the responsible person confirms at K04; until then K21 keeps an obligation (2.3).
 4. When K04 reports the admission as `admitted` again, or as withdrawn, the consequence has ended and the incident is `acknowledged`: people still close it.
 
-If K04 does not report the block within 5 minutes, the revalidation counts as failed: the agent may still run.
+If K04 does not report the block within 5 minutes, the revalidation counts as failed: the agent may still run. The same is true at once for an agent without an entry, because K04 cannot block it. A block that K04 reports later is in force all the same.
 
 ### 2.3 Obligations
 
@@ -118,7 +118,7 @@ Everybody who is signed in may report. The answer does not say whether the agent
 |---|---|
 | `signal` | id, source, kind, agent, tool, action type, area, reference, run, codes, evidence refs, time, incident; for a direct report the reporter and the text |
 | `incident` | id, kind, severity, agent, tool, action type, reference, area, state (`open`, `acknowledged`, `revalidating`, `closed`), owners, opened, last signal, acknowledged, closed, resolution, note with its author |
-| `consequence` | id, incident, consequence, rule with version, scope, target, state (`requested`, `done`, `failed`, `ended`), attempts, next attempt, error code, halt |
+| `consequence` | id, incident, consequence, rule with version, scope, target, entry in the registry, state (`requested`, `done`, `failed`, `ended`), attempts, next attempt, error code, halt |
 | `rule` | id, version, content, state (`shadow`, `active`, `retired`), origin, since |
 | `obligation` | id, kind, reference, agent, tool, area, owners, incident, due, state (`open`, `met`, `missed`) |
 
@@ -163,5 +163,5 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 
 | Design | Code | Reason |
 |---|---|---|
-| Revalidations are carried out (2.2) | They stay `requested` | Not built yet |
+| K21 keeps an obligation until the responsible person has confirmed a passed revalidation (2.2, step 3) | The incident stays `revalidating` until K04 reports the admission | Obligations are not built yet |
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |

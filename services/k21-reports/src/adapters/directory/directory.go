@@ -1,5 +1,5 @@
 // Package directory asks who answers for an agent or a tool (K21 LLD 2, step 4): K02 knows it for agents,
-// K04 for tools.
+// K04 for tools. K02 also knows which entry of the registry an agent has.
 package directory
 
 import (
@@ -64,6 +64,8 @@ type answering struct {
 	Responsible wire.Pseudonym `json:"responsible"`
 	Area        wire.Area      `json:"area"`
 	State       string         `json:"state"`
+	// Entry is only in what K02 says of an agent.
+	Entry string `json:"admission_ref"`
 }
 
 // WhoAnswers implements desk.Directory. K21 asks on its own account, also after the report of a person:
@@ -76,7 +78,11 @@ func (d *Directory) WhoAnswers(
 	switch part {
 	case signals.Agent:
 		call.Purpose = incidents.Purpose
-		return d.agent(ctx, call, name)
+		found, err := d.agent(ctx, call, name)
+		if err != nil || found == nil {
+			return incidents.Answerable{}, err
+		}
+		return summary([]answering{*found}), nil
 	case signals.Tool:
 		call.Purpose = registryPurpose
 		return d.tool(ctx, call, name)
@@ -85,21 +91,31 @@ func (d *Directory) WhoAnswers(
 	}
 }
 
-// agent asks K02 about an agent. Nobody answers for one that K02 does not know.
-func (d *Directory) agent(
-	ctx context.Context, call callctx.Call, name string,
-) (incidents.Answerable, error) {
+// Entry implements desk.Directory. A reference that is no ID of an entry leads nowhere either.
+func (d *Directory) Entry(ctx context.Context, agent wire.Pseudonym) (wire.ID, error) {
+	call, _ := callctx.From(ctx)
+	call.Token, call.Purpose = nil, incidents.Purpose
+	found, err := d.agent(ctx, call, string(agent))
+	if err != nil || found == nil {
+		return "", err
+	}
+	entry, err := wire.ParseID(found.Entry)
+	if err != nil {
+		return "", nil
+	}
+	return entry, nil
+}
+
+// agent asks K02 about an agent. It returns nil for one that K02 does not know.
+func (d *Directory) agent(ctx context.Context, call callctx.Call, name string) (*answering, error) {
 	ctx, cancel := callctx.With(ctx, call)
 	defer cancel()
 	var found answering
 	_, err := d.agents.Call(ctx, "getAgent", client.Input{Path: map[string]string{"agent": name}}, &found)
 	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
-		return incidents.Answerable{}, nil
+		return nil, nil
 	}
-	if err != nil {
-		return incidents.Answerable{}, err
-	}
-	return summary([]answering{found}), nil
+	return &found, err
 }
 
 // tool asks K04 about a tool. Several areas can have it, each with an entry of its own.

@@ -129,7 +129,14 @@ func (d *Desk) Handle(
 	if !allowed {
 		return incidents.Incident{}, &Refusal{Reason: WrongState, Detail: "the incident is " + string(current.State)}
 	}
-	return book.Handled(ctx, by.ID, next, change)
+	author := by.ID
+	if next.Note == "" {
+		author = ""
+	}
+	if err := book.Author(ctx, next.ID, author); err != nil {
+		return incidents.Incident{}, err
+	}
+	return book.Prove(ctx, next, change)
 }
 
 // managed returns an incident for a change by a person who may handle it. Nothing else changes it until

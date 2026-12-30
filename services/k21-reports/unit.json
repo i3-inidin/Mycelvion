@@ -30,6 +30,10 @@
       "subject": "mycelvion.k02.findings"
     },
     {
+      "contract": "k04.events.v1",
+      "subject": "mycelvion.k04.admissions"
+    },
+    {
       "contract": "k06.events.v1",
       "subject": "mycelvion.k06.triggers"
     },

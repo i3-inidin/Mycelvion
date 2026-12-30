@@ -13,13 +13,16 @@ import (
 // Duty is a kind of work that K21 does at some time.
 type Duty string
 
+// All are the duties of K21.
+var All = []Duty{AskWho, OrderHalt, AskBlock, CheckBlock}
+
 // AskWho asks again who answers for an incident, because K02 or K04 could not say it when it opened.
 const AskWho Duty = "owners"
 
 // Work is one piece of work that is due.
 type Work struct {
 	Duty Duty
-	// About is the ID of what it is about: for AskWho that of an incident, for OrderHalt that of a
+	// About is the ID of what it is about: for AskWho that of an incident, for all others that of a
 	// consequence.
 	About wire.ID
 	// Attempts counts those before this one.
@@ -59,6 +62,10 @@ func (d *Duties) Do(ctx context.Context, ledger Ledger, work Work) (Result, erro
 		return d.askWho(ctx, ledger, work)
 	case OrderHalt:
 		return d.orderHalt(ctx, ledger, work)
+	case AskBlock:
+		return d.askBlock(ctx, ledger, work)
+	case CheckBlock:
+		return d.checkBlock(ctx, ledger, work)
 	default:
 		return Result{}, fmt.Errorf("there is no duty %q", work.Duty)
 	}
