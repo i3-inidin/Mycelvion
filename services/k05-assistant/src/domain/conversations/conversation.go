@@ -60,15 +60,24 @@ type Turn struct {
 	Answer answers.Answer
 }
 
+// Notice is what other components get to know of an answer besides its outcome: classes and numbers, never a
+// text.
+type Notice struct {
+	Task, QuestionClass string
+	// Dropped is how many claims of the draft do not count.
+	Dropped int
+	Latency time.Duration
+}
+
 // Dialogue is a conversation while a question in it is being answered.
 type Dialogue interface {
 	// Conversation returns the conversation with this question already counted.
 	Conversation() Conversation
 	// Earlier returns the last turns before the question, at most Recent, the oldest of them first.
 	Earlier() []Turn
-	// Keep adds the answer to the conversation. The error is ErrUnknown when the conversation has
-	// ended in the meantime.
-	Keep(ctx context.Context, turn Turn) error
+	// Keep adds the answer to the conversation and announces it to other components, both or neither. The
+	// error is ErrUnknown when the conversation has ended in the meantime.
+	Keep(ctx context.Context, turn Turn, notice Notice) error
 }
 
 // Title returns the beginning of a question on one line and without half a word at the end.

@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/announcements"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/privacy"
@@ -62,7 +63,8 @@ func connect(ctx context.Context, base *unit.Base, chosen config.Config) (*parts
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Events); err != nil {
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
 		return nil, err
 	}
 	steps, err := postgres.Migrations()
@@ -74,9 +76,12 @@ func connect(ctx context.Context, base *unit.Base, chosen config.Config) (*parts
 		return nil, err
 	}
 	made := &parts{kernel: kernel, halts: kernel.Halts(false)}
-	made.kept = postgres.New(database, kernel.Keys(false), chosen.Questions)
+	announcer := announcements.New(database, bus, base.Log)
+	announcer.Attach(base)
+	made.kept = postgres.New(database, kernel.Keys(false), announcer, chosen.Questions)
 	office := privacy.New(kernel.Client(privacy.Provider(chosen.PrivacyAddress)))
-	made.finisher = endings.New(made.kept, office, journal.New(kernel.Evidence(), kernel.Written()), chosen.Retention)
+	chain := journal.New(kernel.Evidence(), kernel.Written(), base.Catalogue)
+	made.finisher = endings.New(made.kept, office, chain, chosen.Retention)
 	return made, nil
 }
 

@@ -1,5 +1,5 @@
 // Package journal tells the evidence chain what the assistant does (K13), and reads back what it has
-// written about the end of conversations.
+// written about the end of conversations. An entry has hashes, references and classes, never a text.
 package journal
 
 import (
@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
@@ -22,13 +23,14 @@ const (
 
 // Journal writes and reads the entries of K05.
 type Journal struct {
-	chain   *evidence.Writer
-	written *evidence.Reader
+	chain     *evidence.Writer
+	written   *evidence.Reader
+	catalogue *problem.Catalogue
 }
 
-// New returns a journal for the chain.
-func New(chain *evidence.Writer, written *evidence.Reader) *Journal {
-	return &Journal{chain, written}
+// New returns a journal for the chain. The catalogue has the errors of K05.
+func New(chain *evidence.Writer, written *evidence.Reader, catalogue *problem.Catalogue) *Journal {
+	return &Journal{chain, written, catalogue}
 }
 
 // conversationFields are those of k05.conversation.

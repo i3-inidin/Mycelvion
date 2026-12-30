@@ -108,7 +108,7 @@ func TestQuestionsAtTheSameTimeKeepTheirOrder(t *testing.T) {
 	for question, dialogue := range map[string]conversations.Dialogue{"Two?": second, "Three?": third} {
 		group.Go(func() {
 			turn := conversations.Turn{Run: wire.NewID(), Class: "public", Answer: answer(question)}
-			if err := dialogue.Keep(stage.ctx, turn); err != nil {
+			if err := dialogue.Keep(stage.ctx, turn, conversations.Notice{}); err != nil {
 				t.Error(err)
 			}
 		})
@@ -125,7 +125,7 @@ func TestQuestionsAtTheSameTimeKeepTheirOrder(t *testing.T) {
 
 func TestAQuestionSeesTheLastTurns(t *testing.T) {
 	stage := open(t)
-	stage.Store = postgres.New(stage.database, stage.keys(), 20)
+	stage.Store = postgres.New(stage.database, stage.keys(), &stage.told, 20)
 	id, _ := stage.ask(anna, "", "1?")
 	for _, question := range []string{"2?", "3?", "4?", "5?", "6?", "7?", "8?"} {
 		stage.ask(anna, id, question)
@@ -172,7 +172,7 @@ func TestAKeyThatWasHeldTooLongIsOpenedAgain(t *testing.T) {
 	}
 	postgres.Spend(dialogue)
 	turn := conversations.Turn{Run: wire.NewID(), Class: "internal", Answer: answer("Did it take long?")}
-	if err := dialogue.Keep(stage.ctx, turn); err != nil {
+	if err := dialogue.Keep(stage.ctx, turn, conversations.Notice{}); err != nil {
 		t.Fatal(err)
 	}
 	if questions := stage.questions(anna, dialogue.Conversation().ID); len(questions) != 1 {

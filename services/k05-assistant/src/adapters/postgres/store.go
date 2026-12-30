@@ -35,20 +35,27 @@ const (
 	highest = "ffffffff-ffff-ffff-ffff-ffffffffffff"
 )
 
+// Announcer tells other components of an answer. What it writes into the transaction exists exactly when the
+// answer is kept.
+type Announcer interface {
+	Delivered(ctx context.Context, tx pgx.Tx, turn conversations.Turn, notice conversations.Notice) error
+}
+
 // Store keeps conversations.
 type Store struct {
 	// Now is the clock: time.Now outside of tests.
 	Now func() time.Time
 
-	database *store.Store
-	keys     Keys
+	database  *store.Store
+	keys      Keys
+	announcer Announcer
 	// questions is how many a conversation takes.
 	questions int
 }
 
 // New returns the store in a database that has the schema of Migrations.
-func New(database *store.Store, keys Keys, questions int) *Store {
-	return &Store{Now: time.Now, database: database, keys: keys, questions: questions}
+func New(database *store.Store, keys Keys, announcer Announcer, questions int) *Store {
+	return &Store{Now: time.Now, database: database, keys: keys, announcer: announcer, questions: questions}
 }
 
 // Start begins a conversation without a question.

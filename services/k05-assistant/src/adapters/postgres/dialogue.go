@@ -92,7 +92,7 @@ func (s *Store) Continue(
 }
 
 // Keep implements conversations.Dialogue.
-func (d *dialogue) Keep(ctx context.Context, turn conversations.Turn) error {
+func (d *dialogue) Keep(ctx context.Context, turn conversations.Turn, notice conversations.Notice) error {
 	content, err := d.lock.sealTurn(ctx, turn)
 	if err != nil {
 		return err
@@ -111,7 +111,10 @@ func (d *dialogue) Keep(ctx context.Context, turn conversations.Turn) error {
 		}
 		_, err := tx.Exec(ctx, insertTurn, string(d.conversation.ID), d.conversation.Questions, string(turn.Answer.ID),
 			string(turn.Run), turn.Class, content, originals)
-		return err
+		if err != nil {
+			return err
+		}
+		return d.store.announcer.Delivered(ctx, tx, turn, notice)
 	})
 }
 

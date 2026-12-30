@@ -4,11 +4,13 @@
 
 Answers questions of people and agents from sources it has checked. Design: [HLD](../../docs/components/K05-assistant/hld.md), [LLD](../../docs/components/K05-assistant/lld.md).
 
-Built are the conversations: begin, list, read, delete, retention and legal holds. The plan of a question, the search for its evidence, and the writing and checking of an answer exist, but no operation uses them yet: the other operations answer `k05.unavailable.not_built`.
+Built are the conversations: begin, list, read, delete, retention and legal holds. The way of a question to its checked answer exists, but no operation uses it yet: the other operations answer `k05.unavailable.not_built`.
 
 | Package | What it does |
 |---|---|
 | `src/domain/answers` | What the assistant answers, and what of it a conversation keeps |
+| `src/domain/asking` | The way of a question to its answer, and its end in the evidence chain |
+| `src/domain/line` | Places for answers in work, and the line in front of them |
 | `src/domain/conversations` | What a conversation is and whom it belongs to |
 | `src/domain/endings` | When and how the content of a conversation goes |
 | `src/domain/planning` | What a question means: the full question, search queries, task, data class, question class |
@@ -22,6 +24,7 @@ Built are the conversations: begin, list, read, delete, retention and legal hold
 | `src/adapters/failures` | What a failed call means for an answer |
 | `src/adapters/postgres` | Conversations in the database, sealed |
 | `src/adapters/journal` | Entries of the evidence chain |
+| `src/adapters/announcements` | Events for K12 and K15, through the outbox |
 | `src/adapters/privacy` | Questions to K17 |
 | `src/adapters/schedule` | Work that no request asks for |
 | `src/api` | The operations of the contract |
@@ -63,6 +66,7 @@ Health as in every unit. One log line per request, without content.
 
 | Sign | Meaning | What to do |
 |---|---|---|
+| Notice `events of answers` | The event transport does not take the events; they wait in the outbox | Look at the event transport |
 | Not ready: `evidence of ended conversations` | The unit reads from K13 which conversations have ended, in case the database was restored; until then every call gets `k05.halted.evidence` | Look at K13 |
 | Notice `ended conversations` | The content of ended conversations stays, because K17 does not say whether a legal hold covers it, or because the end could not be proven | Look at K17 and K13; the unit tries again by itself |
 | `mycelvion.k05.conversations.ended` | Ended conversations whose content is still there; legal holds count too | Nothing, unless there is a notice |
