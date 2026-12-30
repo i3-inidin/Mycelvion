@@ -17,7 +17,8 @@ const opening = 10 * time.Second
 
 // dial opens connections to the first address of a host at which the component proves its name. An
 // instance whose machine is gone or whose process hangs gives no answer in its share of the time, and so
-// it does not hide the others.
+// it does not hide the others. When a call ends sooner, net/http lets the attempt go on, and the next
+// call gets the connection.
 func dial(settings *tls.Config) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)

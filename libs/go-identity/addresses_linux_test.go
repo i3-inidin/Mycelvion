@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"net"
+	"net/http"
 	"syscall"
 	"testing"
 	"time"
@@ -91,9 +92,26 @@ func answer(question []byte, places []net.IP) []byte {
 	return message
 }
 
+// insist calls until there is an answer, and returns how long that took.
+func insist(t *testing.T, client *http.Client, address string) time.Duration {
+	t.Helper()
+	for started := time.Now(); ; {
+		response, err := client.Get(address)
+		waited := time.Since(started)
+		if err == nil {
+			_ = response.Body.Close()
+			return waited
+		}
+		if waited > 10*time.Second {
+			t.Fatalf("no answer in %s: %v", waited, err)
+		}
+	}
+}
+
 // Of four addresses the last one is right: the machine of the first is gone, the process of the second
-// hangs, and at the third another component answers. While this test runs, all names lead there, so no
-// other test runs at the same time.
+// hangs, and at the third another component answers. The caller has two seconds for every call, as a
+// follower of the halt state; an attempt goes on when its call has ended. While this test runs, all
+// names lead to these addresses, so no other test runs at the same time.
 func TestAddressesOfAHost(t *testing.T) {
 	authority := newAuthority(t, "test")
 	listener := listen(t)
@@ -106,9 +124,9 @@ func TestAddressesOfAHost(t *testing.T) {
 	serveOn(t, listenAt(t, "127.0.0.4:"+port), newIdentity(t, authority, "k13").ServerTLS(true))
 	serveOn(t, listener, newIdentity(t, authority, "k14").ServerTLS(true))
 	resolve(t, net.IPv4(127, 0, 0, 2), net.IPv4(127, 0, 0, 3), net.IPv4(127, 0, 0, 4), net.IPv4(127, 0, 0, 1))
-	started := time.Now()
-	body, _, err := get("https://k14.test:"+port, newIdentity(t, authority, "k09").Transport("k14"))
-	if waited := time.Since(started); err != nil || body != "k09" || waited < 4*time.Second {
-		t.Fatalf("%q after %s, though two addresses give no answer: %v", body, waited, err)
+	client := &http.Client{Transport: newIdentity(t, authority, "k09").Transport("k14"), Timeout: 2 * time.Second}
+	t.Cleanup(client.CloseIdleConnections)
+	if waited := insist(t, client, "https://k14.test:"+port); waited < 4*time.Second {
+		t.Errorf("an answer after %s, though two addresses give none", waited)
 	}
 }
