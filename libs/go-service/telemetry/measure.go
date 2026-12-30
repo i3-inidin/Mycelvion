@@ -69,6 +69,17 @@ func (g Gauge) Set(amount float64, values ...string) {
 	g.of.record(values, func(found *series) { found.number = amount })
 }
 
+// Forget removes the level for every value. Nobody knows it now, so the reports say nothing about it until
+// it is set again, instead of repeating an old one.
+func (g Gauge) Forget() {
+	if g.of == nil {
+		return
+	}
+	g.of.reporter.mu.Lock()
+	defer g.of.reporter.mu.Unlock()
+	clear(g.of.series)
+}
+
 // Timer measures how long something takes.
 type Timer struct{ of *instrument }
 

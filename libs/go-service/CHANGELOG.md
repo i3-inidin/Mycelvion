@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
 - `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from the contract `k15.telemetry.v1`.
 - `companion` tells the program who calls, by the certificate of the caller.
+- `Gauge.Forget` leaves a level out of the reports while the unit does not know it.
 
 ### Changed
 
