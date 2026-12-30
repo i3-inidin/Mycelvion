@@ -183,19 +183,21 @@ func TestNoTokenLeavesWithoutSignatureOrEvidence(t *testing.T) {
 	stage := start(t)
 	ctx := servicetest.Run(t)
 	call, _ := callctx.From(ctx)
-	source := stage.source("k09-sharepoint")
 	for name, fail := range map[string]func(string){"K13": stage.Chain.Fail, "K18": stage.Vault.Fail} {
+		source, before := stage.source("k09-sharepoint"), len(stage.exchanges())
 		fail("halted.provider")
 		if _, _, err := source.Token(ctx, call, "k10"); codeOf(err) != "k09.halted.provider" {
 			t.Errorf("without %s: %v", name, err)
 		}
+		if found := stage.exchanges(); len(found) != before {
+			t.Errorf("recorded without %s: %v", name, found)
+		}
 		fail("")
-	}
-	if found := stage.exchanges(); len(found) != 0 {
-		t.Errorf("recorded %v", found)
-	}
-	if _, _, err := source.Token(ctx, call, "k10"); err != nil {
-		t.Errorf("afterwards: %v", err)
+		// K02 pauses before it asks a K18 for its keys that has just not answered.
+		stage.wait("a token with "+name+" again", func() bool {
+			_, _, err := source.Token(ctx, call, "k10")
+			return err == nil
+		})
 	}
 }
 
