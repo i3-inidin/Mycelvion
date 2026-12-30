@@ -98,9 +98,6 @@ type Grounds struct {
 func New(from Grounds, now time.Time) (Claims, error) {
 	issued := now.Unix()
 	expires := min(issued+min(from.Decision.Lifetime, longest), from.Token.Expires, from.Reserved.Unix())
-	if expires-issued < shortest {
-		return Claims{}, fmt.Errorf("%w: %d seconds", ErrTooLate, expires-issued)
-	}
 	claims := Claims{
 		Issuer: from.Issuer, ID: wire.NewID(), Epoch: from.Epoch, IssuedAt: issued, Expires: expires,
 		Subject: from.Token.Subject, Actor: from.Token.Actor, Area: from.Token.Area,
@@ -116,7 +113,15 @@ func New(from Grounds, now time.Time) (Claims, error) {
 	if from.Decision.Approval != "" {
 		claims.Decisions.Approval = &from.Decision.Approval
 	}
-	return claims, nil
+	return claims, claims.CheckTime(now)
+}
+
+// CheckTime returns ErrTooLate when too little time is left for the action.
+func (c Claims) CheckTime(now time.Time) error {
+	if left := c.Expires - now.Unix(); left < shortest {
+		return fmt.Errorf("%w: %d seconds", ErrTooLate, left)
+	}
+	return nil
 }
 
 // Payload returns the claims as they are signed, if they match their contract.

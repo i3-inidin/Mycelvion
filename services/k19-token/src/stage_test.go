@@ -28,6 +28,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k19-token/src/adapters/announcements"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/ledger"
@@ -51,6 +52,8 @@ type stage struct {
 	t        *testing.T
 	settings map[string]string
 	unit     *trusttest.Unit
+	budget   *reservations
+	carrier  *eventstest.Transport
 	heard    *heard
 	database *store.Store
 	// ledger is that of the unit.
@@ -60,9 +63,12 @@ type stage struct {
 // prepare returns everything around the unit.
 func prepare(t *testing.T) *stage {
 	t.Helper()
-	made := &stage{Kernel: trusttest.New(t), t: t, heard: &heard{}}
-	carrier := eventstest.Start(t, made.Installation, transport.Unit{Workload: "k19", Publishes: api.Events},
-		transport.Unit{Workload: "k20", Follows: []transport.Follow{ours}})
+	made := &stage{Kernel: trusttest.New(t), t: t, budget: &reservations{}, heard: &heard{}}
+	made.carrier = eventstest.Start(t, made.Installation,
+		transport.Unit{Workload: "k19", Publishes: api.Events, Follows: announcements.Followed},
+		transport.Unit{Workload: "k20", Follows: []transport.Follow{ours}},
+		transport.Unit{Workload: "k02", Publishes: announcements.Identity},
+		transport.Unit{Workload: "k18", Publishes: announcements.Operations})
 	made.settings = storetest.Settings(t, made.Installation)
 	steps, err := postgres.Migrations()
 	if err != nil {
@@ -71,8 +77,9 @@ func prepare(t *testing.T) *stage {
 	if made.database, err = storetest.OpenWith(t, made.Installation, made.settings, steps); err != nil {
 		t.Fatal(err)
 	}
-	maps.Copy(made.settings, carrier.Settings())
-	if _, err := unittest.Run(t, made.Installation, "k20", carrier.Settings(), made.heard.follow); err != nil {
+	maps.Copy(made.settings, made.carrier.Settings())
+	made.settings["K16_ADDRESS"] = made.budget.serve(made)
+	if _, err := unittest.Run(t, made.Installation, "k20", made.carrier.Settings(), made.heard.follow); err != nil {
 		t.Fatal(err)
 	}
 	return made
@@ -115,8 +122,16 @@ func start(t *testing.T) *stage {
 // text.
 func (s *stage) call(caller, operation string, input client.Input, answer any) string {
 	s.t.Helper()
+	return s.callAs(callctx.Token{Subject: anna}, caller, operation, input, answer)
+}
+
+// callAs is call with the claims of the access token.
+func (s *stage) callAs(
+	token callctx.Token, caller, operation string, input client.Input, answer any,
+) string {
+	s.t.Helper()
 	provider := client.Provider{Workload: "k19", Address: s.address(), Contract: api.ActionToken}
-	calls := s.Client(caller, provider, s.Issuer.Session(callctx.Token{Subject: anna}))
+	calls := s.Client(caller, provider, s.Issuer.Session(token))
 	_, err := calls.Call(servicetest.Run(s.t), operation, input, answer)
 	if received, answered := client.Received(err); answered {
 		return strings.TrimPrefix(received.Code, "k19.")
@@ -127,7 +142,8 @@ func (s *stage) call(caller, operation string, input client.Input, answer any) s
 	return ""
 }
 
-// issued returns a token in an area that has left K19, as if somebody had asked for it.
+// issued returns a token in an area that has left K19, as if somebody had asked for it. It shares only the
+// person, the agent, the tool and the action with others.
 func (s *stage) issued(area wire.Area) ledger.Token {
 	s.t.Helper()
 	at, err := s.ledger.Position(s.t.Context())
@@ -137,8 +153,9 @@ func (s *stage) issued(area wire.Area) ledger.Token {
 	now, run := time.Now(), wire.NewID()
 	claims := tokens.Claims{
 		ID: wire.NewID(), Subject: anna, Area: area, Action: "payment.create", Tool: "erp-payments@3.2.0",
+		Actor: &callctx.Actor{Subject: helper, Runtime: wire.NewID()}, Delegation: wire.NewID(),
 		Step:       callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
-		Parameters: wire.SHA256([]byte("payment")), Epoch: at.Epoch, IssuedAt: now.Unix(), Expires: now.Unix() + 120,
+		Parameters: payment, Epoch: at.Epoch, IssuedAt: now.Unix(), Expires: now.Unix() + 120,
 		Decisions: tokens.Decisions{Access: wire.NewID(), Reservation: wire.NewID(), Gateway: wire.NewID()},
 	}
 	made, err := s.ledger.Reserve(servicetest.Run(s.t), ledger.Token{
@@ -149,11 +166,18 @@ func (s *stage) issued(area wire.Area) ledger.Token {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	gone, err := s.ledger.Leave(s.t.Context(), made.Claims.ID, "k19.action-token/main@4")
+	gone, err := s.ledger.Leave(s.t.Context(), made.Claims.ID, tokens.Purpose+"/"+string(claims.ID)+"@1")
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	return gone
+}
+
+// query reads one value from the database beside the unit.
+func (s *stage) query(statement string, into any) error {
+	return s.database.Read(s.t.Context(), func(tx pgx.Tx) error {
+		return tx.QueryRow(s.t.Context(), statement).Scan(into)
+	})
 }
 
 // execute changes the database beside the unit.

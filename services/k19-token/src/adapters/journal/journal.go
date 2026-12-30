@@ -66,6 +66,10 @@ func (j *Journal) Attach(base *unit.Base) {
 	base.Go("events of tokens", j.events.Run)
 }
 
+// Settle returns nil as soon as K13 has confirmed every entry so far (LLD 4). After an error the entries
+// wait and follow later.
+func (j *Journal) Settle(ctx context.Context) error { return j.entries.Flush(ctx) }
+
 // Used proves that a token was used up.
 func (j *Journal) Used(ctx context.Context, tx pgx.Tx, token ledger.Token) error {
 	return j.prove(ctx, tx, useEntry, map[string]any{"jti": token.Claims.ID, "result": ledger.Consumed})
