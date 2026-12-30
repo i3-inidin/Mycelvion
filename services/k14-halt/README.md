@@ -20,7 +20,7 @@ The unit is being built. Every component can follow the state; people can halt, 
 |---|---|---|
 | `k14.halt.v1` | 0.5 | provided |
 | `k14.events.v1` | 0.2 | the form of the events |
-| `k13.event-types.v1` | 0.41 | the fields of the entries `k14.halt` and `k14.release` |
+| `k13.event-types.v1` | 0.42 | the fields of the entries `k14.halt` and `k14.release` |
 | `k03.decision.v1` | 0.4 | called: may this person halt, release or see it |
 | `k18.key-service.v1` | – | called: signatures of releases (purpose `k14.release`), and whether K18 works |
 | `k13.evidence.v1` | – | called: whether K13 works, and through [go-trust](../../libs/go-trust/README.md) the reasons of refusals |

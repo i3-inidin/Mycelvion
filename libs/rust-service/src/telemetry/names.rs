@@ -24,7 +24,8 @@ pub enum Name {
     Code,
     /// The error code of the first cause in another component.
     Origin,
-    /// The run a request belongs to.
+    /// The run a request belongs to. It stands only in steps: a measurement would get a series for
+    /// every run.
     Run,
     /// The kind of a thing that is counted, in a word of the code.
     Kind,
@@ -111,25 +112,23 @@ mod tests {
     use super::{LIST, List, Name};
 
     #[test]
-    fn every_name_is_in_the_contract_for_measurements() {
+    fn every_name_has_its_place_in_the_contract() {
         let list: Value = serde_json::from_slice(LIST).unwrap();
-        let allowed: Vec<&str> = list["content"]["names"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|entry| entry["place"] == "all")
-            .map(|entry| entry["name"].as_str().unwrap())
-            .collect();
+        let names = list["content"]["names"].as_array().unwrap();
+        let place = |name: Name| {
+            let entry = names.iter().find(|entry| entry["name"] == name.text());
+            entry.map(|entry| entry["place"].as_str().unwrap())
+        };
+        assert_eq!(place(Name::Run), Some("steps"));
         for name in [
             Name::Operation,
             Name::Caller,
             Name::Provider,
             Name::Code,
             Name::Origin,
-            Name::Run,
             Name::Kind,
         ] {
-            assert!(allowed.contains(&name.text()), "{name:?}");
+            assert_eq!(place(name), Some("all"), "{name:?}");
         }
     }
 
