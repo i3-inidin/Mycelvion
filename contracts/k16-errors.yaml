@@ -1,0 +1,19 @@
+# Errors of K16 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k16.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of costs and limits (K16 LLD 2). Codes that every component has are in
+  error-reasons.yaml.
+errors:
+  - code: forbidden.budget
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The reservation does not fit into one of the budgets that apply. The caller does not learn
+      which one; the budgets and their state are in K16.
+    alert: none

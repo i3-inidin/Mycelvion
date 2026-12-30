@@ -1,0 +1,64 @@
+# Errors of K04 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k04.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of the registry (K04 LLD 6). Codes that every component has are in error-reasons.yaml.
+errors:
+  - code: invalid.kind_not_enabled
+    status: 400
+    title: This kind of entry is not available
+    reaction: abort
+    person_message: not_available_yet
+    admin_message: >
+      The kind does not exist in this build stage (K04 LLD 2). Entries of this kind can be
+      registered after the update that brings it.
+    alert: none
+  - code: invalid.manifest
+    status: 400
+    title: The manifest is not valid
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The manifest does not match the schema of its kind; the field path is in the detail. The
+      author corrects the manifest.
+    alert: none
+  - code: invalid.purpose
+    status: 400
+    title: The purpose is not allowed
+    reaction: abort
+    evidence: true
+    person_message: check_input
+    admin_message: >
+      The manifest declares a purpose outside the boundary of ADR-0026, e.g. an assessment of
+      people. No setting allows it.
+    alert: none
+  - code: conflict.version_exists
+    status: 409
+    title: This version exists already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The version is registered with other content. The author registers a new version; a
+      registered one never changes.
+    alert: none
+  - code: conflict.revalidation_open
+    status: 409
+    title: A check is still open
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The admission is suspended until K08 has passed the revalidation of this version. See the
+      open run in K08.
+    alert: none
+  - code: forbidden.self_admission
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The owner of an entry tried to admit it. Another person with the right to admit has to
+      decide (four eyes).
+    alert: none

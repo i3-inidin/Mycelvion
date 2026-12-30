@@ -1,0 +1,9 @@
+# Errors of K05 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k05.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  The assistant has no errors of its own yet; that it has no answer is an answer, not an error
+  (K05 LLD 7). Codes that every component has are in error-reasons.yaml.
+errors: []

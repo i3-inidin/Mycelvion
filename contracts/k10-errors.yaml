@@ -1,0 +1,49 @@
+# Errors of K10 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k10.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of the model gateway (K10 LLD 3 and 7). Codes that every component has are in
+  error-reasons.yaml.
+errors:
+  - code: forbidden.no_model
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      No model is allowed for this task type and data class, or none of the allowed ones is
+      healthy. The candidates and why each was left out are in the evidence entry.
+    alert: warning
+  - code: forbidden.budget
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      K16 refused the reservation for every model that meets the quality floor. See the budgets of
+      the person and the area in K16.
+    alert: none
+  - code: forbidden.step
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The call does not match the step of the task plan its token was issued for. A repeated case
+      points to an agent that was led astray.
+    alert: warning
+  - code: unavailable.providers
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      All providers the operator has configured for this task are down. Check the providers and
+      the way to them.
+    alert: page

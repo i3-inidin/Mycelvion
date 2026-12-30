@@ -1,0 +1,9 @@
+# Errors of K09 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k09.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  The knowledge layer has no errors of its own yet; sources that did not answer are part of the
+  result (K09 LLD 4.2). Codes that every component has are in error-reasons.yaml.
+errors: []
