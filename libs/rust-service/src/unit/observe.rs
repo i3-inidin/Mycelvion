@@ -97,7 +97,7 @@ impl Reports {
 
 /// Sets the levels that every unit has before each report.
 fn measure(telemetry: &Telemetry, identity: Arc<Identity>, health: Arc<Health>) {
-    let ready = telemetry.gauge("ready", "1", &[]);
+    let ready = telemetry.gauge("ready", "{unit}", &[]);
     let notices = telemetry.gauge("notices", "{notice}", &[]);
     let certificate = telemetry.gauge("certificate.remaining", "s", &[]);
     let memory = telemetry.gauge("process.memory", "By", &[]);

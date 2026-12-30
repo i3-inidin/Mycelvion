@@ -28,6 +28,30 @@ pub enum Reaction {
     Person,
 }
 
+/// What the observability component (K15) does with an error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Alert {
+    /// Nothing; it is part of the normal work.
+    None,
+    /// Warn an administrator when it goes on.
+    Warning,
+    /// Call an administrator at once.
+    Page,
+}
+
+impl Alert {
+    /// Returns the level in the word of the catalogue.
+    #[must_use]
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Warning => "warning",
+            Self::Page => "page",
+        }
+    }
+}
+
 /// One error code of a component.
 #[derive(Debug, Clone)]
 pub struct Entry {
@@ -47,6 +71,8 @@ pub struct Entry {
     pub wait: Option<Duration>,
     /// Whether the reason goes into the evidence chain before the answer leaves.
     pub needs_evidence: bool,
+    /// What K15 does with it.
+    pub alert: Alert,
 }
 
 /// The errors one component can return.
@@ -76,6 +102,7 @@ struct Described {
     wait_ms: Option<u64>,
     #[serde(default)]
     evidence: bool,
+    alert: Alert,
 }
 
 impl Described {
@@ -90,6 +117,7 @@ impl Described {
             reaction: self.reaction,
             wait: self.wait_ms.map(Duration::from_millis),
             needs_evidence: self.evidence,
+            alert: self.alert,
         })
     }
 }

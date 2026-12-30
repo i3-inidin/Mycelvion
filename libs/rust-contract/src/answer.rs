@@ -7,8 +7,8 @@ use http::header::{CACHE_CONTROL, CONTENT_TYPE, RETRY_AFTER, X_CONTENT_TYPE_OPTI
 use http::{HeaderMap, HeaderValue, Response, StatusCode};
 use mycelvion_wire::read;
 
-use crate::Problem;
 use crate::problem::{Class, Content, Sent};
+use crate::{Alert, Problem};
 
 /// The media type of a problem.
 pub(crate) const PROBLEM: &str = "application/problem+json";
@@ -80,6 +80,7 @@ impl Problem {
             class,
             retry_after: seconds.filter(|wait| *wait > 0).map(Duration::from_secs),
             cause: None,
+            alert: Alert::Page,
         })))
     }
 }

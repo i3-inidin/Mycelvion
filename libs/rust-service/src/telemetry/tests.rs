@@ -1,5 +1,7 @@
 //! What leaves a unit and, above all, what does not.
 
+mod steps;
+
 use std::collections::BTreeMap;
 use std::future::ready;
 use std::sync::{Arc, Mutex};
@@ -146,60 +148,26 @@ async fn texts_and_people_are_no_values() {
     questions.set(1.0, &["too", "many"]);
     let others = telemetry.gauge("questions", "{question}", &[Name::Code]);
     others.set(1.0, &["ok"]);
+    // The contract has another unit for it.
+    telemetry.gauge("ready", "1", &[]).set(1.0, &[]);
     let call = Call::start("answer-question");
     telemetry.served(&step("What does it say?", "k01", Some(&call)));
     let messages = send(&telemetry, TAKES).await;
     let message = messages.values().map(String::as_str).collect::<String>();
     let lost = r#"{"key":"kind","value":{"stringValue":"measurement"}}"#;
-    let expected = [r#""mycelvion.k05.telemetry.lost""#, lost, r#""asInt":"7""#];
+    let expected = [r#""mycelvion.k05.telemetry.lost""#, lost, r#""asInt":"8""#];
     contains(&message, &expected);
-    for never in ["say?", PERSON, "example.org", "aaaa", "k05.questions"] {
+    for never in [
+        "say?",
+        PERSON,
+        "example.org",
+        "aaaa",
+        "k05.questions",
+        "k05.ready",
+    ] {
         assert!(!message.contains(never), "{never} left the unit");
     }
     assert!(!messages.contains_key("/v1/traces"));
-}
-
-#[tokio::test]
-async fn steps_form_one_trace() {
-    let telemetry = assistant();
-    let call = Call::start("answer-question");
-    let next = Call {
-        trace: call.trace.next_step(),
-        ..call.clone()
-    };
-    telemetry.called(&step("search", "k09", Some(&next)));
-    let problem = passed_on();
-    let mut answered = step("askQuestion", "k01", Some(&call));
-    answered.problem = Some(&problem);
-    telemetry.served(&answered);
-    telemetry.served(&step("unknown", "", None));
-
-    let messages = send(&telemetry, TAKES).await;
-    let steps = entries(
-        &messages["/v1/traces"],
-        "/resourceSpans/0/scopeSpans/0/spans",
-    );
-    let [searched, asked]: [Value; 2] = steps.try_into().unwrap();
-    for step in [&searched, &asked] {
-        assert_eq!(step["traceId"], call.trace.id());
-        contains(&step.to_string(), &[call.run.as_str()]);
-    }
-    assert_eq!(searched["name"], "search");
-    assert_eq!(searched["kind"], 3);
-    assert_eq!(searched["parentSpanId"], call.trace.step());
-    assert_eq!(asked["spanId"], call.trace.step());
-    assert_eq!(asked["kind"], 2);
-    let code = "k05.unavailable.provider";
-    assert_eq!(asked["status"], json!({"code": 2, "message": code}));
-    contains(&asked.to_string(), &["k09.internal.unexpected"]);
-    let expected = [
-        r#""mycelvion.k05.requests.duration""#,
-        r#""mycelvion.k05.calls.duration""#,
-        r#"{"key":"code","value":{"stringValue":"ok"}}"#,
-        r#"{"key":"operation","value":{"stringValue":"unknown"}}"#,
-        code,
-    ];
-    contains(&messages["/v1/metrics"], &expected);
 }
 
 #[tokio::test]

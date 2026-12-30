@@ -9,7 +9,7 @@ use http::StatusCode;
 use mycelvion_wire::EvidenceRef;
 use serde::{Deserialize, Serialize};
 
-use crate::Entry;
+use crate::{Alert, Entry};
 
 /// The length of a chain; a longer one means that components call in a circle.
 const MAX_HOPS: usize = 16;
@@ -91,6 +91,7 @@ pub(crate) struct Content {
     /// Travels as the header `Retry-After`.
     pub(crate) retry_after: Option<Duration>,
     pub(crate) cause: Option<Cause>,
+    pub(crate) alert: Alert,
 }
 
 /// The body of an error answer.
@@ -136,6 +137,7 @@ impl Problem {
             class: entry.class,
             retry_after: entry.wait,
             cause: None,
+            alert: entry.alert,
         }))
     }
 
@@ -219,6 +221,13 @@ impl Problem {
     #[must_use]
     pub fn is_retryable(&self) -> bool {
         self.0.sent.retryable
+    }
+
+    /// Returns what K15 does with the error. An answer of another component does not say it, and
+    /// an error without a level needs somebody who looks at it.
+    #[must_use]
+    pub fn alert(&self) -> Alert {
+        self.0.alert
     }
 
     /// Returns the time after which a repeat can succeed.

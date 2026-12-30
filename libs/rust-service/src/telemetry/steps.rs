@@ -3,8 +3,8 @@
 
 use std::time::{Duration, Instant, SystemTime};
 
-use mycelvion_callctx::Call;
-use mycelvion_contract::Problem;
+use mycelvion_callctx::{Call, Token};
+use mycelvion_contract::{Alert, Problem};
 use serde_json::{Value, json};
 
 use super::otlp::{Kind, named, nanoseconds};
@@ -56,17 +56,31 @@ pub(crate) struct Step<'a> {
 impl Telemetry {
     /// Reports a request that the unit answered.
     pub(crate) fn served(&self, step: &Step<'_>) {
-        const ATTRIBUTES: &[Name] = &[Name::Operation, Name::Caller, Name::Code];
+        const ATTRIBUTES: &[Name] = &[Name::Operation, Name::Caller, Name::Code, Name::Alert];
         let timer = self.timer("requests.duration", ATTRIBUTES);
-        timer.record(step.duration, &[step.operation, step.peer, step.code()]);
+        let alert = step.problem.map_or(Alert::None, Problem::alert).text();
+        let values = [step.operation, step.peer, step.code(), alert];
+        timer.record(step.duration, &values);
+        self.refused(step);
         self.keep(step, SERVED, Name::Caller);
     }
 
-    /// Reports a request that the unit sent to another component.
+    /// Counts what an agent wanted and did not get. Tool and type of the action are not known here.
+    fn refused(&self, step: &Step<'_>) {
+        const ATTRIBUTES: &[Name] = &[Name::Agent, Name::Tool, Name::ActionType, Name::Code];
+        let token = step.call.and_then(|call| call.token.as_deref());
+        if let (Some(agent), Some(problem)) = (token.and_then(Token::agent), step.problem) {
+            let refusals = self.counter("refusals", "{refusal}", ATTRIBUTES);
+            refusals.add(1, &[agent.as_str(), "", "", problem.code()]);
+        }
+    }
+
+    /// Reports a request that the unit sent to another component. What K15 does with an error of
+    /// the other one is up to that component.
     pub(crate) fn called(&self, step: &Step<'_>) {
-        const ATTRIBUTES: &[Name] = &[Name::Provider, Name::Operation, Name::Code];
+        const ATTRIBUTES: &[Name] = &[Name::Operation, Name::Provider, Name::Code];
         let timer = self.timer("calls.duration", ATTRIBUTES);
-        timer.record(step.duration, &[step.peer, step.operation, step.code()]);
+        timer.record(step.duration, &[step.operation, step.peer, step.code()]);
         self.keep(step, CALLED, Name::Provider);
     }
 

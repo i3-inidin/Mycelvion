@@ -159,6 +159,12 @@ impl Pseudonym {
     pub fn is_person(&self) -> bool {
         self.0.starts_with("p-")
     }
+
+    /// Reports whether the pseudonym stands for an agent.
+    #[must_use]
+    pub fn is_agent(&self) -> bool {
+        self.0.starts_with("a-")
+    }
 }
 
 /// Returns the lower-case hexadecimal digit of a value below 16.

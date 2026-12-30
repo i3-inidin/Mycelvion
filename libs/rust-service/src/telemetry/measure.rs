@@ -5,43 +5,30 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
+use super::names::{Form, Instrument};
 use super::otlp::{Kind, named, nanoseconds, whole};
 use super::{Name, State, Telemetry};
 
 /// The combinations of values that one measurement keeps at most.
 const MAX_SERIES: usize = 2000;
 
-/// The limits of the ranges into which times are sorted, in seconds.
-const BOUNDS: [f64; 13] = [
-    0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0,
+/// The limits of the ranges into which times are sorted, in seconds. Among them are the targets for
+/// which K15 has an alert (K15 LLD 3): only at a limit can it tell whether a time is above the
+/// target.
+const BOUNDS: [f64; 16] = [
+    0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 3.0, 5.0, 6.0, 10.0, 15.0, 30.0, 60.0,
 ];
 
 /// The number with which the protocol says that something is counted since the start of the unit.
 const SINCE_START: u32 = 2;
 
 /// What the collector never got.
-const LOST: Instrument = Instrument {
+pub(super) const LOST: Instrument = Instrument {
     name: "telemetry.lost",
     unit: "1",
     form: Form::Count,
     attributes: &[Name::Kind],
 };
-
-/// What is measured. In a report its name follows `mycelvion.<kNN>.`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Instrument {
-    name: &'static str,
-    unit: &'static str,
-    form: Form,
-    attributes: &'static [Name],
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Form {
-    Count,
-    Level,
-    Time,
-}
 
 /// Counts something, e.g. messages. The number only grows.
 #[derive(Clone)]
@@ -149,9 +136,9 @@ impl Telemetry {
         }
     }
 
-    /// Changes the numbers for the given values. Values that are no names, too many of them, and a
-    /// name that is already in use for something else are mistakes in the code; they are counted as
-    /// lost.
+    /// Changes the numbers for the given values. Values that are no names, too many of them, a name
+    /// that is already in use for something else, and a measurement that is not what the contract
+    /// says about it are mistakes in the code; they are counted as lost.
     fn record(&self, of: Instrument, values: &[&str], change: impl FnOnce(&mut Series)) {
         let Some(reporter) = &self.0 else { return };
         let is_permitted = values.len() == of.attributes.len()
@@ -159,8 +146,10 @@ impl Telemetry {
         let values: Vec<String> = values.iter().map(|value| (*value).to_owned()).collect();
         let mut state = reporter.state();
         let measured = state.measured.entry(of.name);
-        let measured = measured.or_insert_with(|| Measured::new(of));
-        if measured.of != of || !is_permitted || !measured.has_room(&values) {
+        let is_allowed = || reporter.list.allows(&reporter.component, &of);
+        let measured = measured.or_insert_with(|| Measured::new(of, is_allowed()));
+        let is_right = measured.of == of && measured.is_allowed;
+        if !is_right || !is_permitted || !measured.has_room(&values) {
             state.lose(Kind::Measurement, 1);
             return;
         }
@@ -171,6 +160,8 @@ impl Telemetry {
 /// The numbers of one measurement, for every combination of values.
 pub(super) struct Measured {
     of: Instrument,
+    /// Whether it agrees with the contract.
+    is_allowed: bool,
     series: BTreeMap<Vec<String>, Series>,
 }
 
@@ -184,9 +175,10 @@ struct Series {
 }
 
 impl Measured {
-    fn new(of: Instrument) -> Self {
+    fn new(of: Instrument, is_allowed: bool) -> Self {
         Self {
             of,
+            is_allowed,
             series: BTreeMap::new(),
         }
     }
@@ -248,7 +240,7 @@ impl State {
     /// Counts what the collector will never see.
     pub(super) fn lose(&mut self, kind: Kind, count: usize) {
         let lost = self.measured.entry(LOST.name);
-        let lost = lost.or_insert_with(|| Measured::new(LOST));
+        let lost = lost.or_insert_with(|| Measured::new(LOST, true));
         let lost = lost.series.entry(vec![kind.word().to_owned()]);
         lost.or_default().count += u64::try_from(count).unwrap_or(u64::MAX);
     }

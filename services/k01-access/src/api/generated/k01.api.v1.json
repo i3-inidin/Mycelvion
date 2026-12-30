@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.openapi.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k01-api.openapi.yaml contracts/k01-api.schemas.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.schemas.yaml contracts/k05-assistant.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k09-retrieval.schemas.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
  "contract": "k01.api.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "web application",
   "people's clients"
@@ -103,10 +103,53 @@
    }
   },
   {
+   "id": "listConversations",
+   "method": "GET",
+   "path": "/api/v1/conversations",
+   "summary": "Own conversations, newest first",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.listConversations.parameter.before"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listConversations.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listConversations.200"
+    },
+    "400": {
+     "application/problem+json": "op.listConversations.400"
+    },
+    "403": {
+     "application/problem+json": "op.listConversations.403"
+    },
+    "503": {
+     "application/problem+json": "op.listConversations.503"
+    }
+   }
+  },
+  {
    "id": "startConversation",
    "method": "POST",
    "path": "/api/v1/conversations",
-   "summary": "",
+   "summary": "Start a conversation",
    "security": [
     [
      "csrf",
@@ -117,10 +160,98 @@
     ]
    ],
    "parameters": [],
-   "request": null,
+   "request": {
+    "required": false,
+    "content": {
+     "application/json": "op.startConversation.request"
+    }
+   },
    "responses": {
     "201": {
      "application/json": "op.startConversation.201"
+    },
+    "400": {
+     "application/problem+json": "op.startConversation.400"
+    },
+    "403": {
+     "application/problem+json": "op.startConversation.403"
+    },
+    "503": {
+     "application/problem+json": "op.startConversation.503"
+    }
+   }
+  },
+  {
+   "id": "getConversation",
+   "method": "GET",
+   "path": "/api/v1/conversations/{conversation}",
+   "summary": "One own conversation with its questions and answers",
+   "security": [
+    [
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.getConversation.parameter.conversation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getConversation.200"
+    },
+    "403": {
+     "application/problem+json": "op.getConversation.403"
+    },
+    "404": {
+     "application/problem+json": "op.getConversation.404"
+    },
+    "503": {
+     "application/problem+json": "op.getConversation.503"
+    }
+   }
+  },
+  {
+   "id": "deleteConversation",
+   "method": "DELETE",
+   "path": "/api/v1/conversations/{conversation}",
+   "summary": "Delete an own conversation",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "conversation",
+     "in": "path",
+     "required": true,
+     "schema": "op.deleteConversation.parameter.conversation"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "202": {},
+    "204": {},
+    "403": {
+     "application/problem+json": "op.deleteConversation.403"
+    },
+    "404": {
+     "application/problem+json": "op.deleteConversation.404"
+    },
+    "503": {
+     "application/problem+json": "op.deleteConversation.503"
     }
    }
   },
@@ -128,7 +259,7 @@
    "id": "ask",
    "method": "POST",
    "path": "/api/v1/conversations/{conversation}/questions",
-   "summary": "",
+   "summary": "Ask a question; JSON answer or a stream of verified claims (Server-Sent Events)",
    "security": [
     [
      "csrf",
@@ -157,11 +288,73 @@
      "application/json": "op.ask.200",
      "text/event-stream": "op.ask.200.2"
     },
+    "400": {
+     "application/problem+json": "op.ask.400"
+    },
     "403": {
      "application/problem+json": "op.ask.403"
     },
+    "404": {
+     "application/problem+json": "op.ask.404"
+    },
+    "409": {
+     "application/problem+json": "op.ask.409"
+    },
+    "429": {
+     "application/problem+json": "op.ask.429"
+    },
     "503": {
      "application/problem+json": "op.ask.503"
+    }
+   },
+   "events": {
+    "status": "op.ask.event.status",
+    "claim": "op.ask.event.claim",
+    "done": "op.ask.event.done",
+    "error": "op.ask.event.error"
+   }
+  },
+  {
+   "id": "giveFeedback",
+   "method": "POST",
+   "path": "/api/v1/answers/{answer}/feedback",
+   "summary": "Rate or correct an own answer",
+   "security": [
+    [
+     "csrf",
+     "session"
+    ],
+    [
+     "accessToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "answer",
+     "in": "path",
+     "required": true,
+     "schema": "op.giveFeedback.parameter.answer"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.giveFeedback.request"
+    }
+   },
+   "responses": {
+    "202": {},
+    "400": {
+     "application/problem+json": "op.giveFeedback.400"
+    },
+    "403": {
+     "application/problem+json": "op.giveFeedback.403"
+    },
+    "404": {
+     "application/problem+json": "op.giveFeedback.404"
+    },
+    "503": {
+     "application/problem+json": "op.giveFeedback.503"
     }
    }
   },
@@ -1092,9 +1285,6 @@
     "$ref": "#/$defs/common.Id"
    },
    "k05-assistant.Conversation": {
-    "$ref": "#/$defs/k05-assistant.Conversation-2"
-   },
-   "k05-assistant.Conversation-2": {
     "type": "object",
     "required": [
      "id",
@@ -1130,28 +1320,78 @@
      "slack"
     ]
    },
-   "op.startConversation.201": {
-    "$ref": "#/$defs/k05-assistant.Conversation"
+   "op.listConversations.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k05-assistant.Conversation"
+    }
    },
-   "op.ask.request": {
+   "op.listConversations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listConversations.parameter.before": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listConversations.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 100,
+    "default": 50
+   },
+   "k05-assistant.Language": {
+    "description": "Language the person works in. An answer has the language of its question; this one counts when the question does not show it.\n",
+    "type": "string",
+    "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+   },
+   "op.startConversation.request": {
     "type": "object",
-    "required": [
-     "question"
-    ],
     "properties": {
-     "question": {
-      "type": "string",
-      "maxLength": 8000
-     },
-     "stream": {
-      "type": "boolean"
+     "language": {
+      "$ref": "#/$defs/k05-assistant.Language"
      }
     }
    },
-   "k05-assistant.Answer": {
-    "$ref": "#/$defs/k05-assistant.Answer-2"
+   "op.startConversation.201": {
+    "$ref": "#/$defs/k05-assistant.Conversation"
    },
-   "k05-assistant.Answer-2": {
+   "op.startConversation.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.startConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "k05-assistant.ConversationWithTurns": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k05-assistant.Conversation"
+     },
+     {
+      "type": "object",
+      "required": [
+       "turns"
+      ],
+      "properties": {
+       "turns": {
+        "description": "Questions with their answers, oldest first",
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/k05-assistant.Answer"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "k05-assistant.Answer": {
     "type": "object",
     "required": [
      "id",
@@ -1350,19 +1590,170 @@
      "proposal"
     ]
    },
+   "op.getConversation.200": {
+    "$ref": "#/$defs/k05-assistant.ConversationWithTurns"
+   },
+   "op.getConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getConversation.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.deleteConversation.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteConversation.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.Question": {
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "properties": {
+     "question": {
+      "$ref": "#/$defs/k05-assistant.QuestionText"
+     },
+     "stream": {
+      "type": "boolean",
+      "default": false,
+      "description": "Answer with a stream of events"
+     },
+     "spaces": {
+      "$ref": "#/$defs/k05-assistant.Spaces"
+     }
+    }
+   },
+   "k05-assistant.QuestionText": {
+    "description": "The question, with at least one character that is not a space",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 8000,
+    "pattern": "\\S"
+   },
+   "k05-assistant.Spaces": {
+    "description": "Only knowledge of these knowledge spaces (K09); they must be within the token's scope",
+    "type": "array",
+    "maxItems": 50,
+    "items": {
+     "$ref": "#/$defs/k09-retrieval.SpaceId"
+    }
+   },
+   "k09-retrieval.SpaceId": {
+    "description": "Short name of a knowledge space, unique in its area. A token can be narrowed to it with the scope read:space/<id>.\n",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+   },
+   "op.ask.request": {
+    "$ref": "#/$defs/k05-assistant.Question"
+   },
    "op.ask.200": {
     "$ref": "#/$defs/k05-assistant.Answer"
    },
    "op.ask.200.2": {
     "type": "string"
    },
+   "k05-assistant.Progress": {
+    "description": "Event status; what the assistant does from now on",
+    "type": "object",
+    "required": [
+     "step"
+    ],
+    "properties": {
+     "step": {
+      "type": "string",
+      "enum": [
+       "planning",
+       "retrieval",
+       "composition"
+      ]
+     }
+    }
+   },
+   "op.ask.event.status": {
+    "$ref": "#/$defs/k05-assistant.Progress"
+   },
+   "op.ask.event.claim": {
+    "$ref": "#/$defs/k05-assistant.Claim"
+   },
+   "op.ask.event.done": {
+    "$ref": "#/$defs/k05-assistant.Answer"
+   },
+   "op.ask.event.error": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.ask.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.ask.429": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.ask.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.ask.parameter.conversation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k05-assistant.Feedback": {
+    "type": "object",
+    "required": [
+     "class"
+    ],
+    "properties": {
+     "class": {
+      "type": "string",
+      "enum": [
+       "helpful",
+       "wrong",
+       "incomplete",
+       "outdated"
+      ]
+     },
+     "correction": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "What would have been right",
+      "in the words of the person": null
+     }
+    }
+   },
+   "op.giveFeedback.request": {
+    "$ref": "#/$defs/k05-assistant.Feedback"
+   },
+   "op.giveFeedback.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.giveFeedback.parameter.answer": {
     "$ref": "#/$defs/common.Id"
    },
    "k09-retrieval.RetrievalRequest": {
@@ -1424,11 +1815,6 @@
       "default": 2000
      }
     }
-   },
-   "k09-retrieval.SpaceId": {
-    "description": "Short name of a knowledge space, unique in its area. A token can be narrowed to it with the scope read:space/<id>.\n",
-    "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
    },
    "k09-retrieval.StatementStatus": {
     "type": "string",

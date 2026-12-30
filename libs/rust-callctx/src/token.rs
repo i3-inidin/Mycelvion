@@ -89,6 +89,13 @@ impl Token {
         successors(self.actor.as_ref(), |actor| actor.actor.as_deref())
     }
 
+    /// Returns the agent that acts for the subject, if there is one.
+    #[must_use]
+    pub fn agent(&self) -> Option<&Pseudonym> {
+        let mut subjects = self.actors().map(|actor| &actor.subject);
+        subjects.find(|subject| subject.is_agent())
+    }
+
     /// Lists everything in the token that can be revoked. For people the sign-in counts, for
     /// everything else the issue of the token.
     pub(crate) fn revocables(&self) -> Vec<Revocable<'_>> {
@@ -106,10 +113,9 @@ impl Token {
         let plan = self.step.iter().map(|step| step.plan.as_str());
         list.extend(plan.map(|id| named("task_plan", id, issued)));
         for actor in self.actors() {
-            let subject = actor.subject.as_str();
-            let is_agent = subject.starts_with("a-");
+            let is_agent = actor.subject.is_agent();
             let kind = if is_agent { "agent" } else { "principal" };
-            list.push(named(kind, subject, issued));
+            list.push(named(kind, actor.subject.as_str(), issued));
             let runtime = actor.runtime.iter().map(Id::as_str);
             list.extend(runtime.map(|id| named("runtime", id, issued)));
         }

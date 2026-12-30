@@ -55,6 +55,8 @@ pub(crate) struct Source<'a> {
 struct Reporter {
     list: List,
     source: [Value; 5],
+    /// The number of the unit's component, e.g. `k18`.
+    component: String,
     /// What the names of all measurements begin with.
     prefix: String,
     started: SystemTime,
@@ -89,6 +91,7 @@ impl Telemetry {
                 named("service.instance.id", Id::generate().as_str()),
                 named("mycelvion.installation", source.installation),
             ],
+            component: number.to_owned(),
             prefix: format!("mycelvion.{number}."),
             started: SystemTime::now(),
             wake: Notify::new(),

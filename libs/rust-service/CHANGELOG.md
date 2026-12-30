@@ -13,5 +13,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A provider can have its own code for the case that it refuses the caller.
 - Start, settings, health, log and orderly end of a unit.
 - A second listener for requests that belong to no contract, and the same accounts for them.
-- Reports to K15: measurements (counters, levels and times), steps of runs and log lines, with the names of `k15.telemetry.v1`.
+- Reports to K15: measurements (counters, levels and times), steps of runs and log lines, with the names of `k15.telemetry.v1`. Requests carry what K15 does with their code, refusals of agents are counted, and a measurement that differs from the contract is lost.
 - `local_installation`, with which tests let components call each other over real connections. Several installations can share an authority.

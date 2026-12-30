@@ -8,7 +8,7 @@ use http::request::Parts;
 use http::{Method, Request};
 use mycelvion_contract::Cause;
 use mycelvion_jose_pq::KeySet;
-use mycelvion_wire::{Id, Timestamp};
+use mycelvion_wire::{Id, Pseudonym, Timestamp};
 use serde_json::{Value, json};
 
 use super::{Cutoffs, TokenFault, TokenKeys, Verifier};
@@ -89,6 +89,7 @@ async fn a_valid_token_gives_its_claims() {
     assert_eq!(token.subject.as_str(), PERSON);
     let actors: Vec<&str> = token.actors().map(|actor| actor.subject.as_str()).collect();
     assert_eq!(actors, [AGENT]);
+    assert_eq!(token.agent().map(Pseudonym::as_str), Some(AGENT));
     let (without, ()) = Request::get(ADDRESS).body(()).unwrap().into_parts();
     assert!(setup.verifier.verify(&without).await.unwrap().is_none());
 }

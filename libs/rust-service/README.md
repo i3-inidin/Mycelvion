@@ -39,7 +39,7 @@ The caller learns only the class and a reference. Codes with `evidence: true` in
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.4 | the codes above |
-| `k15.telemetry.v1` | 0.16 | embedded: the names and values that may leave a unit |
+| `k15.telemetry.v1` | 0.16 | embedded: the names and values that may leave a unit, and what is said about each measurement |
 | Interface catalogue, sections 2 to 5 | 1.8 | implemented |
 
 ## Run locally
@@ -73,7 +73,8 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 - `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
 - Log lines are JSON on the standard output, one per request: operation, caller, run, trace, status, duration, code and origin. Never content.
 - A field whose name is not in the contract `k15.telemetry.v1` does not get into the log. The line names it in `left_out`. A new name is added to the contract first.
-- Every unit reports to K15: `requests.duration` by operation, caller and code; `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base::telemetry`.
+- Every unit reports to K15: `requests.duration` by operation, caller, code and what K15 does with the code; `calls.duration` by operation, provider and code; `refusals`, what an agent wanted and did not get; `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base::telemetry`. One that the contract names must be as the contract says; otherwise it does not leave the unit and counts in `telemetry.lost`.
+- `clock.error` is missing: the system tells it only through a call that needs `unsafe` code, which this library does not contain.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
 - During the start `/readyz` names the component the unit waits for. When a part of the unit ends or panics, the unit ends and names the part.
 - `notices` in the health report are faults that need an administrator although the unit still does its work.
