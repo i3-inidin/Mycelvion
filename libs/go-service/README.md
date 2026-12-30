@@ -12,6 +12,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `config` | Reads settings from the environment and reports all faults together |
 | `servicetest` | An installation inside a test process, with real certificates and connections |
 | `unittest` | A small unit inside a test, for libraries that work within the frame of a unit |
+| `containertest` | Programs that are not ours, in containers for tests: databases, the event transport, key stores |
 
 A request passes these checks in this order; the first that fails gives the code.
 

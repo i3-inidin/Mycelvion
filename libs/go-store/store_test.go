@@ -121,6 +121,25 @@ func TestErrorsOfTheDatabaseGetAReason(t *testing.T) {
 	}
 }
 
+func TestAnOutageIsReportedAndEnds(t *testing.T) {
+	opened, ctx := storetest.Open(t, servicetest.New(t), schema(note)), t.Context()
+	storetest.Outage(t, func() {
+		err := opened.Write(ctx, add(ctx, 1))
+		if found, isProblem := problem.As(err); !isProblem || found.Code != "k09.unavailable.provider" {
+			t.Errorf("a stopped database gives %v", err)
+		}
+	})
+	for end := time.Now().Add(30 * time.Second); opened.Write(ctx, add(ctx, 1)) != nil; {
+		if time.Now().After(end) {
+			t.Fatal("the store does not find the database again")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if found := count(t, opened); found != 1 {
+		t.Errorf("%d notes after the outage", found)
+	}
+}
+
 func TestSchemaMovesForwardOnce(t *testing.T) {
 	installation := servicetest.New(t)
 	settings := storetest.Settings(t, installation)

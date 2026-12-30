@@ -6,13 +6,10 @@ package storetest
 import (
 	"context"
 	"crypto/rand"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -20,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-service/containertest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
@@ -42,9 +40,8 @@ exec docker-entrypoint.sh postgres -c ssl=on -c ssl_min_protocol_version=TLSv1.3
 
 // database is the one server of a test process.
 type database struct {
-	container string
-	address   string
-	password  string
+	*containertest.Container
+	password string
 }
 
 var (
@@ -59,13 +56,24 @@ var (
 func Main(m *testing.M) int {
 	code := m.Run()
 	if running != nil {
-		remove := exec.Command("docker", "rm", "--force", running.container) //nolint:gosec // own container
-		if err := remove.Run(); err != nil {
-			fmt.Fprintln(os.Stderr, "the database container is left:", err)
+		if err := running.Remove(); err != nil {
+			fmt.Fprintln(os.Stderr, "the database is left:", err)
 			return 1
 		}
 	}
 	return code
+}
+
+// Outage runs a function while the server is stopped. Tests that use it do not run in parallel.
+func Outage(t *testing.T, during func()) {
+	t.Helper()
+	if err := running.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	during()
+	if err := running.Continue(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // Settings creates an empty database and returns the settings with which a unit opens it.
@@ -87,7 +95,7 @@ func Settings(t *testing.T, installation *servicetest.Installation) map[string]s
 		t.Fatal(err)
 	}
 	return map[string]string{
-		"DATABASE_ADDRESS": server.address, "DATABASE_NAME": name, "DATABASE_USER": name,
+		"DATABASE_ADDRESS": server.Address, "DATABASE_NAME": name, "DATABASE_USER": name,
 		"DATABASE_PASSWORD_FILE": file, "DATABASE_SERVER": workload,
 	}
 }
@@ -125,33 +133,28 @@ func launch(t *testing.T, installation *servicetest.Installation) *database {
 	if running != nil {
 		return running
 	}
-	files := installation.Files(workload)
-	directory, err := os.MkdirTemp("", "storetest-*")
+	files, password := installation.Files(workload), rand.Text()
+	container, err := containertest.Run(containertest.Program{
+		Image: image, Port: 5432,
+		Files: map[string][]byte{
+			"server.crt": files.Certificate, "server.key": files.Key, "anchor.crt": files.Anchor,
+			"access.conf": []byte(access),
+		},
+		Options:   []string{"--env", "POSTGRES_PASSWORD=" + password, "--entrypoint", "sh"},
+		Arguments: []string{"-c", start},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, content := range map[string][]byte{
-		"server.crt": files.Certificate, "server.key": files.Key, "anchor.crt": files.Anchor,
-		"access.conf": []byte(access),
-	} {
-		if err := os.WriteFile(filepath.Join(directory, name), content, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	started := &database{password: rand.Text()}
-	started.container = docker(t, "run", "--detach", "--rm", "--publish", "127.0.0.1::5432",
-		"--volume", directory+":/input:ro", "--env", "POSTGRES_PASSWORD="+started.password,
-		"--entrypoint", "sh", image, "-c", start)
-	running = started
-	started.address = docker(t, "port", started.container, "5432/tcp")
-	connect(t, installation, started)
-	return started
+	running = &database{Container: container, password: password}
+	connect(t, installation, running)
+	return running
 }
 
 // connect opens a connection of the administrator as soon as the server takes one.
 func connect(t *testing.T, installation *servicetest.Installation, server *database) *pgx.Conn {
 	t.Helper()
-	settings, err := pgx.ParseConfig("postgres://postgres:" + server.password + "@" + server.address + "/postgres")
+	settings, err := pgx.ParseConfig("postgres://postgres:" + server.password + "@" + server.Address + "/postgres")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,23 +169,6 @@ func connect(t *testing.T, installation *servicetest.Installation, server *datab
 		}
 		last = err
 	}
-	logs := exec.Command("docker", "logs", "--tail", "40", server.container) //nolint:gosec // own container
-	text, _ := logs.CombinedOutput()
-	t.Fatalf("the database does not answer: %v\n%s", last, text)
+	t.Fatalf("the database does not answer: %v\n%s", last, server.Log())
 	return nil
-}
-
-// docker runs a command and returns the first line of its output.
-func docker(t *testing.T, arguments ...string) string {
-	t.Helper()
-	output, err := exec.Command("docker", arguments...).Output() //nolint:gosec // arguments are fixed above
-	if err != nil {
-		var failed *exec.ExitError
-		if errors.As(err, &failed) {
-			t.Fatalf("docker %s: %v\n%s", arguments[0], err, failed.Stderr)
-		}
-		t.Fatalf("docker %s: %v", arguments[0], err)
-	}
-	line, _, _ := strings.Cut(string(output), "\n")
-	return strings.TrimSpace(line)
 }

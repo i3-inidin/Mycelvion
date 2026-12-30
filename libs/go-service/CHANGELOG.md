@@ -14,7 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Test installation with real identities, and a log that tests can wait for.
 - Addresses of the form `host:port`, and notices in the health report for faults that do not stop a unit.
 - Certificates of the test installation as files, for programs that are not ours.
-- Small units inside tests, for libraries that work within a unit.
+- Small units inside tests, for libraries that work within a unit; programs that are not ours in containers.
 
 ### Fixed
 

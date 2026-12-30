@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
@@ -16,7 +17,8 @@ import (
 )
 
 // Run starts a unit without operations and returns when build has ended. The unit runs until the
-// test ends or stop is called. The error is the one with which the start of the unit failed.
+// test ends or stop is called, and the test fails if it does not end in order. The error is the one
+// with which the start of the unit failed.
 func Run(
 	t *testing.T, installation *servicetest.Installation, workload string, settings map[string]string,
 	build func(ctx context.Context, base *unit.Base) error,
@@ -44,11 +46,12 @@ func Run(
 		end()
 		return nil, err
 	}
-	stop = func() {
+	stop = sync.OnceFunc(func() {
 		end()
-		<-ended
-		ended <- nil
-	}
+		if err := <-ended; err != nil {
+			t.Errorf("%s ended with an error: %v", workload, err)
+		}
+	})
 	t.Cleanup(stop)
 	return stop, nil
 }
