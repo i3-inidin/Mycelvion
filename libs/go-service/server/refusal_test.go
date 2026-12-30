@@ -68,6 +68,21 @@ func TestAnOperationHasItsOwnFormOfErrors(t *testing.T) {
 	}
 }
 
+func TestAFormKnowsTheRun(t *testing.T) {
+	running := start(t, func(settings *server.Settings) {
+		settings.Provided[0].Forms = map[string]server.Form{"writeNote": func(failure *problem.Problem) *server.Answer {
+			return server.JSON(http.StatusBadRequest, note{lastOf(string(failure.Run))})
+		}}
+	})
+	_, _, body := running.write("k05", `{"more":1}`)
+	if record := <-running.records; record.Run == "" || body != `{"text":"`+lastOf(record.Run)+`"}` {
+		t.Errorf("the form says %s in the run %s", body, record.Run)
+	}
+}
+
+// lastOf returns the end of a run, because a note is short.
+func lastOf(run string) string { return run[max(0, len(run)-12):] }
+
 // write calls writeNote and returns the answer as it came.
 func (c *component) write(caller, body string) (status int, mediaType, content string) {
 	c.t.Helper()

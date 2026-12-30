@@ -47,6 +47,8 @@ type Unit struct {
 	Volumes   []Volume `json:"volumes"`
 	Instances int      `json:"instances"`
 	Outside   string   `json:"outside"`
+	// Door says who comes in from outside; without it nobody does.
+	Door string `json:"door"`
 	// Configuration is the contract of the document that configures the unit, Document the one that the
 	// unit gets here: tests/configuration.json of its service.
 	Configuration string `json:"configuration"`

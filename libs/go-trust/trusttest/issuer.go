@@ -34,6 +34,7 @@ const (
 	issuedType  = "urn:ietf:params:oauth:token-type:access_token"
 	exchange    = "urn:ietf:params:oauth:grant-type:token-exchange"
 	defaultArea = "default"
+	unavailable = "temporarily_unavailable" // the failure that stands for a halt
 	// defaultScope has the form of every scope: what is allowed, and with what (K02 LLD 2.1).
 	defaultScope = "read:knowledge"
 )
@@ -55,6 +56,11 @@ type Issuer struct {
 	// people are those K02 knows, by IDM connection and subject; ended are those without a session.
 	people map[subject]wire.Pseudonym
 	ended  []wire.Pseudonym
+	// signIns are the sign-ins under way by the value that goes on with each, sessions what became of
+	// them by their id_token.
+	visitor  Visitor
+	signIns  map[string]*signIn
+	sessions map[string]*signIn
 }
 
 // revocation is an entry of the cut-off list.
@@ -78,6 +84,7 @@ func startIssuer(kernel *Kernel) *Issuer {
 	issuer := &Issuer{
 		t: kernel.t, catalogue: servicetest.Catalogue(kernel.t, "k02"), signer: signer,
 		revoked: []revocation{}, people: map[subject]wire.Pseudonym{},
+		signIns: map[string]*signIn{}, sessions: map[string]*signIn{},
 	}
 	verifier := issuer.Verifier("k02")
 	issuer.Address = kernel.Serve("k02", server.Settings{
@@ -85,6 +92,8 @@ func startIssuer(kernel *Kernel) *Issuer {
 		Provided: []server.Provided{{Contract: tokens.Contract, Handlers: server.Handlers{
 			"token": issuer.token, "jwks": issuer.jwks, "listRevocations": issuer.listRevocations,
 			"resolvePeople": issuer.resolvePeople, "releaseUserAssertion": issuer.releaseUserAssertion,
+			"pushAuthorization": issuer.pushAuthorization, "authorize": issuer.authorize,
+			"callback": issuer.callback, "endSession": issuer.endSession, "clientKeys": issuer.clientKeys,
 		}}},
 	})
 	// The address is the name of the issuer; nobody calls it before the test knows it.
@@ -98,8 +107,8 @@ func (i *Issuer) Verifier(component string) *callctx.Verifier {
 }
 
 // Fail lets every request for a token fail with an error of OAuth such as invalid_grant, or with
-// temporarily_unavailable for a halt, and K02 halts whatever else is asked about people; an empty text
-// ends that.
+// temporarily_unavailable for a halt, which stops new sign-ins and whatever else is asked about people;
+// an empty text ends that.
 func (i *Issuer) Fail(failure string) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -194,16 +203,23 @@ func lifeOf(claims callctx.Token) time.Duration {
 	return tokenLife
 }
 
+// failing returns the answer to a request for a token while the test lets them fail, or nil.
+func (i *Issuer) failing() *server.Answer {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	switch i.failure {
+	case "":
+		return nil
+	case unavailable:
+		return refuse(http.StatusServiceUnavailable, i.failure)
+	}
+	return refuse(http.StatusBadRequest, i.failure)
+}
+
 // token is the token endpoint. It answers errors as K02 does: without the reason.
 func (i *Issuer) token(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	i.mu.Lock()
-	failure := i.failure
-	i.mu.Unlock()
-	if failure == "temporarily_unavailable" {
-		return refuse(http.StatusServiceUnavailable, failure), nil
-	}
-	if failure != "" {
-		return refuse(http.StatusBadRequest, failure), nil
+	if refused := i.failing(); refused != nil {
+		return refused, nil
 	}
 	holder, _, _ := strings.Cut(request.Call.Caller, "-")
 	form, err := url.ParseQuery(string(request.Body))
@@ -214,24 +230,27 @@ func (i *Issuer) token(ctx context.Context, request *server.Request) (*server.An
 	if err != nil {
 		return refuse(http.StatusBadRequest, "invalid_dpop_proof"), nil
 	}
-	claims := callctx.Token{Subject: wire.Pseudonym("s-" + holder), Area: wire.Area(form.Get("area"))}
-	if form.Get("grant_type") == exchange {
-		if claims, err = i.read(form.Get("subject_token"), holder); err != nil {
-			return refuse(http.StatusBadRequest, "invalid_grant"), nil
-		}
+	claims, begun, err := i.grant(form, holder, key)
+	if err != nil {
+		return refuse(http.StatusBadRequest, "invalid_grant"), nil
 	}
-	text, err := i.sign(ctx, claims, form.Get("audience"), "s-"+holder, key)
+	text, err := i.sign(ctx, claims, claims.Audience, "s-"+holder, key)
 	if err != nil {
 		return nil, err
 	}
-	claims.Audience = form.Get("audience")
 	i.mu.Lock()
 	i.issued = append(i.issued, claims)
 	i.mu.Unlock()
-	return server.JSON(http.StatusOK, map[string]any{
+	answer := map[string]any{
 		"access_token": text, "token_type": "DPoP", "expires_in": int(lifeOf(claims).Seconds()),
 		"issued_token_type": issuedType,
-	}), nil
+	}
+	if begun != nil {
+		if answer["id_token"], err = i.open(ctx, begun); err != nil {
+			return nil, err
+		}
+	}
+	return server.JSON(http.StatusOK, answer), nil
 }
 
 // read returns the claims of a token that its audience wants to exchange.

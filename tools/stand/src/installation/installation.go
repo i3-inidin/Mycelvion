@@ -177,8 +177,8 @@ func (i *Installation) Reaches(program Unit) []string {
 	return slices.Compact(reached)
 }
 
-// Edges describes all connections in the order of the units: who calls and follows whom, and which
-// contracts nobody provides yet.
+// Edges describes all connections in the order of the units: who calls and follows whom, who comes in
+// from outside, and which contracts nobody provides yet.
 func (i *Installation) Edges() string {
 	var text strings.Builder
 	for _, unit := range i.Units {
@@ -207,6 +207,9 @@ func (i *Installation) Edges() string {
 		}
 		if unit.Outside != "" {
 			fmt.Fprintf(&text, "  reaches outside: %s\n", unit.Outside)
+		}
+		if unit.Door != "" {
+			fmt.Fprintf(&text, "  lets in from outside: %s\n", unit.Door)
 		}
 	}
 	fmt.Fprintf(&text, "called, but not provided yet: %s\n", strings.Join(i.Missing(), ", "))

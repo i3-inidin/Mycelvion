@@ -18,3 +18,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Multipart bodies: their parts are checked as the fields of the request, read and written.
 - `Form`: a schema that belongs to a program and not to a contract, such as the form in which a model has to answer.
 - A file in an answer can be empty.
+- `Contract.Derive`: the operations of another component that a component passes on.

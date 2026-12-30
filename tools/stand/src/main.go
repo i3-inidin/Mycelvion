@@ -29,7 +29,6 @@ Inside the containers of the stand, with the directory of their files:
 
 stand [flags] customer       answers as the customer's identity provider, before Keycloak
 stand [flags] supplier       answers as the time-stamping authority of the operator
-stand [flags] edge           answers as the outer edge of K01
 `
 
 func main() {
@@ -60,12 +59,10 @@ func run(ctx context.Context, arguments []string) error {
 		return err
 	}
 	switch flags.Arg(0) {
-	case "customer":
+	case outside.CustomerName:
 		return outside.Customer(ctx, place)
 	case "supplier":
 		return outside.Supplier(ctx, place)
-	case "edge":
-		return containers.Edge(ctx, place)
 	}
 	units, err := installation.Load(os.DirFS(*repository))
 	if err != nil {

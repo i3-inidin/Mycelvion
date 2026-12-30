@@ -48,8 +48,7 @@ func Provider(address string) client.Provider {
 // their rights. Without one it asks for a token of the component itself (RFC 6749, 4.4), in the area that
 // the call names.
 type Source struct {
-	calls     *client.Client
-	address   string
+	endpoint  Endpoint
 	catalogue *problem.Catalogue
 	key       *jose.LocalSigner
 
@@ -68,7 +67,9 @@ type held struct {
 func NewSource(
 	calls *client.Client, address string, catalogue *problem.Catalogue, key *jose.LocalSigner,
 ) *Source {
-	return &Source{calls: calls, address: address, catalogue: catalogue, key: key, held: map[string]held{}}
+	return &Source{
+		endpoint: Endpoint{Calls: calls, Address: address}, catalogue: catalogue, key: key, held: map[string]held{},
+	}
 }
 
 // Token implements client.Tokens.
@@ -102,23 +103,9 @@ func (s *Source) Token(ctx context.Context, call callctx.Call, audience string) 
 	return answer.Token, s.key, nil
 }
 
-// request sends a form to the token endpoint with a proof of possession of the source's key.
+// request asks the token endpoint for a token that is bound to the source's key.
 func (s *Source) request(ctx context.Context, form url.Values, answer any) error {
-	operation, found := Contract.Operation("token")
-	if !found {
-		return s.catalogue.New("internal.unexpected", problem.WithCause(errors.New("no token endpoint")))
-	}
-	proof, err := http.NewRequestWithContext(ctx, operation.Method, s.address+operation.Path, http.NoBody)
-	if err == nil {
-		err = callctx.Prove(ctx, proof, s.key)
-	}
-	if err != nil {
-		return s.catalogue.New("internal.unexpected", problem.WithCause(err))
-	}
-	_, err = s.calls.Call(ctx, "token", client.Input{
-		Header: http.Header{http.CanonicalHeaderKey(callctx.HeaderProof): {proof.Header.Get(callctx.HeaderProof)}},
-		Raw:    []byte(form.Encode()), MediaType: formType,
-	}, answer)
+	err := s.endpoint.Ask(ctx, s.key, form, answer)
 	var refused *client.Declared
 	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
 		// K02 does not say why; its reason is in the evidence chain.

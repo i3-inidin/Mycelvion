@@ -10,3 +10,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Reading and writing problems as HTTP answers.
 - `Shared`: a catalogue with only the reasons every component has.
 - `Event` and `Decode`: a problem as the last event of a stream.
+- `Problem.Run`: the run of an error, for forms of errors that a person sees.

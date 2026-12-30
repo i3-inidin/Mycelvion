@@ -256,6 +256,36 @@ func TestAProgramForPeopleIsNotPartOfAnInstallation(t *testing.T) {
 	}
 }
 
+func TestOnlyK01LetsSomebodyInFromOutside(t *testing.T) {
+	const access = `{"unit": "k01-access", "workload": "k01", "provides": [], "calls": [], "door": "people"}`
+	loaded, err := load(t, map[string]string{"k01-access": access})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edges := loaded.Edges(); !strings.Contains(edges, "lets in from outside: people\n") {
+		t.Errorf("the door is missing in\n%s", edges)
+	}
+	for name, wrong := range map[string]struct{ text, fault string }{
+		"k05-assistant": {
+			`{"unit": "k05-assistant", "workload": "k05", "provides": [], "calls": [], "door": "people"}`,
+			"k05-assistant lets in people from outside, but only K01",
+		},
+		"k01-front": {
+			`{"unit": "k01-front", "workload": "k01-front", "provides": [], "calls": [], "door": "people"}`,
+			"k01-access and k01-front both let in people",
+		},
+		"k01-voice": {
+			`{"unit": "k01-voice", "workload": "k01-voice", "provides": [], "calls": [], "door": "everybody"}`,
+			"k01-voice/unit.json",
+		},
+	} {
+		_, err := load(t, map[string]string{"k01-access": access, name: wrong.text})
+		if err == nil || !strings.Contains(err.Error(), wrong.fault) {
+			t.Errorf("got %v, not %q", err, wrong.fault)
+		}
+	}
+}
+
 func TestAProgramForEveryoneBringsItsFiles(t *testing.T) {
 	loaded, err := installation.Load(os.DirFS(repository))
 	if err != nil {

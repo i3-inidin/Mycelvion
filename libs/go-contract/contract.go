@@ -158,6 +158,22 @@ func (c *Contract) Operations() []*Operation {
 	return c.operations
 }
 
+// Derive returns a contract with copies of operations of this one, for a component that takes their
+// calls and passes them on. choose gets each copy and says whether the component offers it. It may
+// change what is different there, such as the path and who may call; the messages stay the same.
+func (c *Contract) Derive(choose func(copied *Operation) bool) *Contract {
+	derived := &Contract{Name: c.Name, Version: c.Version, consumers: c.consumers, schemas: c.schemas}
+	for _, operation := range c.operations {
+		copied := *operation
+		if !choose(&copied) {
+			continue
+		}
+		copied.contract, copied.segments = derived, strings.Split(copied.Path, "/")
+		derived.operations = append(derived.operations, &copied)
+	}
+	return derived
+}
+
 // Operation returns the operation with an operationId.
 func (c *Contract) Operation(id string) (*Operation, bool) {
 	for _, operation := range c.operations {

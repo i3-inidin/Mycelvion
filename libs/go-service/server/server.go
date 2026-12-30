@@ -175,11 +175,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.report(record, nil)
 		return
 	}
+	if run := earlierRun(answer, failure); run != "" {
+		record.Run, record.call.Run = string(run), run
+	}
 	if failure != nil {
 		failure = s.recordRefusal(r.Context(), &record, failure)
 		answer = s.inOwnForm(record, failure)
 	}
 	record.Duration = time.Since(record.Started)
+	if record.Run != "" && record.Run != r.Header.Get(callctx.HeaderRun) {
+		// Whoever has not named a run learns which one the call has got, as a reference for support.
+		w.Header().Set(callctx.HeaderRun, record.Run)
+	}
 	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sendTimeout))
 	switch {
 	case answer == nil:
