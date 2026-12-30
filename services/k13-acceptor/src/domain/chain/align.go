@@ -27,13 +27,7 @@ func (c *Chain) align(ctx context.Context) (Head, error) {
 	if err != nil {
 		return Head{}, err
 	}
-	if c.suspect != nil {
-		if err := c.suspect(step); err != nil {
-			return Head{}, err
-		}
-		c.suspect = nil
-	}
-	if err := c.identify(step, size); err != nil {
+	if err := c.vet(step, size); err != nil {
 		return Head{}, err
 	}
 	indexed, err := c.index.Size(step)
@@ -45,9 +39,26 @@ func (c *Chain) align(ctx context.Context) (Head, error) {
 		return Head{}, err
 	}
 	if indexed > size {
-		return c.finish(step, head, indexed)
+		head, err = c.finish(step, head, indexed)
+	} else {
+		head, err = c.catchUp(ctx, head, size)
 	}
-	return c.catchUp(ctx, head, size)
+	if err != nil {
+		return Head{}, err
+	}
+	return head, c.settle(ctx)
+}
+
+// vet returns nil when nothing speaks against a log of a size: what was found wrong is right again, and
+// it is the log that was signed last. What the index lacks is not the fault of the log.
+func (c *Chain) vet(ctx context.Context, size uint64) error {
+	if err := c.recall(ctx); err != nil {
+		return err
+	}
+	if err := c.settle(ctx); err != nil && !errors.Is(err, ErrIncomplete) {
+		return err
+	}
+	return c.identify(ctx, size)
 }
 
 // identify compares the log with the tree that was signed last. A log that does not contain that tree was
@@ -86,28 +97,6 @@ func (c *Chain) identify(ctx context.Context, size uint64) error {
 	return nil
 }
 
-// check looks at index and log. It returns nil when it finds no contradiction.
-type check func(ctx context.Context) error
-
-// doubt is a contradiction together with the check that found it.
-type doubt struct {
-	error
-	again check
-}
-
-// Unwrap returns the contradiction.
-func (d *doubt) Unwrap() error {
-	return d.error
-}
-
-// doubted returns a contradiction as a doubt and every other error as it is.
-func doubted(err error, again check) error {
-	if errors.Is(err, ErrContradiction) {
-		return &doubt{err, again}
-	}
-	return err
-}
-
 // read returns entries of the log.
 func (c *Chain) read(ctx context.Context, part Section) ([]Placed, error) {
 	contents, err := c.tree.Read(ctx, part)
@@ -116,10 +105,7 @@ func (c *Chain) read(ctx context.Context, part Section) ([]Placed, error) {
 		placed, err = parse(part.First, contents)
 	}
 	if err != nil {
-		return nil, doubted(err, func(ctx context.Context) error {
-			_, err := c.read(ctx, part)
-			return err
-		})
+		return nil, doubted(err, Spot{ofEntries, part.First, part.Count})
 	}
 	return placed, nil
 }
@@ -134,14 +120,7 @@ func (c *Chain) common(ctx context.Context, count uint64) (Head, error) {
 	if err != nil {
 		return Head{}, err
 	}
-	leaf, err := c.index.Leaf(ctx, count-1)
-	if err != nil {
-		return Head{}, err
-	}
-	if leaf != last[0].Leaf {
-		return Head{}, fmt.Errorf("entry %d differs in log and index: %w", count-1, ErrContradiction)
-	}
-	return Head{count, leaf}, nil
+	return Head{count, last[0].Leaf}, c.agree(ctx, last)
 }
 
 // finish appends the last round to the log when it did not get there.

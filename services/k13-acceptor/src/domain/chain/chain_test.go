@@ -248,7 +248,7 @@ func TestConfirmedEntriesSurviveEveryFailure(t *testing.T) {
 				over.chance = 0.15
 				confirmed := map[string]chain.Place{}
 				for range 3 {
-					running, stop := start(t, over)
+					running, stop := guard(t, over)
 					hammer(t, running, seed, confirmed)
 					stop() // a restart at any time
 					over.sign()
@@ -289,6 +289,9 @@ func hammer(t *testing.T, to *chain.Chain, seed uint64, confirmed map[string]cha
 				}
 				places, err := to.Write(t.Context(), batch)
 				if err != nil {
+					if errors.Is(err, chain.ErrContradiction) {
+						t.Errorf("nobody has changed anything: %v", err)
+					}
 					time.Sleep(time.Duration(random.IntN(3000)) * time.Millisecond)
 					continue
 				}

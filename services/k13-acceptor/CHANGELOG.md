@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `treeHead`, `inclusionProof` and `consistencyProof`.
 - A comparison with the root of the tree for every entry and proof that is answered, and for every round with the tree before it.
 - A comparison of the log with the last signed checkpoint after every start, before the first entry is taken.
+- The patrol, which compares every entry with the tree and the index although nobody reads it. What it or a reader finds wrong halts the chain until it is right again, also over a restart.
 - Personal parts: entries that say something about people, encrypted for each person.
 - `health`, the heartbeat and the event `k13.halted`.
 - The description of the unit (`unit.json`).

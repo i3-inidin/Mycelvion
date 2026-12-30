@@ -11,7 +11,7 @@ Built so far: writing entries, also about people, reading them as the component 
 | `src/domain/entry` | What the log holds: the form of an entry, its canonical bytes and its leaf |
 | `src/domain/intake` | Whether an entry is taken: catalogue, writer, principal and actor |
 | `src/domain/personal` | What an entry says about people: one encrypted part for each |
-| `src/domain/chain` | Places, `previous`, repeats, confirmation, what happens after a failure, and reading |
+| `src/domain/chain` | Places, `previous`, repeats, confirmation, what happens after a failure, reading, and the patrol |
 | `src/domain/heartbeat` | What K14 hears, and when |
 | `src/adapters/tree` | The log: entries and Merkle tree as files, written by Tessera |
 | `src/adapters/index` | The index in PostgreSQL |
@@ -56,9 +56,11 @@ How a write goes: the chain collects the submissions that wait, gives their entr
 
 How a read goes: beside the chain, and only up to the last confirmed entry. It goes on while the chain halts, as long as the volume can be read; a search also needs the database. Entries and proofs are compared with the root of the tree before they are answered.
 
+The patrol reads the whole log again and again, 256 entries every 100 ms and a round at most once an hour, and compares every entry with the tree and with its row in the index. After each round there is a log line `every entry is what was confirmed` with the number of entries and the time it took. What it cannot read is a notice with the name `patrol` in the readiness report. It goes no further until that place can be read again.
+
 The volume of the log has one directory for each epoch (`epoch-1`), a file `lock`, by which one process at a time writes the log, and a file `probe`, which is written when nobody else writes. In the directory of an epoch, `tile/` has the entries and hashes in the layout of C2SP `tlog-tiles`, and `.state/` the size of the tree. The file `checkpoint` is a note of Tessera for itself; it has no signature and proves nothing. Back up the volume and the database together; of the two, the volume is the one that cannot be made again.
 
-The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do; K14 hears of that at once.
+The chain halts with the reason `log` when a store does not work, or when after a start `k13-checkpoint` or K18 do not answer, and goes on by itself as soon as they do. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other or the last checkpoint, and stays halted until they no longer do, also over a restart; K14 hears of that at once. The readiness report names the place. Keep volume and database as they are before you change anything, because they show what has happened. When an entry differs from the tree, only a backup of the volume helps. When only a row of the index differs from its entry, delete it and all rows behind it from the table `entries`: the unit fills them from the log within seconds, but it no longer knows the idempotency keys of these entries.
 
 After a restore, start `k13-checkpoint` with its own database first and do not restore that database together with the log unless it is lost, too: it is what shows that entries are missing. If the log halts with `consistency` and the readiness report says that it has fewer entries than the last checkpoint, or others, look for a newer backup of the volume. Do not delete the checkpoints; starting a new epoch (LLD 6.1) is not built yet.
 
@@ -73,5 +75,5 @@ An entry about people gets its keys before it joins a round, so K18 slows down n
 - A component finds only its own entries; those of others are not there for it (404). To find them without a run it names one type and a time.
 - With a person's token K03 decides about the area before anything is read. The answer has only entries of that area and does not mention others, nor entries without an area (LLD, L13-5).
 - Tree and proofs hold only hashes. Proofs need no certificate, the unsigned tree only `k13-checkpoint` gets.
-- An entry that no longer fits the tree stops the chain as soon as it is read, and is not shown. So does a tree that does not contain the one before it, and at the start one that does not contain the tree of the last checkpoint. That checkpoint counts only with both its signatures, so whoever changes log and database of the checkpoints together still needs the keys in K18.
+- An entry that no longer fits the tree stops the chain as soon as somebody reads it, at the latest the patrol, and is not shown. So does a row of the index that says something else than its entry. So does a tree that does not contain the one before it, and at the start one that does not contain the tree of the last checkpoint. That checkpoint counts only with both its signatures, so whoever changes log and database of the checkpoints together still needs the keys in K18.
 - Without any checkpoint the log is taken as it is, because a new installation has none. `k13-checkpoint` writes a warning when such a log is not new.

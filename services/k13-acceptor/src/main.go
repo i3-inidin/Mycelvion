@@ -80,7 +80,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		Checkpoints: signed.New(base.Name.Installation, checkpoints, keys),
 	}, base.Log)
 	base.Go("chain", func(ctx context.Context) error { return errors.Join(evidence.Run(ctx), log.Close()) })
+	base.Go("patrol", evidence.Patrol)
 	base.Health.Add("chain", evidence.Ready)
+	base.Health.AddNotice("patrol", evidence.Fault)
 	base.Go("heartbeat", heartbeat.New(evidence, sender(bus), base.Log).Run)
 	answers := api.New(base.Name, epoch, intake.NewRules(api.Types), evidence, decisions)
 	return base.Serve(server.Settings{

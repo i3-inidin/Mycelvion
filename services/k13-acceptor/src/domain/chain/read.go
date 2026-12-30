@@ -7,7 +7,6 @@ package chain
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -58,34 +57,40 @@ func (c *Chain) Search(ctx context.Context, query Query) (found []Placed, more b
 	}
 	limit := query.Limit
 	query.Limit++ // the one too many shows that there are more
-	places, err := c.index.Search(ctx, size, query)
+	sequences, err := c.index.Search(ctx, size, query)
 	if err != nil {
 		return nil, false, c.trouble(err)
 	}
-	if uint64(len(places)) > limit {
-		places, more = places[:limit], true
+	if uint64(len(sequences)) > limit {
+		sequences, more = sequences[:limit], true
 	}
-	sequences := make([]uint64, len(places))
-	for index, place := range places {
-		sequences[index] = place.Sequence
+	found, whole, err := c.page(ctx, sequences)
+	if err == nil {
+		// The index has answered with its rows, so a changed one could show an entry to the wrong reader.
+		err = c.agree(ctx, found)
 	}
+	if err != nil {
+		return nil, false, c.trouble(err)
+	}
+	return found, more || !whole, nil
+}
+
+// page reads entries until a page is full, and reports whether it has all of them.
+func (c *Chain) page(ctx context.Context, sequences []uint64) (found []Placed, whole bool, err error) {
 	volume := 0
 	for _, part := range sections(sequences) {
 		placed, err := c.read(ctx, part)
 		if err != nil {
-			return nil, false, c.trouble(err)
+			return nil, false, err
 		}
 		for _, each := range placed {
-			if each.Leaf != places[len(found)].Leaf {
-				return nil, false, c.trouble(c.differs(each.Sequence))
-			}
 			if volume += len(each.Content); volume > pageBytes && len(found) > 0 {
-				return found, true, nil
+				return found, false, nil
 			}
 			found = append(found, each)
 		}
 	}
-	return found, more, nil
+	return found, true, nil
 }
 
 // sections returns the runs of neighbours in sorted sequence numbers. Neighbours are read together,
@@ -103,15 +108,6 @@ func sections(sequences []uint64) []Section {
 	return found
 }
 
-// differs returns the doubt about an entry that log and index do not have in common.
-func (c *Chain) differs(sequence uint64) error {
-	err := fmt.Errorf("entry %d differs in log and index: %w", sequence, ErrContradiction)
-	return doubted(err, func(ctx context.Context) error {
-		_, err := c.common(ctx, sequence+1)
-		return err
-	})
-}
-
 // Tree returns the size and the root of the tree over all confirmed entries.
 func (c *Chain) Tree(ctx context.Context) (uint64, wire.Hash, error) {
 	size, err := c.confirmed()
@@ -120,45 +116,33 @@ func (c *Chain) Tree(ctx context.Context) (uint64, wire.Hash, error) {
 	}
 	root, err := c.tree.Root(ctx, size)
 	if err != nil {
-		return 0, "", c.trouble(doubted(err, func(ctx context.Context) error {
-			_, err := c.tree.Root(ctx, size)
-			return err
-		}))
+		return 0, "", c.trouble(doubted(err, Spot{ofRoot, size, 0}))
 	}
 	return size, root, nil
 }
 
 // Inclusion returns the proof that an entry is in the tree when it had a size.
 func (c *Chain) Inclusion(ctx context.Context, sequence, of uint64) ([]wire.Hash, error) {
-	return c.proof(ctx, of, sequence < of, func(ctx context.Context) ([]wire.Hash, error) {
-		return c.tree.Inclusion(ctx, sequence, of)
-	})
+	return c.proof(ctx, Spot{ofInclusion, sequence, of}, sequence < of)
 }
 
 // Consistency returns the proof that the tree of one size contains that of a smaller one.
 func (c *Chain) Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error) {
-	return c.proof(ctx, to, 0 < from && from <= to, func(ctx context.Context) ([]wire.Hash, error) {
-		return c.tree.Consistency(ctx, from, to)
-	})
+	return c.proof(ctx, Spot{ofConsistency, from, to}, 0 < from && from <= to)
 }
 
-// proof makes a proof about the tree of a size, if there was such a tree and the question fits it.
-func (c *Chain) proof(
-	ctx context.Context, of uint64, fits bool, prove func(ctx context.Context) ([]wire.Hash, error),
-) ([]wire.Hash, error) {
+// proof returns the proof that a spot is about, if its numbers fit and there was a tree of that size.
+func (c *Chain) proof(ctx context.Context, at Spot, fits bool) ([]wire.Hash, error) {
 	size, err := c.confirmed()
 	if err != nil {
 		return nil, err
 	}
-	if !fits || of > size {
+	if !fits || at.Second > size {
 		return nil, ErrNotFound
 	}
-	hashes, err := prove(ctx)
+	hashes, err := c.prove(ctx, at)
 	if err != nil {
-		return nil, c.trouble(doubted(err, func(ctx context.Context) error {
-			_, err := prove(ctx)
-			return err
-		}))
+		return nil, c.trouble(err)
 	}
 	return hashes, nil
 }
