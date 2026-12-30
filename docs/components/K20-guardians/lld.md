@@ -30,7 +30,7 @@ A guardian stands before exactly one tool and has one translator (K20-D5). They 
 The guardian reads requests only from the units its configuration names, by their certificate; anybody else gets `k20.forbidden.edge`. Then the translator reads the request (2.1) and derives action type, target, parameters and content from it. For every request:
 
 1. **Halt:** K14 state (stream, fail-closed after 30 s). It is looked at when the request comes, and again right before step 7 with everything the token names: area, agent, run, tool, action type, token and signing key.
-2. **Token:** header `Mycelvion-Action-Token`; signature (ML-DSA-65) with K19's published keys; `exp`; `action`, `tool`, `target` and `area` match what the translator derived from the request and what the configuration says about the target; the token's `stp` names a plan step and the step's target equals the request's (ADR-0020). Then the guardian asks K19 for the state of the token (`getTokenState`): it has to be `consumed` and of the current epoch. K11 consumes a token immediately before it sends, so one that is still open comes from somebody who goes around K11, and a revoked one was never consumed.
+2. **Token:** header `Mycelvion-Action-Token`; signature (ML-DSA-65) with K19's published keys; `iat` and `exp`, with the 30 seconds that two clocks may be apart (K02 LLD 4.3); `action`, `tool`, `target` and `area` match what the translator derived from the request and what the configuration says about the target; the token's `stp` names a plan step and the step's target equals the request's (ADR-0020). Then the guardian asks K19 for the state of the token (`getTokenState`): it has to be `consumed` and of the current epoch. K11 consumes a token immediately before it sends, so one that is still open comes from somebody who goes around K11, and a revoked one was never consumed.
 3. **Receipt:** header `Mycelvion-Receipt`; both signatures (ES256 and ML-DSA-65) with K11's receipt keys; `token` = token `jti`; `action` and `target` match.
 4. **Content hash:** the translator recomputes the canonical parameters and content bodies from the actual request (e.g. MIME message, Graph JSON) and compares with `content_hash` and, for writes, with the token's `params`.
 5. **Prohibitions:** detectors on the content; active prohibition rules (baseline and default tier rule documents whose type is `prohibition`, verified by signature, evaluated in the guardian's own evaluator).
@@ -60,7 +60,7 @@ A guardian and its target must never read the same request differently (parser d
 | Query | None |
 | Body | One JSON object, `application/json` in UTF-8, with all other parameters as members, at most 1 MB. `DELETE` has none |
 | Credential | In the configured header, `Authorization` by default. Forwarded unchanged, never stored or logged |
-| Idempotency key, correlation value | In the configured headers, forwarded unchanged; the correlation value has to be the `jti` of the token |
+| Idempotency key, correlation value | In the configured headers, forwarded unchanged; the correlation value has to be the `jti` of the token, else the request is blocked (`header`) |
 | `Mycelvion-*`, `traceparent`, `tracestate` | For the guardian; they end here, because they name people and agents by pseudonym |
 | `Host`, `Accept`, `Accept-Encoding`, `User-Agent`, `Content-Type`, `Content-Length`, `Connection`, `TE` | The guardian writes its own |
 | Any other header | Blocked, because the target could give it a meaning that nobody has checked |
@@ -220,7 +220,7 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Rule | Deviation | Why |
 |---|---|---|
-| All of sections 2 to 6 | The guardian reads its configuration and the requests to a tool with a REST interface (2.1). Every operation answers `k20.unavailable.not_built`, and nothing goes on to a tool | Built step by step. Forwarding comes last, when every check exists |
+| All of sections 2 to 6 | The guardian reads its configuration and the requests to a tool with a REST interface (2.1), and it has the checks of token, receipt and hashes, except the question to K19. Every operation answers `k20.unavailable.not_built`, and nothing goes on to a tool | Built step by step. Forwarding comes last, when every check exists |
 | A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
 
 ---

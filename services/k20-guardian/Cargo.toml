@@ -9,8 +9,11 @@ repository = "https://github.com/i3-inidin/Mycelvion"
 publish = false
 
 [dependencies]
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 http = "1.6.0"
+mycelvion-callctx = { path = "../../libs/rust-callctx" }
 mycelvion-contract = { path = "../../libs/rust-contract" }
+mycelvion-jose-pq = { path = "../../libs/rust-jose-pq" }
 mycelvion-service = { path = "../../libs/rust-service" }
 mycelvion-trust = { path = "../../libs/rust-trust" }
 mycelvion-wire = { path = "../../libs/rust-wire" }
@@ -22,7 +25,6 @@ tracing = "0.1.45"
 [dev-dependencies]
 bytes = "1.12.2"
 http-body-util = "0.1.5"
-mycelvion-callctx = { path = "../../libs/rust-callctx" }
 mycelvion-trust = { path = "../../libs/rust-trust", features = ["local-kernel"] }
 tokio = { version = "1.55.1", features = ["macros", "net", "rt", "time"] }
 tokio-util = "0.7.20"

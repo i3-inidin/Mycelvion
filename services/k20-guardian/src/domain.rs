@@ -3,8 +3,12 @@
 pub mod action_type;
 pub mod block;
 pub mod parameters;
+pub mod receipt;
 pub mod rest;
 pub mod route;
+#[cfg(test)]
+mod sample;
+pub mod token;
 
 /// What the operator has written about a guardian contradicts itself or the contracts. The guardian
 /// does not start.

@@ -11,6 +11,7 @@ use serde::Deserialize;
 use crate::domain::action_type::{self, ActionTypes};
 use crate::domain::rest::{Passing, Translator};
 use crate::domain::route::{self, Routes, Target};
+use crate::domain::token::Tool;
 
 /// The generated contract of the document.
 const CONTRACT: &[u8] = include_bytes!("config/generated/k20.configuration.v1.json");
@@ -46,15 +47,6 @@ pub struct Document {
     pub types: BTreeMap<String, action_type::Description>,
     /// The way to a tool with a REST interface.
     pub rest: Rest,
-}
-
-/// A tool as K04 has admitted it.
-#[derive(Debug, Deserialize)]
-pub struct Tool {
-    /// The name without the version.
-    pub id: String,
-    /// The versions the document was checked for.
-    pub versions: Vec<String>,
 }
 
 /// The way to a tool with a REST interface.

@@ -6,14 +6,9 @@ use serde_json::json;
 use super::{Arrived, Asked, MAX_BODY, Translator};
 use crate::config::Document;
 use crate::domain::block::Reason;
-
-/// The document of the test installation.
-const CONFIGURATION: &[u8] = include_bytes!("../../../tests/configuration.json");
+use crate::domain::sample::{CONFIGURATION, PAYMENT};
 
 const PATH: &str = "/companies/company-01/payments";
-
-const PAYMENT: &str =
-    r#"{"invoice":"2027-0042","currency":"EUR","amount_cents":120000,"creditor":"K-1001"}"#;
 
 /// A request in the making.
 struct Sent {
