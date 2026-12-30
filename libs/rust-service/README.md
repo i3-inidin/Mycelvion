@@ -11,7 +11,8 @@ The frame every Rust component runs in, so that the rules of [ADR-0042](../../do
 | `Health` | Tells on the loopback interface whether the unit is alive and ready |
 | `Server`, `Provided`, `listen` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `Client`, `Provider`, `Input`, `Events` | Calls another component by contract: context, answer check, error chain, at most one repeat, streams |
-| `local_installation` | Components that call each other inside one test process; only with the feature `local-installation` |
+| `Telemetry`, `Gauge`, `Timer`, `Name` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
+| `local_installation` | Components that call each other inside one test process, and a collector that keeps what they report; only with the feature `local-installation` |
 
 A request passes these checks in this order; the first that fails gives the code.
 
@@ -36,6 +37,7 @@ The caller learns only the class and a reference. Codes with `evidence: true` in
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.4 | the codes above |
+| `k15.telemetry.v1` | 0.2 | embedded: the names and values that may leave a unit |
 | Interface catalogue, sections 2 to 5 | 1.8 | implemented |
 
 ## Run locally
@@ -57,6 +59,8 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 | `MYCELVION_<KNN>_LISTEN` | `:8443` | Address of the contract listener |
 | `MYCELVION_<KNN>_HEALTH_LISTEN` | `127.0.0.1:8081` | Address of the health listener; loopback only |
 | `MYCELVION_<KNN>_START_WAIT` | `2m` | How long the start waits for components that come first |
+| `MYCELVION_<KNN>_K15_COLLECTOR_ADDRESS` | none | https address of the collector. Without it nobody observes the unit, and its health report says so |
+| `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Time between two reports to the collector, 1 second to 5 minutes |
 | `MYCELVION_<KNN>_K22_ADDRESS` | – | https address of K22 |
 | `MYCELVION_<KNN>_K22_CREDENTIAL_FILE` | – | File with the single-use enrolment credential |
 | `MYCELVION_<KNN>_K22_BUNDLE_KEY_FILE` | – | PEM file with the key that verifies the trust bundle |
@@ -66,6 +70,9 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 
 - `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
 - Log lines are JSON on the standard output, one per request: operation, caller, run, trace, status, duration, code and origin. Never content.
+- A field whose name is not in the contract `k15.telemetry.v1` does not get into the log. The line names it in `left_out`. A new name is added to the contract first.
+- Every unit reports to K15: `requests.duration` by operation, caller and code; `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base::telemetry`.
+- When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
 - During the start `/readyz` names the component the unit waits for. When a part of the unit ends or panics, the unit ends and names the part.
 - `notices` in the health report are faults that need an administrator although the unit still does its work.
 - At the end no new request begins; running ones get 20 seconds, then the parts of the unit end.
@@ -75,6 +82,7 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 - The caller's name comes from its certificate, never from a header.
 - Limits: 1 MB per request, 256 requests at a time (`Server::with_places`), 1,024 connections, 64 KB of headers and 16 KB per header. A full unit refuses at once.
 - An error answer names the field that does not fit, never its value. The cause stays in the log.
+- Pseudonyms of people and e-mail addresses in a log line become `[person]`. Values of measurements and steps are names or references without spaces, at most 128 characters; everything else is counted as lost.
 - The work of a request goes on to its end when the caller leaves or its deadline passes, so that nothing stops between two steps that belong together. It keeps its place until then.
 - A client uses an answer only when it matches the provider's contract, and does not follow redirects. In a stream it checks every event and ends the stream when nothing comes for longer than the caller allows.
 - Not built yet, because no Rust component needs it: streams on the server side, and calls with an access token.

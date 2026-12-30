@@ -99,16 +99,31 @@ pub(super) async fn watch<B>(
 where
     B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
 {
+    watch_with(component, &[], look).await
+}
+
+/// Runs a unit with further settings while the test looks at it, and ends it afterwards.
+pub(super) async fn watch_with<B>(
+    component: Component<B>,
+    further: &[(&str, &str)],
+    look: impl AsyncFnOnce(&Log),
+) -> Result<(), Cause>
+where
+    B: AsyncFnOnce(&mut Base) -> Result<Server, Cause>,
+{
     let log = Log::default();
     let writer = log.clone();
-    let _kept = subscriber::set_default(lines("k09", "1.2.3", move || writer.clone()));
-    let settings = settings(&[
+    let lines = lines("k09", "1.2.3", move || writer.clone())?;
+    let _kept = subscriber::set_default(lines);
+    let mut values = vec![
         ("INSTALLATION", "test"),
         ("PROFILE", "development"),
         ("START_WAIT", "20s"),
         ("LISTEN", "127.0.0.1:0"),
         ("HEALTH_LISTEN", "127.0.0.1:0"),
-    ]);
+    ];
+    values.extend(further);
+    let settings = settings(&values);
     let stop = CancellationToken::new();
     let looking = async {
         look(&log).await;

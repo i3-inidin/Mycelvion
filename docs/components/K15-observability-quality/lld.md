@@ -36,7 +36,7 @@
 
 ### 2.1 How a unit reports
 
-Every unit reports by itself, from its first start; a Go unit does it with [`libs/go-service/telemetry`](../../../libs/go-service/README.md), which reads the names from the contract.
+Every unit reports by itself, from its first start; a Go unit does it with [`libs/go-service/telemetry`](../../../libs/go-service/README.md), a Rust unit with [`libs/rust-service`](../../../libs/rust-service/README.md). Both read the names from the contract.
 
 - **Two filters.** The unit applies the list before anything leaves it, also to the log of its container, which the collector never sees. The collector applies the list again. A log line names the attributes that were left out; measurements and steps take values only in the form of a name or reference, at most 128 characters without spaces.
 - **People.** Pseudonyms of people and e-mail addresses in a text become `[person]`.

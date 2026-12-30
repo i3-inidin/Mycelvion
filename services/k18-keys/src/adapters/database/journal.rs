@@ -87,7 +87,7 @@ impl Writer {
             let places = self.write(&records).await;
             if let Err(error) = &places {
                 let error = with_causes(error);
-                warn!(error, entries = records.len(), "journal not written");
+                warn!(error, count = records.len(), "entries not written");
             }
             for (index, answer) in answers.into_iter().enumerate() {
                 // A request that has ended meanwhile needs no answer.
@@ -142,13 +142,14 @@ impl Writer {
             _ => {}
         }
         let session = self.access.open().await?;
-        let instance = format!("k18-{}", take(&session).await?);
+        let node = take(&session).await?;
+        let instance = format!("k18-{node}");
         let named: [Parameter<'_>; 1] = [(&instance, Type::TEXT)];
         let last = answered(session.query_typed_opt(LAST, &named)).await?;
         let last = last.as_ref().map(end).transpose();
         let last = last.map_err(Refusal::Defect)?;
-        let sequence = last.as_ref().map(|(sequence, _)| *sequence);
-        info!(instance, sequence, "goes on with a chain of the journal");
+        let count = last.as_ref().map_or(0, |(sequence, _)| *sequence);
+        info!(node, count, "goes on with a chain of entries");
         let chain = Chain::after(&instance, last);
         Ok(Held { session, chain })
     }

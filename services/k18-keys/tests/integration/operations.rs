@@ -203,6 +203,16 @@ async fn only_its_person_opens_a_ring() {
         }
         let opened = person.post("/v1/unwrap", &unwrap).await.unwrap();
         assert_eq!(opened["plaintext"], wrapped["plaintext"]);
+
+        // K15 learns what happened, and never for whom.
+        let parts = [
+            "mycelvion.k18.requests.duration",
+            "unwrap",
+            "k18.forbidden.rule",
+        ];
+        assert_eq!(unit.collector.missing("k18", &parts).await, [""; 0]);
+        let reported = unit.collector.reported("k18");
+        assert!(!reported.contains(PERSON) && !reported.contains(OTHER));
     });
     test.await;
 }

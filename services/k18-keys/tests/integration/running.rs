@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_identity::local_ca::LocalAuthority;
+use mycelvion_service::local_installation::Collector;
 use mycelvion_service::{Settings, run};
 use mycelvion_trust::local_kernel::LocalKernel;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -20,6 +21,8 @@ use crate::postgres::TestDatabase;
 pub struct Running {
     /// Plays the other components.
     pub kernel: LocalKernel,
+    /// Keeps what the unit reports.
+    pub collector: Collector,
     /// The address of the unit.
     pub address: String,
     health: String,
@@ -84,6 +87,7 @@ pub async fn unit(
 pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
     let kernel = LocalKernel::start_in(database.installation()).await;
     let kernel = kernel.unwrap();
+    let collector = kernel.installation.collect().await.unwrap();
     let (server, health) = (free().await, free().await);
     let mut values = database.settings();
     values.extend([
@@ -94,10 +98,13 @@ pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
         ("ISSUER", "https://k02.test".to_owned()),
         ("K02_ADDRESS", kernel.revoked.address().to_owned()),
         ("K14_ADDRESS", kernel.halts.address().to_owned()),
+        ("K15_COLLECTOR_ADDRESS", collector.address().to_owned()),
+        ("TELEMETRY_INTERVAL", "1s".to_owned()),
     ]);
     let authority = Arc::clone(kernel.installation.authority());
     let running = Running {
         kernel,
+        collector,
         address: format!("https://{server}"),
         health,
     };

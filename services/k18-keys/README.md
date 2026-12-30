@@ -45,7 +45,7 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
 - **Health** as in every unit. Without its database, or while no key of the store works, the unit is not ready; it goes on by itself when they are back. Purposes that the store does not serve are a notice. Without K14 and K02 the unit is ready, because they need it to start, but it uses only the keys whose rule goes on during a halt.
 - **Keys:** at its start the unit creates the missing keys of the catalogue and lets the keys of every purpose work once. A purpose whose keys do not work answers `k18.halted.store` and gets another chance every 30 seconds.
 - **Refusals:** the reason of every refusal is in the journal with the run of the call, except when a component uses a purpose too often.
-- **Log:** one line for each request, without content.
+- **Log and measurements** as in every unit, without content. The unit has two fixed connections to its database, so it does not report `database.connections`.
 - **Schema:** the unit brings its database to its own version when it starts, one step after the other (`src/adapters/database/migrations`). A step that has run never changes. An older program refuses the database of a newer one.
 - **Journal:** the table `journal` has one chain for each instance that runs at the same time (`k18-1`, `k18-2` and so on). An instance that starts goes on with the first chain that nobody holds.
 

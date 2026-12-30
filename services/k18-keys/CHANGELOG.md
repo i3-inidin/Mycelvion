@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - The operations `sign`, `wrap`, `unwrap`, `createKey`, `getKey`, `jwksForPurpose`, `jwksAll` and `health` of `k18.key-service.v1`. Every use is checked by rule, person, halt and rate, and is in the journal before it happens and before its result leaves.
+- Reports to K15: measurements, steps of runs and log lines.
 - The proof that the keys of every purpose work, and the keys of the catalogue, which the unit creates itself.
 - The unit with identity, contract and errors; operations that are not built say so.
 - What decides about a use of a key: key rules, key versions, rings, rate limit and the hash chain of the journal.
