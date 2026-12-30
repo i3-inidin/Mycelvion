@@ -166,7 +166,7 @@ func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 		"MYCELVION_K09_EVENTS_ADDRESS":    "k18-nats:4222",
 		"MYCELVION_K09_DATABASE_ADDRESS":  "k18-database:5432",
 		"MYCELVION_K09_DATABASE_NAME":     "k09_ingest",
-		"MYCELVION_K09_K03_ADDRESS":       "",
+		"MYCELVION_K09_K11_ADDRESS":       "",
 		"MYCELVION_K09_DATABASE_PASSWORD": "",
 	})
 	for _, each := range ingest.Volumes {
