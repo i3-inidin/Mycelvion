@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/personal"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/pseudonyms"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
@@ -34,6 +36,7 @@ func component() unit.Component {
 type parts struct {
 	kernel *trust.Kernel
 	chain  *evidence.Writer
+	keys   *keys.Service
 	box    *keys.Box
 	hashes *pseudonyms.Hashes
 	store  *postgres.Store
@@ -68,9 +71,10 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 		return nil, err
 	}
 	made := &parts{
-		kernel: kernel, chain: kernel.Evidence(), box: kernel.Keys(true).Box("k12.data"),
+		kernel: kernel, chain: kernel.Evidence(), keys: kernel.Keys(true),
 		store: postgres.New(database), now: time.Now,
 	}
+	made.box = made.keys.Box("k12.data")
 	made.hashes = pseudonyms.New(made.box, made.store, base.Log)
 	return made, nil
 }
@@ -83,5 +87,8 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	handlers := api.Runs(api.Recorder{
 		Hashes: made.hashes, Records: made.store, Seals: made.box, Proofs: made.chain, Now: made.now,
 	})
+	maps.Copy(handlers, api.Personal(api.Memory{
+		Rights: made.kernel.Decisions(), Stores: personal.New(made.keys, made.store, made.now),
+	}))
 	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Experience, Handlers: handlers}))
 }

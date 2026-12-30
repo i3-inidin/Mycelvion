@@ -47,6 +47,7 @@ type stage struct {
 func start(t *testing.T) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, clock: time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)}
+	made.Rules.Allow(func(trusttest.Asked) bool { return true })
 	settings := storetest.Settings(t, made.Installation)
 	steps, err := postgres.Migrations()
 	if err != nil {
@@ -83,16 +84,20 @@ func (s *stage) set(moment time.Time) {
 	s.clock = moment
 }
 
-// client returns a client of the unit for a component that calls for a person in the area sales, or
-// for an agent of the person.
-func (s *stage) client(caller string, person wire.Pseudonym, agents ...wire.Pseudonym) *client.Client {
+// session has the claims of a person in the area sales, or of an agent that acts for the person.
+func session(person wire.Pseudonym, agents ...wire.Pseudonym) callctx.Token {
 	claims := callctx.Token{Subject: person, Area: "sales"}
 	for _, agent := range agents {
 		claims.Actor, claims.Delegation = &callctx.Actor{Subject: agent, Runtime: wire.NewID()}, wire.NewID()
 		claims.Step, claims.Autonomy = &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1}, "supervised"
 	}
+	return claims
+}
+
+// client returns a client of the unit for a component that calls for a person or their agent.
+func (s *stage) client(caller string, person wire.Pseudonym, agents ...wire.Pseudonym) *client.Client {
 	provider := client.Provider{Workload: "k12", Address: s.unit.Address(), Contract: api.Experience}
-	return s.Client(caller, provider, s.Issuer.Session(claims))
+	return s.Client(caller, provider, s.Issuer.Session(session(person, agents...)))
 }
 
 // call sends a request in a run of its own and returns the code with which the unit refuses it, or an
@@ -140,6 +145,18 @@ func (s *stage) text(statement string, arguments ...any) (found string) {
 		s.t.Fatal(err)
 	}
 	return found
+}
+
+// execute changes the database behind the back of the unit.
+func (s *stage) execute(statement string, arguments ...any) {
+	s.t.Helper()
+	err := s.database.Write(s.t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(s.t.Context(), statement, arguments...)
+		return err
+	})
+	if err != nil {
+		s.t.Fatal(err)
+	}
 }
 
 // everything returns the whole database as a text, to look for what must not be in it.

@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/people"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/domain/runs"
 )
@@ -34,10 +35,18 @@ type recorded struct {
 	Evidence wire.EvidenceRef `json:"evidence"`
 }
 
+// refusals has the code of the contract for each error of the domain.
+var refusals = map[error]string{
+	runs.ErrOrigin: "forbidden.origin", entries.ErrFull: "conflict.full",
+	entries.ErrOther: "conflict.idempotency", entries.ErrUnknown: "invalid.not_found",
+}
+
 // refusal returns the error of the contract for an error of the domain, and any other as it is.
 func refusal(err error) error {
-	if errors.Is(err, runs.ErrOrigin) {
-		return Catalogue.New("forbidden.origin", problem.WithCause(err))
+	for reason, code := range refusals {
+		if errors.Is(err, reason) {
+			return Catalogue.New(code, problem.WithCause(err))
+		}
 	}
 	return err
 }

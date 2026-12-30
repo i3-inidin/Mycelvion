@@ -219,5 +219,5 @@ Origin enforcement (content read never counts), reader frame (a shared entry is 
 
 | Design | Code | Reason |
 |---|---|---|
-| Everything in stage 1 | Run records and feedback are built (3.1); every other operation answers `not_built` | Built next, in small steps |
+| Everything in stage 1 | Run records and feedback (3.1) and the personal store (2.3) are built; every other operation answers `not_built` | Built next, in small steps |
 | Answers and feedback from `k05.events.v1` (HLD 4) | K12 does not follow these events | They name no person and no reference, and everything in them is in the run record and the feedback that K05 sends |
