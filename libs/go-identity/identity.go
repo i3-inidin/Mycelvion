@@ -68,26 +68,36 @@ func Enrol(ctx context.Context, enrolment Enrolment) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Newer bundles and the lists come over connections that check K22's chain and name. They cannot
+	// check its revocation: that needs the very list they load, which carries its own signature.
+	if trust.source, err = enrolment.authority(trust.identify); err != nil {
+		return nil, err
+	}
 	created := &Identity{name: enrolment.Name, trust: trust, state: enrolment.State}
 	if unusable := created.restore(); unusable != nil {
 		if err := created.redeem(ctx, enrolment); err != nil {
 			return nil, fmt.Errorf("first certificate: %w", errors.Join(err, unusable))
 		}
 	}
-	// From here on every call to K22 uses the component's own certificate.
+	// From here on the component proves itself with its own certificate.
 	own, err := newAuthority(enrolment.Address, enrolment.Name.Installation, created.ClientTLS(authorityComponent))
 	if err != nil {
 		return nil, err
 	}
-	created.issue, trust.source = own.renew, own
+	created.issue = own.renew
 	return created, nil
+}
+
+// authority returns a client of K22 without a certificate of its own, which checks K22's as given.
+func (e Enrolment) authority(decide check) (*authority, error) {
+	settings := &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}
+	verifyServer(settings, authorityComponent, decide)
+	return newAuthority(e.Address, e.Name.Installation, settings)
 }
 
 // redeem gets the first certificate with the single-use credential.
 func (i *Identity) redeem(ctx context.Context, enrolment Enrolment) error {
-	verified := &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}
-	verifyServer(verified, i.trust, authorityComponent)
-	proven, err := newAuthority(enrolment.Address, enrolment.Name.Installation, verified)
+	proven, err := enrolment.authority(i.trust.Check)
 	if err != nil {
 		return err
 	}

@@ -51,17 +51,20 @@ func (i *Identity) ClientTLS(component string) *tls.Config {
 	settings.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
 		return i.current.Load(), nil
 	}
-	verifyServer(settings, i.trust, component)
+	verifyServer(settings, component, i.trust.Check)
 	return settings
 }
+
+// check decides about the chain of a peer and returns its name.
+type check func(presented []*x509.Certificate, usage x509.ExtKeyUsage) (Name, error)
 
 // verifyServer makes a client check the server's certificate against the trust of the installation
 // and by component name. The host name check of the standard library is switched off, because
 // components are known by their URI name, not by the DNS name a runtime gives them.
-func verifyServer(settings *tls.Config, trust *Trust, component string) {
+func verifyServer(settings *tls.Config, component string, decide check) {
 	settings.InsecureSkipVerify = true //nolint:gosec // VerifyConnection below checks chain and name
 	settings.VerifyConnection = func(state tls.ConnectionState) error {
-		name, err := trust.Check(state.PeerCertificates, x509.ExtKeyUsageServerAuth)
+		name, err := decide(state.PeerCertificates, x509.ExtKeyUsageServerAuth)
 		if err != nil {
 			return err
 		}

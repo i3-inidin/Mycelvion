@@ -87,8 +87,18 @@ func (t *Trust) refreshBundle(ctx context.Context) error {
 	return nil
 }
 
-// Check verifies the chain a peer presented for one use (client or server) and returns its name.
+// Check verifies the chain a peer presented for one use (client or server) and that its certificate
+// is not revoked, and returns its name.
 func (t *Trust) Check(presented []*x509.Certificate, usage x509.ExtKeyUsage) (Name, error) {
+	name, err := t.identify(presented, usage)
+	if err != nil {
+		return Name{}, err
+	}
+	return name, t.checkRevocation(presented[0])
+}
+
+// identify verifies chain, usage and name, but not revocation.
+func (t *Trust) identify(presented []*x509.Certificate, usage x509.ExtKeyUsage) (Name, error) {
 	if len(presented) == 0 {
 		return Name{}, fmt.Errorf("no certificate: %w", ErrUntrusted)
 	}
@@ -103,7 +113,7 @@ func (t *Trust) Check(presented []*x509.Certificate, usage x509.ExtKeyUsage) (Na
 	if name.Installation != t.installation {
 		return Name{}, fmt.Errorf("component of installation %q: %w", name.Installation, ErrUntrusted)
 	}
-	return name, t.checkRevocation(leaf)
+	return name, nil
 }
 
 // checkChain verifies signatures, validity, usage and algorithms up to an anchor of the bundle.

@@ -10,3 +10,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - TLS settings for servers and clients with post-quantum algorithms only.
 - `localca`, a certificate authority for tests and for the development stand-in of K22.
 - Certificate and key can be kept over a restart of the process.
+- Bundle and lists are loaded without checking K22 against the list that is being loaded; otherwise a component whose list was too old could never get a new one.
