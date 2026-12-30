@@ -754,11 +754,13 @@ dependencies = [
 name = "k20-guardian"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "bytes",
  "http",
  "http-body-util",
  "mycelvion-callctx",
  "mycelvion-contract",
+ "mycelvion-jose-pq",
  "mycelvion-service",
  "mycelvion-trust",
  "mycelvion-wire",
@@ -921,9 +923,11 @@ dependencies = [
 name = "mycelvion-trust"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
  "http",
  "mycelvion-callctx",
  "mycelvion-contract",
+ "mycelvion-jose-pq",
  "mycelvion-service",
  "mycelvion-wire",
  "serde",
