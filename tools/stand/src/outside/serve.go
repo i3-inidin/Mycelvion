@@ -18,10 +18,11 @@ import (
 )
 
 const (
-	// CustomerName is the name of the customer's program in the network of the identity provider, and
-	// ProviderName the one of the identity provider itself, which answers at ProviderPort.
+	// CustomerName is the name of the customer's program in the network of the identity provider.
 	CustomerName = "customer"
+	// ProviderName is the name of the identity provider in its own network.
 	ProviderName = "customer-idm"
+	// ProviderPort is where the identity provider answers there.
 	ProviderPort = "8080"
 
 	// innerPort is where the customer's program answers inside the customer's network.
