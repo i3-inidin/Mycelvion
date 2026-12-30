@@ -13,7 +13,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/holds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
+
+// forPeople is the purpose with which people look after their data and that of others.
+const forPeople = "audit"
 
 // Rights asks K03 about the person behind the call; decision.Client does.
 type Rights interface {
@@ -38,6 +42,11 @@ var refusals = []struct {
 	{holds.ErrState, "conflict.state", false},
 	{holds.ErrSecondPerson, "forbidden.second_person", false},
 	{holds.ErrReview, "invalid.request", true},
+	{requests.ErrUnknown, "invalid.not_found", false},
+	{requests.ErrOpen, "conflict.open", false},
+	{requests.ErrHolder, "forbidden.holder", false},
+	{requests.ErrConfirmed, "conflict.confirmed", false},
+	{requests.ErrUnfit, "invalid.request", true},
 }
 
 // refusal returns the error of the contract for an error of the domain, and any other as it is.
@@ -72,11 +81,23 @@ func require(ctx context.Context, rights Rights, request *server.Request, action
 	}})
 }
 
+// personally returns an error unless somebody calls for themselves and for data protection. Nobody asks
+// K03 about the own requests of a person, so agents and other purposes have to stop here.
+func personally(request *server.Request) error {
+	if _, found := request.Call.Token.Agent(); found {
+		return Catalogue.New("forbidden.denied", problem.WithCause(errors.New("an agent acts for the person")))
+	}
+	return purpose(request, forPeople)
+}
+
 // forHolders returns an error unless a component calls for the requests of people and nothing else.
-func forHolders(request *server.Request) error {
-	if request.Call.Purpose == privacy.Purpose {
+func forHolders(request *server.Request) error { return purpose(request, privacy.Purpose) }
+
+// purpose returns an error unless a call has the purpose.
+func purpose(request *server.Request, wanted string) error {
+	if request.Call.Purpose == wanted {
 		return nil
 	}
 	return Catalogue.New("forbidden.denied",
-		problem.WithCause(fmt.Errorf("the purpose is %s instead of %s", request.Call.Purpose, privacy.Purpose)))
+		problem.WithCause(fmt.Errorf("the purpose is %s instead of %s", request.Call.Purpose, wanted)))
 }

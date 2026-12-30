@@ -120,7 +120,7 @@ func (h *Holds) Decide(ctx context.Context, request *server.Request, order holds
 		if decided, err = found.Decide(order, h.Now()); err != nil {
 			return "", err
 		}
-		_, err = tx.Exec(ctx, updateHold, string(decided.ID), string(decided.State), moment(decided.Since),
+		_, err = tx.Exec(ctx, updateHold, string(decided.ID), string(decided.State), filled(decided.Since),
 			decided.ReviewDue)
 		if err != nil {
 			return "", err
@@ -239,10 +239,7 @@ func readHolds(ctx context.Context, tx pgx.Tx, statement string, arguments ...an
 func (h *Holds) read(ctx context.Context, stored holdRow) (found holds.Hold, err error) {
 	found = holds.Hold{
 		ID: stored.ID, Area: stored.Area, State: stored.State, Persons: stored.Persons, Holders: stored.Holders,
-		ReviewDue: stored.ReviewDue, Steps: make([]holds.Step, len(stored.Steps)),
-	}
-	if stored.Since != nil {
-		found.Since = *stored.Since
+		Since: value(stored.Since), ReviewDue: stored.ReviewDue, Steps: make([]holds.Step, len(stored.Steps)),
 	}
 	if found.Case, err = h.open(ctx, &stored.Case, casePlace(found.ID)); err != nil {
 		return holds.Hold{}, err

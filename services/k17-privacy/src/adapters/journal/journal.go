@@ -18,21 +18,30 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/holds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
-// eventKind is the kind of the messages in the outbox.
-const eventKind = "event"
+const (
+	// eventKind is the kind of the messages in the outbox.
+	eventKind = "event"
+	// openedEvent asks holders for the first time.
+	openedEvent = "k17.request.opened"
+)
+
+// Told marks in the transaction that the event of an opened request is out; postgres.Told does.
+type Told func(ctx context.Context, tx pgx.Tx, request wire.ID) error
 
 // Journal implements postgres.Journal.
 type Journal struct {
 	chain  *evidence.Writer
 	bus    *events.Bus
+	told   Told
 	events *outbox.Relay
 }
 
 // New returns the journal over the database of the unit.
-func New(database *store.Store, chain *evidence.Writer, bus *events.Bus, log *slog.Logger) *Journal {
-	made := &Journal{chain: chain, bus: bus}
+func New(database *store.Store, chain *evidence.Writer, bus *events.Bus, told Told, log *slog.Logger) *Journal {
+	made := &Journal{chain: chain, bus: bus, told: told}
 	made.events = outbox.NewStep(database, log, eventKind, made.publish)
 	return made
 }
@@ -64,6 +73,52 @@ func (j *Journal) ReviewDue(ctx context.Context, tx pgx.Tx, hold holds.Hold) err
 	})
 }
 
+// Changed proves a step of a data request. Only an opening for somebody else names a person, in the part
+// that K13 encrypts for them; the person who acts is in the token.
+func (j *Journal) Changed(
+	ctx context.Context, request requests.Request, step requests.Step,
+) (wire.EvidenceRef, error) {
+	fields := map[string]any{"request": request.ID, "kind": request.Kind, "change": step.Change}
+	entry := evidence.Entry{Type: "k17.request", Fields: fields}
+	switch step.Change {
+	case requests.WasOpened:
+		fields["due"] = wire.At(request.Due)
+		if request.OnBehalf() {
+			entry.Persons = []evidence.Person{{
+				Pseudonym: request.Subject, Fields: map[string]any{"on_behalf": true},
+			}}
+		}
+	case requests.WasConfirmed:
+		fields["holder"], fields["result"] = step.Holder, step.Result
+	case requests.WasDelayed:
+		fields["missing"] = step.Missing
+	}
+	return j.chain.Write(ctx, entry)
+}
+
+// Ask tells holders to act, in the first round with the entry of the opening and later with that of the
+// last new round.
+func (j *Journal) Ask(ctx context.Context, tx pgx.Tx, request requests.Request, asking requests.Asking) error {
+	kind, entry := openedEvent, request.Evidence
+	if asking.Round > 1 {
+		kind, entry = "k17.request.resumed", request.Resumed
+	}
+	return j.tell(ctx, tx, kind, map[string]any{
+		"request": request.ID, "kind": request.Kind, "subject": request.Subject, "holders": asking.Holders,
+		"due": wire.At(request.Due), "round": asking.Round, "evidence": entry,
+	})
+}
+
+// Late tells that holders are missing for too long.
+func (j *Journal) Late(
+	ctx context.Context, tx pgx.Tx, request requests.Request, missing []string, entry wire.EvidenceRef,
+) error {
+	return j.tell(ctx, tx, "k17.request.delayed", map[string]any{
+		"request": request.ID, "kind": request.Kind, "due": wire.At(request.Due), "missing": missing,
+		"evidence": entry,
+	})
+}
+
 // tell adds an event to the transaction of its change. One that does not match the contract is an error
 // here and undoes the change, because later it would only hold up all others.
 func (j *Journal) tell(ctx context.Context, tx pgx.Tx, kind string, data map[string]any) error {
@@ -79,11 +134,20 @@ func (j *Journal) tell(ctx context.Context, tx pgx.Tx, kind string, data map[str
 	return outbox.Put(ctx, tx, outbox.Message{ID: id, Kind: eventKind, Content: content})
 }
 
-// publish sends an event.
-func (j *Journal) publish(ctx context.Context, _ pgx.Tx, message outbox.Message) error {
+// publish sends an event. After the first one of a request everybody can see that its holders know of it.
+func (j *Journal) publish(ctx context.Context, tx pgx.Tx, message outbox.Message) error {
 	var event events.Event
 	if err := json.Unmarshal(message.Content, &event); err != nil {
 		return fmt.Errorf("event in the outbox: %w", err)
 	}
-	return j.bus.Publish(ctx, event)
+	if err := j.bus.Publish(ctx, event); err != nil || event.Type != openedEvent {
+		return err
+	}
+	var opened struct {
+		Request wire.ID `json:"request"`
+	}
+	if err := event.Decode(&opened); err != nil {
+		return err
+	}
+	return j.told(ctx, tx, opened.Request)
 }

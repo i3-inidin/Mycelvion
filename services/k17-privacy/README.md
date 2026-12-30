@@ -7,7 +7,8 @@ Handles requests of data subjects, keeps legal holds, and gives works councils a
 | Part of the design | State |
 |---|---|
 | Legal holds with two people, register, answers to holders, reviews (LLD 3.1) | built |
-| Requests of people, their deadline and decisions (LLD 3, 3.3) | `k17.unavailable.not_built` |
+| Requests of people: opening, the order of the holders, confirmations, deadline (LLD 3, 3.3) | built |
+| Decisions of the controller, handing over the data of an access request (LLD 3, 3.3) | `k17.unavailable.not_built` |
 | Destruction of keys, proof package (LLD 3.4) | `k17.unavailable.not_built` |
 | Fact sheet, records of processing, pilot mode (LLD 4 and 5) | `k17.unavailable.not_built` |
 
@@ -27,7 +28,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory; the tests start PostgreSQL and NATS in containers. The rules of legal holds are tested without anything else (`src/domain`). The tests in `src` run the whole unit: stand-ins answer for the trust kernel and for the directory of K02, and a consumer follows the events. Its clock belongs to the test. One test checks every operation of the contracts.
+`go test ./...` in this directory; the tests start PostgreSQL and NATS in containers. The rules of requests and legal holds are tested without anything else (`src/domain`). The tests in `src` run the whole unit: stand-ins answer for the trust kernel and for the directory of K02, a consumer follows the events, and a simulated K16 does what a holder does ([privacytest](../../libs/go-privacy/README.md)). The clock of the unit belongs to the test. One test checks every operation of the contracts.
 
 ## Configuration
 
@@ -45,18 +46,25 @@ Health as in every unit. Notices that need somebody although the unit works:
 |---|---|
 | `reviews of legal holds: legal holds to review: <n>` | The review date of so many holds has passed. They stay in force. Two people release a hold, or one of them rejects the release because the hold is still needed |
 | `reviews of legal holds: they wait: <reason>` | The last look at the review dates has failed; the next one follows after a minute |
+| `requests of people: delayed: <n>, waiting for <components>` | So many requests have waited for more than 14 days for a holder. Look at the health report of the components that are named; the measurement `k17.data-requests.delayed` counts them by kind and component |
+| `requests of people: they wait: <reason>` | Nobody is asked again and no deadline is looked at, e.g. because K13 does not take entries; the next look follows after a minute |
 | `events of data protection: <reason>` | Events wait because the event transport does not take them. They go out later |
 
-Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Holders get their answers as long as the database answers; without an answer they delete nothing.
+Without K13, K18 or the directory of K02 nobody can set a hold, and without K03 or K18 nobody can read one. Nobody can open a request without K13 and K18, and no confirmation counts without K13. Holders learn about legal holds as long as the database answers; without an answer they delete nothing.
+
+A request shows `open` until the event transport has its first event, and every holder that has not confirmed stays `waiting`, also after the due date.
 
 One log line per request, without content.
 
 ## Security notes
 
-- A call needs the certificate of a consumer of the contract, and the token of the person behind it where the contract says so. K03 decides about the person (`legal-hold.read`, `legal-hold.manage`), always for the area of the token. A hold of another area is answered like one that does not exist.
+- A call needs the certificate of a consumer of the contract, and the token of the person behind it where the contract says so. K03 decides about the person (`legal-hold.read`, `legal-hold.manage`, `privacy.manage`), always for the area of the token. A hold of another area is answered like one that does not exist, and so is every request that the caller may not see.
+- Everybody can open and see their own requests without a right. So the unit itself refuses agents and every other purpose than `audit` there.
+- A holder confirms only its own part: the certificate names it. It confirms a round, so a late confirmation from before the erasure in K02 counts for nothing.
+- Nobody can complete a request without a holder.
 - Nobody confirms their own proposal, neither of a hold nor of its release. An attempt is in the evidence chain.
 - A change takes effect only after K13 has taken its entry. The entry has the holders, the number of people and the hash of the justification, never the case or a person.
-- Case references and justifications are sealed with `k17.data` before they reach the database. Pseudonyms are in the clear there, because holders ask with them.
+- Case references, justifications and the notes of people are sealed with `k17.data` before they reach the database. Pseudonyms are in the clear there, because holders ask with them.
 - A holder learns the ID of a hold, its holders and since when, and only with the purpose `system.data-requests`.
-- An answer to a repeated request is read from the database again and shows the state of now; only the ID of the hold is remembered.
+- An answer to a repeated request is read from the database again and shows the state of now; only the ID of the hold or the request is remembered.
 - No log line and no measurement names a person.

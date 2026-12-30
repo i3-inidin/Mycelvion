@@ -1,5 +1,5 @@
-// Package postgres keeps legal holds in the database of the unit (K17 LLD 3.1). The proof of a change is
-// written in its transaction, before the change takes effect: without K13 nothing changes.
+// Package postgres keeps data requests and legal holds in the database of the unit (K17 LLD 3). The proof
+// of a change is written in its transaction, before the change takes effect: without K13 nothing changes.
 package postgres
 
 import (
@@ -20,6 +20,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/holds"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
 //go:embed migrations/*.sql
@@ -34,6 +35,12 @@ type Journal interface {
 	Held(ctx context.Context, hold holds.Hold) error
 	// ReviewDue adds the event about a review to the transaction.
 	ReviewDue(ctx context.Context, tx pgx.Tx, hold holds.Hold) error
+	// Changed proves a step of a data request and returns the entry.
+	Changed(ctx context.Context, request requests.Request, step requests.Step) (wire.EvidenceRef, error)
+	// Ask adds the event that asks holders to act to the transaction.
+	Ask(ctx context.Context, tx pgx.Tx, request requests.Request, asking requests.Asking) error
+	// Late adds the event about holders that are missing for too long, with the entry about it.
+	Late(ctx context.Context, tx pgx.Tx, request requests.Request, missing []string, entry wire.EvidenceRef) error
 }
 
 // Sealer encrypts and decrypts what people have written; keys.Box is one.
@@ -95,12 +102,21 @@ func (r Records) change(
 	return changed.ID, err
 }
 
-// moment returns a time for a column in which a time that is zero is NULL.
-func moment(at time.Time) *time.Time {
-	if at.IsZero() {
+// filled returns a value for a column in which nothing is NULL, e.g. a time that is not known yet.
+func filled[T comparable](value T) *T {
+	var nothing T
+	if value == nothing {
 		return nil
 	}
-	return &at
+	return &value
+}
+
+// value returns what such a column has.
+func value[T any](column *T) (found T) {
+	if column != nil {
+		found = *column
+	}
+	return found
 }
 
 // texts returns values with an own type as texts, which the driver knows.
