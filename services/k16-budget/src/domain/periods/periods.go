@@ -71,13 +71,14 @@ func (c Calendar) Divide(span Period, length Length) []Period {
 	return parts
 }
 
-// Back returns the start of the day that lies so many months before the one of a moment. In a month
-// that is too short for it, that is the last day. So a later moment never leads further back.
-func (c Calendar) Back(moment time.Time, months int) time.Time {
+// Back returns the start of the day that lies so many months, and then so many days, before the one of
+// a moment. In a month that is too short for it, that is the last day. So a later moment never leads
+// further back.
+func (c Calendar) Back(moment time.Time, months, days int) time.Time {
 	year, month, day := moment.In(c.zone).Date()
 	month -= time.Month(months)
 	last := time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
-	return c.begin(year, month, min(day, last))
+	return c.begin(year, month, min(day, last)-days)
 }
 
 // Date names the day that a moment lies in, e.g. 2026-03-29.

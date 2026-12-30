@@ -44,6 +44,8 @@ type Journal interface {
 	Reached(ctx context.Context, tx pgx.Tx, budget budgets.Budget, starts time.Time, percent int) error
 	// Exhausted says that a hard budget has refused something or is used up.
 	Exhausted(ctx context.Context, tx pgx.Tx, budget budgets.Budget, starts time.Time) error
+	// Deleted says that a budget is gone, because the person it was for was erased.
+	Deleted(ctx context.Context, tx pgx.Tx, budget budgets.Budget) error
 	// Began says that a period has begun.
 	Began(ctx context.Context, tx pgx.Tx, length periods.Length, starts time.Time) error
 }
@@ -54,6 +56,7 @@ type Rules struct {
 	Least    people.Least
 	Groups   Groups
 	Journal  Journal
+	Holds    Holds
 	// Proving is how many transactions may wait for K13 at a time.
 	Proving int
 	// Now is the clock: time.Now outside of tests.

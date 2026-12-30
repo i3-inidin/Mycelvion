@@ -78,6 +78,12 @@ func (j *Journal) Exhausted(ctx context.Context, tx pgx.Tx, budget budgets.Budge
 	})
 }
 
+// Deleted proves that a budget is gone with the person it was for. An administrator who deletes one is
+// proven before the change; here K17 has the proof of what the person wanted.
+func (j *Journal) Deleted(ctx context.Context, tx pgx.Tx, budget budgets.Budget) error {
+	return j.put(ctx, tx, budget, "deleted")
+}
+
 // Began tells that a period has begun.
 func (j *Journal) Began(ctx context.Context, tx pgx.Tx, length periods.Length, starts time.Time) error {
 	return j.tell(ctx, tx, "k16.period.reset", map[string]any{"period": length, "period_start": wire.At(starts)})

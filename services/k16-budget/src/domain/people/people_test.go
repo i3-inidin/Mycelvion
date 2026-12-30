@@ -16,6 +16,17 @@ func TestFiguresNeedEnoughPeople(t *testing.T) {
 	}
 }
 
+// An erased person was a person; a service or an agent never was.
+func TestWhoIsAPerson(t *testing.T) {
+	for principal, person := range map[wire.Pseudonym]bool{
+		"p-anna": true, people.Erased: true, "s-k09": false, "sa-offers": false, "a-offers": false,
+	} {
+		if people.IsBehind(principal) != person {
+			t.Errorf("%q is a person: %t", principal, !person)
+		}
+	}
+}
+
 // Only people are remembered, each once, and not more than a figure needs.
 func TestPeopleBehindAFigure(t *testing.T) {
 	var known []string

@@ -113,17 +113,29 @@ func TestGoingBackMonths(t *testing.T) {
 	for moment, wanted := range map[string]string{
 		"2026-03-31 12:00": "2025-02-28", "2026-04-01 12:00": "2025-03-01", "2026-01-15 23:30": "2024-12-16",
 	} {
-		if found := days.Date(days.Back(at(t, moment), 13)); found != wanted {
+		if found := days.Date(days.Back(at(t, moment), 13, 0)); found != wanted {
 			t.Errorf("13 months before %s is %s instead of %s", moment, found, wanted)
 		}
 	}
-	last := days.Back(at(t, "2026-01-01 12:00"), 13)
+	last := days.Back(at(t, "2026-01-01 12:00"), 13, 0)
 	for day := at(t, "2026-01-02 12:00"); day.Year() < 2030; day = day.AddDate(0, 0, 1) {
-		next := days.Back(day, 13)
+		next := days.Back(day, 13, 0)
 		if next.Before(last) {
 			t.Fatalf("on %s it is %s after %s", day, next, last)
 		}
 		last = next
+	}
+}
+
+// Days are those of the calendar: the one in which the clock is set forward has 23 hours and counts.
+func TestGoingBackDays(t *testing.T) {
+	days := calendar(t, berlin)
+	for moment, wanted := range map[string]string{
+		"2026-04-02 22:10": "2026-03-26 23:00", "2026-01-03 12:00": "2025-12-26 23:00",
+	} {
+		if found := days.Back(at(t, moment), 0, 7); !found.Equal(at(t, wanted)) {
+			t.Errorf("7 days before %s is %s instead of %s", moment, found, wanted)
+		}
 	}
 }
 

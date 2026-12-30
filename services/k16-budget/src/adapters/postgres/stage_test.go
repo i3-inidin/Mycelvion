@@ -53,6 +53,9 @@ type stage struct {
 	failure error
 	asked   int
 	heard   []string
+	// held are the people whose records a legal hold keeps, and questions those K17 was asked about.
+	held      []wire.Pseudonym
+	questions []wire.Pseudonym
 }
 
 // open returns a ledger in an empty database, at noon in the middle of a month. Figures need three
@@ -73,7 +76,7 @@ func open(t *testing.T) *stage {
 		groups: map[wire.Pseudonym][]string{anna: {"g-field"}, ben: {"g-field", "g-all"}},
 	}
 	made.Ledger = postgres.NewLedger(made.database, api.Catalogue, postgres.Rules{
-		Calendar: calendar, Least: 3, Groups: made, Journal: made, Proving: 4, Now: made.now,
+		Calendar: calendar, Least: 3, Groups: made, Journal: made, Holds: made, Proving: 4, Now: made.now,
 	})
 	return made
 }
@@ -99,6 +102,14 @@ func (s *stage) Of(_ context.Context, person wire.Pseudonym) ([]string, error) {
 	return s.groups[person], s.failure
 }
 
+// Keep implements postgres.Holds.
+func (s *stage) Keep(_ context.Context, person wire.Pseudonym) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.questions = append(s.questions, person)
+	return slices.Contains(s.held, person), s.failure
+}
+
 // Reached implements postgres.Journal.
 func (s *stage) Reached(_ context.Context, _ pgx.Tx, budget budgets.Budget, _ time.Time, percent int) error {
 	s.hear(fmt.Sprintf("%s %d", budget.Scope, percent))
@@ -108,6 +119,12 @@ func (s *stage) Reached(_ context.Context, _ pgx.Tx, budget budgets.Budget, _ ti
 // Exhausted implements postgres.Journal.
 func (s *stage) Exhausted(_ context.Context, _ pgx.Tx, budget budgets.Budget, _ time.Time) error {
 	s.hear(fmt.Sprintf("%s exhausted", budget.Scope))
+	return nil
+}
+
+// Deleted implements postgres.Journal.
+func (s *stage) Deleted(_ context.Context, _ pgx.Tx, budget budgets.Budget) error {
+	s.hear(fmt.Sprintf("%s deleted", budget.Scope))
 	return nil
 }
 

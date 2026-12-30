@@ -9,11 +9,13 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/budgets"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/people"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/reservations"
 )
 
 const (
-	selectBudget = "SELECT id::text, area, scope, subject, amount, period, hard, thresholds FROM budget "
+	budgetFields = "id::text, area, scope, subject, amount, period, hard, thresholds"
+	selectBudget = "SELECT " + budgetFields + " FROM budget "
 	budgetsByID  = selectBudget + "WHERE id = ANY ($1::text[]::uuid[])"
 	// budgetsFor finds the budgets of an area that can matter to a principal and its agent. Those of
 	// groups are all there, because only K02 knows the groups of the principal.
@@ -26,8 +28,8 @@ VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, $9, $10, $11, $1
 	reserveCounters = `UPDATE counter SET reserved = counter.reserved + held.reserved
 FROM unnest($1::bigint[], $2::bigint[]) AS held (id, reserved) WHERE counter.id = held.id`
 
-	selectReservation = `SELECT id::text, component, area, principal, agent, groups, task, model, run::text,
-  amount, state, settled, created, expires, counters, limits, reserved FROM reservation `
+	selectReservation = `SELECT id::text, component, area, principal, agent, groups, task, model,
+  coalesce(run::text, ''), amount, state, settled, created, expires, counters, limits, reserved FROM reservation `
 	reservationByID = selectReservation + "WHERE id = $1"
 	lockReservation = reservationByID + " FOR UPDATE"
 	lockExpired     = selectReservation + `WHERE state = 'open' AND expires <= $1
@@ -38,7 +40,7 @@ WHERE id = $1`
 
 	insertUsage = `INSERT INTO usage (id, at, area, principal, personal, groups, agent, task, model, cost, calls,
   input_tokens, output_tokens, run)
-VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, $9, $10, 1, $11, $12, $13)`
+VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], '{}'), $7, $8, $9, $10, 1, $11, $12, nullif($13, '')::uuid)`
 )
 
 // list returns the budgets that a statement finds.
@@ -94,7 +96,7 @@ func readReservation(row pgx.CollectableRow) (reservations.Reservation, error) {
 func record(ctx context.Context, tx pgx.Tx, settled reservations.Reservation) error {
 	costs := settled.Costs
 	_, err := tx.Exec(ctx, insertUsage, string(wire.NewID()), settled.Created, string(costs.Area),
-		string(costs.Principal), costs.Principal.IsPerson(), costs.Groups, string(costs.Agent),
+		string(costs.Principal), people.IsBehind(costs.Principal), costs.Groups, string(costs.Agent),
 		settled.Task, settled.Model, int64(settled.Amount), settled.Usage.Input, settled.Usage.Output,
 		string(settled.Run))
 	return err

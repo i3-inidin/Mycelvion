@@ -7,6 +7,14 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
+// Erased takes the place of a person whose data was erased: somebody was there, and nobody knows who.
+const Erased wire.Pseudonym = ""
+
+// IsBehind reports whether a principal is a person, known or erased.
+func IsBehind(principal wire.Pseudonym) bool {
+	return principal == Erased || principal.IsPerson()
+}
+
 // Least is how many different people have to be behind a figure before others may see it.
 type Least int
 

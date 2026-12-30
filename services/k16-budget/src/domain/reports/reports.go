@@ -87,7 +87,7 @@ type Report struct {
 // Since returns the time from which on usage is kept. It is the start of a day, so that no report has
 // only a part of one.
 func (r Rules) Since(now time.Time) time.Time {
-	return r.Calendar.Back(now, Months)
+	return r.Calendar.Back(now, Months, 0)
 }
 
 // About returns the report about an area for the days from one moment up to another, or ErrRange.
