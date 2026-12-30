@@ -39,11 +39,13 @@ func hasSettings(t *testing.T, container service, expected map[string]string) {
 }
 
 func TestEveryContainerIsShutIn(t *testing.T) {
+	outward := map[string]bool{}
 	content := composed(t, func(units *installation.Installation) {
 		for index := range units.Units {
 			if units.Units[index].Workload == "k10" {
 				units.Units[index].Outside = "model providers"
 			}
+			outward[units.Units[index].Workload] = units.Units[index].Outside != ""
 		}
 	})
 	if !content.Networks[platform].Internal {
@@ -64,7 +66,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 		if !inside || !each.ReadOnly {
 			t.Errorf("%s is not closed or not in the network of the platform: %+v", name, each)
 		}
-		if _, reaches := each.Networks[outside]; reaches != (name == "k10") {
+		if _, reaches := each.Networks[outside]; reaches != outward[name] {
 			t.Errorf("%s reaches the outside: %v", name, reaches)
 		}
 		address := each.Networks[platform].Address
