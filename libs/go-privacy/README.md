@@ -8,6 +8,7 @@ What every component that keeps data of people does the same way towards K17 ([K
 |---|---|
 | `privacy` | Follows the requests, carries them out with the duties of the component, confirms them |
 | `holders` | The registry of the components that keep data of people |
+| `privacytest` | Stand-in for K17, the cases that every holder passes, and a simulated holder as an example |
 
 ### What a component brings
 
@@ -24,6 +25,7 @@ What every component that keeps data of people does the same way towards K17 ([K
 
 4. The operation from which K17 gets the data of a person, under `GET /v1/data-requests/{request}/…` in the contract of the component. `Holder.Person` says in its handler whose data it is, and refuses every other call.
 5. Before it deletes data of a person at the end of retention: `privacy.NewHolds(workload, calls)` and `Holds.Keep`.
+6. A test that runs `privacytest.Check` against the unit.
 
 ### Duties
 
@@ -54,7 +56,7 @@ Not a program.
 
 ## Test
 
-Runs in CI: `tools/ci/check-go.sh libs/go-privacy`.
+Runs in CI: `tools/ci/check-go.sh libs/go-privacy`. The tests start the servers pinned in `storetest` and `eventstest` with Docker.
 
 ## Configuration
 
