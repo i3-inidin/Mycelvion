@@ -3,23 +3,40 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/announcements"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/experience"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/knowledge"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/models"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/postgres"
-	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/privacy"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/reports"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/requests"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/schedule"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/asking"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/deletions"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/endings"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/line"
+)
+
+const (
+	// others is how many requests that are no questions the unit takes at a time.
+	others = 256
+	// holdTime bounds a question to K17 about legal holds. A person who deletes a conversation waits for it.
+	holdTime = 2 * time.Second
 )
 
 // version is set when the image is built.
@@ -37,8 +54,12 @@ func component() unit.Component {
 // parts is what the unit consists of.
 type parts struct {
 	kernel   *trust.Kernel
+	bus      *events.Bus
+	database *store.Store
 	halts    server.Gate
+	journal  *journal.Journal
 	kept     *postgres.Store
+	memory   *experience.Memory
 	finisher *endings.Finisher
 }
 
@@ -51,9 +72,23 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	gate := endGate{made.halts, made.finisher}
 	made.endConversations(base, gate, chosen.DeletionPause)
-	return base.Serve(made.kernel.Guarded(gate, server.Provided{
-		Contract: api.Assistant, Handlers: api.Conversations(made.kept, made.finisher, base.Log),
-	}))
+	if err := made.followDeletions(base, gate, chosen); err != nil {
+		return nil, err
+	}
+	desk, err := made.openDesk(base, gate, chosen)
+	if err != nil {
+		return nil, err
+	}
+	handlers := api.Conversations(made.kept, made.finisher, base.Log)
+	maps.Copy(handlers, api.Exports(desk))
+	maps.Copy(handlers, made.questions(ctx, base, gate, chosen))
+	maps.Copy(handlers, api.Ratings(made.kept, made.memory, base.Log))
+	settings := made.kernel.Guarded(gate, server.Provided{Contract: api.Assistant, Handlers: handlers})
+	// A question keeps its request while it waits and while it is answered. The line bounds both, and it is
+	// the only one that sends a question away.
+	settings.InFlight = others + chosen.Answers + chosen.Waiting
+	settings.Streams = others + chosen.Answers
+	return base.Serve(settings)
 }
 
 // connect builds the parts from the settings of the unit.
@@ -62,22 +97,57 @@ func connect(ctx context.Context, base *unit.Base, chosen config.Config) (*parts
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, api.Events); err != nil {
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
 		return nil, err
 	}
 	steps, err := postgres.Migrations()
 	if err != nil {
 		return nil, err
 	}
-	database, err := store.Open(ctx, base, steps, "")
+	database, err := store.Open(ctx, base, steps, "", privacy.Tables())
 	if err != nil {
 		return nil, err
 	}
-	made := &parts{kernel: kernel, halts: kernel.Halts(false)}
-	made.kept = postgres.New(database, kernel.Keys(false), chosen.Questions)
-	office := privacy.New(kernel.Client(privacy.Provider(chosen.PrivacyAddress)))
-	made.finisher = endings.New(made.kept, office, journal.New(kernel.Evidence(), kernel.Written()), chosen.Retention)
+	office := privacy.Provider(chosen.PrivacyAddress)
+	office.Timeout = holdTime
+	holds, err := privacy.NewHolds(base.Name.Component, kernel.Client(office))
+	if err != nil {
+		return nil, err
+	}
+	made := &parts{kernel: kernel, bus: bus, database: database, halts: kernel.Halts(false)}
+	made.journal = journal.New(kernel.Evidence(), kernel.Written(), base.Catalogue)
+	announcer := announcements.New(database, bus, base.Log)
+	announcer.Attach(base)
+	made.kept = postgres.New(database, kernel.Keys(false), announcer, chosen.Questions)
+	made.memory = experience.New(kernel.Client(experience.Provider(chosen.MemoryAddress)), base.Catalogue)
+	made.finisher = endings.New(made.kept, holds, made.journal, chosen.Retention)
 	return made, nil
+}
+
+// runRecords names the part that tells K12 about the runs of answers.
+const runRecords = "run records"
+
+// questions returns the operations with which somebody asks, and what answers them. The context is that of
+// the unit.
+func (p *parts) questions(
+	ctx context.Context, base *unit.Base, gate server.Gate, chosen config.Config,
+) server.Handlers {
+	waiting := line.New(chosen.Answers, chosen.Waiting)
+	inLine := base.Telemetry.Gauge("questions.waiting", "{question}")
+	base.Telemetry.Before(func() { inLine.Set(float64(waiting.Waiting())) })
+	records := experience.NewRecords(p.memory, base.Log)
+	base.Go(runRecords, records.Send)
+	base.Health.AddNotice(runRecords, records.Fault)
+	return api.Questions(api.Desk{
+		Dialogues: p.kept, Line: waiting, Gate: gate, Time: chosen.AnswerTime, Stopping: ctx,
+		Assistant: asking.New(asking.Parts{
+			Models:  models.New(p.kernel.Client(models.Provider(chosen.ModelsAddress))),
+			Library: knowledge.New(p.kernel.Client(knowledge.Provider(chosen.KnowledgeAddress))),
+			Memory:  p.memory, Classes: p.kernel.Catalogues(), Chain: p.journal,
+			Reports: reports.New(base.Telemetry, base.Log, base.Catalogue), Runs: records,
+		}),
+	})
 }
 
 // endConversations starts the work on conversations that have ended. First comes what a restored database
@@ -99,6 +169,27 @@ func (p *parts) endConversations(base *unit.Base, gate server.Gate, pause time.D
 	base.Health.AddNotice("ended conversations", p.finisher.Fault)
 	left := base.Telemetry.Gauge("conversations.ended", "{conversation}")
 	base.Telemetry.Before(func() { left.Set(float64(p.finisher.Left())) })
+}
+
+// followDeletions starts the work on what K09 deletes: no kept answer may rest on it any more.
+func (p *parts) followDeletions(base *unit.Base, gate server.Gate, chosen config.Config) error {
+	const name = "deletions of K09"
+	log := knowledge.NewLog(p.kernel.Client(knowledge.Provider(chosen.KnowledgeAddress)))
+	cleaner := deletions.New(p.kept, log, p.journal)
+	schedule.New(base, gate).Repeat(schedule.Work{
+		Name: name, Purpose: knowledge.DeletionPurpose, Do: cleaner.Round,
+	}, chosen.DeletionPause)
+	base.Health.AddNotice(name, cleaner.Fault)
+	return knowledge.FollowStatements(p.bus, p.kept.Note)
+}
+
+// openDesk lets the unit carry out what K17 asks for people.
+func (p *parts) openDesk(base *unit.Base, gate server.Gate, chosen config.Config) (*requests.Desk, error) {
+	desk := &requests.Desk{Kept: p.kept, Proofs: p.journal, Gate: gate}
+	return desk, desk.Open(base, privacy.Parts{
+		Calls:    p.kernel.Client(privacy.Provider(chosen.PrivacyAddress)),
+		Database: p.database, Bus: p.bus, Own: api.Assistant,
+	})
 }
 
 // endGate is closed during a halt, and until the unit knows which conversations have ended.

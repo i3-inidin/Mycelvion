@@ -26,7 +26,7 @@ func TestAClosedConversationIsGoneForItsPerson(t *testing.T) {
 		t.Errorf("closing it twice gives %v", err)
 	}
 	turn := conversations.Turn{Run: wire.NewID(), Class: "internal", Answer: answer("Too late?")}
-	if err := dialogue.Keep(stage.ctx, turn); !errors.Is(err, conversations.ErrUnknown) {
+	if err := dialogue.Keep(stage.ctx, turn, conversations.Notice{}); !errors.Is(err, conversations.ErrUnknown) {
 		t.Errorf("an answer that comes later gives %v", err)
 	}
 	if left := stage.count("SELECT count(*) FROM turn"); left != 1 {

@@ -34,9 +34,10 @@ holders:
     rings:
       - { purpose: k02.order, per: person }
   - component: k05
-    holds: Conversations
-    access: Conversations
-    erasure: The keys of the conversations are destroyed
+    holds: Conversations with the assistant
+    access: Conversations with their questions and answers, also ended ones that are still there
+    erasure: All conversations are deleted, and with them the keys that open them
+    export: { contract: k05.assistant.v1, operation: exportConversations }
   - component: k09
     holds: Objects of sources that belong to the person, e.g. of their own mailbox
     access: List of these objects

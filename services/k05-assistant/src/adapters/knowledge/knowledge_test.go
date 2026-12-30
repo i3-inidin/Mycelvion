@@ -47,12 +47,13 @@ func TestASearchFindsOriginalsAndStatements(t *testing.T) {
 	want := searching.Result{Complete: true, Passages: []passages.Passage{
 		{
 			ID: document.ID, Text: "Take the train.", Original: document.Anchor.Object, Title: document.Title,
-			Link: document.Source.Link, Status: answers.Authoritative, Class: "internal", Route: "index",
+			Source: "graph", Link: document.Source.Link, Status: answers.Authoritative,
+			Class: "internal", Route: "index",
 			Modified: document.Modified, Evidence: document.Evidence,
 		},
 		{
 			ID: statement.ID, Text: "Trains are cheap.", Original: statement.Statement.ID, Title: statement.Title,
-			Statement: true, Status: answers.Proven, Class: "internal", Route: "index",
+			Source: "statement", Statement: true, Status: answers.Proven, Class: "internal", Route: "index",
 			Relations: []passages.Relation{{Kind: passages.Contradicts, Statement: other}},
 			Modified:  statement.Modified, ValidUntil: statement.Statement.ValidUntil, Evidence: statement.Evidence,
 		},

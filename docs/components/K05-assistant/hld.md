@@ -39,7 +39,7 @@ K05 answers people's questions **only from approved evidence**. Every answer nam
 | Used | Retrieval, passages | `k09.retrieval.v1` |
 | Used | Generation | `k10.model.v1` |
 | Used | Deletions, to take out what rests on them (I-09) | `k09.retrieval.v1`, `k09.events.v1` |
-| Used | Personal memory (read), feedback; K12 takes the run record from the events | `k12.experience.v1` |
+| Used | Personal memory (read), run records, feedback | `k12.experience.v1` |
 | Used | Data classes | `k03.catalogues.v1` |
 | Used | Requests about personal data, legal holds | `k17.events.v1`, `k17.privacy.v1` |
 | Used | Data keys of the conversations | `k18.key-service.v1` |

@@ -3,8 +3,8 @@
 package main
 
 import (
-	"context"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -12,10 +12,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -40,31 +39,56 @@ type stage struct {
 	settings map[string]string
 	unit     *trusttest.Unit
 	database *store.Store
-	privacy  *standin.Privacy
+
+	knowledge *standin.Knowledge
+	models    *standin.Models
+	memory    *standin.Experience
+	privacy   *standin.Privacy
 }
 
 // start runs the unit with an empty database.
 func start(t *testing.T) *stage {
 	t.Helper()
+	return startWith(t, nil)
+}
+
+// startWith is start with settings that differ from the usual ones.
+func startWith(t *testing.T, settings map[string]string) *stage {
+	t.Helper()
+	made := prepare(t)
+	maps.Copy(made.settings, settings)
+	made.open()
+	return made
+}
+
+// prepare returns the stage with everything around the unit. The unit does not run yet.
+func prepare(t *testing.T) *stage {
+	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t}
+	made.knowledge = standin.StartKnowledge(t, made.Kernel)
+	made.models = standin.StartModels(t, made.Kernel)
+	made.memory = standin.StartExperience(t, made.Kernel)
 	made.privacy = standin.StartPrivacy(t, made.Kernel)
 	made.settings = storetest.Settings(t, made.Installation)
-	made.settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
-	made.settings["K17_ADDRESS"] = made.privacy.Address
-	made.run()
+	maps.Copy(made.settings, map[string]string{
+		"EVENTS_ADDRESS": "127.0.0.1:1", "K09_ADDRESS": made.knowledge.Address, "K10_ADDRESS": made.models.Address,
+		"K12_ADDRESS": made.memory.Address, "K17_ADDRESS": made.privacy.Address,
+	})
+	return made
+}
+
+// open runs the unit with an empty database, and opens the database for the test as well.
+func (s *stage) open() {
+	s.t.Helper()
+	s.run()
 	steps, err := postgres.Migrations()
 	if err != nil {
-		t.Fatal(err)
+		s.t.Fatal(err)
 	}
-	_, err = unittest.Run(t, made.Installation, "k05", made.settings, func(ctx context.Context, base *unit.Base) error {
-		opened, err := store.Open(ctx, base, steps, "")
-		made.database = opened
-		return err
-	})
+	s.database, err = storetest.OpenWith(s.t, s.Installation, s.settings, steps, privacy.Tables())
 	if err != nil {
-		t.Fatal(err)
+		s.t.Fatal(err)
 	}
-	return made
 }
 
 // run starts the unit, for a second time after its end.

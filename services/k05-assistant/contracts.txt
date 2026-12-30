@@ -1,8 +1,10 @@
 contracts/k05-assistant.openapi.yaml -> src/api/generated/k05.assistant.v1.json
 contracts/k05-events.asyncapi.yaml -> src/api/generated/k05.events.v1.json
 contracts/k05-errors.yaml -> src/api/generated/k05.errors.v1.json
-contracts/k17-privacy.openapi.yaml -> src/adapters/privacy/generated/k17.privacy.v1.json
 contracts/k09-retrieval.openapi.yaml -> src/adapters/knowledge/generated/k09.retrieval.v1.json
+contracts/k09-events.asyncapi.yaml -> src/adapters/knowledge/generated/k09.events.v1.json
 contracts/k10-model.openapi.yaml -> src/adapters/models/generated/k10.model.v1.json
 contracts/k09-errors.yaml -> tests/standin/generated/k09.errors.v1.json
 contracts/k10-errors.yaml -> tests/standin/generated/k10.errors.v1.json
+contracts/k12-experience.openapi.yaml -> src/adapters/experience/generated/k12.experience.v1.json
+contracts/k12-errors.yaml -> tests/standin/generated/k12.errors.v1.json

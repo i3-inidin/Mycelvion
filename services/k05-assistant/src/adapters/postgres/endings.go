@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	endingFields = "id::text, person, reason, coalesce(request::text, ''), questions, recorded"
+	endingFields = "id::text, person, reason, questions, recorded"
 
 	closeOwn      = "UPDATE conversation SET closed = $4, reason = 'person'" + own + " RETURNING " + endingFields
 	closeInactive = `UPDATE conversation SET closed = $1, reason = 'retention' WHERE id IN (
@@ -24,7 +24,7 @@ const (
 	selectEnded = "SELECT " + endingFields + ` FROM conversation
 WHERE closed IS NOT NULL AND id > $1 ORDER BY id LIMIT $2`
 	recordEnding = "UPDATE conversation SET recorded = true WHERE id = $1"
-	repeatEnding = `UPDATE conversation SET closed = $2, reason = $3, request = nullif($4, '')::uuid, recorded = true
+	repeatEnding = `UPDATE conversation SET closed = $2, reason = $3, recorded = true
 WHERE id = $1 AND closed IS NULL`
 	deleteConversation = "DELETE FROM conversation WHERE id = $1"
 	selectKnown        = "SELECT known FROM replay"
@@ -34,8 +34,7 @@ WHERE id = $1 AND closed IS NULL`
 // readEnding reads the columns of endingFields.
 func readEnding(from pgx.CollectableRow) (endings.Ending, error) {
 	var found endings.Ending
-	err := from.Scan(&found.Conversation, &found.Person, &found.Reason, &found.Request, &found.Questions,
-		&found.Recorded)
+	err := from.Scan(&found.Conversation, &found.Person, &found.Reason, &found.Questions, &found.Recorded)
 	return found, err
 }
 
@@ -104,8 +103,7 @@ func (s *Store) Destroy(ctx context.Context, conversation wire.ID) (bool, error)
 
 // Repeat implements endings.Store.
 func (s *Store) Repeat(ctx context.Context, ending endings.Ending) (bool, error) {
-	changed, err := s.change(ctx, repeatEnding, string(ending.Conversation), s.Now(), string(ending.Reason),
-		string(ending.Request))
+	changed, err := s.change(ctx, repeatEnding, string(ending.Conversation), s.Now(), string(ending.Reason))
 	return changed > 0, err
 }
 

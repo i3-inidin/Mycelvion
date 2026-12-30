@@ -101,6 +101,7 @@ func (l *lock) openTurns(sealed []sealedTurn) ([]conversations.Turn, error) {
 			return nil, fmt.Errorf("answer %s: %w", each.answer, err)
 		}
 		turns[index].Run, turns[index].Class = each.run, each.class
+		turns[index].Preferences = identifiers(each.preferences)
 		if json.Unmarshal(content, &turns[index].Answer) != nil {
 			// The reason could have a part of the content.
 			return nil, fmt.Errorf("answer %s was not written by a program like this one", each.answer)

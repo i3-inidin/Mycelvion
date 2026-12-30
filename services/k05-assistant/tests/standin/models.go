@@ -9,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -27,7 +28,9 @@ type Kind string
 
 // The kinds of orders.
 const (
-	Plan Kind = "queries"
+	Plan      Kind = "queries"
+	Draft     Kind = "claims"
+	Judgement Kind = "judgement"
 )
 
 // piece is how many characters of an answer one event has.
@@ -64,6 +67,18 @@ func (o *Order) Document(t *testing.T, into any) {
 	}
 }
 
+// Repeat returns the first passages of the context as claims, each with its own text.
+func (o *Order) Repeat(most int) []Claim {
+	var claims []Claim
+	for _, each := range o.Context {
+		if each.Passage != "" && len(claims) < most {
+			_, text, _ := strings.Cut(each.Text, "\n")
+			claims = append(claims, Claim{text, []wire.ID{each.Passage}})
+		}
+	}
+	return claims
+}
+
 // Reply is what a model does with an order.
 type Reply struct {
 	Text string
@@ -87,6 +102,20 @@ func JSON(document any) Reply {
 	return Reply{Text: string(text)}
 }
 
+// Claim is a claim that a model writes, with the passages it names.
+type Claim struct {
+	Text     string    `json:"text"`
+	Passages []wire.ID `json:"passages"`
+}
+
+// Claims returns a draft with some claims as a reply.
+func Claims(claims ...Claim) Reply {
+	return JSON(map[string]any{"insufficient": false, "contradiction": nil, "claims": append([]Claim{}, claims...)})
+}
+
+// Judge returns a judgement as a reply: supported, partial or unsupported.
+func Judge(judgement string) Reply { return JSON(map[string]string{"judgement": judgement}) }
+
 // Models stands in for K10.
 type Models struct {
 	// Address is where the stand-in listens.
@@ -99,20 +128,25 @@ type Models struct {
 	orders  []Order
 }
 
-// StartModels starts a K10 whose models plan every question as one search for its own words.
+// StartModels starts a K10 whose models plan every question as one search for its own words, answer it with
+// the first passage, and find every claim supported.
 func StartModels(t *testing.T, kernel *trusttest.Kernel) *Models {
 	t.Helper()
 	made := &Models{Errors: problem.MustLoad("k10", modelErrors)}
-	made.replies = map[Kind]func(Order) Reply{Plan: func(order Order) Reply {
-		var asked struct {
-			Question string `json:"question"`
-		}
-		order.Document(t, &asked)
-		return JSON(map[string]any{
-			"question": asked.Question, "queries": []string{asked.Question}, "task": "answer",
-			"data_class": "internal", "earlier_sources": false,
-		})
-	}}
+	made.replies = map[Kind]func(Order) Reply{
+		Plan: func(order Order) Reply {
+			var asked struct {
+				Question string `json:"question"`
+			}
+			order.Document(t, &asked)
+			return JSON(map[string]any{
+				"question": asked.Question, "queries": []string{asked.Question}, "task": "answer",
+				"data_class": "internal", "earlier_sources": false,
+			})
+		},
+		Draft:     func(order Order) Reply { return Claims(order.Repeat(1)...) },
+		Judgement: func(Order) Reply { return Judge("supported") },
+	}
 	made.Address = kernel.Serve("k10", server.Settings{
 		Catalogue: made.Errors, Verifier: kernel.Issuer.Verifier("k10"),
 		Provided: []server.Provided{{Contract: models.Contract, Handlers: server.Handlers{"generate": made.generate}}},
@@ -229,7 +263,7 @@ func read(request *server.Request) (Order, error) {
 			order.Request = each.Content
 		}
 	}
-	for _, kind := range []Kind{Plan} {
+	for _, kind := range []Kind{Plan, Draft, Judgement} {
 		if _, has := body.Format.Schema.Properties[kind]; has {
 			order.Kind = kind
 		}
