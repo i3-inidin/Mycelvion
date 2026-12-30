@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
@@ -80,6 +81,9 @@ func TestASystemOutsideGetsASignatureItCanVerify(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	const purpose = "k02.external-token"
 	own := service(t, kernel, "k02", kernel.Vault.Address)
+	if err := own.CreateKey(ctx, purpose); err != nil {
+		t.Fatal(err)
+	}
 	text, err := jose.SignCompact(ctx, own.ExternalSigner(purpose), jose.Header{Type: "JWT"}, []byte("payload"))
 	if err != nil {
 		t.Fatal(err)
@@ -284,6 +288,11 @@ func TestTheTokenOfThePersonIsOnlyForTheirOwnRings(t *testing.T) {
 
 func TestAKeyOnRequestIsCreatedOnce(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	early := service(t, kernel, "k02", kernel.Vault.Address)
+	_, err := early.KeySet(ctx, "k02.external-token")
+	if received, answered := client.Received(err); !answered || !received.HasReason("invalid.not_found") {
+		t.Errorf("the key is there before anybody has asked for it: %v", err)
+	}
 	own := service(t, kernel, "k02", kernel.Vault.Address)
 	for range 2 {
 		if err := own.CreateKey(ctx, "k02.external-token"); err != nil {
