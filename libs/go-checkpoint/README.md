@@ -9,7 +9,7 @@ The checkpoints of the evidence chain: signed notes in the form of C2SP [`tlog-c
 | `checkpoint` | Signs notes, opens them, and checks proofs against them |
 | `checkpointtest` | Signs notes in tests with keys that exist only there |
 | `timestamp` | Asks for time stamps (RFC 3161) and checks them against the authorities the reader trusts |
-| `timestamptest` | Plays an authority in tests, with a certificate that exists only there |
+| `timestamptest` | Plays an authority in tests, with a certificate that exists only there: `New` for a test, `Template` and `With` for a program that plays the world around an installation and has an authority for certificates of its own |
 
 ## Contracts
 

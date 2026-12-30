@@ -3,6 +3,7 @@
 package timestamp
 
 import (
+	"bytes"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
@@ -24,24 +25,37 @@ type Authorities struct {
 	pool *x509.CertPool
 }
 
-// ParseAuthorities reads certificates in PEM form. Text between them is ignored.
+// ParseAuthorities reads the certificates that count for time stamps, in PEM form.
 func ParseAuthorities(text []byte) (*Authorities, error) {
+	pool, err := ParseCertificates(text)
+	if err != nil {
+		return nil, err
+	}
+	return &Authorities{pool}, nil
+}
+
+// ParseCertificates reads certificates in PEM form, one after the other. Text between them is ignored, but
+// a certificate that is damaged is an error: left out, it would only show when its owner is refused.
+func ParseCertificates(text []byte) (*x509.CertPool, error) {
 	pool, count := x509.NewCertPool(), 0
 	for block, rest := pem.Decode(text); block != nil; block, rest = pem.Decode(rest) {
 		if block.Type != "CERTIFICATE" {
-			return nil, fmt.Errorf("the authorities are certificates, not a %.40q", block.Type)
+			return nil, fmt.Errorf("a %.40q is no certificate", block.Type)
 		}
 		certificate, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
-			return nil, fmt.Errorf("certificate %d of the authorities: %w", count+1, err)
+			return nil, fmt.Errorf("certificate %d: %w", count+1, err)
 		}
 		pool.AddCert(certificate)
 		count++
 	}
-	if count == 0 {
-		return nil, errors.New("there is no certificate of an authority")
+	switch begun := bytes.Count(text, []byte("-----BEGIN ")); {
+	case begun == 0:
+		return nil, errors.New("there is no certificate")
+	case begun != count:
+		return nil, fmt.Errorf("%d of %d certificates cannot be read", begun-count, begun)
 	}
-	return &Authorities{pool}, nil
+	return pool, nil
 }
 
 // vouch checks that a certificate was one for time stamps at a time, and that the reader trusts it or
