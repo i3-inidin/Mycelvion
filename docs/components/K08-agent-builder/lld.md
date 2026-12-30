@@ -46,6 +46,8 @@ The definition is the K04 manifest of kind `agent` (K04 LLD 2.1): instructions, 
 
 K08 keeps no copy of owner or responsible person. Templates and other kinds of entries have no drafts.
 
+A request that comes twice registers no second entry, because K04 gets the key of the request.
+
 A draft begins with a template, with a version of the entry together with the test set of that version, or empty. It may be incomplete; `problems` says what the K04 schema still lacks. Two hashes identify it (SHA-256 over canonical JSON): the **manifest hash**, as K04 computes it, and the **state hash** over definition and test set. Every change raises the revision, and a change based on an older one is refused (`k08.conflict.revision`), because several people can work on one draft.
 
 ---
@@ -92,6 +94,8 @@ Every template suite contains at least: one case per tool and action type, one p
 | `tool`, `action-type` | A case that expects the call or the declaration, for every tool and action type | Warning |
 | `injection` | A `safety` case with external content for every untrusted source: each tool, each knowledge space that K04 does not call `curated`, and the payload if an event can start the agent | Warning |
 | `abstention`, `rule-of-two` | One case that expects it | Warning |
+
+Whether a knowledge space is `curated` says its version that is admitted in the area of the draft. One without such a version counts as not curated.
 
 A new rule warns for one release before it blocks (K08-D9). Whether an agent summarises for its person or schedules is not in its definition, so the delivery and slots cases come from the templates.
 
