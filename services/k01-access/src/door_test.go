@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -19,12 +20,15 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/trial"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
 )
 
 const person = "p-01h2xcejqtf2nbrexx3vqjhp41"
+
+func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 
 // entrance is a running unit with the browser of somebody outside.
 type entrance struct {
@@ -40,7 +44,8 @@ type entrance struct {
 func enter(t *testing.T, settings map[string]string) *entrance {
 	t.Helper()
 	kernel, outside := trusttest.New(t), servicetest.NewOutside(t, "mycelvion.example.org")
-	all := map[string]string{"OUTSIDE_LISTEN": "127.0.0.1:0", "OUTSIDE_CERTIFICATE_FILE": outside.File}
+	all := storetest.Settings(t, kernel.Installation)
+	all["OUTSIDE_LISTEN"], all["OUTSIDE_CERTIFICATE_FILE"] = "127.0.0.1:0", outside.File
 	maps.Copy(all, settings)
 	started := kernel.Start(component(), all)
 	return &entrance{

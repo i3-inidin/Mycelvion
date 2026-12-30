@@ -11,8 +11,15 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
+
+// dataPurpose is the key purpose of what the unit keeps in its database.
+const dataPurpose = "k01.data"
 
 // version is set when the image is built.
 var version = "development"
@@ -37,10 +44,17 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	identity := kernel.Client(api.IdentityProvider(base.Settings.Address("K02_ADDRESS")))
+	database, err := postgres.Open(ctx, base)
+	if err != nil {
+		return nil, err
+	}
+	k02 := base.Settings.Address("K02_ADDRESS")
+	provider := openid.New(kernel.Client(tokens.Provider(k02)), base.Settings.Address("ISSUER"), api.Catalogue)
+	attempts := postgres.NewAttempts(database, kernel.Keys(false).Box(dataPurpose))
 	inside := kernel.Guarded(kernel.Halts(false), server.Provided{Contract: api.API})
 	outside := inside
-	outside.Provided, outside.Log = api.Outside(identity), outer.Log()
+	outside.Log = outer.Log()
+	outside.Provided = api.Outside(kernel.Client(api.IdentityProvider(k02)), signin.New(provider, attempts))
 	answering, err := base.Serve(outside)
 	if err != nil {
 		return nil, err

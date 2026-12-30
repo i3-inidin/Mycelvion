@@ -11,6 +11,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
 // protection are the headers of every answer. The application consists only of files of K01, and no page
@@ -25,10 +26,13 @@ var protection = http.Header{
 	"X-Content-Type-Options":       {"nosniff"},
 }
 
-// Outside returns the contracts of the outer door. The client calls K02, for what is passed on.
-func Outside(identity *client.Client) []server.Provided {
+// Outside returns the contracts of the outer door. The client calls K02, for what is passed on; the
+// service lets people sign in.
+func Outside(identity *client.Client, service *signin.Service) []server.Provided {
+	forms := reduced(Web)
+	forms["signIn"] = asPage
 	return []server.Provided{
-		{Contract: Web, Outside: signedOut, Forms: reduced(Web)},
+		{Contract: Web, Handlers: signIn(service), Outside: signedOut, Forms: forms},
 		{Contract: API, Outside: signedOut, Forms: reduced(API)},
 		{Contract: Identity, Handlers: passedOn(identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": asProblem,
@@ -60,9 +64,9 @@ func Front(rest http.Handler) http.Handler {
 			rest.ServeHTTP(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Type", pageType)
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusNotImplemented)
-		_, _ = w.Write(rendered(page, "not_available_yet", ""))
+		_, _ = w.Write(rendered(page, shown{message: messages["not_available_yet"]}))
 	})
 }

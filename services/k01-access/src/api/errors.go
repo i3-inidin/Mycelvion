@@ -19,8 +19,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// textType is the media type of errors for the operations of K02 that a browser opens.
-const textType = "text/plain; charset=utf-8"
+// The media types of errors that a person reads in the browser: pages of K01, and texts for the
+// operations of K02.
+const (
+	pageType = "text/html; charset=utf-8"
+	textType = "text/plain; charset=utf-8"
+)
 
 //go:embed pages
 var pages embed.FS
@@ -59,34 +63,55 @@ type layout interface {
 	Execute(into io.Writer, data any) error
 }
 
-// rendered returns a message in a layout. The run is the reference for support; it can be empty.
-func rendered(into layout, key string, run wire.ID) []byte {
-	shown := struct {
-		message
-		Run wire.ID
-	}{messages[key], run}
+// shown is what a layout shows.
+type shown struct {
+	message
+	// Run is the reference for support, Again the address for another try; both can be empty.
+	Run   wire.ID
+	Again string
+}
+
+// rendered returns a message in a layout.
+func rendered(into layout, what shown) []byte {
 	var text bytes.Buffer
-	_ = into.Execute(&text, shown) // never fails: a buffer takes everything, and all fields are there
+	_ = into.Execute(&text, what) // never fails: a buffer takes everything, and all fields are there
 	return text.Bytes()
+}
+
+// explained returns what a person reads about an error.
+func explained(failure *problem.Problem) shown {
+	entry, _ := Catalogue.Entry(failure.Code)
+	return shown{message: messages[entry.PersonMessage], Run: failure.Run}
 }
 
 // asProblem is the form of most errors: a problem without its origin and its hops. Only a caller whose
 // request is wrong learns what is wrong with it.
 func asProblem(failure *problem.Problem) *server.Answer {
-	shown := problem.Problem{
+	left := problem.Problem{
 		Type: failure.Type, Title: failure.Title, Status: failure.Status, Code: failure.Code,
 		Class: failure.Class, Retryable: failure.Retryable,
 	}
 	if failure.Class == problem.Invalid {
-		shown.Detail = failure.Detail
+		left.Detail = failure.Detail
 	}
-	answer := server.JSON(failure.Status, shown)
+	answer := server.JSON(failure.Status, left)
 	answer.MediaType = problem.ContentType
 	if failure.RetryAfter > 0 {
 		seconds := (failure.RetryAfter + time.Second - 1) / time.Second
 		answer.WithHeader("Retry-After", strconv.Itoa(int(seconds)))
 	}
 	return answer
+}
+
+// asPage is the form of errors on the way of a sign-in, with a link to begin again. Whoever was refused
+// gets the chance to come as somebody else.
+func asPage(failure *problem.Problem) *server.Answer {
+	what := explained(failure)
+	what.Again = "/sign-in"
+	if failure.Class == problem.Forbidden {
+		what.Again += "?fresh=true"
+	}
+	return &server.Answer{Status: failure.Status, MediaType: pageType, Raw: rendered(page, what)}
 }
 
 // asText is the form of errors on the way to K02. The contract has three statuses for it, for what the
@@ -99,8 +124,5 @@ func asText(failure *problem.Problem) *server.Answer {
 	case problem.Halted, problem.Unavailable:
 		status = http.StatusServiceUnavailable
 	}
-	entry, _ := Catalogue.Entry(failure.Code)
-	return &server.Answer{
-		Status: status, MediaType: textType, Raw: rendered(plain, entry.PersonMessage, failure.Run),
-	}
+	return &server.Answer{Status: status, MediaType: textType, Raw: rendered(plain, explained(failure))}
 }
