@@ -244,7 +244,25 @@ func TestUnitGetsWhatItsDescriptionSays(t *testing.T) {
 	hasSettings(t, content.Services["k02"], map[string]string{
 		"MYCELVION_K02_ISSUER": "https://mycelvion.example.org",
 	})
-	if _, has := content.Services["k05"].Environment["MYCELVION_K05_DATABASE_NAME"]; has {
+	if _, has := content.Services["k07"].Environment["MYCELVION_K07_DATABASE_NAME"]; has {
 		t.Error("a unit without a database has settings for one")
+	}
+}
+
+func TestAFurtherUnitOfAProgramKnowsItsPart(t *testing.T) {
+	content := composed(t, func(*installation.Installation) {})
+	first, further := content.Services["k02"], content.Services["k02-directory"]
+	hasSettings(t, further, map[string]string{
+		"MYCELVION_K02_UNIT":               "directory",
+		"MYCELVION_K02_DATABASE_NAME":      "k02",
+		"MYCELVION_K02_CONFIGURATION_FILE": "/run/configuration/configuration.json",
+	})
+	hasSettings(t, first, map[string]string{"MYCELVION_K02_UNIT": "", "MYCELVION_K02_DATABASE_NAME": "k02"})
+	if further.Image != first.Image {
+		t.Errorf("the units run %s and %s", first.Image, further.Image)
+	}
+	password := volume{Type: "bind", Source: "/stand/database/k02", Target: "/run/database", ReadOnly: true}
+	if !slices.Contains(first.Volumes, password) || !slices.Contains(further.Volumes, password) {
+		t.Errorf("the units see %+v and %+v", first.Volumes, further.Volumes)
 	}
 }

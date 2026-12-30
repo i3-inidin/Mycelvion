@@ -35,11 +35,35 @@ func (i *Installation) check() error {
 		if componentOf(unit.Name) != unit.Component() {
 			faults.add("%s has the workload of another component", unit.Name)
 		}
+		faults.parts(unit)
 		faults.contracts(unit)
 		faults.configuration(unit)
 		faults.programs(unit)
 	}
 	return errors.Join(faults.found...)
+}
+
+// parts checks that a further unit of a program can share what it needs with the first one.
+func (f *faults) parts(unit Unit) {
+	if unit.Part == "" {
+		return
+	}
+	isFirst := func(each Unit) bool { return each.Name == unit.Name && each.Part == "" }
+	index := slices.IndexFunc(f.units.Units, isFirst)
+	if index < 0 {
+		f.add("%s has the part %s, but no first unit", unit.Name, unit.Part)
+		return
+	}
+	first := f.units.Units[index]
+	if first.Program != nil {
+		f.add("%s is a program that is not ours and has the part %s", unit.Name, unit.Part)
+	}
+	if unit.Database && !first.Database {
+		f.add("the part %s of %s has a database, but its first unit has none", unit.Part, unit.Name)
+	}
+	if unit.Configuration != "" && unit.Configuration != first.Configuration {
+		f.add("the part %s of %s has another configuration than its first unit", unit.Part, unit.Name)
+	}
 }
 
 // contracts checks what a unit provides, calls and does on the event transport.

@@ -142,7 +142,7 @@ func (s *Stand) unit(unit installation.Unit, index int) service {
 		s.input("enrolment/"+place, "/run/enrolment"), s.mount("identity/"+place, "/run/identity"),
 	}
 	if unit.Database {
-		described.Volumes = append(described.Volumes, s.input("database/"+unit.Workload, "/run/database"))
+		described.Volumes = append(described.Volumes, s.input("database/"+unit.First, "/run/database"))
 	}
 	if unit.Configuration != "" {
 		described.Volumes = append(described.Volumes, s.input("configuration/"+unit.Workload, "/run/configuration"))
@@ -184,6 +184,9 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	settings["K22_CREDENTIAL_FILE"] = "/run/enrolment/credential"
 	settings["K22_BUNDLE_KEY_FILE"] = "/run/enrolment/bundle-key.pem"
 	settings["STATE_DIR"] = "/run/identity"
+	if unit.Part != "" {
+		settings["UNIT"] = unit.Part
+	}
 	for _, name := range unit.Calls {
 		provider := s.installation.Provider(name)
 		settings[addressSetting(provider)] = addressOf(provider)

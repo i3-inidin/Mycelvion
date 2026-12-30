@@ -25,11 +25,10 @@ const (
 	ownImage = "gcr.io/distroless/static-debian13:nonroot" +
 		"@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5"
 
-	// edgeName is the container that answers as the outer edge of K01, edgeWorkload its name inside the
-	// platform, and doorWorkload the unit to which it lets people through.
+	// edgeName is the container that answers as the outer edge of K01, and edgeWorkload its name inside
+	// the platform.
 	edgeName     = "edge"
 	edgeWorkload = "k01"
-	doorWorkload = "k02"
 	// outsidePlace is where a program of the outside world finds its files.
 	outsidePlace = "/run/outside"
 	// providerWait bounds how long Keycloak may take until it answers.
@@ -38,6 +37,9 @@ const (
 	componentFile = "component.pem"
 	bundleKeyFile = "bundle-key.pem"
 )
+
+// doors are the units to which the outer edge lets somebody through, and what each of them gets.
+var doors = map[string][]string{"k02": outside.SigningIn, "k02-directory": outside.Bringing}
 
 // addOutside adds the outside world to the installation. Its programs are no part of the platform: only
 // the edge reaches it, as K01 does.
@@ -128,7 +130,13 @@ func Edge(ctx context.Context, directory string) error {
 	if err != nil {
 		return err
 	}
-	return outside.Edge(ctx, directory, own.Transport(doorWorkload), addressOf(doorWorkload))
+	var ways []outside.Door
+	for workload, requests := range doors {
+		ways = append(ways, outside.Door{
+			Requests: requests, Address: addressOf(workload), Transport: own.Transport(workload),
+		})
+	}
+	return outside.Edge(ctx, directory, ways)
 }
 
 // Way returns the way of a browser on this machine to the outside world.

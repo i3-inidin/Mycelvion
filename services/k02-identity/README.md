@@ -13,7 +13,7 @@ Built so far:
 - the session of a person at K01, from the code to the sign-out;
 - the service at which the IDM pushes its people (SCIM 2.0).
 
-The program runs as one of several units, which share a database. `MYCELVION_K02_UNIT` says which one an instance is:
+The program runs as one of several units, which share a database. Each has a description of its own (`unit.json`, `unit.directory.json`), and `MYCELVION_K02_UNIT` says which one an instance is:
 
 | Unit | Certified as | Answers |
 |---|---|---|

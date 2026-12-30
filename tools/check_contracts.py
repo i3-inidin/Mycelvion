@@ -11,7 +11,8 @@ Checks (each failure is printed as "path: message"):
    such a pattern.
 7. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
    every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
-8. Every service has a unit.json that matches contracts/k18-unit.schema.yaml and names its directory.
+8. Every service has a unit.json, and one unit.<part>.json for every further unit of its program. They match
+   contracts/k18-unit.schema.yaml and name the directory and the part.
 9. The collector of K15 keeps exactly the names of contracts/k15-telemetry.yaml.
 10. The alert rules of K15 use only measurements and labels of that contract, and each has its tests.
 
@@ -177,18 +178,20 @@ def check_indexes() -> None:
 
 
 def check_units() -> None:
-    """Run check 8 on the description of every service (ADR-0043)."""
+    """Run check 8 on the descriptions of every service (ADR-0043)."""
     validator = Draft202012Validator(load(ROOT / "contracts/k18-unit.schema.yaml"))
     for directory in sorted(path for path in (ROOT / "services").iterdir() if path.is_dir()):
-        path = directory / "unit.json"
-        if not path.is_file():
-            fail(path, "is missing")
-            continue
-        document = load(path)
-        for problem in validator.iter_errors(document):
-            fail(path, f"{problem.json_path}: {problem.message}")
-        if document.get("unit") != directory.name:
-            fail(path, f"describes another unit: {document.get('unit')}")
+        if not (directory / "unit.json").is_file():
+            fail(directory / "unit.json", "is missing")
+        for path in sorted(directory.glob("unit*.json")):
+            document = load(path)
+            for problem in validator.iter_errors(document):
+                fail(path, f"{problem.json_path}: {problem.message}")
+            if document.get("unit") != directory.name:
+                fail(path, f"describes another unit: {document.get('unit')}")
+            part = document.get("part")
+            if path.name != (f"unit.{part}.json" if part else "unit.json"):
+                fail(path, f"describes another unit of the program: {part or 'the first one'}")
 
 
 def check_collector() -> None:
