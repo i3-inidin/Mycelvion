@@ -141,8 +141,8 @@ func (s *Stand) unit(unit installation.Unit, index int) service {
 	described.Volumes = []volume{
 		s.input("enrolment/"+place, "/run/enrolment"), s.mount("identity/"+place, "/run/identity"),
 	}
-	if unit.Database {
-		described.Volumes = append(described.Volumes, s.input("database/"+unit.First, "/run/database"))
+	if unit.Keeper != "" {
+		described.Volumes = append(described.Volumes, s.input("database/"+unit.Keeper, "/run/database"))
 	}
 	if unit.Configuration != "" {
 		described.Volumes = append(described.Volumes, s.input("configuration/"+unit.Workload, "/run/configuration"))
@@ -207,7 +207,7 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	if unit.UsesEvents() {
 		settings["EVENTS_ADDRESS"] = eventsName + ":4222"
 	}
-	if unit.Database {
+	if unit.Keeper != "" {
 		name := databaseOf(unit)
 		settings["DATABASE_ADDRESS"], settings["DATABASE_NAME"] = databaseName+":5432", name
 		settings["DATABASE_USER"], settings["DATABASE_PASSWORD_FILE"] = name, "/run/database/password"

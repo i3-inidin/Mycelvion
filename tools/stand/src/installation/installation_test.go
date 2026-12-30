@@ -163,7 +163,7 @@ func TestUnitsOfOneProgramShareWhatTheFirstOneHas(t *testing.T) {
 	if len(loaded.Units) != 2 || loaded.Units[0].Workload != "k05" || loaded.Units[0].Part != "" {
 		t.Fatalf("units %+v", loaded.Units)
 	}
-	if memory := loaded.Units[1]; memory.Part != "memory" || memory.First != "k05" || memory.Component() != "k05" {
+	if memory := loaded.Units[1]; memory.Part != "memory" || memory.Keeper != "k05" || memory.Component() != "k05" {
 		t.Errorf("the further unit is %+v", memory)
 	}
 	poor := strings.Replace(first, `,
@@ -183,6 +183,38 @@ func TestUnitsOfOneProgramShareWhatTheFirstOneHas(t *testing.T) {
 	} {
 		if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), fault) {
 			t.Errorf("got %v, not %q", err, fault)
+		}
+	}
+}
+
+func TestUnitsOfOneComponentCanShareADatabase(t *testing.T) {
+	const keeper = `{"unit": "k05-assistant", "workload": "k05", "provides": ["k05.assistant.v1"], "calls": [],
+		"database": true}`
+	const other = `{"unit": "k05-memory", "workload": "k05-memory", "provides": [], "calls": [],
+		"database_of": "k05"}`
+	loaded, err := load(t, map[string]string{"k05-assistant": keeper, "k05-memory": other})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unit := range loaded.Units {
+		if unit.Keeper != "k05" {
+			t.Errorf("%s works with the database of %q", unit.Name, unit.Keeper)
+		}
+	}
+	poor := strings.Replace(keeper, `"database": true`, `"instances": 3`, 1)
+	for name, units := range map[string]map[string]string{
+		"a unit without a database": {"k05-assistant": poor, "k05-memory": other},
+		"a unit that is not there":  {"k05-memory": other},
+		"a unit that has none of its own": {
+			"k05-assistant": keeper, "k05-memory": other,
+			"k05-index": strings.NewReplacer("k05-memory", "k05-index", `"k05"`, `"k05-memory"`).Replace(other),
+		},
+		"another component": {
+			"k05-assistant": keeper, "k14-halt": strings.ReplaceAll(other, "k05-memory", "k14-halt"),
+		},
+	} {
+		if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), "works with the database of") {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

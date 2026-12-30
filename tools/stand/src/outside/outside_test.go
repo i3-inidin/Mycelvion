@@ -204,7 +204,7 @@ func TestABrowserSignsSomebodyIn(t *testing.T) {
 func TestTheEdgeLeadsOnlyWhereSomebodyHasToGo(t *testing.T) {
 	unit := func(name string) string {
 		inside := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			_, _ = io.WriteString(writer, name+" "+request.URL.Path)
+			_, _ = io.WriteString(writer, name+" "+request.URL.Path) //nolint:gosec // plain text for this test
 		}))
 		t.Cleanup(inside.Close)
 		return inside.URL
