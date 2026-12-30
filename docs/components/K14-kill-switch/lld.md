@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.9 (purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 30 Dec 2026, draft 0.10 (an alert when a second person is needed, 3.3; purpose of what K14 does by itself, 3.5; a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; action tokens revoked by certificate 3.6, 3.9; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -86,7 +86,7 @@ A repeat of an order with the same `Idempotency-Key` returns the halt it created
 
 ### 3.3 Installation halt
 
-Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. A system halt needs neither and ends when its signal returns, after the observation phase.
+Requires either two different people whom K03 allows to halt the installation (second confirmation within 10 minutes) or one of them plus a documented review reference. Until the second person has confirmed, the halt is `pending` and stops nothing. If the second person orders the same halt instead of confirming it, that is the confirmation: two people who act at the same moment must not wait for each other. K14 tells K15 what waits for a second person, here and in 3.4, and the alert `SecondPersonNeeded` calls the person on duty at once. A system halt needs neither and ends when its signal returns, after the observation phase.
 
 ### 3.4 Release and observation
 
@@ -182,6 +182,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 **What K15 gets** besides the measurements of every unit (K15 LLD 2.1):
 
 - Every node that can vouch for the halts reports `halts.in-force` and `halts.age` for all scopes, also those with none, so an alert takes the highest number of all nodes. A node that cannot vouch is not ready and says nothing about halts: an old number would look like the current one.
+- They report as well with `confirmations.waiting` how many halts of the installation, and how many releases, wait for a second person.
 - The leader reports with `outbox.age` for how long the oldest entry (`journal`), event (`announcements`) or revocation (`revocations`) waits that its receiver does not take.
 
 ---
@@ -224,4 +225,4 @@ Fail-closed timing (crossings halt after 30 s without state), all scopes matched
 | L14-3 | Settled: K02 (LLD 7.4), K03 (LLD 3.1), K18 (LLD 4.3) and K19 (`k19.action-token.v1`) keep their paths of 3.9 open during a halt, and K19 revokes for the certificate of K14 alone | – |
 | L14-4 | K22 LLD 5 has K14 revoke the certificate of a component or connector that is halted. There is no scope for such a halt, and K22 revokes by the number of a certificate, which K14 does not know | New scope `component` with the name in the certificate, as soon as K22 can revoke by name |
 | L14-5 | Signed releases are kept with their halt for 90 days, then only their hash is left in the evidence chain | Keep the signed statements as long as the entries, as part of the audit package |
-| L14-6 | The second person learns of a waiting installation halt or release only from the list of halts | K01 shows it to everybody with the role; a message over the alert path of K15 |
+| L14-6 | An alert calls the person on duty when a second person is needed (3.3). Those who may confirm are perhaps others, and they see it only in the list of halts | K01 shows it at once to everybody with the role |

@@ -11,7 +11,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 - the nodes (`src/adapters/replica`): all of them keep the same halts, and none vouches for halts that could be out of date;
 - the ways to K03 and K18 (`src/adapters/permits`);
 - what a change means for others (`src/domain/deliver`): one courier each for the entries of the evidence chain (`src/adapters/journal`), the events (`src/adapters/announcements`) and the revocations at K19 (`src/adapters/revocations`);
-- what K15 gets to know about halts (`src/adapters/levels`);
+- what K15 gets to know about halts and about what waits for a second person (`src/adapters/levels`);
 - the watchers (`src/domain/watch`): all that K14 does by itself (LLD 3.5), with what it hears from K13 and K15 and its questions to K13 and K18 (`src/adapters/signals`);
 - the interface (`src/api`).
 
@@ -29,7 +29,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k13.events.v1` | 0.3 | watched: `k13.heartbeat` and `k13.halted` |
 | `k15.events.v1` | 0.1 | followed: `k15.anomaly` |
-| `k15.telemetry.v1` | 0.11 | names of the measurements `halts.in-force`, `halts.age` and `outbox.age` |
+| `k15.telemetry.v1` | 0.12 | names of the measurements `halts.in-force`, `halts.age`, `confirmations.waiting` and `outbox.age` |
 
 ## Run locally
 
