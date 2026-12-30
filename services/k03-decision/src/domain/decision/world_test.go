@@ -25,12 +25,14 @@ const (
 // proof is the place in the evidence chain that every decision gets here.
 var proof = wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}
 
-// world answers for K02, K13, K14 and the policies, and remembers what it was asked.
+// world answers for K02, K13, K14 and the policies, and remembers what it was asked. It has versions in
+// shadow mode only for the area sales with the rules in force there.
 type world struct {
 	t      testing.TB
 	engine *Engine
 
-	people map[wire.Pseudonym]*facts.Principal
+	people  map[wire.Pseudonym]*facts.Principal
+	shadows []Shadow
 	// The failures of each dependency.
 	noRules, noFacts, halted, noEvidence error
 
@@ -64,9 +66,17 @@ func newWorld(t testing.TB, area ...*policy.Set) *world {
 	}}
 	made.engine = &Engine{
 		Schema: product.Schema, Catalogues: catalogues, Rules: inForce{made, rules}, Facts: made, Halts: made,
-		Evidence: made, Alarm: made.alarm,
+		Evidence: made, Alarm: made.alarm, Comparer: NewComparer(made, made),
 	}
 	return made
+}
+
+// Beside implements Shadows.
+func (w *world) Beside(area wire.Area, inForce string) []Shadow {
+	if rules, err := w.engine.Rules.InForce("sales"); err != nil || area != "sales" || inForce != rules.Version {
+		return nil
+	}
+	return w.shadows
 }
 
 // inForce implements Rules.

@@ -2104,11 +2104,13 @@
     "$ref": "#/$defs/common.Id"
    },
    "k03-decision.ShadowReport": {
+    "description": "Every number counts decisions about one resource and can be some seconds old",
     "type": "object",
     "required": [
      "version",
      "since",
      "compared",
+     "skipped",
      "newly_allowed",
      "newly_denied"
     ],
@@ -2121,6 +2123,11 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "compared": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "skipped": {
+      "description": "Decisions that were not compared, because an instance had too much to do or K02 did not answer. No answer waits for a comparison.\n",
       "type": "integer",
       "minimum": 0
      },
@@ -2149,7 +2156,7 @@
       "$ref": "#/$defs/k03-decision.Action"
      },
      "rule": {
-      "description": "Rule that makes the difference; absent when a permit no longer applies",
+      "description": "Rule that makes the difference: one that permits or forbids now, or one that forbade before. Absent when nothing permits any more. A decision changed by several rules counts for each of them.\n",
       "$ref": "#/$defs/k03-decision.RuleId"
      },
      "count": {

@@ -56,6 +56,7 @@ type Engine struct {
 	Halts      Halts
 	Evidence   Evidence
 	Alarm      Alarm
+	Comparer   *Comparer
 }
 
 // Decide answers a question and writes the evidence before it returns. The call has a verified token:
@@ -82,6 +83,7 @@ func (e *Engine) Decide(ctx context.Context, call callctx.Call, question Questio
 	if err != nil {
 		return Decision{}, err
 	}
+	e.Comparer.take(t)
 	return decision, nil
 }
 
@@ -133,7 +135,7 @@ func (e *Engine) checkHalts(_ context.Context, t *trial) error {
 // can be newer.
 func (e *Engine) checkPrincipal(ctx context.Context, t *trial) error {
 	token := t.call.Token
-	if err := e.learn(ctx, t, token.Subject); err != nil {
+	if err := t.learn(ctx, e.Facts, token.Subject); err != nil {
 		return err
 	}
 	principal := t.people[token.Subject]

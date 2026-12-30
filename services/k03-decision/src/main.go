@@ -23,6 +23,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/rollout"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/shadow"
 )
 
 // bodyLimit is the size of the largest question: 1,000 documents with about a hundred groups of readers
@@ -67,6 +68,8 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	written := journal.Journal{Chain: kernel.Evidence()}
 	engine.Facts, engine.Halts = people, halts.State{Follower: follower}
 	engine.Evidence, engine.Alarm = written, alarm(base.Log)
+	engine.Comparer = decision.NewComparer(product.shadows, people)
+	base.Go("comparisons with versions in shadow mode", engine.Comparer.Run)
 	product.administration.Evidence = written
 	answers := api.Answers{
 		Decider: engine, Catalogues: engine.Catalogues.Text, Policies: product.administration, Once: kept.Once,
@@ -95,6 +98,8 @@ type release struct {
 	engine         *decision.Engine
 	administration *lifecycle.Administration
 	book           *rollout.Book
+	// shadows are the versions in shadow mode, beside the rules in force.
+	shadows *shadow.Versions
 }
 
 // follow connects the rules in force with the database, where the instances of the unit agree on them.
@@ -119,6 +124,10 @@ func (r *release) follow(
 	base.Health.Add("rules in force", r.book.Current)
 	base.Health.AddNotice("rules of areas", r.book.Failures)
 	r.administration.Store, r.administration.Instances, r.administration.Signer = kept, instance, signer
+	r.shadows = shadow.NewVersions(kept, r.administration.Checker)
+	base.Go("versions in shadow mode", r.shadows.Run)
+	database.Last(r.shadows.Finish)
+	base.Health.AddNotice("versions in shadow mode", r.shadows.Failure)
 	return kept, nil
 }
 

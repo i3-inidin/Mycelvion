@@ -4,7 +4,7 @@
 
 Decides who may do what to which resource, and records every decision before it leaves. Design: [HLD](../../docs/components/K03-access-decision/hld.md), [LLD](../../docs/components/K03-access-decision/lld.md).
 
-It answers questions about one or many resources for people, hands out the catalogues, and leads the policy sets of areas from their proposal into force, in all instances together. What it cannot do yet answers `k03.unavailable.not_built`: explanations, and the shadow mode of a policy set.
+It answers questions about one or many resources for people, hands out the catalogues, and leads the policy sets of areas from their proposal into force, in all instances together. Before that, a set can answer beside the rules in force to show what it would change. What the unit cannot do yet answers `k03.unavailable.not_built`: explanations.
 
 ## Contracts
 
@@ -42,6 +42,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - The unit waits for its database at the start. Later it goes on without it for 4.5 minutes, with the notice `database` in the health report: decisions need only what is in memory, but policy sets can neither be read nor changed. Then it halts (`k03.halted.policy_version`), because another instance could have changed the rules (LLD 5.3).
 - An activation waits up to ten seconds until every instance has loaded the version. An instance that ends signs off. One that was killed counts as running for five minutes, and until then an activation answers `k03.halted.policy_version`; the cause in the log names the instance by the ID it logs at its start (`follows the rules in force`).
 - `the rules in force are not confirmed` in the log says why an instance cannot follow the others. The notice `rules of areas` names an area that halts because its rules in the database are damaged or not signed by K03. Nobody can repair that through the unit; restore the database.
+- The report about a policy set in shadow mode is up to ten seconds behind. If it counts many skipped decisions, the instances have too much to do to compare them; the answers do not suffer. The notice `versions in shadow mode` says why a version is not compared or its numbers cannot be written down.
 - `a rule cannot be evaluated and denies` in the log is a defect of the named rule. It denies until the rule is changed.
 - One log line per request, without content. `go test -bench . ./src/domain/decision` measures a decision without the network.
 

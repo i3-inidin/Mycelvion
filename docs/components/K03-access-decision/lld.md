@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.14 (how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 30 Dec 2026, draft 0.15 (shadow mode 5.2; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -214,6 +214,10 @@ stateDiagram-v2
    - In one area at most 200 rules can permit and 200 can forbid: an evidence entry names every determining rule and has room for so many (K13 LLD 2.2).
 2. **Approve:** a second person with `policy.approve` on the area, not the proposer, reads the version (`getPolicySet`) and approves with a justification. They can reject it as well, and the proposer can withdraw it, as long as it is not active. If the proposal is marked `co_determination` (monitoring of employees; customer side, e.g. works council), the installation can require an additional approval role.
 3. **Shadow (recommended):** the new version is evaluated next to the active one without effect; the shadow report counts newly allowed and newly denied decisions per action and rule, without resource names.
+   - Every instance compares after the answer has left, one question at a time, so an answer neither waits for the shadow version nor depends on it. Only what reaches step 6 is compared: the steps before do not depend on policies.
+   - At most 2,000 resources wait for their comparison in an instance. What is more, and questions for which K02 does not answer about a person whom only the shadow version looks for, are counted as skipped. A report with many skipped decisions says little.
+   - The instances look for shadow versions every 5 s and add their numbers to the report as often. They need no agreement about it (5.3). Other sets of the area can change meanwhile: each version is always compared with the rules in force at that moment, so every difference comes from this version alone.
+   - A set has one version in shadow mode at a time, and it must be based on the active one. Its report stays when it becomes active or is rejected, until the next version of the set goes into shadow mode.
 4. **Activate:** the checks of step 1 run again, because other sets of the area may have changed. When every running instance has loaded the new combination (5.3), K03 signs the version (K18, key `k03.policy`), writes `k03.policy-set` to K13, and only then switches. A version can only replace the active version it was based on (`k03.conflict.version`). The combined **policy version** of an area is `<baseline>.<default>.<hash over the rules in force there>`; every decision names it. K03 signs the canonical JSON (RFC 8785) of set, area, version and hash, and every instance checks that signature before it uses the rules.
 5. **Rollback:** a version that was in force before comes back by the same step with mode `rollback`, under the same conditions and with a new signature.
 
@@ -315,7 +319,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 |---|---|
 | Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 83 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two, own calendar and another person's, autonomy `assist`, tickets, rooms, external requesters, administration, halts); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
 | Differential | `cedar-go` and the Rust reference: the same cases with the same determining rules, the same verdict on policies that do and do not fit the schema, and thousands of made-up questions; any difference fails the build |
-| Unit | Order of steps, scope patterns (3.2), autonomy minimum; version switch and loss of contact in simulated time (5.3) |
+| Unit | Order of steps, scope patterns (3.2), autonomy minimum; version switch and loss of contact in simulated time (5.3); a shadow version that is slow, broken or too much work changes no answer |
 | Contract | OpenAPI and gRPC against the implementation |
 | Integration | K02 facts and revocation events, K09 batches, K13 evidence, K14 halt; two instances that change the rules together |
 | Load | Latency targets in 8 with 1,000-item batches |
@@ -351,7 +355,6 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | Receivers ignore unknown members (interface catalogue 2) | K03 refuses them | Each could be the one that restricts (2) |
 | Step 4 checks agent, delegation and plan step | Every token with an actor and every service account is denied with `agents_closed` | K02 does not offer these facts yet |
 | Step 5 asks K04 | `model.use` is denied with `admission_closed` | There is no registry yet |
-| Shadow mode and its report (5.2) | An approved version comes into force without them | Built next |
 | Changes of catalogues (6), administration as its own deployment (1) | The shipped catalogues apply; the unit that decides also answers the operations about policy sets | L03-9; one unit is enough for the size of these operations |
 | Feature-bound rules follow the state of K18 (5.1) | They never apply | Nothing asks K18 yet; unknown is off |
 | Explanations (10) | `not_built` | L03-7 |

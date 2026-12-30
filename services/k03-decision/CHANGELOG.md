@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Shadow mode: an approved policy set answers beside the rules in force without any effect, and a report counts what it would allow and deny, per action and rule.
 - Policy sets of areas come into force and go back to an earlier version. All instances load a version first and then change the rules together; one that cannot be sure of the rules in force stops deciding.
 - Operations to list, read, propose, approve and reject policy sets of areas, kept in the unit's own database. A repeated proposal is one version, and every step reaches the other components as an event. Without the database, decisions go on.
 - The way of a policy set from its proposal to approval or rejection: checks with the examples of the set and of the baseline, two people, evidence before every step.

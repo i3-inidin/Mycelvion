@@ -58,6 +58,17 @@ func (t *trial) open() []int {
 	return places
 }
 
+// judged returns the places of the resources on which the rules have decided.
+func (t *trial) judged() []int {
+	var places []int
+	for index, finding := range t.findings {
+		if finding.Allowed || finding.Step == StepPolicies {
+			places = append(places, index)
+		}
+	}
+	return places
+}
+
 // deny ends the question for every resource that has no finding yet.
 func (t *trial) deny(step Step, reason Reason) {
 	for _, index := range t.open() {
@@ -79,8 +90,8 @@ func (t *trial) setPurpose(purpose catalogue.Purpose) {
 }
 
 // learn asks for the facts about principals and keeps them for the rest of the question.
-func (e *Engine) learn(ctx context.Context, t *trial, ids ...wire.Pseudonym) error {
-	answer, err := e.Facts.About(ctx, ids...)
+func (t *trial) learn(ctx context.Context, source Facts, ids ...wire.Pseudonym) error {
+	answer, err := source.About(ctx, ids...)
 	if err != nil {
 		return err
 	}
