@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-features.openapi.yaml by tools/contracts/generate.py",
  "contract": "k18.features.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k01",
   "k03",
@@ -499,7 +499,11 @@
      },
      "changed_by": {
       "type": "string",
-      "description": "Pseudonym of the person"
+      "description": "Pseudonym of the person who decided it"
+     },
+     "confirmed_by": {
+      "description": "Pseudonym of the second person, if the activation needed one",
+      "type": "string"
      },
      "reason": {
       "type": "string"

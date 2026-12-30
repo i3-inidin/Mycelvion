@@ -13,11 +13,12 @@ import (
 
 // changesOf finds every change of some features in some areas, the newest first.
 const changesOf = `SELECT feature, area, state.state, version, changed, coalesce(changed_by, ''),
- coalesce(reason_hash, ''), reason, jurisdictions, coalesce(warning_hash, ''), evidence_sequence, evidence_hash
+ coalesce(confirmed_by, ''), coalesce(reason_hash, ''), reason, jurisdictions, coalesce(warning_hash, ''),
+ evidence_sequence, evidence_hash
 FROM switch_state state JOIN switch_change USING (feature, version)
 WHERE feature = ANY ($1) AND area = ANY ($2) ORDER BY version DESC`
 
-// Records implements switches.Records.
+// Records implements switches.Archive.
 func (s *Switches) Records(ctx context.Context, features []string, areas []wire.Area) ([]switches.Record, error) {
 	var found []switches.Record
 	err := s.store.Read(ctx, func(tx pgx.Tx) (err error) {
@@ -27,7 +28,7 @@ func (s *Switches) Records(ctx context.Context, features []string, areas []wire.
 	return found, err
 }
 
-// Records implements switches.Records inside of a change.
+// Records implements switches.Archive inside of a change.
 func (b *book) Records(ctx context.Context, features []string, areas []wire.Area) ([]switches.Record, error) {
 	return records(ctx, b.tx, features, areas)
 }
@@ -40,12 +41,13 @@ func records(ctx context.Context, tx pgx.Tx, features []string, areas []wire.Are
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (switches.Record, error) {
 		var found switches.Record
-		var area, state, person, reason, warning, evidence string
-		err := row.Scan(&found.Feature, &area, &state, &found.Version, &found.Changed.Time, &person,
+		var area, state, first, second, reason, warning, evidence string
+		err := row.Scan(&found.Feature, &area, &state, &found.Version, &found.Changed.Time, &first, &second,
 			&reason, &found.Kept.Sealed, &found.Jurisdictions, &warning, &found.Evidence.Sequence, &evidence)
 		found.Area, found.State = wire.Area(area), switches.State(state)
-		found.ChangedBy, found.WarningHash = wire.Pseudonym(person), wire.Hash(warning)
-		found.Kept.Hash, found.Evidence.Hash = wire.Hash(reason), wire.Hash(evidence)
+		found.ChangedBy, found.ConfirmedBy = wire.Pseudonym(first), wire.Pseudonym(second)
+		found.Kept.Hash, found.WarningHash = wire.Hash(reason), wire.Hash(warning)
+		found.Evidence.Hash = wire.Hash(evidence)
 		return found, err
 	})
 }

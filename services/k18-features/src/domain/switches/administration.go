@@ -7,24 +7,30 @@ import (
 	"context"
 	"slices"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // Administration carries out what people have decided.
 type Administration struct {
-	board   *Switchboard
-	records Records
-	texts   Texts
+	board        *Switchboard
+	archive      Archive
+	texts        Texts
+	problems     *problem.Catalogue
+	secondPerson bool
 }
 
-// NewAdministration returns the administration of a switchboard.
-func NewAdministration(board *Switchboard, records Records, texts Texts) *Administration {
-	return &Administration{board, records, texts}
+// NewAdministration returns the administration of a switchboard. The last argument says whether the
+// installation wants a second person to confirm every activation.
+func NewAdministration(
+	board *Switchboard, archive Archive, texts Texts, problems *problem.Catalogue, secondPerson bool,
+) *Administration {
+	return &Administration{board, archive, texts, problems, secondPerson}
 }
 
 // States returns the newest change of every feature that somebody has switched in an area.
 func (a *Administration) States(ctx context.Context, features []string, area wire.Area) ([]Record, error) {
-	found, err := a.records.Records(ctx, features, []wire.Area{area})
+	found, err := a.archive.Records(ctx, features, []wire.Area{area})
 	if err != nil {
 		return nil, err
 	}
@@ -33,11 +39,41 @@ func (a *Administration) States(ctx context.Context, features []string, area wir
 
 // History returns every change of a feature in an area, the newest first.
 func (a *Administration) History(ctx context.Context, feature string, area wire.Area) ([]Record, error) {
-	found, err := a.records.Records(ctx, []string{feature}, []wire.Area{area})
+	found, err := a.archive.Records(ctx, []string{feature}, []wire.Area{area})
 	if err != nil {
 		return nil, err
 	}
 	return a.open(ctx, found)
+}
+
+// Waiting returns the activations of a feature in an area that wait for a second person, with the
+// warning and the reason that this person has to read.
+func (a *Administration) Waiting(ctx context.Context, feature string, area wire.Area) ([]*Challenge, error) {
+	found, err := a.archive.Waiting(ctx, feature, area)
+	if err != nil {
+		return nil, err
+	}
+	for _, challenge := range found {
+		if challenge.Warning, err = a.texts.Open(ctx, challenge.KeptWarning); err != nil {
+			return nil, err
+		}
+		if challenge.Reason, err = a.texts.Open(ctx, challenge.KeptReason); err != nil {
+			return nil, err
+		}
+	}
+	return found, nil
+}
+
+// AreasOf returns the areas of a prepared activation of a feature.
+func (a *Administration) AreasOf(ctx context.Context, feature string, id wire.ID) ([]wire.Area, error) {
+	found, err := a.archive.Challenge(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !found.isAbout(feature) {
+		return nil, a.unknown()
+	}
+	return found.Areas, nil
 }
 
 // Order is what a person wants to have changed.
@@ -63,7 +99,7 @@ func (a *Administration) Deactivate(ctx context.Context, order Order) ([]Record,
 		}
 		if rest := without(order.Areas, Off, latest(found)); len(rest) > 0 {
 			entry := Entry{Feature: order.Feature, Areas: rest, Kind: Deactivated}
-			if err := now.prove(ctx, entry, Decision{order.Person, reason}); err != nil {
+			if err := now.prove(ctx, entry, Decision{Person: order.Person, Reason: reason}); err != nil {
 				return err
 			}
 			if found, err = now.book.Records(ctx, []string{order.Feature}, order.Areas); err != nil {

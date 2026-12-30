@@ -65,7 +65,7 @@ func build(ctx context.Context, base *unit.Base, release *switches.Catalogue) (u
 	compared := comparison.New(board, chosen.Comparison, base.Log)
 	compared.Attach(base)
 	handlers := api.Enforcement(release, stored, compared.Current)
-	people := switches.NewAdministration(board, stored, sealed)
+	people := switches.NewAdministration(board, stored, sealed, api.Catalogue, chosen.SecondPerson)
 	maps.Copy(handlers, api.Administration(release, people, decisions, compared.Current))
 	settings.Provided = []server.Provided{{
 		Contract: api.Features, Handlers: handlers,

@@ -20,9 +20,13 @@ import (
 const (
 	administrator = wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp41")
 	employee      = wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp42")
+	colleague     = wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp43")
 
 	reason = "customers in Põhja-Tallinn did not want it"
 )
+
+// administrators are the people who may switch features.
+var administrators = []wire.Pseudonym{administrator, colleague}
 
 // listed is what the operation listFeatures answers.
 type listed struct {
@@ -34,13 +38,14 @@ type listed struct {
 type detail struct {
 	api.Feature
 
-	History []switches.Record `json:"history"`
+	History []switches.Record    `json:"history"`
+	Waiting []switches.Challenge `json:"waiting"`
 }
 
-// allow lets the administrator switch some features in the area works, or all of them.
+// allow lets the administrators switch some features in the area works, or all of them.
 func (s *stage) allow(features ...string) {
 	s.Rules.Allow(func(asked trusttest.Asked) bool {
-		return asked.Subject == administrator && asked.Action == "feature.manage" &&
+		return slices.Contains(administrators, asked.Subject) && asked.Action == "feature.manage" &&
 			asked.Resource.Attributes["area"] == "works" && (len(features) == 0 ||
 			slices.ContainsFunc(features, func(name string) bool { return asked.Resource.ID == name+"@works" }))
 	})
@@ -79,6 +84,15 @@ func off(feature, reason string, areas ...wire.Area) client.Input {
 	}
 }
 
+// expect fails the test unless a record is as expected, whatever its time and its place in the chain.
+func expect(t *testing.T, got, expected switches.Record) {
+	t.Helper()
+	got.Changed, got.Evidence = wire.Timestamp{}, wire.EvidenceRef{}
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatalf("record   %+v\nexpected %+v", got, expected)
+	}
+}
+
 // expectOff fails the test unless the newest of some records says that the administrator has switched
 // off the bookings in the area works.
 func expectOff(t *testing.T, records []switches.Record, number int64) {
@@ -86,14 +100,10 @@ func expectOff(t *testing.T, records []switches.Record, number int64) {
 	if len(records) == 0 {
 		t.Fatal("nothing was switched off")
 	}
-	newest := records[0]
-	newest.Changed, newest.Evidence = wire.Timestamp{}, wire.EvidenceRef{}
-	if expected := (switches.Record{
+	expect(t, records[0], switches.Record{
 		Switch:  switches.Switch{Feature: booking, Area: "works", State: switches.Off},
 		Version: number, ChangedBy: administrator, Reason: reason,
-	}); !reflect.DeepEqual(newest, expected) {
-		t.Fatalf("record %+v", newest)
-	}
+	})
 }
 
 func TestAnAdministratorSwitchesAFeatureOff(t *testing.T) {

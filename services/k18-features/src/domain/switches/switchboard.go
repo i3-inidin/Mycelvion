@@ -43,7 +43,9 @@ type Book interface {
 	Keep(ctx context.Context, change Change) error
 	// AreasWith returns the areas in which a feature is on.
 	AreasWith(ctx context.Context, feature string) ([]wire.Area, error)
-	Records
+	// KeepChallenge stores a prepared activation, or how far it has come since.
+	KeepChallenge(ctx context.Context, challenge *Challenge) error
+	Archive
 }
 
 // Books opens the stored state for one change after the other.

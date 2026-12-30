@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.5 (who enforces what corrected, 2.1; one state version and sealed reasons, 3; the area of the token, 4.1; answers and codes of a refusal, how the second person finds the activation, 4.3; reading by components, 4.4; order of a change and comparison with the evidence chain, 4.5; E1 verification method features, ADR-0031; voice and call recording effects, ADR-0029; admin surface in K01; installation and readiness item R-15) |
+| **Version** | 30 Dec 2026, draft 0.6 (the second person in the history, 3; who enforces what corrected, 2.1; one state version and sealed reasons, 3; the area of the token, 4.1; answers and codes of a refusal, how the second person finds the activation, 4.3; reading by components, 4.4; order of a change and comparison with the evidence chain, 4.5; E1 verification method features, ADR-0031; voice and call recording effects, ADR-0029; admin surface in K01; installation and readiness item R-15) |
 | **Part 1** | [lld.md](lld.md) |
 | **Decisions** | [ADR-0028](../../decisions/ADR-0028.md) (operator feature switches), [ADR-0026](../../decisions/ADR-0026.md), [ADR-0027](../../decisions/ADR-0027.md) |
 | **Contracts** | [`k18-features.openapi.yaml`](../../../contracts/k18-features.openapi.yaml), [`k18-feature-catalogue.yaml`](../../../contracts/k18-feature-catalogue.yaml), errors in [`k18-errors.yaml`](../../../contracts/k18-errors.yaml), event `k18.feature` in [`k18-events.asyncapi.yaml`](../../../contracts/k18-events.asyncapi.yaml), evidence `k18.feature` |
@@ -47,7 +47,7 @@ A new release may add entries, always in the off state (ADR-0028 point 5). Remov
 
 | Object | Fields | Note |
 |---|---|---|
-| **Switch change** | `feature`, `area`, `state` (on, off), `version` (the state version it made), `changed`, `changed_by` (pseudonym), `reason`, `jurisdictions` (ISO 3166-1 alpha-2 list), `warning_hash` (for on), `evidence` | The newest change of a feature in an area is its state; without one it is off, so a new area starts with every feature off. Changes are never altered and are kept for the life of the installation: they are the history |
+| **Switch change** | `feature`, `area`, `state` (on, off), `version` (the state version it made), `changed`, `changed_by` (pseudonym; for on, who has prepared it), `confirmed_by` (the second person, if one was needed), `reason`, `jurisdictions` (ISO 3166-1 alpha-2 list), `warning_hash` (for on), `evidence` | The newest change of a feature in an area is its state; without one it is off, so a new area starts with every feature off. Changes are never altered and are kept for the life of the installation: they are the history |
 | **State version** | One number for the installation, together with the version of the catalogue it belongs to | Every change takes the next number and has it in its evidence entry and its event. A reader that knows a higher one ignores an answer with a lower one |
 | **Challenge** | `id`, `feature`, `areas`, `warning` (text and hash), `phrase`, `prepared_by` (pseudonym), `expires` (prepare + 10 minutes, or first confirmation + 24 hours), `second_person_required`, `refusals`, `state` (open, waiting_second, confirmed, refused) | Single use; never reused after confirm, expiry or refusal. Kept, so that the hash of a warning in the evidence chain leads to the text that was shown |
 | **Position** | Version and features of the newest catalogue taken over, and the time of the newest entry of the evidence chain that K18 has looked at | A comparison goes back one hour before that time (4.5) |
@@ -141,4 +141,4 @@ Where the code (`services/k18-features`) knowingly differs from this design.
 
 | Design | Code | Why |
 |---|---|---|
-| Activation and reactivation (4.3) | Its three operations answer `k18.unavailable.not_built`; seeing a feature, switching it off and reading by components (4.2, 4.4, 4.5) are built | One piece after the other |
+| `activation_second_person` is changed by a switch change with the same deliberate step (3) | It is a setting of the unit (`ACTIVATION_PEOPLE`) | No operation, no evidence field and no right of K03 exists for something that belongs to the whole installation: `feature.manage` always names an area |

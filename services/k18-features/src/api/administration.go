@@ -38,7 +38,11 @@ func Administration(
 	catalogue *switches.Catalogue, changes *switches.Administration, rights Rights, current func() error,
 ) server.Handlers {
 	made := &administration{catalogue, changes, rights, current}
-	return server.Handlers{"listFeatures": made.list, "getFeature": made.get, "deactivateFeature": made.deactivate}
+	return server.Handlers{
+		"listFeatures": made.list, "getFeature": made.get, "deactivateFeature": made.deactivate,
+		"prepareActivation": made.prepare, "confirmActivation": made.confirm,
+		"confirmActivationSecondPerson": made.confirmSecond,
+	}
 }
 
 // Feature is a feature with its state in the area of the token.
@@ -108,11 +112,15 @@ func (a *administration) allowed(ctx context.Context, area wire.Area) ([]Feature
 	return allowed, nil
 }
 
-// get returns a feature with everything that has happened to it in the area of the token.
+// get returns a feature with everything that has happened to it in the area of the token, and what waits
+// there for a second person.
 func (a *administration) get(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	area := request.Call.Token.Area
-	feature, _, err := a.admit(ctx, request, area)
+	feature, _, err := a.about(request)
 	if err != nil {
+		return nil, err
+	}
+	if err := a.require(ctx, feature, []wire.Area{area}, false); err != nil {
 		return nil, err
 	}
 	if err := a.known(); err != nil {
@@ -122,13 +130,16 @@ func (a *administration) get(ctx context.Context, request *server.Request) (*ser
 	if err != nil {
 		return nil, err
 	}
+	waiting, err := a.switches.Waiting(ctx, feature.ID, area)
+	if err != nil {
+		return nil, err
+	}
 	return server.JSON(http.StatusOK, struct {
 		Feature
 
-		History []switches.Record `json:"history"`
-		// Nobody can prepare an activation yet, so none waits for a second person.
-		Waiting []struct{} `json:"waiting"`
-	}{Feature{feature, history[:min(1, len(history))]}, history, nil}), nil
+		History []switches.Record     `json:"history"`
+		Waiting []*switches.Challenge `json:"waiting"`
+	}{Feature{feature, history[:min(1, len(history))]}, history, waiting}), nil
 }
 
 // deactivate switches a feature off.
@@ -140,8 +151,11 @@ func (a *administration) deactivate(ctx context.Context, request *server.Request
 	if err := request.Decode(&body); err != nil {
 		return nil, err
 	}
-	feature, by, err := a.admit(ctx, request, body.Areas...)
+	feature, by, err := a.about(request)
 	if err != nil {
+		return nil, err
+	}
+	if err := a.require(ctx, feature, body.Areas, false); err != nil {
 		return nil, err
 	}
 	made, err := a.switches.Deactivate(ctx, switches.Order{
@@ -153,11 +167,8 @@ func (a *administration) deactivate(ctx context.Context, request *server.Request
 	return server.JSON(http.StatusOK, made), nil
 }
 
-// admit returns the feature of the path and the person behind the call, who may switch it in all of
-// the areas. K03 refuses any other area than that of the token.
-func (a *administration) admit(
-	ctx context.Context, request *server.Request, areas ...wire.Area,
-) (switches.Feature, wire.Pseudonym, error) {
+// about returns the feature of the path and the person behind the call.
+func (a *administration) about(request *server.Request) (switches.Feature, wire.Pseudonym, error) {
 	by, err := person(request)
 	if err != nil {
 		return switches.Feature{}, "", err
@@ -166,13 +177,21 @@ func (a *administration) admit(
 	if !exists {
 		return feature, "", Catalogue.New("invalid.not_found", problem.WithDetail("feature"))
 	}
+	return feature, by, nil
+}
+
+// require returns nil only when the person may switch the feature in all of the areas. K03 refuses any
+// other area than that of the token. Second says that they confirm what somebody else has prepared.
+func (a *administration) require(
+	ctx context.Context, feature switches.Feature, areas []wire.Area, second bool,
+) error {
 	for _, area := range areas {
-		question := decision.Question{Action: manage, Resource: switchOf(feature.ID, area)}
+		question := decision.Question{Action: manage, Resource: switchOf(feature.ID, area), SecondPerson: second}
 		if err := a.rights.Require(ctx, question); err != nil {
-			return feature, "", err
+			return err
 		}
 	}
-	return feature, by, nil
+	return nil
 }
 
 // known returns an error as long as K18 cannot say what the state is.

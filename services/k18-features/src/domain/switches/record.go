@@ -31,8 +31,10 @@ type Record struct {
 
 	Version int64          `json:"version"`
 	Changed wire.Timestamp `json:"changed"`
-	// ChangedBy and Reason are missing when K18 knows the change only from the evidence chain.
+	// ChangedBy, ConfirmedBy and Reason are missing when K18 knows the change only from the evidence
+	// chain. ConfirmedBy is the second person, if one was needed.
 	ChangedBy     wire.Pseudonym   `json:"changed_by,omitzero"`
+	ConfirmedBy   wire.Pseudonym   `json:"confirmed_by,omitzero"`
 	Reason        string           `json:"reason,omitzero"`
 	Jurisdictions []string         `json:"jurisdictions,omitzero"`
 	WarningHash   wire.Hash        `json:"warning_hash,omitzero"`
@@ -42,10 +44,25 @@ type Record struct {
 	Kept Text `json:"-"`
 }
 
-// Records are the stored changes.
-type Records interface {
+// Archive has the changes and the prepared activations.
+type Archive interface {
 	// Records returns every change of some features in some areas, the newest first.
 	Records(ctx context.Context, features []string, areas []wire.Area) ([]Record, error)
+	// Challenge returns a prepared activation, or nil when there is none.
+	Challenge(ctx context.Context, id wire.ID) (*Challenge, error)
+	// Waiting returns the activations of a feature in an area that a second person can confirm.
+	Waiting(ctx context.Context, feature string, area wire.Area) ([]*Challenge, error)
+}
+
+// into keeps the changes that have led to a state.
+func into(state State, records []Record) []Record {
+	var kept []Record
+	for _, record := range records {
+		if record.State == state {
+			kept = append(kept, record)
+		}
+	}
+	return kept
 }
 
 // latest keeps the newest change of every feature in every area, which is its state.

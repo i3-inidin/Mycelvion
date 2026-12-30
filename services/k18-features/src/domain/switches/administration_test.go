@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k18-features/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k18-features/src/domain/switches"
 )
 
@@ -27,7 +28,7 @@ func TestAnAreaIsSwitchedOffOnce(t *testing.T) {
 	board := switches.New(release("0.4.0", voice), stored, proven)
 	run(t, board.Adopt(t.Context()), nil)
 	proven.add(on(voice, 2, "works", "trade"), time.Now())
-	people := switches.NewAdministration(board, stored, &seal{})
+	people := switches.NewAdministration(board, stored, &seal{}, api.Catalogue, false)
 
 	_, err := people.Deactivate(t.Context(), deactivation(dora, "works"))
 	run(t, err, nil)
@@ -58,7 +59,7 @@ func TestAnAreaIsSwitchedOffOnce(t *testing.T) {
 func TestWhatPeopleSeeOfAFeature(t *testing.T) {
 	proven, stored := &chain{}, &store{}
 	board := switches.New(release("0.4.0", voice, agents), stored, proven)
-	people := switches.NewAdministration(board, stored, &seal{})
+	people := switches.NewAdministration(board, stored, &seal{}, api.Catalogue, false)
 	proven.add(on(voice, 1, "works"), time.Now())
 	_, err := people.Deactivate(t.Context(), deactivation(dora, "works"))
 	run(t, err, nil)
@@ -78,11 +79,12 @@ func TestWhatPeopleSeeOfAFeature(t *testing.T) {
 func TestNothingChangesWithoutProofOrSeal(t *testing.T) {
 	proven, stored := &chain{}, &store{}
 	board := switches.New(release("0.4.0", voice), stored, proven)
-	_, err := switches.NewAdministration(board, stored, &seal{missing: true}).
-		Deactivate(t.Context(), deactivation(dora, "works"))
+	keys := &seal{missing: true}
+	people := switches.NewAdministration(board, stored, keys, api.Catalogue, false)
+	_, err := people.Deactivate(t.Context(), deactivation(dora, "works"))
 	run(t, err, errLost)
-	proven.silent = true
-	_, err = switches.NewAdministration(board, stored, &seal{}).Deactivate(t.Context(), deactivation(dora, "works"))
+	keys.missing, proven.silent = false, true
+	_, err = people.Deactivate(t.Context(), deactivation(dora, "works"))
 	run(t, err, errLost)
 	if len(stored.changes) != 0 {
 		t.Errorf("changes %+v", stored.changes)

@@ -5,6 +5,7 @@ package switches_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -55,13 +56,14 @@ func (c *chain) Since(_ context.Context, since time.Time, take func(found switch
 
 // store is a database whose changes are kept together or not at all.
 type store struct {
-	position switches.Position
-	changes  []switches.Change
+	position   switches.Position
+	changes    []switches.Change
+	challenges map[wire.ID]switches.Challenge
 }
 
 // Open implements switches.Books.
 func (s *store) Open(_ context.Context, work func(book switches.Book) error) error {
-	draft := &book{store{s.position, slices.Clone(s.changes)}}
+	draft := &book{store{s.position, slices.Clone(s.changes), maps.Clone(s.challenges)}}
 	if err := work(draft); err != nil {
 		return err
 	}
@@ -80,7 +82,7 @@ func (s *store) states() map[string]switches.State {
 	return found
 }
 
-// Records implements switches.Records.
+// Records implements switches.Archive.
 func (s *store) Records(_ context.Context, features []string, areas []wire.Area) ([]switches.Record, error) {
 	var found []switches.Record
 	for _, change := range slices.Backward(s.changes) {
@@ -90,8 +92,28 @@ func (s *store) Records(_ context.Context, features []string, areas []wire.Area)
 			}
 			found = append(found, switches.Record{
 				Switch:  switches.Switch{Feature: change.Feature, Area: area, State: change.Kind.State()},
-				Version: change.StateVersion, ChangedBy: change.Person, Kept: change.Reason,
+				Version: change.StateVersion, ChangedBy: change.Person, ConfirmedBy: change.Second,
+				Changed: change.Time, Kept: change.Reason,
 			})
+		}
+	}
+	return found, nil
+}
+
+// Challenge implements switches.Archive.
+func (s *store) Challenge(_ context.Context, id wire.ID) (*switches.Challenge, error) {
+	if found, kept := s.challenges[id]; kept {
+		return &found, nil
+	}
+	return nil, nil
+}
+
+// Waiting implements switches.Archive.
+func (s *store) Waiting(_ context.Context, feature string, area wire.Area) ([]*switches.Challenge, error) {
+	var found []*switches.Challenge
+	for _, one := range s.challenges {
+		if one.Feature == feature && slices.Contains(one.Areas, area) && one.Progress == switches.Waiting {
+			found = append(found, &one)
 		}
 	}
 	return found, nil
@@ -128,6 +150,17 @@ func (b *book) Has(_ context.Context, sequence uint64) (bool, error) {
 // Keep implements switches.Book.
 func (b *book) Keep(_ context.Context, change switches.Change) error {
 	b.changes = append(b.changes, change)
+	return nil
+}
+
+// KeepChallenge implements switches.Book. Like the database it keeps no text that is not sealed.
+func (b *book) KeepChallenge(_ context.Context, kept *switches.Challenge) error {
+	if b.challenges == nil {
+		b.challenges = map[wire.ID]switches.Challenge{}
+	}
+	stored := *kept
+	stored.Warning, stored.Reason, stored.LastDeactivation = "", "", nil
+	b.challenges[kept.ID] = stored
 	return nil
 }
 
