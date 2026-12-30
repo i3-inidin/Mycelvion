@@ -22,6 +22,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `companion` tells the program who calls, by the certificate of the caller.
 - `telemetry`: a run is no attribute of a measurement any more, only of steps and log lines (`k15.telemetry.v1` 0.4). The store would keep a series for each run.
 - `companion` passes the calls of a program on, only to the workloads named for it, and reaches a program that answers some paths at another address. `server.ListenPlain` takes these calls.
+- `telemetry`: requests carry what K15 does with their error code, and every unit reports the largest error of its clock (`k15.telemetry.v1` 0.6). Times have three more limits, 3, 6 and 15 seconds. A measurement that is not what the contract says about its name is left out and counted as lost.
 
 ### Changed
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.6 (the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.7 (level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -58,16 +58,19 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 - **Not evidence.** No unit stops because the collector is away. It keeps at most 5,000 steps and 5,000 log lines, loses what comes after them, counts the loss, and says in its health report that nobody observes it.
 - **Trace.** Every request and every call is a step of its own below the one that led to it, so a run can be followed through all components, and the first cause of an error is visible in each of them.
 
+The contract also lists the measurements that all units have, and those of single components that alerts and dashboards use, each with its form, unit and attributes. A unit does not report a measurement that differs from what the contract says about its name, and counts it as lost. Other measurements are the unit's own affair.
+
 | Measurement, after `mycelvion.<kNN>.` | Attributes | Meaning |
 |---|---|---|
-| `requests.duration` | operation, caller, code | Requests the unit answered, by duration |
+| `requests.duration` | operation, caller, code, alert | Requests the unit answered, by duration. `alert` is what the error catalogue wants K15 to do with the code (ADR-0042): `none`, `warning` or `page` |
 | `calls.duration` | provider, operation, code | Requests the unit sent, by duration |
 | `ready`, `notices` | – | 1 if the unit is ready; number of faults that need an administrator |
 | `certificate.remaining` | – | Seconds until the certificate of the unit ends |
+| `clock.error` | – | Largest error in seconds that the clock of the machine can have, as its kernel says; it grows while no time server is heard |
 | `process.memory`, `process.tasks` | – | Memory and tasks of the process |
 | `telemetry.lost` | kind | Measurements, steps and lines the collector never got |
 | `database.connections` | kind | Units with a database: connections in use, and how many there can be |
-| `outbox.age` | kind | Units with a database: seconds for which the oldest message waits that could not be sent |
+| `outbox.age` | kind | Units that keep messages until somebody takes them: seconds for which the oldest one waits that could not be sent |
 | `events.published`, `events.handled` | subject, outcome | Events given to the transport; events of other units, by what became of them |
 | `events.delay` | subject | Time from an event until the unit has handled it |
 

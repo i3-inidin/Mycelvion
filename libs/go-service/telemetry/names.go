@@ -22,6 +22,7 @@ const (
 	Caller     Name = "caller"
 	Provider   Name = "provider"
 	Code       Name = "code"
+	Alert      Name = "alert"
 	Origin     Name = "origin"
 	Run        Name = "run"
 	Kind       Name = "kind"
@@ -37,7 +38,17 @@ const (
 	DataClass  Name = "data_class"
 )
 
-// rules are the names of the contract with the places where they are allowed, and the forms of values.
+// description says what a measurement is. In the contract, those of single components have the number of
+// the component before their names.
+type description struct {
+	Name       string `json:"name"`
+	Form       form   `json:"form"`
+	Unit       string `json:"unit"`
+	Attributes []Name `json:"attributes"`
+}
+
+// rules are the names of the contract with the places where they are allowed, the forms of values, and
+// the measurements that K15 relies on.
 type rules struct {
 	Sender []struct {
 		Name string `json:"name"`
@@ -50,6 +61,8 @@ type rules struct {
 		Form   string `json:"form"`
 		Person string `json:"person"`
 	} `json:"values"`
+	Measurements []description `json:"measurements"`
+	Own          []description `json:"own"`
 }
 
 var (
@@ -91,6 +104,18 @@ func inLogs(name string) bool {
 // inMeasurements reports whether measurements may use all names.
 func inMeasurements(names []Name) bool {
 	return !slices.ContainsFunc(names, func(name Name) bool { return list[name] != "all" })
+}
+
+// agreed reports whether a measurement of a component is what the contract says about its name. A name that
+// is not in the contract is the unit's own affair; no alert and no dashboard knows it.
+func (r rules) agreed(component string, made description) bool {
+	single := component + "." + made.Name
+	for _, each := range slices.Concat(r.Measurements, r.Own) {
+		if each.Name == made.Name || each.Name == single {
+			return each.Form == made.Form && each.Unit == made.Unit && slices.Equal(each.Attributes, made.Attributes)
+		}
+	}
+	return true
 }
 
 // isValue reports whether a text can be the value of a measurement or a step.

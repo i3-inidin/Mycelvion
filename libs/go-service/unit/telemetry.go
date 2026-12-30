@@ -82,13 +82,16 @@ func (b *Base) report(chosen collector) {
 // measureItself sets the levels every unit has before each report.
 func (b *Base) measureItself() {
 	ready, notices := b.Telemetry.Gauge("ready", "{unit}"), b.Telemetry.Gauge("notices", "{notice}")
-	certificate := b.Telemetry.Gauge("certificate.remaining", "s")
+	certificate, clock := b.Telemetry.Gauge("certificate.remaining", "s"), b.Telemetry.Gauge("clock.error", "s")
 	memory, tasks := b.Telemetry.Gauge("process.memory", "By"), b.Telemetry.Gauge("process.tasks", "{task}")
 	b.Telemetry.Before(func() {
 		report := b.Health.Report()
 		ready.Set(map[bool]float64{true: 1}[report.Ready])
 		notices.Set(float64(len(report.Notices)))
 		certificate.Set(time.Until(b.Identity.Certificate().NotAfter).Seconds())
+		if largest, known := clockError(); known {
+			clock.Set(largest.Seconds())
+		}
 		samples := []metrics.Sample{{Name: "/memory/classes/total:bytes"}, {Name: "/sched/goroutines:goroutines"}}
 		metrics.Read(samples)
 		memory.Set(float64(samples[0].Value.Uint64()))
