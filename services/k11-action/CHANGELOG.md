@@ -10,3 +10,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Errors of its own, callers per operation, and the exact forms of declarations, referrals and rules (`k11.action.v1` 0.7).
 - The types of actions and the normal form of parameters with its hashes, checked against the corpus K20 passes too. No operation uses them yet.
 - Detectors for account numbers in five forms, recipients outside the organisation, amounts of money and personal data, checked against a corpus for K20 as well. No operation uses them yet.
+- The check of a rule document: what its module in Rego may define, read and call, and its tests (`k11.rulebook.v1` 0.2). No operation uses it yet.

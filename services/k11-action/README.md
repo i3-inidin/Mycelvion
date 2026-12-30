@@ -10,6 +10,7 @@ Every operation answers `k11.unavailable.not_built` until it is built; identity,
 |---|---|
 | `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
+| `rulebook` | One rule document: what its module in Rego may do, its tests, and what it says about an action (LLD 3.2) |
 
 ## Contracts
 
@@ -18,6 +19,7 @@ Every operation answers `k11.unavailable.not_built` until it is built; identity,
 | `k11.action.v1` | 0.7 | provided |
 | `k11.events.v1` | 0.5 | published |
 | `k11.action-types.v1` | 0.5 | embedded; the types of actions of the product |
+| `k11.rulebook.v1` | 0.2 | provided and embedded; what a module may call and what it sees |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -40,3 +42,4 @@ Health as in every unit. One log line per request, without content.
 
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so.
 - The unit keeps no data.
+- Rules are programs that people of the organisation write. They run in the evaluator of OPA with the functions the contract lists; it has no others for them, and none of these reaches out of the program. Each rule has 250 ms.
