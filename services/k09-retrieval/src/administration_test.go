@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/knowledgetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -225,7 +226,7 @@ func TestNothingIsSetUpWhileSomethingFails(t *testing.T) {
 	stage.Chain.Fail("")
 	storetest.Outage(t, func() { expect("k09.unavailable.provider") })
 	var listed []administration.Configured
-	stage.await("the database", func() bool {
+	knowledgetest.Await(t, "the database", func() bool {
 		return person.call(operations, "listSources", client.Input{}, &listed) == nil
 	})
 	if len(listed) != 0 {
