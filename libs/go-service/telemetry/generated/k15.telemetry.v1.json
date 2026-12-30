@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.2.0",
+ "version": "0.2.1",
  "consumers": [
   "all"
  ],
@@ -11,7 +11,7 @@
   "x-mycelvion-consumers": [
    "all"
   ],
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person].\n",
   "sender": [
    {
@@ -49,7 +49,7 @@
    {
     "name": "provider",
     "place": "all",
-    "holds": "Workload that got a request"
+    "holds": "Workload that got a request, or a provider of models by its name in the catalogue of K10"
    },
    {
     "name": "code",
