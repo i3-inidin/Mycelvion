@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - Requests of people from K17: kept in the database of the component, carried out by its duties in steps, confirmed until K17 has the result.
+- An erasure that K17 asks for a second time, because K02 has erased the person only after the component had confirmed.
 - Legal holds: the question before every step of an erasure and before deletions at the end of retention.
 - Registry of the components that keep data of people, from `k17.holders.v1`.
 - Stand-in for K17, cases for every holder and a simulated holder for tests.

@@ -52,7 +52,8 @@ type Task struct {
 
 // Duty carries out one kind of request, or a step of it. What it writes in the transaction is kept
 // together with its answer; what it does elsewhere can happen again after a failure. After an error the
-// same step comes again. A step has 25 seconds: a duty with more to do returns GoesOn.
+// same step comes again. A step has 25 seconds: a duty with more to do returns GoesOn. An erasure can come
+// a second time after it was done, for what the component has learned about the person since.
 type Duty func(ctx context.Context, tx pgx.Tx, task Task) (Answer, error)
 
 // Duties has what the component does for each kind of request. All of them are there: K17 waits for an
@@ -126,7 +127,9 @@ func GoesOn(then time.Time, proof Proof) Answer {
 
 // confirmation is what K17 learns (Confirmation in k17.privacy.v1). It is empty before the first step.
 type confirmation struct {
-	Result       Result             `json:"result,omitzero"`
+	Result Result `json:"result,omitzero"`
+	// Round is the number of the asking; it is only set for K17.
+	Round        int                `json:"round,omitzero"`
 	Export       string             `json:"export_ref,omitzero"`
 	Evidence     []wire.EvidenceRef `json:"evidence,omitempty"`
 	Certificates []wire.ID          `json:"destruction_certificates,omitempty"`

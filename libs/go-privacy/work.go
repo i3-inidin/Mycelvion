@@ -128,10 +128,12 @@ func (h *Holder) step(ctx context.Context, request wire.ID) (stepped row, mine b
 
 // confirm tells K17 a result. The state after it counts only if K17 has not asked again meanwhile.
 func (h *Holder) confirm(ctx context.Context, found row, said confirmation, then state) error {
+	said.Round = found.round
 	path := map[string]string{"request": string(found.Request)}
 	_, err := h.parts.Calls.Call(ctx, "confirm", client.Input{Path: path, Body: said}, nil)
 	if received, refused := client.Received(err); refused && received.Class == problem.Conflict {
-		// K17 has a final result, or the request has ended. There is nothing left to say.
+		// K17 has a final result, a new round is on its way, or the request has ended. There is nothing to
+		// add to this one.
 		h.base.Log.Warn("confirmation not needed any more", "id", string(found.Request), "code", received.Code)
 		then, err = confirmed, nil
 	} else if err == nil {
