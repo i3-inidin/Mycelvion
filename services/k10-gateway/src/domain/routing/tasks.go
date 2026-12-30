@@ -22,8 +22,8 @@ const (
 
 // Limits bound the calls of a task type.
 type Limits struct {
-	// Part is the longest wait for the first part of an answer and for every later one; zero for
-	// answers that come as a whole. Whole is the time for all attempts of a call together.
+	// Part is the longest wait for the first part of an answer and for every later one. Whole is the
+	// time for all attempts of a call together.
 	Part, Whole time.Duration
 	// Output is the longest answer in tokens if the caller names none.
 	Output int
@@ -38,6 +38,8 @@ type kind struct {
 
 var (
 	usual = Limits{20 * time.Second, 2 * time.Minute, 4_096}
+	// whole is for answers that come in one part.
+	whole = Limits{Part: time.Minute, Whole: 2 * time.Minute}
 
 	kinds = map[string]kind{
 		"answer":     {text, best, usual},
@@ -47,8 +49,8 @@ var (
 		"code":       {text, best, Limits{20 * time.Second, 2 * time.Minute, 8_192}},
 		"reasoning":  {text, best, Limits{time.Minute, 2 * time.Minute, 16_384}},
 		"research":   {text, best, Limits{time.Minute, 3 * time.Minute, 16_384}},
-		"embed":      {"embedding", best, Limits{Whole: time.Minute}},
-		"rerank":     {"rerank", best, Limits{Whole: time.Minute}},
+		"embed":      {"embedding", best, whole},
+		"rerank":     {"rerank", best, whole},
 		"image":      {"image-out", best, Limits{}},
 		"transcribe": {"speech-in", best, Limits{}},
 		"speak":      {"speech-out", best, Limits{}},
@@ -62,6 +64,14 @@ func LimitsOf(task string) Limits { return kinds[task].limits }
 // context window and the reservation depend on it.
 func Tokens(bytes, messages int) int {
 	return (bytes+bytesPerToken-1)/bytesPerToken + tokensPerMessage*messages
+}
+
+// window returns how many tokens the model has to hold at a time.
+func (c Call) window() int {
+	if c.Longest > 0 {
+		return c.Longest
+	}
+	return c.Input + c.Output
 }
 
 // capabilities returns everything that a model must be able to do for the call.

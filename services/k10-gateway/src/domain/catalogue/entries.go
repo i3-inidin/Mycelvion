@@ -3,6 +3,7 @@
 package catalogue
 
 import (
+	"math"
 	"net/url"
 	"strings"
 
@@ -27,6 +28,10 @@ const (
 	// compatible is the only family whose servers can work without a credential.
 	compatible = "openai-compatible"
 	local      = "local"
+
+	perMillion = 1_000_000
+	// steps is the number of amounts that K16 tells apart within a cent (K16 LLD 2.1).
+	steps = 10_000
 )
 
 // Provider is a company or a model server that answers calls.
@@ -71,13 +76,15 @@ type Prices struct {
 	PerThousandCharacters *float64 `json:"per_1000_characters_cents,omitzero"`
 }
 
-// Cost returns what a call with so many tokens costs, in cents of a euro.
+// Cost returns what a call with so many tokens costs, in cents of a euro. It is rounded up to the
+// smallest amount that K16 counts, so that all who name the cost of a call name the same number.
 func (p Prices) Cost(input, output int) float64 {
 	cost := float64(input) * p.InputPerMTok
 	if p.OutputPerMTok != nil {
 		cost += float64(output) * *p.OutputPerMTok
 	}
-	return cost / 1_000_000
+	// The small number takes away what the calculation with fractions adds by itself.
+	return math.Ceil(cost*steps/perMillion-1e-6) / steps
 }
 
 // of returns the price that a capability needs besides the one for the input, and its name.

@@ -153,6 +153,11 @@ func TestWhichModelsMayTakeACall(t *testing.T) {
 			"vectors", with(func(c *Call) { c.Task, c.Output = "embed", 0 }), world{},
 			"vectors", "capability:home capability:large capability:small",
 		},
+		{
+			"many short texts for vectors",
+			with(func(c *Call) { c.Task, c.Input, c.Output, c.Longest = "embed", 50_000, 0, 100 }), world{},
+			"vectors", "capability:home capability:large capability:small",
+		},
 		{"any task", with(func(c *Call) { c.Task = "" }), world{}, "small large vectors home", ""},
 		{
 			"a class that few may have", with(func(c *Call) { c.DataClass = "restricted" }), world{},

@@ -166,8 +166,8 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 ### 3.3 Budget and fallback
 
 0. **Step token** (agent calls, ADR-0020): verify the token (audience `k10`, `stp`), consume its `jti` once in the replicated store, and check that the call's task type, model route and data class match the plan step; a mismatch ends the call with `k10.forbidden.step` and writes `t.step` with `refused`. The step has the action `model.use` and the target `k10:<task type>/<data class>/<routing hint, or default>`, e.g. `k10:summarise/confidential/default`. Derived tokens of an assistant step (`stp.drv`, K05 as outer actor) are consumed the same way, charged to the step's K16 reservation, and get no `t.step` of their own; K05 writes it (K02 LLD part 2, 4.1).
-1. Reserve the estimated cost in K16 for all applicable budgets. If refused, try the next cheaper candidate that meets the quality floor; if none, fail with `k10.forbidden.budget`.
-2. Call the provider. On error (timeout, 5xx, rate limit) the circuit breaker counts the failure and the router takes the next candidate from the phase 2 order (fallback), re-reserving if needed. At most 2 fallbacks per call, and none after the first part of an answer went to the caller: nobody gets an answer that two models wrote. Then the call ends with `k10.unavailable.answer_broken`. If the provider refuses the request itself, no other model is tried (`k10.invalid.model_input`).
+1. Reserve the estimated cost in K16 for all applicable budgets, for a minute longer than the call may take. If refused, try the next cheaper candidate that meets the quality floor; if none, fail with `k10.forbidden.budget`. What was reserved for a model that did not answer serves the next one if it is enough; otherwise K10 releases it first.
+2. Call the provider. On error (timeout, 5xx, rate limit) the circuit breaker counts the failure and the router takes the next candidate from the phase 2 order (fallback), re-reserving if needed. At most 2 fallbacks per call, and none after the first part of an answer went to the caller: nobody gets an answer that two models wrote. Then the call ends with `k10.unavailable.answer_broken`. If the provider refuses the request itself, no other model is tried (`k10.invalid.model_input`). Without an answer of any candidate the call fails with `k10.unavailable.providers`, whose origin is the failure of the last one.
 3. Commit the actual cost to K16; release the rest.
 4. Write `f.model` to K13 (model, provider, data class, routing rule, tokens, cost), and for agent calls `t.step` with result and actual duration, before returning the final part of the answer. For streaming, the evidence entry is written when the stream ends; if K13 fails then, the stream ends with an error event and the caller must discard the answer (I-03).
 
@@ -185,9 +185,9 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 | `code` | best | 20 s | 120 s | 8,192 |
 | `reasoning` | best | 60 s | 120 s | 16,384 |
 | `research` | best | 60 s | 180 s | 16,384 |
-| `embed`, `rerank` | best | – | 60 s | – |
+| `embed`, `rerank` | best | 60 s | 120 s | – |
 
-The limit of the first part holds for every attempt, and no later pause may be longer. The limit of the whole call holds for all attempts together, and the caller's deadline if it is earlier. 180 seconds is the longest life of a step token (ADR-0020).
+The limit of the first part holds for every attempt, and no later pause may be longer; vectors and scores come in one part. The limit of the whole call holds for all attempts together, and the caller's deadline if it is earlier. No further model is tried when it is over. 180 seconds is the longest life of a step token (ADR-0020).
 
 ### 3.5 Passages
 
@@ -205,7 +205,9 @@ K10 writes one `f.model` for every provider that received the call, because each
 | `failed` | No answer; the next candidate may have followed (`fallbacks` counts them) |
 | `refused` | One entry without a provider: no model may or can take the call. The problem that the caller gets refers to it |
 
-`left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`, `unknown` (a named model that is not in the catalogue or withdrawn). `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
+`left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`, `masking` (the model needs masking, and that is not possible), `unknown` (a named model that is not in the catalogue or withdrawn). `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
+
+`prompt_hash` is the SHA-256 of the canonical form (RFC 8785) of the request as the caller sent it, so whoever has the request can show that it belongs to the entry. Vectors and scores have no hash of their own.
 
 ---
 
@@ -256,7 +258,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Timeouts | Per task type (3.4) |
 | Egress | Only `k10-adapter` may reach provider hosts (network rule plus its own list of hosts, 1.1) |
 | Secrets | Provider credentials in K18, owner `k10-adapter`, rotated per provider policy. The adapter keeps the current version in memory, reads it again after its time, on `k18.secret.changed`, and once per minute at most when a provider refuses it |
-| Measurements | `providers.duration`: calls to providers by provider, operation and code |
+| Measurements | `providers.duration`: calls to providers by provider, operation and code. `costs.uncommitted`: calls whose cost K16 did not take, by model and code |
 | Local models | vLLM (Apache-2.0) with OpenAI-compatible API on GPU nodes, behind a companion (1.1); optional |
 
 ---
@@ -268,7 +270,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | K03 or K04 unreachable | Halt (503); never route without the data class decision and the admission |
 | K16 unreachable | Halt for budgeted calls; configurable grace (default 0) |
 | K13 unreachable | Halt (I-03) |
-| K16 does not take the commit after a complete answer | The caller gets the answer; the amount is in `f.model`, in the log and in a metric, and the reservation ends by itself |
+| K16 does not take the commit after an answer | The caller gets the answer. The amount is in `f.model`; an error in the log with the run and the counter `costs.uncommitted` say that K16 misses it. The reservation ends by itself |
 | Provider down | Circuit breaker, fallback within the allowed set |
 | All candidates down | `k10.unavailable.providers`, retryable |
 | Provider breaks off, or halt, during an answer | The call ends with an error; cost and evidence as in 3.3 and 3.6 |
@@ -320,6 +322,8 @@ Where the code knowingly differs from this design.
 
 | Design | Code | Why |
 |---|---|---|
-| All operations (2) | Only the catalogue (5.1) and `GET /v1/models` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
+| All operations (2) | The catalogue (5.1), `GET /v1/models` and `POST /v1/embeddings` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
+| Step tokens (3.3) | A call of an agent answers `k10.unavailable.not_built` | One piece after the other |
+| Masking (4) | A model that needs it is left out with the reason `masking`; if no other one remains, the call is refused with `k10.unavailable.masking` | One piece after the other |
 | Five families (1.2) | `openai-compatible` and `mistral`; a call for another one is answered with `k10.unavailable.not_built` | One piece after the other |
 | Providers show classical certificates, a registered exception (1.1; guideline 7.6) | `k10-adapter` accepts only certificates with ML-DSA, and no commercial provider has one yet. In front of such a provider the operator puts a TLS proxy with a certificate for the provider's host name from an authority of the operator, which is then the trust anchor; the proxy checks the provider's own certificate. It sees questions, answers and the credential and needs the same protection as the adapter. Model servers in the installation need none of this | The check that all units pass allows no exception for a single unit yet. When it does, the adapter gives up the setting `tlsauth=pq`, counts every use in `mycelvion.k10.tls.classical_handshakes`, and this row becomes the entry of the exception. Review 30 Jun 2027 |

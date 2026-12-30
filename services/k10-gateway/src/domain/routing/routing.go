@@ -26,6 +26,12 @@ const (
 	byName       = "unknown"
 )
 
+// The data classes from which on a model may get personal data without a mask (K10 LLD 4).
+const (
+	restricted      = "restricted"
+	personalSpecial = "personal-special"
+)
+
 // Call is what the choice of a model depends on.
 type Call struct {
 	// Task is the task type; empty means a question about models for any task.
@@ -39,6 +45,9 @@ type Call struct {
 	Features []string
 	// Input is the estimated number of tokens that go in, Output that of the longest answer.
 	Input, Output int
+	// Longest is the estimate for the longest of several texts that the model takes one by one. It is
+	// zero when everything goes in together.
+	Longest int
 	// Hint is the mode that the caller wants, or nothing.
 	Hint string
 }
@@ -52,6 +61,11 @@ type Offer struct {
 	Provider catalogue.Provider
 	// DataClasses are those that the catalogue and the admission leave the model.
 	DataClasses []string
+}
+
+// Unmasked reports whether the model may get personal data as it is (K10 LLD 4).
+func (o Offer) Unmasked() bool {
+	return slices.Contains(o.DataClasses, restricted) || slices.Contains(o.DataClasses, personalSpecial)
 }
 
 // LeftOut is a model that may not take a call, with the first reason that was found.
@@ -163,7 +177,7 @@ func unfit(model catalogue.Model, call Call, guide guidance) string {
 		}
 	}
 	tooLong := model.MaxOutputTokens > 0 && call.Output > model.MaxOutputTokens
-	if tooLong || call.Input+call.Output > model.ContextWindow {
+	if tooLong || call.window() > model.ContextWindow {
 		return byContext
 	}
 	if !guide.allows(model) {

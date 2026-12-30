@@ -3,3 +3,5 @@ contracts/k10-events.asyncapi.yaml -> src/api/generated/k10.events.v1.json
 contracts/k10-errors.yaml -> src/api/generated/k10.errors.v1.json
 contracts/k04-registry.openapi.yaml -> src/adapters/registry/generated/k04.registry.v1.json
 contracts/k04-events.asyncapi.yaml -> src/adapters/registry/generated/k04.events.v1.json
+contracts/k10-provider.openapi.yaml -> src/adapters/carrier/generated/k10.provider.v1.json
+contracts/k16-budget.openapi.yaml -> src/adapters/budget/generated/k16.budget.v1.json

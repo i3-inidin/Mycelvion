@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k10-errors.yaml by tools/contracts/generate.py",
  "contract": "k10.errors.v1",
- "version": "0.3.0",
+ "version": "0.3.1",
  "consumers": [
   "all"
  ],
@@ -13,7 +13,7 @@
    "reaction": "abort",
    "evidence": true,
    "person_message": "not_allowed",
-   "admin_message": "No model is allowed for this task type and data class, or none of the allowed ones is healthy. The candidates and why each was left out are in the evidence entry.",
+   "admin_message": "No model may take this task type and data class. The evidence entry says why each one was left out.",
    "alert": "warning"
   },
   {
