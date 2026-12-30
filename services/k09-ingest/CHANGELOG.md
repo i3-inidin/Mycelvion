@@ -7,3 +7,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
+- Items, their rights, their deletion and the sync state of sources, from the connector into the store and the metadata.
