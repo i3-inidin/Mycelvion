@@ -12,3 +12,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Consumers of events.
 - Package `sample`: messages that match a contract, for tests.
 - Multipart bodies: their parts are checked as the fields of the request, read and written.
+- A file in an answer can be empty.

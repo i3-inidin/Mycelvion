@@ -33,6 +33,7 @@ const (
 	formType    = "application/x-www-form-urlencoded"
 	partsType   = "multipart/form-data"
 	streamType  = "text/event-stream"
+	fileType    = "application/octet-stream" // the only content that can be empty
 )
 
 // Operation is one operation of an OpenAPI contract.
@@ -264,7 +265,7 @@ func (o *Operation) CheckResponse(status int, contentType string, body []byte) e
 		return &Fault{"answer", []string{fmt.Sprintf("status %d is not in the contract", status)}}
 	}
 	if len(content) == 0 || len(body) == 0 {
-		if len(content) == 0 && len(body) == 0 {
+		if _, file := content[fileType]; len(body) == 0 && (file || len(content) == 0) {
 			return nil
 		}
 		return &Fault{"answer", []string{"has a body where none is expected, or none where one is"}}
