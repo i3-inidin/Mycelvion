@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.10 (the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.11 (what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -73,6 +73,7 @@ The contract also lists the measurements that all units have, and those of singl
 |---|---|---|
 | `requests.duration` | operation, caller, code, alert | Requests the unit answered, by duration. `alert` is what the error catalogue wants K15 to do with the code (ADR-0042): `none`, `warning` or `page` |
 | `calls.duration` | provider, operation, code | Requests the unit sent, by duration |
+| `refusals` | agent, tool, action_type, code | What agents wanted and did not get, because it was refused, halted or failed. Every request of an agent that ends with an error counts by itself, without tool and type of the action. A crossing that refuses inside an answer, such as K11 with a declared action, counts it and names both |
 | `ready`, `notices` | – | 1 if the unit is ready; number of faults that need an administrator |
 | `certificate.remaining` | – | Seconds until the certificate of the unit ends |
 | `clock.error` | – | Largest error in seconds that the clock of the machine can have, as its kernel says; it grows while no time server is heard |

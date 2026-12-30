@@ -89,6 +89,8 @@ type Record struct {
 	Code string
 	// Origin is the code of the first cause when the error came from another component.
 	Origin string
+	// Agent is the agent whose request it was, if its token is valid.
+	Agent string
 	// Duration is the time until the answer was there; a stream can stay open much longer.
 	Duration time.Duration
 
@@ -361,6 +363,10 @@ func (s *Server) report(record Record, failure *problem.Problem) {
 		if failure.Class == problem.Internal {
 			level = slog.LevelError
 		}
+	}
+	if token := record.call.Token; token != nil {
+		agent, _ := token.Agent()
+		record.Agent = string(agent)
 	}
 	s.settings.Log.Log(context.Background(), level, "request answered", attributes...)
 	if s.settings.Observe != nil {

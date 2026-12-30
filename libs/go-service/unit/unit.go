@@ -169,7 +169,7 @@ func (b *Base) Serve(settings server.Settings) (Handler, error) {
 		b.Telemetry.Served(telemetry.Step{
 			Operation: record.Operation, Peer: record.Caller, Run: record.Run, Trace: record.Trace,
 			Started: record.Started, Duration: record.Duration, Code: record.Code, Origin: record.Origin,
-			Alert: known.Alert,
+			Alert: known.Alert, Agent: record.Agent,
 		})
 	}
 	return server.New(settings)

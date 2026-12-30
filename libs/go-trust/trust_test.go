@@ -22,9 +22,13 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-const person = "p-01h2xcejqtf2nbrexx3vqjhp41"
+const (
+	person = "p-01h2xcejqtf2nbrexx3vqjhp41"
+	agent  = "a-01h2xcejqtf2nbrexx3vqjhp42"
+)
 
 var testContract = contract.MustLoad([]byte(`{"contract": "k09.test.v1", "version": "0.1.0", "consumers": ["all"],
  "operations": [{"id": "guarded", "method": "POST", "path": "/v1/guarded",
@@ -106,6 +110,23 @@ func TestAPersonsRequestThroughTheWholeKernel(t *testing.T) {
 	if err := started.Stop(); err != nil {
 		t.Errorf("ordered end gives %v", err)
 	}
+}
+
+func TestWhatAnAgentDoesNotGetIsCounted(t *testing.T) {
+	kernel := trusttest.New(t)
+	started := kernel.Start(component(t), nil)
+	calls := kernel.Client("k06", client.Provider{
+		Workload: "k09", Address: started.Address(), Contract: testContract,
+	}, kernel.Issuer.Session(callctx.Token{
+		Subject: person, Actor: &callctx.Actor{Subject: agent, Runtime: wire.NewID()}, Delegation: wire.NewID(),
+		Autonomy: "supervised", Step: &callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
+	}))
+	if _, err := calls.Call(servicetest.Run(t), "guarded", client.Input{}, nil); err == nil {
+		t.Error("K09 does what no rule of K03 allows")
+	}
+	kernel.Collector.Await(t, "k09", `"mycelvion.k09.refusals"`,
+		`{"key":"agent","value":{"stringValue":"`+agent+`"}}`,
+		`{"key":"code","value":{"stringValue":"k09.forbidden.denied"}}`)
 }
 
 func TestAMissingAddressEndsTheStart(t *testing.T) {
