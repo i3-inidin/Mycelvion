@@ -163,8 +163,9 @@ jobs:
             tools/stand/go.mod
             tools/stand/go.sum
       - name: Build the stand
+        # It also runs in containers that have no C library.
         working-directory: tools/stand
-        run: go build -o "$RUNNER_TEMP/stand" ./src
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/stand" ./src
       - name: Show the connections of all units
         run: '"$RUNNER_TEMP/stand" edges'
       - name: Build the images of all services

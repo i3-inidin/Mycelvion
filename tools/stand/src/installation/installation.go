@@ -3,9 +3,11 @@
 package installation
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -20,6 +22,8 @@ type Installation struct {
 	Units []Unit
 	// Companion is the unit that stands before programs; nil when there is none.
 	Companion *Unit
+	// Groups are the groups of people that the shipped rules of K03 name.
+	Groups []string
 
 	contracts map[string]*contract.Contract
 	providers map[string]string
@@ -46,10 +50,27 @@ func Load(repository fs.FS) (*Installation, error) {
 			loaded.Companion = &unit
 		}
 	}
-	if err := loaded.readContracts(repository); err != nil {
+	if err := errors.Join(loaded.readContracts(repository), loaded.readGroups(repository)); err != nil {
 		return nil, err
 	}
 	return loaded, loaded.check()
+}
+
+// namedGroup finds the groups in the rules of K03.
+var namedGroup = regexp.MustCompile(`\bGroup::"([^"]+)"`)
+
+// readGroups finds out which groups of people the shipped rules give rights to.
+func (i *Installation) readGroups(repository fs.FS) error {
+	rules, err := fs.ReadFile(repository, "contracts/k03-policies/default.cedar")
+	if err != nil {
+		return err
+	}
+	for _, found := range namedGroup.FindAllSubmatch(rules, -1) {
+		i.Groups = append(i.Groups, string(found[1]))
+	}
+	slices.Sort(i.Groups)
+	i.Groups = slices.Compact(i.Groups)
+	return nil
 }
 
 // readContracts loads the contracts that the units name from the files that services and libraries

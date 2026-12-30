@@ -3,6 +3,7 @@ package installation_test
 import (
 	"io/fs"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -12,8 +13,9 @@ import (
 
 const repository = "../../../.."
 
-// contracts are generated files of the repository that the tests need.
+// contracts are files of the repository that the tests need.
 var contracts = []string{
+	"contracts/k03-policies/default.cedar",
 	"libs/go-trust/halt/generated/k14.halt.v1.json",
 	"libs/go-trust/evidence/generated/k13.evidence.v1.json",
 	"services/k05-assistant/src/api/generated/k05.assistant.v1.json",
@@ -48,6 +50,9 @@ func TestTheUnitsOfTheRepositoryFitTheirContracts(t *testing.T) {
 	}
 	if edges := loaded.Edges(); !strings.Contains(edges, "k05-assistant (k05) provides k05.assistant.v1\n") {
 		t.Errorf("the assistant is missing in\n%s", edges)
+	}
+	if !slices.Contains(loaded.Groups, "auditors") || !slices.IsSorted(loaded.Groups) {
+		t.Errorf("the rules name the groups %q", loaded.Groups)
 	}
 }
 
