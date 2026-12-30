@@ -27,7 +27,7 @@ var proof = wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}
 
 // world answers for K02, K13, K14 and the policies, and remembers what it was asked.
 type world struct {
-	t      *testing.T
+	t      testing.TB
 	engine *Engine
 
 	people map[wire.Pseudonym]*facts.Principal
@@ -43,7 +43,7 @@ type world struct {
 
 // newWorld has the shipped policies plus sets of an area, and three active people: clara leads anna,
 // and bob is in no group.
-func newWorld(t *testing.T, area ...*policy.Set) *world {
+func newWorld(t testing.TB, area ...*policy.Set) *world {
 	t.Helper()
 	product, err := policy.ReadShipped()
 	if err != nil {

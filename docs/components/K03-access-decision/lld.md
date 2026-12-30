@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.11 (typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 30 Dec 2026, draft 0.12 (deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -122,7 +122,7 @@ The effective autonomy is min(delegation autonomy, agent ceiling). It enters the
 
 ### 3.4 Reasons
 
-A denial names its step and one code of this closed list, in the answer and in `f.access`. The codes are for the evidence and the log of the crossing; people and agents never see them.
+A denial names its step and one code of this closed list, in the answer and in `f.access`. The codes that end in `_closed` belong to section 13. The codes are for the evidence and the log of the crossing; people and agents never see them.
 
 | Step | Codes |
 |---|---|
@@ -233,7 +233,7 @@ Catalogue changes follow the same lifecycle as policy sets (second person, K13 e
 
 ## 7. Per-hit decisions for retrieval (I-04)
 
-K09 calls `DecideBatch` (gRPC) with up to 1,000 hits for action `read`, each with its indexed attributes, immediately before releasing them to K05. K03 evaluates every item against the same policy version and facts snapshot and returns one boolean per item. K09 drops denied hits silently, without counts or placeholders (Mnemosarch pattern), and writes its own per-hit `f.retrieval.evidence` entries; K03 writes one `k03.decision.batch` entry with a hash over IDs and results, so the two can be matched. The hash is SHA-256 over the canonical JSON (RFC 8785) of the list of `[id, result]` in request order.
+K09 calls `DecideBatch` (gRPC) with up to 1,000 hits for action `read`, each with its indexed attributes, immediately before releasing them to K05. K03 evaluates every item against the same policy version and facts snapshot and returns one boolean per item. K09 drops denied hits silently, without counts or placeholders (Mnemosarch pattern), and writes its own per-hit `f.retrieval.evidence` entries; K03 writes one `k03.decision.batch` entry with a hash over IDs and results, so the two can be matched. The hash is SHA-256 over the canonical JSON (RFC 8785) of the list of `[id, result]` in request order. A question has at most 4 MB; a caller whose hits need more, because very many groups may read them, asks several times.
 
 **Task plans (ADR-0020).** K02 asks K03 for every step of a plan before it is signed (batch decision with the plan's principal, agent, purpose, data class and targets); the decision references go into the plan. At call time the crossing asks again with the step token, so a policy change between signing and use still applies.
 
@@ -312,3 +312,18 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | L03-9 | Changing catalogues in a running installation (6) has no operation in the contract | Add it with the policy administration of catalogues; until then the shipped catalogue applies |
 | L03-10 | K08 may block an activation after a regression in shadow (K08 LLD 6.1), but no operation takes its verdict | K08 reports to the approvers; decide with K08 whether K03 waits for it |
 | L03-11 | K02 has operations for area administrators (approving service accounts, reassigning agents, revoking another person's plan; K02 LLD 6.5 and part 3), but the schema has no action for them | An action per duty on the account or agent, and a default rule for a group `area-admins`, with the K02 operations |
+
+---
+
+## 13. Deviations of the code from this design
+
+| Design | Code | Reason |
+|---|---|---|
+| Decisions and evidence over gRPC (1, 7, 8) | REST for both; `decision.proto` stays the target | gRPC and Protobuf are not on the list of ADR-0041. To be decided with measured latency before K09 is built |
+| Evidence of several decisions grouped within 5 ms (8) | One call to K13 per decision | Same |
+| Receivers ignore unknown members (interface catalogue 2) | K03 refuses them | Each could be the one that restricts (2) |
+| Step 4 checks agent, delegation and plan step | Every token with an actor and every service account is denied with `agents_closed` | K02 does not offer these facts yet |
+| Step 5 asks K04 | `model.use` is denied with `admission_closed` | There is no registry yet |
+| Policy sets of areas, changes of catalogues (5.2, 6), administration as its own deployment (1) | The shipped sets and catalogues apply in every area; the operations answer `not_built` | Built next |
+| Feature-bound rules follow the state of K18 (5.1) | They never apply | Nothing asks K18 yet; unknown is off |
+| Explanations (10) | `not_built` | L03-7 |
