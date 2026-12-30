@@ -110,7 +110,7 @@ func TestTheUnitSaysWhatACallerFromOutsideHasToDo(t *testing.T) {
 			return callctx.NewCall("system.push"), settings.Catalogue.New("unavailable.overloaded")
 		}
 	})
-	if status := running.push("", `{"text":"a"}`); status != http.StatusServiceUnavailable {
+	if status := running.push("", `{"text":"a"}`); status != http.StatusTooManyRequests {
 		t.Errorf("status %d", status)
 	}
 	if record := <-running.records; record.Code != "k09.unavailable.overloaded" || record.Run == "" {
