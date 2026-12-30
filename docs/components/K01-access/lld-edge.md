@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 |
+| **Version** | 30 Dec 2026, draft 0.3 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -25,6 +25,16 @@ External customers and callers never come this way; they have their own entries 
 - **One audience.** The tokens of all channels are made out to `k01`: K02 knows only components as audiences. What a program may do follows from its scope and from the rights of the person, not from the channel for which it got its token.
 - **People only.** K01 refuses a token with an agent in its actor chain. Agents ask K05 themselves, with a step token of their plan (K02 LLD part 2, 4.1). For AI applications that people use as MCP clients, part 1, 2.3 says what they may do.
 - **K01 makes the context.** Every call from outside gets its purpose, run and trace here. What the caller sends for them is not read: the purpose is part of every decision about rights, and the run is how the evidence chain finds everything that belongs to a call. Each answer names its run in the header `Mycelvion-Run`.
+
+The operation says what somebody wants, so it has the purpose:
+
+| Purpose | Operations of `k01.api.v1` and `k01.web.v1` |
+|---|---|
+| `answer-question` | Conversations, questions, search, passages |
+| `act-on-behalf` | Tasks of the personal assistant, requests to agents |
+| `personal-memory` | What belongs to the person: delegations, budgets, assistant, referrals, standing orders, inbox, activity, and the directory of agents |
+| `audit` | Requests about the person's own data (`privacyRequest`) |
+| `system.sessions` | The session itself: `getSession`, `chooseArea`, `signOut` |
 
 ## 2. Signing in
 
@@ -77,7 +87,9 @@ sequenceDiagram
 
 There is no name, no address and no description of the browser, and no access token.
 
-**Tokens.** With the id_token an instance gets an access token for K01 itself in the chosen area, and exchanges it for the component it is about to call. Both stay in memory. A token for a component never lives longer than the one it comes from, so K01 gets a new one for itself when less than half of its life is left. When K02 gives none any more, the session is over. When K02 cannot be asked, the session stays and the call fails with `halted.provider` or `unavailable.provider`; what K01 already has works until it runs out.
+**Tokens.** With the id_token an instance gets an access token for K01 itself in the chosen area, and exchanges it for the component it is about to call. Both stay in memory. A token for a component never lives longer than the one it comes from, so K01 gets a new one for itself when less than half of its life is left. K01 checks its token against the cut-off list with every request, as every component does with the tokens of its callers. If something it names was revoked, K01 asks for a new one. When K02 gives none any more, the session is over. When K02 cannot be asked, the session stays and the call fails with `halted.provider` or `unavailable.provider`; what K01 already has works until it runs out.
+
+**During a halt** nothing works that needs a token, but the application can still say what is going on: `getSession` and `signOut` need nobody but K01.
 
 **Several areas.** Somebody with several areas works in one of them at a time (I-15); `chooseArea` changes it. Without a choice it is the first one in alphabetical order, as in K02.
 

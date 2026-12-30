@@ -3,7 +3,7 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.11.0
+version: 0.12.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -142,6 +142,8 @@ system_purposes:
     description: Ask what is admitted, and read entries and manifests (K04)
   - id: system.sign-in
     description: Let a person sign in, from the first request to the begin of the session (K01 LLD part 4, 2)
+  - id: system.sessions
+    description: Tell a person about their session in the web application, change it and end it (K01 LLD part 4, 3)
 scope_patterns:
   # Resource part of a delegation scope <mode>:<resource> (K03 LLD 3.2). Closed list: K02
   # refuses other patterns when a delegation is created. covers: what a request's resource
