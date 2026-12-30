@@ -14,9 +14,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Package `program`: requests to programs that are not ours, and a watch over them.
 - Package `deletion`: deletes an object with its number, its proof and its event.
 - `HasText`: which formats have text that K09 can read.
+- Passages, derivatives with their inputs, and work that waits, fails or is given up, with their tables and queries in `records`.
+- Package `fulltext`: passages in OpenSearch.
 
 ### Changed
 
+- A deletion names the derivatives that are invalid with it, in its proof and with an event for each.
+- An answer of a program that is too large counts as a wrong answer, not as a missing program.
 - The store for originals that Mycelvion brings along needs no access key in the settings.
 
 ### Fixed

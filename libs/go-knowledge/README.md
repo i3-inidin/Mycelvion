@@ -6,11 +6,12 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 
 | Package | What it does |
 |---|---|
-| `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, data class, age of rights, trust. No access to any store |
+| `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, passages, derivatives, work that waits, data class, age of rights, trust. No access to any store |
 | `records` | The metadata in PostgreSQL: schema, transactions, queries |
 | `journal` | Events of a change, sent after it through the outbox |
 | `deletion` | The one way to delete an object: next number, proof, effect, event |
 | `originals` | Originals in an S3-compatible store, sealed with a data key per revision |
+| `fulltext` | Passages in OpenSearch, one index per area and generation: put, find, hide, remove |
 | `program` | Requests to the programs that are not ours, behind their companions, and a watch over them |
 | `knowledgetest` | These programs in containers, and a component that hears the events of K09; for tests only |
 
@@ -32,7 +33,7 @@ Not a program.
 
 ## Test
 
-Runs in CI: `tools/ci/check-go.sh libs/go-knowledge`. The tests need Docker: those of `records` start the PostgreSQL image pinned in [go-store](../go-store/README.md), those of `originals` the store Garage pinned in `knowledgetest`.
+Runs in CI: `tools/ci/check-go.sh libs/go-knowledge`. The tests need Docker: those of `records` start the PostgreSQL image pinned in [go-store](../go-store/README.md), those of `originals` and `fulltext` the programs pinned in `knowledgetest`, with the settings from their directories in [`services/`](../../services/).
 
 ## Configuration
 
@@ -45,12 +46,14 @@ Settings of the database as in [go-store](../go-store/README.md), with the prefi
 | `MYCELVION_K09_ORIGINALS_REGION` | `garage` | Region the store expects in signatures |
 | `MYCELVION_K09_ORIGINALS_ACCESS_ID` | – | Name of the access key for an S3 service of the operator. Without it the unit uses the key of [k09-originals](../../services/k09-originals/README.md), which is public |
 | `MYCELVION_K09_ORIGINALS_ACCESS_FILE` | – | File with this access key; needed when a name is set |
+| `MYCELVION_K09_K09_SEARCH_ADDRESS` | – | Address of the companion of the full-text index. Without it the unit starts, but nothing is put into the index or found in it |
 
 ## Operations
 
 - Both units bring the schema to their version at the start; one of them does it, the other waits. During an update the older unit keeps running, so a step of the schema never breaks the version before it.
 - Health notice `events of changes`: events wait because the event transport does not take them. Either unit sends those of both.
 - Health notice `k09-originals`: the store for originals does not answer, or it refuses the access key.
+- Health notice `k09-search`: the full-text index does not answer.
 
 ## Security notes
 
@@ -59,4 +62,5 @@ Settings of the database as in [go-store](../go-store/README.md), with the prefi
 - A deletion takes the name, the readers and the wrapped keys of an item with it in the same transaction. What stays are hashes, by which content that was erased is recognised.
 - The store for originals gets only sealed content under names that say nothing. Every revision has a data key of its own under `k09.data`; once its wrapped form is deleted, no copy of the original can be opened.
 - Signatures for the store are HMAC-SHA-256, as its protocol demands. They give access to the bucket and protect nothing else. The access key of the store that Mycelvion brings along is in the code: its companion decides who gets in, not the key.
-- Errors of the database and of the programs reach the log, never a caller.
+- The full-text index holds texts and titles in the clear, because no search works without them. What it returns is only a hint: a unit releases a passage only after it has compared its hashes with the metadata and K03 has decided.
+- Errors of the database and of the programs reach the log, never a caller. Of an error of the full-text index only its kind does, because its text can have content in it.
