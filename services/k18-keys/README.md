@@ -12,7 +12,7 @@ The unit is a hull: identity, contract and errors are real, and every operation 
 |---|---|---|
 | `k18.key-service.v1` | 0.6 | provided |
 | `k18.errors.v1` | 0.2 | the errors of the unit |
-| `k18.key-rules.v1` | 0.1 | which component may do what with which key; compiled in |
+| `k18.key-rules.v1` | 0.2 | which component may do what with which key; compiled in |
 | `k02.identity.v1` | – | called through [rust-trust](../../libs/rust-trust/README.md) for the list of revocations |
 
 ## Run locally

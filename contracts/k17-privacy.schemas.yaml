@@ -275,7 +275,11 @@ $defs:
       since:
         description: When the second person confirmed it
         $ref: "common.yaml#/$defs/Timestamp"
-      review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+      review_due:
+        description: >
+          When somebody has to look whether the hold is still needed. A rejected release has done that; the
+          next review is six months after it.
+        $ref: "common.yaml#/$defs/Timestamp"
       steps:
         description: Every change with its person, the oldest first
         type: array

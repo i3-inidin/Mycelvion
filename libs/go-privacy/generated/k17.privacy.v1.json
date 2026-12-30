@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.6.0",
+ "version": "0.6.1",
  "consumers": [
   "k01",
   "k02",
@@ -1751,6 +1751,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "review_due": {
+      "description": "When somebody has to look whether the hold is still needed. A rejected release has done that; the next review is six months after it.\n",
       "$ref": "#/$defs/common.Timestamp"
      },
      "steps": {
