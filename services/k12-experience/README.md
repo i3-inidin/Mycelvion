@@ -4,7 +4,7 @@
 
 Records what runs have shown and gives back what helps with a task. Design: [HLD](../../docs/components/K12-learning-loop/hld.md), [LLD](../../docs/components/K12-learning-loop/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k12.unavailable.not_built` until it is built.
+The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k12.unavailable.not_built` until it is built. The rules and the tables of run records are there, but nothing uses them yet.
 
 ## Contracts
 
@@ -20,7 +20,7 @@ The unit runs in a container with the other units of an installation; it needs K
 
 ## Test
 
-`go test ./...` in this directory; no containers. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts.
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL in a container. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts.
 
 ## Configuration
 

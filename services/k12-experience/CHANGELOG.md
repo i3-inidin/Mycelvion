@@ -7,3 +7,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
+- Rules of run records: which component can send which origin, and how many parts are signals to learn from.
+- Run records and feedback in a database, in which people are only keyed hashes; the keys hold for one area and one
+  year and are sealed in K18.
