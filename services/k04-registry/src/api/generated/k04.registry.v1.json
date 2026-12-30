@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.openapi.yaml contracts/k04-registry.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.openapi.yaml contracts/k04-registry.schemas.yaml contracts/k07-definition.schema.yaml by tools/contracts/generate.py",
  "contract": "k04.registry.v1",
- "version": "0.5.1",
+ "version": "0.6.0",
  "consumers": [
   "k01",
   "k02",
@@ -321,12 +321,27 @@
      "in": "header",
      "required": true,
      "schema": "op.listVersions.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.listVersions.parameter.after"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listVersions.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listVersions.200"
+    },
+    "400": {
+     "application/problem+json": "op.listVersions.400"
     },
     "404": {
      "application/problem+json": "op.listVersions.404"
@@ -1586,6 +1601,9 @@
      "$ref": "#/$defs/k04-registry.Version"
     }
    },
+   "op.listVersions.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listVersions.404": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -1600,6 +1618,15 @@
    },
    "op.listVersions.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.listVersions.parameter.after": {
+    "$ref": "#/$defs/k04-registry.SemVer"
+   },
+   "op.listVersions.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 15,
+    "default": 10
    },
    "op.registerVersion.request": {
     "$ref": "#/$defs/k04-registry.VersionNew"
@@ -1778,9 +1805,12 @@
       ]
      },
      "max_runtime": {
-      "type": "string",
-      "format": "duration",
-      "description": "Of one session"
+      "description": "Of one session",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k07-definition.Duration"
+       }
+      ]
      },
      "max_steps": {
       "type": "integer",
@@ -1828,6 +1858,11 @@
     "items": {
      "$ref": "#/$defs/k04-registry.Subject"
     }
+   },
+   "k07-definition.Duration": {
+    "description": "ISO 8601 duration in days, hours, minutes and seconds, at least one of them",
+    "type": "string",
+    "pattern": "^P(\\d+D(T(\\d+H(\\d+M)?(\\d+S)?|\\d+M(\\d+S)?|\\d+S))?|T(\\d+H(\\d+M)?(\\d+S)?|\\d+M(\\d+S)?|\\d+S))$"
    },
    "k04-registry.AdmissionState": {
     "description": "Superseded means that another version was admitted in its place. Only admitted lets anything run.\n",

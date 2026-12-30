@@ -15,9 +15,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/registry"
 )
 
-// standardPage is the number of items in a page when nobody asks for another one.
-const standardPage = 100
-
 // Changes carries out requests that change the registry.
 type Changes interface {
 	// Once runs the work of a request, everything of it or nothing. When the same request comes again,
@@ -45,6 +42,7 @@ func (a *Answers) Handlers() server.Handlers {
 	return server.Handlers{
 		"listEntries": a.listEntries, "registerEntry": a.registerEntry,
 		"getEntry": a.getEntry, "changeEntry": a.changeEntry,
+		"listVersions": a.listVersions, "registerVersion": a.registerVersion, "getVersion": a.getVersion,
 	}
 }
 
@@ -96,9 +94,9 @@ func explain(err error) error {
 }
 
 // pageSize returns how many items a page has. The contract has checked the number already.
-func pageSize(query url.Values) (int, error) {
+func pageSize(query url.Values, standard int) (int, error) {
 	if !query.Has("limit") {
-		return standardPage, nil
+		return standard, nil
 	}
 	return strconv.Atoi(query.Get("limit"))
 }

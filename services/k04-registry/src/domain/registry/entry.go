@@ -146,7 +146,8 @@ type Event string
 
 // The events of an entry.
 const (
-	Registered Event = "registered"
-	Changed    Event = "changed"
-	Retirement Event = "retired"
+	Registered   Event = "registered"
+	VersionAdded Event = "version_added"
+	Changed      Event = "changed"
+	Retirement   Event = "retired"
 )

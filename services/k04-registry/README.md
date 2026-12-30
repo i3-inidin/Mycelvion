@@ -4,13 +4,14 @@
 
 Keeps what may run on the platform: agents, models, tools, skills, knowledge spaces, apps and workflows, with their versions and with their admissions per area. Design: [HLD](../../docs/components/K04-registry-marketplace/hld.md), [LLD](../../docs/components/K04-registry-marketplace/lld.md).
 
-Built so far: the entries, with who answers for them. Every other operation answers `k04.unavailable.not_built`.
+Built so far: the entries, with who answers for them, and their versions. Every other operation answers `k04.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k04.registry.v1` | 0.5 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry` |
+| `k04.registry.v1` | 0.6 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion` |
+| `k04.manifest.v1` | 0.2 | checked when a version is registered |
 | `k04.events.v1` | 0.2 | published: `k04.entry.changed` |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
@@ -51,3 +52,4 @@ The notice `events of changes` in the health report says that the event transpor
 - K03 decides about every change and about everything a person reads. An entry that somebody may not read is answered like one that does not exist.
 - A change takes effect only when it is in the evidence chain. If the database fails after that, the chain names a change that did not take place; the caller got an error.
 - The database has pseudonyms, no names of people.
+- A manifest of an agent or a tool that ranks, scores or assesses people is refused (`k04.invalid.purpose`), and the refusal is in the evidence chain. No setting allows it.

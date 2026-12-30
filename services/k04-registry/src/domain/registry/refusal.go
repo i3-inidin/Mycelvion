@@ -9,11 +9,14 @@ type Reason string
 
 // The reasons.
 const (
-	InvalidRequest Reason = "invalid.request"
-	NotFound       Reason = "invalid.not_found"
-	KindNotEnabled Reason = "invalid.kind_not_enabled"
-	SubjectTaken   Reason = "conflict.subject_taken"
-	WrongState     Reason = "conflict.state"
+	InvalidRequest  Reason = "invalid.request"
+	NotFound        Reason = "invalid.not_found"
+	KindNotEnabled  Reason = "invalid.kind_not_enabled"
+	InvalidManifest Reason = "invalid.manifest"
+	InvalidPurpose  Reason = "invalid.purpose"
+	SubjectTaken    Reason = "conflict.subject_taken"
+	VersionExists   Reason = "conflict.version_exists"
+	WrongState      Reason = "conflict.state"
 )
 
 // Refusal is the answer to a request that the rules do not allow. The detail is for the caller.
@@ -38,6 +41,11 @@ func unknown() error {
 // Taken is the refusal of a second active entry for the same subject.
 func Taken() error {
 	return refuse(SubjectTaken, "another active entry of the kind and the area has this subject")
+}
+
+// Exists is the refusal of a version whose number the entry has already.
+func Exists() error {
+	return refuse(VersionExists, "the entry has this version already, and a version never changes")
 }
 
 // Denial says that K03 does not let the person behind the call do something.

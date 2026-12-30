@@ -11,6 +11,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k04-registry/src/domain/registry"
 )
 
+// standardPage is the number of entries in a page when nobody asks for another one.
+const standardPage = 100
+
 // listEntries answers with a page of entries.
 func (a *Answers) listEntries(ctx context.Context, request *server.Request) (*server.Answer, error) {
 	by, err := a.reader(ctx, request)
@@ -18,7 +21,7 @@ func (a *Answers) listEntries(ctx context.Context, request *server.Request) (*se
 		return nil, err
 	}
 	query := request.Query
-	limit, err := pageSize(query)
+	limit, err := pageSize(query, standardPage)
 	if err != nil {
 		return nil, err
 	}

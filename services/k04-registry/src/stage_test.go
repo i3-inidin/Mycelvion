@@ -118,6 +118,7 @@ type request struct {
 	component string
 	operation string
 	entry     wire.ID
+	version   string
 	query     url.Values
 	// key is the Idempotency-Key; every request that changes something has one of its own otherwise.
 	key  string
@@ -136,10 +137,8 @@ func (s *stage) do(wanted request, into any) string {
 	}
 	ctx, cancel := callctx.With(s.t.Context(), call)
 	defer cancel()
-	input := client.Input{Query: wanted.query, Body: wanted.body}
-	if wanted.entry != "" {
-		input.Path = map[string]string{"entry": string(wanted.entry)}
-	}
+	path := map[string]string{"entry": string(wanted.entry), "version": wanted.version}
+	input := client.Input{Path: path, Query: wanted.query, Body: wanted.body}
 	if wanted.body != nil {
 		key := wanted.key
 		if key == "" {

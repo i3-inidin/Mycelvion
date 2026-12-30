@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.11 (purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 30 Dec 2026, draft 0.12 (purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -61,7 +61,7 @@ The contract [`k04.manifest.v1`](../../../contracts/k04-manifest.schema.yaml) ha
 | `app` | standard app connected via K07: system, K09 connectors, action types (product types, or an action type package of the installation, ADR-0023, admitted with the app), inbound event types, workflow templates |
 | `workflow` | K07 workflow definition (steps, approvals, triggers), see [K07 LLD](../K07-workflows-apps/lld.md); its name is the subject and its version that of the registry |
 
-What the schema cannot say, K04 checks besides it: name and version of a workflow and name of a skill equal those of the entry; an organisational agent has at least risk class `limited`, a people-related one `high`; the namespace of an action type package is neither a prefix of the product nor that of another admitted package (K11 LLD 2.3). The contacts of an agent are not in its manifest, because they are entries of one installation: the request names them, the reviewer narrows them. A tool is admitted at most for the autonomy that its class, its guardian and its outcome guarantee allow (K11 LLD 2.1 and 2.4).
+What the schema cannot say, K04 checks besides it: name, version and purpose of a workflow and name of a skill equal those of the entry and the version; data classes are in the catalogue of K03; an organisational agent has at least risk class `limited`, a people-related one `high`; the namespace of an action type package is neither a prefix of the product nor that of another admitted package, and everything the package adds is inside it (K11 LLD 2.3). The contacts of an agent are not in its manifest, because they are entries of one installation: the request names them, the reviewer narrows them. A tool is admitted at most for the autonomy that its class, its guardian and its outcome guarantee allow (K11 LLD 2.1 and 2.4).
 
 ### 2.2 Version rules
 
@@ -155,7 +155,7 @@ Exports a version as a package: manifest, skill text, K08 test suite, signed wit
 | Code | Meaning |
 |---|---|
 | `k04.invalid.kind_not_enabled` | Kind not available in this build stage |
-| `k04.invalid.manifest` | Manifest fails the kind's schema |
+| `k04.invalid.manifest` | Manifest fails the kind's schema, or does not fit its entry or the catalogues |
 | `k04.invalid.purpose` | Manifest declares a purpose outside the boundary of ADR-0026 |
 | `k04.invalid.limits` | Limits or end date are wider than allowed |
 | `k04.conflict.subject_taken` | Another active entry of the kind and area has this subject |

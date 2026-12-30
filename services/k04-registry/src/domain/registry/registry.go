@@ -43,6 +43,8 @@ type Access interface {
 	Readable(ctx context.Context, entries []Entry, area wire.Area) ([]bool, error)
 	// Purpose says whether the installation has a purpose, and whether agents may work for it.
 	Purpose(ctx context.Context, id string) (known, agents bool, err error)
+	// DataClasses returns the data classes of the installation.
+	DataClasses(ctx context.Context) ([]string, error)
 }
 
 // Records are what is registered, for reading.
@@ -51,6 +53,10 @@ type Records interface {
 	Entry(ctx context.Context, id wire.ID) (*Entry, error)
 	// Entries returns the entries that a filter lets through, in the order of their registration.
 	Entries(ctx context.Context, filter Filter) ([]Entry, error)
+	// Version returns nil when the entry has no such version.
+	Version(ctx context.Context, entry wire.ID, number Number) (*Version, error)
+	// Versions returns the versions of an entry with lower numbers than the given one, newest first.
+	Versions(ctx context.Context, entry wire.ID, below Number, limit int) ([]Version, error)
 }
 
 // Book is the registry inside of one change. Everything a change writes takes effect together, and only
@@ -60,6 +66,8 @@ type Book interface {
 	Entry(ctx context.Context, id wire.ID) (*Entry, error)
 	// SaveEntry keeps an entry, proves what happened to it and announces it.
 	SaveEntry(ctx context.Context, happened Event, entry Entry) error
+	// AddVersion keeps a version, proves it and announces it. The number of a version is used once.
+	AddVersion(ctx context.Context, entry Entry, version Version) error
 }
 
 // Registry applies the rules.

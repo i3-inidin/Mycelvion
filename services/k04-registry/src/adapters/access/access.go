@@ -56,6 +56,19 @@ func (k *K03) Purpose(ctx context.Context, id string) (known, agents bool, err e
 	return known, purpose.AgentsAllowed, nil
 }
 
+// DataClasses implements registry.Access.
+func (k *K03) DataClasses(ctx context.Context) ([]string, error) {
+	catalogues, err := k.decisions.Catalogues(ctx)
+	if err != nil {
+		return nil, err
+	}
+	classes := make([]string, len(catalogues.DataClasses))
+	for index, class := range catalogues.DataClasses {
+		classes[index] = class.ID
+	}
+	return classes, nil
+}
+
 // resource describes an entry in one area as RegistryEntry of the policy schema.
 func resource(entry registry.Entry, area wire.Area) decision.Resource {
 	return decision.Resource{Type: "RegistryEntry", ID: string(entry.ID), Attributes: map[string]any{
