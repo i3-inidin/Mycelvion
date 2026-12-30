@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Added
 
 - The unit as a hull: identity, contracts, halts, evidence and events; its operations are not built yet.
+- Definitions, test cases with conditions in the Common Expression Language, the cases that every agent gets, and what a complete test set has.
 
 ### Changed
 

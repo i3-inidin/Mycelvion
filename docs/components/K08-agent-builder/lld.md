@@ -172,7 +172,7 @@ When an area skill, a K03 policy set or a K11 rule catalogue of an area changes,
 | Entity | Fields |
 |---|---|
 | `template` | id, name, manifest skeleton, suite, holdout suite (hidden), version; part of the product, not of the database |
-| `draft` | id, entry and area, template with version, manifest, suite (cases, threshold, repetitions), manifest hash, state hash, revision, created, updated, published version |
+| `draft` | id, entry and area, template, manifest, suite (cases, threshold, repetitions), manifest hash, state hash, revision, created, updated, published version |
 | `test_run` | id, entry, draft or version, reason (`author`, `publish`, `revalidation`), incident, state, manifest, cases, judge, report with hash, evidence, started by, started, ended |
 | `test` | run, case, repetition, state, number at K06, transcript, checks with results, costs, when its next step is due |
 | `call` | test, tool, arguments, whether there was a response |
