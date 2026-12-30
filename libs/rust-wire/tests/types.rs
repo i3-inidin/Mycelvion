@@ -74,9 +74,15 @@ fn a_version_that_no_key_has_is_not_a_version() {
 fn new_values_have_the_form_of_the_contract() {
     let id = Id::generate();
     assert_eq!(Id::parse(id.as_str()).unwrap(), id);
+    let hash = Hash::sha256(b"");
     assert_eq!(
-        Hash::sha256(b"").as_str(),
+        hash.as_str(),
         "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+    let octets = hash.octets();
+    assert_eq!(
+        (octets.len(), &octets[..4]),
+        (32, &[0xe3, 0xb0, 0xc4, 0x42][..])
     );
     let now = Timestamp::now();
     assert_eq!(Timestamp::parse(&now.to_string()).unwrap(), now);

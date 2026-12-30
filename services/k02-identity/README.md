@@ -6,24 +6,34 @@ Knows who somebody is and issues the access tokens of the platform. The customer
 
 Built so far:
 
-- the directory: the people of the IDM under pseudonyms, their groups and areas, and the list of what was cut off;
+- the directory: the people of the IDM under pseudonyms, their groups and areas, whom a source of knowledge names, and the list of what was cut off;
 - the tokens of components: on their own account, and for the person whose request they work on;
 - the connection to the IDM over OpenID Connect, with everything K02 checks there;
 - the way of a person from K01 to the IDM and back to K01 with a code;
-- the session of a person at K01, from the code to the sign-out.
+- the session of a person at K01, from the code to the sign-out;
+- the service at which the IDM pushes its people (SCIM 2.0).
+
+The program runs as one of several units, which share a database. `MYCELVION_K02_UNIT` says which one an instance is:
+
+| Unit | Certified as | Answers |
+|---|---|---|
+| `token` (without the setting) | `k02` | `k02.identity.v1`: everything that other components ask K02 |
+| `directory` | `k02-directory` | `k02.scim.v1`: what the customer's IDM pushes |
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.18 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.21 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components, `resolvePeople`; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
-| `k02.events.v1` | 0.2 | published |
-| `k02.configuration.v1` | 0.5 | read at the start |
+| `k02.events.v1` | 0.3 | published |
+| `k02.scim.v1` | 0.1 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
+| `k02.configuration.v1` | 0.6 | read at the start |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k15.telemetry.v1` | – | names of what the units report to K15, through [go-service](../../libs/go-service/README.md) |
 
-The unit is certified as `k02`, the name every caller checks. A component therefore needs one address, `K02_ADDRESS`, for everything it asks K02, `getFacts` included.
+The unit `token` is certified as `k02`, the name every caller checks. A component therefore needs one address, `K02_ADDRESS`, for everything it asks K02, `getFacts` included.
 
 ## Run locally
 
@@ -39,7 +49,8 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MYCELVION_K02_CONFIGURATION_FILE` | – | File with the configuration of the installation |
+| `MYCELVION_K02_UNIT` | `token` | Which unit the instance is: `token` or `directory` |
+| `MYCELVION_K02_CONFIGURATION_FILE` | – | File with the configuration of the installation, the same for all units |
 | `MYCELVION_K02_ISSUER` | – | Public address of K02, which browsers and the IDM reach as well (see below); it is the issuer in every access token |
 
 The configuration is a JSON document of the contract [`k02.configuration.v1`](../../contracts/k02-configuration.schema.yaml). It holds no secret:
@@ -90,6 +101,23 @@ A connection over which people sign in also has `sign_in`:
 4. `allowed_groups` has the groups whose members come in with their first sign-in. Without it, only people whom SCIM or the reconciler has brought can sign in.
 5. `subject_claim`, `groups_claim`, `scopes` and `discovery` are for IDMs that differ from the usual, e.g. `"subject_claim": "oid"`.
 
+### Letting the IDM push its people
+
+With SCIM, a change at the IDM has its effect at once: somebody who is disabled there loses their sessions and tokens here. A connection over which the IDM pushes has `scim`:
+
+```json
+"scim": {
+  "tokens": [{ "hash": "sha256:<64 hexadecimal digits>", "valid_until": "2027-03-31" }],
+  "groups": false
+}
+```
+
+1. An administrator makes the token from 256 random bits and puts only its hash here: `openssl rand -base64 32 | tr -d '\n' | tee token | sha256sum`. The file `token` goes to the IDM's administrator on a safe way and is deleted afterwards. K02 does not start with a token that is valid for more than 90 days. For a change without a gap, two tokens can be valid at once.
+2. The IDM's administrator enters the address `<ISSUER>/scim/v2` and the token. The edge of the installation passes this path on to the unit `directory`.
+3. **`externalId` must be the identifier that a sign-in brings** as `subject_claim`, and it must never change: at Microsoft Entra ID that is `objectId`, whose claim is `oid`. Entra ID maps another attribute to `externalId` by itself, so this mapping has to be changed before the first push.
+4. `groups` says whether the IDM pushes its groups as well. If it does not, every sign-in brings the groups of a person up to date.
+5. Somebody who is pushed may use the platform and needs no allowed group. What the IDM pushes is decided there, by assigning people to the application.
+
 ## Operations
 
 Health as in every unit. These notices in the health report need an administrator although the unit still works:
@@ -98,7 +126,9 @@ Health as in every unit. These notices in the health report need an administrato
 |---|---|
 | `evidence of changes` | K13 does not take the entries about people. Their changes are effective already; nobody else hears of them until K13 takes the entries |
 | `events of changes` | The event transport does not take events. Verifiers still learn within ten seconds from the list what was cut off |
+| `key for IDMs` | K18 has not made the key yet with which K02 proves itself at an IDM. K02 asks again every 10 seconds; until then nobody can finish a sign-in |
 | `sign-in over <connection>` | K02 cannot read the metadata or the keys of this IDM, or does not accept them. Nobody signs in over it; everything else works |
+| `SCIM of <connection>` | The last token of this IDM ends within 14 days, or has ended. After the end K02 takes nothing from this IDM, so somebody who is disabled there keeps their access here until the token is changed |
 
 Each says since when and why. Nothing has to be repeated by hand: K02 tries again by itself.
 
@@ -106,14 +136,19 @@ When somebody cannot sign in, K01 learns only what the person can do now. The lo
 
 The sessions of a person are over as soon as K02 learns that the IDM has suspended them. Restarting K02 ends none, because sessions are in the database.
 
+When the IDM reports an error of a push, it also shows the reason: K02 answers in the form of SCIM, with a sentence that names the attribute. Two answers have a cause outside the request. 503 means that K02 cannot work at the moment: the database or K18 does not answer, or the entries about earlier changes have waited for K13 for more than five minutes. The IDM repeats the push, and nothing is lost. 409 for a new person means that the IDM has pushed somebody with this `externalId` before.
+
 A component that gets no token learns only an error of OAuth. The reason is in the log line of the request, e.g. `no token: not_listed`, and in the evidence entry `k02.token.exchange`; [LLD 5.4](../../docs/components/K02-identity/lld.md) explains each reason.
 
 ## Security notes
 
-- Names and e-mail addresses are in the database only in sealed form, under a data key per person that K18 wraps. Logs, events and evidence have pseudonyms only.
+- Names and e-mail addresses are in the database only in sealed form, under a data key per person that K18 wraps. Events and evidence have pseudonyms only; logs and what K15 gets have not even these.
 - A person is known by issuer and immutable subject. The same e-mail address with another subject is another person.
 - A sign-in never brings back somebody whom SCIM, the reconciler or an administrator has suspended or removed.
 - A change that takes the platform away from somebody cuts off all their tokens in the same transaction.
+- The unit `directory` takes requests without a certificate, because no IDM has one of the platform. Only the bearer token of a connection opens it, and a token sees only the people of its own IDM. A certificate of a component opens nothing here.
+- The token of an IDM is at the IDM only. K02 has its hash, so neither the configuration nor the database gives anybody the means to push.
+- To find somebody by their user name, the database has a keyed hash of it, under a data key of its own that K18 wraps. The names themselves are only in the sealed document.
 - The key of the tokens never leaves K18. A token is signed, then recorded in K13, and only then given out.
 - A component can only exchange a token that was made out to it, and the new one is never worth more.
 - The values that a browser carries through a sign-in are random and good once, and the database has only their hashes. Only the browser that began a sign-in can finish it, and it goes back only to an address of the configuration.

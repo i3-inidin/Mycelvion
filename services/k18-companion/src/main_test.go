@@ -4,6 +4,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -82,6 +83,47 @@ func TestACompanionIsReadyAsLongAsItsProgramWorks(t *testing.T) {
 		if time.Now().After(end) {
 			t.Fatalf("without its program the companion says %+v", report)
 		}
+	}
+}
+
+func TestAProgramCallsAnotherThroughBothCompanions(t *testing.T) {
+	kernel := trusttest.New(t)
+	other := settingsOf(program(t))
+	other["PROGRAM_CALLERS"] = "k09-search"
+	settings := settingsOf(program(t))
+	settings["PROGRAM_REACHES"], settings["PROGRAM_OUTBOUND_LISTEN"] = "k09-originals", "127.0.0.1:0"
+	settings["K09_ORIGINALS_ADDRESS"] = kernel.Start(component("k09-originals"), other).Address()
+	started := kernel.Start(component("k09-search"), settings)
+	started.Address()
+	address := "http://" + started.Log.Attribute(t, "the program can call others", "address")
+	for path, want := range map[string]int{"/k09-originals/bucket": http.StatusOK, "/k13/": http.StatusForbidden} {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if response.StatusCode != want {
+			t.Errorf("%s gave the program status %d, not %d", path, response.StatusCode, want)
+		}
+		_ = response.Body.Close()
+	}
+	if entry := kernel.Chain.Only(t, "system.refused"); entry.Source != "k09-search" {
+		t.Errorf("the refusal was recorded by %q", entry.Source)
+	}
+}
+
+func TestNobodyElseGetsTheCertificateOfAProgram(t *testing.T) {
+	kernel, settings := trusttest.New(t), settingsOf(program(t))
+	settings["PROGRAM_REACHES"], settings["K09_ORIGINALS_ADDRESS"] = "k09-originals", "https://k09-originals:8443"
+	if err := kernel.Start(component("k09-search"), settings).Wait(); err == nil {
+		t.Error("the companion starts without a place for the calls of its program")
+	}
+	settings["PROGRAM_OUTBOUND_LISTEN"] = "0.0.0.0:0"
+	if err := kernel.Start(component("k09-search"), settings).Wait(); !errors.Is(err, errOpenToAll) {
+		t.Errorf("a listener for everyone gives %v", err)
 	}
 }
 

@@ -36,7 +36,7 @@ K02 needs `auth_time` from every IDM: cut-offs compare the time of the sign-in (
 
 If the IDM cannot be asked or does not recognise K02, that is no refusal of the person: K01 gets `temporarily_unavailable` (section 3), and the log has the IDM's error.
 
-**Keys for the IDM.** K02 signs its statement with `k02.external-token` in K18. The public keys are at `/v1/client-keys`. An IDM that reads them there (`jwks_uri`) notices a rotation, every 30 days, by itself.
+**Keys for the IDM.** K02 signs its statement with `k02.external-token` in K18. K18 makes this key only on request, so K02 asks for it as soon as there is a connection for sign-in, again and again until it is there; the health report says so (`key for IDMs`). The public keys are at `/v1/client-keys`. An IDM that reads them there (`jwks_uri`) notices a rotation, every 30 days, by itself.
 
 ## 2. What the administrator of the IDM sets up
 
@@ -144,7 +144,7 @@ Classical algorithms towards an external party (guideline 7.6):
 
 | Exception | External party | Why | Where its use shows | Review |
 |---|---|---|---|---|
-| K02 **verifies** RS256 with RSA keys of at least 2,048 bits in id_tokens, and ES256, ES384 and EdDSA. It never signs with RSA. ML-DSA-65 is accepted as well | The customer's IDM | IDMs sign with RSA by default and none is known to offer ML-DSA | Field `kind` of the log line `signature of the IDM accepted` | 30 Jun 2027 |
+| K02 **verifies** RS256 with RSA keys of at least 2,048 bits in id_tokens, and ES256, ES384 and EdDSA. It never signs with RSA. ML-DSA-65 is accepted as well | The customer's IDM | IDMs sign with RSA by default and none is known to offer ML-DSA | Field `algorithm` of the log line `signature of the IDM accepted`, which K15 gets as well | 30 Jun 2027 |
 | K02 **signs** its statement for the IDM with ES256 (`k02.external-token`) | The customer's IDM | IDMs do not verify ML-DSA | K18 records every use of the key | 30 Jun 2027 |
 
 What the design foresees and K02 cannot do yet:

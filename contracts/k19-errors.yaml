@@ -2,17 +2,82 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k19.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
-  Errors of the token service (K19 LLD 3). Codes that every component has are in
+  Errors of the token service (K19 LLD 8). Codes that every component has are in
   error-reasons.yaml.
 errors:
+  - code: forbidden.decision
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The decision K11 sent is not valid for this call: its signature or age, or it names another
+      person, agent, step, action or target than the access token or the question to K03. The log
+      names the check. K11 signs only what it has compared before, so this points to a fault in K11 or
+      to somebody who acts in its name.
+    alert: warning
+  - code: forbidden.reservation
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: try_again_later
+    admin_message: >
+      The reservation behind the decision is not open at K16: it has expired, was released or
+      committed, or is not one of this person. Usually too much time has passed since the check of the
+      limits; the agent declares the action again.
+    alert: none
+  - code: forbidden.too_late
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: try_again_later
+    admin_message: >
+      Less than 10 seconds would be left for the action, because the step token, the reservation or
+      something the step depends on is about to end. If this happens often, the estimates in the task
+      plans are too short or K11 waits too long before it asks.
+    alert: none
+  - code: conflict.step_taken
+    status: 409
+    title: There is a token for this step already
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      K19 has given out a token for this attempt of the plan step. An attempt gets one token, whether
+      it was used or not (ADR-0020). A second attempt needs the entry of the failed first one and a new
+      step token from K02.
+    alert: none
   - code: conflict.outcome_unresolved
     status: 409
     title: The outcome is not known yet
     reaction: person
     person_message: being_looked_at
     admin_message: >
-      An earlier attempt of this action has no known outcome, so no second token is issued
-      (ADR-0034). K11 resolves the attempt first, if necessary through a person.
+      The token of the first attempt can still be used, so nobody knows yet how that attempt ends, and
+      no second token is issued (ADR-0034). K11 resolves the attempt first, if necessary through a
+      person, or withdraws its token.
+    alert: warning
+  - code: conflict.token_state
+    status: 409
+    title: The token cannot be used any more
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The token is unknown, was used already, was revoked, has expired or is of an earlier epoch.
+      Nothing may be executed with it. The entry h.token.consumed has the result, h.token.revoked says
+      why a token was revoked. A token that is used twice points to a fault in K11 or to a replay.
+    alert: warning
+  - code: conflict.mismatch
+    status: 409
+    title: The token is for other parameters
+    reaction: abort
+    person_message: not_allowed
+    admin_message: >
+      K11 was about to execute other parameters than those the token was issued for. The token is
+      still open and nothing was executed. This points to a change after the decision: compare the
+      declaration in K11 with what the agent sent for the execution.
     alert: warning

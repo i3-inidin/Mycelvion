@@ -3,13 +3,13 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -28,20 +28,20 @@ type storedEntry struct {
 	entry.Entry
 }
 
-// getEntry returns an entry that the caller has written.
+// getEntry returns an entry that the caller may see. Any other one is not there for them.
 func (a *API) getEntry(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	source, err := a.sourceFor(request.Call)
-	if err != nil {
-		return nil, err
-	}
 	asked := &parameters{request: request}
 	sequence := asked.number("sequence", 0)
 	if err := a.settled(asked); err != nil {
 		return nil, err
 	}
+	seen, err := a.viewOf(ctx, request.Call, "")
+	if err != nil {
+		return nil, err
+	}
 	found, err := a.chain.Entry(ctx, sequence)
-	if err == nil && found.Entry.Source != source {
-		err = fmt.Errorf("entry of %s: %w", found.Entry.Source, chain.ErrNotFound)
+	if err == nil && !seen.shows(found.Entry) {
+		err = fmt.Errorf("entry %d is not for the caller: %w", sequence, chain.ErrNotFound)
 	}
 	if err != nil {
 		return nil, explain(err)
@@ -49,26 +49,27 @@ func (a *API) getEntry(ctx context.Context, request *server.Request) (*server.An
 	return server.JSON(http.StatusOK, a.stored(found)), nil
 }
 
-// searchEntries returns the entries of a run that the caller has written.
+// searchEntries returns the entries that the caller asks for and may see.
 func (a *API) searchEntries(ctx context.Context, request *server.Request) (*server.Answer, error) {
-	source, err := a.sourceFor(request.Call)
-	if err != nil {
-		return nil, err
-	}
 	asked := &parameters{request: request}
 	query := chain.Query{
-		Source: source, Run: wire.ID(asked.text("run")), Type: asked.text("type"), Area: wire.Area(asked.text("area")),
+		Run: wire.ID(asked.text("run")), Type: asked.text("type"), Area: wire.Area(asked.text("area")),
 		From: asked.time("from"), To: asked.time("to"), Limit: asked.number("limit", standardLimit),
 	}
 	if asked.text("after") != "" {
 		query.First = asked.number("after", 0) + 1
 	}
-	if query.Run == "" {
-		asked.refuse("run", errors.New("a component can only search within a run"))
+	if request.Call.Token == nil && query.Run == "" && (query.Type == "" || query.From.IsZero()) {
+		asked.refuse("run", errors.New("a component searches within a run, or for one type since a time"))
 	}
 	if err := a.settled(asked); err != nil {
 		return nil, err
 	}
+	seen, err := a.viewOf(ctx, request.Call, query.Area)
+	if err != nil {
+		return nil, err
+	}
+	query.Source, query.Area = seen.source, cmp.Or(seen.area, query.Area)
 	found, more, err := a.chain.Search(ctx, query)
 	if err != nil {
 		return nil, explain(err)
@@ -92,15 +93,6 @@ func (a *API) stored(found chain.Placed) storedEntry {
 	shown := found.Entry
 	shown.PersonalParts = nil
 	return storedEntry{a.epoch, found.Sequence, found.Leaf, shown}
-}
-
-// sourceFor returns whose entries a caller may read: a component its own. What people may read is
-// decided by K03, which K13 does not ask yet.
-func (a *API) sourceFor(call callctx.Call) (string, error) {
-	if call.Token != nil {
-		return "", Catalogue.New("unavailable.not_built", problem.WithDetail("reading with the rights of a person"))
-	}
-	return a.callerOf(call).Source, nil
 }
 
 // settled returns the first fault in the parameters of a request, or an error when it asks for an

@@ -1,0 +1,73 @@
+// Tests of what the steps of a duty add up to, and of answers that K17 cannot use.
+
+package privacy
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// proof returns a proof with one entry of the evidence chain.
+func proof(sequence uint64) Proof {
+	return Proof{Evidence: []wire.EvidenceRef{{Sequence: sequence, Hash: wire.SHA256([]byte("entry"))}}}
+}
+
+func TestTheProofsOfAllStepsAreConfirmed(t *testing.T) {
+	request := row{Task: Task{Request: wire.NewID(), Kind: Erasure}, state: waiting}
+	then := time.Now().Add(time.Hour)
+	first, err := request.after(GoesOn(then, proof(1)), nil)
+	if err != nil || first.state != waiting || !first.begun {
+		t.Fatalf("after a step: %+v, %v", first, err)
+	}
+	second, err := first.after(GoesOn(then, proof(2)), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last, err := second.after(NothingHeld(), nil)
+	if err != nil || last.state != answered || last.said.Result != resultDone || len(last.said.Evidence) != 2 {
+		t.Errorf("after the last step: %+v, %v", last, err)
+	}
+	if len(first.said.Evidence) != 1 {
+		t.Error("a later step changes an earlier one")
+	}
+}
+
+func TestAnswersThatK17CannotUseAreFaults(t *testing.T) {
+	many := slices.Repeat(proof(1).Evidence, maxProof+1)
+	for name, tried := range map[string]struct {
+		kind   Kind
+		answer Answer
+		fault  string
+	}{
+		"nothing":                       {Erasure, Answer{}, "no answer"},
+		"access without the data":       {Access, Done(Proof{}), "handed over"},
+		"access without an export":      {Access, HandsOver(), "names no export"},
+		"data for an erasure":           {Erasure, HandsOver(), "names no export"},
+		"a part that nobody can decide": {Objection, LeavesOpen("", Proof{}), "without a note"},
+		"too many proofs":               {Erasure, Done(Proof{Evidence: many}), "at most"},
+	} {
+		request := row{Task: Task{Request: wire.NewID(), Kind: tried.kind}, state: waiting}
+		after, err := request.after(tried.answer, nil)
+		if err == nil || !strings.Contains(err.Error(), tried.fault) {
+			t.Errorf("%s: %+v, %v", name, after, err)
+		}
+		if after.state != waiting || after.begun {
+			t.Errorf("%s: a fault changes the request", name)
+		}
+	}
+}
+
+func TestNothingFoundForAccessIsNothingHeld(t *testing.T) {
+	request := row{Task: Task{Request: wire.NewID(), Kind: Access}, state: waiting}
+	searched, err := request.after(GoesOn(time.Time{}, Proof{}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last, err := searched.after(NothingHeld(), nil); err != nil || last.said.Result != resultNothingHeld {
+		t.Errorf("after the search: %+v, %v", last, err)
+	}
+}

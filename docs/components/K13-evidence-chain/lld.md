@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.16 (`w.rights`, `k09.space`, own entries by type and time 5.1; `f.model` version 2: one entry per provider that received the call, with result and reason; `k10.catalogue` version 2 with revision; lines of a checkpoint exact 4.1; form and place of personal parts exact 2.3, repeats about people 3.1; when K14 hears of a halt 3.2; every tree is compared with the one before 3.1, what is checked before it is shown 5.1; rounds and what happens after a failure 3.1, deviations 11; units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 30 Dec 2026, draft 0.20 (the configuration of an installation 4.2; reading with the right `audit.read` 5.1, and what an auditor does not see L13-5; `w.rights`, `k09.space`, own entries by type and time 5.1; `f.model` version 2: one entry per provider that received the call, with result and reason; `k10.catalogue` version 2 with revision; when a time stamp is asked for, when it counts, and what a gap is 4.2; checkpoints have a contract of their own 1.1; what is compared before signing, and when, exact 4.1; every unit reports its own halt 3.2; lines of a checkpoint exact 4.1; form and place of personal parts exact 2.3, repeats about people 3.1; when K14 hears of a halt 3.2; every tree is compared with the one before 3.1, what is checked before it is shown 5.1; rounds and what happens after a failure 3.1, deviations 11; units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml) with [`k13-evidence.schemas.yaml`](../../../contracts/k13-evidence.schemas.yaml), [`k13-errors.yaml`](../../../contracts/k13-errors.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
+| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml) with [`k13-evidence.schemas.yaml`](../../../contracts/k13-evidence.schemas.yaml), [`k13-checkpoints.openapi.yaml`](../../../contracts/k13-checkpoints.openapi.yaml), [`k13-configuration.schema.yaml`](../../../contracts/k13-configuration.schema.yaml), [`k13-errors.yaml`](../../../contracts/k13-errors.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
 ---
 
@@ -39,9 +39,9 @@ flowchart LR
 
 | Unit | Name in its certificate | Answers |
 |---|---|---|
-| `k13-acceptor` | `k13` | Everything of `k13.evidence.v1` that no other unit answers: writing, reading, proofs, the tree head, health |
-| `k13-checkpoint` | `k13-checkpoint` | The checkpoints (`/v1/checkpoints`) |
-| `k13-package` | `k13-package` | The audit packages (`/v1/audit-packages`) |
+| `k13-acceptor` | `k13` | `k13.evidence.v1`: writing, reading, proofs, the tree head, health |
+| `k13-checkpoint` | `k13-checkpoint` | `k13.checkpoints.v1`: the checkpoints, whether they are signed |
+| `k13-package` | `k13-package` | The audit packages (`/v1/audit-packages` of `k13.evidence.v1`) |
 | `k13-verifier` | none | Nothing; it runs outside the installation (5.3) |
 
 The unit that answers the main contract carries the component's number as its name, so that every writer checks for one name only (K22 LLD 3). The other units call the acceptor like any other component. Each has its own store: `k13-checkpoint` keeps the checkpoints it has signed apart from the log and its index, because whoever can change the log must not be able to change what the next tree is compared with.
@@ -103,7 +103,8 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `f.access` | K03 | Decision, rule and version, reason code |
 | `f.retrieval.evidence` | K09 | Evidence reference with version, decision, live or index |
 | `f.model` | K10 | Model, provider, data class, routing rule, result and reason, models left out, tokens, costs; one entry per provider that received the call, or one with result `refused` when nothing left K10 (K10 LLD 3.4) |
-| `f.answer` | K05 | Answer hash, evidence references, status, abstention yes/no, memory entries used (references only) |
+| `f.answer` | K05 | Answer hash, evidence references, outcome with the reason, task and question class, status, abstention yes/no, memory entries used (references only) |
+| `k05.conversation` | K05 | Conversation that was destroyed, or claims taken out of it because an original was deleted (I-09); reason, never content |
 | `w.ingest`, `w.rights`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, version of the rights with a hash of the readers, kind of derivative |
 | `h.declaration`, `h.decision`, `h.approval`, `h.execution`, `h.reconciliation` | K11 | Stage 2; fields with the K11 LLD and `k13.event-types.v1` |
 | `h.token.issued`, `h.token.consumed`, `h.token.revoked` | K19 | Stage 2; fields with the K19 LLD and `k13.event-types.v1` |
@@ -112,13 +113,14 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `t.step` | K01, K05, K09, K10, K11 | Plan, step, attempt, token `jti`, result (done, failed, unresolved, refused, blocked, unknown), reason, `idempotent` flag, actual duration; the entry a retry cites by sequence and hash (ADR-0034, ADR-0038) |
 | `k02.task-grant`, `k02.standing-order`, `k02.order-key`, `k02.user-assertion` | K02 | Mandate and grant; order signed, fired, refused or ended, with content hash; key enrolled or revoked; assertion released or refused for a plan step |
 | `l.recorded`, `l.feedback` | K12 | Run, tool version, outcome code, feedback (class only) |
+| `l.deletion` | K12 | What learning no longer holds: cause (original deleted, statement invalidated, erasure, retention, person left), object or request, number of run records, whether the personal store went |
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
 | `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |
 | `k14.halt`, `k14.release`, `k14.journal.gap` | K14 | Halt, change and its time, scope, target, effect, reason code, what allowed it, second person; the gap stands before entries that K14 had to forward late |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
-| `system.timestamp.gap` | K13 | Period without time stamp and reason |
+| `system.timestamp.gap` | K13 | Period without time stamp and reason; one entry when the gap has begun, still without its end, and one when it has ended (4.2) |
 | `system.refused` | all | A call that ended without its result, if no other entry says why: operation, code, caller, origin (interface catalogue 5) |
 
 ### 2.3 Personal parts and erasure
@@ -164,6 +166,7 @@ sequenceDiagram
 
 - Every component that takes effect outside calls `write` before the effect and waits for the confirmation. If none arrives (timeout 2 s), the component answers `halted`.
 - K13 sends K14 a heartbeat with the acceptor's state every 5 seconds. If it is missing for 30 seconds or K13 reports `halted`, K14 halts the crossings.
+- **Each unit speaks for itself:** the acceptor says whether entries are taken, `k13-checkpoint` whether the tree still contains what was signed. Both report a halt at once and say it again every 5 seconds while it is true, the acceptor with its heartbeat, `k13-checkpoint` with `k13.halted`. A heartbeat of the one says nothing about the other; the source of an event names the unit.
 - **When K14 hears of a halt:** at once when index and log contradict each other, and after 5 seconds when one of them cannot be written. Whoever needs an entry in these seconds gets no confirmation and halts by itself, while the word to K14 stops the whole installation and is followed by an observation phase. Until then K13 sends nothing, and never `ready`. A heartbeat that could not be sent is not sent later. K14 can also ask `health`; the answer is never delayed or softened.
 - K13 never writes to a buffer to fill in later. What is not in the log did not happen (Keyportis pattern).
 
@@ -177,15 +180,28 @@ sequenceDiagram
 - Every minute (or after 10,000 entries), the checkpoint service signs via K18 with `k13.checkpoint`: Ed25519 **and** ML-DSA-65, both as lines of the signed note (K18 LLD 4.11). A checkpoint with only one signature is invalid.
 - Both signatures are over the text of the note and carry the origin as the name of the signer. Each line names its key by the first four bytes of a SHA-256 over origin, line feed, type and public key (C2SP `signed-note`). The type of Ed25519 is `0x01`. C2SP has none for ML-DSA-65, so ours is `0xff` followed by `github.com/i3-inidin/Mycelvion/ml-dsa-65`, as C2SP recommends for types without a number of their own. A tool that knows only Ed25519 can still check the first line. The text has exactly three lines and one form; a note that writes the same in another way is invalid ([`libs/go-checkpoint`](../../../libs/go-checkpoint/README.md)).
 - Before signing, the service checks the consistency proof to the previous checkpoint. If it fails, nothing is signed; K13 halts and reports to K14 and K21.
+- **Every 5 seconds** the service asks the acceptor for the tree and compares it with its last checkpoint: the same epoch, not fewer entries, with the same number the same root. A tree that has grown is signed when the last checkpoint is a minute old or 10,000 entries are new; a tree that has not grown is not signed again.
+- **The previous checkpoint counts only with its signatures.** The service opens its note with the keys that K18 publishes before it proves anything with it. So nobody can replace log and register together without the keys. The service also keeps the last checkpoint in memory; a register that has lost it gets it back.
+- **Contradiction or no answer:** a proven contradiction halts, and stands until a comparison shows that it is over. When the acceptor, K18 or the register do not answer, nothing is signed and nothing is halted: entries are still taken and proved, only the next checkpoint comes later. K15 and the administrator see that (`signing: delayed`).
+- **Without any checkpoint** the first tree is taken as it is. From inside nobody can tell a new installation from one whose register was lost; that shows only from outside, by time stamps and the witness (4.2, 4.3). The service writes a warning to its log when such a tree has 10,000 entries or more.
 - K18's journal sections are taken in as entries of type `k18.journal.section`. Checkpoint signatures appear there and therefore in the next checkpoint (no loop, K18 LLD 4.6).
 
 ### 4.2 Time stamps under eIDAS (ADR-0006)
 
 - Every 15 minutes (configurable from 5 to 60 minutes) and on demand for audit packages, the service fetches a **qualified time stamp** per RFC 3161 for the latest checkpoint. The SHA-256 of the signed note is stamped; only hashes leave the platform.
+- **When:** The last checkpoint gets a time stamp as soon as the last time stamp is an interval old, and at once in an epoch that has none. A checkpoint that has one does not get another. After a failure the service asks again every minute. Checkpoints never wait for any of this.
 - The time stamp is verified (signature, provider certificate against the EU trusted list, hash) and written to the log as a `k13.timestamp` entry.
-- The primary provider is a qualified time-stamping service on the EU trusted list, chosen per installation; the fallback is SK ID Solutions (Estonia). A Swiss provider qualifies only if its service is on the EU trusted list; ZertES recognition alone is not enough (decided 15 Dec 2026).
+- **A time stamp counts only if all of this is true** ([`libs/go-checkpoint/timestamp`](../../../libs/go-checkpoint/README.md)):
+  - The provider granted it, and it repeats the random number of our question. A stamp that was kept is checked without that number.
+  - It states the hash of exactly this note, with SHA-256, SHA-384 or SHA-512, and nothing marked critical that we do not know.
+  - It has one signature, by RSA from 2,048 bits, ECDSA or ML-DSA. The signature covers the hash of the statement and the hash of the signer's certificate (`signingCertificateV2`, RFC 5816; the older attribute with SHA-1 is not enough).
+  - The certificate is for time stamps and for nothing else, and says so in a critical extension (RFC 3161, 2.3).
+  - The certificate, or one it was certified by, is among those the reader trusts, and all were valid at the time of the stamp.
+- The primary provider is a qualified time-stamping service on the EU trusted list, chosen per installation; the fallback is SK ID Solutions (Estonia). A Swiss provider qualifies only if its service is on the EU trusted list; ZertES recognition alone is not enough (decided 15 Dec 2026). The second provider is asked only when the first one gave no time stamp. Entry and checkpoint name the provider that gave it.
+- **Configuration:** one JSON document per installation (contract `k13.configuration.v1`) names the one or two services, the certificates that count and the interval. `k13-checkpoint` does not start with a document that breaks the contract or with a certificate it cannot read. A document without services is allowed: nobody is asked then, and the evidence chain says so with a gap.
 - **Offline or on failure:** checkpoints continue. As soon as the service is reachable, the latest checkpoint is stamped; a consistency proof links it to all unstamped ones. The time in between is evidenced only by our own signatures. K13 writes `system.timestamp.gap` for this, and every audit package states the gap.
-- **Post-quantum:** qualified time stamps are still signed classically by the providers. Their evidence therefore rests on the dual checkpoint signature underneath; as soon as qualified providers on the EU trusted list offer post-quantum time stamps, existing stamps are renewed with them (re-time-stamping, as in RFC 4998), and the provider setting prefers them (guideline 7.7, PQ-7).
+- **A gap** begins when a checkpoint has waited two minutes longer than the interval. K13 writes an entry then, with the time at which that checkpoint was signed and the reason, but without an end. When a time stamp comes, a second entry has the same beginning and the end. The reason is `offline` when no provider is set, when none could be reached, or when the service itself did not run, and `provider_outage` when a provider answered without a valid time stamp. The entries wait in the database of the service while the acceptor takes none.
+- **Post-quantum:** qualified time stamps are still signed classically by the providers. Their evidence therefore rests on the dual checkpoint signature underneath; as soon as qualified providers on the EU trusted list offer post-quantum time stamps, existing stamps are renewed with them (re-time-stamping, as in RFC 4998), and the provider setting prefers them (guideline 7.7, PQ-7). No old stamp has to be found for that: the entry of each one has the hash of its token, so the next time stamp covers the tokens of all earlier ones.
 
 ### 4.3 Witness (optional)
 
@@ -207,6 +223,8 @@ On the customer's request, a witness outside our administration countersigns eve
 | External verifiers | Checkpoints, proofs, tiles, audit packages | no rights needed for what holds only hashes; packages only with approval |
 
 The tiles contain only hashes. The entries themselves are stored separately and readable only through the API.
+
+**With the token of a person** K13 asks K03 before it reads anything: `audit.read` on the `AuditScope` of the area that the call names, or of the token's area when it names none. The answer has the entries of this area, whoever wrote them, and nothing else. It does not say that a run has entries of other areas or without an area (L13-5). A single entry of another area is not found. The decision is an entry of K03, so every such read leaves a trace. When K03 does not answer, nothing is read; writing goes on, because K13 needs K03 for nothing else (I-23). Reading what one's own agents did (purpose `personal-memory`) is not built yet.
 
 K13 checks what it shows before it shows it: entries and proofs against the root of the tree it last saw, a hit of a search also against the leaf in the index. Readers see only what is confirmed. They go on during a halt as long as the log can be read; a search also needs a complete index. A reader that meets a contradiction gets `k13.halted.consistency` and no content, and K13 takes nothing more until the same place is right again. A page of a search ends after 1,000 entries or about 8 MB, whichever comes first.
 
@@ -323,7 +341,7 @@ The codes and the reaction to each are in [`k13-errors.yaml`](../../../contracts
 | L13-2 | Retention class per event type | Every type `standard` (3 years) by default; the installation assigns types to `short` or `long` and sets the periods per legal situation; check with the first customer |
 | L13-3 | Time-stamping service: contract and costs | Provider rule decided (EU trusted list, SK ID Solutions as fallback); fix contract and quota before the pilot |
 | L13-4 | Witness at the customer as a product feature | Build only on demand |
-| L13-5 | Entries a component writes on its own account have no area, so area auditors do not see them (e.g. `w.ingest` for a source of one area) | Let the writer name the area when there is no token, checked against what it may write for; decide with the K09 write path |
+| L13-5 | Entries a component writes on its own account have no area, so nobody can read them with `audit.read`: `w.ingest` for a source of one area, everything K02, K14, K18 and K22 write, and K13's own entries about restores and time stamps | Two steps. (1) What belongs to an area: the writer names the area when there is no token, checked against what it may write for; decide with the K09 write path. (2) What belongs to the installation, such as keys, certificates, halts and restores: an `AuditScope` for the installation as a whole, which only a second, named group may read, because it shows what happens in every area. Until this is decided only the component that wrote such an entry can read it |
 
 ---
 
@@ -339,4 +357,8 @@ Where the code knowingly differs from this design (guideline 4).
 | External verifiers read tiles over HTTP (5.1) | Tiles are not served; the proof operations answer for every size the tree had | The paths of C2SP `tlog-tiles` (`/tile/<level>/<index>`, any depth) cannot be written as OpenAPI paths, and a verifier learns the same from the proofs. Serving them comes with the first consumer |
 | A changed entry is found and halts K13 (9) | It is found when somebody reads the entry, makes a proof with it, or at the start for the last ones | Only what is read is compared with the tree. Entries nobody asks for need a check of the whole log that runs beside the writer |
 | K13 opens personal parts for K17 and ends them with their period (2.3) | They are written, and opened only to recognise a repeat. Every type has the class of the catalogue | Reading them comes with the audit packages, the only answer that has them; ending them comes with K17's legal holds; classes per installation are open (L13-2) |
+| Two checkpoint services, one active by leader election (6) | Both may work at the same time | The register takes only one successor of each checkpoint, so the slower one's is dropped and two never contradict each other. That needs no election and no rule for a leader that is slow |
+| Certificates of time-stamping services are checked against the EU trusted list (4.2) | They are checked against the certificates in the configuration, which the administrator takes from the trusted list. Whether one was revoked is not asked | The lists are XML signed with XAdES, and no library for that is approved (ADR-0041). A provider that loses its status has to be taken out of the configuration |
+| Connections are post-quantum TLS (guideline 7.4) | Time-stamping services are asked over HTTP without TLS; with `https` only those answer whose TLS is post-quantum. External party: the chosen service. Use is counted by the entries `k13.timestamp`. Review by 30 Jun 2027 | They offer RFC 3161 over HTTP, and where they have TLS it is classical. The question is a hash and a random number, and the answer proves itself by its signature. Somebody in between can keep it away, which is a gap, but cannot make one |
+| A time stamp on demand for audit packages (4.2) | Only the regular ones | Comes with the audit packages |
 | Two or more acceptors in the profile `standard` (1, 6) | One acceptor; a second one on the same volume does not start | `previous` needs one writer (3.1), and a volume has one owner. A standby with a leader election comes with the profile |

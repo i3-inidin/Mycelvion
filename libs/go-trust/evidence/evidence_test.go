@@ -229,6 +229,11 @@ func TestAComponentFindsWhatItHasWritten(t *testing.T) {
 	if _, err := writer(t, kernel, "k03").Write(ctx, decision("", "allowed")); err != nil {
 		t.Fatal(err)
 	}
+	// It asks during the call of a person, which does not change whose entries these are.
+	call, _ := callctx.From(ctx)
+	call.Token = &callctx.Token{Subject: "p-01h2xcejqtf2nbrexx3vqjhp41", Area: "works"}
+	ctx, end := callctx.With(ctx, call)
+	defer end()
 	find := func(workload, kind string, since time.Time) []wire.EvidenceRef {
 		t.Helper()
 		found := []wire.EvidenceRef{}

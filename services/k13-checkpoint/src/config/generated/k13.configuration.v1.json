@@ -1,0 +1,102 @@
+{
+ "$comment": "@generated from contracts/k13-configuration.schema.yaml by tools/contracts/generate.py",
+ "contract": "k13.configuration.v1",
+ "version": "",
+ "consumers": [
+  "k13"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k13-configuration.TimeStamps": {
+    "type": "object",
+    "required": [
+     "authorities",
+     "certificates"
+    ],
+    "properties": {
+     "authorities": {
+      "description": "The time-stamping services in the order in which they are asked. The second one is asked only when the first one gave no time stamp.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+       "$ref": "#/$defs/k13-configuration.Authority"
+      }
+     },
+     "certificates": {
+      "description": "The certificates, in PEM, of the time-stamping services or of those who certify them. A time stamp counts only with one of these. The administrator takes them from the trusted list of the EU, and takes one out when its service leaves that list.\n",
+      "$ref": "#/$defs/k13-configuration.Certificates"
+     },
+     "interval_minutes": {
+      "description": "Time between two time stamps; default 15.",
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 60
+     }
+    },
+    "additionalProperties": false
+   },
+   "k13-configuration.Authority": {
+    "type": "object",
+    "required": [
+     "address"
+    ],
+    "properties": {
+     "address": {
+      "description": "Where the service takes questions (RFC 3161 over HTTP). Its host name is the name of the provider in the evidence chain. A question is a hash and a random number, and the answer proves itself by its signature, so HTTP without TLS is enough; services that offer TLS mostly have a classical one. With https only a service with post-quantum TLS answers.\n",
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://[A-Za-z0-9][A-Za-z0-9.-]{0,63}(:[0-9]{1,5})?(/[^#]*)?$",
+      "maxLength": 1024
+     },
+     "trust_anchor": {
+      "description": "Only with https, and needed there: the certificates, in PEM, of the only authorities whose word K13 takes for the TLS certificate of the service. They say nothing about its time stamps.\n",
+      "$ref": "#/$defs/k13-configuration.Certificates"
+     }
+    },
+    "if": {
+     "properties": {
+      "address": {
+       "pattern": "^https:"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "trust_anchor"
+     ]
+    },
+    "else": {
+     "properties": {
+      "trust_anchor": false
+     }
+    },
+    "additionalProperties": false
+   },
+   "k13-configuration.Certificates": {
+    "description": "One certificate in PEM, or several one after the other",
+    "type": "string",
+    "pattern": "^-----BEGIN CERTIFICATE-----",
+    "maxLength": 65536
+   },
+   "document": {
+    "title": "K13 configuration of an installation (contract k13.configuration.v1)",
+    "description": "What the operator decides for K13: who says from outside when the evidence chain existed (K13 LLD 4.2). One JSON document per installation, kept in version control and read when k13-checkpoint starts. {} is a configuration: an installation without time stamps, which says so in its evidence chain. The document never contains a secret. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k13.configuration.v1",
+    "x-mycelvion-consumers": [
+     "k13"
+    ],
+    "type": "object",
+    "properties": {
+     "time_stamps": {
+      "description": "Where time stamps come from (RFC 3161). Without it nobody is asked: checkpoints are signed all the same, the readiness report of the unit names what is missing, and the evidence chain gets a system.timestamp.gap.\n",
+      "$ref": "#/$defs/k13-configuration.TimeStamps"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ }
+}

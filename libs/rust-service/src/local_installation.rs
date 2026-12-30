@@ -58,12 +58,20 @@ impl Installation {
     ///
     /// Returns [`Refusal`] when the key of the authority cannot be made.
     pub fn new() -> Result<Self, Refusal> {
+        let authority = LocalAuthority::new("test", "https://k22.test")?;
+        Ok(Self::of(authority))
+    }
+
+    /// Creates an installation without components whose authority exists already, because programs
+    /// that outlive a single test have certificates of it.
+    #[must_use]
+    pub fn of(authority: Arc<LocalAuthority>) -> Self {
         let stop = CancellationToken::new();
-        Ok(Self {
-            authority: LocalAuthority::new("test", "https://k22.test")?,
+        Self {
+            authority,
             _end: stop.clone().drop_guard(),
             stop,
-        })
+        }
     }
 
     /// Returns the authority of all certificates.

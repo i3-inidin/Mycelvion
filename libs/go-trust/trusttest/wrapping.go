@@ -70,7 +70,11 @@ func (v *Vault) unwrap(_ context.Context, request *server.Request) (*server.Answ
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	purpose, _, _ := strings.Cut(order.Key, "/")
+	purpose, name, _ := strings.Cut(order.Key, "/")
+	holder, _, _ := strings.Cut(name, "@")
+	if err := v.ofPerson(request, purpose, holder); err != nil {
+		return nil, err
+	}
 	note, err := v.use("unwrap", purpose)
 	if err != nil {
 		return nil, err
@@ -99,6 +103,9 @@ func (v *Vault) create(_ context.Context, request *server.Request) (*server.Answ
 		} `json:"ring"`
 	}
 	if err := request.Decode(&order); err != nil {
+		return nil, err
+	}
+	if err := v.ofPerson(request, order.Purpose, string(order.Ring.Holder)); err != nil {
 		return nil, err
 	}
 	v.mu.Lock()

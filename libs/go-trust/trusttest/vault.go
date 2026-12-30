@@ -32,7 +32,8 @@ var (
 		"k03.policy", "k04.package", "k11.rule-document", "k13.checkpoint", "k14.release", "k17.proof", "k18.journal",
 	}
 	withECDSA = []string{"k11.receipt"}
-	// onlyECDSA are signatures that a system outside the platform verifies.
+	// onlyECDSA are signatures that a system outside the platform verifies. Their keys exist only after
+	// their component has asked for them.
 	onlyECDSA = []string{"k02.external-token"}
 )
 
@@ -45,6 +46,7 @@ type Vault struct {
 	mu        sync.Mutex
 	signing   map[string]*signingKeys
 	wrapping  map[string]cipher.AEAD
+	destroyed map[destruction]wire.ID
 	journal   []string
 	failure   string
 }
@@ -69,16 +71,18 @@ type signOrder struct {
 	AdditionalKey string         `json:"additional_key"`
 }
 
-// startVault starts the stand-in. A purpose gets its keys with its first use.
+// startVault starts the stand-in. A purpose gets its keys with its first use, unless they exist only on
+// request.
 func startVault(kernel *Kernel) *Vault {
 	kernel.t.Helper()
 	vault := &Vault{
 		catalogue: servicetest.Catalogue(kernel.t, "k18"),
 		signing:   map[string]*signingKeys{}, wrapping: map[string]cipher.AEAD{},
+		destroyed: map[destruction]wire.ID{},
 	}
 	vault.Address = kernel.serve("k18", keys.Contract, server.Handlers{
 		"jwksForPurpose": vault.jwks, "sign": vault.sign, "wrap": vault.wrap, "unwrap": vault.unwrap,
-		"createKey": vault.create, "health": vault.health,
+		"createKey": vault.create, "destroy": vault.destroy, "health": vault.health,
 	})
 	return vault
 }
@@ -117,6 +121,15 @@ func (v *Vault) use(operation, purpose string) (map[string]any, error) {
 	v.journal = append(v.journal, operation+" "+purpose)
 	place := len(v.journal)
 	return map[string]any{"instance": "test", "sequence": place, "hash": leaf(place)}, nil
+}
+
+// usable returns the keys of a purpose for a caller that wants to use them. The caller of this function
+// holds the lock.
+func (v *Vault) usable(purpose string) (*signingKeys, error) {
+	if v.signing[purpose] == nil && slices.Contains(onlyECDSA, purpose) {
+		return nil, v.catalogue.New("invalid.not_found")
+	}
+	return v.signingFor(purpose)
 }
 
 // signingFor returns the keys of a purpose and makes them when they are missing. The caller holds
@@ -163,7 +176,7 @@ func (v *Vault) jwks(_ context.Context, request *server.Request) (*server.Answer
 	if v.failure != "" {
 		return nil, v.catalogue.New(v.failure)
 	}
-	found, err := v.signingFor(request.Path["purpose"])
+	found, err := v.usable(request.Path["purpose"])
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +195,7 @@ func (v *Vault) sign(_ context.Context, request *server.Request) (*server.Answer
 	if err != nil {
 		return nil, err
 	}
-	private, err := v.signingFor(order.Purpose)
+	private, err := v.usable(order.Purpose)
 	if err != nil {
 		return nil, err
 	}

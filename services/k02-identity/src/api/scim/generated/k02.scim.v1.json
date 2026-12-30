@@ -1,0 +1,1433 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k02-scim.openapi.yaml contracts/k02-scim.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k02.scim.v1",
+ "version": "0.1.0",
+ "consumers": [
+  "the customer's IDM"
+ ],
+ "operations": [
+  {
+   "id": "getServiceProviderConfig",
+   "method": "GET",
+   "path": "/scim/v2/ServiceProviderConfig",
+   "summary": "What this service can do (RFC 7643, 5)",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/scim+json": "op.getServiceProviderConfig.200"
+    },
+    "401": {
+     "application/scim+json": "op.getServiceProviderConfig.401"
+    }
+   }
+  },
+  {
+   "id": "listResourceTypes",
+   "method": "GET",
+   "path": "/scim/v2/ResourceTypes",
+   "summary": "The kinds of resources (RFC 7643, 6)",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/scim+json": "op.listResourceTypes.200"
+    },
+    "401": {
+     "application/scim+json": "op.listResourceTypes.401"
+    }
+   }
+  },
+  {
+   "id": "listSchemas",
+   "method": "GET",
+   "path": "/scim/v2/Schemas",
+   "summary": "The attributes K02 keeps (RFC 7643, 7)",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/scim+json": "op.listSchemas.200"
+    },
+    "401": {
+     "application/scim+json": "op.listSchemas.401"
+    }
+   }
+  },
+  {
+   "id": "listUsers",
+   "method": "GET",
+   "path": "/scim/v2/Users",
+   "summary": "Search people",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "filter",
+     "in": "query",
+     "required": false,
+     "schema": "op.listUsers.parameter.filter"
+    },
+    {
+     "name": "startIndex",
+     "in": "query",
+     "required": false,
+     "schema": "op.listUsers.parameter.startIndex"
+    },
+    {
+     "name": "count",
+     "in": "query",
+     "required": false,
+     "schema": "op.listUsers.parameter.count"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.listUsers.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.listUsers.parameter.excludedAttributes"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/scim+json": "op.listUsers.200"
+    },
+    "400": {
+     "application/scim+json": "op.listUsers.400"
+    },
+    "401": {
+     "application/scim+json": "op.listUsers.401"
+    },
+    "503": {
+     "application/scim+json": "op.listUsers.503"
+    }
+   }
+  },
+  {
+   "id": "createUser",
+   "method": "POST",
+   "path": "/scim/v2/Users",
+   "summary": "Bring in a person",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [],
+   "request": {
+    "required": true,
+    "content": {
+     "application/scim+json": "op.createUser.request",
+     "application/json": "op.createUser.request.2"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/scim+json": "op.createUser.201"
+    },
+    "400": {
+     "application/scim+json": "op.createUser.400"
+    },
+    "401": {
+     "application/scim+json": "op.createUser.401"
+    },
+    "409": {
+     "application/scim+json": "op.createUser.409"
+    },
+    "503": {
+     "application/scim+json": "op.createUser.503"
+    }
+   }
+  },
+  {
+   "id": "getUser",
+   "method": "GET",
+   "path": "/scim/v2/Users/{id}",
+   "summary": "A person",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.getUser.parameter.id"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.getUser.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.getUser.parameter.excludedAttributes"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/scim+json": "op.getUser.200"
+    },
+    "401": {
+     "application/scim+json": "op.getUser.401"
+    },
+    "404": {
+     "application/scim+json": "op.getUser.404"
+    },
+    "503": {
+     "application/scim+json": "op.getUser.503"
+    }
+   }
+  },
+  {
+   "id": "replaceUser",
+   "method": "PUT",
+   "path": "/scim/v2/Users/{id}",
+   "summary": "Replace what is known about a person",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.replaceUser.parameter.id"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.replaceUser.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.replaceUser.parameter.excludedAttributes"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/scim+json": "op.replaceUser.request",
+     "application/json": "op.replaceUser.request.2"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/scim+json": "op.replaceUser.200"
+    },
+    "400": {
+     "application/scim+json": "op.replaceUser.400"
+    },
+    "401": {
+     "application/scim+json": "op.replaceUser.401"
+    },
+    "404": {
+     "application/scim+json": "op.replaceUser.404"
+    },
+    "409": {
+     "application/scim+json": "op.replaceUser.409"
+    },
+    "503": {
+     "application/scim+json": "op.replaceUser.503"
+    }
+   }
+  },
+  {
+   "id": "deleteUser",
+   "method": "DELETE",
+   "path": "/scim/v2/Users/{id}",
+   "summary": "A person has left",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.deleteUser.parameter.id"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.deleteUser.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.deleteUser.parameter.excludedAttributes"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {},
+    "401": {
+     "application/scim+json": "op.deleteUser.401"
+    },
+    "404": {
+     "application/scim+json": "op.deleteUser.404"
+    },
+    "409": {
+     "application/scim+json": "op.deleteUser.409"
+    },
+    "503": {
+     "application/scim+json": "op.deleteUser.503"
+    }
+   }
+  },
+  {
+   "id": "changeUser",
+   "method": "PATCH",
+   "path": "/scim/v2/Users/{id}",
+   "summary": "Change a person",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.changeUser.parameter.id"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.changeUser.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.changeUser.parameter.excludedAttributes"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/scim+json": "op.changeUser.request",
+     "application/json": "op.changeUser.request.2"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/scim+json": "op.changeUser.200"
+    },
+    "400": {
+     "application/scim+json": "op.changeUser.400"
+    },
+    "401": {
+     "application/scim+json": "op.changeUser.401"
+    },
+    "404": {
+     "application/scim+json": "op.changeUser.404"
+    },
+    "409": {
+     "application/scim+json": "op.changeUser.409"
+    },
+    "503": {
+     "application/scim+json": "op.changeUser.503"
+    }
+   }
+  },
+  {
+   "id": "listGroups",
+   "method": "GET",
+   "path": "/scim/v2/Groups",
+   "summary": "Search groups",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "filter",
+     "in": "query",
+     "required": false,
+     "schema": "op.listGroups.parameter.filter"
+    },
+    {
+     "name": "startIndex",
+     "in": "query",
+     "required": false,
+     "schema": "op.listGroups.parameter.startIndex"
+    },
+    {
+     "name": "count",
+     "in": "query",
+     "required": false,
+     "schema": "op.listGroups.parameter.count"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.listGroups.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.listGroups.parameter.excludedAttributes"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/scim+json": "op.listGroups.200"
+    },
+    "400": {
+     "application/scim+json": "op.listGroups.400"
+    },
+    "401": {
+     "application/scim+json": "op.listGroups.401"
+    },
+    "503": {
+     "application/scim+json": "op.listGroups.503"
+    }
+   }
+  },
+  {
+   "id": "createGroup",
+   "method": "POST",
+   "path": "/scim/v2/Groups",
+   "summary": "Bring in a group",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [],
+   "request": {
+    "required": true,
+    "content": {
+     "application/scim+json": "op.createGroup.request",
+     "application/json": "op.createGroup.request.2"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/scim+json": "op.createGroup.201"
+    },
+    "400": {
+     "application/scim+json": "op.createGroup.400"
+    },
+    "401": {
+     "application/scim+json": "op.createGroup.401"
+    },
+    "409": {
+     "application/scim+json": "op.createGroup.409"
+    },
+    "503": {
+     "application/scim+json": "op.createGroup.503"
+    }
+   }
+  },
+  {
+   "id": "getGroup",
+   "method": "GET",
+   "path": "/scim/v2/Groups/{id}",
+   "summary": "A group",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.getGroup.parameter.id"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.getGroup.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.getGroup.parameter.excludedAttributes"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/scim+json": "op.getGroup.200"
+    },
+    "401": {
+     "application/scim+json": "op.getGroup.401"
+    },
+    "404": {
+     "application/scim+json": "op.getGroup.404"
+    },
+    "503": {
+     "application/scim+json": "op.getGroup.503"
+    }
+   }
+  },
+  {
+   "id": "replaceGroup",
+   "method": "PUT",
+   "path": "/scim/v2/Groups/{id}",
+   "summary": "Replace a group and its members",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.replaceGroup.parameter.id"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.replaceGroup.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.replaceGroup.parameter.excludedAttributes"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/scim+json": "op.replaceGroup.request",
+     "application/json": "op.replaceGroup.request.2"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/scim+json": "op.replaceGroup.200"
+    },
+    "400": {
+     "application/scim+json": "op.replaceGroup.400"
+    },
+    "401": {
+     "application/scim+json": "op.replaceGroup.401"
+    },
+    "404": {
+     "application/scim+json": "op.replaceGroup.404"
+    },
+    "409": {
+     "application/scim+json": "op.replaceGroup.409"
+    },
+    "503": {
+     "application/scim+json": "op.replaceGroup.503"
+    }
+   }
+  },
+  {
+   "id": "deleteGroup",
+   "method": "DELETE",
+   "path": "/scim/v2/Groups/{id}",
+   "summary": "A group does not exist any more",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.deleteGroup.parameter.id"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.deleteGroup.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.deleteGroup.parameter.excludedAttributes"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {},
+    "401": {
+     "application/scim+json": "op.deleteGroup.401"
+    },
+    "404": {
+     "application/scim+json": "op.deleteGroup.404"
+    },
+    "409": {
+     "application/scim+json": "op.deleteGroup.409"
+    },
+    "503": {
+     "application/scim+json": "op.deleteGroup.503"
+    }
+   }
+  },
+  {
+   "id": "changeGroup",
+   "method": "PATCH",
+   "path": "/scim/v2/Groups/{id}",
+   "summary": "Change a group or its members",
+   "security": [
+    [
+     "scimToken"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "id",
+     "in": "path",
+     "required": true,
+     "schema": "op.changeGroup.parameter.id"
+    },
+    {
+     "name": "attributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.changeGroup.parameter.attributes"
+    },
+    {
+     "name": "excludedAttributes",
+     "in": "query",
+     "required": false,
+     "schema": "op.changeGroup.parameter.excludedAttributes"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/scim+json": "op.changeGroup.request",
+     "application/json": "op.changeGroup.request.2"
+    }
+   },
+   "responses": {
+    "204": {},
+    "400": {
+     "application/scim+json": "op.changeGroup.400"
+    },
+    "401": {
+     "application/scim+json": "op.changeGroup.401"
+    },
+    "404": {
+     "application/scim+json": "op.changeGroup.404"
+    },
+    "409": {
+     "application/scim+json": "op.changeGroup.409"
+    },
+    "503": {
+     "application/scim+json": "op.changeGroup.503"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k02-scim.Document": {
+    "description": "A document that the standard defines",
+    "type": "object",
+    "required": [
+     "schemas"
+    ],
+    "properties": {
+     "schemas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "op.getServiceProviderConfig.200": {
+    "$ref": "#/$defs/k02-scim.Document"
+   },
+   "k02-scim.Error": {
+    "type": "object",
+    "required": [
+     "schemas",
+     "status"
+    ],
+    "properties": {
+     "schemas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "status": {
+      "type": "string",
+      "pattern": "^[45][0-9]{2}$"
+     },
+     "scimType": {
+      "type": "string",
+      "enum": [
+       "invalidFilter",
+       "tooMany",
+       "uniqueness",
+       "mutability",
+       "invalidSyntax",
+       "invalidPath",
+       "noTarget",
+       "invalidValue"
+      ]
+     },
+     "detail": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.getServiceProviderConfig.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "k02-scim.DocumentList": {
+    "type": "object",
+    "required": [
+     "schemas",
+     "totalResults",
+     "Resources"
+    ],
+    "properties": {
+     "schemas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "totalResults": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "Resources": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k02-scim.Document"
+      }
+     }
+    }
+   },
+   "op.listResourceTypes.200": {
+    "$ref": "#/$defs/k02-scim.DocumentList"
+   },
+   "op.listResourceTypes.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.listSchemas.200": {
+    "$ref": "#/$defs/k02-scim.DocumentList"
+   },
+   "op.listSchemas.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "k02-scim.UserList": {
+    "type": "object",
+    "required": [
+     "schemas",
+     "totalResults",
+     "startIndex",
+     "itemsPerPage",
+     "Resources"
+    ],
+    "properties": {
+     "schemas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "totalResults": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "startIndex": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "itemsPerPage": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "Resources": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k02-scim.User"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-scim.User": {
+    "type": "object",
+    "required": [
+     "schemas",
+     "id"
+    ],
+    "properties": {
+     "schemas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "id": {
+      "description": "The person's pseudonym",
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "externalId": {
+      "description": "Identifier that never changes at the IDM and that nobody else ever gets. It must be the one that a sign-in brings (sign_in.subject_claim of the connection).\n",
+      "type": "string",
+      "maxLength": 255
+     },
+     "userName": {
+      "type": "string"
+     },
+     "displayName": {
+      "type": "string"
+     },
+     "active": {
+      "type": "boolean"
+     },
+     "emails": {
+      "description": "The primary address only",
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+       "type": "object",
+       "required": [
+        "value",
+        "primary"
+       ],
+       "properties": {
+        "value": {
+         "type": "string"
+        },
+        "primary": {
+         "type": "boolean",
+         "const": true
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {
+      "type": "object",
+      "required": [
+       "manager"
+      ],
+      "properties": {
+       "manager": {
+        "description": "The person's manager (ADR-0026); somebody whom K02 does not know is left out",
+        "type": "object",
+        "required": [
+         "value"
+        ],
+        "properties": {
+         "value": {
+          "$ref": "#/$defs/k02-identity.Pseudonym"
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "additionalProperties": false
+     },
+     "urn:mycelvion:params:scim:schemas:extension:1.0:User": {
+      "description": "Read only",
+      "type": "object",
+      "required": [
+       "pseudonym",
+       "areas"
+      ],
+      "properties": {
+       "pseudonym": {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       },
+       "areas": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/common.Area"
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "meta": {
+      "$ref": "#/$defs/k02-scim.Meta"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k02-scim.Meta": {
+    "type": "object",
+    "required": [
+     "resourceType",
+     "location"
+    ],
+    "properties": {
+     "resourceType": {
+      "type": "string",
+      "enum": [
+       "User",
+       "Group"
+      ]
+     },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "lastModified": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "location": {
+      "type": "string",
+      "format": "uri"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.listUsers.200": {
+    "$ref": "#/$defs/k02-scim.UserList"
+   },
+   "op.listUsers.400": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.listUsers.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.listUsers.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.listUsers.parameter.filter": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.listUsers.parameter.startIndex": {
+    "type": "integer"
+   },
+   "op.listUsers.parameter.count": {
+    "type": "integer"
+   },
+   "op.listUsers.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.listUsers.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "k02-scim.Resource": {
+    "description": "A User or a Group as the IDM sends it. Any attribute may be there, in any case; K02 takes those it keeps.\n",
+    "type": "object"
+   },
+   "op.createUser.request": {
+    "$ref": "#/$defs/k02-scim.Resource"
+   },
+   "op.createUser.request.2": {
+    "$ref": "#/$defs/k02-scim.Resource"
+   },
+   "op.createUser.201": {
+    "$ref": "#/$defs/k02-scim.User"
+   },
+   "op.createUser.400": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.createUser.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.createUser.409": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.createUser.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.getUser.200": {
+    "$ref": "#/$defs/k02-scim.User"
+   },
+   "op.getUser.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.getUser.404": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.getUser.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.getUser.parameter.id": {
+    "type": "string",
+    "maxLength": 64
+   },
+   "op.getUser.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.getUser.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.replaceUser.request": {
+    "$ref": "#/$defs/k02-scim.Resource"
+   },
+   "op.replaceUser.request.2": {
+    "$ref": "#/$defs/k02-scim.Resource"
+   },
+   "op.replaceUser.200": {
+    "$ref": "#/$defs/k02-scim.User"
+   },
+   "op.replaceUser.400": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceUser.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceUser.404": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceUser.409": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceUser.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceUser.parameter.id": {
+    "type": "string",
+    "maxLength": 64
+   },
+   "op.replaceUser.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.replaceUser.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.deleteUser.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.deleteUser.404": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.deleteUser.409": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.deleteUser.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.deleteUser.parameter.id": {
+    "type": "string",
+    "maxLength": 64
+   },
+   "op.deleteUser.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.deleteUser.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "k02-scim.Patch": {
+    "type": "object",
+    "required": [
+     "Operations"
+    ],
+    "properties": {
+     "schemas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "Operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+       "type": "object",
+       "required": [
+        "op"
+       ],
+       "properties": {
+        "op": {
+         "type": "string",
+         "description": "add, replace or remove, in any case"
+        },
+        "path": {
+         "type": "string",
+         "maxLength": 1024
+        },
+        "value": {
+         "description": "Whatever the attribute takes"
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.changeUser.request": {
+    "$ref": "#/$defs/k02-scim.Patch"
+   },
+   "op.changeUser.request.2": {
+    "$ref": "#/$defs/k02-scim.Patch"
+   },
+   "op.changeUser.200": {
+    "$ref": "#/$defs/k02-scim.User"
+   },
+   "op.changeUser.400": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeUser.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeUser.404": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeUser.409": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeUser.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeUser.parameter.id": {
+    "type": "string",
+    "maxLength": 64
+   },
+   "op.changeUser.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.changeUser.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "k02-scim.GroupList": {
+    "type": "object",
+    "required": [
+     "schemas",
+     "totalResults",
+     "startIndex",
+     "itemsPerPage",
+     "Resources"
+    ],
+    "properties": {
+     "schemas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "totalResults": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "startIndex": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "itemsPerPage": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "Resources": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k02-scim.Group"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "k02-scim.Group": {
+    "type": "object",
+    "required": [
+     "schemas",
+     "id"
+    ],
+    "properties": {
+     "schemas": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "externalId": {
+      "description": "Identifier that never changes at the IDM. Areas name the group by it, and it must be the one in the claims of a sign-in.\n",
+      "type": "string",
+      "maxLength": 256
+     },
+     "displayName": {
+      "type": "string"
+     },
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "value",
+        "type"
+       ],
+       "properties": {
+        "value": {
+         "$ref": "#/$defs/k02-identity.Pseudonym"
+        },
+        "type": {
+         "type": "string",
+         "const": "User"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "meta": {
+      "$ref": "#/$defs/k02-scim.Meta"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.listGroups.200": {
+    "$ref": "#/$defs/k02-scim.GroupList"
+   },
+   "op.listGroups.400": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.listGroups.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.listGroups.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.listGroups.parameter.filter": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.listGroups.parameter.startIndex": {
+    "type": "integer"
+   },
+   "op.listGroups.parameter.count": {
+    "type": "integer"
+   },
+   "op.listGroups.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.listGroups.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.createGroup.request": {
+    "$ref": "#/$defs/k02-scim.Resource"
+   },
+   "op.createGroup.request.2": {
+    "$ref": "#/$defs/k02-scim.Resource"
+   },
+   "op.createGroup.201": {
+    "$ref": "#/$defs/k02-scim.Group"
+   },
+   "op.createGroup.400": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.createGroup.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.createGroup.409": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.createGroup.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.getGroup.200": {
+    "$ref": "#/$defs/k02-scim.Group"
+   },
+   "op.getGroup.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.getGroup.404": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.getGroup.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.getGroup.parameter.id": {
+    "type": "string",
+    "maxLength": 64
+   },
+   "op.getGroup.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.getGroup.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.replaceGroup.request": {
+    "$ref": "#/$defs/k02-scim.Resource"
+   },
+   "op.replaceGroup.request.2": {
+    "$ref": "#/$defs/k02-scim.Resource"
+   },
+   "op.replaceGroup.200": {
+    "$ref": "#/$defs/k02-scim.Group"
+   },
+   "op.replaceGroup.400": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceGroup.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceGroup.404": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceGroup.409": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceGroup.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.replaceGroup.parameter.id": {
+    "type": "string",
+    "maxLength": 64
+   },
+   "op.replaceGroup.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.replaceGroup.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.deleteGroup.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.deleteGroup.404": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.deleteGroup.409": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.deleteGroup.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.deleteGroup.parameter.id": {
+    "type": "string",
+    "maxLength": 64
+   },
+   "op.deleteGroup.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.deleteGroup.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.changeGroup.request": {
+    "$ref": "#/$defs/k02-scim.Patch"
+   },
+   "op.changeGroup.request.2": {
+    "$ref": "#/$defs/k02-scim.Patch"
+   },
+   "op.changeGroup.400": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeGroup.401": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeGroup.404": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeGroup.409": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeGroup.503": {
+    "$ref": "#/$defs/k02-scim.Error"
+   },
+   "op.changeGroup.parameter.id": {
+    "type": "string",
+    "maxLength": 64
+   },
+   "op.changeGroup.parameter.attributes": {
+    "type": "string",
+    "maxLength": 1024
+   },
+   "op.changeGroup.parameter.excludedAttributes": {
+    "type": "string",
+    "maxLength": 1024
+   }
+  }
+ }
+}

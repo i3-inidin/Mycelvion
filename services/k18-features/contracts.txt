@@ -1,0 +1,4 @@
+contracts/k18-features.openapi.yaml -> src/api/generated/k18.features.v1.json
+contracts/k18-events.asyncapi.yaml -> src/api/generated/k18.events.v1.json
+contracts/k18-errors.yaml -> src/api/generated/k18.errors.v1.json
+contracts/k18-feature-catalogue.yaml -> src/domain/switches/generated/k18.feature-catalogue.v1.json

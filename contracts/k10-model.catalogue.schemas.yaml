@@ -14,9 +14,11 @@ $defs:
     type: integer
     minimum: 1
   Family:
-    description: Form of the provider's interface
+    description: >
+      Form of the provider's interface. mistral is that of OpenAI with other names for the limit of
+      an answer and the count of tokens.
     type: string
-    enum: [openai-compatible, anthropic, gemini, bedrock]
+    enum: [openai-compatible, mistral, anthropic, gemini, bedrock]
   Endpoint:
     description: Base address, to which K10 adds the paths of the family, e.g. https://api.example.com/v1
     type: string

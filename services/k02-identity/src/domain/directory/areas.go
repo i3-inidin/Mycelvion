@@ -1,5 +1,5 @@
 // What the groups of the IDM decide: the areas of people (K02 LLD 3.3, ADR-0024), and who may come in
-// with a first sign-in (6.2).
+// with a first sign-in (6.2); and who tells the groups of a person (6.1).
 
 package directory
 
@@ -59,11 +59,20 @@ func (a Areas) Of(issuer string, groups []string) []wire.Area {
 	return slices.Compact(found)
 }
 
-// Allowed has the groups of each issuer whose members come in with their first sign-in. Without any,
-// a sign-in brings nobody new.
-type Allowed map[string][]string
+// Rules says for every issuer how the directory follows its IDM.
+type Rules map[string]Rule
 
-// includes reports whether one of the groups of a person at an IDM is allowed.
-func (a Allowed) includes(issuer string, groups []string) bool {
-	return slices.ContainsFunc(groups, func(group string) bool { return slices.Contains(a[issuer], group) })
+// Rule says how the directory follows one IDM.
+type Rule struct {
+	// Allowed are the groups whose members come in with their first sign-in. Without any, a sign-in
+	// brings nobody new.
+	Allowed []string
+	// GroupsPushed says that the IDM pushes its groups over SCIM. If it does not, only a sign-in tells
+	// the groups of somebody whom SCIM keeps current.
+	GroupsPushed bool
+}
+
+// allow reports whether one of the groups of a person at an IDM is allowed.
+func (r Rules) allow(issuer string, groups []string) bool {
+	return slices.ContainsFunc(groups, func(group string) bool { return slices.Contains(r[issuer].Allowed, group) })
 }

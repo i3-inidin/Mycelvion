@@ -1,6 +1,7 @@
 {
-  "$comment": "K01 MCP tools (contract k01.mcp-tools.v1), K01 LLD 2.3. MCP specification 2025-11-25, tools/list format. Licence: AGPL-3.0-only",
+  "$comment": "K01 MCP tools (contract k01.mcp-tools.v1), K01 LLD 2.3. MCP specification 2025-11-25, tools/list format. Version 0.1.0. Licence: AGPL-3.0-only",
   "x-mycelvion-contract": "k01.mcp-tools.v1",
+  "x-mycelvion-consumers": ["people's MCP clients", "external agents"],
   "tools": [
     {
       "name": "ask",

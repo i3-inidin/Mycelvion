@@ -142,7 +142,7 @@ func (i *Installation) Program(workload, address string, callers ...string) stri
 	i.t.Helper()
 	number, _, _ := strings.Cut(workload, "-")
 	front, err := companion.New(companion.Settings{
-		Target: &url.URL{Scheme: "http", Host: address}, Callers: callers,
+		Workload: workload, Target: &url.URL{Scheme: "http", Host: address}, Callers: callers,
 		Catalogue: Catalogue(i.t, number), Log: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {

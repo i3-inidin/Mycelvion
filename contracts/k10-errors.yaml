@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k10.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.3.1
 description: >
   Errors of the model gateway (K10 LLD 3 and 7). Codes that every component has are in
   error-reasons.yaml. The last ones tell the gateway why a call to a provider failed; a caller of
@@ -15,8 +15,8 @@ errors:
     evidence: true
     person_message: not_allowed
     admin_message: >
-      No model is allowed for this task type and data class, or none of the allowed ones is
-      healthy. The candidates and why each was left out are in the evidence entry.
+      No model may take this task type and data class. The evidence entry says why each one was
+      left out.
     alert: warning
   - code: forbidden.budget
     status: 403
@@ -76,8 +76,8 @@ errors:
     person_message: being_looked_at
     admin_message: >
       The provider refuses the request itself, e.g. a tool definition, a parameter or a length the
-      model does not take, or a model name it does not know. Its answer is in the log of
-      k10-adapter. Compare the catalogue entry of the model with the provider's documentation.
+      model does not take. The log of k10-adapter has the kind of the refusal and the field, if the
+      provider names them. Compare the catalogue entry of the model with the documentation.
     alert: warning
   - code: conflict.exists
     status: 409
@@ -124,8 +124,9 @@ errors:
     reaction: abort
     person_message: try_again_later
     admin_message: >
-      The provider could not be reached, reported a fault of its own, or sent something that is not
-      an answer. The log of k10-adapter names which. Check its status page and the way to it.
+      The provider could not be reached, does not know the model or the path of the catalogue entry,
+      reported a fault of its own, or sent something that is not an answer. The log of k10-adapter
+      names which. Check the entry, the provider's status page and the way to it.
     alert: warning
   - code: unavailable.credential
     status: 503

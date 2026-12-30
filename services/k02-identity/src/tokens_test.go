@@ -234,7 +234,7 @@ func (s *stage) post(transport http.RoundTripper, form, proof string) (int, stri
 
 func TestARefusalSaysNoMoreThanOAuthWants(t *testing.T) {
 	stage := start(t)
-	k12, stranger := stage.Identity("k12").Transport("k02"), stage.stranger()
+	k12, stranger := stage.Identity("k12").Transport("k02"), stage.stranger("k02")
 	defer k12.CloseIdleConnections()
 	exchange := url.Values{
 		"grant_type": {"urn:ietf:params:oauth:grant-type:token-exchange"}, "audience": {"k10"},

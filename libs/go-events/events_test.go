@@ -52,8 +52,9 @@ const (
 
 // size is the content of a test's events: checkpoints that differ in their size.
 type size struct {
-	Size int    `json:"size"`
-	Root string `json:"root"`
+	Epoch int    `json:"epoch"`
+	Size  int    `json:"size"`
+	Root  string `json:"root"`
 }
 
 // record keeps what a follower handled and fails as long as it is told to.
@@ -176,7 +177,7 @@ func publish(t *testing.T, bus *events.Bus, count int) {
 
 func checkpoint(t *testing.T, bus *events.Bus, count int) events.Event {
 	t.Helper()
-	event, err := bus.New(wire.NewID(), "k13.checkpoint.created", size{Size: count, Root: root})
+	event, err := bus.New(wire.NewID(), "k13.checkpoint.created", size{Epoch: 1, Size: count, Root: root})
 	if err != nil {
 		t.Fatal(err)
 	}

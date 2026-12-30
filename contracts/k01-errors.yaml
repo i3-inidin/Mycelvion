@@ -1,0 +1,50 @@
+# Errors of K01 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k01.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of the access component (K01 LLD part 4, 4). Codes that every component has are in
+  error-reasons.yaml. K01 is the only component whose answers leave the installation; there they have
+  neither origin nor hops, and a denial has the same code whatever its reason is.
+errors:
+  - code: forbidden.signed_out
+    status: 401
+    title: Not signed in
+    reaction: person
+    person_message: sign_in
+    admin_message: >
+      The request has no session and no access token, or the session has ended: nobody used it for 30
+      minutes, eight hours are over, the person signed out, or K02 gives no token for it any more. The
+      person signs in again.
+    alert: none
+  - code: forbidden.foreign_page
+    status: 403
+    title: Not allowed
+    reaction: abort
+    person_message: not_allowed
+    admin_message: >
+      A browser sent a request that changes something without the proof that it comes from the web
+      application (header Mycelvion-CSRF). Another page tried to use the session of the person, or the
+      application in the browser is older than K01.
+    alert: warning
+  - code: invalid.sign_in
+    status: 400
+    title: The sign-in cannot be completed
+    reaction: person
+    person_message: sign_in
+    admin_message: >
+      A browser came back from K02 with a sign-in that it had not begun here, that is older than ten
+      minutes, or that was completed already. The person begins again. If this happens to everybody,
+      compare the redirect address in the configuration of K02 with the address of the outer edge.
+    alert: none
+  - code: unavailable.too_many
+    status: 429
+    title: Too many requests
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The person or their program has used up the requests of this minute (K01 LLD 5). The header
+      Retry-After says when there are new ones. Raise the limit only if this is normal work.
+    alert: none

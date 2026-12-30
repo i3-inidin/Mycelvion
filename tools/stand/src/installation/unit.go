@@ -57,9 +57,11 @@ type Volume struct {
 
 // Program is a program that is not ours, as its description says it has to run.
 type Program struct {
-	Image       string            `json:"image"`
-	User        string            `json:"user"`
-	Port        int               `json:"port"`
+	Image string `json:"image"`
+	User  string `json:"user"`
+	Port  int    `json:"port"`
+	// Paths are the paths that the program answers at another port.
+	Paths       map[string]int    `json:"paths"`
 	Health      string            `json:"health"`
 	Arguments   []string          `json:"arguments"`
 	Environment map[string]string `json:"environment"`
@@ -70,9 +72,10 @@ type Program struct {
 	// Everyone says that every unit uses the program.
 	Everyone bool `json:"everyone"`
 	// Files is the directory in which the program finds the files of its service, Content what they
-	// hold, by their paths below that directory.
+	// hold, by their paths below that directory. Checks are the commands that say whether they fit.
 	Files   string            `json:"files"`
 	Content map[string][]byte `json:"-"`
+	Checks  [][]string        `json:"checks"`
 }
 
 // Component returns the number of the component the unit belongs to, e.g. k13.

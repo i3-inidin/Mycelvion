@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.38.0
+version: 0.43.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -108,18 +108,32 @@ types:
       audio_seconds: { type: number, note: "transcribe: seconds of audio in; speak: seconds of audio out" }
       characters: { type: number, note: "speak: characters synthesised" }
   f.answer:
-    version: 1
+    version: 2
     writers: [k05]
     fields:
-      answer_hash: { type: hash }
-      evidence: { type: ref_list }
+      answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes and without the reference to this entry" }
+      evidence: { type: ref_list, note: "entries of K09 that released the passages the answer shows" }
       outcome: { type: code, values: [answered, abstained, unavailable] }
       abstention: { type: code, values: [no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
+      reason: { type: code, note: "only with unavailable: error code of what was missing" }
+      task: { type: code, values: [answer, summarise] }
+      question_class: { type: code, values: [simple, complex], note: "ADR-0040" }
       claims: { type: number }
       dropped_claims: { type: number }
       status: { type: code, values: [proposal, proven, reviewed, authoritative] }
       abstained: { type: boolean }
       memory: { type: ref_list, note: "references only, never content ([R2])" }
+  k05.conversation:
+    version: 1
+    writers: [k05]
+    fields:
+      conversation: { type: id }
+      change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on a deleted original (I-09)" }
+      reason: { type: code, values: [person, retention, erasure, source_deleted] }
+      questions: { type: number, note: "with closed and destroyed: how many it had" }
+      request: { type: id, note: "with erasure: the request of K17" }
+      original: { type: id, note: "with source_deleted: the object or statement of K09" }
+      claims: { type: number, note: "with claims_removed: how many were taken out" }
   w.ingest:
     version: 1
     writers: [k09]
@@ -202,6 +216,15 @@ types:
     fields:
       class: { type: code, values: [helpful, wrong, incomplete, outdated] }
       answer: { type: ref }
+  l.deletion:
+    version: 1
+    writers: [k12]
+    fields:
+      cause: { type: code, values: [original_deleted, statement_invalidated, erasure, retention, left] }
+      object: { type: id, note: "the original or statement K09 has deleted" }
+      request: { type: id, note: "the request of K17" }
+      records: { type: number, note: "run records that lost references or were deleted" }
+      personal_store: { type: boolean, note: "the personal store of the person went as well" }
   l.entry:
     version: 1
     writers: [k12]
@@ -452,22 +475,27 @@ types:
       change: { type: code, values: [started, ended, expired] }
       client: { type: short_text }
   h.declaration:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       declaration: { type: id }
       action: { type: code }
       tool: { type: ref }
-      target: { type: short_text }
+      target: { type: ref }
       params_hash: { type: hash }
       delegation: { type: id }
+      plan: { type: id }
+      step: { type: number }
+      attempt: { type: number }
   h.decision:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       declaration: { type: id }
       result: { type: code, values: [allow, deny, refer] }
-      step: { type: code, values: [validation, k03, k16, rulebook, approval] }
+      step: { type: code, values: [validation, k03, k16, rulebook, approval], note: "the step that ended the decision; missing on allow" }
+      reason: { type: code, note: "for validation, what was wrong, e.g. tool_not_admitted; the agent never learns it" }
+      referral: { type: id, note: "on refer, the referral a person decides; on allow, the confirmed one it used" }
       rules: { type: ref_list }
       rulebook_version: { type: short_text }
       facts_hash: { type: hash }
@@ -502,15 +530,18 @@ types:
       jti: { type: id }
       result: { type: code, values: [consumed, mismatch, expired, invalid] }
   h.token.revoked:
-    version: 1
+    version: 2
     writers: [k19]
     fields:
-      jti: { type: id }
-      scope: { type: code }
-      reason: { type: code }
+      jti: { type: id, note: "for one token; several have scope and count" }
+      scope: { type: code, values: [token, installation, area, principal, agent, runtime, delegation, plan, task, action_type, tool, key] }
+      target: { type: ref, note: "missing for token, installation and principal; K02 names the person in its own entry" }
+      reason: { type: code, values: [withdrawn, halt, delegation_revoked, runtime_stopped, plan_closed, identity_revoked, key_locked, restore, replaced] }
       count: { type: number }
+      revision: { type: number, note: "number of the revocation; a higher one here than in the ledger shows that the ledger has lost data (K19 LLD 6)" }
+      epoch: { type: number, note: "the new epoch, if this revocation began one" }
   h.execution:
-    version: 3
+    version: 4
     writers: [k11]
     fields:
       execution: { type: id }
@@ -521,16 +552,16 @@ types:
       block_reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, internal] }
       receipt_hash: { type: hash }
       content_hash: { type: hash }
-      target_ref: { type: short_text }
+      target_ref: { type: hash, note: "of the ID in the target, which can be long and can hold an address; K11 keeps the ID" }
       user_context: { type: code, values: [on_behalf_of, own_credentials] }
   h.reconciliation:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       tool: { type: ref }
       finding: { type: code, values: [matched, action_without_receipt, receipt_without_action, content_mismatch] }
       receipt: { type: id }
-      target_ref: { type: short_text }
+      target_ref: { type: hash, note: "as in h.execution" }
   k11.rule-document:
     version: 1
     writers: [k11]
@@ -552,14 +583,32 @@ types:
       jti: { type: id }
       rules: { type: short_text }
   k21.incident:
-    version: 1
+    version: 2
     writers: [k21]
     fields:
       incident: { type: id }
       kind: { type: short_text }
       severity: { type: code, values: [low, medium, high, critical] }
-      change: { type: code, values: [opened, escalated, consequence, closed] }
+      change: { type: code, values: [opened, reported, escalated, acknowledged, consequence, closed], note: "reported: by a person" }
       consequence: { type: code, values: [none, notify, revalidate, halt] }
+      state: { type: code, values: [requested, done, failed, ended], note: "of the consequence" }
+      rule: { type: ref, note: "rule and its version that the consequence comes from" }
+      agent: { type: short_text }
+      tool: { type: ref }
+      action_type: { type: short_text }
+      halt: { type: id, note: "the halt K14 ordered" }
+      code: { type: code, note: "error code with which the consequence failed" }
+      resolution: { type: code, values: [fixed, false_positive, accepted_risk] }
+      signals: { type: ref_list, note: "evidence of the signals behind the change" }
+  k21.rule:
+    version: 1
+    writers: [k21]
+    fields:
+      rule: { type: short_text }
+      version: { type: number }
+      state: { type: code, values: [active, shadow, retired], note: "from now on" }
+      origin: { type: code, values: [product, installation, proposal] }
+      content_hash: { type: hash }
   k04.entry:
     version: 1
     writers: [k04]

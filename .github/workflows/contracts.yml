@@ -1,4 +1,6 @@
 # Checks contracts, policies and document references (guideline 5.5; external review of 16 Dec 2026).
+# All checks share one job, because each takes seconds and a job of its own would only wait for a
+# runner. A check that fails does not keep the next ones from running.
 name: contracts
 
 on:
@@ -9,64 +11,78 @@ on:
 permissions:
   contents: read
 
+# Naming the shell makes GitHub set pipefail: a step fails when any part of a pipe fails.
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  structure:
-    name: references and indexes
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install checker dependencies
-        run: python3 -m pip install --user pyyaml==6.0.3 jsonschema==4.26.0
-      - name: Parse contracts, validate JSON Schemas, resolve $ref and Markdown links, check indexes
-        run: python3 tools/check_contracts.py
-
-  lint:
-    name: OpenAPI and AsyncAPI lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Spectral with the repository ruleset
-        run: tools/lint-contracts.sh
-
-  proto:
-    name: Protobuf lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: buf lint
-        working-directory: contracts/proto
-        run: npx --yes @bufbuild/buf@1.76.0 lint
-
-  policies:
-    name: K03 policy tests
+  contracts:
+    name: contracts
     runs-on: ubuntu-latest
     env:
+      OASDIFF_VERSION: 1.46.0
+      OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+      BUF_VERSION: 1.76.0
+      BUF_SHA256: a5207dc47826c273d84ce310b803e802c44d5de7d00e999ab3f240905696a0b8
       CEDAR_VERSION: 4.15.0
       CEDAR_SHA256: befc810b9527bfd97813bf061c45958dccf2ce6c8496ad725eab14a472c30a3c
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the pinned Cedar CLI
+        with:
+          fetch-depth: 0
+      - name: Install the pinned tools
         run: |
-          name="cedar-policy-cli-x86_64-unknown-linux-gnu"
+          cedar="cedar-policy-cli-x86_64-unknown-linux-gnu"
+          curl -sSfL -o "$RUNNER_TEMP/oasdiff.tar.gz" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/buf" \
+            "https://github.com/bufbuild/buf/releases/download/v${BUF_VERSION}/buf-Linux-x86_64"
           curl -sSfL -o "$RUNNER_TEMP/cedar.tar.xz" \
-            "https://github.com/cedar-policy/cedar/releases/download/cedar-policy-cli-v${CEDAR_VERSION}/${name}.tar.xz"
-          echo "${CEDAR_SHA256}  $RUNNER_TEMP/cedar.tar.xz" | sha256sum --check --strict
+            "https://github.com/cedar-policy/cedar/releases/download/cedar-policy-cli-v${CEDAR_VERSION}/${cedar}.tar.xz"
+          sha256sum --check --strict <<EOF
+          ${OASDIFF_SHA256}  $RUNNER_TEMP/oasdiff.tar.gz
+          ${BUF_SHA256}  $RUNNER_TEMP/buf
+          ${CEDAR_SHA256}  $RUNNER_TEMP/cedar.tar.xz
+          EOF
           mkdir -p "$HOME/bin"
-          tar -xJf "$RUNNER_TEMP/cedar.tar.xz" -C "$HOME/bin" --strip-components=1 "${name}/cedar"
+          tar -xzf "$RUNNER_TEMP/oasdiff.tar.gz" -C "$HOME/bin" oasdiff
+          install -m 0755 "$RUNNER_TEMP/buf" "$HOME/bin/buf"
+          tar -xJf "$RUNNER_TEMP/cedar.tar.xz" -C "$HOME/bin" --strip-components=1 "${cedar}/cedar"
           echo "$HOME/bin" >> "$GITHUB_PATH"
-      - name: Validate policies against the schema and run the cases
+          python3 -m pip install --user --quiet pyyaml==6.0.3 jsonschema==4.26.0
+
+      - name: Parse contracts, validate JSON Schemas, resolve $ref and Markdown links, check indexes
+        run: python3 tools/check_contracts.py
+      - name: Check identifier, version, consumers and callers of every contract
+        if: ${{ !cancelled() }}
+        run: python3 tools/contracts/declarations.py
+      - name: Test the comparison of contracts
+        if: ${{ !cancelled() }}
+        env:
+          PYTHONPATH: tools/contracts
+        run: python3 -m unittest discover -s tools/contracts/tests
+      - name: Compare with the contracts of the base
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: tools/contracts/check-compatibility.sh "$BASE"
+      - name: Lint OpenAPI and AsyncAPI with the repository ruleset
+        if: ${{ !cancelled() }}
+        run: tools/lint-contracts.sh
+      - name: Lint Protobuf
+        if: ${{ !cancelled() }}
+        working-directory: contracts/proto
+        run: buf lint
+      - name: Validate the K03 policies against their schema and run the cases
+        if: ${{ !cancelled() }}
         run: contracts/k03-policies/tests/run.sh
 
-  generated:
-    name: generated files are current
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install generator dependencies
-        run: python3 -m pip install --user pyyaml==6.0.3
       - name: Generate the contract files of every unit
+        if: ${{ !cancelled() }}
         run: python3 tools/contracts/generate.py
       - name: Compare with the committed files
+        if: ${{ !cancelled() }}
         run: |
           git add --intent-to-add .
           if git diff --quiet; then

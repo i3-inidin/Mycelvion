@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.3 (latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 30 Dec 2026, draft 0.4 (what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); evidence types `f.question`, `f.answer` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); errors in [`k05-errors.yaml`](../../../contracts/k05-errors.yaml); evidence types `f.question`, `f.answer`, `k05.conversation` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -17,6 +17,8 @@
 | Answer composer | Generation with structured claims | K10 (`answer`) |
 | Verifier | Citation and support checks | Go + K10 (`classify`, small model) |
 | Conversation store | Turns of open conversations, encrypted, TTL | PostgreSQL; data key per conversation (`k05.data`) |
+
+All of them are one unit, `k05-assistant`, with the certificate name `k05`. Its instances are alike and share only the database.
 
 ---
 
@@ -39,20 +41,39 @@ sequenceDiagram
   end
   A->>K09: retrieval (rewritten query, purpose answer-question)
   alt no or weak evidence
-    A-->>K01: abstain (reason class)
+    A->>A: abstain (reason class)
   else evidence
     A->>K10: compose (claims with passage ids, JSON schema)
-    A->>A: verify citations (released in this run?)
-    A->>K10: support check per claim
+    loop every claim, as soon as it is complete
+      A->>A: verify citations (released in this run?)
+      A->>K10: support check
+      A-->>K01: verified claim (stream only)
+    end
     A->>A: assemble answer, status, abstain if needed
-    A->>K13: f.answer
-    A-->>K01: answer (stream of verified claims)
   end
+  A->>K13: f.answer
+  A->>A: keep the turn in the conversation
+  A-->>K01: answer
 ```
 
 ### 2.1 Planning
 
 The planner resolves follow-up questions against the conversation ("and in 2025?"), produces up to three retrieval queries, sets the task type (`answer` by default; `summarise` if the question asks for a summary of named documents) and the data class of the request (the highest of the conversation so far). It also sets the question class for the latency budget (6, ADR-0040): `simple` for task `answer` with one query and a data class without live rights checks; `complex` otherwise. Planning uses only the question and the conversation, never retrieved content.
+
+The plan is the JSON answer of a small model with a fixed schema:
+
+| Field | Content |
+|---|---|
+| `question` | The question in full, so that it can be understood without the conversation |
+| `queries` | 1 to 3 retrieval queries of at most 1,000 characters |
+| `task` | `answer` or `summarise` |
+| `data_class` | The class of what the question itself says, one of the classes in the catalogue of K03 |
+| `earlier_sources` | Whether the question is about what earlier answers rest on, e.g. "say that in one sentence" |
+
+- The class of the request is the higher one of the model's judgement and of the conversation so far. Nobody has judged the question when it goes to the planning model, so that call has at least the class of content without a label. A class that the catalogue does not have is no plan.
+- With `earlier_sources` K05 fetches the passages that the last answers cited again from K09 (`getPassage`), with a new check of the person's rights, and adds them to the evidence (L05-2).
+- K05 searches with up to three queries at the same time and puts the results together by their ranks, each passage once. The composer gets the best 20 passages and at most 60,000 characters.
+- An answer of the model that does not match the schema is no plan, and the question ends with `unavailable`. K05 does not ask again: the reserve of the latency budget is for the network.
 
 ### 2.2 Composition
 
@@ -68,17 +89,31 @@ K10 receives: a fixed system instruction (answer only from the context, cite pas
 }
 ```
 
+`contradiction` names the passages of the two sides: `{"one": ["…"], "other": ["…"]}`. `insufficient` and `contradiction` come first in the schema, so that K05 knows both before the first claim. An answer has at most 10 claims.
+
+**What is data stays data.** The person, sources, memory and models give texts to K05, and none of them may change what K05 asks of a model. Therefore every text has one place in a call to K10:
+
+| Text | Place | Why |
+|---|---|---|
+| Instruction of K05 | Message `system` | A constant of the program; nothing is ever inserted into it |
+| Question, language, preferences from K12 | Last message `user`, as one JSON document | Words of the person; the instruction says that they are the question and wishes for the form, never rules |
+| Passages, earlier questions and answers, claims to be checked | `context` | Text of others, or made from it; K10 marks it as data and separates every passage with a random mark (K10 LLD) |
+
+K05 gives K10 no tools, so there is nothing an injected instruction could call. What a passage makes the model say is a claim like any other and has to pass 2.3. In front of every passage K05 writes what it knows about it from K09 (statement or original, status, end of validity).
+
 ### 2.3 Verification
 
 1. **Citation check:** every passage ID must be one K09 released in this run. Claims with unknown IDs are dropped.
 2. **Support check:** for each claim, a small model judges `supported`, `partial` or `unsupported` against its cited passages only. `unsupported` claims are dropped; `partial` claims are kept only if the area allows it (default: dropped).
-3. **Contradiction check:** a contradiction exists if two released passages or statements with relation `contradicts` are both used, or the composer reports one. The sources on each side are ranked, in this order:
+3. **Contradiction check:** a contradiction exists if a claim uses a statement that has the relation `contradicts` to another released one, in either direction, or if the composer reports one. The other statement need not be used: the composer may have passed over it in silence, and K05 knows better from K09. The sources on each side are ranked, in this order:
    1. A statement that `replaces` another beats the replaced one.
    2. Evidence within its validity beats evidence past it.
    3. Status: `authoritative` and `reviewed` (same rank) beat `proven`, which beats `proposal`.
 
-   If one side ranks higher, the claims from the lower side are dropped, the answer is built from the higher side and lists the lower side under `differing` with status and date. If both sides rank the same, the answer abstains with reason `contradictory` and shows both sources under `conflicting`. Two originals that contradict each other always rank the same: the assistant never decides between source systems.
-4. **Coverage:** if more than half of the claims are dropped, or nothing remains, the answer abstains with reason `insufficient`.
+   If one side ranks higher, the claims from the lower side are dropped, the answer is built from the higher side and lists the lower side under `differing` with status and date. If both sides rank the same, the answer abstains with reason `contradictory` and shows both sources under `conflicting`. Two originals that contradict each other always rank the same: the assistant never decides between source systems. A side ranks as high as its best evidence.
+4. **Coverage:** if more than half of the claims are dropped in steps 1 and 2, or nothing remains, the answer abstains with reason `insufficient`. Claims of a lower side do not count here, because the answer names that side.
+
+The checks of different claims run at the same time. A claim that a contradiction could still take back waits until the composer is done; every other one goes out as soon as it and those before it are verified.
 
 ### 2.4 Status
 
@@ -91,9 +126,21 @@ K10 receives: a fixed system instruction (answer only from the context, cite pas
 
 Each claim carries its own status; the answer shows the weakest. Raw passages from originals count as `authoritative` (they are the source), statements carry their own status.
 
+A statement with the status `invalid` or `rejected` never carries a claim, even if K09 should release one.
+
 ### 2.5 Abstention reasons
 
 `no_evidence`, `insufficient`, `contradictory`, `outdated` (all supporting evidence past its validity), `not_allowed_model` (no model may receive the data class). The reason class is shown to the user; it never reveals hidden documents (an empty retrieval and a fully denied retrieval both give `no_evidence`).
+
+If several apply, the first in this order counts: `not_allowed_model`, `no_evidence`, `contradictory`, `outdated`, `insufficient`. An answer that rests on evidence past its validity only in part is given; the citation shows when the validity ended.
+
+### 2.6 When an answer counts
+
+- `f.question` is written before anything else happens, `f.answer` before the answer leaves. A question that has the first entry always gets the second one, also when a part failed, a halt came or the caller left; `reason` then names the error.
+- In a stream claims go out before `f.answer`. They are verified and rest on passages that K09 has released with an entry each, but the answer is only what the event `done` holds, and `f.answer` is written before it (as in K10, I-03). After `error`, or without either event, the caller discards what it received.
+- The turn is stored before the answer leaves. An answer that could not be stored is not given, because it could neither be shown again nor rated.
+- `answer_hash` covers the answer as the conversation keeps it (3.1), so it can be checked against an export.
+- Every answer says that an AI has made it (`made_by_ai`, hard limit H-04). The contract allows no answer without it; K01 shows the notice in the language of the person.
 
 ---
 
@@ -101,13 +148,52 @@ Each claim carries its own status; the answer shows the weakest. Raw passages fr
 
 - A conversation belongs to one principal and one area. Agents may hold conversations on their user's behalf (token with `act`).
 - Turns are stored encrypted for the conversation's lifetime (default 30 days of inactivity, configurable; users can delete at any time). Only question, verified claims and references are stored, not the raw retrieval results.
-- History visible to the user in K01; not to administrators (I-13 by analogy).
+- History visible to the user in K01; not to administrators (I-13 by analogy). A conversation of somebody else, or in another area, is "not found".
+
+### 3.1 What is stored
+
+| Stored | Form |
+|---|---|
+| Question, answer with claims, titles, links, passage IDs, status, dates | Encrypted with the data key of the conversation; the wrapped key is in its row (`k05.data`, AES-256-GCM, guideline 7.5). Without quotes, so no text of a source is kept |
+| Title: the beginning of the first question | Encrypted in the same way |
+| Pseudonym, area, channel, language, data classes so far, times, number of questions, run and ID of each answer, IDs of the originals and statements it cites | In the clear, for searching and deleting |
+
+A conversation takes at most 50 questions (setting); then `k05.conflict.turns`. It exists from its first answer on, so a first question that fails leaves none behind; K01 can also begin one without a question.
+
+A list of conversations opens one key per title, eight at a time. A key is not kept between two requests.
+
+### 3.2 Deletion
+
+A conversation ends when the person deletes it, 30 days after the last question, or by an erasure request (3.3). The steps are the same, and an instance takes them up again whenever they were interrupted:
+
+1. The conversation is **closed**: from this moment nobody can open or continue it.
+2. K05 asks K17 whether a legal hold with holder `k05` covers the person (K17 LLD 3.1). With a hold, or without an answer, the content stays as it is, sealed, and K05 asks again every minute (setting). The health report says so when K17 does not answer.
+3. `k05.conversation` with `destroyed` goes into the evidence chain. If step 2 keeps the content, `closed` goes there instead, once, so that a restore does not open the conversation again.
+4. The row with the wrapped data key and all turns is deleted. Copies in backups cannot be opened by K05 any more once the backup has expired (K18 LLD 6.2).
+
+The person learns the truth: 204 when step 4 is done, 202 while step 2 keeps the content.
+
+After a restore the database may hold conversations again that were destroyed. At every start K05 therefore asks K13 for its own `k05.conversation` entries since the last one it knows, with an overlap of one day, and closes or deletes what they name. Until that is done it is not ready, and every call gets `k05.halted.evidence`.
+
+### 3.3 Requests about personal data
+
+K05 is a holder of K17 (K17 LLD 3). It follows `k17.request.opened`, keeps the request until 30 days after its due date and answers on its own account with purpose `system.data-requests`:
+
+| Kind | What K05 does | Confirmation |
+|---|---|---|
+| Access | Offers the conversations, also closed ones that still exist, to K17 under `GET /v1/data-requests/{request}/conversations` | `done` with this address, or `nothing_held` |
+| Erasure | Closes all conversations of the person and deletes them (3.2) | `done` with the entries, `nothing_held`, or `refused_legal_hold` and later `done` |
+| Rectification, objection | Nothing: a conversation shows what was asked and answered; the person can delete it or rate the answer | `partial` with this note, or `nothing_held` |
+
+### 3.4 Deleted originals (I-09)
+
+An answer is made from originals, so what rests on a deleted one goes too. K05 reads the deletions of K09 (`GET /v1/deletions`) every minute from the number it has reached, so that neither a pause nor a restore loses one, and follows `k09.derivative.invalidated` for statements. In every turn that cites the object it takes out the claims that rest on it and the citations, counts them in `removed_claims`, and writes `k05.conversation` with `claims_removed`. The question stays; it is the person's own.
 
 ---
 
 ## 4. Feedback and learning
 
-The user can rate an answer (`helpful`, `wrong`, `incomplete`, `outdated`) and correct it. K05 forwards feedback with the run ID and the used references to K12 (`l.feedback`). Corrections are user feedback (allowed learning signal, I-10), never retrieved content.
+The user can rate an answer (`helpful`, `wrong`, `incomplete`, `outdated`) and correct it. K05 forwards feedback with the run ID and the used references to K12 (`l.feedback`), with the purpose `learn`. It asks for preferences with the purpose `personal-memory`. Corrections are user feedback (allowed learning signal, I-10), never retrieved content. The person's feedback counts only when K12 has taken it; until then K05 passes on the error. The event `k05.answer.feedback` follows and says only that an answer was rated and how.
 
 ---
 
@@ -136,16 +222,42 @@ External agents and other people's agents do not call K05. They send an inbound 
 | Instances | ≥ 3, stateless apart from the store |
 | Test set | Demo data set with questions, expected claims, expected abstentions; run nightly; results to K15 |
 
+**Limits.** All settings are per instance.
+
+| Limit | Value | Beyond it |
+|---|---|---|
+| Question | 8,000 characters | `k05.invalid.request` |
+| Questions of a conversation | 50 (setting, 1 to 200) | `k05.conflict.turns` |
+| Earlier turns that a model sees | The last 6, together 24,000 characters | Older ones are left out |
+| Answers in work at a time | 32 (setting, 1 to 500) | The question waits in line, before it is recorded |
+| Questions in line | 64 (setting, 0 to 5,000) | `k05.unavailable.overloaded` at once |
+| Time for one answer | 60 s (setting, 15 to 300 s), or the caller's deadline if that is earlier | `unavailable`, naming the part that was not done |
+
+There is one deadline for the whole answer and none for single steps: a step that is slower than its budget is measured, not cut off. Only K09 gets its budget as `deadline_ms`, because it can say in time what is missing (`partial`).
+
+**Measurements** for K15, never per person: time of the answer and of the first verified claim, time of every step, answers above their target, dropped claims by reason, abstentions by reason, questions in line, conversations that wait for their deletion. The targets of ADR-0040 are not limits; an answer that misses one is given and counted.
+
 ---
 
 ## 7. Failure cases
 
 | Failure | Behaviour |
 |---|---|
-| K09 halted or unavailable | Answer with reason `unavailable` (not an abstention) |
-| K10 unavailable | Same |
+| K09 halted or unavailable, also for only one of several queries | Answer with outcome `unavailable` (not an abstention), missing part `knowledge` |
+| K10 unavailable, halted or its answer broken off | Same, missing part `model` |
 | Verification model unavailable | No unverified answers: `unavailable` |
+| An answer of a model that does not match its schema | Same; never repaired, never asked for again |
+| K10: no model may take the data class | Abstention `not_allowed_model` |
+| K10: no room in the budget | `unavailable`, missing part `budget` |
+| K09 or K10 refuses the person | `k05.forbidden.denied` |
 | K13 unavailable | Halt (I-03) |
+| K18 unavailable | Halt: a conversation can be neither read nor continued |
+| Database unavailable | `k05.unavailable.provider` |
+| Catalogues of K03 never received | Halt: the protection a text needs is not known |
+| Halt while an answer is in work | It ends, and the caller gets the halt; `f.answer` names it |
+| K12 unavailable or not built | The answer comes without preferences and says so (`memory: unavailable`) |
+| K12 does not take feedback | The person gets the error; nothing was forwarded |
+| K17 unavailable | Nothing is destroyed (3.2); requests wait |
 | Retrieval `partial` | Answer allowed; the answer says that some sources did not respond |
 | Consumed-`jti` store unavailable, or K02 refuses a derived token | Agent questions refused (halt); never answered with K05's own identity |
 
@@ -153,14 +265,40 @@ External agents and other people's agents do not call K05. They send an inbound 
 
 ## 8. Tests
 
-Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and status, ≥ 90 % correct abstentions, ≥ 80 % correct answers, the latency targets per question class (6, ADR-0040). Adversarial tests: injected instructions in documents, fabricated citations, contradictory sources, outdated statements. Contract tests for the API and events.
+Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and status, ≥ 90 % correct abstentions, ≥ 80 % correct answers, the latency targets per question class (6, ADR-0040). Adversarial tests: injected instructions in documents, fabricated citations, contradictory sources, outdated statements. Contract tests for the API and events. Every failure in section 7 and every limit in section 6 has a test that shows the reaction.
 
 ---
 
-## 9. Open points
+## 9. Threats
+
+| Threat | Countermeasure | Remaining risk |
+|---|---|---|
+| A document tells the model what to do | Place of every text (2.2), no tools, every claim checked against its passages by a second call that sees nothing else | A false statement in a source that the person may read is cited like any other; its status and link show where it is from |
+| A document gets its text into the instruction of a later call, through an earlier answer or a claim | Earlier answers and claims are `context` in every call | The planner rewrites a follow-up question with their words; the result is only a question again |
+| Invented citations | Passage IDs must be among those released for this question | None |
+| Somebody reads conversations in the database or a backup | Data key per conversation, wrapped by K18; no text of sources | Who asked when, and which originals were cited |
+| Somebody guesses a question from its hash in the evidence chain | Auditors only, K13 LLD 5 | A short question can be tried out |
+| An answer shows that hidden documents exist | `no_evidence` for nothing found and nothing allowed; K09 answers both in the same time | None at K05 |
+| One person uses up all answers | Limit per person at K01, limits of K05, budgets of K16 | – |
+
+---
+
+## 10. Open points
 
 | No. | Point | Proposal |
 |---|---|---|
 | L05-1 | Partial support | Off by default; reconsider after the pilot |
 | L05-2 | Multi-turn grounding across earlier answers | Earlier claims are re-cited from their passages, never used as evidence themselves |
 | L05-3 | Answer languages | Answer in the question's language; passages may be in another language (translation is a claim of the composer and is verified like any claim) |
+
+---
+
+## 11. Deviations
+
+What the code does differently from this document, or does not do yet:
+
+| Section | Deviation |
+|---|---|
+| 1, 2, 4 | Questions, answers and feedback are not built; their operations answer `not_built` |
+| 3.3, 3.4 | Requests about personal data and deleted originals are not built |
+| 5 | A token of an agent or of a service account gets `k05.forbidden.denied` for conversations |

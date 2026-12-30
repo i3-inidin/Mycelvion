@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -60,6 +62,18 @@ func TestMeasurementsCarryTheirNameAndValues(t *testing.T) {
 		`"mycelvion.k05.thinking"`, `"count":"1"`, `"sum":0.2`, `"bucketCounts":["0","0","0","0","0","1","0"`)
 }
 
+func TestNobodyRepeatsAnOldLevel(t *testing.T) {
+	reporter := newReporter()
+	waiting := reporter.Gauge("waiting", "{message}", telemetry.Kind)
+	waiting.Set(7, "mail")
+	waiting.Forget()
+	if message := send(t, reporter, nil)["/v1/metrics"]; strings.Contains(message, "waiting") {
+		t.Errorf("a level that nobody knows is in %s", message)
+	}
+	waiting.Set(8, "mail")
+	contains(t, send(t, reporter, nil)["/v1/metrics"], `"mycelvion.k05.waiting"`, `"asDouble":8`)
+}
+
 func TestTextsAndPeopleAreNoValues(t *testing.T) {
 	reporter := newReporter()
 	for _, value := range []string{"What does the contract say?", person, "jo@example.org", strings.Repeat("a", 200)} {
@@ -76,12 +90,28 @@ func TestTextsAndPeopleAreNoValues(t *testing.T) {
 	}
 }
 
+// K15 has alerts and dashboards that rely on what the contract says about a measurement.
+func TestAMeasurementIsWhatTheContractSays(t *testing.T) {
+	reporter := newReporter()
+	reporter.Gauge("outbox.age", "ms", telemetry.Kind).Set(1, "events")
+	reporter.Counter("notices", "{notice}").Add(1)
+	reporter.Gauge("database.connections", "{connection}").Set(1)
+	reporter.Gauge("ready", "{unit}").Set(1)
+	message := send(t, reporter, nil)["/v1/metrics"]
+	contains(t, message, `"mycelvion.k05.telemetry.lost"`, `"asInt":"3"`, `"mycelvion.k05.ready"`)
+	for _, never := range []string{"outbox.age", "notices", "database.connections"} {
+		if strings.Contains(message, never) {
+			t.Errorf("%s has left the unit although it is not what the contract says", never)
+		}
+	}
+}
+
 func TestStepsFormOneTrace(t *testing.T) {
 	reporter := newReporter()
 	call := callctx.NewCall("answer-question")
 	reporter.Served(telemetry.Step{
 		Operation: "askQuestion", Peer: "k01", Run: string(call.Run), Trace: call.Trace, Started: time.Now(),
-		Duration: time.Second, Code: "k05.unavailable.provider", Origin: "k09.internal.unexpected",
+		Duration: time.Second, Code: "k05.unavailable.provider", Origin: "k09.internal.unexpected", Alert: "warning",
 	})
 	next := call.Trace.Next()
 	reporter.Called(telemetry.Step{
@@ -94,7 +124,9 @@ func TestStepsFormOneTrace(t *testing.T) {
 		`"spanId":"`+next.Span+`","parentSpanId":"`+call.Trace.Span+`","name":"search","kind":3`,
 		`"status":{"code":2,"message":"k05.unavailable.provider"}`, "k09.internal.unexpected")
 	contains(t, messages["/v1/metrics"], `"mycelvion.k05.requests.duration"`, `"mycelvion.k05.calls.duration"`,
-		`{"key":"code","value":{"stringValue":"ok"}}`, "k05.invalid.not_found")
+		`{"key":"code","value":{"stringValue":"ok"}}`,
+		`"k05.unavailable.provider"}},{"key":"alert","value":{"stringValue":"warning"}}`,
+		`"k05.invalid.not_found"}},{"key":"alert","value":{"stringValue":"page"}}`)
 }
 
 func TestLogKeepsToTheListAndCoversPeople(t *testing.T) {
@@ -119,7 +151,9 @@ func TestLogKeepsToTheListAndCoversPeople(t *testing.T) {
 func TestUnitWithoutACollectorWorksTheSame(t *testing.T) {
 	reporter := telemetry.From(t.Context())
 	reporter.Counter("actions.executed", "{action}").Add(1)
-	reporter.Gauge("waiting", "{message}").Set(1)
+	waiting := reporter.Gauge("waiting", "{message}")
+	waiting.Set(1)
+	waiting.Forget()
 	reporter.Served(telemetry.Step{Operation: "askQuestion"})
 	reporter.Before(func() { t.Error("a report was prepared") })
 	written := &bytes.Buffer{}
@@ -145,6 +179,23 @@ func TestWhatDidNotArriveIsSentAgain(t *testing.T) {
 	}
 	if err := reporter.Failure(); err != nil {
 		t.Errorf("the failure stays: %v", err)
+	}
+}
+
+func TestTheAnswerSaysWhetherToSendAgain(t *testing.T) {
+	for status, again := range map[int]bool{
+		http.StatusBadRequest: false, http.StatusForbidden: false, http.StatusInternalServerError: false,
+		http.StatusTooManyRequests: true, http.StatusBadGateway: true, http.StatusServiceUnavailable: true,
+		http.StatusGatewayTimeout: true,
+	} {
+		collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+		}))
+		err := telemetry.Over(collector.Client(), collector.URL)(t.Context(), "/v1/logs", nil)
+		if err == nil || errors.Is(err, telemetry.ErrRefused) == again {
+			t.Errorf("status %d gives %v", status, err)
+		}
+		collector.Close()
 	}
 }
 

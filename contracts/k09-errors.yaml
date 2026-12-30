@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k09.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.2.0
+version: 0.2.1
 description: >
   Errors of the knowledge layer. Sources that did not answer and an index that is missing are part of
   the result of a retrieval, not errors (K09 LLD 4.2). Codes that every component has are in
@@ -35,7 +35,7 @@ errors:
     admin_message: >
       The parts of the configuration contradict each other or the catalogue of K03, e.g. trust internal
       with external writers (ADR-0037), a rights age above that of the data class (ADR-0035), or a mapped
-      source without a mapping. The detail names the part.
+      source without a mapping; or another source has the name or the connector. The detail names the part.
     alert: none
   - code: forbidden.source
     status: 403

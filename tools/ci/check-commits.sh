@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Checks the commit messages of a branch against guideline 9.2: Conventional Commits, a summary of at
 # most 72 characters, and a Co-Authored-By trailer on commits authored by an agent.
-# Usage: tools/ci/check-commits.sh <base commit>
+# Usage: tools/ci/check-commits.sh <base commit> [<last commit>]
 # Licence: AGPL-3.0-only
 set -euo pipefail
 
 base="$1"
+last="${2:-HEAD}"
 pattern='^(feat|fix|docs|refactor|test|perf|build|ci|chore|security)(\([a-z0-9-]+\))?!?: [a-z0-9]'
 failed=0
+# Read before the loop, so that an unknown commit ends the check instead of leaving nothing to check.
+commits="$(git rev-list --no-merges "$base..$last")"
 
 while IFS= read -r commit; do
+  [ -n "$commit" ] || continue
   subject="$(git log -1 --format=%s "$commit")"
   author="$(git log -1 --format=%an "$commit")"
   short="$(git rev-parse --short "$commit")"
@@ -26,7 +30,7 @@ while IFS= read -r commit; do
     echo "$short: commit by an agent without a Co-Authored-By trailer"
     failed=1
   fi
-done < <(git rev-list --no-merges "$base..HEAD")
+done <<< "$commits"
 
 if [ "$failed" -ne 0 ]; then
   exit 1

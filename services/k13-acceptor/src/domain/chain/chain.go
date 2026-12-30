@@ -215,7 +215,7 @@ func (c *Chain) resume(head Head) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.head, c.halt, c.stopped = head, nil, make(chan struct{})
-	c.log.Info("entries are taken", "size", head.Size)
+	c.log.Info("entries are taken", "entries", head.Size)
 }
 
 // stop keeps entries out and reports whether the halt says anything new.

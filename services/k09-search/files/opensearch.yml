@@ -1,0 +1,18 @@
+# OpenSearch for the full-text index of K09. Only the companion before it reaches this program, so
+# certificates and access are its task (K18 LLD 5.1) and the security plugin is off.
+cluster.name: k09-search
+network.host: 0.0.0.0
+discovery.type: single-node
+plugins.security.disabled: true
+
+# The log goes to the output of the container; this is only for what cannot.
+path.logs: /tmp/logs
+
+# Files are read instead of mapped, so that the machine needs no other setting of its kernel.
+node.store.allow_mmap: false
+
+# K09 creates its indexes itself, with their fields. An index that is missing is an error.
+action.auto_create_index: "-k09.*,+*"
+
+# A question can have many words, and each is looked for in every field.
+indices.query.bool.max_clause_count: 8192

@@ -10,14 +10,14 @@ It answers questions about one or many resources for people, also which models m
 
 | Contract | Version | Role |
 |---|---|---|
-| `k03.decision.v1` | 0.9 | provided |
+| `k03.decision.v1` | 0.10 | provided |
 | `k03.events.v1` | 0.2 | published: steps of policy sets |
-| `k03.policy-schema.v1` | 0.14 | built in, with the policy sets of `contracts/k03-policies/` |
-| `k03.catalogues.v1` | 0.10 | built in |
-| `k13.event-types.v1` | 0.38 | the entries `f.access`, `k03.decision.batch` and `k03.policy-set`; decisions are read back from the first |
+| `k03.policy-schema.v1` | 0.17 | built in, with the policy sets of `contracts/k03-policies/` |
+| `k03.catalogues.v1` | 0.16 | built in |
+| `k13.event-types.v1` | 0.43 | the entries `f.access`, `k03.decision.batch` and `k03.policy-set`; decisions are read back from the first |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 directly, the rest through [go-trust](../../libs/go-trust/README.md) |
-| `k02.events.v1` | 0.2 | watched: people and revocations |
-| `k04.registry.v1` | 0.5 | called: is a model admitted in an area, and for which data classes |
+| `k02.events.v1` | 0.3 | watched: people and revocations |
+| `k04.registry.v1` | 0.7 | called: is a model admitted in an area, and for which data classes |
 | `k04.events.v1` | 0.2 | watched: changed admissions |
 
 ## Run locally

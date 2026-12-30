@@ -116,27 +116,6 @@ $defs:
       epoch: { type: integer, minimum: 1 }
       size: { type: integer, minimum: 0 }
       root: { $ref: "common.yaml#/$defs/Hash" }
-  Checkpoint:
-    type: object
-    required: [note, size, root]
-    properties:
-      note:
-        description: Signed note per C2SP tlog-checkpoint, unchanged
-        type: string
-      epoch:
-        description: Epoch of the tree
-        type: integer
-        minimum: 1
-      size: { type: integer, minimum: 1 }
-      root: { $ref: "common.yaml#/$defs/Hash" }
-      timestamp_token:
-        description: Qualified time stamp per RFC 3161 (DER, base64), if one exists for this checkpoint
-        type: string
-        contentEncoding: base64
-      timestamp_provider: { type: string }
-      witnessed_by:
-        description: Size of the next stamped checkpoint, if this one has no stamp itself
-        type: integer
   Proof:
     type: object
     required: [hashes]
@@ -172,11 +151,5 @@ $defs:
         description: Degraded means that entries can be read but none can be written
         type: string
         enum: [ready, degraded]
-      last_checkpoint:
-        description: Time of the latest signed checkpoint; absent as long as none is known
-        $ref: "common.yaml#/$defs/Timestamp"
-      last_timestamp:
-        description: Time of the latest qualified time stamp; absent as long as none is known
-        $ref: "common.yaml#/$defs/Timestamp"
       epoch: { type: integer, minimum: 1 }
       size: { type: integer }

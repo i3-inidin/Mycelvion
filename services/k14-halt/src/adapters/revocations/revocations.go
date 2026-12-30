@@ -5,7 +5,6 @@ import (
 	"context"
 	_ "embed"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/deliver"
@@ -26,13 +25,9 @@ func Provider(address string) client.Provider {
 	return client.Provider{Workload: "k19", Address: address, Contract: Contract}
 }
 
-// At returns how K14 has a K19 revoke tokens: on its own account, in the run that has caused the halt.
+// At returns how K14 has a K19 revoke tokens.
 func At(calls *client.Client) deliver.Revoke {
 	return func(ctx context.Context, revocation halts.Revocation) error {
-		call := callctx.NewCall(revocation.Origin.Purpose)
-		call.Run = revocation.Origin.Run
-		ctx, cancel := callctx.With(ctx, call)
-		defer cancel()
 		if revocation.Scope == halts.Token {
 			return revokeOne(ctx, calls, revocation.Target)
 		}

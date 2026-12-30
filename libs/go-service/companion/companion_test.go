@@ -73,8 +73,8 @@ func (s *setup) settings() companion.Settings {
 		s.t.Fatal(err)
 	}
 	return companion.Settings{
-		Target: target, Callers: []string{"k09-ingest"}, Catalogue: servicetest.Catalogue(s.t, "k09"),
-		Recorder: s.chain, Log: slog.New(slog.DiscardHandler),
+		Workload: "k09-search", Target: target, Callers: []string{"k09-ingest"},
+		Catalogue: servicetest.Catalogue(s.t, "k09"), Recorder: s.chain, Log: slog.New(slog.DiscardHandler),
 	}
 }
 
@@ -124,6 +124,28 @@ func TestAProgramAnswersItsUsers(t *testing.T) {
 	want := "k09-ingest PUT " + strings.TrimPrefix(made.address, "https://") + " /index/_doc?refresh=true text"
 	if got := <-asked; got != want {
 		t.Errorf("the program was asked %q, want %q", got, want)
+	}
+}
+
+func TestAProgramCanAnswerSomePathsAtAnotherAddress(t *testing.T) {
+	answer := func(name string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, name) }
+	}
+	other, third := httptest.NewServer(answer("intake")), httptest.NewServer(answer("traces"))
+	defer other.Close()
+	defer third.Close()
+	made := start(t, answer("program"), func(settings *companion.Settings) {
+		settings.Paths = map[string]*url.URL{
+			"/v1":        {Scheme: "http", Host: strings.TrimPrefix(other.URL, "http://")},
+			"/v1/traces": {Scheme: "http", Host: strings.TrimPrefix(third.URL, "http://")},
+		}
+	})
+	for path, want := range map[string]string{
+		"/": "program", "/api/v1/traces": "program", "/v1/logs": "intake", "/v1/traces?a=b": "traces",
+	} {
+		if _, text, refused := made.ask("k09-ingest", path, nil); text != want {
+			t.Errorf("%s was answered by %q (%v), not by %s", path, text, refused, want)
+		}
 	}
 }
 
@@ -221,6 +243,16 @@ func TestWrongSettingsEndTheStart(t *testing.T) {
 		"no program": func(settings *companion.Settings) { settings.Target = nil },
 		"a path":     func(settings *companion.Settings) { settings.Target.Path = "/admin" },
 		"no callers": func(settings *companion.Settings) { settings.Callers = nil },
+		"a path without an address": func(settings *companion.Settings) {
+			settings.Paths = map[string]*url.URL{"/v1/traces": {Scheme: "http"}}
+		},
+		"calls without a certificate": func(settings *companion.Settings) {
+			settings.Reaches = map[string]*url.URL{"k13": {Scheme: "https", Host: "k13:8443"}}
+		},
+		"calls without TLS": func(settings *companion.Settings) {
+			settings.Reaches = map[string]*url.URL{"k13": {Scheme: "http", Host: "k13:8443"}}
+			settings.Connect = made.installation.Identity("k09-search").Transport
+		},
 	} {
 		settings := made.settings()
 		change(&settings)

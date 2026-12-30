@@ -11,8 +11,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/halts"
 )
 
-// person is who orders and releases halts.
-const person = wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp41")
+// person is who orders and releases halts, and another the one who has to agree to some of that.
+const (
+	person  = wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp41")
+	another = wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp42")
+)
 
 // Node is a node of a cluster in which nothing has happened yet. It leads until the test says otherwise.
 type Node struct {
@@ -104,27 +107,41 @@ func (n *Node) Commands() int {
 // Order halts something for a person. K19 belongs to the installation.
 func (n *Node) Order(t *testing.T, scope halts.Scope, target string) halts.Halt {
 	t.Helper()
-	id := wire.NewID()
-	return n.carryOut(t, halts.Command{Order: &halts.Order{
-		ID: id, Key: string(id), Scope: scope, Target: target, Effect: halts.Stop,
-		Reason: halts.Reason{Code: "incident"}, Revoke: true, Cause: cause(),
-	}})
+	return n.carryOut(t, order(scope, target))
 }
 
 // Release lets a person release a halt, so that its observation begins.
 func (n *Node) Release(t *testing.T, id wire.ID, minutes int) halts.Halt {
 	t.Helper()
-	statement := []byte(`{}`)
-	return n.carryOut(t, halts.Command{Approve: &halts.Approve{
-		Halt: id, Minutes: minutes, Statement: statement, StatementHash: wire.SHA256(statement),
-		Approval: halts.Approval{Author: person, Justification: "it works", Approved: wire.Now()}, Cause: cause(),
-	}})
+	return n.carryOut(t, approve(n.Halt(id), person, minutes, wire.Now()))
+}
+
+// order is the order of a person for a halt with action tokens.
+func order(scope halts.Scope, target string) halts.Command {
+	id := wire.NewID()
+	return halts.Command{Order: &halts.Order{
+		ID: id, Key: string(id), Scope: scope, Target: target, Effect: halts.Stop,
+		Reason: halts.Reason{Code: "incident", Text: "offers go out twice"}, Revoke: true, Cause: cause(person),
+	}}
+}
+
+// approve is somebody's consent to the release of a halt. The last one has a signed statement.
+func approve(halt halts.Halt, author wire.Pseudonym, minutes int, at wire.Timestamp) halts.Command {
+	consent := &halts.Approve{
+		Halt: halt.ID, Before: halt.Approvals(), Minutes: minutes, Cause: cause(author),
+		Approval: halts.Approval{Author: author, Justification: "it works", Approved: at},
+	}
+	if len(consent.Before)+1 == halt.Consents() {
+		consent.Statement = []byte(`{}`)
+		consent.StatementHash = wire.SHA256(consent.Statement)
+	}
+	return halts.Command{Approve: consent}
 }
 
 // cause is a person with a decision of K03.
-func cause() halts.Cause {
+func cause(author wire.Pseudonym) halts.Cause {
 	return halts.Cause{
-		Origin: halts.Origin{Run: wire.NewID(), Purpose: "operations"}, Principal: person,
+		Origin: halts.Origin{Run: wire.NewID(), Purpose: "operations"}, Principal: author,
 		Authority: halts.ByDecision, Area: "default", Decision: wire.NewID(),
 	}
 }

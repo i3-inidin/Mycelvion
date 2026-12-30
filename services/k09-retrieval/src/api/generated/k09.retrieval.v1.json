@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k09-retrieval.openapi.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k09.retrieval.v1",
- "version": "0.11.0",
+ "version": "0.12.0",
  "consumers": [
   "k01",
   "k05",
@@ -607,6 +607,7 @@
     ]
    ],
    "consumers": [
+    "k05",
     "k12",
     "k17"
    ],
@@ -1921,6 +1922,21 @@
      {
       "type": "object",
       "properties": {
+       "remove": {
+        "description": "Settings that the source loses; each is then as in a new source that does not name it",
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "enum": [
+          "space",
+          "organisation_group",
+          "labels",
+          "data_class_default",
+          "max_rights_age"
+         ]
+        }
+       },
        "stopped": {
         "description": "A stopped source delivers nothing and nothing of it is released any more; its items stay until they are deleted. False starts it again.\n",
         "type": "boolean"
