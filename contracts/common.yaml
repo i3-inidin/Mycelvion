@@ -3,7 +3,7 @@ $id: "urn:mycelvion:contracts:common:0.1"
 title: "Mycelvion: common types"
 description: >
   Common data types of all contracts (interface catalogue, section 4).
-  Version 0.3.0.
+  Version 0.4.0.
 $defs:
   Id:
     description: UUIDv7 per RFC 9562.
@@ -88,8 +88,7 @@ $defs:
         type: string
         description: General information only; the exact reason is in the evidence chain.
       code:
-        type: string
-        pattern: "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+        $ref: "#/$defs/ProblemCode"
       class:
         type: string
         enum: [forbidden, halted, invalid, unavailable, conflict, internal]
@@ -97,3 +96,41 @@ $defs:
         type: boolean
       evidence:
         $ref: "#/$defs/EvidenceRef"
+      origin:
+        $ref: "#/$defs/ProblemOrigin"
+      hops:
+        description: >
+          The way back from the origin, nearest to the origin first (ADR-0042). Only inside the
+          installation; K01 removes origin and hops before an answer leaves it.
+        type: array
+        maxItems: 16
+        items:
+          $ref: "#/$defs/ProblemHop"
+  ProblemCode:
+    description: Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.
+    type: string
+    pattern: "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+  ProblemOrigin:
+    description: The first cause of an error that was passed on (ADR-0042).
+    type: object
+    required: [code]
+    properties:
+      code:
+        $ref: "#/$defs/ProblemCode"
+      evidence:
+        $ref: "#/$defs/EvidenceRef"
+  ProblemHop:
+    description: One component that failed on the way back, as its caller saw it.
+    type: object
+    required: [component, operation, code]
+    properties:
+      component:
+        description: Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.
+        type: string
+        pattern: "^k[0-9]{2}(-[a-z0-9]+)*$"
+      operation:
+        description: The operationId that was called.
+        type: string
+        maxLength: 64
+      code:
+        $ref: "#/$defs/ProblemCode"

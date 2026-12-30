@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 1.5 (caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
+| **Version** | 30 Dec 2026, draft 1.6 (error chain, error catalogues and deadlines, ADR-0042; caller authentication per operation and `k18.secrets.v1`, ADR-0038; consumer lists aligned with the contract files and the LLDs; event transport NATS JetStream, ADR-0036; voice contracts and speech calls of `k01-voice`, ADR-0029; trust model of ADR-0020; K22 added) |
 | **Sources** | [High-level design 0.3](01-high-level-design.md), I-01, I-03, I-21; [ADR-0001](decisions/ADR-0001.md), [ADR-0017](decisions/ADR-0017.md), [ADR-0020](decisions/ADR-0020.md), [ADR-0021](decisions/ADR-0021.md) |
 | **Contracts** | Directory [`contracts/`](../contracts/) |
 
@@ -61,13 +61,17 @@ Defined in [`contracts/common.yaml`](../contracts/common.yaml):
 | `Area` | ID of an area within the installation (I-15) |
 | `EvidenceRef` | Sequence number and hash of the entry in K13 |
 | `EvidenceRefForm` | The same as one string `<sequence>@<hash>`, for form fields and headers (ADR-0038) |
-| `Problem` | Errors per RFC 9457 (see 5) |
+| `Problem` | Errors per RFC 9457 (see 5), with `ProblemOrigin` and `ProblemHop` for errors that were passed on |
 
 ## 5. Errors and denials
 
 - Errors are returned as `application/problem+json` per RFC 9457, with the additional fields `code` (stable, machine-readable, form `<component>.<class>.<reason>`), `evidence` (reference to the K13 entry) and `retryable` (true or false).
 - **Uniform denial to the outside:** whoever is denied only learns the class (`forbidden`, `halted`, `invalid`, `unavailable`). The exact reason is in the evidence chain (Keyportis pattern). A denial thus reveals nothing about rights or rules.
 - **Halting is not denying** (ADR-0014): if a dependency fails, the component answers `halted` (HTTP 503) with `retryable: true`. It never falls back to "allow".
+- **Error chain** (ADR-0042): a component that ends its call because a provider failed keeps the first cause in `origin` and adds one entry to `hops`. K01 removes both before an answer leaves the installation.
+- **Error catalogue** (ADR-0042): the codes a component can return are listed in `contracts/<kNN>-errors.yaml` and in the shared [`error-reasons.yaml`](../contracts/error-reasons.yaml), each with its status, its one reaction (`abort`, `halt`, `wait_once`, `queue`, `person`), the message key for the person and the text for the administrator. Other codes are not returned.
+- **Answers are checked too:** the caller checks every answer against the contract and never uses one that does not match (`internal.bad_response`).
+- **Deadline** (ADR-0042): the header `Mycelvion-Deadline` (RFC 3339, UTC) says until when the caller can use the answer. A component that cannot finish in time does not start (`unavailable.deadline`).
 
 ## 6. CI checks
 
@@ -83,6 +87,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 
 | Identifier | Provider | Consumers | Format | Status |
 |---|---|---|---|---|
+| `errors.catalogue.v1`, `errors.reasons.v1` (format of the error catalogues, reasons every component has) | all | all | JSON Schema, YAML | draft, [schema](../contracts/error-catalogue.schema.yaml), [reasons](../contracts/error-reasons.yaml) |
 | `k22.certificates.v1` (enrolment, renewal, trust bundle, revocation lists; subset of the Catenarch API) | K22 | all | OpenAPI | draft, [file](../contracts/k22-certificates.openapi.yaml) |
 | `k18.key-service.v1` | K18 | K02, K09, K11, K12, K13, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k18-key-service.openapi.yaml) |
 | `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |

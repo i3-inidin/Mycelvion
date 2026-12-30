@@ -46,3 +46,31 @@ jobs:
         run: cargo install --locked cedar-policy-cli --version 4.15.0
       - name: Validate policies against the schema and run the cases
         run: contracts/k03-policies/tests/run.sh
+
+  generated:
+    name: generated files are current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install generator dependencies
+        run: python3 -m pip install --user pyyaml==6.0.3
+      - name: Generate the contract files of every unit
+        run: python3 tools/contracts/generate.py
+      - name: Compare with the committed files
+        run: |
+          git add --intent-to-add .
+          if git diff --quiet; then
+            echo "generated files: current"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/fixes"
+          git diff --binary > "$RUNNER_TEMP/fixes/fixes.patch"
+          git diff --stat
+          exit 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fixes-generated
+          path: ${{ runner.temp }}/fixes
+          if-no-files-found: ignore
+          retention-days: 3

@@ -6,7 +6,8 @@ Checks (each failure is printed as "path: message"):
 2. Every file with a top-level "$schema" is a valid JSON Schema (draft 2020-12).
 3. Every "$ref" with a file part points to an existing file, and its JSON pointer resolves.
 4. Every relative link in Markdown files resolves to an existing file or directory.
-5. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
+5. Every error catalogue matches contracts/error-catalogue.schema.yaml and names each code once.
+6. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
    every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
@@ -108,6 +109,26 @@ def check_contracts() -> None:
             check_ref(path.resolve(), document, ref, cache)
 
 
+def check_error_catalogues() -> None:
+    """Run check 5 on the shared error reasons and every component's catalogue (ADR-0042)."""
+    validator = Draft202012Validator(load(ROOT / "contracts/error-catalogue.schema.yaml"))
+    paths = [ROOT / "contracts/error-reasons.yaml", *files("contracts", "k[0-9][0-9]-errors.yaml")]
+    shared = {entry["code"] for entry in load(paths[0])["errors"]}
+    for path in paths:
+        document = load(path)
+        for problem in validator.iter_errors(document):
+            fail(path, f"{problem.json_path}: {problem.message}")
+        codes = [entry.get("code") for entry in document.get("errors", [])]
+        for code in sorted({code for code in codes if codes.count(code) > 1}):
+            fail(path, f"{code} listed twice")
+        if path != paths[0]:
+            for code in sorted(shared & set(codes)):
+                fail(path, f"{code} is already a shared reason")
+            component = path.name.split("-", 1)[0]
+            if document.get("x-mycelvion-contract") != f"{component}.errors.v1":
+                fail(path, f"x-mycelvion-contract is not {component}.errors.v1")
+
+
 def check_links() -> None:
     """Run check 4 on every Markdown file."""
     for path in files(".", "*.md"):
@@ -121,7 +142,7 @@ def check_links() -> None:
 
 
 def check_indexes() -> None:
-    """Run check 5 on the component and ADR indexes."""
+    """Run check 6 on the component and ADR indexes."""
     components = ROOT / "docs/components"
     index = (components / "README.md").read_text(encoding="utf-8")
     for directory in sorted(p for p in components.iterdir() if p.is_dir()):
@@ -142,6 +163,7 @@ def check_indexes() -> None:
 def main() -> int:
     """Run all checks and report the result."""
     check_contracts()
+    check_error_catalogues()
     check_links()
     check_indexes()
     for line in errors:

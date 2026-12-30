@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Generates the contract files that units embed, from the contracts in contracts/ (I-21).
+
+A unit lists what it needs in the file contracts.txt in its directory, one line per file:
+
+    contracts/k13-evidence.openapi.yaml -> generated/k13.evidence.v1.json
+
+OpenAPI files become a list of operations with self-contained schemas, AsyncAPI files a list of
+event types, error catalogues a list of codes together with the shared reasons, and any other YAML
+file the same content as JSON. The files are written in place; CI fails when they differ from what
+is committed.
+
+Usage: tools/contracts/generate.py [unit directory ...]   Licence: AGPL-3.0-only
+"""
+
+import json
+import sys
+from pathlib import Path
+
+from schemas import SchemaCollector
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+CONTRACTS = ROOT / "contracts"
+METHODS = ("get", "put", "post", "delete", "patch", "head")
+JSON_SCHEMA = "https://json-schema.org/draft/2020-12/schema"
+
+
+def body(collector: SchemaCollector, path: Path, content: dict, name: str) -> dict:
+    """Return the schema name for every media type of a request or response body."""
+    result = {}
+    for index, (media_type, value) in enumerate(content.items()):
+        schema = value.get("schema", {})
+        suffix = "" if index == 0 else f".{index + 1}"
+        result[media_type] = collector.define(f"{name}{suffix}", path, schema)
+    return result
+
+
+def parameters(collector: SchemaCollector, path: Path, nodes: list, name: str) -> list[dict]:
+    """Return name, place and schema of every parameter."""
+    result = []
+    for node in nodes:
+        source, parameter = collector.follow(path, node)
+        schema = collector.define(
+            f"{name}.{parameter['name']}", source, parameter.get("schema", {})
+        )
+        result.append(
+            {
+                "name": parameter["name"],
+                "in": parameter["in"],
+                "required": bool(parameter.get("required")),
+                "schema": schema,
+            }
+        )
+    return result
+
+
+def operation(collector: SchemaCollector, source: tuple[Path, dict], place: tuple[str, str]) -> dict:
+    """Return one operation with its caller classes, parameters, body and answers."""
+    path, item = source
+    method, url = place
+    node = item[method]
+    name = f"op.{node['operationId']}"
+    request = None
+    if "requestBody" in node:
+        body_path, declared = collector.follow(path, node["requestBody"])
+        request = {
+            "required": bool(declared.get("required")),
+            "content": body(collector, body_path, declared["content"], f"{name}.request"),
+        }
+    responses = {}
+    for status, reference in node["responses"].items():
+        response_path, declared = collector.follow(path, reference)
+        content = declared.get("content", {})
+        responses[str(status)] = body(collector, response_path, content, f"{name}.{status}")
+    declared_parameters = [*item.get("parameters", []), *node.get("parameters", [])]
+    return {
+        "id": node["operationId"],
+        "method": method.upper(),
+        "path": url,
+        "summary": " ".join(node.get("summary", "").split()),
+        "security": node.get("security"),
+        "parameters": parameters(collector, path, declared_parameters, f"{name}.parameter"),
+        "request": request,
+        "responses": responses,
+    }
+
+
+def openapi(collector: SchemaCollector, path: Path) -> dict:
+    """Return the operations of an OpenAPI contract."""
+    document = collector.document(path)
+    operations = []
+    for url, reference in document.get("paths", {}).items():
+        source = collector.follow(path, reference)
+        for method in METHODS:
+            if method in source[1]:
+                operations.append(operation(collector, source, (method, url)))
+    for entry in operations:
+        # An operation without its own security uses the one of the document (ADR-0038).
+        security = entry["security"] if entry["security"] is not None else document["security"]
+        entry["security"] = [sorted(requirement) for requirement in security]
+    return {"operations": operations}
+
+
+def asyncapi(collector: SchemaCollector, path: Path) -> dict:
+    """Return the event types of an AsyncAPI contract with their subject and data schema."""
+    document = collector.document(path)
+    events = []
+    for channel_name, channel in document.get("channels", {}).items():
+        for message_name, reference in channel.get("messages", {}).items():
+            source, message = collector.follow(path, reference)
+            payload_path, payload = collector.follow(source, message["payload"])
+            name = f"event.{channel_name}.{message_name}"
+            events.append(
+                {
+                    "message": message.get("name", message_name),
+                    "subject": channel["address"],
+                    "schema": collector.define(name, payload_path, payload),
+                }
+            )
+    return {"events": events}
+
+
+def errors(collector: SchemaCollector, path: Path) -> dict:
+    """Return the component's error codes followed by the shared reasons."""
+    own = collector.document(path)["errors"]
+    shared = collector.document(CONTRACTS / "error-reasons.yaml")["errors"]
+    entries = [dict(entry) for entry in [*own, *(shared if own is not shared else [])]]
+    for entry in entries:
+        entry["admin_message"] = " ".join(entry["admin_message"].split())
+    return {"errors": entries}
+
+
+def generate(path: Path) -> dict:
+    """Return the generated document for one contract file."""
+    collector = SchemaCollector(CONTRACTS)
+    document = collector.document(path)
+    if "openapi" in document:
+        content = openapi(collector, path)
+    elif "asyncapi" in document:
+        content = asyncapi(collector, path)
+    elif "errors" in document:
+        content = errors(collector, path)
+    else:
+        content = {"content": document}
+    information = document.get("info", document)
+    result = {
+        "$comment": f"@generated from {' '.join(collector.sources())} by tools/contracts/generate.py",
+        "contract": information.get("x-mycelvion-contract", ""),
+        "version": str(information.get("version", "")),
+        "consumers": information.get("x-mycelvion-consumers", []),
+        **content,
+    }
+    if collector.definitions:
+        result["schemas"] = {"$schema": JSON_SCHEMA, "$defs": collector.definitions}
+    return result
+
+
+def units(arguments: list[str]) -> list[Path]:
+    """Return the given unit directories, or every directory with a contracts.txt."""
+    if arguments:
+        return [ROOT / argument for argument in arguments]
+    return sorted(path.parent for path in ROOT.glob("*/*/contracts.txt"))
+
+
+def main() -> None:
+    """Write the generated files of the selected units."""
+    for unit in units(sys.argv[1:]):
+        for line in (unit / "contracts.txt").read_text(encoding="utf-8").splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            source, _, target = (part.strip() for part in line.partition("->"))
+            output = unit / target
+            output.parent.mkdir(parents=True, exist_ok=True)
+            text = json.dumps(generate(ROOT / source), indent=1, ensure_ascii=False)
+            output.write_text(f"{text}\n", encoding="utf-8", newline="\n")
+            print(f"{source} -> {output.relative_to(ROOT).as_posix()}")
+
+
+if __name__ == "__main__":
+    main()

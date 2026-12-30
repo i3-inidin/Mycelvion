@@ -23,6 +23,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Department | Abteilung | An organisational unit; modelled as an IDM group, not as an area (ADR-0024) |
 | Deployment site | Betriebsort | A: customer's Azure tenant, B: customer's data centre, C: our EU cloud |
 | Destruction certificate | Vernichtungsnachweis | Signed proof that a key has been destroyed |
+| Error catalogue | Fehlerkatalog | List of all error codes a component can return, each with status, reaction, message for the person and text for the administrator (ADR-0042) |
 | Evidence chain (K13) | Nachweiskette | Tamper-evident log of every decision, retrieval and action |
 | Execution receipt | Ausführungsbeleg | Signed receipt from the action gateway, bound to token, target and content hash |
 | Experience store | Erfahrungsspeicher | Pseudonymised store of the learning loop (K12) |
@@ -40,10 +41,12 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire, an inbound request covered by an inbound order, or a workflow step (ADR-0020, ADR-0022) |
 | Operator | Betreiber | The organisation that runs an installation and decides on and is responsible for its use, normally the customer; at deployment site C we operate only technically (ADR-0028) |
 | Organisation-wide right | Unternehmensrecht | Right every person has, such as reading the address book or free/busy times; a default K03 rule, used by an agent only when the delegation names it (ADR-0022) |
+| Origin (of an error) | Fehlerursprung | The component, code and evidence entry where an error first arose; kept while the error is passed on (ADR-0042) |
 | People-related agent | Personenbezogener Agent | An agent that plans with people's availability (leave, shifts, resources); availability only, never ranking or assessment (ADR-0026) |
 | Personal instance | Persönliche Instanz | The deployment of an agent admitted as `personal` (e.g. the personal assistant) for one person, with its own handle; one admission serves all instances (K01 LLD 2.7) |
 | Principal | Auftraggeber | The person on whose behalf something happens |
 | Purpose | Zweck | The declared purpose of a call, checked by K03 |
+| Reaction | Reaktion | The one predefined behaviour a caller shows for an error code: abort, halt, wait once, queue or person (ADR-0042) |
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |
 | Run | Lauf | One question, action or background job, identified by a run ID |
