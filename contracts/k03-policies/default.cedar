@@ -83,6 +83,22 @@ when { principal in Mycelvion::Group::"legal-hold-officers" };
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"legal-hold.read", resource is Mycelvion::PrivacyScope)
 when { principal in Mycelvion::Group::"privacy-officers" };
 
+// Incidents are about agents, tools and the platform, never about people (I-12, K21 LLD 2).
+@id("default.incident.owners-handle")
+@reason("who answers for an agent or a tool handles its incidents")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage"], resource is Mycelvion::Incident)
+when { resource.owners.contains(principal) };
+
+@id("default.incident.admins-handle")
+@reason("operations handles every incident of its area and sets the rules")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"incident.read", Mycelvion::Action::"incident.manage"], resource)
+when { principal in Mycelvion::Group::"incident-admins" };
+
+@id("default.incident.auditors-read")
+@reason("internal audit and security see the incidents of their area and the rules")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"incident.read", resource)
+when { principal in Mycelvion::Group::"auditors" };
+
 // Halts and releases (K14 LLD 3.2 to 3.4). K14 asks for the second person of an installation halt.
 @id("default.halt.operators")
 @reason("halt operators stop and release everything below the installation")

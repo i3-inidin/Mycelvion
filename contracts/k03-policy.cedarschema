@@ -1,8 +1,8 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.15.0 (data requests and legal
-// holds; administration of models, sources, knowledge spaces and costs; reading registry entries, the
-// responsible person of an entry; halt orders, reading policy sets, values that not every caller
-// knows are optional).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.16.0 (data requests and legal
+// holds; incidents; administration of models, sources, knowledge spaces and costs; reading registry
+// entries, the responsible person of an entry; halt orders, reading policy sets, values that not every
+// caller knows are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -121,6 +121,11 @@ namespace Mycelvion {
   entity PrivacyScope = {       // data requests and legal holds of one area (K17 LLD 3)
     area: Area,
   };
+  entity Incident = {           // incident or obligation about an agent, a tool or the platform (K21 LLD 2)
+    area: Area,
+    owners: Set<Person>,        // who answers for the agent or tool; empty if only operations does
+  };
+  entity IncidentRules;         // the rules K21 reacts by, id "installation" (K21 LLD 2)
 
   type Delegation = {
     id: String,
@@ -275,6 +280,11 @@ namespace Mycelvion {
   action "legal-hold.read", "legal-hold.manage" appliesTo {   // see holds; propose, confirm, release (K17 LLD 3.1)
     principal: [Person],
     resource: [PrivacyScope],
+    context: RequestContext,
+  };
+  action "incident.read", "incident.manage" appliesTo {   // see and handle incidents and the rules (K21 LLD 2)
+    principal: [Person],
+    resource: [Incident, IncidentRules],
     context: RequestContext,
   };
   action "halt.order", "halt.release" appliesTo {   // kill switch (K14 LLD 3.2 to 3.4)

@@ -1,0 +1,233 @@
+{
+ "$comment": "@generated from contracts/k21-configuration.schema.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k21.configuration.v1",
+ "version": "",
+ "consumers": [
+  "k21"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k21-configuration.ConfiguredRule": {
+    "type": "object",
+    "required": [
+     "rule",
+     "state"
+    ],
+    "properties": {
+     "rule": {
+      "$ref": "#/$defs/k21-incidents.Rule"
+     },
+     "state": {
+      "description": "active: the rule counts. shadow: K21 only notes on an incident that the rule would have applied",
+      "type": "string",
+      "enum": [
+       "active",
+       "shadow"
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "k21-incidents.Rule": {
+    "description": "A reaction that is fixed before something happens (K21 LLD 2): signals of a kind, the severity they give the incident, and what follows. Several rules can apply; the highest severity counts, and every consequence is taken once. A consequence halt needs halt_scope.\n",
+    "type": "object",
+    "required": [
+     "id",
+     "pattern",
+     "severity",
+     "consequences"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "pattern": {
+      "type": "object",
+      "required": [
+       "kind"
+      ],
+      "properties": {
+       "kind": {
+        "$ref": "#/$defs/k21-incidents.Kind"
+       },
+       "source": {
+        "$ref": "#/$defs/k21-incidents.Source"
+       },
+       "threshold": {
+        "description": "Number of signals about the same agent or tool from which the rule applies; default 1",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000
+       },
+       "window_hours": {
+        "description": "Time in which they have to come; default 24",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 720
+       }
+      },
+      "additionalProperties": false
+     },
+     "severity": {
+      "$ref": "#/$defs/k21-incidents.Severity"
+     },
+     "consequences": {
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k21-incidents.Consequence"
+      }
+     },
+     "halt_scope": {
+      "$ref": "#/$defs/k21-incidents.HaltScope"
+     }
+    },
+    "additionalProperties": false
+   },
+   "k21-incidents.Kind": {
+    "description": "What was noticed, in a word of K21 LLD 1, e.g. guardian_block. New kinds can come.",
+    "type": "string",
+    "pattern": "^[a-z][a-z_]{0,63}$"
+   },
+   "k21-incidents.Source": {
+    "description": "Component that noticed it; k21 for what K21 noticed itself or a person reported",
+    "type": "string",
+    "pattern": "^k[0-9]{2}$"
+   },
+   "k21-incidents.Severity": {
+    "type": "string",
+    "enum": [
+     "low",
+     "medium",
+     "high",
+     "critical"
+    ]
+   },
+   "k21-incidents.Consequence": {
+    "description": "notify: K01 tells who answers for it; revalidate: K04 blocks the agent until K08 has tested it and the responsible person confirms; halt: K14 stops the agent, the tool or the action type\n",
+    "type": "string",
+    "enum": [
+     "notify",
+     "revalidate",
+     "halt"
+    ]
+   },
+   "k21-incidents.HaltScope": {
+    "type": "string",
+    "enum": [
+     "agent",
+     "tool",
+     "action_type"
+    ]
+   },
+   "k21-configuration.Obligations": {
+    "description": "Time in which something has to be done; after it K21 raises the signal obligation_missed",
+    "type": "object",
+    "properties": {
+     "acknowledge_hours": {
+      "description": "From the opening of an incident until somebody acknowledges it, by its severity. Without a number nobody has to; the product has none for low.\n",
+      "type": "object",
+      "properties": {
+       "low": {
+        "$ref": "#/$defs/k21-configuration.Hours"
+       },
+       "medium": {
+        "description": "Default 72",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k21-configuration.Hours"
+         }
+        ]
+       },
+       "high": {
+        "description": "Default 8",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k21-configuration.Hours"
+         }
+        ]
+       },
+       "critical": {
+        "description": "Default 1",
+        "allOf": [
+         {
+          "$ref": "#/$defs/k21-configuration.Hours"
+         }
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     "resolve_execution_hours": {
+      "description": "From an execution without a certain outcome until K11 knows it; default 24",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k21-configuration.Hours"
+       }
+      ]
+     },
+     "renew_admission_days": {
+      "description": "How long before the last day of an admission K21 begins to remind of it; default 30",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90
+     },
+     "confirm_revalidation_hours": {
+      "description": "From a passed revalidation until the responsible person has confirmed it; default 72",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k21-configuration.Hours"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "k21-configuration.Hours": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 720
+   },
+   "document": {
+    "title": "K21 configuration of an installation (contract k21.configuration.v1)",
+    "description": "What the operator decides for K21 (K21 LLD 2.1 and 2.3): what follows from which signals, and until when something has to be done. One JSON document per installation, kept in version control and read when a unit starts. Whatever it leaves out has the value of the product, so {} is a configuration. It never contains a secret and names no person. Version 0.1.0. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k21.configuration.v1",
+    "x-mycelvion-consumers": [
+     "k21"
+    ],
+    "type": "object",
+    "properties": {
+     "rules": {
+      "description": "Rules of the installation. One with the ID of a rule of the product takes its place, for example to let a rule count that the product only lets watch, or the other way round.\n",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/$defs/k21-configuration.ConfiguredRule"
+      }
+     },
+     "grouping_hours": {
+      "description": "A signal belongs to the open incident of its kind about the same agent or tool as long as the last signal there is not older than this; default 24.\n",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 168
+     },
+     "revalidation_minutes": {
+      "description": "Time in which K04 has to block an agent for its revalidation; if it does not, the consequence has failed. Default 5.\n",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     },
+     "obligations": {
+      "$ref": "#/$defs/k21-configuration.Obligations"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ }
+}

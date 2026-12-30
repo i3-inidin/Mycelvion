@@ -158,7 +158,7 @@ sequenceDiagram
   - `verifiable`: the observer resolves to `done` or `not_executed` (5). Until then K02 and K19 refuse a retry.
   - `unverifiable`: the run's principal or the tool's owner resolves it (`POST /v1/executions/{execution}/resolution`, never an agent) as `done`, `not_executed` or `unknown`, after checking the target.
 
-  Each resolution writes `h.execution` (version 3, `resolved_by`) and a second `t.step` for the same attempt: `done`, `failed` with reason `not_executed`, or `unknown`. After `failed` the agent may use the step's one retry; `unknown` closes the step and the plan without a retry, the agent reports to the person, and K21 opens an incident. A second failure closes the plan (K02 LLD part 2, 5). Every unresolved execution is an event to K21.
+  Each resolution writes `h.execution` (version 3, `resolved_by`) and a second `t.step` for the same attempt: `done`, `failed` with reason `not_executed`, or `unknown`. After `failed` the agent may use the step's one retry; `unknown` closes the step and the plan without a retry, the agent reports to the person, and K21 opens an incident. A second failure closes the plan (K02 LLD part 2, 5). Every unresolved execution is an event to K21, with run, agent, tool and action type, so that K21 finds who answers for it.
 - **Guardian block:** a guardian answers a block with `403` and a problem body that carries the reason code and the token `jti` (K20 LLD 2). The execution becomes `blocked` with `block_reason` and K11 writes `t.step` with result `blocked` (ADR-0038); the token stays consumed and the step is never retried; the K16 reservation is released. K11 trusts the block only when K20's `k20.blocked` event or `h.guardian` entry for that `jti` arrives within the reconciliation window; otherwise the execution is treated as `unresolved`. The step closes the plan; the agent may declare again only under a new plan, and the rulebook sees the earlier block as a history fact.
 - **Personal memory filter:** the adapter passes only those K12 entries to a tool call that the declaration referenced and whose scope matches the tool (HLD K11).
 
@@ -170,11 +170,11 @@ Per tool, the observer reads the target's log (Graph message trace or sent items
 
 | Finding | Meaning | Action |
 |---|---|---|
-| Target action without receipt | Something acted outside the crossing | K21 incident, high |
+| Target action without receipt | Something acted outside the crossing | K21 incident (severity: K21 LLD 1) |
 | Receipt without target action | `verifiable`: `not_executed` once the log is complete past execution time plus `log_max_lag_s`; otherwise not yet decided | Resolve unresolved per 2.4; K21 if repeated |
-| Content hash mismatch | Content changed after the gateway | K21 incident, high |
+| Content hash mismatch | Content changed after the gateway | K21 incident (severity: K21 LLD 1) |
 | Receipt of a `blocked` execution, no target action | Expected: the guardian stopped it | None; counted for K15 |
-| Target action for a `blocked` execution | Guardian bypassed, or a forged block answer | K21 incident, high |
+| Target action for a `blocked` execution | Guardian bypassed, or a forged block answer | K21 incident (`action_after_block`; severity: K21 LLD 1) |
 
 The outcome signals feed K12 (L2) as `target_reconciliation`.
 

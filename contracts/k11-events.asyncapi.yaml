@@ -8,7 +8,7 @@ info:
   tags:
   - name: k11
     description: "K11 Action gateway"
-  version: "0.3.1"
+  version: "0.4.0"
   description: "K11 findings and outcomes (K11 LLD, sections 3 to 5), as CloudEvents 1.0. Contain references\
     \ and codes, never content.\n"
   license:
@@ -114,6 +114,9 @@ components:
                   $ref: "common.yaml#/$defs/EvidenceRef"
     ExecutionUnresolved:
       name: k11.execution.unresolved
+      description: >
+        The outcome of an execution is not known (pending), or was found out later. What it was and who
+        did it are there if K11 still knows them, so that K21 finds who answers for it.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -128,6 +131,16 @@ components:
                   $ref: "common.yaml#/$defs/Id"
                 token:
                   $ref: "common.yaml#/$defs/Id"
+                run:
+                  $ref: "common.yaml#/$defs/Id"
+                agent:
+                  type: string
+                tool:
+                  type: string
+                action:
+                  type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
                 resolved_as:
                   type: string
                   enum:
@@ -143,6 +156,9 @@ components:
                   - person
     ReconciliationFinding:
       name: k11.reconciliation.finding
+      description: >
+        What the observer found when it compared the log of a target with the receipts (K11 LLD 5);
+        action_after_block is a target action for an execution that a guardian blocked
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -161,6 +177,11 @@ components:
                   - action_without_receipt
                   - receipt_without_action
                   - content_mismatch
+                  - action_after_block
+                action:
+                  type: string
+                evidence:
+                  $ref: "common.yaml#/$defs/EvidenceRef"
                 target_ref:
                   type: string
                 receipt:

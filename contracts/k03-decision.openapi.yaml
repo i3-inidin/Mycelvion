@@ -18,7 +18,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k03.decision.v1
-  x-mycelvion-consumers: [k01, k02, k04, k05, k07, k09, k10, k11, k12, k13, k14, k16, k17, k18, k19]
+  x-mycelvion-consumers: [k01, k02, k04, k05, k07, k09, k10, k11, k12, k13, k14, k16, k17, k18, k19, k21]
 servers:
   - url: https://k03-decision.{namespace}.svc
     variables:
