@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.6 (`retry_of` as evidence reference, step states `blocked` and `unknown`, ADR-0038; retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 30 Dec 2026, draft 0.7 (tokens for the components that decide about a step 4.4; `retry_of` as evidence reference, step states `blocked` and `unknown`, ADR-0038; retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
@@ -85,6 +85,17 @@ Information leaves the person only through a step of kind `disclose` with crossi
 ### 4.3 Delivery steps
 
 A result for the principal goes back through a step of kind `deliver` with crossing `k01`, target `k01:principal`, cap 30 s, scope `read:<resource>` of what it summarises. K01 consumes the token, posts the content to the principal of the plan only (own conversation, Teams chat or web inbox, as the mandate names), and writes `t.step`. A deliver step is not an external effect under the rule of two (K06 LLD 4.2); a mail to the person is a `mail.send` through K11 and is one.
+
+### 4.4 Tokens for the components that decide about a step
+
+A crossing that works on a step has to ask others about it: K03 decides, K16 reserves, K19 issues the action token, K13 proves. They answer for a person, an agent and a step, and take all three only from a token made out to them (I-16). So the rule that an agent's token is consumed and never exchanged (part 1, 5.4) has a second exception besides 4.1:
+
+- **Who:** the component the token is made out to, by its K22 certificate: K05, K09, K10 or K11 with the step token, and after them K03, K16 or K19 with the token they were called with (e.g. K19 for K03).
+- **For whom:** only `k03`, `k13`, `k16` and `k19`. They decide and prove; none of them reads a source, calls a model or acts. Every other audience stays refused, so no further work comes out of a step. K18 decides by certificate and needs no token.
+- **What comes out:** the same `sub`, `act`, `ins`, `req`, `area`, `del`, `stp`, `aut` and `scope`, with `client_id` and `cnf` of the component that asked. It ends with the token it comes from at the latest, and so with the step.
+- **What it is not:** a new attempt. K02 does not count it, and the receiver does not consume it: a decision can be asked for twice, an entry can be repeated. The step still happens once, because its crossing consumes the step token once. K02 does not demand that this has happened already: K11 needs the decisions at the declaration and consumes the token at the execution (K11 LLD 3 and 4).
+
+K02 refuses these exchanges until it issues step tokens.
 
 ## 5. Failure and retry
 
