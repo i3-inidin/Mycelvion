@@ -67,7 +67,7 @@ A family is one form of interface. It only writes requests and reads answers. Wh
 
 - **Where to.** The host of the endpoint, with its port if that is not 443, has to be on the operator's list, or the endpoint is that of a companion (1.1). TLS 1.3; a redirect is not followed. Only the authorities count that the operator names, not those of the operating system.
 - **What goes out.** The text and the settings of the call, and nothing that says who asks: no pseudonym, no run, no trace.
-- **When an answer is complete.** Only when the provider has said so in the way of its family; a stream that just ends has failed. A proposed tool call leaves the adapter as a whole, and only if its arguments are a JSON object. A part of an answer that the family does not know is a failure and is not passed over. Thoughts that a model shows are no output and are left out. When a model refuses, its words are the answer, with the end `content_filter`.
+- **When an answer is complete.** Only when the provider has said so in the way of its family; a stream that just ends has failed. A proposed tool call leaves the adapter as a whole, and only if its arguments are a JSON object; when the answer was cut off (`length`, `content_filter`), an incomplete call is left out, and the end says why. A part of an answer that the family does not know is a failure and is not passed over. Thoughts that a model shows are no output and are left out. When a model refuses, its words are the answer, with the end `content_filter`.
 - **Schema.** With `json_schema` the provider has to hold the model to the schema strictly.
 - **How long.** Until the caller's deadline, and never longer than 180 seconds.
 
@@ -76,8 +76,10 @@ A family is one form of interface. It only writes requests and reads answers. Wh
 | does not take the credential (401, 403) | `unavailable.credential`; the next call asks K18 again, at most once per minute |
 | refuses the request (400, 413, 422) | `invalid.model_input` |
 | has no place or no quota for it (402, 429, 503, 529) | `unavailable.provider_busy`, with the time that the provider names |
-| does not answer in time (408, 504, or the time is over) | `unavailable.provider_timeout` |
+| does not answer in time (408, 504, or the 180 seconds are over) | `unavailable.provider_timeout` |
 | anything else: cannot be reached, redirects, knows neither the model nor the path, reports a fault, breaks off, sends nonsense | `unavailable.provider_failed` |
+
+If the deadline of the caller ends the call, the answer is `unavailable.deadline`, which says nothing about the provider.
 
 The log names status, kind and field of a refusal if they have the form of a name. It never has the text of the provider, which can repeat the question.
 
@@ -252,6 +254,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Timeouts | Per task type (3.4) |
 | Egress | Only `k10-adapter` may reach provider hosts (network rule plus its own list of hosts, 1.1) |
 | Secrets | Provider credentials in K18, owner `k10-adapter`, rotated per provider policy. The adapter keeps the current version in memory, reads it again after its time, on `k18.secret.changed`, and once per minute at most when a provider refuses it |
+| Measurements | `providers.duration`: calls to providers by provider, operation and code |
 | Local models | vLLM (Apache-2.0) with OpenAI-compatible API on GPU nodes, behind a companion (1.1); optional |
 
 ---
