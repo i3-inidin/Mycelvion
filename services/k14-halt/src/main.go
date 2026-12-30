@@ -84,7 +84,11 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	guarded := kernel.Guarded(nil, api.New(node, people).Provided())
 	guarded.InFlight, guarded.Streams = callers, callers
-	return base.Serve(guarded)
+	handler, err := base.Serve(guarded)
+	if err != nil {
+		return nil, err
+	}
+	return api.SendOn(handler, node.Current), nil
 }
 
 // background is what a node needs for all that it does besides answering. The node itself does its work
