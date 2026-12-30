@@ -4,22 +4,24 @@
 
 The kill switch of the installation: it takes orders to halt and to release, keeps the halts in force on several nodes and gives every component the current state. Design: [HLD](../../docs/components/K14-kill-switch/hld.md), [LLD](../../docs/components/K14-kill-switch/lld.md).
 
-The unit is being built. It has two parts so far:
+The unit is being built. Every component can follow the state already; the operations for people answer `k14.unavailable.not_built`. Its parts:
 
 - the rules (`src/domain/halts`): what a halt is, who has to agree, when it ends, and what every change leaves for the evidence chain and for other components;
-- the nodes (`src/adapters/replica`): all of them keep the same halts, and none vouches for halts that could be out of date.
+- the nodes (`src/adapters/replica`): all of them keep the same halts, and none vouches for halts that could be out of date;
+- the interface (`src/api`).
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k14.halt.v1` | 0.4 | the form of a halt and of the state |
+| `k14.halt.v1` | 0.4 | provided |
 | `k14.events.v1` | 0.2 | the form of the events |
 | `k13.event-types.v1` | 0.35 | the fields of the entries `k14.halt` and `k14.release` |
+| `k02.identity.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
 
-Not yet.
+The unit runs in a container with the other units of an installation; it needs K22. In the profile `development` one instance is enough, and instances without data form a cluster by themselves.
 
 ## Test
 
@@ -27,14 +29,31 @@ Not yet.
 
 - Rules: every command of a test goes to a node that has been running all the time and to one that was restored from a snapshot; both must have the same book afterwards.
 - Nodes: up to three nodes run in one process with real certificates and files. The tests stop them, cut them off from the others (`replicatest`) and take their files away.
+- Interface: the state goes to the client library that all components use.
+- The unit runs against stand-ins of the trust kernel, and every operation of its contract is checked.
 
 ## Configuration
 
-None yet.
+The settings of every unit ([go-service](../../libs/go-service/README.md)) and of the trust kernel ([go-trust](../../libs/go-trust/README.md)), and these, all with the prefix `MYCELVION_K14_`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `DATA_DIR` | – | Directory on the volume of this instance. No other instance may use it |
+| `INSTANCES` | only in `development`: this one | `host:port` of all 3 or 5 instances, separated by commas, in the same order on every instance |
+| `INSTANCE` | – | Number of this instance in that list, from 1. It stays the same as long as its volume |
+| `RAFT_LISTEN` | `:8444` | Address on which this instance listens for the others |
+| `RAFT_INSTANCES` | the hosts of `INSTANCES`, the port of `RAFT_LISTEN` | `host:port` at which the instances reach each other, if that is somewhere else |
+| `FORM` | none | Permission to form a cluster: `first-start` or `after-loss` (LLD 3.8). `development` needs none |
+| `FORM_UNTIL` | – | End of the permission, e.g. `2027-01-04T10:00:00Z`, at most 24 hours ahead and the same on every instance |
 
 ## Operations
 
-None yet.
+- **Ports:** 8443 for the contract; 8444 only between the instances.
+- **Ready** means that this instance vouches for the state. Otherwise the reason `majority` says what is missing, e.g. which instance cannot be reached.
+- **First start:** give all instances `FORM=first-start` with the same `FORM_UNTIL` and start all of them. Afterwards the two settings do nothing; remove them.
+- **One instance lost:** start it again with the same number, with its volume or an empty one. It gets everything from the others. Wait until it is ready before another one is taken away.
+- **Most volumes lost:** take away the volumes that are left, and start all instances with `FORM=after-loss` and a new `FORM_UNTIL`. Everything is halted then; LLD 3.8 says what has to be done before the release. Every loss needs a new permission.
+- **Volume:** no backup, an old one would bring back old halts. It stays small: the halts and the changes of two hours.
 
 ## Security notes
 

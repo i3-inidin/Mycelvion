@@ -1,0 +1,2 @@
+contracts/k14-halt.openapi.yaml -> src/api/generated/k14.halt.v1.json
+contracts/k14-errors.yaml -> src/api/generated/k14.errors.v1.json

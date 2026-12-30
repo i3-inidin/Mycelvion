@@ -1,0 +1,18 @@
+{
+  "unit": "k14-halt",
+  "workload": "k14",
+  "provides": [
+    "k14.halt.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1"
+  ],
+  "instances": 3,
+  "volumes": [
+    {
+      "setting": "DATA_DIR",
+      "purpose": "The log and the snapshots with which the nodes keep the same halts; every instance has its own"
+    }
+  ]
+}
