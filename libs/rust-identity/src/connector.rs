@@ -39,6 +39,9 @@ const QUIET: Duration = Duration::from_secs(5);
 /// Calls one component over HTTP. Its connections come from a [`Connector`].
 pub type Transport = Client<Connector, Full<Bytes>>;
 
+/// A checked connection.
+type Secured = TlsStream<TcpStream>;
+
 /// How far a connector checks its server.
 pub(crate) enum Proof {
     /// Not at all. Only for the first trust bundle, which is verified by its own signature.
@@ -120,13 +123,38 @@ impl Connector {
             return Err(Refusal::Unreachable("address without a host".to_owned()));
         };
         let port = address.port_u16().unwrap_or(443);
-        let stream = timeout(HANDSHAKE, reach(host, port))
+        let places: Vec<SocketAddr> = timeout(HANDSHAKE, lookup_host((host, port)))
             .await
-            .map_err(|_| Refusal::Unreachable("no connection in time".to_owned()))?
-            .and_then(|stream| stream.set_nodelay(true).map(|()| stream))
-            .map_err(|error| Refusal::Unreachable(describe(&error)))?;
-        let secured = self.secure(host, stream).await?;
+            .map_err(|_| Refusal::Unreachable("no address in time".to_owned()))?
+            .map_err(|error| Refusal::Unreachable(describe(&error)))?
+            .collect();
+        let secured = self.reach(host, &places).await?;
         Ok(Channel(TokioIo::new(secured)))
+    }
+
+    /// Connects to the first address of a host at which the component proves its name. All share
+    /// the time: an instance whose machine is gone or whose process hangs gives no answer in its
+    /// share, and so it does not hide the others.
+    async fn reach(&self, host: &str, places: &[SocketAddr]) -> Result<Secured, Refusal> {
+        let number = u32::try_from(places.len()).unwrap_or(u32::MAX);
+        let mut refusal = Refusal::Unreachable("host without an address".to_owned());
+        for place in places {
+            match timeout(HANDSHAKE / number, self.connect(host, *place)).await {
+                Ok(Ok(stream)) => return Ok(stream),
+                Ok(Err(reason)) => refusal = reason,
+                Err(_) => refusal = Refusal::Unreachable(format!("{place} did not answer in time")),
+            }
+        }
+        Err(refusal)
+    }
+
+    /// Connects to one address of a host.
+    async fn connect(&self, host: &str, place: SocketAddr) -> Result<Secured, Refusal> {
+        let stream = TcpStream::connect(place)
+            .await
+            .and_then(|stream| stream.set_nodelay(true).map(|()| stream))
+            .map_err(|error| Refusal::Unreachable(format!("{place}: {}", describe(&error))))?;
+        self.secure(host, stream).await
     }
 }
 
@@ -142,27 +170,6 @@ impl Service<Uri> for Connector {
     fn call(&mut self, address: Uri) -> Self::Future {
         Box::pin(self.clone().open(address))
     }
-}
-
-/// Connects to a host.
-async fn reach(host: &str, port: u16) -> io::Result<TcpStream> {
-    let places: Vec<SocketAddr> = lookup_host((host, port)).await?.collect();
-    connect(&places).await
-}
-
-/// Connects to the first address that answers. All share the time, so one whose machine is gone
-/// without a word does not hide the others.
-async fn connect(places: &[SocketAddr]) -> io::Result<TcpStream> {
-    let number = u32::try_from(places.len()).unwrap_or(u32::MAX);
-    let mut failure = io::ErrorKind::AddrNotAvailable.into();
-    for place in places {
-        match timeout(HANDSHAKE / number, TcpStream::connect(place)).await {
-            Ok(Ok(stream)) => return Ok(stream),
-            Ok(Err(error)) => failure = error,
-            Err(late) => failure = late.into(),
-        }
-    }
-    Err(failure)
 }
 
 /// Returns the HTTP client over a connector. It gives up a connection whose other end is gone
@@ -183,7 +190,7 @@ pub(crate) fn transport(connector: Connector) -> Transport {
 }
 
 /// A checked connection as the HTTP client uses it.
-pub struct Channel(TokioIo<TlsStream<TcpStream>>);
+pub struct Channel(TokioIo<Secured>);
 
 impl Connection for Channel {
     fn connected(&self) -> Connected {

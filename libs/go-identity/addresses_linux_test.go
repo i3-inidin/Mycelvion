@@ -11,15 +11,23 @@ import (
 	"time"
 )
 
-// swallow leaves every attempt to connect to an address without an answer, as if its machine were gone.
-// Linux does so when a listener has no place for one more connection.
-func swallow(t *testing.T, address string) {
+// listenAt opens an address. As long as nobody accepts its connections, they look as if the process
+// behind them hung.
+func listenAt(t *testing.T, address string) net.Listener {
 	t.Helper()
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = listener.Close() })
+	return listener
+}
+
+// swallow leaves every attempt to connect to an address without an answer, as if its machine were gone.
+// Linux does so when a listener has no place for one more connection.
+func swallow(t *testing.T, address string) {
+	t.Helper()
+	listener := listenAt(t, address)
 	raw, err := listener.(*net.TCPListener).SyscallConn()
 	if err != nil {
 		t.Fatal(err)
@@ -83,9 +91,10 @@ func answer(question []byte, places []net.IP) []byte {
 	return message
 }
 
-// An address whose machine is gone without a word does not hide the others. While this test runs, all
-// names lead to its addresses, so no other test runs at the same time.
-func TestSilentAddress(t *testing.T) {
+// Of four addresses the last one is right: the machine of the first is gone, the process of the second
+// hangs, and at the third another component answers. While this test runs, all names lead there, so no
+// other test runs at the same time.
+func TestAddressesOfAHost(t *testing.T) {
 	authority := newAuthority(t, "test")
 	listener := listen(t)
 	_, port, err := net.SplitHostPort(listener.Addr().String())
@@ -93,11 +102,13 @@ func TestSilentAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	swallow(t, "127.0.0.2:"+port)
+	listenAt(t, "127.0.0.3:"+port)
+	serveOn(t, listenAt(t, "127.0.0.4:"+port), newIdentity(t, authority, "k13").ServerTLS(true))
 	serveOn(t, listener, newIdentity(t, authority, "k14").ServerTLS(true))
-	resolve(t, net.IPv4(127, 0, 0, 2), net.IPv4(127, 0, 0, 1))
+	resolve(t, net.IPv4(127, 0, 0, 2), net.IPv4(127, 0, 0, 3), net.IPv4(127, 0, 0, 4), net.IPv4(127, 0, 0, 1))
 	started := time.Now()
-	_, _, err = get("https://k14.test:"+port, newIdentity(t, authority, "k09").Transport("k14"))
-	if waited := time.Since(started); err != nil || waited < time.Second {
-		t.Fatalf("after %s, though the first address does not answer: %v", waited, err)
+	body, _, err := get("https://k14.test:"+port, newIdentity(t, authority, "k09").Transport("k14"))
+	if waited := time.Since(started); err != nil || body != "k09" || waited < 4*time.Second {
+		t.Fatalf("%q after %s, though two addresses give no answer: %v", body, waited, err)
 	}
 }
