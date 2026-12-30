@@ -125,11 +125,11 @@ If K13 does not confirm, the token is used up and the answer is a halt: K11 exec
 | K18 | `k18.key.locked` | Those signed with this version of `k19.action-token` | `key_locked` |
 | K18 | `k18.restore`, step `destruction_list_applied` | All, by a new epoch (6) | `restore` |
 
-Calls to revoke and to read work during every halt and without an access token (ADR-0038, I-23). K11 and K20 follow the halt state themselves, and K11 checks the step token again when it executes, so a halt or a revocation holds before its event arrives here.
+K11 and K14 can only give their own reason. Calls to revoke and to read work during every halt and without an access token (ADR-0038, I-23). An instance that has just started answers them as soon as it has compared its ledger (6); K14 repeats its order until then. K11 and K20 follow the halt state themselves, and K11 checks the step token again when it executes, so a halt or a revocation holds before its event arrives here.
 
 ### 5.2 Effect first, proof afterwards
 
-A revocation must not wait for K13. One transaction changes the tokens, records the revocation and puts its entry and its events into the outbox; then the caller gets its answer. The outbox sends the entry `h.token.revoked` first and then the event, each until it succeeds. Health shows what is waiting.
+A revocation must not wait for K13. One transaction changes the tokens, records the revocation and puts its entry and its events into the outbox; then the caller gets its answer. The outbox sends the entry `h.token.revoked` to K13 and the event to the verifiers, each until it succeeds. The two do not wait for each other: verifiers hear of a revocation also while K13 takes nothing. The health report shows what is waiting.
 
 **Requests under way.** A request for a token that has begun must not slip through between two steps. Every revocation gets the next number of the ledger under an exclusive lock. A request notes the number at its start; at step 9 it takes the same lock shared and gets no token if a later revocation fits it. Revocations of K02 with a cut-off are compared by time instead, so they also hold for an access token that was issued before the cut-off and comes later.
 
@@ -145,10 +145,18 @@ K20 and K11 refuse a token that is revoked or of an earlier epoch. They follow `
 
 Tokens outlive a loss of the ledger for up to 180 s. Without a countermeasure a restored ledger could accept a token again that was used after the backup. So every token carries the epoch of the ledger, and a new epoch ends all tokens before it.
 
-- An epoch is the time of its start in seconds since 1970, and always higher than every epoch the ledger or K13 knows. So a restored ledger cannot fall back to a number that was used already.
-- **After every restore:** K18 announces `k18.restore`; K19 begins a new epoch before the crossings open again (K18 LLD 6.2).
-- **At every start:** K19 compares its ledger with its own entries of the last 70 minutes in K13. An entry `h.token.issued` without a token, `h.token.consumed` for a token that is still open, or `h.token.revoked` with a higher number than the ledger's shows that data was lost, whatever the reason. Then K19 begins a new epoch before it takes calls. The attempts of the lost tokens count as taken: a plan lives at most 60 minutes, so no step gets a second token because of a restore.
-- The ledger changes before K13 hears of it, never the other way round. An instance that starts beside others therefore never finds a difference that is none.
+- An epoch is the time of its start in seconds since 1970, and always higher than every epoch the ledger or K13 knows. So a restored ledger cannot fall back to a number that was used already. The first epoch begins at the first start of the installation.
+- **After every restore:** K18 announces `k18.restore`; K19 begins a new epoch before the crossings open again (K18 LLD 6.2), even if nothing seems to be missing.
+- **At every start:** each instance compares the ledger with K19's own entries of the last 70 minutes in K13. An entry `h.token.issued` without a token, `h.token.consumed` for a token that is still open, or `h.token.revoked` with a higher number or a later epoch than the ledger's shows that data was lost, whatever the reason. Then K19 begins a new epoch. Until the comparison has succeeded, every operation answers `k19.halted.evidence`, and the instance is not ready.
+- The ledger changes before K13 hears of it, never the other way round. An instance that starts beside others therefore never finds a difference that is none. If several start at once, one of them begins the epoch.
+
+What a new epoch does, in one transaction:
+
+- It ends every token. One whose use is proven becomes `consumed`, all others `invalid`.
+- The attempts of lost tokens count as taken. A plan lives at most 60 minutes, so no step gets a second token because of a restore. Only a token that the restored ledger knows, and that had not left K19 there, makes room for another one; it was never used, because a use is proven before K11 learns of it.
+- It is also a cut-off for access tokens from before it. Revocations can be lost with the data, and K02 does not send them again.
+
+**What stays unseen:** a restore that K18 does not announce, if K19 has issued, used and revoked nothing in the last 70 minutes. If the copy is older than an epoch, K19 then goes on with a number that K11 and K20 take for outdated: they refuse its tokens, and nothing happens twice. The next restore that is announced repairs it.
 
 A new epoch is a revocation with scope `installation` and reason `restore`; the entry and the event `k19.epoch.changed` name the new epoch.
 
@@ -160,8 +168,8 @@ PostgreSQL through `libs/go-store`, with synchronous replication (K18 LLD).
 
 | Table | Content |
 |---|---|
-| `ledger` | One row: the epoch and the number of the last revocation. Its lock orders revocations and tokens that are about to leave |
-| `token` | `jti`; plan, step and attempt; state and reason; whether it has left K19; epoch, start and end; the claims; what it can be revoked by (people, agents, runtimes, delegation, area, run, action, tool, signing key) with the times of access token and sign-in; key and hash of the request |
+| `ledger` | One row: the epoch and the number of the last revocation. Its lock orders revocations and the tokens that enter or leave |
+| `token` | `jti`; plan, step and attempt; state and reason; whether it has left K19; epoch, start and end; the claims; what it can be revoked by (people, agents, runtimes, delegation, area, run, action, tool, signing key) with the times of access token and sign-in; key and hash of the request. Of a token that was lost and came back (6), only what K13 has about it |
 | `revocation` | Number, scope, target and cut-off of the revocations of the last hour, for requests under way and for access tokens from before a cut-off |
 | `outbox` | Entries for K13 and events that are not sent yet |
 
@@ -181,8 +189,8 @@ The shared reasons (ADR-0042) and those of [`k19-errors.yaml`](../../../contract
 |---|---|
 | Unit | `k19-token` (Go), certificate `k19`; ≥ 2 instances, stateless besides the ledger |
 | Latency | Issue p95 ≤ 50 ms of its own (without the calls to K02, K03, K13, K16 and K18), consume p95 ≤ 10 ms of its own (without K13) |
-| Database, K02, K03, K13, K14, K16 or K18 unavailable | Halt: no token, no use. Revoking needs only the database |
-| K13 unavailable | Revocations hold; their entries wait and are shown |
+| Database, K02, K03, K13, K14, K16 or K18 unavailable | Halt: no token, no use. Revoking needs only the database, once the instance has compared its ledger |
+| K13 unavailable | Revocations hold; their entries wait and are shown. An instance that starts answers nothing before K13 does (6) |
 | Events of K02 or K18 unavailable | Shown in the health report. K11 checks the step token itself at the execution |
 
 Tests: every decision reference missing or mismatched; a decision that is altered, too old or signed with another key; token for a step outside the plan; second token for one attempt; retry with the first token still open; parameter change after decision; `exp` capped by each of its limits; one use under concurrency, with two instances and a database that drops connections; no token without its entry in K13; revocation between any two steps of an issue; each source of a revocation; each kind of loss at a restore; a halt in observation; expiry; generated sequences of all operations compared with a model of the lifecycle.
@@ -222,4 +230,5 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| All operations | Every operation answers `not_built`. The rules of 1, 3.2, 4 and 5.2 exist and are tested | Built step by step: ledger, issue, use, revocation |
+| `issue` (3), `consume` (4) | Both answer `not_built`. The rules of 1, 3.2 and 4 and the ledger that applies them exist and are tested | Built step by step |
+| Events of K02 and K18 (5.1), deletion of old rows (7) | Not there yet. A restore is only noticed at the next start (6) | The same |
