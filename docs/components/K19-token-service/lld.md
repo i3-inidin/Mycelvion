@@ -15,7 +15,7 @@
   "typ": "mycelvion-action+jwt", "alg": "ML-DSA-65", "kid": "k19.action-token/main@4"
 }
 {
-  "iss": "https://k19.customer-a.mycelvion.example",
+  "iss": "spiffe://customer-a/k19",
   "jti": "0193e1…",
   "sub": "p-01jx7k3m9q2w5e8r1t4y6u0i3o",
   "act": { "sub": "a-01jx7m2c4v6b8n0m1k3j5h7g9f", "rt": "0193c9a2-…" },
@@ -38,6 +38,7 @@
 
 | Claim | Comes from |
 |---|---|
+| `iss` | The identity of K19 in its certificates, so nobody has to configure it |
 | `sub`, `act`, `area`, `del`, `stp` | The access token K11 forwards (audience `k19`, exchanged from the agent's step token). The decision of K11 has to say the same |
 | `cnf` | The key of the agent's runtime, which K11 names in its request. The forwarded token cannot say it: an exchange binds a token to the key of whoever asked for it (RFC 9449), here K11. K11 has checked the agent's proof with this key when it took the declaration, and nobody but K11 compares `cnf` again, before it executes |
 | `purpose` | The call; the decision of K11 has to say the same |
@@ -74,15 +75,15 @@ K11 calls `issue` with its signed decision, the question it asked K03, the key o
 
 | | Step | If not |
 |---|---|---|
-| 1 | The caller is K11, the access token is valid and names a plan step; no halt applies to installation, area, agent, run, tool, action type or signing key. A halt in observation counts too (K14 LLD 3.4) | `forbidden.*`, `halted.*` |
-| 2 | The decision is signed with `k11.decision`, not older than 60 s, and names the same person, agent, delegation, area, purpose and plan step as the access token and the call; its target is that of the step | `k19.forbidden.decision` |
-| 3 | The question to K03 is about the action and the target of the decision. K03 answers `allow` to K19 | `k19.forbidden.decision`, `k19.forbidden.denied` |
+| 1 | The caller is K11, the access token is valid and names a plan step; no halt applies to installation, area, agent or run. A halt in observation counts too (K14 LLD 3.4) | `forbidden.*`, `halted.*` |
+| 2 | The decision is signed with `k11.decision`, not older than 60 s, and names the same person, agent, delegation, area, purpose and plan step as the access token and the call; its target is that of the step. The question to K03 is about the same action and target. No halt applies to tool or action type | `k19.forbidden.decision`, `halted.*` |
+| 3 | K03 answers `allow` to K19 | `k19.forbidden.denied` |
 | 4 | The reservation is `open` at K16 | `k19.forbidden.reservation` |
 | 5 | At least 10 s are left until `exp` | `k19.forbidden.too_late` |
 | 6 | The ledger takes the token as `reserved`; the attempt has none that left K19 (3.2) | `k19.conflict.step_taken`, `k19.conflict.outcome_unresolved` |
 | 7 | K13 confirms `h.token.issued` | `k19.halted.evidence` |
 | 8 | K18 signs with `k19.action-token` | `k19.halted.keys` |
-| 9 | The ledger marks the token as given out, if it is still open, its epoch still counts and nothing it depends on was revoked since step 1 (5.2) | `k19.conflict.token_state` |
+| 9 | No halt applies to anything the token can be revoked by, now with its signing key. The ledger marks the token as given out, if it is still open, its epoch still counts and nothing it depends on was revoked since step 1 (5.2) | `halted.*`, `k19.conflict.token_state` |
 
 **Why K03 is asked again:** K19 should not have to believe K11 that K03 agreed. A decision of K03 cannot be looked up, and K03 answers a question about a step from the step's own token. So K19 puts the same question with its own token of the person. This is stricter than comparing an earlier answer: a right that was withdrawn meanwhile counts. K03 also checks once more that the plan step is open and allows action and target (K03 LLD 3.1).
 
@@ -93,7 +94,7 @@ K11 calls `issue` with its signed decision, the question it asked K03, the key o
 - An attempt of a plan step gets one token that leaves K19, whether it is used or not. After that every other request for the attempt is `k19.conflict.step_taken`.
 - A request that ended before step 9 has given nothing out. A later decision for the same attempt takes its place; the entry `h.token.revoked` with reason `replaced` closes the earlier token.
 - As soon as the second attempt has asked, the first gets no token any more.
-- The same `Idempotency-Key` with the same request gets the same token once more: same `jti`, same claims, a new signature. K19 stores the claims, never the token, so nobody can take one out of the database.
+- The same `Idempotency-Key` with the same request gets the same token once more: same `jti`, same claims, a new signature. It stays one entry in K13, in the run of the first try. K19 stores the claims, never the token, so nobody can take one out of the database.
 - **Attempt 2** names the `t.step` entry of the first attempt (`retry_of`). K11 has written that entry and says with its decision that the first attempt `failed`, or is `unresolved` on an idempotent tool (K11 LLD 3.1); K02 has checked the same before it issued a step token for attempt 2 (K02 LLD part 2, 5). What K19 knows itself is its ledger: as long as the token of the first attempt can still be used, the outcome is open and the answer is `k19.conflict.outcome_unresolved`. K11 revokes that token first.
 
 ---
@@ -230,5 +231,5 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| `issue` (3), `consume` (4) | Both answer `not_built`. The rules of 1, 3.2 and 4 and the ledger that applies them exist and are tested | Built step by step |
+| `issue` (3), `consume` (4) | Both answer `not_built`. The order of 3.1, the rules of 1, 3.2 and 4 and the ledger that applies them exist and are tested | Built step by step |
 | Events of K02 and K18 (5.1), deletion of old rows (7) | Not there yet. A restore is only noticed at the next start (6) | The same |

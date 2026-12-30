@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/revocations"
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/domain/tokens"
@@ -120,6 +121,15 @@ func again(wish, found Token, now time.Time) (Admission, error) {
 		return Admission{}, found.over()
 	}
 	return Admission{Token: found, Known: true}, nil
+}
+
+// Uses returns what a halt can cover of the token: everything it can be revoked by.
+func (t Token) Uses() []halt.Use {
+	uses := make([]halt.Use, len(t.Reaches))
+	for index, each := range t.Reaches {
+		uses[index] = halt.Use{Scope: halt.Scope(each.Scope), Target: each.Target}
+	}
+	return uses
 }
 
 // Signed notes the key that a token was signed with. When the key is locked, the token ends.
