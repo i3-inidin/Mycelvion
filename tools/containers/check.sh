@@ -23,7 +23,7 @@ for unit in "$@"; do
   if output=$(docker run --rm --network none --read-only --cap-drop ALL \
     --security-opt no-new-privileges "$image" 2>&1); then
     problem "starts without any setting"
-  elif ! grep -q "_INSTALLATION" <<<"$output"; then
+  elif ! grep -Eq "MYCELVION_K[0-9]{2}_[A-Z0-9_]+ is not set" <<<"$output"; then
     problem "does not say which settings it misses: $output"
   fi
   echo "checked $image, $(docker image inspect --format '{{.Size}}' "$image") bytes"

@@ -21,10 +21,22 @@ when { resource.owner == principal };
 @reason("model access")
 permit (principal, action == Mycelvion::Action::"model.use", resource is Mycelvion::Model);
 
+@id("default.model.admins-manage")
+@reason("K10 LLD 5.1: model administrators keep providers and models, and the routing rules of their area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"model.manage", resource is Mycelvion::ModelCatalogue)
+when { principal in Mycelvion::Group::"model-admins" };
+
 @id("default.write.space-writers")
 @reason("space rights")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"write", resource is Mycelvion::KnowledgeSpace)
 when { principal in resource.writers };
+
+// Without this rule nobody could connect the first source. The mapping of a source decides who reads
+// its content, so the group starts empty and the operator names its members in its IDM.
+@id("default.knowledge.admins-manage")
+@reason("K09 LLD 2: administrators of the knowledge of the area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"knowledge.manage", resource is Mycelvion::KnowledgeScope)
+when { principal in Mycelvion::Group::"knowledge-admins" };
 
 @id("default.feature.admins-manage")
 @reason("ADR-0028: operator feature administrators of the area")
@@ -65,9 +77,21 @@ permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"halt.orde
 when { principal in Mycelvion::Group::"halt-installation" && resource.scope == "installation" };
 
 @id("default.registry.owner-manages")
-@reason("K04 owner")
-permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.manage", resource is Mycelvion::RegistryEntry)
-when { resource.owner == principal };
+@reason("K04 owner and responsible person")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"registry.read", Mycelvion::Action::"registry.manage"], resource is Mycelvion::RegistryEntry)
+when { resource.owner == principal || (resource has responsible && resource.responsible == principal) };
+
+// Without this rule nobody could stop or hand over an entry whose owner has left. Four eyes remain:
+// K04 lets nobody decide about an admission they asked for or a version they registered.
+@id("default.registry.admins-manage")
+@reason("K04 registry admins of the area")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"registry.read", Mycelvion::Action::"registry.manage"], resource is Mycelvion::RegistryEntry)
+when { principal in Mycelvion::Group::"registry-admins" };
+
+@id("default.registry.auditors-read")
+@reason("internal audit and security see what is admitted in their area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.read", resource is Mycelvion::RegistryEntry)
+when { principal in Mycelvion::Group::"auditors" };
 
 @id("default.registry.admins-admit")
 @reason("K04 registry admins of the area")

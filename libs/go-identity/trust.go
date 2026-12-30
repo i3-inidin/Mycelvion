@@ -51,6 +51,8 @@ type Trust struct {
 	bundle Bundle
 	loaded time.Time
 	lists  map[listKey]*list
+	// loads are the lists that are on their way from K22.
+	loads map[listKey]*load
 }
 
 // NewTrust creates the trust of one installation from the bundle key installed out of band and
@@ -62,6 +64,7 @@ func NewTrust(ctx context.Context, installation string, key *mldsa.PublicKey, so
 		source:       source,
 		now:          time.Now,
 		lists:        map[listKey]*list{},
+		loads:        map[listKey]*load{},
 	}
 	if err := trust.refreshBundle(ctx); err != nil {
 		return nil, err

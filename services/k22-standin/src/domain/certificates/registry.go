@@ -50,8 +50,9 @@ type Store interface {
 
 // credential is an enrolment credential; only its digest is kept.
 type credential struct {
-	Digest  string    `json:"digest"`
-	Expires time.Time `json:"expires"`
+	Component string    `json:"component"`
+	Digest    string    `json:"digest"`
+	Expires   time.Time `json:"expires"`
 	// Request is the digest of the request that used the credential, Serial its certificate.
 	Request string `json:"request,omitzero"`
 	Serial  string `json:"serial,omitzero"`
@@ -65,7 +66,7 @@ type issue struct {
 	Revoked     bool            `json:"revoked,omitzero"`
 }
 
-// records is everything the registry remembers.
+// records is everything the registry remembers. A credential has the name of the place it was put in.
 type records struct {
 	Authority   []byte                 `json:"authority"`
 	Credentials map[string]*credential `json:"credentials"`
@@ -126,16 +127,17 @@ func (r *Registry) save() error {
 	return r.store.Save(state)
 }
 
-// NeedsCredential reports whether a component has no credential it could enrol with.
-func (r *Registry) NeedsCredential(component string) bool {
+// NeedsCredential reports whether a place has no credential with which a component could enrol.
+func (r *Registry) NeedsCredential(place string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	known := r.records.Credentials[component]
+	known := r.records.Credentials[place]
 	return known == nil || known.Request != "" || !r.now().Before(known.Expires)
 }
 
-// NewCredential creates a single-use credential for a component; an older one becomes invalid.
-func (r *Registry) NewCredential(component string) (string, error) {
+// NewCredential creates a single-use credential for a component; an older one in the same place becomes
+// invalid.
+func (r *Registry) NewCredential(place, component string) (string, error) {
 	if _, err := identity.NewName(r.installation, component); err != nil {
 		return "", err
 	}
@@ -144,8 +146,8 @@ func (r *Registry) NewCredential(component string) (string, error) {
 	text := base64.RawURLEncoding.EncodeToString(secret)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.records.Credentials[component] = &credential{
-		Digest: digest([]byte(text)), Expires: r.now().Add(credentialLife),
+	r.records.Credentials[place] = &credential{
+		Component: component, Digest: digest([]byte(text)), Expires: r.now().Add(credentialLife),
 	}
 	return text, r.save()
 }
@@ -155,7 +157,7 @@ func (r *Registry) NewCredential(component string) (string, error) {
 func (r *Registry) Enrol(secret, request string) (identity.Issued, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	component, known := r.find(secret)
+	known := r.find(secret)
 	if known == nil || !r.now().Before(known.Expires) {
 		return identity.Issued{}, CredentialInvalid
 	}
@@ -165,7 +167,7 @@ func (r *Registry) Enrol(secret, request string) (identity.Issued, error) {
 		}
 		return r.records.Issued[known.Serial].Certificate, nil
 	}
-	issued, err := r.issue(component, request)
+	issued, err := r.issue(known.Component, request)
 	if err != nil {
 		return identity.Issued{}, err
 	}
@@ -173,15 +175,15 @@ func (r *Registry) Enrol(secret, request string) (identity.Issued, error) {
 	return issued, r.save()
 }
 
-// find returns the component a credential was made for.
-func (r *Registry) find(secret string) (string, *credential) {
+// find returns what is known about a credential, or nil.
+func (r *Registry) find(secret string) *credential {
 	wanted := digest([]byte(secret))
-	for component, known := range r.records.Credentials {
+	for _, known := range r.records.Credentials {
 		if known.Digest == wanted {
-			return component, known
+			return known
 		}
 	}
-	return "", nil
+	return nil
 }
 
 // Renew issues the next certificate of a component. The serial is that of the certificate the

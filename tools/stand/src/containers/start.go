@@ -64,15 +64,17 @@ func (s *Stand) await(ctx context.Context) error {
 	}
 	for _, unit := range s.installation.Units {
 		dialer := tls.Dialer{Config: own.ClientTLS(unit.Workload)}
-		err := retry(ctx, func() error {
-			connection, err := dialer.DialContext(ctx, "tcp", s.host(unit.Workload)+":"+port)
+		for _, place := range unit.Places() {
+			err := retry(ctx, func() error {
+				connection, err := dialer.DialContext(ctx, "tcp", s.host(place)+":"+port)
+				if err != nil {
+					return err
+				}
+				return connection.Close()
+			})
 			if err != nil {
-				return err
+				return fmt.Errorf("%s does not answer: %w", place, err)
 			}
-			return connection.Close()
-		})
-		if err != nil {
-			return fmt.Errorf("%s does not answer: %w", unit.Name, err)
 		}
 	}
 	return nil
@@ -85,7 +87,12 @@ func (s *Stand) prepare() error {
 		"programs/" + databaseName, "programs/" + eventsName, "programs/" + administrator,
 	}
 	for _, unit := range s.installation.Units {
-		directories = append(directories, "identity/"+unit.Workload, "enrolment/"+unit.Workload)
+		for _, place := range unit.Places() {
+			directories = append(directories, "identity/"+place, "enrolment/"+place)
+			for _, each := range unit.Volumes {
+				directories = append(directories, kept(place, each))
+			}
+		}
 		if unit.Database {
 			directories = append(directories, "database/"+unit.Workload)
 		}
@@ -114,7 +121,7 @@ func (s *Stand) prepare() error {
 			return err
 		}
 	}
-	return nil
+	return s.writeFiles()
 }
 
 // certify gives the programs that are not ours their certificates from K22, as files they can read.

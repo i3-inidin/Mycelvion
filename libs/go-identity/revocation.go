@@ -33,6 +33,13 @@ type list struct {
 	seen map[string]time.Time
 }
 
+// load is a list on its way. Everybody who needs it waits for the same one: answers to several requests
+// can overtake each other, and an older list than the current one is refused.
+type load struct {
+	ended chan struct{}
+	err   error
+}
+
 // refreshLists loads the newest version of every list in use.
 func (t *Trust) refreshLists(ctx context.Context) error {
 	t.mu.Lock()
@@ -50,8 +57,31 @@ func (t *Trust) refreshLists(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-// loadList fetches one list and verifies that a trusted authority signed it.
+// loadList loads one list, or waits for the load that is under way.
 func (t *Trust) loadList(ctx context.Context, key listKey) error {
+	t.mu.Lock()
+	current, underWay := t.loads[key]
+	if !underWay {
+		current = &load{ended: make(chan struct{})}
+		t.loads[key] = current
+	}
+	t.mu.Unlock()
+	if underWay {
+		<-current.ended
+		return current.err
+	}
+	defer func() {
+		t.mu.Lock()
+		delete(t.loads, key)
+		t.mu.Unlock()
+		close(current.ended)
+	}()
+	current.err = t.fetchList(ctx, key)
+	return current.err
+}
+
+// fetchList gets one list from K22 and verifies that a trusted authority signed it.
+func (t *Trust) fetchList(ctx context.Context, key listKey) error {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	der, err := t.source.RevocationList(ctx, key.authority, key.partition)

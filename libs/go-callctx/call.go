@@ -34,9 +34,16 @@ var (
 
 // Trace is a W3C trace context without vendor state. It holds no content.
 type Trace struct {
-	ID     string
+	ID string
+	// Parent is the step of the run that led to this one, empty for the first; Span is this step.
 	Parent string
+	Span   string
 	Flags  string
+}
+
+// Next returns the trace of a step that follows from this one, e.g. a call to another component.
+func (t Trace) Next() Trace {
+	return Trace{ID: t.ID, Parent: t.Span, Span: randomHex(8), Flags: t.Flags}
 }
 
 // Call is the context of one call.
@@ -58,7 +65,7 @@ func NewCall(purpose string) Call {
 	return Call{
 		Purpose: purpose,
 		Run:     wire.NewID(),
-		Trace:   Trace{ID: randomHex(16), Parent: randomHex(8), Flags: "00"},
+		Trace:   Trace{ID: randomHex(16), Span: randomHex(8), Flags: "00"},
 	}
 }
 
@@ -102,13 +109,12 @@ func Read(header http.Header) (Call, error) {
 	return call, nil
 }
 
-// Write sets the headers for a call to the next component. The trace gets a new parent, so every
-// call is a step of its own in the same trace. The token is not passed on: it is bound to its
-// audience and to the caller's key.
+// Write sets the headers for a call to the next component, which becomes a step below this one. The
+// token is not passed on: it is bound to its audience and to the caller's key.
 func (c Call) Write(header http.Header) {
 	header.Set(HeaderPurpose, c.Purpose)
 	header.Set(HeaderRun, string(c.Run))
-	header.Set(HeaderTrace, "00-"+c.Trace.ID+"-"+randomHex(8)+"-"+c.Trace.Flags)
+	header.Set(HeaderTrace, "00-"+c.Trace.ID+"-"+c.Trace.Span+"-"+c.Trace.Flags)
 	if !c.Deadline.IsZero() {
 		header.Set(HeaderDeadline, wire.At(c.Deadline).String())
 	}
@@ -158,7 +164,7 @@ func parseTrace(text string) (Trace, error) {
 	if match == nil || strings.Trim(match[1], "0") == "" || strings.Trim(match[2], "0") == "" {
 		return Trace{}, fmt.Errorf("%s is malformed: %w", HeaderTrace, ErrContext)
 	}
-	return Trace{ID: match[1], Parent: match[2], Flags: match[3]}, nil
+	return Trace{ID: match[1], Parent: match[2], Span: randomHex(8), Flags: match[3]}, nil
 }
 
 // randomHex returns random bytes in hexadecimal.

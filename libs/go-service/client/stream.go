@@ -14,7 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 )
 
 // maxEvent bounds one event of a stream.
@@ -26,7 +28,7 @@ var errSilent = errors.New("the stream is silent")
 // Watch opens a stream and hands each event to onEvent, in order, until the stream ends. It always
 // returns an error: the provider's, that of onEvent, or that the stream broke, ended or was silent
 // for longer than the given time. An event the contract does not name is skipped, like an unknown
-// field.
+// field. The event error of a contract is the provider's error, as if it had refused the call.
 func (c *Client) Watch(
 	ctx context.Context, id string, input Input, silence time.Duration,
 	onEvent func(name string, data []byte) error,
@@ -40,19 +42,18 @@ func (c *Client) Watch(
 	// Until the answer begins the time limit of the provider counts, afterwards the silence.
 	watchdog := time.AfterFunc(c.provider.Timeout, func() { cancel(errSilent) })
 	defer watchdog.Stop()
-	response, err := c.send(ctx, operation, call, input)
+	var stream io.ReadCloser
+	err = measured(ctx, c.provider.Workload, operation, call, func(call callctx.Call) error {
+		var err error
+		stream, err = c.open(ctx, operation, call, input)
+		return err
+	})
 	if err != nil {
 		return err
 	}
-	defer func() { _ = response.Body.Close() }()
-	if response.StatusCode >= http.StatusBadRequest {
-		return c.passOn(ctx, operation, response)
-	}
-	if err := operation.CheckStream(response.StatusCode, response.Header.Get("Content-Type")); err != nil {
-		return c.badResponse(operation, err)
-	}
+	defer func() { _ = stream.Close() }()
 	watchdog.Reset(silence)
-	events := newEventReader(response.Body, func() { watchdog.Reset(silence) })
+	events := newEventReader(stream, func() { watchdog.Reset(silence) })
 	for {
 		name, data, err := events.next()
 		if err != nil {
@@ -62,6 +63,26 @@ func (c *Client) Watch(
 			return err
 		}
 	}
+}
+
+// open asks for a stream and returns it when the provider has agreed.
+func (c *Client) open(
+	ctx context.Context, operation *contract.Operation, call callctx.Call, input Input,
+) (io.ReadCloser, error) {
+	response, err := c.send(ctx, operation, call, input)
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode >= http.StatusBadRequest {
+		err = c.passOn(ctx, operation, response)
+	} else if bad := operation.CheckStream(response.StatusCode, response.Header.Get("Content-Type")); bad != nil {
+		err = c.badResponse(operation, bad)
+	}
+	if err != nil {
+		_ = response.Body.Close()
+		return nil, err
+	}
+	return response.Body, nil
 }
 
 // deliver checks an event and hands it on.
@@ -74,7 +95,14 @@ func (c *Client) deliver(
 	if err := operation.CheckEvent(name, data); err != nil {
 		return c.badResponse(operation, err)
 	}
-	return onEvent(name, data)
+	if name != problem.Event {
+		return onEvent(name, data)
+	}
+	received, err := problem.Decode(data)
+	if err != nil {
+		return c.badResponse(operation, err)
+	}
+	return c.refused(operation, received)
 }
 
 // eventReader splits a stream into events.
