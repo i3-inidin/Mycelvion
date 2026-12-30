@@ -43,6 +43,9 @@ type Provided struct {
 	// DuringHalt names operations that also run during a halt, because people need them to see or
 	// to end it.
 	DuringHalt []string
+	// Forms holds the errors of operations whose contract declares a form of its own for them. Log
+	// and evidence chain get the problem all the same.
+	Forms map[string]Form
 }
 
 // Gate decides whether a call may start at all: the halt state of K14. It returns nil or a problem
@@ -87,7 +90,9 @@ type Record struct {
 	Origin   string
 	Duration time.Duration
 
-	call callctx.Call
+	call      callctx.Call
+	operation *contract.Operation
+	form      Form
 }
 
 // Server is an http.Handler for the contracts of one component.
@@ -101,7 +106,8 @@ type Server struct {
 // needs a verifier.
 func New(settings Settings) (*Server, error) {
 	for _, provided := range settings.Provided {
-		for _, id := range slices.AppendSeq(slices.Clone(provided.DuringHalt), maps.Keys(provided.Handlers)) {
+		named := slices.AppendSeq(slices.Clone(provided.DuringHalt), maps.Keys(provided.Handlers))
+		for _, id := range slices.AppendSeq(named, maps.Keys(provided.Forms)) {
 			if _, found := provided.Contract.Operation(id); !found {
 				return nil, fmt.Errorf("%s is not in %s", id, provided.Contract.Name)
 			}
@@ -159,13 +165,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	answer, failure := s.process(r, &record)
 	if failure != nil {
 		failure = s.recordRefusal(r.Context(), &record, failure)
-	}
-	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sendTimeout))
-	if failure != nil {
-		record.Status, record.Code = failure.Status, failure.Code
+		record.Code = failure.Code
 		if failure.Origin != nil {
 			record.Origin = failure.Origin.Code
 		}
+		answer = s.inOwnForm(record, failure)
+	}
+	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sendTimeout))
+	if answer == nil {
+		record.Status = failure.Status
 		err = errors.Join(err, problem.Write(w, failure))
 	} else {
 		record.Status = answer.Status
@@ -184,7 +192,7 @@ func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Pro
 	if operation == nil {
 		return nil, s.settings.Catalogue.New("invalid.not_found")
 	}
-	record.Operation = operation.ID
+	record.Operation, record.operation, record.form = operation.ID, operation, provided.Forms[operation.ID]
 	call, failure := s.admit(r, provided, operation)
 	record.Caller, record.Run, record.Trace = call.Caller, string(call.Run), call.Trace.ID
 	record.call = call
