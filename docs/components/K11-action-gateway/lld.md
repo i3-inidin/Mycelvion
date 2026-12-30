@@ -61,7 +61,7 @@ Parameters are normalised **once**, at declaration, so that K11, K19, K20 and th
 1. **Read:** one JSON object as RFC 7493 wants it: no member twice, no half characters. A number is at most 2^53 - 1 in size and keeps its value as a double. Names an agent makes up (`inputs` of `workflow.start`) are in Unicode NFC.
 2. **Complete:** texts are converted to NFC. An optional member that is an empty list or an empty text is left out, because a translator cannot tell it from a missing one; if the schema has a default for it, it stays as declared. Then the schema defaults apply to missing members, and the derived defaults the action type names (`derived`; for `mail.send`, `from` = the target of the declaration). A declared value of a derived member has to be the same.
 3. **Check:** the result has to match the action type's schema, formats of times and dates included. Every write type has `additionalProperties: false`; unknown fields are rejected, never dropped. The schemas allow each value in one form only, so that nobody can read it differently: addresses without display names, quotes or comments, times in UTC and whole seconds, no control characters in texts that become a header or a name.
-4. The normalised parameters are stored with the declaration. From then on only they are used: by the rulebook, shown to the approver, hashed and executed.
+4. From then on only the normalised parameters are used: by the rulebook, shown to the approver, hashed and executed. K11 keeps their hash with the declaration. It keeps the parameters themselves only where a person has to see them, encrypted with `k11.data`: with a referral, and with an execution that a person has to resolve.
 5. `params` = SHA-256 over the RFC 8785 canonical JSON of the normalised parameters (K19 LLD 1).
 6. `content_hash` = SHA-256 over the RFC 8785 canonical JSON of `{"params": <normalised parameters>, "bodies": [<SHA-256 of each content body, as sha256:<hex>>]}`. Bodies are the payloads K11 adds and the agent never passes (e.g. attachments fetched from K09), in the order of the action type's `content` list and, within it, array order.
 7. Tool adapters build the request only from the normalised parameters, the bodies and fixed constants of the action type; they never add or change a field that carries meaning. They never use batching endpoints (e.g. Microsoft Graph `$batch`): one request per action.
@@ -109,14 +109,16 @@ A target that is not listed does not exist for K11. The same configuration says 
 
 ### 3.1 Order (ADR-0017)
 
-1. **Declaration valid:** schema, target known, tool admitted (K04) and offering the action type, purpose in catalogue, booking action types from front sessions only while the switchable feature `front.consumer-booking` is on (ADR-0028); the declaration's `plan_step` names the open step of the agent's signed plan its token was issued for, with the same target (ADR-0020). A second attempt cites the `t.step` entry of the first one (`retry_of`), which has to be `failed`, or `unresolved` on an `idempotent` tool (2.4). After `unresolved` its parameters have to be the same, because the target takes both for one request.
+1. **Declaration valid:** schema, target known, tool admitted (K04), offering the action type and usable with the autonomy of the agent (2.1, as the admission says it), its guardian configured exactly when the manifest has one, purpose and data class in the catalogues of K03, booking action types from front sessions only while the switchable feature `front.consumer-booking` is on (ADR-0028); the declaration's `plan_step` names the open step of the agent's signed plan its token was issued for, with the same target (ADR-0020). A second attempt cites the `t.step` entry of the first one (`retry_of`), which has to be `failed`, or `unresolved` on an `idempotent` tool (2.4). After `unresolved` its parameters have to be the same, because the target takes both for one request.
 2. **K03** `Decide` with the action type as Cedar action and the target as resource → deny ends.
 3. **K16** `limits/check` with the quantities of the action type → deny ends (reservation kept until execution or withdrawal).
 4. **Rulebook:** detectors compute facts; OPA evaluates the active catalogue → `allow`, `deny` or `refer`, with rule IDs and catalogue version.
 5. **Approval** on `refer` (3.4).
 6. **K19** issue on `allow`.
 
-Each step is stored before the next one begins, and no transaction stays open during a call to another component. The declaration records the step that ended it.
+The declaration is stored and in K13 before the first question, and the decision before it takes effect. No transaction stays open during a call to another component. The declaration records the step that ended it.
+
+**One at a time.** While a declaration of an attempt is being decided, no other one of that attempt begins (`409 k11.conflict.declaration_state`), so an attempt never gets two action tokens. An instance that dies blocks it for 30 seconds at most. The same request with the same `Idempotency-Key` gets the stored answer; when the first try had none, it is decided anew.
 
 **Denial or error.** A denial is an answer: `deny`, uniform to the agent, with the step and the reason only in K13 and for the responsible person. It ends the attempt (3.5). An error means that nothing was decided:
 
@@ -125,7 +127,7 @@ Each step is stored before the next one begins, and no transaction stays open du
 | The parameters do not fit the action type | `422 k11.invalid.parameters`, names the member | stays open |
 | Not the step of the token, or a second attempt without the right `retry_of` | `403 k11.forbidden.step` | stays open |
 | The attempt has ended already | `409 k11.conflict.step_used` | – |
-| Unknown action type or target; tool not admitted, without this action type or not the target's; purpose; feature off | `deny` at `validation` | ends |
+| Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; purpose; data class; feature off | `deny` at `validation` | ends |
 | K03, K16 or the rulebook says no | `deny` at that step | ends |
 | K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
 
@@ -177,7 +179,7 @@ When every step has passed, K11 signs what it decided with `k11.decision` (K18, 
 
 1. The decision is `refer`. The event `k11.referral.changed` tells K01 and K06; the referral waits at most 24 hours.
 2. **Who decides:** a person whom K03 lets do so: Cedar action `action.approve` on the target, with the action type in the context (O-02: roles belong to K03, not to the rule). It is never the principal and never an agent (I-06, `baseline.approve.person-only`). K11 also refuses the principal itself.
-3. The approver sees the declaration (normalised parameters, detector facts, the rule in words) in K01 and confirms or rejects with a justification. The approval is bound to the parameter hash, action type, tool, target, purpose, principal, agent and the rules that referred.
+3. The approver sees the declaration (normalised parameters, detector facts, the rule in words) in K01 and confirms or rejects with a justification. The approval is bound to the parameter hash, action type, tool, target, area, purpose, principal, agent and the rules that referred. One confirmation has to cover every rule that refers, because a token names one approval; so a new referral asks for all of them again. While one waits, the same declaration joins it, and nobody is asked twice.
 4. The agent must **declare again**; the new declaration runs steps 1–6. The confirmation covers a referring rule only if every bound value equals the new declaration's; if anything changed, or another rule refers, there is a new referral.
 5. A confirmation is usable until its `expires` time: default 15 minutes, configurable per rule document up to 24 hours. After that it is `expired` and a new referral is needed. It is used for at most one token.
 
@@ -316,6 +318,9 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, and of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle, and the order of the decision (3.1) | Built part by part, the rules before what uses them |
+| Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration is refused with `not_built` | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
+| The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
+| `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |

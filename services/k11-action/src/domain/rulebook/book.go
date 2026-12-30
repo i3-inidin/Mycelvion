@@ -104,8 +104,9 @@ func versionOf(rules []*Rule) (string, error) {
 }
 
 // Decide asks the rules about an action. confirmed names the referrals a person has confirmed for exactly
-// this action (LLD 3.4). An error means that there is no verdict, for example because nobody waits for
-// it any more; it is never an Allow.
+// this action (LLD 3.4). One confirmation has to cover every rule that asks for a person: when one is
+// missing, all of them ask again. An error means that there is no verdict, for example because nobody
+// waits for it any more; it is never an Allow.
 func (b *Book) Decide(ctx context.Context, input Input, confirmed []string) (Verdict, error) {
 	action, err := term(input.Action)
 	if err != nil {
@@ -127,11 +128,11 @@ func (b *Book) Decide(ctx context.Context, input Input, confirmed []string) (Ver
 	if err != nil {
 		return Verdict{}, err
 	}
-	referring = slices.DeleteFunc(referring, func(rule *Rule) bool { return slices.Contains(confirmed, rule.Name()) })
+	missing := func(rule *Rule) bool { return !slices.Contains(confirmed, rule.Name()) }
 	switch {
 	case len(h.failures) > 0:
 		return h.verdict(Deny, nil), nil
-	case len(referring) > 0:
+	case slices.ContainsFunc(referring, missing):
 		return h.verdict(Refer, referring), nil
 	}
 	return h.verdict(Allow, nil), nil
