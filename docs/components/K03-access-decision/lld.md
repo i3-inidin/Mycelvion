@@ -149,7 +149,7 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 
 **Agents are not principals.** Policies cannot grant anything to an agent; they can only forbid things when an agent is in the context (e.g. `context has agent && context.autonomy == "unattended"`).
 
-**Relationships (K03-D4):** group membership comes from K02 (SCIM and reconciler, transitively resolved, so `principal in Group::"…"` also covers nested groups; groups are identified by the IDM's object id, K02 LLD 6.3); document readers come from K09's index (source rights taken over in W1) and are passed with each hit. No separate relationship store in stage 1. If customers need relationships that neither the IDM nor the sources hold (e.g. "manager of", "member of project X"), OpenFGA is the candidate (L03-1).
+**Relationships (K03-D4):** group membership comes from K02 (SCIM and reconciler, transitively resolved, so `principal in Group::"…"` also covers nested groups; groups are identified by the IDM's object id, K02 LLD 6.3; a role such as `policy-admins` counts as a group in the areas where the person has it, K02 LLD 3.4); document readers come from K09's index (source rights taken over in W1) and are passed with each hit. No separate relationship store in stage 1. If customers need relationships that neither the IDM nor the sources hold (e.g. "manager of", "member of project X"), OpenFGA is the candidate (L03-1).
 
 ### 4.1 Resources in a question
 
@@ -361,7 +361,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | L03-5 | Label mapping for sources other than Microsoft Purview (Google Drive labels, others) | Add per connector in the K09 LLD |
 | L03-6 | Action catalogue for stage 2 | Grows with K11; each action type becomes a Cedar action under its mode (`write`, `change`, `delete`) or `approve` |
 | L03-7 | ~~The entries of K03 do not name the decision~~ | Solved 30 Dec 2026: `f.access` and `k03.decision.batch` have `decision_id`, the batch also `step` and `reason` |
-| L03-8 | ~~How a role such as `policy-admins` comes out of a group of the IDM, and in which area it holds~~ With several areas K03 does not use the answer yet | The configuration of K02 gives groups their roles, per area (K02 LLD 3.4). With one area they stand among the groups in the facts, and nothing changes here. With several, the member `roles` of the facts says where each one holds, and K03 adds those of the area of the question; until then somebody with two areas has only the roles that hold in both |
+| L03-8 | ~~How a role such as `policy-admins` comes out of a group of the IDM, and in which area it holds~~ | Solved 31 Dec 2026: the configuration of K02 gives groups their roles, per area (K02 LLD 3.4), and K03 counts a role only in a question about its area (4) |
 | L03-9 | Changing catalogues in a running installation (6) has no operation in the contract | Add it with the policy administration of catalogues; until then the shipped catalogue applies |
 | L03-10 | K08 may block an activation after a regression in shadow (K08 LLD 6.1), but no operation takes its verdict | K08 reports to the approvers; decide with K08 whether K03 waits for it |
 | L03-11 | K02 has operations for area administrators (approving service accounts, reassigning agents, revoking another person's plan; K02 LLD 6.5 and part 3), but the schema has no action for them | An action per duty on the account or agent, and a default rule for a group `area-admins`, with the K02 operations |

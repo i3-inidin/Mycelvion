@@ -136,7 +136,7 @@ The rules of K03 know people by the groups in their facts, and some of these gro
 - `roles`: every role of the person with its area, as far as the person belongs to that area;
 - `groups`: the identifiers of their groups, and the names of the roles that hold in **every** area of the person. With one area, the normal case, these are all their roles, and a rule needs nothing else.
 
-With several areas, K03 adds the roles that hold in the area of the token. As long as it does not, somebody with two areas has less than they should, never more.
+With several areas, K03 adds the roles that hold in the area of the token.
 
 A role that the configuration gives comes from nowhere else: a group that is only called like it does not count any more, because at some IDMs people may name groups. Without such an entry, a group whose identifier is the name of the role has it.
 

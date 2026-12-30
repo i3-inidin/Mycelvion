@@ -188,6 +188,23 @@ func TestHaltCanBeEndedDuringAHalt(t *testing.T) {
 	}
 }
 
+func TestRoleCountsInItsAreaOnly(t *testing.T) {
+	stage := start(t, trusttest.New(t), nil)
+	stage.directory.change(bob, "areas", []string{"default", "sales"})
+	stage.directory.change(bob, "roles", []map[string]string{{"role": "halt-operators", "area": "default"}})
+	question := decision.Question{Action: "halt.release", Resource: decision.Resource{
+		Type: "HaltScope", ID: "agent/a-01h2xcejqtf2nbrexx3vqjhp44", Attributes: map[string]any{"scope": "agent"},
+	}}
+	for area, allowed := range map[wire.Area]bool{"default": true, "sales": false} {
+		calls := stage.calls("k14", callctx.Token{Subject: bob, Area: area})
+		var decided decision.Decision
+		_, err := calls.Call(under(t, "operations"), "decide", client.Input{Body: question}, &decided)
+		if err != nil || decided.Allowed() != allowed {
+			t.Errorf("in the area %s: %+v, %v", area, decided, err)
+		}
+	}
+}
+
 func TestEveryTokenOfAnAgentIsRefused(t *testing.T) {
 	stage := start(t, trusttest.New(t), nil)
 	delegation := wire.NewID()

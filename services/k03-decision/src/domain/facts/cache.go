@@ -20,10 +20,18 @@ type Principal struct {
 	State  string
 	Areas  []string
 	Groups []string
+	// Roles hold in one area each. Those that hold in every area of a person are among the groups too.
+	Roles []Role
 	// Manager is empty when the IDM names none.
 	Manager wire.Pseudonym
 	// RevokedBefore is zero when nothing was revoked.
 	RevokedBefore time.Time
+}
+
+// Role is a role of the platform, such as policy-admins, and an area in which a person has it.
+type Role struct {
+	Name string    `json:"role"`
+	Area wire.Area `json:"area"`
 }
 
 // Source asks K02 about a principal. It returns nil when K02 does not know it.

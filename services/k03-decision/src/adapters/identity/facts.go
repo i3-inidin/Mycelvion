@@ -42,6 +42,7 @@ type known struct {
 	State         string         `json:"state"`
 	Areas         []string       `json:"areas"`
 	Groups        []string       `json:"groups"`
+	Roles         []facts.Role   `json:"roles"`
 	Manager       wire.Pseudonym `json:"manager"`
 	RevokedBefore wire.Timestamp `json:"revoked_before"`
 }
@@ -66,7 +67,7 @@ func (f *Facts) About(ctx context.Context, id wire.Pseudonym) (*facts.Principal,
 			problem.WithCause(fmt.Errorf("k02 answered about %s instead of %s", found.Principal, id)))
 	}
 	return &facts.Principal{
-		ID: id, State: found.State, Areas: found.Areas, Groups: found.Groups, Manager: found.Manager,
-		RevokedBefore: found.RevokedBefore.Time,
+		ID: id, State: found.State, Areas: found.Areas, Groups: found.Groups, Roles: found.Roles,
+		Manager: found.Manager, RevokedBefore: found.RevokedBefore.Time,
 	}, nil
 }

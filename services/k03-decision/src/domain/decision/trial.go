@@ -99,7 +99,7 @@ func (t *trial) learn(ctx context.Context, source Facts, ids ...wire.Pseudonym) 
 		found := answer.Principals[id]
 		t.people[id] = found
 		if found != nil {
-			entity := entityOf(found)
+			entity := entityOf(found, t.call.Token.Area)
 			t.entities[entity.UID] = entity
 		}
 	}
@@ -189,12 +189,19 @@ func kindOf(subject wire.Pseudonym) string {
 	return "Service"
 }
 
-// entityOf returns a principal as the rules see it.
-func entityOf(principal *facts.Principal) cedar.Entity {
+// entityOf returns a principal as the rules see it in a question about an area. The rules know a role by
+// the name of a group, so a person is a member of those whose role they have there.
+func entityOf(principal *facts.Principal, area wire.Area) cedar.Entity {
 	id := string(principal.ID)
 	if principal.ID.IsPerson() {
+		groups := slices.Clone(principal.Groups)
+		for _, role := range principal.Roles {
+			if role.Area == area {
+				groups = append(groups, role.Name)
+			}
+		}
 		return policy.Person{
-			ID: id, State: principal.State, Areas: principal.Areas, Groups: principal.Groups,
+			ID: id, State: principal.State, Areas: principal.Areas, Groups: groups,
 			Manager: string(principal.Manager),
 		}.Entity()
 	}
