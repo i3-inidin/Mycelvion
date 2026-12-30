@@ -24,7 +24,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `k14.halt.v1` | 0.3 | called |
 | `k18.key-service.v1` | 0.5 | called |
 | `k02.identity.v1` | 0.13 | called |
-| `k03.decision.v1` | 0.3 | called |
+| `k03.decision.v1` | 0.4 | called |
 | `errors.reasons.v1` | 0.4 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
 
 ## Run locally
