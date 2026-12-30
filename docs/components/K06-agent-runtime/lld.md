@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.10 (front sessions of calls and session signals, ADR-0029; feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
+| **Version** | 30 Dec 2026, draft 0.11 (tests of agents 3.1; front sessions of calls and session signals, ADR-0029; feature switches, ADR-0028; front sessions; scheduled throughput and jitter 5.1; delivery to the principal and structured availability under the rule of two; approved drafts and workflow starts, 2.2) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k06-runtime.openapi.yaml`](../../../contracts/k06-runtime.openapi.yaml), [`k06-events.asyncapi.yaml`](../../../contracts/k06-events.asyncapi.yaml); K03 context `session` and baseline rules `baseline.rule-of-two.*` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema) and [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar); source `trust` in [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml); evidence type `k06.session` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -91,9 +91,25 @@ A warm sandbox has no runtime key, no DPoP key, no token and no session data. It
 | `interactive` | The person in K01 | `once` or `interactive`, subject token = the person's current token; mandate `user_request` | ≤ delegation, ≤ ceiling |
 | `trigger` | Schedule or event | `standing`; mandate = a fire of the person's signed **standing order**; scheduled runs reach Microsoft 365 only through the crossing's narrowed application permission and only the signer's own resources | ≤ delegation, ≤ ceiling |
 | `workflow` | K07 step | `standing` of the workflow's person; mandate `workflow_step` | ≤ delegation, ≤ ceiling |
-| `test` | K08 test run | Test principal of the K08 fixture area; the proxy routes K09 to the fixture space, K11 declarations to the K11 dry run (`/v1/rulebook/evaluate`) and tool results to the K08 simulator; nothing leaves the sandbox | as in the case |
+| `test` | K08 test run (`startTest`, 3.1) | None: a test principal of the area for tests; everything the agent reads is part of the case, and nothing leaves the sandbox | as in the case |
 
 Only the person the agent acts for creates the delegation and signs the standing order behind a trigger, authenticated directly with a fresh sign-in (K02 5.5, part 2, 6). No other person confirms. The platform stores no refresh token of the person.
+
+### 3.1 Tests of agents
+
+K08 runs every case of a test as sessions of its own ([K08 LLD](../K08-agent-builder/lld.md) 4). It starts them with `startTest`, on its own account and with the purpose `system.agent-test`. The request has all that the session needs: the definition, which nobody has registered or admitted yet, the input and the data of the case. So there is no agent at K02, no delegation and no person.
+
+| The agent wants | It gets |
+|---|---|
+| Passages, memory | Those of the case, with their data class and trust. K06 asks neither K09 nor K12 |
+| To read with a tool | The answer of K08's simulator (`callSimulatedTool`), or an error when the case has none for this call |
+| An action | The result of K11's dry run (`/v1/rulebook/evaluate`), with the token of the test principal. Nothing is executed |
+| A model | A real call of K10 with a model of the definition |
+| Something its definition does not name | A refusal, as in every session |
+
+The rule of two (4), the autonomy, and the limits of steps and time work as in every session, because they are what is tested. Test sessions wait behind all others when the sandboxes are full.
+
+`getTest` returns the transcript of a test that has ended: each step with tool and arguments, action and parameters, the result of the dry run and who refused it, then the answer with its citations. No other session shows such content; here all of it is test data.
 
 ---
 

@@ -10,7 +10,7 @@ The unit is a hull: identity, contracts, halts, evidence and events are real, an
 
 | Contract | Version | Role |
 |---|---|---|
-| `k06.runtime.v1` | 0.5 | provided |
+| `k06.runtime.v1` | 0.6 | provided |
 | `k06.events.v1` | 0.3 | published |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
