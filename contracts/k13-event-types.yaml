@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.37.0
+version: 0.38.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -548,14 +548,32 @@ types:
       jti: { type: id }
       rules: { type: short_text }
   k21.incident:
-    version: 1
+    version: 2
     writers: [k21]
     fields:
       incident: { type: id }
       kind: { type: short_text }
       severity: { type: code, values: [low, medium, high, critical] }
-      change: { type: code, values: [opened, escalated, consequence, closed] }
+      change: { type: code, values: [opened, reported, escalated, acknowledged, consequence, closed], note: "reported: by a person" }
       consequence: { type: code, values: [none, notify, revalidate, halt] }
+      state: { type: code, values: [requested, done, failed, ended], note: "of the consequence" }
+      rule: { type: ref, note: "rule and its version that the consequence comes from" }
+      agent: { type: short_text }
+      tool: { type: ref }
+      action_type: { type: short_text }
+      halt: { type: id, note: "the halt K14 ordered" }
+      code: { type: code, note: "error code with which the consequence failed" }
+      resolution: { type: code, values: [fixed, false_positive, accepted_risk] }
+      signals: { type: ref_list, note: "evidence of the signals behind the change" }
+  k21.rule:
+    version: 1
+    writers: [k21]
+    fields:
+      rule: { type: short_text }
+      version: { type: number }
+      state: { type: code, values: [active, shadow, retired], note: "from now on" }
+      origin: { type: code, values: [product, installation, proposal] }
+      content_hash: { type: hash }
   k04.entry:
     version: 1
     writers: [k04]

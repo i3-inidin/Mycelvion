@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.37.0",
+ "version": "0.38.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -535,12 +535,22 @@
   },
   {
    "type": "k21.incident",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k21"
    ],
    "retention": "standard",
    "fields": "type.k21.incident",
+   "persons": ""
+  },
+  {
+   "type": "k21.rule",
+   "version": 1,
+   "writers": [
+    "k21"
+   ],
+   "retention": "standard",
+   "fields": "type.k21.rule",
    "persons": ""
   },
   {
@@ -2912,7 +2922,9 @@
       "type": "string",
       "enum": [
        "opened",
+       "reported",
        "escalated",
+       "acknowledged",
        "consequence",
        "closed"
       ]
@@ -2925,6 +2937,89 @@
        "revalidate",
        "halt"
       ]
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "requested",
+       "done",
+       "failed",
+       "ended"
+      ]
+     },
+     "rule": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "agent": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "tool": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "action_type": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "halt": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "code": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "resolution": {
+      "type": "string",
+      "enum": [
+       "fixed",
+       "false_positive",
+       "accepted_risk"
+      ]
+     },
+     "signals": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k21.rule": {
+    "type": "object",
+    "properties": {
+     "rule": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "version": {
+      "type": "number"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "active",
+       "shadow",
+       "retired"
+      ]
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "product",
+       "installation",
+       "proposal"
+      ]
+     },
+     "content_hash": {
+      "$ref": "#/$defs/common.Hash"
      }
     },
     "additionalProperties": false
