@@ -22,6 +22,12 @@ var pushContract []byte
 // push sends a note without a certificate and returns the status.
 func (c *component) push(proof, body string) int {
 	c.t.Helper()
+	return c.send(proof, body).StatusCode
+}
+
+// send sends a note without a certificate and returns the answer without its body.
+func (c *component) send(proof, body string) *http.Response {
+	c.t.Helper()
 	request, err := http.NewRequestWithContext(c.t.Context(), http.MethodPost, c.address+"/v1/push",
 		strings.NewReader(body))
 	if err != nil {
@@ -39,7 +45,7 @@ func (c *component) push(proof, body string) int {
 		c.t.Fatal(err)
 	}
 	_ = response.Body.Close()
-	return response.StatusCode
+	return response
 }
 
 // pushed serves only what is called from outside, by somebody who shows "the right proof".
@@ -93,6 +99,35 @@ func TestTheUnitKnowsWhoCallsFromOutside(t *testing.T) {
 	}
 	if len(kept.refusals) != 0 {
 		t.Errorf("strangers fill the evidence chain: %+v", kept.refusals)
+	}
+}
+
+func TestTheUnitSaysWhatACallerFromOutsideHasToDo(t *testing.T) {
+	kept := &recorder{}
+	running := pushed(t, func(settings *server.Settings) {
+		settings.Recorder = kept
+		settings.Provided[0].Outside = func(*http.Request) (callctx.Call, error) {
+			return callctx.NewCall("system.push"), settings.Catalogue.New("unavailable.overloaded")
+		}
+	})
+	if status := running.push("", `{"text":"a"}`); status != http.StatusServiceUnavailable {
+		t.Errorf("status %d", status)
+	}
+	if record := <-running.records; record.Code != "k09.unavailable.overloaded" || record.Run == "" {
+		t.Errorf("the record says %q in the run %q", record.Code, record.Run)
+	}
+	if len(kept.refusals) != 0 {
+		t.Errorf("recorded %+v", kept.refusals)
+	}
+}
+
+func TestACallerFromOutsideLearnsTheRun(t *testing.T) {
+	running := pushed(t, nil)
+	for _, proof := range []string{"the right proof", "none"} {
+		answer := running.send(proof, `{"text":"a"}`)
+		if record := <-running.records; answer.Header.Get(callctx.HeaderRun) != record.Run {
+			t.Errorf("%s: the answer does not name the run %q", proof, record.Run)
+		}
 	}
 }
 

@@ -31,7 +31,7 @@ type Recorder interface {
 
 // Form turns an error into the answer that the standard of an operation wants, such as OAuth. It
 // returns nil for an error that is sent as a problem. The answer may say less than the problem, but
-// never more.
+// never more, except for the run of the problem, which is a reference for support.
 type Form func(failure *problem.Problem) *Answer
 
 // failure returns the problem for an error of a handler.
@@ -85,7 +85,9 @@ func (s *Server) inOwnForm(record Record, failure *problem.Problem) *Answer {
 	if record.form == nil {
 		return nil
 	}
-	answer := record.form(failure)
+	named := *failure
+	named.Run = wire.ID(record.Run)
+	answer := record.form(&named)
 	if answer == nil {
 		return nil
 	}

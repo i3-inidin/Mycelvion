@@ -11,7 +11,9 @@ import (
 )
 
 // Outside says in which context a call from outside runs. It is asked before anything of the request
-// but its headers is read, and returns an error when the caller does not prove who they are.
+// but its headers is read, and returns an error when the caller does not prove who they are. An error
+// of the unit's own catalogue, such as one for somebody who has to sign in, reaches the caller as it
+// is and belongs to the call that comes with it. Every other error becomes forbidden.identity.
 type Outside func(request *http.Request) (callctx.Call, error)
 
 // fromOutside reports whether an operation is called from outside and the unit has said by whom.
@@ -21,11 +23,15 @@ func (p Provided) fromOutside(operation *contract.Operation) bool {
 }
 
 // admitFromOutside lets the unit say who is calling. A caller without proof gets no run, so the
-// refusal is in the log only: otherwise anybody could fill the evidence chain.
+// refusal is in the log only: otherwise anybody could fill the evidence chain. A unit that gives such a
+// caller a run all the same must use a code whose reason needs no entry.
 func (s *Server) admitFromOutside(
 	r *http.Request, provided Provided, operation *contract.Operation,
 ) (callctx.Call, *problem.Problem) {
 	call, err := provided.Outside(r)
+	if own, isProblem := problem.As(err); isProblem && s.settings.Catalogue.From(err) == own {
+		return call, own
+	}
 	if err != nil {
 		return callctx.Call{}, s.settings.Catalogue.New("forbidden.identity", problem.WithCause(err))
 	}

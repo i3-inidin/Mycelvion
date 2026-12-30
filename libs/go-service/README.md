@@ -11,6 +11,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands in front of a program that is not ours and has its identity in the installation |
+| `door` | The outer door of a unit that people reach: a listener with a certificate that browsers know, and a log without the addresses of their devices |
 | `telemetry` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
 | `servicetest` | An installation inside a test process, with real certificates and connections |
 | `unittest` | A small unit inside a test, for libraries that work within the frame of a unit |
@@ -33,7 +34,7 @@ A request passes these checks in this order; the first that fails gives the code
 | The operation is built | `unavailable.not_built` |
 | The component's own answer matches the contract | `internal.unexpected` |
 
-The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain.
+The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain. Whoever names no run, because they call from outside, learns it from the header `Mycelvion-Run`.
 
 A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
 
@@ -70,6 +71,13 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 | `MYCELVION_<KNN>_STATE_DIR` | none | Directory on a memory file system of this unit; keeps its certificate over a restart of the process |
 | `MYCELVION_<KNN>_K15_COLLECTOR_ADDRESS` | none | https address of the collector of K15; without it nobody observes the unit, and its health report says so |
 | `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Longest time between two reports to the collector, 1 second to 5 minutes |
+
+A unit with an outer door (package `door`) reads these as well.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `MYCELVION_<KNN>_OUTSIDE_LISTEN` | `:8444` | Address of the listener for callers from outside |
+| `MYCELVION_<KNN>_OUTSIDE_CERTIFICATE_FILE` | – | PEM file with the certificate for the outside, the ones above it, and its key. The unit reads it again every minute; its health report says when the certificate ends within 14 days or cannot be read |
 
 ## Operations
 

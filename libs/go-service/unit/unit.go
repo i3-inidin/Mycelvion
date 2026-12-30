@@ -161,9 +161,13 @@ func (b *Base) serve(ctx context.Context, component Component) error {
 	return server.Listen(ctx, listener, b.Identity.ServerTLS(!handler.AllowsAnonymous()), handler, b.Log)
 }
 
-// Serve returns the server for the unit's contracts, with its catalogue, its log and its measurements.
+// Serve returns the server for the unit's contracts, with its catalogue and its measurements, and with
+// its log unless the settings have one of their own.
 func (b *Base) Serve(settings server.Settings) (Handler, error) {
-	settings.Catalogue, settings.Log = b.Catalogue, b.Log
+	settings.Catalogue = b.Catalogue
+	if settings.Log == nil {
+		settings.Log = b.Log
+	}
 	settings.Observe = func(record server.Record) {
 		b.Telemetry.Served(telemetry.Step{
 			Operation: record.Operation, Peer: record.Caller, Run: record.Run, Trace: record.Trace,
