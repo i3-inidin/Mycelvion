@@ -14,3 +14,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Operations `reserve`, `getReservation`, `commit` and `release`; events about thresholds, exhausted budgets and new
   periods; the entry `k16.budget` when a budget is exhausted. Budgets cannot be created yet.
 - Settings for the time zone, the address of K02's directory and the number of people behind a figure.
+- Operation `checkLimits`: an action gets room in all limits that it names or in none, with the entry `k16.limit` before
+  the answer. Limits cannot be created yet.

@@ -54,6 +54,8 @@ type Rules struct {
 	Least    people.Least
 	Groups   Groups
 	Journal  Journal
+	// Proving is how many transactions may wait for K13 at a time.
+	Proving int
 	// Now is the clock: time.Now outside of tests.
 	Now func() time.Time
 }
@@ -66,11 +68,16 @@ type Ledger struct {
 	catalogue *problem.Catalogue
 	// begun has the periods that the database knows to have begun.
 	begun map[periods.Length]time.Time
+	// proving has a place for every transaction that may wait for K13.
+	proving chan struct{}
 }
 
 // NewLedger returns the ledger in a database that has the schema of Migrations.
 func NewLedger(database *store.Store, catalogue *problem.Catalogue, rules Rules) *Ledger {
-	return &Ledger{Rules: rules, database: database, catalogue: catalogue, begun: map[periods.Length]time.Time{}}
+	return &Ledger{
+		Rules: rules, database: database, catalogue: catalogue, begun: map[periods.Length]time.Time{},
+		proving: make(chan struct{}, rules.Proving),
+	}
 }
 
 // Reply turns a reservation into the answer of the request. It runs in the transaction of the change,

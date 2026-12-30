@@ -14,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/budgets"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/limits"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/money"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/reservations"
 )
@@ -60,9 +61,9 @@ type reservation struct {
 	Expires wire.Timestamp     `json:"expires"`
 }
 
-// describe returns what others see of a reservation.
-func (a *reservationAnswers) describe(found reservations.Reservation) reservation {
-	seen := reservation{ID: found.ID, State: found.StateAt(a.now()), Expires: wire.At(found.Expires)}
+// describe returns what others see of a reservation at a moment.
+func describe(found reservations.Reservation, now time.Time) reservation {
+	seen := reservation{ID: found.ID, State: found.StateAt(now), Expires: wire.At(found.Expires)}
 	if found.IsOfAmount() {
 		seen.Amount = &found.Amount
 	}
@@ -87,7 +88,7 @@ func (a *reservationAnswers) reserve(ctx context.Context, request *server.Reques
 		State: reservations.Open, Created: now, Expires: now.Add(time.Duration(wanted.Lease) * time.Second),
 	}
 	answer, err := a.ledger.Reserve(ctx, request, wish, func(made reservations.Reservation) *server.Answer {
-		return server.JSON(http.StatusCreated, a.describe(made))
+		return server.JSON(http.StatusCreated, describe(made, now))
 	})
 	return answer, refusal(err)
 }
@@ -121,7 +122,7 @@ func (a *reservationAnswers) settled(found reservations.Reservation, err error) 
 	if err != nil {
 		return nil, refusal(err)
 	}
-	return server.JSON(http.StatusOK, a.describe(found)), nil
+	return server.JSON(http.StatusOK, describe(found, a.now())), nil
 }
 
 // component returns the component that calls, e.g. k10 for each of its units.
@@ -159,7 +160,8 @@ func refusal(err error) error {
 		return Catalogue.New("forbidden.reservation", problem.WithCause(err))
 	case errors.Is(err, reservations.ErrContradiction):
 		return Catalogue.New("conflict.state", problem.WithCause(err))
-	case errors.Is(err, reservations.ErrUnfit):
+	case errors.Is(err, reservations.ErrUnfit), errors.Is(err, limits.ErrIncomplete),
+		errors.Is(err, limits.ErrTooMany):
 		return Catalogue.New("invalid.request", problem.WithDetail(err.Error()), problem.WithCause(err))
 	default:
 		return err

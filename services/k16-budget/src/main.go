@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/postgres"
@@ -33,6 +35,7 @@ func component() unit.Component {
 // parts is what the unit consists of.
 type parts struct {
 	kernel  *trust.Kernel
+	chain   *evidence.Writer
 	journal *journal.Journal
 	ledger  *postgres.Ledger
 }
@@ -68,12 +71,14 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	notes := journal.New(database, kernel.Evidence(), bus, base.Log)
+	made := &parts{kernel: kernel, chain: kernel.Evidence()}
+	made.journal = journal.New(database, made.chain, bus, base.Log)
 	facts := kernel.Client(identity.Provider(chosen.FactsAddress))
-	return &parts{kernel: kernel, journal: notes, ledger: postgres.NewLedger(database, api.Catalogue, postgres.Rules{
-		Calendar: chosen.Calendar, Least: chosen.Least, Journal: notes, Now: time.Now,
-		Groups: identity.NewGroups(facts, api.Catalogue),
-	})}, nil
+	made.ledger = postgres.NewLedger(database, api.Catalogue, postgres.Rules{
+		Calendar: chosen.Calendar, Least: chosen.Least, Proving: chosen.Proving, Now: time.Now,
+		Groups: identity.NewGroups(facts, api.Catalogue), Journal: made.journal,
+	})
+	return made, nil
 }
 
 // serve answers the contract with the parts. An operation without a handler answers that it is not
@@ -81,7 +86,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	made.journal.Attach(base)
 	base.Go("expired reservations and periods", made.ledger.Run(base.Log))
-	return base.Serve(made.kernel.Guarded(nil, server.Provided{
-		Contract: api.Budget, Handlers: api.Reservations(made.ledger, made.ledger.Now),
-	}))
+	handlers := api.Reservations(made.ledger, made.ledger.Now)
+	maps.Copy(handlers, api.Limits(made.ledger, made.chain, made.ledger.Now))
+	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Budget, Handlers: handlers}))
 }

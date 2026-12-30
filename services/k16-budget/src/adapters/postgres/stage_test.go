@@ -73,7 +73,7 @@ func open(t *testing.T) *stage {
 		groups: map[wire.Pseudonym][]string{anna: {"g-field"}, ben: {"g-field", "g-all"}},
 	}
 	made.Ledger = postgres.NewLedger(made.database, api.Catalogue, postgres.Rules{
-		Calendar: calendar, Least: 3, Groups: made, Journal: made, Now: made.now,
+		Calendar: calendar, Least: 3, Groups: made, Journal: made, Proving: 4, Now: made.now,
 	})
 	return made
 }
@@ -224,11 +224,17 @@ func cost(cents int64) reservations.Actual {
 // counts compares the sums of all counters of a budget, in cents.
 func (s *stage) counts(budget wire.ID, used, reserved int64) {
 	s.t.Helper()
+	s.inUse(budget, int64(money.Cents(used)), int64(money.Cents(reserved)))
+}
+
+// inUse compares the sums of all counters of a budget, in steps, or of a limit.
+func (s *stage) inUse(owner wire.ID, used, reserved int64) {
+	s.t.Helper()
 	var found [2]int64
 	s.query(`SELECT coalesce(sum(used), 0)::bigint, coalesce(sum(reserved), 0)::bigint
-FROM counter WHERE owner = $1`, []any{string(budget)}, &found[0], &found[1])
-	if found != [2]int64{int64(money.Cents(used)), int64(money.Cents(reserved))} {
-		s.t.Errorf("used and reserved are %v steps instead of %d and %d cents", found, used, reserved)
+FROM counter WHERE owner = $1`, []any{string(owner)}, &found[0], &found[1])
+	if found != [2]int64{used, reserved} {
+		s.t.Errorf("used and reserved are %v instead of %d and %d", found, used, reserved)
 	}
 }
 

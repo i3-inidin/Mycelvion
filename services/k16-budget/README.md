@@ -4,13 +4,13 @@
 
 Reserves, counts and limits the costs and the number of actions. Design: [HLD](../../docs/components/K16-costs/hld.md), [LLD](../../docs/components/K16-costs/lld.md).
 
-Built so far: reservations for the costs of calls, from the estimate to the commit, against the budgets of an area, its groups, its people and its agents. Every other operation answers `k16.unavailable.not_built`.
+Built so far: reservations for the costs of calls, from the estimate to the commit, against the budgets of an area, its groups, its people and its agents; and checks of actions against the limits of an area. Every other operation answers `k16.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k16.budget.v1` | 0.3 | provided: `reserve`, `getReservation`, `commit`, `release` |
+| `k16.budget.v1` | 0.3 | provided: `reserve`, `getReservation`, `commit`, `release`, `checkLimits` |
 | `k16.events.v1` | 0.2 | published |
 | `k02.identity.v1` | – | called: `getFacts` for the groups of a person; tokens through [go-trust](../../libs/go-trust/README.md) |
 | `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
@@ -33,6 +33,8 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K16_REPORT_PEOPLE` | 5 | How many people have to be behind a figure of a group or an agent before others see it; at least 3 |
 | `MYCELVION_K16_FACTS_ADDRESS` | `K02_ADDRESS` | Address of K02's directory, if the installation runs it apart |
 
+K16 needs at least 2 connections to its database (`MYCELVION_K16_DATABASE_CONNECTIONS`, default 10): limit checks, which wait for K13, take at most half of them.
+
 ## Operations
 
 Health as in every unit. Two notices in the health report need an administrator although the unit still works:
@@ -47,14 +49,14 @@ What the callers get when something is missing:
 | Missing | Effect |
 |---|---|
 | K02 | Reservations halt in areas that have a budget for a group, after at most 10 seconds; elsewhere nothing changes |
-| K13 | Reservations that fit continue. A refusal is a halt, because it cannot be proven |
+| K13 | Reservations that fit continue. Limit checks halt, and so does a refusal, because it cannot be proven |
 | Database | Every operation answers `k16.unavailable.provider` |
 
-A refused call learns only `k16.forbidden.budget`. Which budget it was is in the log line of the request, under its run.
+A refused call learns only `k16.forbidden.budget`. Which budget it was is in the log line of the request, under its run. A denied action has an entry `k16.limit` in the evidence chain that names the limits, and under `undefined` those that the area still has to define.
 
 ## Security notes
 
 - A call needs the certificate of a consumer of the contract, and the token of the person or agent behind it where the contract says so. Person, agent and area come from that token, never from the request.
 - Only the component that made a reservation can commit or release it; only its person can see it, in the same area.
-- The database has pseudonyms, groups with a budget, task types, models, amounts and token counts. It has no names and no content of calls.
+- The database has pseudonyms, groups with a budget, task types, models, amounts and token counts. It has no names and no content of calls; recipients and targets of actions are there only as hashes.
 - Nothing about the budget of a person is published. What a group or an agent used is published only when enough people are behind it.

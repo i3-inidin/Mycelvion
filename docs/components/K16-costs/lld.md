@@ -50,7 +50,7 @@ Commit and release come from the component that made the reservation, on its own
 K11 asks `POST /v1/limits/check` with limit names and the quantities of the declared action (e.g. amount 12,000 EUR, 1 mail to recipient X). K16 checks and **reserves** them like a budget; K11 commits after execution or releases when the action is not executed. Order: K03 → **K16** → K11 rulebook → approval → K19 token (ADR-0017). Each check writes `k16.limit` to K13 before anything is reserved for good and before the answer.
 
 - All limits of an action fit, or nothing is reserved.
-- Agent and principal come from the token, the values of the other keys (recipient, recipient domain, target, tool) from K11. A mail to several recipients counts for each of them. A value that a limit needs and K11 does not send is `k16.invalid.request`.
+- Agent and principal come from the token, the values of the other keys (recipient, recipient domain, target, tool) from K11. A mail to several recipients counts for each of them. Recipients and domains are compared without regard to upper and lower case. A value that a limit needs and K11 does not send is `k16.invalid.request`, and so is an action that would count in more than 1,000 counters: K11 splits it.
 - **A limit that the area has not defined denies.** An action type names its limits (K11 LLD 2.1); without a definition it would run without any. The answer and the entry name the missing limit, so that an administrator sees what to define.
 
 ### 3.2a External channels (ADR-0027)
@@ -133,7 +133,7 @@ Before K16 deletes rows of a person, for a request or at the end of retention, i
 | Hot counters | Group and area counters updated with `SELECT … FOR UPDATE` on one row per period; for > 500 calls/s per counter, soft budgets switch to sharded counters reconciled every second |
 | K16 down | K10 halts budgeted calls; optional grace allowance per instance (default 0) |
 | Lease expiry | Reservations of crashed callers are released after 5 min: whoever reads one sees `expired` at once, its room is free within a second |
-| K13 down | Limit checks for actions and changes of budgets and limits halt (I-03); budget reservations for models continue, because K10 writes `f.model` with cost anyway |
+| K13 down | Limit checks for actions and changes of budgets and limits halt (I-03); budget reservations for models continue, because K10 writes `f.model` with cost anyway. What waits for K13 takes at most half of the connections to the database, so a slow K13 does not hold up reservations |
 | K02 down | Reservations for which the groups of a person matter halt as soon as the facts K16 has are over (10 s); without such budgets in the area nothing changes |
 | K03 down | Administration and reports halt; a person's own budgets, reservations and limit checks continue |
 | K17 down | Data requests wait; nothing personal is deleted |
@@ -162,6 +162,6 @@ Concurrency (no overspend with 1,000 parallel reservations against one budget), 
 
 | Design | Code | Reason |
 |---|---|---|
-| Limits, administration, reports and data requests (3.2, 4) | The operations answer `not_built` | Built next |
+| Administration, reports and data requests (4) | The operations answer `not_built` | Built next |
 | Sharded counters for soft budgets above 500 calls/s (5) | Every counter is one row under a lock | A second way of counting needs a measurement that shows the first is too slow |
 | Caps of external channels (3.2a), reservations inside a larger one (L16-3) | Not built | They come with their callers, in stages 2 and 3 |

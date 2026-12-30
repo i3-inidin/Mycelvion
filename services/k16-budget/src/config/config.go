@@ -13,6 +13,10 @@ import (
 // work out what the other used.
 const standardPeople, leastPeople, mostPeople = 5, 3, 1000
 
+// The connections to the database, as go-store reads them. K16 needs at least two: one for what waits
+// for K13 and one for what does not.
+const standardConnections, leastConnections, mostConnections = 10, 2, 200
+
 // Config has the settings of the unit besides those of the libraries.
 type Config struct {
 	// FactsAddress is where K02 answers questions about people.
@@ -21,11 +25,18 @@ type Config struct {
 	Calendar periods.Calendar
 	// Least is how many people have to be behind a figure that others see.
 	Least people.Least
+	// Proving is how many transactions may wait for K13 at a time: half of the connections. The others
+	// stay free for the reservations of calls, which do not need K13.
+	Proving int
 }
 
 // Read reads the settings. The frame of the unit reports the faults that the reader finds.
 func Read(settings *config.Reader) (Config, error) {
-	read := Config{Least: people.Least(settings.Number("REPORT_PEOPLE", standardPeople, leastPeople, mostPeople))}
+	connections := settings.Number("DATABASE_CONNECTIONS", standardConnections, leastConnections, mostConnections)
+	read := Config{
+		Least:   people.Least(settings.Number("REPORT_PEOPLE", standardPeople, leastPeople, mostPeople)),
+		Proving: connections / 2,
+	}
 	if settings.Optional("FACTS_ADDRESS", "") == "" {
 		// One unit of K02 answers everything unless the installation runs its directory apart.
 		read.FactsAddress = settings.Address("K02_ADDRESS")
