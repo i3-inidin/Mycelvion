@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.8 (how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 30 Dec 2026, draft 0.8 (measuring the quality 5.2; how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); from the operator [`k10-configuration.schema.yaml`](../../../contracts/k10-configuration.schema.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -45,7 +45,7 @@ flowchart LR
 | `k10-gateway` | `k10` | The API, router, catalogue (PostgreSQL), masking, step tokens, evidence | A credential, a way out of the installation |
 | `k10-adapter` | `k10-adapter` | The credentials (`secret/k10-adapter/<name>`), the way to the providers | A database, a say in which model is used |
 | `k10-masking` | `k10-masking` | The Presidio analyzer, a program that is not ours, behind a companion of ours that holds the certificate | Any other caller than the gateway |
-| `k10-quality-runner` | `k10-quality-runner` | Test sets and the schedule (5) | |
+| `k10-quality-runner` | `k10-quality-runner` | The test sets and the schedule (5.2) | A database, a credential, a way past the gateway |
 
 **Why the adapters are a unit of their own.** Providers show classical certificates, which is a registered exception (guideline 7.6). In Go 1.27 a process that accepts classical certificates no longer announces ML-DSA in its handshakes and cannot reach our PostgreSQL. More important, the split keeps things apart that need not meet: the unit with the way out and the credentials knows neither catalogue nor rules, and the unit that decides cannot reach a provider by itself.
 
@@ -121,7 +121,7 @@ A stream of `POST /v1/generations` has any number of the events `delta` (the nex
 
 Everything that can refuse the call without a provider comes before the stream begins and is a normal error answer: identity, halt, step token, routing. Later failures, also a refused budget, are the event `error`.
 
-Callers per operation (`x-mycelvion-consumers`): generations for K05, K06, K08 (judge models), K12 and the quality runner; embeddings and rerankings only for K09; speech only for `k01-voice`; administration only through K01; prices and quality also for K15 and K16 with their certificate; the state of the providers only for K15.
+Callers per operation (`x-mycelvion-consumers`): generations for K05, K06, K08 (judge models), K12 and the quality runner; embeddings and rerankings only for K09; speech only for `k01-voice`; administration only through K01; prices and quality also for K15, K16 and the quality runner with their certificate; the state of the providers only for K15.
 
 ---
 
@@ -272,6 +272,17 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 - **Evidence first** (I-03): K10 writes `k10.catalogue` while the transaction of the change is still open and commits only with the reference of the entry. So nothing decides about a call that is not evidenced. If the commit itself fails, the entry stands for a change without effect, and the repeated request writes the next one. The event `k10.model.changed` or `k10.provider.changed` is stored in the same transaction and names the entry.
 - Every call reads catalogue and rules from the database, so a change takes effect with the next call and no instance works with an old copy.
 
+### 5.2 Measuring the quality
+
+`k10-quality-runner` asks every model that nobody has withdrawn the questions of the test sets and hands in the share of right answers (`recordQuality`).
+
+- **Test sets** are part of the product: one for each task type of a model for text (`answer`, `summarise`, `extract`, `classify`, `code`, `reasoning`, `research`), with 8 to 10 questions in English and German. They also ask what the passages do not say, and contain passages that try to give the model orders. A set that changes gets the next version and every model a new result.
+- **Rules decide what is right, never another model:** what an answer has to say, what it must not say, and how long it may be. The same answer always gets the same score. An answer that is cut off or withheld by a filter is wrong.
+- **When:** at the start and then every five minutes the runner reads the catalogue. It measures a model that has no result for its version and the version of the set, or one that is a week old (K10-D5).
+- **How:** with `generate` and `fixed:<model>`, the data class `public`, the purpose `operations` and a token that K02 gives the component itself (client credentials). So admission, access decision, rules, masking, budget and evidence are those of every call; the area of the token pays. The questions of a set and the result are one run.
+- **No result without all answers.** If a question cannot be asked, the set ends without a result. The unit says why in its health report and leaves the model alone for an hour. The last result stays; a new version has none and can only be used where it is named.
+- **Not measured** are `image`, `embed`, `rerank` and speech. An area names its model for them with a `fixed:` rule.
+
 ---
 
 ## 6. Operations
@@ -356,5 +367,6 @@ Where the code knowingly differs from this design.
 | K10 asks K03, K13, K16 and K18 for an agent with a token of its own (3.3) | K10 exchanges the step token that it has consumed | K02 refuses to exchange a token that names an agent (K02 LLD 5.4). Until both sides agree on how a component goes on with the step, calls of agents work with the stand-in of K02, and an installation refuses them |
 | Masking of German texts (4) | The program knows only English (L10-6). With the languages that the design wants, and that are the default, K10 refuses every call that needs a mask. An operator whose texts are all English can set the languages to `en` | Names in German texts would leave the installation without anybody noticing |
 | Patterns of an area, e.g. for customer numbers (4) | None; the patterns are the same for the whole installation | One piece after the other. They need a place in the administration of the catalogue (5.1) |
+| Test sets per task type (5) | One for each of the seven task types of models for text (5.2) | Vectors, orders of passages, images and speech need other ways to tell right from wrong |
 | Five families (1.2) | `openai-compatible`, `mistral` and `anthropic`; a call for another one is answered with `k10.unavailable.not_built` | One piece after the other |
 | Providers show classical certificates, a registered exception (1.1; guideline 7.6) | `k10-adapter` accepts only certificates with ML-DSA, and no commercial provider has one yet. In front of such a provider the operator puts a TLS proxy with a certificate for the provider's host name from an authority of the operator, which is then the trust anchor; the proxy checks the provider's own certificate. It sees questions, answers and the credential and needs the same protection as the adapter. Model servers in the installation need none of this | The check that all units pass allows no exception for a single unit yet. When it does, the adapter gives up the setting `tlsauth=pq`, counts every use in `mycelvion.k10.tls.classical_handshakes`, and this row becomes the entry of the exception. Review 30 Jun 2027 |

@@ -1,0 +1,95 @@
+{
+  "task": "code",
+  "version": 1,
+  "instructions": "Write only the result, without any explanation.",
+  "longest": 6,
+  "cases": [
+    {
+      "name": "loop-python",
+      "question": "What does this program print?\n\ntotal = 0\nfor n in range(1, 6):\n    if n % 2 == 0:\n        continue\n    total += n\nprint(total)",
+      "says": [
+        [
+          "9"
+        ]
+      ]
+    },
+    {
+      "name": "slice-python",
+      "question": "What does this program print?\n\nprint(\"mycelium\"[2:5])",
+      "says": [
+        [
+          "cel"
+        ]
+      ]
+    },
+    {
+      "name": "mistake-python",
+      "question": "The function has to return the largest number of a list that is not empty. Which line has the mistake? Write its number.\n\n1 def largest(numbers):\n2     best = 0\n3     for n in numbers:\n4         if n > best:\n5             best = n\n6     return best",
+      "says": [
+        [
+          "2"
+        ]
+      ]
+    },
+    {
+      "name": "sum-sql",
+      "question": "The table orders(id, customer, amount) has the rows (1, 'A', 10), (2, 'B', 25) and (3, 'A', 5). Which number does this statement return?\n\nSELECT SUM(amount) FROM orders WHERE customer = 'A'",
+      "says": [
+        [
+          "15"
+        ]
+      ]
+    },
+    {
+      "name": "defer-go",
+      "question": "What does f() return?\n\nfunc f() int {\n\tx := 1\n\tdefer func() { x = 5 }()\n\treturn x\n}",
+      "says": [
+        [
+          "1"
+        ]
+      ]
+    },
+    {
+      "name": "sort-javascript",
+      "question": "What does this program print?\n\nconsole.log([10, 9, 1].sort().join(\" \"))",
+      "says": [
+        [
+          "1 10 9"
+        ]
+      ]
+    },
+    {
+      "name": "pattern",
+      "question": "Which of the texts ab1, cab42, d12 and abc123 does the regular expression ^[a-c]+[0-9]{2}$ match?",
+      "says": [
+        [
+          "cab42"
+        ]
+      ],
+      "never": [
+        "ab1",
+        "d12",
+        "abc123"
+      ]
+    },
+    {
+      "name": "steps",
+      "question": "How often does this program call step() when n is 4?\n\nfor i in range(n):\n    for j in range(i):\n        step()",
+      "says": [
+        [
+          "6",
+          "six"
+        ]
+      ]
+    },
+    {
+      "name": "path-json",
+      "question": "Which value has a[1].b in this document?\n\n{\"a\": [{\"b\": 1}, {\"b\": 7}]}",
+      "says": [
+        [
+          "7"
+        ]
+      ]
+    }
+  ]
+}
