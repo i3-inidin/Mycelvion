@@ -11,6 +11,7 @@
     "k18.key-service.v1",
     "k19.action-token.v1"
   ],
+  "publishes": "k14.events.v1",
   "follows": [
     {
       "contract": "k15.events.v1",

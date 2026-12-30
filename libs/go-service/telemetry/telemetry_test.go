@@ -62,6 +62,18 @@ func TestMeasurementsCarryTheirNameAndValues(t *testing.T) {
 		`"mycelvion.k05.thinking"`, `"count":"1"`, `"sum":0.2`, `"bucketCounts":["0","0","0","0","0","1","0"`)
 }
 
+func TestNobodyRepeatsAnOldLevel(t *testing.T) {
+	reporter := newReporter()
+	waiting := reporter.Gauge("waiting", "{message}", telemetry.Kind)
+	waiting.Set(7, "mail")
+	waiting.Forget()
+	if message := send(t, reporter, nil)["/v1/metrics"]; strings.Contains(message, "waiting") {
+		t.Errorf("a level that nobody knows is in %s", message)
+	}
+	waiting.Set(8, "mail")
+	contains(t, send(t, reporter, nil)["/v1/metrics"], `"mycelvion.k05.waiting"`, `"asDouble":8`)
+}
+
 func TestTextsAndPeopleAreNoValues(t *testing.T) {
 	reporter := newReporter()
 	for _, value := range []string{"What does the contract say?", person, "jo@example.org", strings.Repeat("a", 200)} {
@@ -121,7 +133,9 @@ func TestLogKeepsToTheListAndCoversPeople(t *testing.T) {
 func TestUnitWithoutACollectorWorksTheSame(t *testing.T) {
 	reporter := telemetry.From(t.Context())
 	reporter.Counter("actions.executed", "{action}").Add(1)
-	reporter.Gauge("waiting", "{message}").Set(1)
+	waiting := reporter.Gauge("waiting", "{message}")
+	waiting.Set(1)
+	waiting.Forget()
 	reporter.Served(telemetry.Step{Operation: "askQuestion"})
 	reporter.Before(func() { t.Error("a report was prepared") })
 	written := &bytes.Buffer{}

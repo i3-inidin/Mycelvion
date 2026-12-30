@@ -27,8 +27,11 @@ func NewRevocations(node Node, revoke Revoke, log *slog.Logger) *Courier {
 		chosen := open[(last+1)%len(open)]
 		oldest := slices.MinFunc(open, func(a, b halts.Revocation) int { return a.Since.Compare(b.Since.Time) })
 		return errand{
-			waiting: len(open), since: oldest.Since.Time, sent: halts.Sent{Revoked: &chosen},
+			waiting: len(open), since: oldest.Since.Time,
+			then: halts.Command{Sent: &halts.Sent{Revoked: &chosen}},
 			run: func(ctx context.Context) error {
+				ctx, cancel := inRun(ctx, chosen.Origin)
+				defer cancel()
 				err := revoke(ctx, chosen)
 				if err != nil {
 					failed = chosen.Halt

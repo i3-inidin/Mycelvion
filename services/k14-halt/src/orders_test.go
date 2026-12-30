@@ -29,10 +29,11 @@ const (
 
 const release = "k14.release"
 
-// installation is a unit with its trust kernel, and people who use it through K01.
+// installation is a trust kernel with K14, and people who use it through K01.
 type installation struct {
 	*testing.T
-	kernel  *trusttest.Kernel
+	kernel *trusttest.Kernel
+	// unit is the only instance, if there is only one.
 	unit    *trusttest.Unit
 	address string
 	people  map[wire.Pseudonym]*client.Client
@@ -47,18 +48,25 @@ func newInstallation(t *testing.T, special map[string]string) *installation {
 // startWith starts a single node with a trust kernel to which the test has added something.
 func startWith(t *testing.T, kernel *trusttest.Kernel, special map[string]string) *installation {
 	t.Helper()
-	kernel.Rules.Allow(func(asked trusttest.Asked) bool { return asked.Subject != cleo })
-	started := &installation{T: t, kernel: kernel, people: map[wire.Pseudonym]*client.Client{}}
 	all := settings(t)
 	maps.Copy(all, special)
-	started.unit = kernel.Start(component(), all)
-	started.address = started.unit.Address()
+	unit := kernel.Start(component(), all)
+	started := answering(t, kernel, unit.Address())
+	started.unit = unit
+	return started
+}
+
+// answering returns an installation in which K14 answers at an address.
+func answering(t *testing.T, kernel *trusttest.Kernel, address string) *installation {
+	t.Helper()
+	kernel.Rules.Allow(func(asked trusttest.Asked) bool { return asked.Subject != cleo })
+	i := &installation{T: t, kernel: kernel, address: address, people: map[wire.Pseudonym]*client.Client{}}
 	for _, person := range []wire.Pseudonym{anna, bert, cleo} {
-		started.people[person] = kernel.Client("k01",
-			client.Provider{Workload: "k14", Address: started.address, Contract: api.Halt},
+		i.people[person] = kernel.Client("k01",
+			client.Provider{Workload: "k14", Address: address, Contract: api.Halt},
 			kernel.Issuer.Session(callctx.Token{Subject: person}))
 	}
-	return started
+	return i
 }
 
 // signedIn returns the context of a request that a person makes.

@@ -76,7 +76,7 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 - `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
 - One log line per request: operation, caller, run, trace, status, duration, code and origin. Never content.
 - An attribute whose name is not in the contract `k15.telemetry.v1` does not get into the log. The line names it in `left_out`. A new name is added to the contract first.
-- Every unit reports to K15: `requests.duration` by operation, caller and code; `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`.
+- Every unit reports to K15: `requests.duration` by operation, caller and code; `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`. It leaves out a level that it does not know at the moment (`Gauge.Forget`), so that nobody takes an old one for the current one.
 - When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
 - During the start `/readyz` names the component the unit waits for. When a part of the unit ends, the unit ends and names the part.
 - `notices` in the health report are faults that need an administrator although the unit still does its work, e.g. a missing connection to the event transport.

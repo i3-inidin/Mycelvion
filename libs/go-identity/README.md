@@ -26,6 +26,8 @@ None; the service passes `Enrolment` (name, address of K22, credential, bundle k
 
 With `Enrolment.State`, certificate and key survive a restart of the process in a file on the unit's own memory file system; without it a restarted unit needs a new credential. `Identity.Run` renews after two thirds of the certificate's life and refreshes the bundle every 10 minutes and the lists every 5. `Identity.Degraded` says what is out of date.
 
+A client asks a connection on which nothing has come for 5 seconds whether its other end is still there, and gives it up without an answer in the next 5. So calls get to another instance soon when a host is gone without a word.
+
 ## Security notes
 
 - The bundle key comes with the package. The key inside K22's answer is never used.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.6 (exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
+| **Version** | 30 Dec 2026, draft 0.7 (a caller gets away from a node that is cut off or gone, 3.1; measured times and what K15 gets, 4; exact halt model and limits, 2; who may order and see halts, remembered roles, 3.2; two people, signed release and return from observation, 3.3 and 3.4; all reactions of the watchers, 3.5; follow-ups by state, event or call, 3.6; journal, 3.7; nodes, 3.8; security, 5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k14-halt.openapi.yaml`](../../../contracts/k14-halt.openapi.yaml) with [`k14-halt.schemas.yaml`](../../../contracts/k14-halt.schemas.yaml), [`k14-events.asyncapi.yaml`](../../../contracts/k14-events.asyncapi.yaml), [`k14-errors.yaml`](../../../contracts/k14-errors.yaml); evidence types `k14.halt`, `k14.release`, `k14.journal.gap` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -61,6 +61,7 @@ A front agent (ADR-0027) is halted with scope `agent`; the whole external entry 
 - `GET /v1/state` returns all halts in force and a version that only grows (ETag); `GET /v1/state/stream` sends the same as Server-Sent Events: an event `state` at the start and on every change, and an event `keepalive` with the current version every 5 s.
 - Crossings (K01, K05, K09, K10, K11, K19, K20) and the components that check halts themselves (K03, K06, K07, K18) use the stream, falling back to polling every 2 s. If no current state (stream event, keep-alive or poll) arrives for **30 s**, the client library reports `halted` for every request (fail-closed).
 - **A node never vouches for a state it cannot confirm.** Every node asks the leader twice per second, and the leader answers only after a majority has confirmed that it still leads. A node answers and sends only while its last confirmation is at most 3 s old; otherwise it answers `k14.halted.no_majority`, and after 8 s it ends its streams. So the election of a new leader (1 to 3 s) disturbs nobody, and a crossing that is cut off together with its node halts 33 s after the cut at the latest.
+- **A caller gets away from such a node.** The name `k14` leads to all nodes, but a connection to one of them only. A node that cannot vouch therefore ends the connection with its answer, and the next call can reach another one. When a node is gone without a word, for example after a loss of power, the caller gives the connection up after 10 s of silence ([go-identity](../../../libs/go-identity/README.md)). In both cases a crossing has a current state again before it would have to halt.
 - The version is the time of the last change in milliseconds, at least one more than the version before. It therefore also grows when all nodes were lost and a new cluster starts.
 
 ### 3.2 Halt
@@ -126,12 +127,13 @@ Every component that follows the state or the events acts by itself; K14 calls o
 
 K14 calls K19 on its own account, in the run that caused the halt. If K19 does not take it, K14 tries again every 5 s until K19 has confirmed it or the halt is over: what was allowed after a halt must not be revoked because of it. Until then the halt shows the follow-up as open, and the health report of the leader says how many wait, since when and why. A halt that returns from its observation has its tokens revoked again.
 
-The events tell what happened once: `k14.halted` when a halt comes into force or returns from observation, `k14.released`, `k14.observation.ended`. They wait in the replicated state until the transport has stored them, in the order of the changes. No crossing relies on them.
+The events tell what happened once: `k14.halted` when a halt comes into force or returns from observation, `k14.released`, `k14.observation.ended`. They wait in the replicated state until the transport has stored them, in the order of the changes and with their times; what waits is shown in the health report as well. No crossing relies on them.
 
 ### 3.7 Journal and evidence
 
 - Every change of a halt and of a release is an entry of the journal, which is part of the replicated state: who caused it, when, what allowed it. The leader sends the entries to K13 in their order, each with the run and purpose of its cause and with its own key, so that a repeat changes nothing.
-- Stopping comes first (K14-D4): a halt is in force before its entry is in the chain. If an entry waits longer than 30 s, `k14.journal.gap` stands before it, with the time and the number of the entries that came late.
+- Stopping comes first (K14-D4): a halt is in force before its entry is in the chain. If the first entry has waited longer than 30 s, `k14.journal.gap` stands before all that wait, as soon as K13 takes entries again: since when they had to wait, until when, and how many. Every entry that came late is behind exactly one such mark.
+- If K13 does not take an entry, K14 tries again every 5 s, and all later ones wait: the chain has them in their order. K14 never leaves one out. The health report of the leader says how many wait, since when and why.
 - A refused call is written to K13 before the answer, as at every component; without K13 it is answered with `k14.halted.evidence`.
 - Texts that people write (reason, justification) never leave K14 except to people who may see the halt. The chain and the signed release carry their hashes.
 
@@ -167,15 +169,20 @@ A halted installation must be able to come back. During a halt of any scope, als
 | Item | Value |
 |---|---|
 | Nodes | 3 (Raft), spread over zones where available; 5 are possible, a single one only for development |
-| Latency | Halt effective p99 ≤ 2 s |
-| One node lost | Nothing changes; replace the node, also with an empty volume, before another one is taken away |
-| Loss of majority | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert |
+| Latency | Halt effective p99 ≤ 2 s. Measured in CI with three nodes and nine crossings on one machine, from the order of a person until a crossing refuses the call: half within 45 ms, 99 of 100 within 75 ms, the longest 76 ms (50 orders) |
+| One node lost or cut off from the others | Nothing halts. A crossing that was connected to it takes another one, and a halt ordered in the meantime reaches it later: after 12 to 14 s in the same measurement, and in no case does it work longer than 30 s without a current state. An order without an answer is repeated with the same key. Replace the node, also with an empty volume, before another one is taken away |
+| Loss of majority | No new orders possible (`k14.halted.no_majority`); crossings halt after 30 s (fail-closed); alert, because most nodes are not ready |
 | K13 down | Halts work, and `evidence_missing` stops everything; journal queued and forwarded later, gap marked. K03 gives no decisions without K13, so what holds without K03 holds here too |
 | K03 down | Remembered roles for halting; releases need K03 |
 | K18 down | Halts work; releases wait |
 | K02 or K01 down | People cannot order any more: one minute without K02's list of revocations K14 accepts no token. Watchers and rules go on (L14-1) |
 | K19 down | Follow-ups wait and are shown at the halt and in the health report; K11 and K20 follow the state and stop anyway |
 | Event transport down | State and streams do not use it; events wait; K13 is asked directly |
+
+**What K15 gets** besides the measurements of every unit (K15 LLD 2.1):
+
+- Every node that can vouch for the halts reports `halts.in-force` and `halts.age` for all scopes, also those with none, so an alert takes the highest number of all nodes. A node that cannot vouch is not ready and says nothing about halts: an old number would look like the current one.
+- The leader reports with `outbox.age` for how long the oldest entry (`journal`), event (`announcements`) or revocation (`revocations`) waits that its receiver does not take.
 
 ---
 
@@ -196,7 +203,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 
 ## 6. Tests
 
-Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, restart from disk, a node without its files, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K03 and K18 down, follow-up actions idempotent, gap in the journal.
+Fail-closed timing (crossings halt after 30 s without state), all scopes matched correctly, installation halt two-person rule, observation return on anomaly, Raft leader loss during a halt, a node cut off from the majority, a node gone without a word, restart from disk, a node without its files, a volume of a lost cluster, K13 heartbeat loss → system halt → release after return, heartbeats lost with K13 alive → no halt, K03 and K18 down, follow-up actions idempotent, gap in the journal. The time from an order until every crossing refuses the call is measured in every run, with all nodes and with one lost or cut off.
 
 ---
 
