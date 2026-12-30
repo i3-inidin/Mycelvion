@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,6 +80,23 @@ func (s *store) states() map[string]switches.State {
 	return found
 }
 
+// Records implements switches.Records.
+func (s *store) Records(_ context.Context, features []string, areas []wire.Area) ([]switches.Record, error) {
+	var found []switches.Record
+	for _, change := range slices.Backward(s.changes) {
+		for _, area := range change.Areas {
+			if !slices.Contains(features, change.Feature) || !slices.Contains(areas, area) {
+				continue
+			}
+			found = append(found, switches.Record{
+				Switch:  switches.Switch{Feature: change.Feature, Area: area, State: change.Kind.State()},
+				Version: change.StateVersion, ChangedBy: change.Person, Kept: change.Reason,
+			})
+		}
+	}
+	return found, nil
+}
+
 // numbers returns the state versions of the changes in their order.
 func (s *store) numbers() []int64 {
 	numbers := make([]int64, len(s.changes))
@@ -125,6 +143,22 @@ func (b *book) AreasWith(_ context.Context, feature string) ([]wire.Area, error)
 		}
 	}
 	return areas, nil
+}
+
+// seal is a key service that marks a text instead of sealing it, unless it is missing.
+type seal struct{ missing bool }
+
+// Seal implements switches.Texts.
+func (s *seal) Seal(_ context.Context, text string) (switches.Text, error) {
+	if s.missing {
+		return switches.Text{}, errLost
+	}
+	return switches.Text{Hash: wire.SHA256([]byte(text)), Sealed: []byte("sealed " + text)}, nil
+}
+
+// Open implements switches.Texts.
+func (s *seal) Open(_ context.Context, text switches.Text) (string, error) {
+	return strings.TrimPrefix(string(text.Sealed), "sealed "), nil
 }
 
 // release returns a catalogue with the given features.

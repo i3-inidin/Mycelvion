@@ -141,4 +141,4 @@ Where the code (`services/k18-features`) knowingly differs from this design.
 
 | Design | Code | Why |
 |---|---|---|
-| All operations (4) | Only `getFeatureState` with the comparison and the catalogue (4.4, 4.5) is built; every other operation answers `k18.unavailable.not_built` | One piece after the other |
+| Activation and reactivation (4.3) | Its three operations answer `k18.unavailable.not_built`; seeing a feature, switching it off and reading by components (4.2, 4.4, 4.5) are built | One piece after the other |

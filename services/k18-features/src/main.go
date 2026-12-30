@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"os"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
@@ -12,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k18-features/src/adapters/comparison"
 	"github.com/i3-inidin/Mycelvion/services/k18-features/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k18-features/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k18-features/src/adapters/sealing"
 	"github.com/i3-inidin/Mycelvion/services/k18-features/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k18-features/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k18-features/src/domain/switches"
@@ -50,7 +52,8 @@ func build(ctx context.Context, base *unit.Base, release *switches.Catalogue) (u
 		return nil, err
 	}
 	settings := kernel.Guarded(kernel.Halts(false))
-	chain, written := kernel.Evidence(), kernel.Written()
+	chain, written, decisions := kernel.Evidence(), kernel.Written(), kernel.Decisions()
+	sealed := sealing.New(kernel.Keys(false))
 	database, err := postgres.Open(ctx, base)
 	if err != nil {
 		return nil, err
@@ -58,10 +61,14 @@ func build(ctx context.Context, base *unit.Base, release *switches.Catalogue) (u
 	changes := journal.New(database, chain, written, bus, base.Log)
 	changes.Attach(base)
 	stored := postgres.New(database, changes)
-	compared := comparison.New(switches.New(release, stored, changes), chosen.Comparison, base.Log)
+	board := switches.New(release, stored, changes)
+	compared := comparison.New(board, chosen.Comparison, base.Log)
 	compared.Attach(base)
+	handlers := api.Enforcement(release, stored, compared.Current)
+	people := switches.NewAdministration(board, stored, sealed)
+	maps.Copy(handlers, api.Administration(release, people, decisions, compared.Current))
 	settings.Provided = []server.Provided{{
-		Contract: api.Features, Handlers: api.Enforcement(release, stored, compared.Current),
+		Contract: api.Features, Handlers: handlers,
 		// A halt switches nothing off, so components go on reading the state (K18 LLD part 2, 4.4).
 		DuringHalt: []string{"getFeatureState"},
 	}}

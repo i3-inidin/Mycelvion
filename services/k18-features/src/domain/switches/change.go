@@ -49,12 +49,21 @@ type Entry struct {
 	StateVersion     int64     `json:"state_version,omitzero"`
 	CatalogueVersion string    `json:"catalogue_version,omitzero"`
 	WarningHash      wire.Hash `json:"warning_hash,omitzero"`
+	ReasonHash       wire.Hash `json:"reason_hash,omitzero"`
 	Jurisdictions    []string  `json:"jurisdictions,omitzero"`
+}
+
+// Decision says who has decided a change and why. It is empty when nobody has, and when K18 knows a
+// change only from the evidence chain.
+type Decision struct {
+	Person wire.Pseudonym
+	Reason Text
 }
 
 // Change is a change with its proof.
 type Change struct {
 	Entry
+	Decision
 
 	Evidence wire.EvidenceRef
 	Time     wire.Timestamp

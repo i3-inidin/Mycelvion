@@ -79,6 +79,16 @@ func Read(text []byte) (*Catalogue, error) {
 	return catalogue, nil
 }
 
+// Feature returns the feature with an identifier. What is not in the catalogue does not exist, and a
+// hard limit is no feature.
+func (c *Catalogue) Feature(id string) (Feature, bool) {
+	index := slices.IndexFunc(c.Features, func(feature Feature) bool { return feature.ID == id })
+	if index < 0 {
+		return Feature{}, false
+	}
+	return c.Features[index], true
+}
+
 // Names returns the identifiers of all features.
 func (c *Catalogue) Names() []string {
 	names := make([]string, len(c.Features))
