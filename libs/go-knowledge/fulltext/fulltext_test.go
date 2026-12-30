@@ -164,6 +164,10 @@ func TestReplacedPassagesAreOnlyFoundByTheirID(t *testing.T) {
 	if entry, err := index.Get(ctx, in, unknown); err != nil || entry != nil {
 		t.Errorf("a passage that is not there is %+v, %v", entry, err)
 	}
+	several, err := index.Entries(ctx, in, []wire.ID{made[1].Passage.ID, retired, unknown})
+	if err != nil || len(several) != 2 || several[retired] != made[0] || several[made[1].Passage.ID] != made[1] {
+		t.Errorf("several at once are %+v, %v", several, err)
+	}
 	put(t, index, in, made)
 	if found := search(t, index, in, knowledge.Question{Words: "handbook"}); len(found) != 2 {
 		t.Errorf("after another change %q is found", found)
@@ -222,8 +226,9 @@ func TestAnIndexThatIsAway(t *testing.T) {
 	knowledgetest.Outage(t, knowledgetest.Search, func() {
 		_, searched := index.Search(ctx, in, knowledge.Question{Words: "trains", Limit: 1})
 		_, got := index.Get(ctx, in, made[0].Passage.ID)
+		_, several := index.Entries(ctx, in, []wire.ID{made[0].Passage.ID})
 		for name, err := range map[string]error{
-			"search": searched, "get": got, "put": index.Put(ctx, in, made),
+			"search": searched, "get": got, "several": several, "put": index.Put(ctx, in, made),
 			"remove": index.Remove(ctx, in, made[0].Passage.Object),
 		} {
 			if found, known := problem.As(err); !known || found.Code != "k09.unavailable.provider" {

@@ -17,6 +17,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Passages, derivatives with their inputs, and work that waits, fails or is given up, with their tables and queries in `records`.
 - Package `fulltext`: passages in OpenSearch.
 - Look-up of what an index found: passages, their objects and the rights somebody read last.
+- Package `vectors`: passages with their vectors in Qdrant. A generation of the indexes has one embedding model, which `records` keeps.
+- Package `embedding`: vectors of texts from the model gateway K10.
+- `fulltext` returns the entries of several passages at once.
 
 ### Changed
 

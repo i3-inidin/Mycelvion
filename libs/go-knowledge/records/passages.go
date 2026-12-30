@@ -12,10 +12,13 @@ import (
 )
 
 const (
-	knownPassages = `SELECT id, passage.object, passage.revision, position, starts, ends, page, passage.language, hash,
+	passages = `SELECT id, passage.object, passage.revision, position, starts, ends, page, passage.language, hash,
   state = 'current', modified, media_type
 FROM passage JOIN revision ON revision.object = passage.object AND number = passage.revision
-WHERE generation = $1 AND id = ANY($2::uuid[])`
+WHERE generation = $1 AND `
+	knownPassages   = passages + "id = ANY($2::uuid[])"
+	currentPassages = passages + "passage.object = $2 AND state = 'current' ORDER BY position"
+
 	items = object + "id = ANY($1::uuid[])"
 	// Rights that nobody has read yet do not say who the readers are.
 	lastRights = `SELECT DISTINCT ON (object) object, version, groups, persons, owner, stale, evidence
@@ -36,6 +39,18 @@ func (d *Database) Passages(
 		return err
 	})
 	return found, err
+}
+
+// Current returns the passages of an object that are in force, in their order.
+func (d *Database) Current(
+	ctx context.Context, in knowledge.Partition, object wire.ID,
+) (current []knowledge.KnownPassage, err error) {
+	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		rows, _ := tx.Query(ctx, currentPassages, in.Generation, string(object))
+		current, err = pgx.CollectRows(rows, readKnownPassage)
+		return err
+	})
+	return current, err
 }
 
 // Items returns the objects with these IDs. What is deleted is missing.
@@ -69,7 +84,7 @@ func (d *Database) LastRights(ctx context.Context, objects []wire.ID) (map[wire.
 	return found, err
 }
 
-// readKnownPassage reads a row of the query knownPassages.
+// readKnownPassage reads a row of the query passages.
 func readKnownPassage(row pgx.CollectableRow) (known knowledge.KnownPassage, err error) {
 	passage := &known.Passage
 	err = row.Scan(&passage.ID, &passage.Object, &passage.Revision, &passage.Position, &passage.Start, &passage.End,

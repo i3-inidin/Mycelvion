@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/document"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/program"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -58,7 +59,7 @@ func (i *Index) Put(ctx context.Context, in knowledge.Partition, entries []knowl
 	}
 	changes := make([]change, len(entries))
 	for index, entry := range entries {
-		changes[index] = change{"index", entry.Passage.ID, documentOf(entry)}
+		changes[index] = change{"index", entry.Passage.ID, kept{document.Of(entry), true}}
 	}
 	err := i.apply(ctx, in, changes)
 	if err != nil {
@@ -114,6 +115,43 @@ func (i *Index) Get(ctx context.Context, in knowledge.Partition, passage wire.ID
 	}
 	entry := found.entry()
 	return &entry, nil
+}
+
+// Entries returns the entries of passages, also of those that no search finds any more. What the index does
+// not have is missing.
+func (i *Index) Entries(
+	ctx context.Context, in knowledge.Partition, passages []wire.ID,
+) (map[wire.ID]knowledge.Entry, error) {
+	body, err := json.Marshal(map[string]any{"ids": passages})
+	if err != nil {
+		return nil, i.program.Unusable(err)
+	}
+	answer, err := i.call(ctx, http.MethodPost, place(in)+"/_mget", body, http.StatusOK)
+	if err != nil {
+		return nil, err
+	}
+	var found struct {
+		Documents []struct {
+			hit
+			Found bool `json:"found"`
+			Error struct {
+				Type string `json:"type"`
+			} `json:"error"`
+		} `json:"docs"`
+	}
+	if err := json.Unmarshal(answer.Body, &found); err != nil {
+		return nil, i.program.Unusable(err)
+	}
+	entries := map[wire.ID]knowledge.Entry{}
+	for _, each := range found.Documents {
+		if each.Error.Type != "" {
+			return nil, i.program.Failed(ctx, errors.New(each.Error.Type))
+		}
+		if each.Found {
+			entries[each.ID] = each.entry()
+		}
+	}
+	return entries, nil
 }
 
 // prepare creates the index of a partition when it is not there yet.
