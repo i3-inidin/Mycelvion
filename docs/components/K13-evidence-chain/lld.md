@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.11 (units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 30 Dec 2026, draft 0.12 (rounds and what happens after a failure 3.1; units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml) with [`k13-evidence.schemas.yaml`](../../../contracts/k13-evidence.schemas.yaml), [`k13-errors.yaml`](../../../contracts/k13-errors.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -141,19 +141,22 @@ sequenceDiagram
   participant C as Component
   participant A as K13 acceptor
   participant K18 as K18
+  participant I as Index (PostgreSQL)
   participant L as Log (Tessera)
   C->>A: write(entry) with mandatory context
   A->>A: Check context, type, version, field list
   A->>K18: wrap (only if there are personal parts)
-  A->>L: append
-  L-->>A: Sequence number (durably assigned)
+  A->>I: Record the round with its content
+  A->>L: Append the round
+  L-->>A: Durable and part of the tree
   A-->>C: Sequence number, leaf hash
-  Note over L: Integration into the tree batched, at most 1 s
 ```
 
 - Confirmation comes only once the sequence number is durably assigned. From then on, the component may take effect outside (I-03).
-- **Batching:** components may batch up to 500 entries or 50 ms (`POST /v1/entries:batch`). Each entry gets its own sequence number.
-- **Duplicate submission:** every entry carries a caller key (`Idempotency-Key`). Same key and same content give the same sequence number; same key and different content are rejected.
+- **Rounds:** `previous` needs one writer that gives out the places one after the other. It takes all submissions that wait, until it has 500 entries, records them in the index together with their content in one transaction, and then appends them to the log. So the cost of a durable write is shared by all who wait. The content stays in the index until the next round, when the log is known to have it.
+- **After a failure** nobody knows how far a round came. K13 takes and confirms nothing until index and log agree again. A round that reached only the index is finished with the content recorded there; an index that lacks entries is filled from the log. The caller of such a round got no confirmation; it learns the place of its entry by writing it again with the same key. Any other difference is a contradiction and halts with `k13.halted.consistency` (section 7).
+- **Batching:** components may batch up to 500 entries or 50 ms (`POST /v1/entries:batch`). They are taken together or not at all, and each entry gets its own sequence number.
+- **Duplicate submission:** every entry carries a caller key (`Idempotency-Key`). Same key and same content give the same sequence number; same key and different content are rejected. The keys are only in the index, not in the entry; an index that had to be rebuilt from the log knows the entries but no longer their keys.
 - Target: 95th percentile ≤ 50 ms for single entries, 2,000 entries per second per installation in the `standard` profile (to be measured).
 
 ### 3.2 Halt on failure
