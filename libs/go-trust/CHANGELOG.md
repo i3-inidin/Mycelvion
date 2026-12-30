@@ -26,6 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `keys.DestroyRing`; the stand-in for K18 destroys rings, and opens and creates the ring of a person only with the token of that person.
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
 - `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
+- `contracttest.Unit.Neighbours`: stand-ins for components without which a unit can answer nothing.
 
 ### Changed
 

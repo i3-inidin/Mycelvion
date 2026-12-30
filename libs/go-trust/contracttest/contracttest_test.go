@@ -2,6 +2,7 @@ package contracttest_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/contracttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 )
 
 // provided has an operation for each kind of caller and a stream.
@@ -73,6 +75,22 @@ func TestUnitsThatKeepTheirContract(t *testing.T) {
 	for name, handlers := range map[string]server.Handlers{"nothing built": nil, "built": built} {
 		t.Run(name, func(t *testing.T) { contracttest.Check(t, tested(t, handlers, keep)) })
 	}
+}
+
+// A unit that needs another component from the start finds the stand-in of its test.
+func TestNeighboursAreThereBeforeTheUnit(t *testing.T) {
+	checked := tested(t, nil, keep)
+	build := checked.Component.Build
+	checked.Component.Build = func(ctx context.Context, base *unit.Base) (unit.Handler, error) {
+		if base.Settings.Address("K04_ADDRESS") == "" {
+			return nil, errors.New("nobody says where K04 is")
+		}
+		return build(ctx, base)
+	}
+	checked.Neighbours = func(kernel *trusttest.Kernel) map[string]string {
+		return map[string]string{"K04_ADDRESS": kernel.Rules.Address}
+	}
+	contracttest.Check(t, checked)
 }
 
 // Every rule of the frame that is missing shows as a fault.
