@@ -90,13 +90,14 @@ func (j *Journal) Ready(ctx context.Context) error {
 	return j.entries.Flush(ctx)
 }
 
-// waiting is a record in the outbox, with the run it belongs to.
+// waiting is a record in the outbox, with the run it belongs to. A record about nobody has no person at
+// all, because an empty pseudonym cannot be read again.
 type waiting struct {
 	Purpose string         `json:"purpose"`
 	Run     wire.ID        `json:"run"`
 	Trace   callctx.Trace  `json:"trace"`
 	Type    string         `json:"type"`
-	Person  wire.Pseudonym `json:"person"`
+	Person  wire.Pseudonym `json:"person,omitzero"`
 	Fields  jsontext.Value `json:"fields"`
 	Events  []follower     `json:"events"`
 }

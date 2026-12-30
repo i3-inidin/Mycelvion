@@ -3,19 +3,24 @@
 package config_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
 const valid = `{
   "areas": ["trade", "works"],
   "connections": [
     {"id": "staff", "issuer": "https://idm.example.org", "areas": [{"group": "g-1", "area": "works"}],
+     "roles": [{"group": "g-7", "role": "policy-admins", "area": "works"}],
      "sign_in": {"client_id": "mycelvion", "trust_anchor": "-----BEGIN CERTIFICATE-----", "subject_claim": "oid",
-       "allowed_groups": ["g-1"]}},
+       "allowed_groups": ["g-1"]},
+     "listing": {"address": "https://idm.example.org/scim/v2", "subject_attribute": "externalId",
+       "interval_minutes": 5}},
     {"id": "partners", "issuer": "https://partners.example.org", "scim": {"groups": true, "tokens": [
       {"hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "valid_until": "2026-01-31"},
       {"hash": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "valid_until": "2026-03-31"}
@@ -69,14 +74,38 @@ func TestTheConfigurationSaysOverWhomPeopleSignIn(t *testing.T) {
 	}
 }
 
+func TestTheConfigurationSaysWhoHasARole(t *testing.T) {
+	read, err := config.Parse([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, roles, err := read.DirectoryPlaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, _ := roles.Of(&directory.Person{
+		Subject: directory.Subject{Issuer: "https://idm.example.org"}, Areas: read.Areas, Groups: []string{"g-7"},
+	})
+	if len(found) != 1 || found[0] != (directory.Role{Name: "policy-admins", Area: "works"}) {
+		t.Errorf("roles %v", found)
+	}
+	if rule := read.DirectoryRules()["https://idm.example.org"]; !slices.Equal(rule.Entitled, []string{"g-7"}) {
+		t.Errorf("groups with a role %v", rule.Entitled)
+	}
+}
+
 func TestTheConfigurationSaysWhichIDMPushes(t *testing.T) {
 	read, err := config.Parse([]byte(valid))
 	if err != nil {
 		t.Fatal(err)
 	}
 	rules := read.DirectoryRules()
-	if rules["https://idm.example.org"].GroupsPushed || !rules["https://partners.example.org"].GroupsPushed {
+	staff, partners := rules["https://idm.example.org"], rules["https://partners.example.org"]
+	if staff.Pushed || staff.GroupsPushed || !partners.Pushed || !partners.GroupsPushed {
 		t.Errorf("rules %+v", rules)
+	}
+	if !staff.Listed || partners.Listed {
+		t.Errorf("K02 reads the people of others: %+v", rules)
 	}
 	idms, err := read.PushingIDMs()
 	if err != nil || len(idms.All()) != 1 {
@@ -89,10 +118,24 @@ func TestTheConfigurationSaysWhichIDMPushes(t *testing.T) {
 	}
 }
 
+func TestTheConfigurationSaysWhereK02ReadsThePeople(t *testing.T) {
+	read, err := config.Parse([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	staff, partners := read.Connections[0].Listing, read.Connections[1].Listing
+	if staff == nil || staff.SubjectAttribute != "externalId" || staff.IntervalMinutes != 5 || partners != nil {
+		t.Errorf("listings %+v and %+v", staff, partners)
+	}
+}
+
 func TestAFaultyConfigurationIsRefused(t *testing.T) {
 	for name, change := range map[string][2]string{
 		"unknown field":      {`"id": "staff"`, `"id": "staff", "colour": "blue"`},
 		"unknown area":       {`"area": "works"`, `"area": "nowhere"`},
+		"unknown place":      {`"policy-admins", "area": "works"`, `"policy-admins", "area": "nowhere"`},
+		"role somewhere":     {`"policy-admins", "area": "works"`, `"policy-admins"`},
+		"role with a space":  {`"policy-admins"`, `"policy admins"`},
 		"group leads twice":  {`{"group": "g-1"`, `{"group": "g-1", "area": "trade"}, {"group": "g-1"`},
 		"same name":          {`"id": "partners"`, `"id": "staff"`},
 		"same issuer":        {`https://partners.example.org`, `https://idm.example.org`},
@@ -113,6 +156,12 @@ func TestAFaultyConfigurationIsRefused(t *testing.T) {
 		"token twice":        {strings.Repeat("1", 64), strings.Repeat("0", 64)},
 		"token not hashed":   {`"sha256:1111`, `"1111`},
 		"no such day":        {`"2026-01-31"`, `"2026-02-30"`},
+		"listing of nobody":  {`"allowed_groups": ["g-1"]`, `"allowed_groups": []`},
+		"listing over HTTP":  {`https://idm.example.org/scim`, `http://idm.example.org/scim`},
+		"listing too often":  {`"interval_minutes": 5`, `"interval_minutes": 1`},
+		"listing by name":    {`"externalId"`, `"userName"`},
+		"nobody to list for": {`"issuer": "https://partners.example.org", `, `"issuer": "https://partners.example.org",
+      "listing": {"address": "https://partners.example.org/scim"}, `},
 		"client twice": {`"clients": [`, `"clients": [
     {"name": "k01-web", "redirects": ["https://k01.example.org/"], "scopes": ["read:knowledge"]},`},
 	} {

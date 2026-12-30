@@ -22,6 +22,10 @@ type Fault struct {
 	Metadata, Header, Claims func(said map[string]any)
 	// Token changes the finished id_token.
 	Token func(text string) string
+	// Pass changes the answer with a token for the directory, and Account what the directory says about
+	// a person. Directory can answer a request to the directory itself; then it returns true.
+	Pass, Account func(said map[string]any)
+	Directory     func(w http.ResponseWriter, r *http.Request) bool
 }
 
 // IDM is a small OpenID provider with one client. Its issuer is its address.
@@ -37,17 +41,29 @@ type IDM struct {
 	fault    Fault
 	// asked has the request for every code that was not redeemed yet.
 	asked map[string]url.Values
+
+	// accounts and groups are in the directory. With the valid tokens K02 can read them, and passes has
+	// the scopes of all of these.
+	accounts []Account
+	groups   []string
+	valid    map[string]bool
+	passes   []string
 }
 
 // New starts an IDM that ends with the test. It signs with RS256, as most IDMs do.
 func New(t *testing.T) *IDM {
 	t.Helper()
-	made := &IDM{Site: newSite(t), t: t, signer: newSigner(t, RS256), asked: map[string]url.Values{}}
+	made := &IDM{
+		Site: newSite(t), t: t, signer: newSigner(t, RS256), asked: map[string]url.Values{}, valid: map[string]bool{},
+	}
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET /.well-known/openid-configuration", made.metadata)
 	routes.HandleFunc("GET /keys", made.keys)
 	routes.HandleFunc("GET /authorize", made.authorize)
 	routes.HandleFunc("POST /token", made.token)
+	routes.HandleFunc("GET "+directoryPath+"/Users", made.guard(made.people))
+	routes.HandleFunc("GET "+directoryPath+"/Users/{id}", made.guard(made.onePerson))
+	routes.HandleFunc("GET "+directoryPath+"/Groups/{id}", made.guard(made.oneGroup))
 	made.serve(routes)
 	return made
 }
@@ -130,13 +146,17 @@ func (i *IDM) authorize(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusFound)
 }
 
-// token redeems a code for an id_token.
+// token redeems a code for an id_token, or gives K02 one of its own for the directory.
 func (i *IDM) token(w http.ResponseWriter, r *http.Request) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if err := i.recognise(r.PostFormValue("client_assertion")); err != nil {
 		i.t.Log("the IDM does not recognise K02:", err)
 		i.answer(w, http.StatusUnauthorized, map[string]any{"error": "invalid_client"})
+		return
+	}
+	if r.PostFormValue("grant_type") == "client_credentials" {
+		i.admit(w, r)
 		return
 	}
 	code := r.PostFormValue("code")

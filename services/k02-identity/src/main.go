@@ -48,8 +48,9 @@ func main() {
 // The units of K02 (K02 LLD 7.1). They are the same program and share a database; each has a certificate
 // under its own name and answers its own contract.
 const (
-	tokenUnit     = "token"
-	directoryUnit = "directory"
+	tokenUnit      = "token"
+	directoryUnit  = "directory"
+	reconcilerUnit = "reconciler"
 )
 
 // component describes one of the units.
@@ -59,6 +60,8 @@ func component(name string) (unit.Component, error) {
 		return describe("k02", serve), nil
 	case directoryUnit:
 		return describe("k02-directory", serveDirectory), nil
+	case reconcilerUnit:
+		return describe("k02-reconciler", serveReconciler), nil
 	}
 	return unit.Component{}, fmt.Errorf("K02 has no unit %q", name)
 }
@@ -84,10 +87,12 @@ type parts struct {
 	keys        *keys.Service
 	directory   *directory.Directory
 	people      *postgres.Directory
+	roles       directory.Roles
 	revocations *postgres.Revocations
 	journal     *journal.Journal
 	tickets     *postgres.Tickets
 	sessions    *signin.Sessions
+	comparisons *postgres.Comparisons
 	services    tokens.Services
 	clients     signin.Clients
 	connections []config.Connection
@@ -113,20 +118,10 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	areas, err := chosen.DirectoryAreas()
+	areas, err := made.choose(chosen)
 	if err != nil {
 		return nil, err
 	}
-	if made.services, err = chosen.TokenServices(); err != nil {
-		return nil, err
-	}
-	if made.clients, err = chosen.SignInClients(); err != nil {
-		return nil, err
-	}
-	if made.pushing, err = chosen.PushingIDMs(); err != nil {
-		return nil, err
-	}
-	made.connections = chosen.Connections
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -139,10 +134,27 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made.journal.Attach(base)
 	made.people = postgres.NewDirectory(database, made.journal)
 	made.revocations, made.tickets = postgres.NewRevocations(database), postgres.NewTickets(database)
+	made.comparisons = postgres.NewComparisons(database, made.journal)
 	made.sessions = signin.NewSessions(made.tickets, postgres.NewSessions(database), chosen.SessionLimits())
 	vault := names.New(made.keys, postgres.NewIndexKey(database))
 	made.directory = directory.New(made.people, vault, areas, chosen.DirectoryRules())
 	return made, nil
+}
+
+// choose keeps what the operator has decided, and returns by which rules people belong to areas.
+func (p *parts) choose(chosen config.Configuration) (areas directory.Areas, err error) {
+	if areas, p.roles, err = chosen.DirectoryPlaces(); err != nil {
+		return areas, err
+	}
+	if p.services, err = chosen.TokenServices(); err != nil {
+		return areas, err
+	}
+	if p.clients, err = chosen.SignInClients(); err != nil {
+		return areas, err
+	}
+	p.connections = chosen.Connections
+	p.pushing, err = chosen.PushingIDMs()
+	return areas, err
 }
 
 // serve answers the contract k02.identity.v1. K02 asks for no halt state: administrators must be able
@@ -156,7 +168,8 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
 		Keys: made.tokenKeys, Cutoffs: made.revocations,
 	})
-	handlers := api.Directory(made.people, made.services, made.revocations)
+	handlers := api.Directory(
+		api.Facts{People: made.people, Roles: made.roles, Services: made.services}, made.revocations)
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))

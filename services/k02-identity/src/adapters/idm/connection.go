@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -220,17 +221,26 @@ func (c *Connection) get(ctx context.Context, address string) ([]byte, error) {
 // ask sends a request to the IDM and returns status and content of the answer.
 func (c *Connection) ask(request *http.Request) (int, []byte, error) {
 	request.Header.Set("Accept", "application/json")
-	response, err := c.http.Do(request)
+	return send(c.http, request, maxAnswer)
+}
+
+// send sends a request over a pinned channel and returns status and content of the answer. Its errors do
+// not name the address, because that of a person has their identifier in it.
+func send(channel *http.Client, request *http.Request, limit int) (int, []byte, error) {
+	response, err := channel.Do(request)
 	if err != nil {
 		var untrusted *tls.CertificateVerificationError
+		var failed *url.Error
 		if errors.As(err, &untrusted) {
-			return 0, nil, fmt.Errorf("%w (%w)", errAnchor, untrusted.Err)
+			err = fmt.Errorf("%w (%w)", errAnchor, untrusted.Err)
+		} else if errors.As(err, &failed) {
+			err = failed.Err
 		}
 		return 0, nil, err
 	}
 	defer func() { _ = response.Body.Close() }()
-	text, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer+1))
-	if err == nil && len(text) > maxAnswer {
+	text, err := io.ReadAll(io.LimitReader(response.Body, int64(limit)+1))
+	if err == nil && len(text) > limit {
 		err = errors.New("its answer is too long")
 	}
 	return response.StatusCode, text, err

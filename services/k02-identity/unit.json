@@ -11,5 +11,5 @@
   "publishes": "k02.events.v1",
   "configuration": "k02.configuration.v1",
   "database": true,
-  "outside": "The customer's identity provider: discovery, keys, sign-in, SCIM"
+  "outside": "The customer's identity provider: discovery, keys, sign-in"
 }

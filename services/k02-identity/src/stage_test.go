@@ -36,15 +36,20 @@ import (
 const (
 	issuer        = "https://idm.example.org"
 	configuration = `{"areas": ["trade", "works"], "connections": [{"id": "staff", "issuer": "` + issuer + `",
-  "areas": [{"group": "g-works", "area": "works"}, {"group": "g-trade", "area": "trade"}]}],
+  "areas": [{"group": "g-works", "area": "works"}, {"group": "g-trade", "area": "trade"}],
+  "roles": [{"group": "g-admins", "role": "policy-admins", "area": "works"},
+    {"group": "g-audit", "role": "auditors", "area": "trade"},
+    {"group": "g-audit", "role": "auditors", "area": "works"}]}],
   "services": [{"name": "k09-sharepoint", "scopes": ["write:knowledge", "read:knowledge"]}]}`
 	patience = 20 * time.Second
 )
 
-// follows are the events of K02 that K03 gets.
+// follows are the events of K02 that the consumer of the tests gets. In an installation several components
+// share them.
 var follows = []transport.Follow{
 	{Provider: api.Events, Subject: "mycelvion.k02.persons"},
 	{Provider: api.Events, Subject: "mycelvion.k02.revocations"},
+	{Provider: api.Events, Subject: "mycelvion.k02.findings"},
 }
 
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
@@ -75,6 +80,7 @@ func startWith(t *testing.T, configuration string) *stage {
 	carrier := eventstest.Start(t, made.Installation,
 		transport.Unit{Workload: "k02", Publishes: api.Events},
 		transport.Unit{Workload: "k02-directory", Publishes: api.Events},
+		transport.Unit{Workload: "k02-reconciler", Publishes: api.Events},
 		transport.Unit{Workload: "k03", Follows: follows})
 	file := filepath.Join(t.TempDir(), "configuration.json")
 	if err := os.WriteFile(file, []byte(configuration), 0o600); err != nil {
@@ -95,6 +101,16 @@ func startWith(t *testing.T, configuration string) *stage {
 	return made
 }
 
+// another runs one more unit of K02 until the test ends.
+func (s *stage) another(name string) *trusttest.Unit {
+	s.t.Helper()
+	own, err := component(name)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return s.Start(own, s.settings)
+}
+
 // stranger returns a way to a unit for somebody who has no certificate.
 func (s *stage) stranger(workload string) *http.Transport {
 	s.t.Helper()
@@ -111,7 +127,8 @@ func (s *stage) wait(what string, holds func() bool) {
 	s.t.Helper()
 	for end := time.Now().Add(patience); !holds(); time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(end) {
-			s.t.Fatalf("not seen in time: %s\n%s", what, strings.Join(s.unit.Log.Messages(), "\n"))
+			s.t.Errorf("not seen in time: %s\n%s", what, strings.Join(s.unit.Log.Messages(), "\n"))
+			s.t.Fatalf("the unit says %+v", s.unit.Report())
 		}
 	}
 }
