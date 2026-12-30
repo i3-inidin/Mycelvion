@@ -46,6 +46,7 @@ $defs:
         type: string
         minLength: 1
         maxLength: 64
+      responsible: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       readers: { $ref: "#/$defs/GroupList" }
       reader_persons:
         type: array

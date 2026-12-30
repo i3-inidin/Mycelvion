@@ -1,353 +1,376 @@
-openapi: "3.1.0"
+openapi: 3.1.0
 info:
-  title: K04 registry
+  title: "K04 registry"
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
-  description: "Entries, versions, admissions, the admission check and skills (K04 LLD). Admission only\
-    \ restricts (I-16); the owner never admits their own entry (K03 baseline). Stage 1 accepts only the\
-    \ kinds agent and model.\n"
+  version: 0.5.0
+  description: >
+    Entries, versions, admissions, the admission check, skills, the agent directory and external
+    agents (K04 LLD). Admission only restricts (I-16). Whoever owns an entry, wrote the version or
+    asked for its admission never decides about it. An installation registers only the kinds that
+    its operator has switched on; stage 1 has agent and model. Data types: k04-registry.schemas.yaml;
+    errors: k04-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k04.registry.v1
-  x-mycelvion-consumers:
-  - k01
-  - k02
-  - k03
-  - k06
-  - k07
-  - k08
-  - k10
-  - k11
-  - k12
-  - k16
-  - k21
+  x-mycelvion-consumers: [k01, k02, k03, k06, k07, k08, k10, k11, k12, k16, k20, k21]
 servers:
-- url: "https://k04-registry.{namespace}.svc"
-  variables:
-    namespace:
-      default: mycelvion
+  - url: https://k04-registry.{namespace}.svc
+    variables:
+      namespace:
+        default: mycelvion
 security:
-- mtls: []
-  accessToken: []
+  - mtls: []
+    accessToken: []
 tags:
-- name: Entries
-- name: Admissions
-- name: Check
-- name: Skills
-- name: Directory
-- name: External agents
+  - name: Entries
+  - name: Admissions
+  - name: Check
+  - name: Skills
+  - name: Directory
+  - name: External agents
 paths:
   /v1/entries:
     get:
-      tags:
-      - Entries
+      tags: [Entries]
       operationId: listEntries
-      description: "List entries. Returns: entries visible to the caller."
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
+      x-mycelvion-consumers: [k01, k07, k08, k16, k21]
+      summary: Entries in the order of their registration
+      description: >
+        A person gets the entries of their area and of the installation that K03 lets them read
+        (registry.read). A component on its own account gets all.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: kind
-        in: query
-        required: false
-        schema:
-          $ref: "k04-registry.schemas.yaml#/$defs/Kind"
-      - name: area
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: owner
-        in: query
-        required: false
-        schema:
-          type: string
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: kind, in: query, schema: { $ref: "k04-registry.schemas.yaml#/$defs/Kind" } }
+        - { name: subject, in: query, schema: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" } }
+        - { name: area, in: query, schema: { $ref: "common.yaml#/$defs/Area" } }
+        - { name: owner, in: query, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
+        - $ref: "#/components/parameters/After"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: Entries visible to the caller
+          description: Entries; fewer than the limit means that these are the last ones
           content:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "k04-registry.schemas.yaml#/$defs/Entry"
+                items: { $ref: "k04-registry.schemas.yaml#/$defs/Entry" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
-      tags:
-      - Entries
+      tags: [Entries]
       operationId: registerEntry
-      description: "Register entry. Returns: registered."
+      x-mycelvion-consumers: [k01, k07, k08]
+      summary: Register an entry (K03 registry.manage)
+      description: Register an entry (K03 registry.manage). It can run nowhere until a version is admitted.
       parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "k04-registry.schemas.yaml#/$defs/Entry"
+            schema: { $ref: "k04-registry.schemas.yaml#/$defs/EntryNew" }
       responses:
         "201":
-          description: Registered
+          description: Registered and evidenced
           content:
             application/json:
-              schema:
-                $ref: "k04-registry.schemas.yaml#/$defs/Entry"
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  "/v1/entries/{entry}/versions":
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Entry" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/entries/{entry}:
+    parameters:
+      - $ref: "#/components/parameters/Entry"
     get:
-      tags:
-      - Entries
-      operationId: listVersions
-      description: "List versions. Returns: versions, newest first."
+      tags: [Entries]
+      operationId: getEntry
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
+      x-mycelvion-consumers: [k01, k02, k06, k07, k08, k10, k11, k12, k16, k21]
+      summary: One entry
+      description: One entry, e.g. its owner for an incident (K21) or its cost reference (K16).
       parameters:
-      - name: entry
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
-          description: "Versions, newest first"
+          description: Entry
           content:
             application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k04-registry.schemas.yaml#/$defs/Version"
-    post:
-      tags:
-      - Entries
-      operationId: registerVersion
-      description: "Register version. Returns: registered; a patch version inherits the previous admission."
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Entry" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+    patch:
+      tags: [Entries]
+      operationId: changeEntry
+      x-mycelvion-consumers: [k01, k08]
+      summary: Change or retire an entry (K03 registry.manage)
+      description: >
+        Purpose and risk class are part of what is reviewed; they change only while no admission is
+        proposed or in force, owner and responsible person only while none is proposed. A retired
+        entry gets no new versions, all its admissions end, and it does not come back.
       parameters:
-      - name: entry
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "k04-registry.schemas.yaml#/$defs/Version"
-      responses:
-        "201":
-          description: Registered; a patch version inherits the previous admission
-          content:
-            application/json:
-              schema:
-                $ref: "k04-registry.schemas.yaml#/$defs/Version"
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-  /v1/admissions:
-    get:
-      tags:
-      - Admissions
-      operationId: listAdmissions
-      description: "List admissions. Returns: admissions."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: entry
-        in: query
-        required: false
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - name: state
-        in: query
-        required: false
-        schema:
-          $ref: "k04-registry.schemas.yaml#/$defs/AdmissionState"
-      responses:
-        "200":
-          description: Admissions
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k04-registry.schemas.yaml#/$defs/Admission"
-    post:
-      tags:
-      - Admissions
-      operationId: requestAdmission
-      summary: Owner requests admission of a version for an area
-      description: "Owner requests admission of a version for an area."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - entry
-              - version
-              - area
-              - limits
-              properties:
-                entry:
-                  $ref: "common.yaml#/$defs/Id"
-                version:
-                  type: string
-                area:
-                  type: string
-                limits:
-                  $ref: "k04-registry.schemas.yaml#/$defs/Limits"
-                valid_until:
-                  type: string
-                  format: date
-      responses:
-        "201":
-          description: Proposed
-          content:
-            application/json:
-              schema:
-                $ref: "k04-registry.schemas.yaml#/$defs/Admission"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  "/v1/admissions/{admission}/decision":
-    post:
-      tags:
-      - Admissions
-      operationId: decideAdmission
-      summary: Reviewer admits or rejects; never the owner (K03 registry.admit)
-      description: "Reviewer admits or rejects; never the owner (K03 registry.admit)."
-      parameters:
-      - name: admission
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - decision
-              - reason
-              properties:
-                decision:
-                  type: string
-                  enum:
-                  - admit
-                  - reject
-                limits:
-                  $ref: "k04-registry.schemas.yaml#/$defs/Limits"
-                reason:
-                  type: string
-                  maxLength: 1000
-      responses:
-        "200":
-          description: Decided and evidenced
-          content:
-            application/json:
-              schema:
-                $ref: "k04-registry.schemas.yaml#/$defs/Admission"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
-  "/v1/admissions/{admission}/state":
-    post:
-      tags:
-      - Admissions
-      operationId: changeAdmissionState
-      summary: "Suspend, revalidate (K21), restore after K08 pass and confirmation, or revoke"
-      description: "Suspend, revalidate (K21), restore after K08 pass and confirmation, or revoke."
-      parameters:
-      - name: admission
-        in: path
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Id"
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - state
-              - reason
-              properties:
-                state:
-                  type: string
-                  enum:
-                  - suspended
-                  - revalidation
-                  - admitted
-                  - revoked
-                reason:
-                  type: string
-                  maxLength: 1000
-                incident:
-                  $ref: "common.yaml#/$defs/Id"
-                revalidation_run:
-                  type: string
-                  description: K08 run that passed (required to restore from revalidation)
+            schema: { $ref: "k04-registry.schemas.yaml#/$defs/EntryChange" }
       responses:
         "200":
           description: Changed and evidenced
           content:
             application/json:
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Entry" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/entries/{entry}/versions:
+    parameters:
+      - $ref: "#/components/parameters/Entry"
+    get:
+      tags: [Entries]
+      operationId: listVersions
+      x-mycelvion-consumers: [k01, k08]
+      summary: Versions of an entry, newest first
+      description: Versions of an entry, newest first (K03 registry.read).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Versions, newest first
+          content:
+            application/json:
               schema:
-                $ref: "k04-registry.schemas.yaml#/$defs/Admission"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "409":
-          $ref: "#/components/responses/Conflict"
+                type: array
+                items: { $ref: "k04-registry.schemas.yaml#/$defs/Version" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+    post:
+      tags: [Entries]
+      operationId: registerVersion
+      x-mycelvion-consumers: [k01, k07, k08]
+      summary: Register a version; it never changes afterwards (K03 registry.manage)
+      description: >
+        A patch version whose rights are those of the version before it takes over the admissions of
+        that version (K04 LLD 2.2). Every other version needs an admission of its own.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k04-registry.schemas.yaml#/$defs/VersionNew" }
+      responses:
+        "201":
+          description: Registered and evidenced
+          content:
+            application/json:
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Version" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/entries/{entry}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/Entry"
+      - { name: version, in: path, required: true, schema: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" } }
+    get:
+      tags: [Entries]
+      operationId: getVersion
+      security:
+        - mtls: []
+        - mtls: []
+          accessToken: []
+      x-mycelvion-consumers: [k01, k02, k06, k07, k08, k11, k12, k20]
+      summary: One version with its manifest
+      description: >
+        One version with its manifest, for the components that run it and for people whom K03 lets
+        read it (registry.read). A manifest never changes, so its hash is a valid cache key.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Version
+          content:
+            application/json:
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Version" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/admissions:
+    get:
+      tags: [Admissions]
+      operationId: listAdmissions
+      x-mycelvion-consumers: [k01, k08]
+      summary: Admissions in the order in which they were asked for
+      description: Admissions for the area of the caller whose entries K03 lets them read (registry.read).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: entry, in: query, schema: { $ref: "common.yaml#/$defs/Id" } }
+        - { name: state, in: query, schema: { $ref: "k04-registry.schemas.yaml#/$defs/AdmissionState" } }
+        - $ref: "#/components/parameters/After"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Admissions; fewer than the limit means that these are the last ones
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "k04-registry.schemas.yaml#/$defs/Admission" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+    post:
+      tags: [Admissions]
+      operationId: requestAdmission
+      x-mycelvion-consumers: [k01, k07, k08]
+      summary: Ask for the admission of a version in an area (K03 registry.manage)
+      description: >
+        The limits can only narrow what the manifest declares; a limit that is not given is taken from
+        it. An agent of the platform must have passed its tests in K08 in exactly this version.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k04-registry.schemas.yaml#/$defs/AdmissionNew" }
+      responses:
+        "201":
+          description: Proposed and evidenced
+          content:
+            application/json:
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Admission" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/admissions/{admission}:
+    parameters:
+      - $ref: "#/components/parameters/Admission"
+    get:
+      tags: [Admissions]
+      operationId: getAdmission
+      x-mycelvion-consumers: [k01, k08]
+      summary: One admission
+      description: One admission with its limits and the reason of its last change (K03 registry.read).
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Admission
+          content:
+            application/json:
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Admission" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/admissions/{admission}/decision:
+    parameters:
+      - $ref: "#/components/parameters/Admission"
+    post:
+      tags: [Admissions]
+      operationId: decideAdmission
+      x-mycelvion-consumers: [k01]
+      summary: A second person admits or rejects (K03 registry.admit)
+      description: >
+        Refused for the owner of the entry (K03 baseline), for whoever asked for the admission and for
+        whoever registered the version. The reviewer can narrow the limits and shorten the time, never
+        widen them. An admission replaces the one in force for the entry and the area.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k04-registry.schemas.yaml#/$defs/AdmissionDecision" }
+      responses:
+        "200":
+          description: Decided and evidenced
+          content:
+            application/json:
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Admission" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/admissions/{admission}/state:
+    parameters:
+      - $ref: "#/components/parameters/Admission"
+    post:
+      tags: [Admissions]
+      operationId: changeAdmissionState
+      x-mycelvion-consumers: [k01]
+      summary: Suspend, send to revalidation, restore or revoke
+      description: >
+        Whoever may manage the entry or admit it can suspend and revoke. Out of a suspension it comes
+        back as it was admitted: by a second person (K03 registry.admit). Out of a revalidation the
+        responsible person restores it, once K08 has reported the run as passed.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k04-registry.schemas.yaml#/$defs/AdmissionStateChange" }
+      responses:
+        "200":
+          description: Changed and evidenced
+          content:
+            application/json:
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Admission" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/directory:
     get:
-      tags:
-      - Directory
+      tags: [Directory]
       operationId: listDirectory
+      x-mycelvion-consumers: [k01]
       summary: "Agents the caller may send inbound requests to (ADR-0022)"
-      description: "Filtered for the caller: listed and active deployments, the K03 decision agent.request\
-        \ for the caller's person, and, for an agent caller, its admission limit contacts. Being listed is\
-        \ not a promise to answer; the receiver's inbound order or its person decides."
+      description: >
+        Filtered for the caller: listed and active deployments, the K03 decision agent.request for the
+        caller's person, and, for an agent caller, its admission limit contacts. Being listed is not a
+        promise to answer; the receiver's inbound order or its person decides.
       parameters:
-      - $ref: "#/components/parameters/Run"
-      - name: q
-        in: query
-        required: false
-        schema:
-          type: string
-          maxLength: 128
-      - name: accepts
-        in: query
-        required: false
-        schema:
-          type: string
-          maxLength: 64
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: q, in: query, schema: { type: string, maxLength: 128 } }
+        - { name: accepts, in: query, schema: { type: string, maxLength: 64 } }
       responses:
         "200":
           description: Directory entries
@@ -355,25 +378,21 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry"
-        "503":
-          $ref: "#/components/responses/Halted"
+                items: { $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/areas/{area}/external-agents:
     parameters:
-    - name: area
-      in: path
-      required: true
-      schema:
-        $ref: "common.yaml#/$defs/Area"
+      - { name: area, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Area" } }
     get:
-      tags:
-      - External agents
+      tags: [External agents]
       operationId: listExternalAgents
+      x-mycelvion-consumers: [k01]
       summary: "The area's allow-list of outside agents its agents may ask (ADR-0027)"
       description: "The area's allow-list of outside agents its agents may ask (ADR-0027)."
       parameters:
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: Allow-list entries
@@ -381,113 +400,82 @@ paths:
             application/json:
               schema:
                 type: array
-                items:
-                  $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry"
+                items: { $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
-      tags:
-      - External agents
+      tags: [External agents]
       operationId: addExternalAgent
+      x-mycelvion-consumers: [k01]
       summary: "Add an outside agent; active after a second area administrator confirms (four eyes)"
       description: "Add an outside agent; active after a second area administrator confirms (four eyes)."
       parameters:
-      - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - $ref: "#/components/parameters/Idempotency"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry"
+            schema: { $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry" }
       responses:
         "201":
           description: Proposed
           content:
             application/json:
-              schema:
-                $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry"
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/ExternalAgentEntry" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/check:
     get:
-      tags:
-      - Check
+      tags: [Check]
       operationId: checkAdmission
-      summary: "Is this subject version admitted in this area, and with which limits"
-      description: "Is this subject version admitted in this area, and with which limits."
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k02, k03, k06, k07, k10, k11, k12]
+      summary: "Is this admitted in this area, and with which limits"
+      description: >
+        Asked by components on their own account (purpose system.admissions) before something runs.
+        Without a version the answer is about the admission in force. Something that is not registered
+        gets an answer too: it is not admitted.
       parameters:
-      - $ref: "#/components/parameters/Run"
-      - name: subject
-        in: query
-        required: true
-        schema:
-          type: string
-      - name: version
-        in: query
-        required: false
-        schema:
-          type: string
-      - name: area
-        in: query
-        required: true
-        schema:
-          type: string
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: kind, in: query, required: true, schema: { $ref: "k04-registry.schemas.yaml#/$defs/Kind" } }
+        - { name: subject, in: query, required: true, schema: { $ref: "k04-registry.schemas.yaml#/$defs/Subject" } }
+        - { name: version, in: query, schema: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" } }
+        - { name: area, in: query, required: true, schema: { $ref: "common.yaml#/$defs/Area" } }
       responses:
         "200":
-          description: Result; cacheable up to max_age seconds
+          description: Result; cacheable up to max_age seconds, events invalidate it earlier
           content:
             application/json:
-              schema:
-                type: object
-                required:
-                - admitted
-                - state
-                - max_age
-                properties:
-                  admitted:
-                    type: boolean
-                  state:
-                    $ref: "k04-registry.schemas.yaml#/$defs/AdmissionState"
-                  admission:
-                    $ref: "common.yaml#/$defs/Id"
-                  version:
-                    type: string
-                  risk_class:
-                    type: string
-                    enum:
-                    - minimal
-                    - limited
-                    - high
-                  limits:
-                    $ref: "k04-registry.schemas.yaml#/$defs/Limits"
-                  max_age:
-                    type: integer
-                    maximum: 60
-  "/v1/skills/{skill}":
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/AdmissionCheck" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/skills/{skill}:
     get:
-      tags:
-      - Skills
+      tags: [Skills]
       operationId: getSkill
+      x-mycelvion-consumers: [k01, k06]
       summary: "Current admitted skill version for the caller's area and scope"
       description: "Current admitted skill version for the caller's area and scope."
       parameters:
-      - name: skill
-        in: path
-        required: true
-        schema:
-          type: string
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: version
-        in: query
-        required: false
-        schema:
-          type: string
+        - { name: skill, in: path, required: true, schema: { $ref: "k04-registry.schemas.yaml#/$defs/SkillName" } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - { name: version, in: query, schema: { $ref: "k04-registry.schemas.yaml#/$defs/SemVer" } }
       responses:
         "200":
           description: Skill text and metadata
           content:
             application/json:
-              schema:
-                $ref: "k04-registry.schemas.yaml#/$defs/Skill"
-        "404":
-          description: No admitted version
+              schema: { $ref: "k04-registry.schemas.yaml#/$defs/Skill" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
 components:
   securitySchemes:
     mtls:
@@ -503,44 +491,66 @@ components:
       name: Mycelvion-Purpose
       in: header
       required: true
-      schema:
-        type: string
+      schema: { type: string }
     Run:
       name: Mycelvion-Run
       in: header
       required: true
-      schema:
-        $ref: "common.yaml#/$defs/Id"
+      schema: { $ref: "common.yaml#/$defs/Id" }
     Idempotency:
       name: Idempotency-Key
       in: header
       required: true
-      schema:
-        type: string
-        maxLength: 128
+      schema: { type: string, maxLength: 128 }
+    After:
+      name: after
+      in: query
+      description: Continue after this ID, the last one of the page before
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+    Entry:
+      name: entry
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
+    Admission:
+      name: admission
+      in: path
+      required: true
+      schema: { $ref: "common.yaml#/$defs/Id" }
   responses:
     Invalid:
-      description: Invalid request or not found
+      description: >
+        Invalid request, manifest or limits, or a kind that this installation does not have
+        (k04.invalid.manifest, k04.invalid.limits, k04.invalid.purpose, k04.invalid.kind_not_enabled)
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: Not found, or the caller may not know that it exists
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Forbidden:
       description: "Not allowed; only the class, reason in the evidence chain"
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Conflict:
-      description: Conflict with the current state or idempotency key
+      description: >
+        The state does not allow this, or the idempotency key belongs to another request
+        (k04.conflict.state, k04.conflict.subject_taken, k04.conflict.version_exists,
+        k04.conflict.not_passed, k04.conflict.revalidation_open)
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }
     Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
+      description: >
+        K02, K03 or K13 is unavailable, or this instance does not know the current state; the caller
+        must halt, not retry blindly
       content:
         application/problem+json:
-          schema:
-            $ref: "common.yaml#/$defs/Problem"
+          schema: { $ref: "common.yaml#/$defs/Problem" }

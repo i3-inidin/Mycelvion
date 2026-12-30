@@ -144,7 +144,7 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 | Principals | `Person` (member of `Group`s), `Service`, `ServiceAccount` (organisational agents, with `owner`, `deputy`, `users`; the instructing person is `context.instructed_by`, ADR-0025) |
 | Context entities | `Agent`, `ExternalAgent` (allow-listed outside agent, resource of `agent.request`), `Purpose`, `Area`, `ExternalParty` (the external requester of a front agent session, with `level` and `reference`, ADR-0027) |
 | Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `Target` (with `kind` and optional `owner`; kinds `mailbox`, `calendar`, `files`, `calendar.free-busy`, `directory`, `places`, `ticket` or a system kind), `Agent` and `ExternalAgent` (for `agent.request`), `Group` (for `notify.broadcast`), `RegistryEntry`, `Feature`, `Secret`, `HaltScope`, `PolicySet`, `AuditScope` |
-| Actions | the access modes `read`, `write`, `change`, `delete`, `disclose` (ADR-0022), `agent.request`, `notify.broadcast` (K07 campaigns, on a `Group`), `personal.read`, `personal.write`, `model.use`, the typed action types of K11 as members of their mode and of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `policy.read`, `policy.manage`, `policy.approve`, `audit.read`, `registry.manage`, `registry.admit`, `feature.manage` (operator feature switches on `Feature::"<feature>@<area>"`, ADR-0028), `secret.manage` (ADR-0038), `halt.order`, `halt.release` (K14 LLD 3) |
+| Actions | the access modes `read`, `write`, `change`, `delete`, `disclose` (ADR-0022), `agent.request`, `notify.broadcast` (K07 campaigns, on a `Group`), `personal.read`, `personal.write`, `model.use`, the typed action types of K11 as members of their mode and of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `policy.read`, `policy.manage`, `policy.approve`, `audit.read`, `registry.read`, `registry.manage`, `registry.admit`, `feature.manage` (operator feature switches on `Feature::"<feature>@<area>"`, ADR-0028), `secret.manage` (ADR-0038), `halt.order`, `halt.release` (K14 LLD 3) |
 
 **Organisation-wide rights** (ADR-0022) are rights of people that the customer's IDM and target systems give everyone, such as reading the address book or other people's free/busy times. They are `permit` rules of the default tier (`default.org.*`: address book, free/busy, rooms, opening a ticket as requester), which an area administrator can disable. **Own resources** work the same way: `default.own.write`, `default.own.change` and `default.own.delete` let a person create, change and delete in their own mailbox, calendar and files, and so an agent under a delegation for `calendar/self` and the like. An agent uses them only when the person's delegation names the scope (e.g. `read:calendar/free-busy`); the crossing reads with its own credential, narrowed to that purpose.
 
@@ -166,7 +166,7 @@ The caller sends the attributes of the entity by their name in the schema. Peopl
 | `Group` | IDM object ID | `area` | | K07 |
 | `Agent` | Pseudonym | `area`, `state`, `autonomy_ceiling`, `risk_class`, `listed` | `person` | K01, K02, K04 |
 | `ExternalAgent` | ID of the allow-list entry | `area`, `domain`, `state` | | K01, K02, K04 |
-| `RegistryEntry` | Entry ID | `area`, `kind`, `risk_class`, `owner` | | K01, K04 |
+| `RegistryEntry` | Entry ID | `area`, `kind`, `risk_class`, `owner` | `responsible` | K01, K04 |
 | `Feature` | `<feature>@<area>` | `area` | | K18 |
 | `Secret` | `<owner>/<name>` | `owner` (workload name) | | K18 |
 | `HaltScope` | `<scope>` or `<scope>/<target>` | `scope` | `area` | K14 |
@@ -288,7 +288,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 
 | Level | Content |
 |---|---|
-| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 83 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two, own calendar and another person's, autonomy `assist`, tickets, rooms, external requesters, administration, halts); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
+| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 89 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two, own calendar and another person's, autonomy `assist`, tickets, rooms, external requesters, administration, halts); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
 | Differential | Same cases against `cedar-go` and the Rust reference; any difference fails the build |
 | Unit | Order of steps, scope patterns (3.2), autonomy minimum, version switch |
 | Contract | OpenAPI and gRPC against the implementation |

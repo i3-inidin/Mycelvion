@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 2. Licence: AGPL-3.0-only
+// Version: 3. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -60,9 +60,21 @@ permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"halt.orde
 when { principal in Mycelvion::Group::"halt-installation" && resource.scope == "installation" };
 
 @id("default.registry.owner-manages")
-@reason("K04 owner")
-permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.manage", resource is Mycelvion::RegistryEntry)
-when { resource.owner == principal };
+@reason("K04 owner and responsible person")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"registry.read", Mycelvion::Action::"registry.manage"], resource is Mycelvion::RegistryEntry)
+when { resource.owner == principal || (resource has responsible && resource.responsible == principal) };
+
+// Without this rule nobody could stop or hand over an entry whose owner has left. Four eyes remain:
+// K04 lets nobody decide about an admission they asked for or a version they registered.
+@id("default.registry.admins-manage")
+@reason("K04 registry admins of the area")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"registry.read", Mycelvion::Action::"registry.manage"], resource is Mycelvion::RegistryEntry)
+when { principal in Mycelvion::Group::"registry-admins" };
+
+@id("default.registry.auditors-read")
+@reason("internal audit and security see what is admitted in their area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"registry.read", resource is Mycelvion::RegistryEntry)
+when { principal in Mycelvion::Group::"auditors" };
 
 @id("default.registry.admins-admit")
 @reason("K04 registry admins of the area")

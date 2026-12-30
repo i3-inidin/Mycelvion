@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k04-errors.yaml by tools/contracts/generate.py",
  "contract": "k04.errors.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
@@ -12,7 +12,7 @@
    "title": "This kind of entry is not available",
    "reaction": "abort",
    "person_message": "not_available_yet",
-   "admin_message": "The kind does not exist in this build stage (K04 LLD 2). Entries of this kind can be registered after the update that brings it.",
+   "admin_message": "The kind is not switched on in this installation (setting MYCELVION_K04_KINDS). The operator switches it on once the components that use this kind are installed.",
    "alert": "none"
   },
   {
@@ -35,6 +35,42 @@
    "alert": "none"
   },
   {
+   "code": "invalid.limits",
+   "status": 400,
+   "title": "The limits are wider than allowed",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "An admission can only narrow what the manifest declares, a reviewer only what was asked for, and it lasts at most 12 months, 6 with risk class high. The field is in the detail.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.subject_taken",
+   "status": 409,
+   "title": "This is registered already",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "Another active entry of the same kind and area stands for the same subject. Register a version there, or retire that entry first.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.state",
+   "status": 409,
+   "title": "The state does not allow this",
+   "reaction": "abort",
+   "person_message": "changed_meanwhile",
+   "admin_message": "The entry is retired, the admission is decided already or has ended, the version is proposed for this area already, or purpose and risk class would change under an admission. Load the current state and decide again.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.not_passed",
+   "status": 409,
+   "title": "The version has not passed its tests",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "An agent of the platform is admitted only after K08 has tested exactly this manifest. The version names no run, or its run failed or tested something else. Publish the version from K08.",
+   "alert": "none"
+  },
+  {
    "code": "conflict.version_exists",
    "status": 409,
    "title": "This version exists already",
@@ -53,13 +89,23 @@
    "alert": "none"
   },
   {
+   "code": "forbidden.feature_off",
+   "status": 403,
+   "title": "Not offered",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_available_yet",
+   "admin_message": "The feature people.availability-agents is off in this area, so no people-related agent can be admitted there (K18 LLD part 2). An administrator of the features switches it on.",
+   "alert": "none"
+  },
+  {
    "code": "forbidden.self_admission",
    "status": 403,
    "title": "Not allowed",
    "reaction": "abort",
    "evidence": true,
    "person_message": "not_allowed",
-   "admin_message": "The owner of an entry tried to admit it. Another person with the right to admit has to decide (four eyes).",
+   "admin_message": "The owner of the entry, the author of the version or whoever asked for the admission tried to decide about it. Another person with the right to admit has to decide (four eyes).",
    "alert": "none"
   },
   {

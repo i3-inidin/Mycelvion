@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.8 (tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 30 Dec 2026, draft 0.9 (names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml); Cedar actions `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence type `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -38,10 +38,10 @@ flowchart LR
 
 | Entity | Fields |
 |---|---|
-| `entry` | id, kind (`agent`, `tool`, `skill`, `knowledge_space`, `model`, `app`, `workflow`), name, area (or `installation` for models), owner (person), responsible (person), purpose (catalogue id), risk class (`minimal`, `limited`, `high`), cost reference (K16), state (`active`, `retired`) |
-| `version` | entry, semver, manifest (per kind, JSON), manifest hash, change note, created, created by, origin (`human`, `generated`, `marketplace`) |
-| `admission` | id, version, area, state (`proposed`, `admitted`, `suspended`, `revalidation`, `expired`, `revoked`), limits, valid until, reviewer, decided, reason |
-| `limits` | action types[], tools[], models[], data classes[], autonomy ceiling, max runtime, contacts[] (agents or agent kinds it may send requests to), rule of two profile (which of untrusted input, sensitive data, external effect the agent may combine; at most two, I-07) |
+| `entry` | id, kind (`agent`, `tool`, `skill`, `knowledge_space`, `model`, `app`, `workflow`), subject (2.3), name, area (or `installation` for models), owner (person), responsible (person), purpose (catalogue id), risk class (`minimal`, `limited`, `high`), cost reference (K16), state (`active`, `retired`), created |
+| `version` | entry, semver, manifest (per kind, JSON), manifest hash, change note, created, created by, origin (`human`, `generated`, `marketplace`, or `external` for an agent that runs outside the platform, such as a person's AI client), test run (K08) |
+| `admission` | id, version, area, state (`proposed`, `admitted`, `suspended`, `revalidation`, `expired`, `revoked`, `rejected`, `superseded`), limits, valid until, requested by, requested, reviewer, decided, inherited from, incident, reason and evidence of the last change |
+| `limits` | action types[], tools[], models[], data classes[], autonomy ceiling, max runtime, max steps and max sessions (K06 LLD 2.1), contacts[] (agents or agent kinds it may send requests to), rule of two profile (which of untrusted input, sensitive data, external effect the agent may combine; at most two, I-07) |
 | `skill_meta` | version, scope (`personal`, `team`, `area`), expires, sources[], helpful, harmful |
 
 Admission only restricts: K03 intersects `limits` with the person's rights and the delegation (I-16).
@@ -60,24 +60,49 @@ Admission only restricts: K03 intersects `limits` with the person's rights and t
 
 ### 2.2 Version rules
 
-- A **patch** version (text, description) inherits the admission of the previous version, evidenced.
-- A **minor or major** version, or any change of tools, action types, models, data classes or autonomy, needs a new admission.
-- The previous admission stays until the new one is decided; at most one admitted version per (entry, area).
+- A **patch** version (text, description) inherits the admission of the previous version, evidenced. The previous version is the highest one below it with the same major and minor number. In every area where that version is admitted, the patch version takes over limits and end date, and the old admission is `superseded`.
+- A patch version of an agent of the platform inherits only if K08 has tested it (3). A version of a `team` or `area` skill never inherits, because its text is all there is to review (4).
+- A **minor or major** version, or any change of tools, action types, models, data classes or autonomy, needs a new admission. A patch version with such a change is registered, but inherits nothing.
+- The previous admission stays until the new one is decided; at most one admitted version per (entry, area). The new one then replaces it (`superseded`).
+- A version never changes after its registration. Manifests are compared by their hash (SHA-256 over canonical JSON, RFC 8785).
+
+### 2.3 Names of what is registered
+
+Others ask about an entry by the name under which they use it, its **subject**:
+
+| Kind | Subject |
+|---|---|
+| `agent` | ID of the entry; K02 keeps it as `admission_ref` of the agent definition |
+| `model` | ID in the model catalogue of K10 |
+| `tool` | ID of the tool in K11 |
+| `knowledge_space` | ID of the space in K09 |
+| `app` | Name of the system |
+| `workflow` | Name of the K07 definition |
+| `skill` | Name of the skill |
+
+A subject never changes, and there is one active entry per kind, area and subject. An entry belongs to an area and can be admitted only there. Only models can belong to `installation`, a reserved name that no area has; every area may ask for the admission of such an entry, and each admission holds for one area.
 
 ---
 
 ## 3. Admission flow
 
-1. Owner registers a version (`registry.manage`).
-2. Owner requests admission for an area with limits. For agents, K08 must report the test suite passed for this version.
-3. Reviewer decides (`registry.admit`). K03 baseline forbids the owner and any agent; risk class `high` needs an explicit area rule.
-   **People-related agents** (manifest `people_related: true`, ADR-0026) get risk class `high`, need the K17 review (K17 LLD 4) and the mandatory K08 cases. K04 refuses any agent manifest whose declared purpose or tools include ranking, scoring or assessing people, allocation by skill, behaviour or performance, per-person history statistics, or emotion inference (`k04.invalid.purpose`). These refusals are hard limits (H-01, H-05 of the K18 feature catalogue) and have no switch. Admitting a people-related agent at all additionally needs the switchable feature `people.availability-agents` to be on in the area (`k04.feature-off` otherwise; ADR-0028); when it is switched off, admitted entries stay admitted but K06 starts no sessions.
+1. Owner registers a version (`registry.manage`). The responsible person and the registry administrators of the area may do the same, so that an entry stays manageable when its owner has left.
+2. Owner requests admission for an area with limits. For agents, K08 must report the test suite passed for this version: K04 reads the run that the version names (`getTestRun`) and compares its manifest hash. An agent of origin `external` runs outside the platform and has no suite.
+   **Limits** only narrow: what is asked for lies within the manifest, what the reviewer sets within what was asked for (`k04.invalid.limits` otherwise). K04 stores every limit. One that is not given is taken from the manifest; what the manifest does not name is not allowed, and `contacts` without an entry means nobody.
+3. Reviewer decides (`registry.admit`). K03 baseline forbids the owner and any agent; risk class `high` needs an explicit area rule. **Four eyes** also means that K04 refuses whoever asked for the admission or registered the version (`k04.forbidden.self_admission`), because the owner need not be the one who does either. While an admission is proposed, owner, responsible person, purpose and risk class of the entry do not change; purpose and risk class not while one is in force either.
+   **People-related agents** (manifest `people_related: true`, ADR-0026) get risk class `high`, need the K17 review (K17 LLD 4) and the mandatory K08 cases. K04 refuses any agent manifest whose declared purpose or tools include ranking, scoring or assessing people, allocation by skill, behaviour or performance, per-person history statistics, or emotion inference (`k04.invalid.purpose`). These refusals are hard limits (H-01, H-05 of the K18 feature catalogue) and have no switch. Admitting a people-related agent at all additionally needs the switchable feature `people.availability-agents` to be on in the area (`k04.forbidden.feature_off` otherwise; ADR-0028); when it is switched off, admitted entries stay admitted but K06 starts no sessions.
 4. Decision is evidenced (`k04.admission`) and published (`k04.admission.changed`); caches in K02, K03, K10, K11 invalidate.
-5. Admissions expire (default 12 months; `high` 6 months). K21 tracks the obligation 30 days before.
+5. Admissions expire (default 12 months; `high` 6 months; a request can only be shorter). K21 tracks the obligation 30 days before; the event carries the last day. After it the check answers `expired` at once, and evidence and event follow within a minute.
+
+K04 asks K03 about the entry with its kind, risk class, owner and responsible person, and with the **area in which the right is used**: that of the admission, otherwise that of the person's token. Entries of `installation` are therefore managed from any area by the people of the entry, and admitted in every area by its own reviewers.
+
+**Changing the state of an admission.** Whoever may manage the entry or admit it can suspend and revoke, because both only take away. A suspended admission comes back like a new one: by a second person with `registry.admit`. A revoked, rejected, expired or superseded one never comes back. When an entry is retired, all its admissions are revoked.
 
 ### 3.1 Check
 
-`GET /v1/check?subject=…&version=…&area=…` returns `admitted`, the limits and a `max_age` of 60 s. Callers may cache up to `max_age`; events invalidate earlier.
+`GET /v1/check?kind=…&subject=…&version=…&area=…` returns `admitted`, the state, the limits, the hash of the manifest and a `max_age` of at most 60 s, less when the admission ends sooner. Callers may cache up to `max_age`; events invalidate earlier. Without a version the answer is about the admission in force. What is not registered, or never was proposed for the area, is answered with state `none`, not with an error: it is not admitted.
+
+Components ask on their own account with the purpose `system.admissions`, because the answer is the same whoever is behind the call. An instance that does not know the state of the platform (no current revocations of K02, no database) answers `halted` instead of guessing; the callers use what they have cached for at most 60 s and then halt (K03 LLD 9).
 
 ### 3.2 Revalidation (stage 2)
 
@@ -93,6 +118,12 @@ The internal address book of agents: which agents exist, for whom they act, what
 - **External agents** (ADR-0027): each area keeps an allow-list of external agents (agent card URL, domain, signing key, highest data class to disclose; `/v1/areas/{area}/external-agents`, four eyes) that its agents may ask; the reviewer sets `contacts` to entries of that list. Front agents with `exposure: external` are not in the internal directory; their cards are published by K01.
 - **Across areas** (ADR-0024): the directory covers listed agents of all areas of the installation; asking an agent of another area is allowed by the baseline exception, unless that area's rules switch it off. The request gives no rights in the other area.
 - The directory is rebuilt from K04 admissions and K02 deployment events; a suspended agent or a revoked admission disappears within 10 s.
+
+### 3.4 Reading
+
+A person reads entries, versions and admissions of the area of their token, and those of `installation`, as far as K03 allows `registry.read`: the owner, the responsible person, the registry administrators and the auditors of the area. An entry they may not read is answered like one that does not exist. Everybody else finds agents in the directory (3.3).
+
+Components that run what is registered read entries and manifests on their own account (purpose `system.admissions`); the contract names them per operation.
 
 ---
 
@@ -119,9 +150,16 @@ Exports a version as a package: manifest, skill text, K08 test suite, signed wit
 | `k04.invalid.kind_not_enabled` | Kind not available in this build stage |
 | `k04.invalid.manifest` | Manifest fails the kind's schema |
 | `k04.invalid.purpose` | Manifest declares a purpose outside the boundary of ADR-0026 |
+| `k04.invalid.limits` | Limits or end date are wider than allowed |
+| `k04.conflict.subject_taken` | Another active entry of the kind and area has this subject |
 | `k04.conflict.version_exists` | Version already registered |
-| `k04.forbidden.self_admission` | Owner tried to admit own entry (also K03 baseline) |
+| `k04.conflict.not_passed` | K08 has not passed exactly this version of an agent |
+| `k04.conflict.state` | Entry retired, admission already decided or ended, or already proposed |
 | `k04.conflict.revalidation_open` | Admission cannot be restored before K08 passes |
+| `k04.forbidden.self_admission` | Owner, author of the version or requester tried to decide (the owner also in the K03 baseline) |
+| `k04.forbidden.feature_off` | People-related agent while `people.availability-agents` is off in the area |
+
+[`k04-errors.yaml`](../../../contracts/k04-errors.yaml) has the reactions; the reasons of every component are in [`error-reasons.yaml`](../../../contracts/error-reasons.yaml).
 
 ---
 
