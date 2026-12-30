@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.3.0
+  version: 0.3.1
   description: >
     Writing, reading and verifying the evidence chain (K13 LLD). Every call except those for proofs
     and checkpoints requires the mandatory context from the interface catalogue. Three units answer
@@ -92,9 +92,11 @@ paths:
           schema: { $ref: "common.yaml#/$defs/Area" }
         - name: from
           in: query
+          description: Entries accepted at this time or later
           schema: { $ref: "common.yaml#/$defs/Timestamp" }
         - name: to
           in: query
+          description: Entries accepted before this time
           schema: { $ref: "common.yaml#/$defs/Timestamp" }
         - name: after
           in: query
@@ -120,6 +122,7 @@ paths:
                     type: integer
         "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/entries:batch:
     post:

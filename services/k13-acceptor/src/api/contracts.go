@@ -1,5 +1,5 @@
-// Package api answers for k13.evidence.v1 (K13 LLD 1.1): it takes entries from the components and
-// returns the places the chain gives them.
+// Package api answers for k13.evidence.v1 (K13 LLD 1.1): it takes entries from the components, returns
+// the places the chain gives them, and shows entries and proofs to those who may see them.
 package api
 
 import (

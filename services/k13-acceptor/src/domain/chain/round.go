@@ -76,7 +76,7 @@ func (c *Chain) plan(ctx context.Context, submissions []*submission) (*plan, err
 	if err != nil {
 		return nil, err
 	}
-	stored, err := c.at(ctx, made.head.Size, slices.Collect(maps.Values(used)))
+	stored, err := c.at(ctx, slices.Collect(maps.Values(used)))
 	if err != nil {
 		return nil, err
 	}
@@ -89,18 +89,12 @@ func (c *Chain) plan(ctx context.Context, submissions []*submission) (*plan, err
 	return made, nil
 }
 
-// at returns the entries with the given sequence numbers. Neighbours are read together, because the
-// log keeps them in one file.
-func (c *Chain) at(ctx context.Context, size uint64, sequences []uint64) (map[uint64]Placed, error) {
+// at returns the entries with the given sequence numbers.
+func (c *Chain) at(ctx context.Context, sequences []uint64) (map[uint64]Placed, error) {
 	slices.Sort(sequences)
 	found := make(map[uint64]Placed, len(sequences))
-	for start := 0; start < len(sequences); {
-		part := Section{sequences[start], 0}
-		for start < len(sequences) && sequences[start] == part.First+part.Count {
-			part.Count++
-			start++
-		}
-		placed, err := c.read(ctx, size, part)
+	for _, part := range sections(sequences) {
+		placed, err := c.read(ctx, part)
 		if err != nil {
 			return nil, err
 		}

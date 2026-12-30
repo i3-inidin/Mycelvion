@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k13-evidence.openapi.yaml contracts/k13-evidence.schemas.yaml by tools/contracts/generate.py",
  "contract": "k13.evidence.v1",
- "version": "0.3.0",
+ "version": "0.3.1",
  "consumers": [
   "k01",
   "k02",
@@ -113,6 +113,9 @@
     },
     "403": {
      "application/problem+json": "op.searchEntries.403"
+    },
+    "404": {
+     "application/problem+json": "op.searchEntries.404"
     },
     "503": {
      "application/problem+json": "op.searchEntries.503"
@@ -836,6 +839,9 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.searchEntries.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.searchEntries.404": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.searchEntries.503": {

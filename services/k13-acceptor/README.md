@@ -4,7 +4,7 @@
 
 Takes entries into the evidence chain, keeps them in the log and answers for them ([K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 1.1). It is the unit that every other component calls; its certificate carries the name `k13`.
 
-Built so far: writing entries. Every other operation answers `k13.unavailable.not_built`, and so does an entry with personal parts.
+Built so far: writing entries, reading them as the component that wrote them, the tree and its proofs. Every other operation answers `k13.unavailable.not_built`; so do an entry with personal parts and reading with the token of a person, which K03 has to decide on.
 
 | Package | Task |
 |---|---|
@@ -45,6 +45,8 @@ The unit is ready when index and log agree and both can be written; without entr
 
 How a write goes: the chain collects the submissions that wait, gives their entries places, records them with their content in the index in one transaction, appends them to the log and confirms them. The content stays in the index until the next round, so a round that did not reach the log is finished at the next start. After any failure nobody gets a confirmation until index and log agree again; nothing is buffered.
 
+How a read goes: beside the chain, and only up to the last confirmed entry. It goes on while the chain halts, as long as the volume can be read; a search also needs the database. Entries and proofs are compared with the root of the tree before they are answered.
+
 The volume of the log has one directory for each epoch (`epoch-1`), a file `lock`, by which one process at a time writes the log, and a file `probe`, which is written when nobody else writes. In the directory of an epoch, `tile/` has the entries and hashes in the layout of C2SP `tlog-tiles`, and `.state/` the size of the tree. The file `checkpoint` is a note of Tessera for itself; it has no signature and proves nothing. Back up the volume and the database together; of the two, the volume is the one that cannot be made again.
 
 The chain halts with the reason `log` when a store does not work and goes on by itself as soon as it does. It halts with the reason `consistency` when the stores contradict each other, and stays halted until they no longer do.
@@ -54,4 +56,6 @@ The chain halts with the reason `log` when a store does not work and goes on by 
 - An entry's source is the name in the caller's certificate, its principal and actor are those of the forwarded token. Only K02 and K14 may name people without one.
 - Reasons for a refusal name fields, never their values.
 - A component that may not write a type, or that names a person without that person's token, is refused, and K13 records that as `system.refused` in its own chain. If it cannot, it answers with a halt.
-- An entry whose content no longer matches its leaf stops the chain as soon as it is read.
+- A component finds only its own entries; those of others are not there for it (404).
+- Tree and proofs hold only hashes. Proofs need no certificate, the unsigned tree only `k13-checkpoint` gets.
+- An entry that no longer fits the tree stops the chain as soon as it is read, and is not shown. So does a tree that does not contain the one before it. The tree at the start is taken as it is; `k13-checkpoint` compares it with the trees it has signed.

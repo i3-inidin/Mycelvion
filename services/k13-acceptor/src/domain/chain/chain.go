@@ -1,6 +1,7 @@
 // Package chain is the only writer of the evidence chain (K13 LLD 3). It gives every entry its place,
 // records it in the index and appends it to the log, and confirms it when both hold it durably. An
 // entry that is not confirmed did not happen for its writer: nothing is kept here to be written later.
+// Readers work beside the writer (read.go).
 package chain
 
 import (
@@ -82,8 +83,10 @@ type Chain struct {
 	tree  Tree
 	log   *slog.Logger
 	queue chan *submission
-	// suspect is a section of the log that contradicted itself. Only the writer uses it.
-	suspect Section
+	// doubts takes what readers find wrong with log or index.
+	doubts chan error
+	// suspect repeats the check that found a contradiction, or is nil. Only the writer uses it.
+	suspect check
 
 	mu   sync.RWMutex
 	head Head
@@ -109,7 +112,7 @@ type result struct {
 // New returns a chain that takes nothing until Run has brought index and log together.
 func New(index Index, tree Tree, log *slog.Logger) *Chain {
 	return &Chain{
-		index: index, tree: tree, log: log, queue: make(chan *submission),
+		index: index, tree: tree, log: log, queue: make(chan *submission), doubts: make(chan error, 1),
 		halt: &Halt{Log, errors.New("the log is being opened")},
 	}
 }
@@ -179,6 +182,11 @@ func (c *Chain) Run(ctx context.Context) error {
 			c.stop(&Halt{Log, errors.New("the unit ends")})
 			return nil
 		}
+		// The comparison after a failure looks at the last entries only. It must not let the chain go on
+		// while something further back is wrong.
+		if found, isDoubt := errors.AsType[*doubt](err); isDoubt {
+			c.suspect = found.again
+		}
 		if halt := haltFor(err); c.stop(halt) {
 			c.log.Error("no entries are taken", "reason", string(halt.Reason), "error", halt.Cause)
 		}
@@ -201,6 +209,8 @@ func (c *Chain) serve(ctx context.Context) error {
 			if err := c.probe(ctx); err != nil {
 				return err
 			}
+		case err := <-c.doubts:
+			return err
 		case first := <-c.queue:
 			if err := c.round(ctx, c.gather(first)); err != nil {
 				return err

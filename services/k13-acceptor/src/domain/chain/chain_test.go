@@ -27,6 +27,15 @@ func draft(key, text string) intake.Draft {
 	}}
 }
 
+// drafts returns an entry for each key.
+func drafts(keys ...string) []intake.Draft {
+	made := make([]intake.Draft, len(keys))
+	for index, key := range keys {
+		made[index] = draft(key, "content-of-"+key)
+	}
+	return made
+}
+
 // start runs a chain over a state until the test or stop ends it.
 func start(t *testing.T, over *state) (running *chain.Chain, stop func()) {
 	t.Helper()
@@ -185,7 +194,7 @@ func TestAnEntryThatWasChangedHaltsUntilItIsRightAgain(t *testing.T) {
 		if reason := halted(t, running); reason != chain.Consistency {
 			t.Errorf("reason %s", reason)
 		}
-		over.set(func() { over.changed[0] = false })
+		over.set(func() { delete(over.changed, 0) })
 		time.Sleep(2 * time.Second)
 		if place := write(t, running, draft("1", "a")); place[0].Sequence != 0 {
 			t.Errorf("place %v", place)

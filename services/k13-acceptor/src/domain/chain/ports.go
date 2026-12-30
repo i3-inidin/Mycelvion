@@ -15,6 +15,10 @@ import (
 // them, so one of them was changed, lost or restored from outside.
 var ErrContradiction = errors.New("the stores of the evidence chain contradict each other")
 
+// ErrIncomplete is wrapped when the index lacks entries that the chain has confirmed, for example after
+// a restore of the database. The writer fills it from the log.
+var ErrIncomplete = errors.New("the index lacks entries")
+
 // Key names an entry for repeats: the component that wrote it and its idempotency key.
 type Key struct {
 	Source, Key string
@@ -41,7 +45,8 @@ type Index interface {
 	// Find returns the sequence numbers of those keys that were used before.
 	Find(ctx context.Context, keys []Key) (map[Key]uint64, error)
 	// Reserve records entries with their content, all or none, before they go to the log. It drops
-	// the content of all entries before the first one, because the log has it by now.
+	// the content of all entries before the first one, because the log has it by now. The error wraps
+	// ErrIncomplete when the index lacks the entry before the first one, so that it never gets a gap.
 	Reserve(ctx context.Context, placed []Placed) error
 	// Contents returns the content that is still recorded from a sequence number on, in order.
 	Contents(ctx context.Context, from uint64) ([][]byte, error)
@@ -51,20 +56,32 @@ type Index interface {
 	Size(ctx context.Context) (uint64, error)
 	// Leaf returns the leaf of an entry. The error wraps ErrContradiction when the index lacks it.
 	Leaf(ctx context.Context, sequence uint64) (wire.Hash, error)
+	// Search returns the places of the entries that a query selects among the first ones, up to a size,
+	// in order. The error wraps ErrIncomplete when the index lacks any of them.
+	Search(ctx context.Context, size uint64, query Query) ([]Place, error)
 	// Probe returns an error when the index cannot be written.
 	Probe(ctx context.Context) error
 }
 
-// Tree is the log with the Merkle tree over its entries.
+// Tree is the log with the Merkle tree over its entries. All that it returns is checked against the
+// tree as Size or Append have last seen it. An error wraps ErrContradiction when something is missing
+// or does not fit that tree.
 type Tree interface {
-	// Size returns the number of entries. It waits for an append that is still under way.
+	// Size returns the number of entries. The tree must contain the one seen before. Size waits for an
+	// append that is still under way.
 	Size(ctx context.Context) (uint64, error)
-	// Append adds entries and returns when they are durable and part of the tree. The error wraps
-	// ErrContradiction when they do not get the sequence numbers from first on.
+	// Append adds entries and returns when they are durable and part of a tree that contains the one
+	// before. The entries must get the sequence numbers from first on.
 	Append(ctx context.Context, first uint64, contents [][]byte) error
-	// Read returns entries of the log while it has the given size, each checked against its leaf in
-	// the tree. The error wraps ErrContradiction when an entry is missing or differs from its leaf.
-	Read(ctx context.Context, size uint64, part Section) ([][]byte, error)
+	// Read returns entries.
+	Read(ctx context.Context, part Section) ([][]byte, error)
+	// Root returns the root the tree had when it was as large as given.
+	Root(ctx context.Context, of uint64) (wire.Hash, error)
+	// Inclusion returns the proof that an entry is in the tree of a size it had (RFC 9162, 2.1.3).
+	Inclusion(ctx context.Context, sequence, of uint64) ([]wire.Hash, error)
+	// Consistency returns the proof that the tree of one size it had contains that of a smaller one
+	// (RFC 9162, 2.1.4).
+	Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error)
 	// Probe returns an error when the log cannot be written.
 	Probe(ctx context.Context) error
 }

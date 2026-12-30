@@ -1,0 +1,17 @@
+{
+  "unit": "k13-acceptor",
+  "workload": "k13",
+  "provides": [
+    "k13.evidence.v1"
+  ],
+  "calls": [
+    "k02.identity.v1"
+  ],
+  "database": true,
+  "volumes": [
+    {
+      "setting": "LOG_DIR",
+      "purpose": "The log of the evidence chain: its entries and the Merkle tree over them. Nothing else holds them."
+    }
+  ]
+}

@@ -61,10 +61,10 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	writer := chain.New(entries, log, base.Log)
-	base.Go("chain", func(ctx context.Context) error { return errors.Join(writer.Run(ctx), log.Close()) })
-	base.Health.Add("chain", writer.Ready)
-	answers := api.New(base.Name, intake.NewRules(api.Types), writer)
+	evidence := chain.New(entries, log, base.Log)
+	base.Go("chain", func(ctx context.Context) error { return errors.Join(evidence.Run(ctx), log.Close()) })
+	base.Health.Add("chain", evidence.Ready)
+	answers := api.New(base.Name, epoch, intake.NewRules(api.Types), evidence)
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{answers.Provided()}, Verifier: verifier, Recorder: answers, BodyLimit: bodyLimit,
 	})

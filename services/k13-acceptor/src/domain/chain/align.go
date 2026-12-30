@@ -26,17 +26,17 @@ func (c *Chain) align(ctx context.Context) (Head, error) {
 	if err != nil {
 		return Head{}, err
 	}
-	if c.suspect.Count > 0 {
-		if _, err := c.read(step, size, c.suspect); err != nil {
+	if c.suspect != nil {
+		if err := c.suspect(step); err != nil {
 			return Head{}, err
 		}
-		c.suspect = Section{}
+		c.suspect = nil
 	}
 	indexed, err := c.index.Size(step)
 	if err != nil {
 		return Head{}, err
 	}
-	head, err := c.common(step, size, min(size, indexed))
+	head, err := c.common(step, min(size, indexed))
 	if err != nil {
 		return Head{}, err
 	}
@@ -46,31 +46,51 @@ func (c *Chain) align(ctx context.Context) (Head, error) {
 	return c.catchUp(ctx, head, size)
 }
 
-// read returns entries of the log. A section that contradicts itself is remembered: the comparison
-// after a failure looks at the last entries only, and must not let the chain go on before this section
-// is right again.
-func (c *Chain) read(ctx context.Context, size uint64, part Section) ([]Placed, error) {
-	contents, err := c.tree.Read(ctx, size, part)
-	if err != nil {
-		if errors.Is(err, ErrContradiction) {
-			c.suspect = part
-		}
-		return nil, err
+// check looks at index and log. It returns nil when it finds no contradiction.
+type check func(ctx context.Context) error
+
+// doubt is a contradiction together with the check that found it.
+type doubt struct {
+	error
+	again check
+}
+
+// Unwrap returns the contradiction.
+func (d *doubt) Unwrap() error {
+	return d.error
+}
+
+// doubted returns a contradiction as a doubt and every other error as it is.
+func doubted(err error, again check) error {
+	if errors.Is(err, ErrContradiction) {
+		return &doubt{err, again}
 	}
-	placed, err := parse(part.First, contents)
-	if err != nil {
-		c.suspect = part
+	return err
+}
+
+// read returns entries of the log.
+func (c *Chain) read(ctx context.Context, part Section) ([]Placed, error) {
+	contents, err := c.tree.Read(ctx, part)
+	var placed []Placed
+	if err == nil {
+		placed, err = parse(part.First, contents)
 	}
-	return placed, err
+	if err != nil {
+		return nil, doubted(err, func(ctx context.Context) error {
+			_, err := c.read(ctx, part)
+			return err
+		})
+	}
+	return placed, nil
 }
 
 // common returns the head after the last entry that both stores have, and checks that it is the same
 // entry in both.
-func (c *Chain) common(ctx context.Context, size, count uint64) (Head, error) {
+func (c *Chain) common(ctx context.Context, count uint64) (Head, error) {
 	if count == 0 {
 		return Head{0, entry.Empty}, nil
 	}
-	last, err := c.read(ctx, size, Section{count - 1, 1})
+	last, err := c.read(ctx, Section{count - 1, 1})
 	if err != nil {
 		return Head{}, err
 	}
@@ -128,7 +148,7 @@ func (c *Chain) catchUp(ctx context.Context, head Head, size uint64) (Head, erro
 func (c *Chain) restore(ctx context.Context, head Head, size uint64) (Head, error) {
 	ctx, cancel := context.WithTimeout(ctx, stepLimit)
 	defer cancel()
-	placed, err := c.read(ctx, size, Section{head.Size, min(size-head.Size, restoreSize)})
+	placed, err := c.read(ctx, Section{head.Size, min(size-head.Size, restoreSize)})
 	if err != nil {
 		return Head{}, err
 	}

@@ -21,7 +21,7 @@ const MaxSize = 1<<16 - 1
 var ErrTooLarge = errors.New("the entry is larger than 65,535 bytes")
 
 // Empty is the hash of the empty tree. The first entry of an epoch has it as its predecessor.
-var Empty = hash(rfc6962.DefaultHasher.EmptyRoot())
+var Empty = Hash(rfc6962.DefaultHasher.EmptyRoot())
 
 // Entry is an entry as it is stored. Its place, epoch and leaf are not part of it, because they
 // follow from where it stands and what it says.
@@ -66,10 +66,10 @@ func Parse(content []byte) (Entry, error) {
 
 // Leaf returns the leaf hash of canonical bytes (RFC 9162, 2.1.1).
 func Leaf(content []byte) wire.Hash {
-	return hash(rfc6962.DefaultHasher.HashLeaf(content))
+	return Hash(rfc6962.DefaultHasher.HashLeaf(content))
 }
 
-// hash gives a raw SHA-256 value its contract form.
-func hash(raw []byte) wire.Hash {
+// Hash gives a raw SHA-256 value its contract form.
+func Hash(raw []byte) wire.Hash {
 	return wire.Hash("sha256:" + hex.EncodeToString(raw))
 }

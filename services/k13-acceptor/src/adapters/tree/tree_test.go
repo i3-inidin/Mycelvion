@@ -2,11 +2,13 @@ package tree_test
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/transparency-dev/tessera/api/layout"
@@ -83,7 +85,7 @@ func TestRoundsOfAnySizeKeepTheirOrder(t *testing.T) {
 	for _, part := range []chain.Section{
 		{First: 0, Count: 1}, {First: 200, Count: 600}, {First: expected - 1, Count: 1}, {First: 0, Count: expected},
 	} {
-		read, err := log.Read(t.Context(), expected, part)
+		read, err := log.Read(t.Context(), part)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,12 +121,14 @@ func TestOneProcessWrites(t *testing.T) {
 	open(t, directory)
 }
 
+// flip changes one bit in the middle of a file.
+func flip(content []byte) []byte {
+	content[len(content)/2] ^= 1
+	return content
+}
+
 func TestChangesOnTheVolumeAreFound(t *testing.T) {
 	bundle, leaves := layout.EntriesPath(0, 0), layout.TilePath(0, 0, 0)
-	flip := func(content []byte) []byte {
-		content[len(content)/2] ^= 1
-		return content
-	}
 	for name, test := range map[string]struct {
 		name string
 		edit func([]byte) []byte
@@ -141,14 +145,46 @@ func TestChangesOnTheVolumeAreFound(t *testing.T) {
 			log := open(t, directory)
 			fill(t, log, 0, 300)
 			change(t, directory, test.name, test.edit)
-			_, err := log.Read(t.Context(), 300, chain.Section{First: 0, Count: 256})
+			_, err := log.Read(t.Context(), chain.Section{First: 0, Count: 256})
 			if !errors.Is(err, chain.ErrContradiction) {
 				t.Errorf("reading the bundle: %v", err)
 			}
-			if _, err := log.Read(t.Context(), 300, chain.Section{First: 256, Count: 44}); err != nil {
+			if _, err := log.Read(t.Context(), chain.Section{First: 256, Count: 44}); err != nil {
 				t.Errorf("reading the next bundle: %v", err)
 			}
 		})
+	}
+}
+
+// Whoever changes an entry can change its leaf as well. Then it no longer fits the hashes above.
+func TestAnEntryChangedTogetherWithItsLeafIsFound(t *testing.T) {
+	directory := treetest.Volume(t)
+	log := open(t, directory)
+	fill(t, log, 0, 300)
+	change(t, directory, layout.EntriesPath(0, 0), func(content []byte) []byte {
+		return bytes.Replace(content, []byte(`{"entry":7}`), []byte(`{"entry":8}`), 1)
+	})
+	change(t, directory, layout.TilePath(0, 0, 0), func(content []byte) []byte {
+		return slices.Replace(content, 7*sha256.Size, 8*sha256.Size, hasher.HashLeaf([]byte(`{"entry":8}`))...)
+	})
+	for _, part := range []chain.Section{{First: 7, Count: 1}, {First: 200, Count: 1}} {
+		if _, err := log.Read(t.Context(), part); !errors.Is(err, chain.ErrContradiction) {
+			t.Errorf("reading entry %d: %v", part.First, err)
+		}
+	}
+}
+
+func TestATreeThatWasChangedDoesNotGrow(t *testing.T) {
+	directory := treetest.Volume(t)
+	log := open(t, directory)
+	fill(t, log, 0, 600)
+	inner := layout.TilePath(1, 0, layout.PartialTileSize(1, 0, 600))
+	change(t, directory, inner, flip)
+	if err := log.Append(t.Context(), 600, contents(600, 1)); !errors.Is(err, chain.ErrContradiction) {
+		t.Errorf("the entry after the change: %v", err)
+	}
+	if _, err := log.Size(t.Context()); !errors.Is(err, chain.ErrContradiction) {
+		t.Errorf("the size after the change: %v", err)
 	}
 }
 
@@ -202,11 +238,11 @@ func TestAFailureToWriteIsAnErrorAndPasses(t *testing.T) {
 			if err == nil || errors.Is(err, chain.ErrContradiction) {
 				t.Errorf("error %v", err)
 			}
-			if found := size(t, log); found != 2 {
-				t.Errorf("%d entries", found)
-			}
 			if err := errors.Join(os.RemoveAll(original), os.Rename(aside, original)); err != nil {
 				t.Fatal(err)
+			}
+			if found := size(t, log); found != 2 {
+				t.Errorf("%d entries", found)
 			}
 			fill(t, log, 2, 2)
 		})

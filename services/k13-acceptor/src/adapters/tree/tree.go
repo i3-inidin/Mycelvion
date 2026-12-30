@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
@@ -44,6 +45,10 @@ type Tree struct {
 	stop context.CancelFunc
 	// turn is taken by work on the log until it has really ended.
 	turn chan struct{}
+
+	mu sync.RWMutex
+	// known is the tree as it was last seen; its root is nil before the first time.
+	known state
 }
 
 // Open opens the log of an epoch below a directory and creates it when there is none. The directory
@@ -126,7 +131,8 @@ func (t *Tree) appender(ctx context.Context, options *tessera.AppendOptions) (
 	return made, reader, nil
 }
 
-// Size returns the number of entries. It waits for an append that is still under way.
+// Size returns the number of entries, after a proof that the tree contains the one seen before. It
+// waits for an append that is still under way.
 func (t *Tree) Size(ctx context.Context) (uint64, error) {
 	var size uint64
 	err := t.alone(ctx, func() (err error) {
@@ -139,13 +145,36 @@ func (t *Tree) Size(ctx context.Context) (uint64, error) {
 	return size, nil
 }
 
-// count reads the number of entries.
+// count reads the number of entries and remembers the tree they have. As long as a process runs, the
+// tree only grows: a new one that does not contain the one before is a contradiction. The first one is
+// taken as it is; k13-checkpoint compares it with the trees it has signed (K13 LLD 4.1).
 func (t *Tree) count() (uint64, error) {
 	size, err := t.size(t.ctx)
 	if err != nil {
 		return 0, fmt.Errorf("read the size of the log: %w", err)
 	}
+	before, now := t.seen(), state{size: size}
+	err = t.ask(t.ctx, now, func(ctx context.Context, all *view) (err error) {
+		if now.root, err = all.root(ctx, size); err != nil || before.root == nil {
+			return err
+		}
+		_, err = all.growth(ctx, before, now)
+		return err
+	})
+	if err != nil {
+		return 0, fmt.Errorf("tree of %d entries after one of %d: %w", size, before.size, err)
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.known = now
 	return size, nil
+}
+
+// seen returns the tree as it was last seen.
+func (t *Tree) seen() state {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.known
 }
 
 // Probe returns an error when nothing can be written to the volume.

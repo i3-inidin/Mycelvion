@@ -10,3 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The chain, the only writer of the log: places, `previous`, repeats, batches that are taken together or not at all, and how log and index come together after a failure.
 - The log as files on a volume, written by Tessera, and the index in PostgreSQL.
 - `writeEntry` and `writeBatch`, with an entry for every call that is refused.
+- `getEntry` and `searchEntries` for the component that wrote the entries.
+- `treeHead`, `inclusionProof` and `consistencyProof`.
+- A comparison with the root of the tree for every entry and proof that is answered, and for every round with the tree before it.
+- The description of the unit (`unit.json`).

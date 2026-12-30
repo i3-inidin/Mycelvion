@@ -108,7 +108,7 @@ func (a *acceptor) entries() []entry.Entry {
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	contents, err := log.Read(a.t.Context(), size, chain.Section{First: 0, Count: size})
+	contents, err := log.Read(a.t.Context(), chain.Section{First: 0, Count: size})
 	if err != nil {
 		a.t.Fatal(err)
 	}

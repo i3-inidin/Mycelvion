@@ -4,7 +4,6 @@ package index
 import (
 	"context"
 	"embed"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -16,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 )
 
 // failure is the reason callers get when the database does not answer.
@@ -73,13 +73,17 @@ func (i *Index) Find(ctx context.Context, keys []chain.Key) (map[chain.Key]uint6
 }
 
 // Reserve records entries with their content, all or none, before they go to the log, and drops the
-// content of all entries before them.
+// content of all entries before them. It leaves no gap: a database that was replaced by an older state
+// while the unit runs has to be filled from the log first.
 func (i *Index) Reserve(ctx context.Context, placed []chain.Placed) error {
 	columns, err := columnsOf(placed)
 	if err != nil {
 		return err
 	}
 	err = i.store.Write(ctx, func(tx pgx.Tx) error {
+		if err := i.complete(ctx, tx, placed[0].Sequence); err != nil {
+			return err
+		}
 		batch := &pgx.Batch{}
 		batch.Queue("DELETE FROM pending WHERE (epoch, sequence) < ($1, $2)", i.epoch, placed[0].Sequence)
 		columns.queue(batch, i.epoch)
@@ -155,7 +159,7 @@ func (i *Index) Leaf(ctx context.Context, sequence uint64) (wire.Hash, error) {
 	case err != nil:
 		return "", fmt.Errorf("leaf of entry %d: %w", sequence, err)
 	}
-	return wire.ParseHash("sha256:" + hex.EncodeToString(raw))
+	return entry.Hash(raw), nil
 }
 
 // Probe returns an error when the database takes no writes.

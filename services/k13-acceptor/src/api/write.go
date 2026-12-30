@@ -30,19 +30,22 @@ const (
 // API answers the operations of the acceptor.
 type API struct {
 	own   identity.Name
+	epoch uint64
 	rules *intake.Rules
 	chain *chain.Chain
 }
 
-// New returns the answers of a unit with this name.
-func New(own identity.Name, rules *intake.Rules, writer *chain.Chain) *API {
-	return &API{own, rules, writer}
+// New returns the answers of a unit with this name about the chain of an epoch.
+func New(own identity.Name, epoch uint64, rules *intake.Rules, entries *chain.Chain) *API {
+	return &API{own, epoch, rules, entries}
 }
 
 // Provided returns the contract with the operations that are built.
 func (a *API) Provided() server.Provided {
 	return server.Provided{Contract: Evidence, Handlers: server.Handlers{
 		"writeEntry": a.writeEntry, "writeBatch": a.writeBatch,
+		"getEntry": a.getEntry, "searchEntries": a.searchEntries,
+		"treeHead": a.treeHead, "inclusionProof": a.inclusionProof, "consistencyProof": a.consistencyProof,
 	}}
 }
 
@@ -182,6 +185,8 @@ func explain(err error) error {
 		return Catalogue.New("unavailable.not_built", problem.WithDetail(err.Error()), problem.WithCause(err))
 	case errors.Is(err, chain.ErrConflict):
 		return Catalogue.New("conflict.idempotency", problem.WithCause(err))
+	case errors.Is(err, chain.ErrNotFound):
+		return Catalogue.New("invalid.not_found", problem.WithCause(err))
 	}
 	return err
 }

@@ -4,6 +4,7 @@
 package chain_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -25,6 +26,8 @@ type state struct {
 	// chance is the probability that an operation fails; random decides.
 	chance float64
 	random *rand.Rand
+	// indexDown lets every operation of the index fail.
+	indexDown bool
 	// calls holds the names of the writing operations in their order.
 	calls []string
 
@@ -57,6 +60,12 @@ func (s *state) fails() (failed, worked bool) {
 
 // memoryIndex implements chain.Index.
 type memoryIndex struct{ *state }
+
+// fails decides like that of the state, except that the index can be down alone.
+func (i memoryIndex) fails() (failed, worked bool) {
+	failed, worked = i.state.fails()
+	return failed || i.indexDown, worked && !i.indexDown
+}
 
 func (i memoryIndex) Find(_ context.Context, keys []chain.Key) (map[chain.Key]uint64, error) {
 	i.mu.Lock()
@@ -97,7 +106,7 @@ func (i memoryIndex) Reserve(_ context.Context, placed []chain.Placed) error {
 // record adds a row, with the constraints of the real table.
 func (i memoryIndex) record(each chain.Placed) error {
 	if each.Sequence != uint64(len(i.leaves)) {
-		return fmt.Errorf("row %d after %d rows", each.Sequence, len(i.leaves))
+		return fmt.Errorf("row %d after %d rows: %w", each.Sequence, len(i.leaves), chain.ErrIncomplete)
 	}
 	i.leaves = append(i.leaves, each.Leaf)
 	if each.Key == "" {
@@ -152,13 +161,28 @@ func (i memoryIndex) Leaf(_ context.Context, sequence uint64) (wire.Hash, error)
 	return i.leaves[sequence], nil
 }
 
-func (i memoryIndex) Probe(context.Context) error { return i.probe() }
+// Search returns the places from the first one on; what else a query can name is tested with the
+// database.
+func (i memoryIndex) Search(_ context.Context, size uint64, query chain.Query) ([]chain.Place, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if failed, _ := i.fails(); failed {
+		return nil, errStore
+	}
+	if uint64(len(i.leaves)) < size {
+		return nil, fmt.Errorf("%d rows of %d: %w", len(i.leaves), size, chain.ErrIncomplete)
+	}
+	var found []chain.Place
+	for sequence := query.First; sequence < size && uint64(len(found)) < query.Limit; sequence++ {
+		found = append(found, chain.Place{Sequence: sequence, Leaf: i.leaves[sequence]})
+	}
+	return found, nil
+}
 
-// probe fails like every other operation.
-func (s *state) probe() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if failed, _ := s.fails(); failed {
+func (i memoryIndex) Probe(context.Context) error {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if failed, _ := i.fails(); failed {
 		return errStore
 	}
 	return nil
@@ -192,14 +216,14 @@ func (t memoryTree) Append(_ context.Context, first uint64, contents [][]byte) e
 	return nil
 }
 
-func (t memoryTree) Read(_ context.Context, size uint64, part chain.Section) ([][]byte, error) {
+func (t memoryTree) Read(_ context.Context, part chain.Section) ([][]byte, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if failed, _ := t.fails(); failed {
 		return nil, errStore
 	}
 	end := part.First + part.Count
-	if end > size || size > uint64(len(t.log)) {
+	if end > uint64(len(t.log)) {
 		return nil, fmt.Errorf("entries up to %d of %d: %w", end, len(t.log), chain.ErrContradiction)
 	}
 	for sequence := part.First; sequence < end; sequence++ {
@@ -210,7 +234,37 @@ func (t memoryTree) Read(_ context.Context, size uint64, part chain.Section) ([]
 	return slices.Clone(t.log[part.First:end]), nil
 }
 
-func (t memoryTree) Probe(context.Context) error { return t.probe() }
+// Root returns something made from the first entries. Real roots and proofs are tested with the files.
+func (t memoryTree) Root(_ context.Context, of uint64) (wire.Hash, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if failed, _ := t.fails(); failed {
+		return "", errStore
+	}
+	if of > uint64(len(t.log)) || len(t.changed) > 0 {
+		return "", fmt.Errorf("tree of %d entries: %w", of, chain.ErrContradiction)
+	}
+	return wire.SHA256(bytes.Join(t.log[:of], nil)), nil
+}
+
+func (t memoryTree) Inclusion(ctx context.Context, _, of uint64) ([]wire.Hash, error) {
+	root, err := t.Root(ctx, of)
+	return []wire.Hash{root}, err
+}
+
+func (t memoryTree) Consistency(ctx context.Context, _, to uint64) ([]wire.Hash, error) {
+	root, err := t.Root(ctx, to)
+	return []wire.Hash{root}, err
+}
+
+func (t memoryTree) Probe(context.Context) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if failed, _ := t.fails(); failed {
+		return errStore
+	}
+	return nil
+}
 
 // broken returns what is wrong with the chain in the log, or nil.
 func (s *state) broken() error {
