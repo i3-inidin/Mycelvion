@@ -119,6 +119,8 @@ func TestTokensThatFailACheckAreRefused(t *testing.T) {
 	s := newSetup(t)
 	stranger := namedSigner(t, "k02.access-token/main@1")
 	otherPurpose := namedSigner(t, "k19.action-token/main@1")
+	otherKey := stranger.Public().Thumbprint()
+	const account = "sa-01jx7m2c4v6b8n0m1k3j5h7g9f"
 	for name, attempt := range map[string]struct {
 		change  func(*Token)
 		signer  *jose.LocalSigner
@@ -132,9 +134,9 @@ func TestTokensThatFailACheckAreRefused(t *testing.T) {
 		"expired":                       {func(c *Token) { c.IssuedAt -= 400; c.Expires -= 400 }, s.k02, tokenType},
 		"from the future":               {func(c *Token) { c.IssuedAt += 120; c.Expires += 120 }, s.k02, tokenType},
 		"valid for an hour":             {func(c *Token) { c.Expires += 3600 }, s.k02, tokenType},
-		"bound to another key":          {func(c *Token) { c.Confirmation.Thumbprint = stranger.Public().Thumbprint() }, s.k02, tokenType},
+		"bound to another key":          {func(c *Token) { c.Confirmation.Thumbprint = otherKey }, s.k02, tokenType},
 		"agent without delegation":      {func(c *Token) { c.Actor = &Actor{Subject: agent} }, s.k02, tokenType},
-		"service account without agent": {func(c *Token) { c.Subject = "sa-01jx7m2c4v6b8n0m1k3j5h7g9f" }, s.k02, tokenType},
+		"service account without agent": {func(c *Token) { c.Subject = account }, s.k02, tokenType},
 		"malformed subject":             {func(c *Token) { c.Subject = "alice" }, s.k02, tokenType},
 	} {
 		claims := s.claimsNow()

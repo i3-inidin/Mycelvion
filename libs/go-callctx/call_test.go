@@ -39,6 +39,7 @@ func TestContextTravelsWithTheCall(t *testing.T) {
 }
 
 func TestIncompleteContextIsRefused(t *testing.T) {
+	const zeros = "00-00000000000000000000000000000000-0000000000000000-00"
 	for name, change := range map[string]func(http.Header){
 		"no purpose":         func(h http.Header) { h.Del(HeaderPurpose) },
 		"malformed purpose":  func(h http.Header) { h.Set(HeaderPurpose, "Answer a question") },
@@ -46,7 +47,7 @@ func TestIncompleteContextIsRefused(t *testing.T) {
 		"no run":             func(h http.Header) { h.Del(HeaderRun) },
 		"run of version 4":   func(h http.Header) { h.Set(HeaderRun, "7f8bbd1e-7f3a-4c1c-9f51-3b7d1d9c0a11") },
 		"no trace":           func(h http.Header) { h.Del(HeaderTrace) },
-		"empty trace":        func(h http.Header) { h.Set(HeaderTrace, "00-00000000000000000000000000000000-0000000000000000-00") },
+		"empty trace":        func(h http.Header) { h.Set(HeaderTrace, zeros) },
 		"malformed deadline": func(h http.Header) { h.Set(HeaderDeadline, "in a minute") },
 		"local deadline":     func(h http.Header) { h.Set(HeaderDeadline, "2026-12-30T10:00:00+02:00") },
 	} {

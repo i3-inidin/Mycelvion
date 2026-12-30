@@ -13,6 +13,7 @@ linters:
     - gosec
     - govet
     - ineffassign
+    - lll
     - nestif
     - revive
     - staticcheck
@@ -23,6 +24,9 @@ linters:
       statements: 60
     gocyclo:
       min-complexity: 15
+    lll:
+      line-length: 120
+      tab-width: 4
     nestif:
       min-complexity: 4
     revive:

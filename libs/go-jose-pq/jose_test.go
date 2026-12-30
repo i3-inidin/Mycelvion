@@ -118,6 +118,7 @@ func TestVerifierRefusesWhatItDidNotExpect(t *testing.T) {
 		[]byte(`{"alg":"ML-DSA-65","typ":"at+jwt","kid":"a/b@1","crit":["exp"]}`)) + "." + rest
 	doubled := encoding.EncodeToString(
 		[]byte(`{"alg":"ML-DSA-65","alg":"ES256","typ":"at+jwt","kid":"a/b@1"}`)) + "." + rest
+	changed := header + ".cGF5bG9hRA." + strings.SplitN(token, ".", 3)[2]
 	good := expect(t, "at+jwt", signer)
 	classical := good
 	classical.Algorithms = []Algorithm{ES256}
@@ -136,7 +137,7 @@ func TestVerifierRefusesWhatItDidNotExpect(t *testing.T) {
 		"algorithm none":                 {swapped, good, ErrRefused},
 		"critical extension":             {critical, good, ErrRefused},
 		"header with a double member":    {doubled, good, ErrMalformed},
-		"changed payload":                {header + ".cGF5bG9hRA." + strings.SplitN(token, ".", 3)[2], good, ErrSignature},
+		"changed payload":                {changed, good, ErrSignature},
 		"missing part":                   {header + "." + "x", good, ErrMalformed},
 		"padding":                        {token + "=", good, ErrMalformed},
 		"too long":                       {strings.Repeat("a", maxToken+1), good, ErrMalformed},

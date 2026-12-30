@@ -216,14 +216,15 @@ func (a *Authority) Bundle(context.Context) (identity.SignedBundle, error) {
 	version, withdrawn := a.version, a.withdrawn
 	a.mu.Unlock()
 	text := encode("CERTIFICATE", a.root.Raw)
-	anchor, bundle := sha256.Sum256(a.root.Raw), sha256.Sum256([]byte(text))
+	digest, bundle := sha256.Sum256(a.root.Raw), sha256.Sum256([]byte(text))
+	anchor := identity.ManifestEntry{SHA256: hex.EncodeToString(digest[:]), Subject: a.root.Subject.String()}
 	manifest, err := json.Marshal(identity.Manifest{
 		Form:          1,
 		Domain:        a.installation,
 		Hierarchy:     identity.PostQuantum,
 		Version:       version,
 		Issued:        time.Now().UTC().Format(time.RFC3339),
-		Anchors:       []identity.ManifestEntry{{SHA256: hex.EncodeToString(anchor[:]), Subject: a.root.Subject.String()}},
+		Anchors:       []identity.ManifestEntry{anchor},
 		Intermediates: []identity.ManifestEntry{},
 		Withdrawn:     withdrawn,
 		BundleSHA256:  hex.EncodeToString(bundle[:]),
