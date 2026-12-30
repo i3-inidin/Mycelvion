@@ -142,7 +142,7 @@ A standing order may carry an `inbound` rule instead of a schedule: requesters (
 
 | Failure | Behaviour |
 |---|---|
-| K18 unavailable at plan signing | Plan refused `503 k02.unavailable.signing`; nothing runs unsigned |
+| K18 unavailable at plan signing | Plan refused `503 k02.halted.keys`; nothing runs unsigned |
 | K03, K04, K16 or K11 unavailable during plan checks | Plan refused as halted (`retryable: true`); never allowed by default |
 | Crossing's consumed-`jti` store unavailable | The crossing refuses step tokens (halt), it never accepts them unchecked |
 | Fire too late (beyond `max_lateness`) | Recorded as missed by K06; no grant |

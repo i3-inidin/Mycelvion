@@ -1,0 +1,17 @@
+{
+ "contract": "k09.push.v1",
+ "version": "0.1.0",
+ "consumers": ["a system outside"],
+ "operations": [
+  {"id": "pushNote", "method": "POST", "path": "/v1/push", "security": [["pushToken"]], "parameters": [],
+   "request": {"required": true, "content": {"application/json": "note"}},
+   "responses": {"204": {}}}
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "note": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}},
+    "additionalProperties": false}
+  }
+ }
+}

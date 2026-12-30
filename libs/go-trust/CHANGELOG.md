@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Follower of the halt state with stream, polling and a limit of 30 seconds.
 - Stand-ins for K13 and K14 in tests.
 - Signatures, verification keys and data keys of K18.
+- Signatures with ES256 for systems outside the platform, for purposes that are registered exceptions.
+- An index for texts that are stored only in sealed form.
 - Tokens for calls to the next component, and the cut-off list for tokens of callers.
 - Access decisions of K03.
 - `trust.Connect`, which makes these connections from the settings of a unit.

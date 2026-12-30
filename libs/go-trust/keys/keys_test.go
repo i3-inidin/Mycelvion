@@ -76,6 +76,30 @@ func TestDualSignaturesVerify(t *testing.T) {
 	}
 }
 
+func TestASystemOutsideGetsASignatureItCanVerify(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	const purpose = "k02.external-token"
+	own := service(t, kernel, "k02", kernel.Vault.Address)
+	text, err := jose.SignCompact(ctx, own.ExternalSigner(purpose), jose.Header{Type: "JWT"}, []byte("payload"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := own.KeySet(ctx, purpose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	message, err := jose.VerifyCompact(text, jose.Expectation{
+		Type: "JWT", Algorithms: []jose.Algorithm{jose.ES256}, Key: jose.KeysOf(set, purpose),
+	})
+	if err != nil || string(message.Payload) != "payload" {
+		t.Errorf("payload %q, %v", message.Payload, err)
+	}
+	_, err = jose.SignCompact(ctx, own.ExternalSigner("k02.access-token"), jose.Header{}, nil)
+	if found := code(t, err); found != "k02.internal.bad_response" {
+		t.Errorf("a purpose of the platform is signed with ES256: %s", found)
+	}
+}
+
 func TestOnlyAStatementIsSignedWithEd25519(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	own := service(t, kernel, "k14", kernel.Vault.Address)
@@ -163,6 +187,41 @@ func TestSealedDataBelongsToItsPlace(t *testing.T) {
 	}
 	if _, err := box.Seal(ctx, nil, "person/3/name"); err != nil || kernel.Vault.Used("wrap k02.data") != 1 {
 		t.Errorf("a second value needed a new data key: %v", err)
+	}
+}
+
+func TestAnIndexFindsATextWithoutShowingIt(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k02", kernel.Vault.Address)
+	first, err := own.NewDataKey(ctx, "k02.data", "", "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := own.OpenDataKey(ctx, first.Key, first.Wrapped, "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := own.NewDataKey(ctx, "k02.data", "", "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := func(key *keys.DataKey, text, place string) string {
+		made, err := key.Index(text, place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(made)
+	}
+	want := index(first, "ada", "user")
+	if len(want) != 32 || index(again, "ada", "user") != want {
+		t.Error("the same text is not found again")
+	}
+	for _, different := range []string{
+		index(first, "eve", "user"), index(first, "ada", "mail"), index(other, "ada", "user"),
+	} {
+		if different == want {
+			t.Error("another text, place or key gives the same index")
+		}
 	}
 }
 
