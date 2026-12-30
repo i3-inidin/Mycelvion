@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -38,9 +39,8 @@ func newVisit(t *testing.T) *visit {
 	kernel := trusttest.New(t)
 	kernel.Issuer.Visit(trusttest.Visitor{Person: person, Areas: []wire.Area{"default", "works"}})
 	calls := kernel.Client("k01", tokens.Provider(kernel.Issuer.Address), nil)
-	made := &visit{ctx: servicetest.Run(t), issuer: kernel.Issuer, k02: openid.New(
-		tokens.Endpoint{Calls: calls, Address: kernel.Issuer.Address},
-		kernel.Issuer.Verifier("k01"), servicetest.Catalogue(t, "k01"))}
+	made := &visit{ctx: servicetest.Run(t), issuer: kernel.Issuer,
+		k02: connect(t, calls, kernel.Issuer.Address, kernel.Issuer.Verifier("k01"))}
 	address, proof, err := made.k02.Begin(made.ctx, signin.Wish{}, "state")
 	if err != nil {
 		t.Fatal(err)
@@ -81,15 +81,15 @@ func TestACodeBringsAPerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session := arrival.Session
-	if session.Person != person || arrival.Token.Subject != person || session.ID == "" || session.Identity == "" {
-		t.Errorf("the session is %+v", session)
+	begun := arrival.Session
+	if begun.Person != person || arrival.Token.Subject != person || begun.ID == "" || arrival.Identity == "" {
+		t.Errorf("the session is %+v", begun)
 	}
-	if !slices.Equal(session.Areas, []wire.Area{"default", "works"}) || session.Area != "default" {
-		t.Errorf("the person is in %q of %q", session.Area, session.Areas)
+	if !slices.Equal(begun.Areas, []wire.Area{"default", "works"}) || begun.Area != "default" {
+		t.Errorf("the person is in %q of %q", begun.Area, begun.Areas)
 	}
-	if session.SignedIn.IsZero() || !session.Ends.After(session.SignedIn) {
-		t.Errorf("the session is from %s to %s", session.SignedIn, session.Ends)
+	if begun.SignedIn.IsZero() || !begun.Ends.After(begun.SignedIn) {
+		t.Errorf("the session is from %s to %s", begun.SignedIn, begun.Ends)
 	}
 	if _, err := visit.k02.Redeem(visit.ctx, visit.code, visit.proof); !errors.Is(err, signin.ErrStale) {
 		t.Errorf("the code is good twice: %v", err)
@@ -115,5 +115,37 @@ func TestSomebodyWhoIsCutOffDoesNotArrive(t *testing.T) {
 	visit.issuer.Revoke("principal", person)
 	if _, err := visit.k02.Redeem(visit.ctx, visit.code, visit.proof); !errors.Is(err, signin.ErrRefused) {
 		t.Errorf("K01 lets them in: %v", err)
+	}
+}
+
+func TestASessionGivesTokensUntilItEnds(t *testing.T) {
+	visit := newVisit(t)
+	arrival, err := visit.k02.Redeem(visit.ctx, visit.code, visit.proof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := visit.k02.Renew(visit.ctx, arrival.Identity, "works")
+	if err != nil || token.Subject != person || token.Area != "works" {
+		t.Fatalf("the session gives %+v, %v", token, err)
+	}
+	if good, err := visit.k02.Good(visit.ctx, token); !good || err != nil {
+		t.Errorf("the new token is good: %t, %v", good, err)
+	}
+	visit.issuer.Fail("temporarily_unavailable")
+	_, err = visit.k02.Renew(visit.ctx, arrival.Identity, "works")
+	if failure, isProblem := problem.As(err); !isProblem || failure.Code != "k01.unavailable.provider" {
+		t.Errorf("a K02 that is halted gives %v", err)
+	}
+	visit.issuer.Fail("")
+	visit.issuer.Revoke("principal", person)
+	if good, err := visit.k02.Good(visit.ctx, token); good || err != nil {
+		t.Errorf("a revoked token is good: %t, %v", good, err)
+	}
+	if _, err := visit.k02.Renew(visit.ctx, arrival.Identity, "works"); !errors.Is(err, session.ErrOver) {
+		t.Errorf("a person who is cut off gets %v", err)
+	}
+	visit.issuer.EndSession(person)
+	if _, err := visit.k02.Renew(visit.ctx, arrival.Identity, "works"); !errors.Is(err, session.ErrOver) {
+		t.Errorf("a session that has ended gives %v", err)
 	}
 }

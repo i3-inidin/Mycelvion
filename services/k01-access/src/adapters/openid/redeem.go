@@ -16,7 +16,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
-	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
@@ -62,13 +61,11 @@ func (p *Provider) Redeem(ctx context.Context, code string, proof signin.Proof) 
 		return nil, p.refused(err)
 	}
 	arrival, err := p.receive(ctx, given.Identity, given.Access, proof.Nonce)
-	switch {
-	case errors.Is(err, callctx.ErrRevoked):
+	if errors.Is(err, callctx.ErrRevoked) {
 		return nil, fmt.Errorf("%w: %w", signin.ErrRefused, err)
-	case errors.Is(err, callctx.ErrUnverifiable):
-		return nil, p.catalogue.New("halted.provider", problem.WithCause(err))
-	case err != nil:
-		return nil, p.catalogue.New("internal.bad_response", problem.WithCause(err))
+	}
+	if err != nil {
+		return nil, p.unverified(err)
 	}
 	return arrival, nil
 }
@@ -86,9 +83,9 @@ func (p *Provider) receive(ctx context.Context, idToken, access, nonce string) (
 	if token.Subject != who.Person {
 		return nil, errors.New("the two tokens belong to different people")
 	}
-	return &signin.Arrival{Token: token, Session: &session.Session{
+	return &signin.Arrival{Token: token, Identity: idToken, Session: &session.Session{
 		ID: who.Session, Person: who.Person, Areas: slices.Sorted(slices.Values(who.Areas)), Area: token.Area,
-		SignedIn: time.Unix(who.SignedIn, 0), Ends: time.Unix(who.Expires, 0), Identity: idToken,
+		SignedIn: time.Unix(who.SignedIn, 0), Ends: time.Unix(who.Expires, 0),
 	}}, nil
 }
 

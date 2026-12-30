@@ -35,7 +35,7 @@ func (p *provider) Redeem(ctx context.Context, code string, proof signin.Proof) 
 		return nil, signin.ErrStale
 	}
 	return &signin.Arrival{
-		Session: &session.Session{Person: person}, Token: &callctx.Token{Subject: person},
+		Session: &session.Session{Person: person}, Identity: "the id_token", Token: &callctx.Token{Subject: person},
 	}, nil
 }
 
@@ -59,20 +59,22 @@ func (a attempts) Take(_ context.Context, state, browser string) (*signin.Attemp
 	return &attempt, nil
 }
 
-// sessions keeps the sessions that begin, and in whose name their entries are.
+// sessions keeps the sessions that begin, and in whose name their entries are. A sign-in needs nothing
+// else of a session.
 type sessions struct {
+	session.Store
 	begun []*session.Session
 	names []wire.Pseudonym
 }
 
 // Add implements session.Store.
-func (s *sessions) Add(_ context.Context, _ string, begun *session.Session) error {
+func (s *sessions) Add(_ context.Context, _ string, begun *session.Session, identity string) error {
+	if identity != "the id_token" {
+		return errors.New("no id_token")
+	}
 	s.begun = append(s.begun, begun)
 	return nil
 }
-
-// Remove implements session.Store.
-func (s *sessions) Remove(context.Context, string) error { return nil }
 
 // Started implements session.Journal.
 func (s *sessions) Started(ctx context.Context, _ *session.Session) error {
@@ -83,7 +85,7 @@ func (s *sessions) Started(ctx context.Context, _ *session.Session) error {
 
 // newService returns the service with stand-ins for everything around it.
 func newService(k02 *provider, kept attempts, begun *sessions) *signin.Service {
-	return signin.New("https://k02", k02, kept, session.New(begun, begun))
+	return signin.New("https://k02", k02, kept, session.New(begun, nil, begun))
 }
 
 func TestASignInRemembersWhatItNeeds(t *testing.T) {

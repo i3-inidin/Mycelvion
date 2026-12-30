@@ -1,4 +1,4 @@
-// Package openid uses K02 as the OpenID provider of K01 (K01 LLD part 4, 2; K02 LLD part 4, 3).
+// Package openid uses K02 as the OpenID provider of K01 (K01 LLD part 4, 2 and 3; K02 LLD part 4, 3 and 4).
 package openid
 
 import (
@@ -11,6 +11,7 @@ import (
 	"net/url"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
@@ -26,18 +27,28 @@ const (
 	formType = "application/x-www-form-urlencoded"
 )
 
-// Provider is K02. It implements signin.Provider.
+// Provider is K02. It implements signin.Provider and session.Provider.
 type Provider struct {
 	endpoint  tokens.Endpoint
 	verifier  *callctx.Verifier
 	catalogue *problem.Catalogue
 	// address is the one that browsers know, which is that of K01 and of K02 at the same time.
 	address string
+	// key is that of this instance. The tokens of all sessions are bound to it, and it is only in memory.
+	key *jose.LocalSigner
 }
 
 // New returns the provider. The verifier is that for the access tokens of the unit.
-func New(endpoint tokens.Endpoint, verifier *callctx.Verifier, catalogue *problem.Catalogue) *Provider {
-	return &Provider{endpoint: endpoint, verifier: verifier, catalogue: catalogue, address: verifier.Issuer}
+func New(
+	endpoint tokens.Endpoint, verifier *callctx.Verifier, catalogue *problem.Catalogue,
+) (*Provider, error) {
+	key, err := jose.GenerateLocalSigner()
+	if err != nil {
+		return nil, fmt.Errorf("key for the tokens of sessions: %w", err)
+	}
+	return &Provider{
+		endpoint: endpoint, verifier: verifier, catalogue: catalogue, address: verifier.Issuer, key: key,
+	}, nil
 }
 
 // Begin implements signin.Provider.
@@ -84,5 +95,5 @@ func (p *Provider) refused(err error) error {
 		return err
 	}
 	return p.catalogue.New("unavailable.provider",
-		problem.WithCause(fmt.Errorf("k02 refuses a sign-in of %s: %s", self, reason)))
+		problem.WithCause(fmt.Errorf("k02 refuses a request of %s: %s", self, reason)))
 }

@@ -23,12 +23,6 @@ const (
 	sessionCookie = "__Host-k01-session"
 )
 
-// signIn returns the handlers of a sign-in.
-func signIn(service *signin.Service) server.Handlers {
-	way := &signInWay{service: service}
-	return server.Handlers{"signIn": way.begin, "signedIn": way.finish}
-}
-
 // signInWay answers the operations of a sign-in.
 type signInWay struct {
 	service *signin.Service

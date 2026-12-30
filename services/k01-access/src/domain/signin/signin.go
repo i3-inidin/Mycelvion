@@ -51,8 +51,9 @@ type Attempt struct {
 // Arrival is somebody who has signed in.
 type Arrival struct {
 	Session *session.Session
-	// Token is the first access token of the person for K01.
-	Token *callctx.Token
+	// Identity is the id_token of K02, Token the first access token of the person for K01.
+	Identity string
+	Token    *callctx.Token
 }
 
 // The reasons for which a sign-in ends without a session.

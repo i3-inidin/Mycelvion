@@ -7,10 +7,10 @@ import (
 	"maps"
 	"net/http"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -26,14 +26,17 @@ var protection = http.Header{
 	"X-Content-Type-Options":       {"nosniff"},
 }
 
-// Outside returns the contracts of the outer door. The client calls K02, for what is passed on; the
-// service lets people sign in.
-func Outside(identity *client.Client, service *signin.Service) []server.Provided {
+// Outside returns the contracts of the outer door. The client calls K02, for what is passed on; the two
+// services let people sign in and keep them signed in.
+func Outside(identity *client.Client, people *signin.Service, sessions *session.Service) []server.Provided {
 	forms := reduced(Web)
 	forms["signIn"], forms["signedIn"] = asPage, asPage
+	admitted, signIn, way := &admission{sessions: sessions}, &signInWay{people}, &sessionWay{sessions}
 	return []server.Provided{
-		{Contract: Web, Handlers: signIn(service), Outside: signedOut, Forms: forms},
-		{Contract: API, Outside: signedOut, Forms: reduced(API)},
+		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: server.Handlers{
+			"signIn": signIn.begin, "signedIn": signIn.finish, "getSession": way.show, "chooseArea": way.choose,
+		}},
+		{Contract: API, Outside: admitted.to(API), Forms: reduced(API)},
 		{Contract: Identity, Handlers: passedOn(identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": asProblem,
 		}},
@@ -47,12 +50,6 @@ func reduced(provided *contract.Contract) map[string]server.Form {
 		forms[operation.ID] = asProblem
 	}
 	return forms
-}
-
-// signedOut answers everybody who has neither a session nor an access token. They get a run, as their
-// reference for support.
-func signedOut(*http.Request) (callctx.Call, error) {
-	return callctx.NewCall("system.anonymous"), Catalogue.New("forbidden.signed_out")
 }
 
 // Front is what callers from outside meet first. It protects every answer with headers, and it stands

@@ -54,12 +54,25 @@ func enter(t *testing.T, settings map[string]string) *entrance {
 	}
 }
 
-// open lets the browser send a request, and returns the answer with its text.
+// open lets the browser open an address, and returns the answer with its text.
 func (e *entrance) open(method, path string) (*http.Response, string) {
 	e.t.Helper()
-	request, err := http.NewRequestWithContext(e.t.Context(), method, e.home+path, nil)
+	return e.send(method, path, "")
+}
+
+// send lets the browser send a request with a JSON body, or none, and with pairs of a header and its
+// value.
+func (e *entrance) send(method, path, body string, header ...string) (*http.Response, string) {
+	e.t.Helper()
+	request, err := http.NewRequestWithContext(e.t.Context(), method, e.home+path, strings.NewReader(body))
 	if err != nil {
 		e.t.Fatal(err)
+	}
+	if body != "" {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	for pair := range slices.Chunk(header, 2) {
+		request.Header.Set(pair[0], pair[1])
 	}
 	response, err := e.browser.Do(request)
 	if err != nil {

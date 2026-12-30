@@ -9,16 +9,17 @@ Built so far:
 - the two doors: one for components of the platform, one for everybody outside;
 - the way of browsers and of the customer's IDM to K02;
 - errors that tell somebody outside what they can do, and nothing about the inside;
-- the sign-in over K02, which begins a session.
+- the sign-in over K02, which begins a session;
+- requests over a session, with an access token for the area in which the person works.
 
-A session does not open anything yet. Until then, every request from outside that needs a person is answered with 401 `k01.forbidden.signed_out`.
+What is not there yet: signing out, access tokens of people's own programs, and everything behind `k01.api.v1`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `k01.api.v1` | 0.5 | provided at both doors: outside for people, inside for K06; every operation answers `k01.unavailable.not_built` |
-| `k01.web.v1` | 0.2 | provided at the outer door: `signIn`, `signedIn`; every other operation answers `k01.unavailable.not_built` |
+| `k01.web.v1` | 0.2 | provided at the outer door; `signOut` answers `k01.unavailable.not_built` |
 | `k02.identity.v1` | 0.19 | called: `pushAuthorization`, `token`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
@@ -49,7 +50,9 @@ K02's configuration names K01 in `clients` as `k01`, with the redirect address `
 
 Health as in every unit. The notice `certificate for the outside` says from 14 days before its end that the certificate ends, or why a new file cannot be used; K01 then goes on with the one it has. Replacing the file is enough, K01 reads it every minute.
 
-When nobody can sign in, the log lines of `signIn` and `signedIn` say why. `k02 refuses a sign-in of s-k01: invalid_client` or `invalid_request` means that K02's configuration does not know K01 or has another redirect address.
+When nobody can sign in, the log lines of `signIn` and `signedIn` say why. `k02 refuses a request of s-k01: invalid_client` or `invalid_request` means that K02's configuration does not know K01 or has another redirect address.
+
+K01 needs K02 every two to three minutes for each session. When K02 does not answer, the sessions stay, but requests that need a new token fail with 503 until K02 is back.
 
 Somebody who reports an error has a reference, which is the run. It is on the page they saw or in the header `Mycelvion-Run`, and it leads to the log lines and evidence entries of all components.
 
@@ -61,6 +64,7 @@ Somebody who reports an error has a reference, which is the run. It is on the pa
 - K02 gets only its own cookie from the browser. The cookies of K01 never leave K01.
 - What K01 has to remember of a sign-in is in the database for ten minutes, sealed with a key of K18. The values that lead to it are there only as hashes.
 - A sign-in is good once and only in the browser that has begun it. The code of K02 is bound to a key of this one sign-in.
-- The database has the value of a session's cookie only as a hash, and the id_token behind it sealed. Nobody gets a cookie before the evidence chain has the begin of the session.
+- The database has the value of a session's cookie only as a hash, and the id_token behind it sealed. Nobody gets a cookie before the evidence chain has the begin of the session. Access tokens are only in memory.
+- A request that changes something needs a proof that only the application can know (`Mycelvion-CSRF`), and the browser must not say that it comes from another site.
 - The addresses of people's devices are neither in the log nor in the telemetry.
 - Every answer forbids other pages to show it, to read it, or to run scripts in it.

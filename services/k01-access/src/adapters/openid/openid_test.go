@@ -13,6 +13,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
@@ -37,8 +38,21 @@ func provider(t *testing.T, status int, answer any) (*openid.Provider, <-chan ur
 			Contract: tokens.Contract, Handlers: server.Handlers{"pushAuthorization": push},
 		}},
 	})
-	endpoint := tokens.Endpoint{Calls: installation.Client("k01", tokens.Provider(address), nil), Address: address}
-	return openid.New(endpoint, &callctx.Verifier{Issuer: home}, servicetest.Catalogue(t, "k01")), pushed
+	calls := installation.Client("k01", tokens.Provider(address), nil)
+	return connect(t, calls, address, &callctx.Verifier{Issuer: home}), pushed
+}
+
+// connect returns the provider for a K02 at an address.
+func connect(
+	t *testing.T, calls *client.Client, address string, verifier *callctx.Verifier,
+) *openid.Provider {
+	t.Helper()
+	made, err := openid.New(
+		tokens.Endpoint{Calls: calls, Address: address}, verifier, servicetest.Catalogue(t, "k01"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return made
 }
 
 // thumbprint returns the one of the key that a seed makes.

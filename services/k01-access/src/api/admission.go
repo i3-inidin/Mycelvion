@@ -1,0 +1,120 @@
+// Who comes in at the outer door, and in which context their request runs (K01 LLD part 4, 1 and 3).
+
+package api
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
+)
+
+const (
+	// webCaller is what the log and the evidence chain call the web application as a caller.
+	webCaller = "outside-web"
+	// proofHeader has the proof that a request comes from the web application itself.
+	proofHeader = "Mycelvion-CSRF"
+)
+
+// alone are the operations that need nobody but K01. They run during a halt and when K02 does not answer,
+// so that the application can say what is going on.
+var alone = []string{"getSession"}
+
+// purposes has the purpose of every operation that people call. What somebody calls says what for; the
+// caller cannot choose.
+var purposes = purposesOf(map[string][]string{
+	"answer-question": {"startConversation", "ask", "search", "cite"},
+	"act-on-behalf":   {"requestAgent", "getAgentRequest", "startTask", "getTask", "continueTask"},
+	"audit":           {"privacyRequest"},
+	"personal-memory": {
+		"myDelegations", "delegate", "revokeMyDelegation", "reviewMyDelegations", "myBudgets", "myAssistant",
+		"activateMyAssistant", "myReferrals", "decideMyReferral", "myStandingOrders", "signStandingOrder",
+		"revokeStandingOrder", "enrolOrderKey", "revokeOrderKey", "myInbox", "decideInboundRequest",
+		"myAgentActivity", "agentDirectory",
+	},
+	"system.sessions": {"getSession", "signOut", "chooseArea"},
+})
+
+// purposesOf turns the list around.
+func purposesOf(operations map[string][]string) map[string]string {
+	turned := map[string]string{}
+	for purpose, ids := range operations {
+		for _, id := range ids {
+			turned[id] = purpose
+		}
+	}
+	return turned
+}
+
+// admission decides who comes in at the outer door.
+type admission struct {
+	sessions *session.Service
+	// origins refuses what the browser itself says comes from another site.
+	origins http.CrossOriginProtection
+}
+
+// to returns the check for the operations of a contract.
+func (a *admission) to(provided *contract.Contract) server.Outside {
+	return func(request *http.Request) (callctx.Call, error) {
+		operation, _, found := provided.Match(request.Method, request.URL.EscapedPath())
+		if !found {
+			return callctx.Call{}, errors.New("no such operation")
+		}
+		call, err := a.admit(request, operation)
+		if err != nil {
+			return call, Catalogue.From(err)
+		}
+		return call, nil
+	}
+}
+
+// admit lets in who shows a session. Somebody without one still gets a run, as the reference for support.
+func (a *admission) admit(request *http.Request, operation *contract.Operation) (callctx.Call, error) {
+	call := callctx.NewCall(purposes[operation.ID])
+	value := cookieOf(request, sessionCookie)
+	if value == "" {
+		return call, Catalogue.New("forbidden.signed_out")
+	}
+	call.Caller = webCaller
+	if changes(operation) {
+		err := a.origins.Check(request)
+		if err == nil && !session.Proves(value, request.Header.Get(proofHeader)) {
+			err = errors.New("no valid " + proofHeader)
+		}
+		if err != nil {
+			return call, Catalogue.New("forbidden.foreign_page", problem.WithCause(err))
+		}
+	}
+	if slices.Contains(alone, operation.ID) {
+		return call, nil
+	}
+	ctx, cancel := callctx.With(request.Context(), call)
+	defer cancel()
+	token, err := a.sessions.Open(ctx, value)
+	call.Token = token
+	return call, notOpen(err)
+}
+
+// changes reports whether an operation changes something, so that a request over a session has to prove
+// that it comes from the application.
+func changes(operation *contract.Operation) bool {
+	return !slices.ContainsFunc(operation.Security, func(way []string) bool {
+		return slices.Equal(way, []string{"session"})
+	})
+}
+
+// notOpen returns the problem of a session that does not go on.
+func notOpen(err error) error {
+	switch {
+	case errors.Is(err, session.ErrOver):
+		return Catalogue.New("forbidden.signed_out", problem.WithCause(err))
+	case errors.Is(err, session.ErrForeignArea):
+		return Catalogue.New("forbidden.denied", problem.WithCause(err))
+	}
+	return err
+}

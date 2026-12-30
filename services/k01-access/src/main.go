@@ -52,13 +52,17 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	k02, box := base.Settings.Address("K02_ADDRESS"), kernel.Keys(false).Box(dataPurpose)
 	inside := kernel.Guarded(kernel.Halts(false), server.Provided{Contract: api.API})
-	sessions := session.New(postgres.NewSessions(database, box), journal.NewSessions(kernel.Evidence()))
-	provider := openid.New(
+	provider, err := openid.New(
 		tokens.Endpoint{Calls: kernel.Client(tokens.Provider(k02)), Address: k02}, inside.Verifier, api.Catalogue)
+	if err != nil {
+		return nil, err
+	}
+	sessions := session.New(
+		postgres.NewSessions(database, box), provider, journal.NewSessions(kernel.Evidence()))
+	people := signin.New(inside.Verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions)
 	outside := inside
 	outside.Log = outer.Log()
-	outside.Provided = api.Outside(kernel.Client(api.IdentityProvider(k02)),
-		signin.New(inside.Verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions))
+	outside.Provided = api.Outside(kernel.Client(api.IdentityProvider(k02)), people, sessions)
 	answering, err := base.Serve(outside)
 	if err != nil {
 		return nil, err

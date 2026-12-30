@@ -84,7 +84,7 @@ func (s *Service) arrive(ctx context.Context, attempt *Attempt, code string) (Ne
 	arrival.Session.Run = attempt.Run
 	ctx, cancel := within(ctx, attempt.Run, arrival.Token)
 	defer cancel()
-	value, err := s.sessions.Start(ctx, arrival.Session)
+	value, err := s.sessions.Start(ctx, arrival.Session, arrival.Identity)
 	if err != nil {
 		return Next{}, err
 	}
