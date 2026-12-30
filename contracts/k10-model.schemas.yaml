@@ -187,7 +187,7 @@ $defs:
     properties:
       input_tokens: { type: integer, minimum: 0 }
       output_tokens: { type: integer, minimum: 0 }
-      cost_cents: { type: number, minimum: 0, description: Exact, with fractions of a cent }
+      cost_cents: { type: number, minimum: 0, description: "Exact, with fractions of a cent" }
       estimated: { type: boolean, description: The provider gave no number of tokens; K10 counted them }
   GenerationResult:
     type: object

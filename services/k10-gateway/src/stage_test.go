@@ -29,6 +29,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/budget"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/carrier"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
 )
@@ -64,6 +66,8 @@ type stage struct {
 	carrier   *eventstest.Transport
 	directory *directory
 	registry  *admissions
+	outlet    *outlet
+	purse     *purse
 
 	mu    sync.Mutex
 	heard []events.Event
@@ -81,6 +85,10 @@ func start(t *testing.T) *stage {
 	made.registry = &admissions{
 		neighbour: neighbour{catalogue: servicetest.Catalogue(t, "k04")}, models: map[string][]string{},
 	}
+	made.outlet = &outlet{neighbour: neighbour{catalogue: api.Catalogue}}
+	made.purse = &purse{
+		neighbour: neighbour{catalogue: servicetest.Catalogue(t, "k16")}, most: 1_000, bookings: map[string]*booking{},
+	}
 	made.Rules.Allow(func(asked trusttest.Asked) bool {
 		return asked.Subject == administrator && asked.Action == "model.manage" &&
 			slices.Contains([]string{"installation", "area/" + string(area)}, asked.Resource.ID)
@@ -95,6 +103,12 @@ func start(t *testing.T) *stage {
 	})
 	settings["K04_ADDRESS"] = made.provide("k04", registry.Contract, server.Handlers{
 		"checkAdmission": made.registry.check,
+	})
+	settings["K10_ADAPTER_ADDRESS"] = made.provide("k10-adapter", carrier.Contract, server.Handlers{
+		"embedAt": made.outlet.embedAt,
+	})
+	settings["K16_ADDRESS"] = made.provide("k16", budget.Contract, server.Handlers{
+		"reserve": made.purse.reserve, "commit": made.purse.commit, "release": made.purse.release,
 	})
 	made.unit = made.Start(component(), settings)
 	made.unit.Address()
@@ -154,12 +168,21 @@ type caller struct {
 // as returns a component; without a person it calls on its own account.
 func (s *stage) as(workload string, person wire.Pseudonym) *caller {
 	s.t.Helper()
-	provider := client.Provider{Workload: "k10", Address: s.unit.Address(), Contract: api.Model}
 	if person == "" {
-		return &caller{s, s.Client(workload, provider, nil), nil}
+		return &caller{s, s.Client(workload, s.provider(), nil), nil}
 	}
-	token := &callctx.Token{Subject: person, Area: area}
-	return &caller{s, s.Client(workload, provider, s.Issuer.Session(*token)), token}
+	return s.with(workload, callctx.Token{Subject: person, Area: area})
+}
+
+// with returns a component that calls with a token.
+func (s *stage) with(workload string, token callctx.Token) *caller {
+	s.t.Helper()
+	return &caller{s, s.Client(workload, s.provider(), s.Issuer.Session(token)), &token}
+}
+
+// provider describes the gateway for those who call it.
+func (s *stage) provider() client.Provider {
+	return client.Provider{Workload: "k10", Address: s.unit.Address(), Contract: api.Model}
 }
 
 // call calls an operation and returns the code of a refusal.

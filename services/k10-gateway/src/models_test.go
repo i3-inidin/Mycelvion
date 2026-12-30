@@ -23,12 +23,13 @@ func (s *stage) stock() {
 	house.Location, house.Program = "local", "k10-vllm"
 	home, vectors := model("home", "house"), model("vectors", "house")
 	home.DataClasses = append(home.DataClasses, "restricted")
-	vectors.Capabilities = []string{"embedding"}
+	vectors.Capabilities, vectors.DataClasses = []string{"embedding"}, home.DataClasses
 	s.as("k01", administrator).add([]catalogue.Provider{provider("example"), house},
 		[]catalogue.Model{model("large", "example"), model("small", "example"), home, vectors})
-	for _, model := range []string{"large", "small", "vectors"} {
+	for _, model := range []string{"large", "small"} {
 		s.registry.admit(model, "internal", "confidential")
 	}
+	s.registry.admit("vectors", vectors.DataClasses...)
 	s.registry.admit("home", "internal", "restricted")
 	s.Rules.Allow(func(trusttest.Asked) bool { return true })
 }

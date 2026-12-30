@@ -26,7 +26,7 @@ type Candidate struct {
 	Offer
 	// Score is the quality for the task type; zero for a model that was named and never measured.
 	Score float64
-	// Cost is what the call costs at most by the estimate, in cents of a euro.
+	// Cost is what the call costs at most by the estimate, in cents of a euro with fractions.
 	Cost float64
 }
 

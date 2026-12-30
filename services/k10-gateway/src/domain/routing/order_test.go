@@ -143,8 +143,8 @@ func TestAProviderThatIsDownIsNoCandidate(t *testing.T) {
 		t.Errorf("refused with %s", route.Refusal())
 	}
 	_, _, route = routed(t, world{}, measured(), call)
-	if cost := route.Candidates[0].Cost; cost < 3.29 || cost > 3.31 { // 1,000 in for 300 and 2,000 out for 1,500
-		t.Errorf("the call costs %f cents at most", cost)
+	if cost := route.Candidates[0].Cost; cost != 3.3 { // 1,000 in for 300 and 2,000 out for 1,500
+		t.Errorf("the call costs %v cents at most", cost)
 	}
 }
 

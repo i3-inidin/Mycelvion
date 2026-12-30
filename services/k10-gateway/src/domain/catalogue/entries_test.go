@@ -92,3 +92,22 @@ func TestResultsDecideTheState(t *testing.T) {
 		t.Errorf("a withdrawn model is %s", got.State)
 	}
 }
+
+func TestCostsAreRoundedUp(t *testing.T) {
+	output := 1_500.0
+	for _, test := range []struct {
+		prices        Prices
+		input, output int
+		cost          float64
+	}{
+		{Prices{InputPerMTok: 300, OutputPerMTok: &output}, 1_000, 2_000, 3.3},
+		{Prices{InputPerMTok: 300, OutputPerMTok: &output}, 1, 0, 0.0003},
+		{Prices{InputPerMTok: 2}, 1, 0, 0.0001}, // a fiftieth of the smallest amount
+		{Prices{InputPerMTok: 2}, 0, 5, 0},
+		{Prices{}, 1_000, 1_000, 0},
+	} {
+		if cost := test.prices.Cost(test.input, test.output); cost != test.cost {
+			t.Errorf("%d in and %d out cost %v, expected %v", test.input, test.output, cost, test.cost)
+		}
+	}
+}

@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k10.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.3.0
+version: 0.3.1
 description: >
   Errors of the model gateway (K10 LLD 3 and 7). Codes that every component has are in
   error-reasons.yaml. The last ones tell the gateway why a call to a provider failed; a caller of
@@ -15,8 +15,8 @@ errors:
     evidence: true
     person_message: not_allowed
     admin_message: >
-      No model is allowed for this task type and data class, or none of the allowed ones is
-      healthy. The candidates and why each was left out are in the evidence entry.
+      No model may take this task type and data class. The evidence entry says why each one was
+      left out.
     alert: warning
   - code: forbidden.budget
     status: 403

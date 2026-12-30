@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
 )
 
 // neighbour is a component that a test lets fail.
@@ -53,8 +54,12 @@ func (n *neighbour) questions() int {
 
 // provide starts the stand-in of a component and returns its address.
 func (s *stage) provide(component string, provided *contract.Contract, handlers server.Handlers) string {
+	catalogue := api.Catalogue
+	if component != "k10-adapter" {
+		catalogue = servicetest.Catalogue(s.t, component)
+	}
 	return s.Serve(component, server.Settings{
-		Catalogue: servicetest.Catalogue(s.t, component), Verifier: s.Issuer.Verifier(component),
+		Catalogue: catalogue, Verifier: s.Issuer.Verifier(component),
 		Provided: []server.Provided{{Contract: provided, Handlers: handlers}},
 	})
 }
