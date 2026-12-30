@@ -184,9 +184,16 @@ $defs:
     type: object
     required: [state, reason]
     properties:
-      state: { type: string, enum: [suspended, revalidation, admitted, revoked] }
+      state:
+        description: revalidation is only for an agent of the platform, because K08 tests nothing else
+        type: string
+        enum: [suspended, revalidation, admitted, revoked]
       reason: { $ref: "#/$defs/Reason" }
-      incident: { $ref: "common.yaml#/$defs/Id" }
+      incident:
+        description: >
+          Incident of K21 behind the change. A revalidation needs one, because K08 tests with its cases;
+          one incident leads to one revalidation of an admission.
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
       revalidation_run:
         description: K08 run that passed; required to restore from revalidation
         allOf: [{ $ref: "common.yaml#/$defs/Id" }]
@@ -212,6 +219,16 @@ $defs:
           incident:
             description: Incident of K21 that led to the last change
             allOf: [{ $ref: "common.yaml#/$defs/Id" }]
+          revalidation:
+            description: >
+              In state revalidation, as soon as K08 has reported how the agent did with the cases of the
+              incident. When it passed, the responsible person can restore the admission with this run.
+            type: object
+            required: [test_run, result, reported]
+            properties:
+              test_run: { $ref: "common.yaml#/$defs/Id" }
+              result: { type: string, enum: [passed, failed] }
+              reported: { $ref: "common.yaml#/$defs/Timestamp" }
           changed: { $ref: "common.yaml#/$defs/Timestamp" }
           evidence:
             description: Entry of the last change; missing for a moment after a change that nobody asked for, e.g. expiry
