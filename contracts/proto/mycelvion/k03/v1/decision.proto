@@ -77,6 +77,8 @@ message DecideBatchRequest {
   string action_type = 4;
   SessionFlags session = 5;
   string channel = 6;
+  // For every item; the caller asks only about items somebody else proposed or declared.
+  optional bool second_person = 7;
 }
 
 message RuleList {

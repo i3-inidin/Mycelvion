@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.openapi.yaml contracts/k03-decision.schemas.yaml by tools/contracts/generate.py",
  "contract": "k03.decision.v1",
- "version": "0.6.0",
+ "version": "0.8.0",
  "consumers": [
   "k01",
   "k02",
@@ -959,6 +959,7 @@
        "Secret",
        "HaltScope",
        "PolicySet",
+       "RuleSet",
        "AuditScope",
        "CostScope"
       ]
@@ -1095,7 +1096,7 @@
     }
    },
    "k03-decision.ActionType": {
-    "description": "For the actions package.write, package.change and package.delete: the action type of the package, e.g. hr.leave-request (ADR-0023)\n",
+    "description": "For the actions package.write, package.change and package.delete: the action type of the package, e.g. hr.leave-request (ADR-0023); for action.approve the type of the action that waits\n",
     "type": "string",
     "pattern": "^[a-z][a-z0-9_.-]{0,126}$"
    },
@@ -1172,6 +1173,10 @@
      },
      "data_class": {
       "$ref": "#/$defs/k03-decision.DataClass"
+     },
+     "second_person": {
+      "description": "The request is the approval by a second person, for every item; the caller asks only about items somebody else proposed or declared\n",
+      "type": "boolean"
      },
      "action_type": {
       "$ref": "#/$defs/k03-decision.ActionType"
