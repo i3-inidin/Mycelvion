@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.6.0
+version: 0.7.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -24,7 +24,7 @@ names:
   # Names for more than log lines. Their values are names and references, never texts.
   - { name: operation, place: all, holds: "Operation of a contract, or unknown" }
   - { name: caller, place: all, holds: Workload that sent a request }
-  - { name: provider, place: all, holds: Workload that got a request }
+  - { name: provider, place: all, holds: "Workload that got a request, or a provider of models by its name in the catalogue of K10" }
   - { name: code, place: all, holds: "Error code, or ok" }
   - { name: origin, place: all, holds: Error code of the first cause in another component }
   - { name: run, place: steps, holds: Identifier of the run }

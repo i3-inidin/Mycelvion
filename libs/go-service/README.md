@@ -9,6 +9,8 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `unit` | Start, settings, enrolment, health, orderly end |
 | `server` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
+| `answers` | Keeps answers of another component for as long as it allows, and asks once for all calls that need the same |
+| `eventstream` | Reads Server-Sent Events of our own components and of systems outside |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands between a program that is not ours and the installation, in both directions, with the identity of the program |
 | `telemetry` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
@@ -35,7 +37,7 @@ A request passes these checks in this order; the first that fails gives the code
 
 The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`. A caller from outside without proof leaves only a line in the log, because otherwise anybody could fill the evidence chain.
 
-A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
+A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. With `Events.StayAlive` it sends a sign of life while there is no news. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
 
 ## Contracts
 
@@ -88,4 +90,5 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 - An error answer names the field that does not fit, never its value. The cause stays in the log, where pseudonyms of people and e-mail addresses are covered.
 - A companion lets in only the workloads that use its program and records everyone else. It tells the program the caller in the header `Mycelvion-Caller`, whatever the caller has written there. It is the only way to the program; whoever runs the program makes sure of that.
 - `server.ListenPlain` is the only listener without TLS. It is for the calls of a program to its companion, at an address that nobody else reaches.
+- Answers that are kept are asked for on the component's own account, never with the token of the person whose call needs them first, because others get them too.
 - A client uses an answer only when it matches the provider's contract, and does not follow redirects. In a stream it checks every event and ends the stream when nothing comes for longer than the caller allows.
