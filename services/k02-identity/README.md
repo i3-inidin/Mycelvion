@@ -14,7 +14,7 @@ Built so far:
 - the service at which the IDM pushes its people (SCIM 2.0);
 - the comparison with the directory of the IDM at regular intervals, which notices who has left.
 
-The program runs as one of several units, which share a database. Each has a description of its own (`unit.json`, `unit.directory.json`), and `MYCELVION_K02_UNIT` says which one an instance is:
+The program runs as one of several units, which share a database. Each has a description of its own (`unit.json`, `unit.directory.json`, `unit.reconciler.json`), and `MYCELVION_K02_UNIT` says which one an instance is:
 
 | Unit | Certified as | Answers |
 |---|---|---|
@@ -68,6 +68,16 @@ The configuration is a JSON document of the contract [`k02.configuration.v1`](..
 `services` lists the components that may act without a person, by the name in their certificate. A component that is not listed gets no token of its own.
 
 With several areas, each connection also says which groups lead to which area: `"areas": [{ "group": "<identifier at the IDM>", "area": "works" }]`.
+
+### Giving people a role of the platform
+
+Administrators, auditors and others with a special duty are recognised by a role, such as `policy-admins`; the rules of K03 name them all. A group at the IDM gives such a role to its members:
+
+```json
+"roles": [{ "group": "<identifier at the IDM>", "role": "policy-admins" }]
+```
+
+It belongs to a connection, like `areas`. With several areas, each entry also names the `area` in which the role holds; for two areas it needs two entries. An IDM whose group has the name of the role as its identifier needs no entry. As soon as one entry gives a role, a group that is only called like it does not give it any more.
 
 ### Letting people sign in
 

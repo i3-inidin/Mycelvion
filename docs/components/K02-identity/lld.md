@@ -106,7 +106,7 @@ erDiagram
 | `membership` | person, group (the IDM's immutable identifier), source `scim / jit / reconcile` | |
 | `revocation` | kind, id, `revoked_before`, recorded | The latest cut-off of everything that was ever cut off, for the list in 6.4 |
 | `comparison` | issuer, due, compared, failed, notice | When the reconciler compares an IDM next, and how it went last (6.3) |
-| `missing_group` | issuer, group_id, since | Groups of the configuration that the IDM does not have (6.3) |
+| `missing_group` | issuer, group_id, since, told | Groups of the configuration that the IDM does not have, and whether K21 has heard of it (6.3) |
 | `service_account`, `service_account_user` | see [part 3](lld-service-accounts.md) | Organisational agents (ADR-0025) |
 | `external_party` | pseudonym, conversation, channel, level `E0 / E1 / E2`, reference_enc, domain, partner, expires | One conversation only, deleted at expiry ([K01 part 2](../K01-access/lld-external.md)) |
 | `registered_partner` | id, name, area, reference, domain, key (certificate thumbprint or JWK), scope[], contact_owner, approved_by[2], state, expires | Registered with four eyes; key rotation and revocation like clients |
@@ -128,6 +128,17 @@ All writes to `person.state`, `delegation`, `task_grant`, `task_plan`, `standing
 Every person, group, agent and service has one or more **areas** (I-15). A token carries **exactly one** area. A person in two areas gets two tokens when needed; a delegation is always in the agent's single area. Agent definitions belong to exactly one area.
 
 The configuration (7.3) names the areas. With one area, the normal case, everybody belongs to it. With several, the IDM's groups decide: a person belongs to the areas of all their mapped groups, and somebody without a mapped group has no area and cannot sign in.
+
+### 3.4 Roles
+
+The rules of K03 know people by the groups in their facts, and some of these groups are roles of the platform, such as `policy-admins`. An IDM seldom has a group with just this identifier. So the configuration can say, per connection, which group has which role, and with several areas also where. `getFacts` answers:
+
+- `roles`: every role of the person with its area, as far as the person belongs to that area;
+- `groups`: the identifiers of their groups, and the names of the roles that hold in **every** area of the person. With one area, the normal case, these are all their roles, and a rule needs nothing else.
+
+With several areas, K03 adds the roles that hold in the area of the token. As long as it does not, somebody with two areas has less than they should, never more.
+
+A role that the configuration gives comes from nowhere else: a group that is only called like it does not count any more, because at some IDMs people may name groups. Without such an entry, a group whose identifier is the name of the role has it.
 
 **Moving between areas.** When the group-to-area mapping removes a person from an area (a mover), K02 treats it like a cut-off for that area only: delegations, standing orders and inbound orders of the person in the left area are revoked (`revoked_before` for the area, reason `area_change`), running sessions there end within the token lifetime, and K01 tells the person what ended. Conversations stay readable for the person only as long as K17's retention for the area allows; personal memory (K12) belongs to the person and moves with them. Agents the person owns or is responsible for in the left area go through 6.5.
 
@@ -337,7 +348,7 @@ If an IDM does not support SCIM (or as a supplement), a person who signs in and 
 
 - **With SCIM:** from somebody whom SCIM keeps, a listing only takes away, because an IDM can push that a person may not use the platform any more and still list them. Their groups come with the listing if the IDM does not push groups.
 - **Nested groups:** SCIM from Entra ID provisions direct members only. The listing must therefore name the groups above a group as well (Keycloak does); K02 stores the effective membership.
-- **Mapped groups** (allowed groups, group-to-area mapping, administrator groups, "standing orders enabled") are referenced by the IDM's immutable group object id, never by display name; a rename changes nothing. If a mapped group disappears at the IDM, its memberships are not removed silently: the comparison has the finding `mapped_group_missing` (high, for K21), the health report names the group, and K02 keeps the last known state for 24 h, then removes it.
+- **Mapped groups** (allowed groups, group-to-area mapping, groups with a role, "standing orders enabled") are referenced by the IDM's immutable group object id, never by display name; a rename changes nothing. If a mapped group disappears at the IDM, its memberships are not removed silently: the comparison has the finding `mapped_group_missing`, K21 hears of it once (7.2), the health report names the group, and K02 keeps the last known state for 24 h, then removes it.
 - **Not believed:** a listing without anybody, and one whose identifiers are not those of the sign-ins. Nothing changes then, and an administrator has to look at the connection. Nor does K02 start with a `listing` that has neither `allowed_groups` nor `scim` beside it, because that would take the platform from everybody.
 - **Newer changes win:** whoever has changed since the IDM was asked stays as they are until the next comparison.
 - **Evidence:** each correction is an entry `k02.person` with the source `reconcile` and an event, like every change of the directory (7.2). Each comparison is one entry `k02.reconcile` with the number of corrections, in the same run; of a series of failures only the first one has an entry. Every 100 corrections it waits until they are proven, so a sign-in never waits long behind it.
@@ -391,9 +402,9 @@ What needs a person goes to K21 as the event `k02.finding`: an orphaned agent wi
 
 ### 7.3 Configuration
 
-Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, allowed groups (6.2), hashes of the SCIM tokens and whether the IDM pushes its groups (6.1), group → area mapping, the units of K01 over which people sign in, with their redirect addresses and scopes, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, where and how often the reconciler reads (6.3), allowed audiences per scope, and the components that may act on their own account, with their scopes and areas.
+Per installation (GitOps, ADR-0017): IDM connections, each with a **pinned channel** (issuer, discovery URL and trust anchor, the certificates of the IDM's authority, set by an administrator; [part 4](lld-sign-in.md), 1; a changed anchor needs an administrator action and is evidenced) and its capability class, allowed groups (6.2), hashes of the SCIM tokens and whether the IDM pushes its groups (6.1), group → area mapping, group → role mapping (3.4), the units of K01 over which people sign in, with their redirect addresses and scopes, autonomy policies per area, lifetimes (only lower than the defaults), review intervals, where and how often the reconciler reads (6.3), allowed audiences per scope, and the components that may act on their own account, with their scopes and areas.
 
-It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, or that maps a group or lists a component twice. Without a connection or without a unit of K01 it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
+It is one JSON document (contract `k02.configuration.v1`) in the file that `MYCELVION_K02_CONFIGURATION_FILE` names. K02 does not start with a document that breaks the contract, that names an area nobody defined, that leaves open in which of several areas a role holds, or that maps a group to an area or lists a component twice. Without a connection or without a unit of K01 it runs, and nobody can sign in; so the platform can be installed before the IDM is connected.
 
 ### 7.4 Halts
 
@@ -451,6 +462,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | L02-4 | SCIM library or own layer | Decided: own layer. K02 keeps few attributes of a person and ignores the rest, so a library for whole resources would bring more than it saves. No compliance suite runs in CI yet |
 | L02-5 | User context for targets other than Microsoft 365 | Stage 1: Microsoft 365 only (session-bound OBO, narrowed application permission); Google via domain-wide delegation narrowed per scope in K09, reviewed separately |
 | L02-7 | Passkeys cannot sign ML-DSA yet | Dual signature on standing orders (passkey and K18 order key, [part 2](lld-task-plans.md), 7); drop the K18 half when authenticators support ML-DSA |
+| L02-10 | Where the token of the person's IDM session is while the session lasts. 5.6 keeps it in memory only. But `k02-token` runs at least twice and without state (7.1), so the question of K09 or K11 can reach another instance than the sign-in did. The token also ends after 60 to 90 minutes, a session after 8 h | Sealed in the database, beside the session, with a data key of its own that K18 wraps and that goes with the session; after its end a silent sign-in at the IDM for a new one. ADR-0020 says "in memory", so this needs a decision |
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |
 
 ---
@@ -464,5 +476,6 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | SCIM answers for people only; the operations for groups do not exist yet | One piece after the other | They are built |
 | The reconciler reads SCIM only: not Microsoft Graph, not the Admin SDK of Google, and no manager | K02 cannot prove itself there yet ([part 4](lld-sign-in.md), 5) | Decided, and built with K18 |
 | No "strict" mode, no comparison of "standing orders enabled" with the scope in Exchange | Both are about agents | Agents are built |
-| A finding of the reconciler is in the evidence chain and in the health report only | The contracts of K21 have no operation with which K02 could report it | K21 is built |
+| Of the findings in 7.2, K21 hears only of a missing mapped group. A changed trust anchor is in the health report only | The others are about agents; for a changed trust anchor there is no evidence type, and no event leaves without its proof | Agents are built; the type exists |
+| Nobody gets a user assertion (5.6): `releaseUserAssertion` answers `not_built`, and K09 treats such a source as one that did not answer | It is open where the token of the IDM is (L02-10), and Entra ID cannot be connected yet ([part 4](lld-sign-in.md), 5) | Both are decided |
 | Classical algorithms towards the IDM, and what an IDM must offer until Go 1.28 | [Part 4](lld-sign-in.md), section "Deviations" | See there |
