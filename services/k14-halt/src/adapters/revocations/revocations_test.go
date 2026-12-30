@@ -15,13 +15,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/halts"
 )
 
-// start returns a stand-in for K19 and how K14 has it revoke tokens.
+// start returns a stand-in for K19 and how K14 has it revoke tokens: by its certificate alone.
 func start(t *testing.T) (*revocationstest.Service, deliver.Revoke) {
 	t.Helper()
 	kernel := trusttest.New(t)
 	service := revocationstest.Start(t, kernel)
-	itself := kernel.Issuer.Session(callctx.Token{Subject: halts.Itself})
-	return service, revocations.At(kernel.Client("k14", revocations.Provider(service.Address), itself))
+	return service, revocations.At(kernel.Client("k14", revocations.Provider(service.Address), nil))
 }
 
 // of returns the follow-up of a halt.

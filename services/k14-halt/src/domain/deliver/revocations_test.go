@@ -12,7 +12,7 @@ import (
 // toTokens is a courier to K19.
 func toTokens(s *stage, log *slog.Logger) *Courier {
 	return NewRevocations(s.node, func(ctx context.Context, revocation halts.Revocation) error {
-		s.calledIn(ctx, revocation.Origin)
+		s.calledIn(ctx, halts.Origin{Run: revocation.Origin.Run, Purpose: "system.revocations"})
 		return s.take(revocation.Target)
 	}, log)
 }

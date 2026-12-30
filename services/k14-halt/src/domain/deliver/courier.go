@@ -96,7 +96,7 @@ func (c *Courier) deliver(ctx context.Context) error {
 }
 
 // inRun returns the context of a call that K14 makes on its own account because of a change: in the run
-// that has brought the change about, and for the same purpose.
+// that has brought the change about.
 func inRun(ctx context.Context, origin halts.Origin) (context.Context, context.CancelFunc) {
 	call := callctx.NewCall(origin.Purpose)
 	call.Run = origin.Run

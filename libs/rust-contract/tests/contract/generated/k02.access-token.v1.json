@@ -58,7 +58,7 @@
    },
    "document": {
     "title": "K02 access token claims (contract k02.access-token.v1)",
-    "description": "Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ML-DSA-65 per RFC 9964 via K18 key k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match. Tokens an agent uses are step tokens: single use for one step of a signed task plan and its target, consumed by the receiving crossing (ADR-0020). Version 0.3.2. Licence AGPL-3.0-only.\n",
+    "description": "Claims of the JWT access token (RFC 9068 profile, typ at+jwt, ML-DSA-65 per RFC 9964 via K18 key k02.access-token). K02 LLD, section 4. Verifiers reject tokens that do not match. Tokens an agent uses are step tokens: single use for one step of a signed task plan and its target, consumed by the receiving crossing (ADR-0020). Version 0.3.3. Licence AGPL-3.0-only.\n",
     "x-mycelvion-contract": "k02.access-token.v1",
     "x-mycelvion-consumers": [
      "all"
@@ -114,7 +114,7 @@
       "$ref": "#/$defs/common.Id"
      },
      "stp": {
-      "description": "Step binding; mandatory when an agent is in the actor chain. The receiving crossing consumes the jti once and checks that the request matches the step's action and target. For an assistant step (crossing k05) K05 obtains derived step tokens for its own calls to K09 and K10; they carry the same pln, n and att plus drv, and K05 as the outer actor.\n",
+      "description": "Step binding; mandatory when an agent is in the actor chain. The receiving crossing consumes the jti once and checks that the request matches the step's action and target. For an assistant step (crossing k05) K05 obtains derived step tokens for its own calls to K09 and K10; they carry the same pln, n and att plus drv, and K05 as the outer actor. A token for k03, k13, k16 or k19 also carries the step it is about: the component that was called for the step exchanges its token for one for the components that decide about it or prove it. They do not consume it, because it permits nothing but a question or an entry (K02 LLD part 2, 4.4).\n",
       "type": "object",
       "required": [
        "pln",

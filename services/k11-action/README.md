@@ -15,7 +15,7 @@ Every operation answers `k11.unavailable.not_built` until it is built; identity,
 | Contract | Version | Role |
 |---|---|---|
 | `k11.action.v1` | 0.7 | provided |
-| `k11.events.v1` | 0.5 | published |
+| `k11.events.v1` | 0.6 | published |
 | `k11.action-types.v1` | 0.5 | embedded; the types of actions of the product |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 

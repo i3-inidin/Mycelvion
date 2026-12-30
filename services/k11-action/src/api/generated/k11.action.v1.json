@@ -528,10 +528,10 @@
    "summary": "Rule documents with state (people; rule.read) or those in force (K20)",
    "security": [
     [
-     "accessToken",
      "mtls"
     ],
     [
+     "accessToken",
      "mtls"
     ]
    ],
@@ -753,10 +753,10 @@
    "summary": "Dry run: what the rulebook would say; no state, no token, no execution",
    "security": [
     [
-     "accessToken",
      "mtls"
     ],
     [
+     "accessToken",
      "mtls"
     ]
    ],
