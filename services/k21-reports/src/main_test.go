@@ -12,7 +12,7 @@ import (
 // there, which must not stop the unit.
 func TestContracts(t *testing.T) {
 	settings := storetest.Settings(t, servicetest.New(t))
-	settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
+	settings["EVENTS_ADDRESS"], settings["K04_ADDRESS"] = "127.0.0.1:1", "https://127.0.0.1:1"
 	settings["CONFIGURATION_FILE"] = configuration
 	contracttest.Check(t, contracttest.Unit{Component: component(), Settings: settings})
 }

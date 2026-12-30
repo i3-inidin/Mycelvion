@@ -11,8 +11,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
 
-// Purpose is that of everything K21 does on its own account (contract k03.catalogues.v1).
-const Purpose = "system.incidents"
+const (
+	// Purpose is that of everything K21 does on its own account (contract k03.catalogues.v1).
+	Purpose = "system.incidents"
+	// MostOwners is the number of people that an incident can name.
+	MostOwners = 20
+)
 
 // State says where an incident stands.
 type State string
@@ -110,9 +114,10 @@ func (i *Incident) Takes(signal signals.Signal, window time.Duration) bool {
 }
 
 // ForOperations reports whether operations has to know of the incident besides those who answer for
-// it: it is critical, or an agent has nobody any more, or there is nobody to tell.
+// it: it is critical, or an agent has nobody any more, or there is nobody to tell, or there can be more
+// people than the incident names.
 func (i Incident) ForOperations() bool {
-	return i.Severity == rules.Critical || i.OwnersUnknown || len(i.Owners) == 0 ||
+	return i.Severity == rules.Critical || i.OwnersUnknown || len(i.Owners) == 0 || len(i.Owners) == MostOwners ||
 		i.Kind == signals.AgentOrphaned || i.Kind == signals.AgentGraceEnded
 }
 

@@ -18,14 +18,23 @@ const agent wire.Pseudonym = "a-01h2xcejqtf2nbrexx3vqjhp41"
 // noon is the time of the first signal in the tests.
 var noon = time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)
 
-// memory keeps the ledger of a test. A change takes effect without a transaction.
+// memory keeps the ledger of a test.
 type memory struct {
-	rules []rules.InForce
-	steps []Step
+	rules   []rules.InForce
+	steps   []Step
+	planned []Work
 }
 
-func (m *memory) Within(_ context.Context, work func(ledger Ledger) error) error { return work(m) }
-func (m *memory) Lock(context.Context, string) error                             { return nil }
+func (m *memory) Within(_ context.Context, work func(ledger Ledger) error) error {
+	before := *m
+	err := work(m)
+	if err != nil {
+		*m = before
+	}
+	return err
+}
+
+func (m *memory) Lock(context.Context, string) error { return nil }
 
 func (m *memory) Known(_ context.Context, signal wire.ID) (bool, error) {
 	return slices.ContainsFunc(m.steps, func(each Step) bool { return each.Signal.ID == signal }), nil
@@ -64,6 +73,41 @@ func (m *memory) Save(_ context.Context, step Step) error {
 	return nil
 }
 
+func (m *memory) Incident(_ context.Context, id wire.ID) (*incidents.Incident, error) {
+	for _, each := range slices.Backward(m.steps) {
+		if each.Incident.ID == id {
+			return &each.Incident, nil
+		}
+	}
+	return nil, nil
+}
+
+func (m *memory) Hold(ctx context.Context, id wire.ID) (*incidents.Incident, error) {
+	return m.Incident(ctx, id)
+}
+
+func (m *memory) Change(_ context.Context, incident incidents.Incident, changes []incidents.Change) error {
+	last := m.steps[len(m.steps)-1]
+	last.Incident, last.Changes = incident, changes
+	m.steps = append(m.steps, last)
+	return nil
+}
+
+func (m *memory) Plan(_ context.Context, duty Duty, about wire.ID, _ time.Time) error {
+	m.planned = append(m.planned, Work{Duty: duty, About: about})
+	return nil
+}
+
+// register is what K02 and K04 know in a test; when it is nil they cannot say anything.
+type register map[string]incidents.Answerable
+
+func (r register) WhoAnswers(_ context.Context, _ signals.Part, name string) (incidents.Answerable, error) {
+	if r == nil {
+		return incidents.Answerable{}, errors.New("no answer")
+	}
+	return r[name], nil
+}
+
 // block returns a signal about an action of the agent.
 func block(action string, at time.Time) signals.Signal {
 	return signals.Signal{
@@ -85,7 +129,7 @@ func taken(t *testing.T, all ...signals.Signal) []Step {
 	t.Helper()
 	kept := &memory{rules: []rules.InForce{halting()}}
 	for _, each := range all {
-		if err := NewIntake(kept, 24*time.Hour).Take(t.Context(), each); err != nil {
+		if err := NewIntake(kept, register{}, 24*time.Hour).Take(t.Context(), each); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -128,7 +172,7 @@ func TestAConsequenceWithoutATargetIsAnIncidentOfItsOwn(t *testing.T) {
 
 func TestWithoutRulesASignalHasToComeAgain(t *testing.T) {
 	kept := &memory{}
-	err := NewIntake(kept, time.Hour).Take(t.Context(), block("mail.send", noon))
+	err := NewIntake(kept, register{}, time.Hour).Take(t.Context(), block("mail.send", noon))
 	if err == nil || len(kept.steps) != 0 {
 		t.Errorf("error %v, kept %+v", err, kept.steps)
 	}

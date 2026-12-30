@@ -9,3 +9,4 @@ contracts/k12-events.asyncapi.yaml -> src/adapters/intake/generated/k12.events.v
 contracts/k13-events.asyncapi.yaml -> src/adapters/intake/generated/k13.events.v1.json
 contracts/k15-events.asyncapi.yaml -> src/adapters/intake/generated/k15.events.v1.json
 contracts/k20-events.asyncapi.yaml -> src/adapters/intake/generated/k20.events.v1.json
+contracts/k04-registry.openapi.yaml -> src/adapters/directory/generated/k04.registry.v1.json

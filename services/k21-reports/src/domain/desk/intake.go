@@ -5,6 +5,7 @@ package desk
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -35,8 +36,16 @@ type Ledger interface {
 	Earlier(ctx context.Context, group string, since time.Time, count int) ([]time.Time, error)
 	// Newest returns the newest incident of a group, or nil.
 	Newest(ctx context.Context, group string) (*incidents.Incident, error)
-	// Save keeps a signal with its incident. Everybody else hears of the changes, and they are proven.
+	// Incident returns an incident as it is now, or nil. It can change until the change ends.
+	Incident(ctx context.Context, id wire.ID) (*incidents.Incident, error)
+	// Hold returns an incident, or nil, and keeps out everything else about its group like Lock.
+	Hold(ctx context.Context, id wire.ID) (*incidents.Incident, error)
+	// Save keeps a signal with its incident, as Change does.
 	Save(ctx context.Context, step Step) error
+	// Change keeps an incident. Everybody else hears of the changes, and they are proven.
+	Change(ctx context.Context, incident incidents.Incident, changes []incidents.Change) error
+	// Plan lets work be done at some time, unless it is planned already.
+	Plan(ctx context.Context, duty Duty, about wire.ID, at time.Time) error
 }
 
 // Keeper lets a change of the ledger take effect completely or not at all.
@@ -44,34 +53,65 @@ type Keeper interface {
 	Within(ctx context.Context, work func(ledger Ledger) error) error
 }
 
+// Directory knows who answers for an agent or a tool.
+type Directory interface {
+	// WhoAnswers returns them. That nobody does is an answer as well; an error means that K02 or K04
+	// cannot say it now.
+	WhoAnswers(ctx context.Context, part signals.Part, name string) (incidents.Answerable, error)
+}
+
 // Intake takes signals.
 type Intake struct {
-	keeper   Keeper
-	grouping time.Duration
+	keeper    Keeper
+	directory Directory
+	grouping  time.Duration
 }
 
 // NewIntake returns the intake. Grouping is the time after its last signal in which an incident takes
 // further ones.
-func NewIntake(keeper Keeper, grouping time.Duration) *Intake {
-	return &Intake{keeper: keeper, grouping: grouping}
+func NewIntake(keeper Keeper, directory Directory, grouping time.Duration) *Intake {
+	return &Intake{keeper: keeper, directory: directory, grouping: grouping}
 }
+
+// about names what an incident is about. As an error it ends a change that has to know first who answers
+// for it, because nobody is asked while a change holds back other signals.
+type about struct {
+	part signals.Part
+	name string
+}
+
+// Error implements error.
+func (a about) Error() string { return "who answers for the " + string(a.part) + " is not known yet" }
+
+// answers has what K02 and K04 said for one signal.
+type answers map[about]incidents.Answerable
 
 // Take handles a signal. When it returns nil, the signal is kept and everything that follows from it is
 // on its way; after an error nothing has happened, and the signal has to come again.
 func (i *Intake) Take(ctx context.Context, signal signals.Signal) error {
-	return i.keeper.Within(ctx, func(ledger Ledger) error {
-		return i.take(ctx, ledger, signal.Readable())
-	})
+	signal, known := signal.Readable(), answers{}
+	for {
+		err := i.keeper.Within(ctx, func(ledger Ledger) error { return i.take(ctx, ledger, signal, known) })
+		missing, ask := errors.AsType[about](err)
+		if !ask {
+			return err
+		}
+		found, err := i.directory.WhoAnswers(ctx, missing.part, missing.name)
+		if err != nil { // the incident opens all the same and says so; Duties asks again
+			found = incidents.Answerable{Unknown: true}
+		}
+		known[missing] = found
+	}
 }
 
 // take handles a signal inside of a change. A consequence that has failed at once is a signal as well.
-func (i *Intake) take(ctx context.Context, ledger Ledger, signal signals.Signal) error {
+func (i *Intake) take(ctx context.Context, ledger Ledger, signal signals.Signal, known answers) error {
 	group := signal.Group()
 	if err := ledger.Lock(ctx, group); err != nil {
 		return err
 	}
-	known, err := ledger.Known(ctx, signal.ID)
-	if err != nil || known {
+	before, err := ledger.Known(ctx, signal.ID)
+	if err != nil || before {
 		return err
 	}
 	outcome, err := judge(ctx, ledger, signal)
@@ -84,8 +124,9 @@ func (i *Intake) take(ctx context.Context, ledger Ledger, signal signals.Signal)
 	}
 	now := time.Now()
 	if !current.Takes(signal, i.grouping) {
-		begun := incidents.Begin(signal, incidents.Answerable{Area: signal.Area, Unknown: true}, now)
-		current = &begun
+		if current, err = begin(ctx, ledger, signal, known, now); err != nil {
+			return err
+		}
 	}
 	next, changes := current.Take(signal, outcome, now)
 	step := Step{Incident: next, Signal: signal, Outcome: outcome, Changes: changes}
@@ -96,11 +137,27 @@ func (i *Intake) take(ctx context.Context, ledger Ledger, signal signals.Signal)
 		if change.Taken.State != incidents.Failed {
 			continue
 		}
-		if err := i.take(ctx, ledger, next.Failure(change.Taken, now)); err != nil {
+		if err := i.take(ctx, ledger, next.Failure(change.Taken, now), known); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// begin returns the incident that a signal opens.
+func begin(
+	ctx context.Context, ledger Ledger, signal signals.Signal, known answers, now time.Time,
+) (*incidents.Incident, error) {
+	part, name := signal.Kind.About(signal.Subject)
+	found, asked := known[about{part, name}]
+	if !asked {
+		return nil, about{part, name}
+	}
+	begun := incidents.Begin(signal, found, now)
+	if found.Unknown {
+		return &begun, ledger.Plan(ctx, AskWho, begun.ID, now.Add(askPauses[0]))
+	}
+	return &begun, nil
 }
 
 // judge returns what the rules say about a signal and those before it.

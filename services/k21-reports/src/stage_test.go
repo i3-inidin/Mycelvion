@@ -62,6 +62,7 @@ type stage struct {
 	address  string
 	settings map[string]string
 	database *store.Store
+	register *register
 
 	mu      sync.Mutex
 	clients map[string]*client.Client
@@ -78,9 +79,10 @@ func start(t *testing.T) *stage {
 func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *stage {
 	t.Helper()
 	kernel.Rules.Allow(decide)
-	all := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "CONFIGURATION_FILE": configuration}
+	register, all := startRegister(t, kernel)
+	all["EVENTS_ADDRESS"], all["CONFIGURATION_FILE"] = "127.0.0.1:1", configuration
 	maps.Copy(all, settings)
-	made := &stage{Kernel: kernel, t: t, settings: all, clients: map[string]*client.Client{}}
+	made := &stage{Kernel: kernel, t: t, settings: all, register: register, clients: map[string]*client.Client{}}
 	made.unit = kernel.Start(component(), all)
 	made.address = made.unit.Address()
 	return made

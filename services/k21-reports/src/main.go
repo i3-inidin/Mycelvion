@@ -10,6 +10,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/access"
+	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/directory"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/intake"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/adapters/postgres"
@@ -53,7 +54,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes.Attach(base)
 	records := postgres.New(database, base.Catalogue, changes)
 	records.Enforce(base, chosen.Rules)
-	if err := intake.Follow(bus, desk.NewIntake(records, chosen.Grouping)); err != nil {
+	known := directory.New(kernel, base.Settings)
+	records.Work(base, desk.NewDuties(known), desk.AskWho)
+	if err := intake.Follow(bus, desk.NewIntake(records, known, chosen.Grouping)); err != nil {
 		return nil, err
 	}
 	answers := api.New(desk.New(access.New(kernel.Decisions()), records), records)

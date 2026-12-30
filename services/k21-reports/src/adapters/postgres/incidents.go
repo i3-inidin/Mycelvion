@@ -37,9 +37,12 @@ ORDER BY s.time DESC LIMIT $3`
   (SELECT p.reference FROM proof p WHERE p.incident = i.id)
 FROM incident i`
 	newestIncident = incidentParts + " WHERE i.group_key = $1 ORDER BY i.id DESC LIMIT 1"
+	oneIncident    = incidentParts + " WHERE i.id = $1"
+	groupOf        = "SELECT group_key FROM incident WHERE id = $1"
 
 	saveIncident = `INSERT INTO incident (id, group_key, content) VALUES ($1, $2, $3)
 ON CONFLICT (id) DO UPDATE SET content = excluded.content`
+	changeIncident  = "UPDATE incident SET content = $2 WHERE id = $1"
 	saveSignal      = "INSERT INTO signal (id, incident, group_key, time, content) VALUES ($1, $2, $3, $4, $5)"
 	saveConsequence = "INSERT INTO consequence (id, incident, content) VALUES ($1, $2, $3)"
 	saveRules       = `INSERT INTO incident_rule (incident, rule, active) SELECT $1, unnest($2::text[]), $3
@@ -97,6 +100,23 @@ func (l *ledger) Newest(ctx context.Context, group string) (*incidents.Incident,
 	return one(ctx, l.tx, incidentOf, newestIncident, group)
 }
 
+// Incident implements desk.Ledger.
+func (l *ledger) Incident(ctx context.Context, id wire.ID) (*incidents.Incident, error) {
+	return one(ctx, l.tx, incidentOf, oneIncident, string(id))
+}
+
+// Hold implements desk.Ledger. What it reads after the lock is what every change before has left.
+func (l *ledger) Hold(ctx context.Context, id wire.ID) (*incidents.Incident, error) {
+	group, err := one(ctx, l.tx, pgx.RowTo[string], groupOf, string(id))
+	if err != nil || group == nil {
+		return nil, err
+	}
+	if err := l.Lock(ctx, *group); err != nil {
+		return nil, err
+	}
+	return l.Incident(ctx, id)
+}
+
 // incidentOf reads an incident with its parts from its row.
 func incidentOf(row pgx.CollectableRow) (incidents.Incident, error) {
 	var found incidents.Incident
@@ -118,14 +138,18 @@ func incidentOf(row pgx.CollectableRow) (incidents.Incident, error) {
 // Save implements desk.Ledger.
 func (l *ledger) Save(ctx context.Context, step desk.Step) error {
 	id, group := string(step.Incident.ID), step.Signal.Group()
-	if err := l.keep(ctx, step.Incident, group); err != nil {
+	incident, err := contentOf(step.Incident)
+	if err != nil {
 		return err
 	}
-	content, err := json.Marshal(step.Signal)
+	signal, err := json.Marshal(step.Signal)
 	if err != nil {
 		return fmt.Errorf("signal %s: %w", step.Signal.ID, err)
 	}
-	_, err = l.tx.Exec(ctx, saveSignal, string(step.Signal.ID), id, group, step.Signal.Time.Time, content)
+	if _, err := l.tx.Exec(ctx, saveIncident, id, group, incident); err != nil {
+		return err
+	}
+	_, err = l.tx.Exec(ctx, saveSignal, string(step.Signal.ID), id, group, step.Signal.Time.Time, signal)
 	if err != nil {
 		return err
 	}
@@ -135,23 +159,33 @@ func (l *ledger) Save(ctx context.Context, step desk.Step) error {
 	if _, err := l.tx.Exec(ctx, saveRules, id, step.Outcome.Watching, false); err != nil {
 		return err
 	}
-	return l.change(ctx, step.Incident, step.Changes)
+	return l.follow(ctx, step.Incident, step.Changes)
 }
 
-// keep stores what an incident itself says.
-func (l *ledger) keep(ctx context.Context, incident incidents.Incident, group string) error {
-	id := string(incident.ID)
+// Change implements desk.Ledger.
+func (l *ledger) Change(ctx context.Context, incident incidents.Incident, changes []incidents.Change) error {
+	content, err := contentOf(incident)
+	if err != nil {
+		return err
+	}
+	if _, err := l.tx.Exec(ctx, changeIncident, string(incident.ID), content); err != nil {
+		return err
+	}
+	return l.follow(ctx, incident, changes)
+}
+
+// contentOf returns what an incident itself says; its parts have tables of their own.
+func contentOf(incident incidents.Incident) ([]byte, error) {
 	incident.Consequences, incident.Watching, incident.Evidence = nil, nil, nil
 	content, err := json.Marshal(incident)
 	if err != nil {
-		return fmt.Errorf("incident %s: %w", id, err)
+		return nil, fmt.Errorf("incident %s: %w", incident.ID, err)
 	}
-	_, err = l.tx.Exec(ctx, saveIncident, id, group, content)
-	return err
+	return content, nil
 }
 
-// change adds new consequences, and gives every change to the journal.
-func (l *ledger) change(ctx context.Context, incident incidents.Incident, changes []incidents.Change) error {
+// follow adds new consequences, and gives every change to the journal.
+func (l *ledger) follow(ctx context.Context, incident incidents.Incident, changes []incidents.Change) error {
 	for _, each := range changes {
 		if each.What == incidents.HadConsequence {
 			content, err := json.Marshal(each.Taken)
