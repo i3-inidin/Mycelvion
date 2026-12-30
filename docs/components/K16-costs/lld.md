@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 (amounts 2.1, commits, undefined limits, events 3.4, measurement for K15 3.5, administration, FOCUS and data requests 4.1 to 4.3, deviations 8; cost caps for calls, ADR-0029) |
+| **Version** | 30 Dec 2026, draft 0.3 (amounts 2.1, commits, undefined limits, events 3.4, measurement for K15 3.5, administration and FOCUS 4.1 and 4.2, data requests, erasure and end of retention 4.3, deviations 8; cost caps for calls, ADR-0029) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k16-budget.openapi.yaml`](../../../contracts/k16-budget.openapi.yaml), [`k16-events.asyncapi.yaml`](../../../contracts/k16-events.asyncapi.yaml); errors in [`k16-errors.yaml`](../../../contracts/k16-errors.yaml); evidence types `k16.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -120,17 +120,27 @@ One row per calendar month, combination of groups and task type; per month, rows
 | `PricingQuantity`, `PricingUnit` | Empty: a row holds models with different units |
 | `x_GroupIds`, `x_TaskType`, `x_Calls`, `x_InputTokens`, `x_OutputTokens` | Own columns; group ids as a JSON list |
 
-### 4.3 Data requests (K17)
+### 4.3 Data requests and the end of retention (K17)
 
 K16 is a holder of personal data (K17 LLD 2). It follows `k17.request.opened`, keeps the request until 30 days after its due date and works on it on its own account:
 
 | Kind | What K16 does | Confirmation |
 |---|---|---|
 | Access | Offers the usage records of the person to K17 under `GET /v1/data-requests/{request}/usage` | `done` with this address, or `nothing_held` |
-| Erasure | Deletes usage records, reservations and counters of the person. The sum per area, day, task type and model stays without person, groups, agent and run, so that the costs of the area remain right. Counters of a running period are still needed to enforce its budgets and limits; they are deleted at its end, at the latest 12 days after the request, so that K17 has the confirmation before it warns (14 days) | `done` once everything is gone |
+| Erasure | Deletes at once: usage records, reservations that have ended, counters, budgets for this person alone, and the answers kept for repeated requests | `done`, or `nothing_held` |
 | Rectification, objection | Nothing by itself: records are measurements of calls, not statements about the person. The data protection officer decides | `partial` with this note |
 
-Before K16 deletes rows of a person, for a request or at the end of retention, it asks K17 for legal holds (K17 LLD 3.1). Rows under a hold stay; a request is then confirmed with `refused_legal_hold` and completed when the hold is gone. Without an answer of K17 the rows stay too, and the unit's health says so.
+What stays after an erasure names neither the person nor their groups, agent or run:
+
+- The sum of the usage per area, day, task type and model, so that the costs of the area remain right. In reports all that stays in this way counts as the usage of one person, so it is never shown by itself.
+- Reservations whose commit can still come: a call that runs has to say what it cost.
+- The place of the person among those behind the budget of a group or an agent. An amount behind which there are five people can still be shown.
+
+Counters of the running period go as well. They would hold nobody to a budget any more: after the erasure K02 knows the person under a new pseudonym, for which every budget begins anew. For the same reason a budget for this person alone has no use; its deletion writes `k16.budget`, which waits in the transaction like the entries in 3.4.
+
+**End of retention.** K16 deletes what is older than section 2 says. The limits are beginnings of days and move an hour after midnight, so no report loses its first day while it is computed.
+
+**Legal holds.** Before K16 deletes rows of a person, for a request or at the end of retention, it asks K17 (K17 LLD 3.1). Rows under a hold stay; a request is then confirmed with `refused_legal_hold` and completed when the hold is gone. Without an answer of K17 rows of people stay too, and the unit's health says so. Rows of services and rows without a person are deleted all the same.
 
 ---
 
@@ -173,6 +183,6 @@ Concurrency (no overspend with 1,000 parallel reservations against one budget), 
 | Design | Code | Reason |
 |---|---|---|
 | Reporter, an hourly job (1) | A report is computed from the usage records when somebody asks for it; if that takes longer than 30 s, it is refused and never cut | How many different people are behind a row cannot be added up from prepared sums. A second copy of the usage needs a measurement that shows the first is too slow |
-| Data requests (4.3), and the deletion of old records (2) | `exportUsage` answers `not_built`, and nothing is deleted yet | Built next |
+| Data requests and the end of retention (4.3) | The rules and statements are there, but nothing calls them yet: `exportUsage` answers `not_built`, and nothing is deleted | They need K17 and what all holders of personal data have in common |
 | Sharded counters for soft budgets above 500 calls/s (5) | Every counter is one row under a lock | A second way of counting needs a measurement that shows the first is too slow |
 | Caps of external channels (3.2a), reservations inside a larger one (L16-3) | Not built | They come with their callers, in stages 2 and 3 |
