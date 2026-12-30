@@ -128,6 +128,12 @@ system_purposes:
     description: Read prices and quality of the models, or record a quality result (K10 LLD 5)
   - id: system.component-state
     description: Ask a component how it is (K15)
+  - id: system.ingest
+    description: >
+      Take over content, rights and deletions from a source: between the connectors and K09, and to
+      look up the people a source names (K09 LLD 3)
+  - id: system.deletions
+    description: Follow what K09 has deleted, so that nothing derived from it stays (I-09)
 scope_patterns:
   # Resource part of a delegation scope <mode>:<resource> (K03 LLD 3.2). Closed list: K02
   # refuses other patterns when a delegation is created. covers: what a request's resource

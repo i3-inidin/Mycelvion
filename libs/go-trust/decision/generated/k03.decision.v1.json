@@ -945,6 +945,7 @@
       "enum": [
        "Document",
        "KnowledgeSpace",
+       "KnowledgeScope",
        "PersonalStore",
        "Model",
        "ModelCatalogue",

@@ -31,6 +31,13 @@ when { principal in Mycelvion::Group::"model-admins" };
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"write", resource is Mycelvion::KnowledgeSpace)
 when { principal in resource.writers };
 
+// Without this rule nobody could connect the first source. The mapping of a source decides who reads
+// its content, so the group starts empty and the operator names its members in its IDM.
+@id("default.knowledge.admins-manage")
+@reason("K09 LLD 2: administrators of the knowledge of the area")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"knowledge.manage", resource is Mycelvion::KnowledgeScope)
+when { principal in Mycelvion::Group::"knowledge-admins" };
+
 @id("default.feature.admins-manage")
 @reason("ADR-0028: operator feature administrators of the area")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"feature.manage", resource is Mycelvion::Feature)

@@ -166,14 +166,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "k09-retrieval.openapi.yaml#/components/schemas/RetrievalRequest"
+              $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalRequest"
       responses:
         "200":
           description: Evidence
           content:
             application/json:
               schema:
-                $ref: "k09-retrieval.openapi.yaml#/components/schemas/RetrievalResult"
+                $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalResult"
         "503":
           $ref: "#/components/responses/Halted"
   "/api/v1/passages/{passage}":
@@ -194,7 +194,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "k09-retrieval.openapi.yaml#/components/schemas/Evidence"
+                $ref: "k09-retrieval.schemas.yaml#/$defs/Evidence"
         "404":
           $ref: "#/components/responses/Invalid"
   /api/v1/me/delegations:
