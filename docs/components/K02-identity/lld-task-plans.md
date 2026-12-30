@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 30 Dec 2026, draft 0.7 (tokens for the components that decide about a step 4.4; `retry_of` as evidence reference, step states `blocked` and `unknown`, ADR-0038; retry after an unresolved write per outcome guarantee, ADR-0034; delivery steps 4.3; disclosure about the requester, [ADR-0023](../../decisions/ADR-0023.md)) |
-| **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) |
+| **Part 1** | [lld.md](lld.md) · **Part 3** [lld-service-accounts.md](lld-service-accounts.md) (mandates under a service account) · **Part 5** [lld-agents.md](lld-agents.md) (delegations, runtimes, checks at every exchange) |
 | **Decisions** | [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum) |
 | **Contracts** | [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.plans.schemas.yaml`](../../../contracts/k02-identity.plans.schemas.yaml), claim `stp` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml); evidence types `t.*`, `k02.task-grant`, `k02.standing-order`, `k02.order-key` |
 
@@ -15,7 +15,7 @@
 
 | Approval | Says | Where |
 |---|---|---|
-| Delegation | The person allows this agent to obtain short-lived rights within these scopes | Part 1, 5.5 |
+| Delegation | The person allows this agent to obtain short-lived rights within these scopes | [Part 5](lld-agents.md), 2 |
 | Mandate | There is a reason to act now: the person's request, a fire of the person's signed standing order, an inbound request covered by the person's inbound order (6.5), or a workflow step | 3 |
 | Task grant | The right for exactly this mandate, bound to one run and one runtime | 3 |
 | Task plan | Every step the task will take, checked and signed | 4 |
@@ -41,7 +41,7 @@ The crossings keep their own replicated store of consumed `jti` values, kept unt
 ## 3. Mandates and task grants
 
 1. **Who asks.** For a user request: K05 or the K06 controller, with the person's current access token and the request's run. For a standing order fire: the K06 controller. For a workflow step: K07. Callers are recognised by their K22 certificate; agents never create grants.
-2. **Checks.** The mandate exists and belongs to this delegation and its person; a standing order is active and its fire is due (from `lead_time`, default 2 minutes, before the scheduled time until `max_lateness`, 6.3); a workflow step is the current step of its run. The delegation passes checks 5 and 6 of part 1, 5.3.
+2. **Checks.** The mandate exists and belongs to this delegation and its person; a standing order is active and its fire is due (from `lead_time`, default 2 minutes, before the scheduled time until `max_lateness`, 6.3); a workflow step is the current step of its run. The delegation passes checks 5 and 6 of part 5, 3.
 3. **Scope.** The grant's scopes are the intersection of what the mandate declares (the trigger's or workflow step's scopes, or for a request what K05 or the K06 planner derived from it), the delegation and the agent's admission in K04.
 4. **Service accounts.** For an organisational agent the grant is issued under its service account; the instructing person (user list member, or owner or deputy for standing orders) is recorded in the grant and carried as `ins` in every step token ([part 3](lld-service-accounts.md), 4).
 5. **Binding and end.** The grant names its run and runtime and lasts at most 1 hour. The K06 controller closes it when the session ends, K07 when the step completes (`DELETE /v1/task-grants/{grant}`); K02 closes it at expiry. A closed grant is never reopened; another run needs another mandate. A delegation of mode `once` closes with its single grant.
@@ -61,7 +61,7 @@ The crossings keep their own replicated store of consumed `jti` values, kept unt
 
 **Signing.** K02 computes the RFC 8785 canonical form, has K18 sign it with purpose `k02.task-plan` (ML-DSA-65), writes `t.plan` with `change: signed` and returns the plan. A signed plan never changes. A step outside it is refused; more work needs a new plan under the same grant.
 
-**Step tokens.** For each step the agent exchanges at `/v1/token` with `plan_step`. K02 runs checks 1 to 10 of part 1, 5.3, issues one access token with audience = the step's crossing, scope = the step's scopes, claim `stp` and lifetime = the estimate (capped), and records it in `step_token_issued`. Writes also get a K19 action token at H3, which names the same step.
+**Step tokens.** For each step the agent exchanges at `/v1/token` with `plan_step`. K02 runs checks 1 to 10 of part 5, 3, issues one access token with audience = the step's crossing, scope = the step's scopes, claim `stp` and lifetime = the estimate (capped), and records it in `step_token_issued`. Writes also get a K19 action token at H3, which names the same step.
 
 **Consumption.** The crossing verifies the token (part 1, 4.3), consumes its `jti` atomically in its replicated store, checks that the request matches the step's action and target, does the work with its own credential, and writes `t.step` with result and actual duration. A second presentation of the same `jti` is refused (`step_mismatch` or `token_consumed`).
 

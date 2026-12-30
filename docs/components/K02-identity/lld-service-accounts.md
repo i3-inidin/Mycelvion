@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Version** | 16 Dec 2026, draft 0.2 (crossings without K20, ADR-0033) |
-| **Part 1** | [lld.md](lld.md) · **Part 2** [lld-task-plans.md](lld-task-plans.md) |
+| **Part 1** | [lld.md](lld.md) · **Part 2** [lld-task-plans.md](lld-task-plans.md) · **Part 5** [lld-agents.md](lld-agents.md) |
 | **Decisions** | [ADR-0025](../../decisions/ADR-0025.md) (service accounts), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0023](../../decisions/ADR-0023.md) (disclosure about the requester) |
 | **Contracts** | `ServiceAccount*` in [`k02-identity.schemas.yaml`](../../../contracts/k02-identity.schemas.yaml), `/v1/service-accounts` in [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), claim `ins` in [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), entity `ServiceAccount` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); evidence `k02.service-account` |
 
@@ -32,7 +32,7 @@ The account holds rights, never credentials. System credentials (Graph applicati
 3. **Binding.** The owner binds organisational agent definitions to the account (field `service_account`); K04 admits them with the manifest flag `organisational: true` and risk class at least `limited`.
 4. **Changes.** Owner or deputy changes the user list directly (evidenced, effective within 60 s). Owner, deputy and rights changes need a new approval by two area administrators.
 5. **Review.** At `review_due` the owner confirms account, users and rights with a fresh sign-in; otherwise the account is `suspended` and its agents stop.
-6. **Owner or deputy leaves.** As for agents (part 1, 6.5): while one of the two is active the account works; area administrators reassign with four eyes. If both are gone, the account is suspended at once (no grace period: it holds function rights).
+6. **Owner or deputy leaves.** As for agents ([part 5](lld-agents.md), 1): while one of the two is active the account works; area administrators reassign with four eyes. If both are gone, the account is suspended at once (no grace period: it holds function rights).
 7. **Retire.** Owner or an area administrator retires the account; bound agents stop, open plans close, standing orders end.
 
 ## 4. Running under the account
@@ -45,7 +45,7 @@ The account holds rights, never credentials. System credentials (Graph applicati
 | `workflow_step` | The run's person | Must be on the user list |
 
 - The **delegation** for an organisational agent is created by the owner at binding time (mode `standing`, scopes within the account's rights). It is the account's delegation, not the owner's: it never carries the owner's own rights.
-- **Tokens:** `sub` = the account, `act` = the agent runtime, `ins` = the instructing person, plus `del`, `aut`, `stp` (access token schema). Checks 1 to 10 of part 1, 5.3 apply with the account in place of the delegator; check 6 also requires the instructing person to be active and on the user list at the time of each exchange.
+- **Tokens:** `sub` = the account, `act` = the agent runtime, `ins` = the instructing person, plus `del`, `aut`, `stp` (access token schema). Checks 1 to 10 of [part 5](lld-agents.md), 3 apply with the account in place of the delegator; check 6 also requires the instructing person to be active and on the user list at the time of each exchange.
 - **K03** sees the account as principal and the instructing person as `context.instructed_by`. Baseline: an account acts only through its agent and only when `instructed_by` is an active member of its users (`baseline.service-account.*`).
 - **Disclosure.** The account usually sees more than the person who asks. Its agent answers people only through `disclose:<kind>/requester` scopes (ADR-0023) or data of class `public`/`internal`; K01 withholds items about anyone else.
 - **Approvals** (K11 referrals) are never decided by an account or its agent (I-06); eligible approvers are people.
