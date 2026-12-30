@@ -121,6 +121,33 @@
         {"refId": "A", "expr": "sum by (service_name) ({__name__=~'mycelvion_k.._process_memory_bytes'})", "legendFormat": "{{service_name}}"}
       ],
       "fieldConfig": {"defaults": {"unit": "bytes"}}
+    },
+    {
+      "id": 14, "type": "stat", "title": "Days to compare with",
+      "description": "k15-anomaly compares with the same hour of up to seven days. With fewer than three it finds nothing",
+      "gridPos": {"x": 0, "y": 28, "w": 4, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "max(mycelvion_k15_baseline_days)", "instant": true, "range": false}
+      ],
+      "fieldConfig": {"defaults": {"thresholds": {"mode": "absolute", "steps": [{"color": "orange", "value": null}, {"color": "green", "value": 3}]}}}
+    },
+    {
+      "id": 15, "type": "timeseries", "title": "Unusually many errors",
+      "description": "Findings of k15-anomaly in an hour, by what they are about: refused or failed",
+      "gridPos": {"x": 4, "y": 28, "w": 8, "h": 8}, "datasource": {"type": "prometheus", "uid": "metrics"},
+      "targets": [
+        {"refId": "A", "expr": "sum by (kind, outcome) (increase(mycelvion_k15_anomalies_found_total[1h]))", "legendFormat": "{{kind}} {{outcome}}"}
+      ],
+      "fieldConfig": {"defaults": {"decimals": 0}}
+    },
+    {
+      "id": 16, "type": "logs", "title": "What was unusual",
+      "description": "One line for every finding; a click shows what it is about",
+      "gridPos": {"x": 12, "y": 28, "w": 12, "h": 8}, "datasource": {"type": "loki", "uid": "logs"},
+      "targets": [
+        {"refId": "A", "expr": "{service_name=\"k15-anomaly\"} |= \"anomaly found\" | line_format \"{{.agent}}{{.tool}}{{.action_type}}{{.provider}} {{.outcome}} {{.count}} times, mostly {{.code}}\""}
+      ],
+      "options": {"showTime": true, "wrapLogMessage": true, "enableLogDetails": true, "sortOrder": "Descending"}
     }
   ]
 }

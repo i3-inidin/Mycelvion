@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keeps the measurements of all units for 13 months, answers questions about them, and works out the alerts ([K15 LLD](../../docs/components/K15-observability-quality/lld.md) 1 to 3). The collector ([k15-collector](../k15-collector/README.md)) brings every sample, as OTLP over HTTP; the program fetches nothing by itself.
+Keeps the measurements of all units for 13 months, answers questions about them, and works out the alerts ([K15 LLD](../../docs/components/K15-observability-quality/lld.md) 1 to 3). The collector ([k15-collector](../k15-collector/README.md)) brings every sample, as OTLP over HTTP; the program fetches nothing by itself. [k15-dashboards](../k15-dashboards/README.md) shows the measurements, and [k15-anomaly](../k15-anomaly/README.md) compares them with the days before.
 
 This is a program that is not ours: [Prometheus](https://github.com/prometheus/prometheus), licence Apache-2.0. Version 3.13 is its long-term line, with fixes until 31 July 2027. `unit.json` says how it runs, `files/prometheus.yml` what it does, `files/alerts/` when it raises an alert. The companion ([k18-companion](../k18-companion/README.md)) stands before it with the certificate `k15-metrics`.
 

@@ -8,7 +8,7 @@ info:
   tags:
   - name: k15
     description: "K15 Observability quality"
-  version: "0.1.0"
+  version: "0.2.0"
   description: "K15 events (K15 LLD, sections 4 and 5), as CloudEvents 1.0. Agents, tools and action types\
     \ are dimensions; people never are.\n"
   license:
@@ -69,6 +69,11 @@ components:
   messages:
     Anomaly:
       name: k15.anomaly
+      summary: Something was refused or has failed far more often than usual
+      description: >
+        From k15-anomaly: a comparison of the last hour with the same hour of the last seven days (K15
+        LLD 5). The time of the event is the end of the window. Halts never lead to it. After an event the
+        count of the same subject begins anew, so an event is never about what an earlier one has told.
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -90,16 +95,33 @@ components:
                   - action_type
                   - component
                 subject:
+                  description: >
+                    Pseudonym of the agent, name of the tool or of the type of actions, or name of the
+                    component in its certificate
                   type: string
                 metric:
+                  description: >
+                    refused: a component has refused what somebody wanted. failed: a component, or
+                    something behind it, could not do it
                   type: string
+                code:
+                  description: The error code that came most often
+                  allOf: [{ $ref: "common.yaml#/$defs/ProblemCode" }]
                 value:
+                  description: Number of such errors in the window
                   type: number
                 baseline:
+                  description: Average of the same time on the days before
                   type: number
                 z:
+                  description: >
+                    By how many standard deviations the value is above the baseline. The standard deviation
+                    counts as at least the root of the baseline and as at least one error
                   type: number
                 window:
+                  description: >
+                    Length of the time that was compared, as a duration of ISO 8601: PT60M, or less after an
+                    earlier event
                   type: string
     QualityRegression:
       name: k15.quality.regression
