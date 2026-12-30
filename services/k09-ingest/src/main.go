@@ -30,7 +30,7 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := events.Connect(base, nil); err != nil {
+	if _, err := events.Connect(base, api.Events); err != nil {
 		return nil, err
 	}
 	return base.Serve(kernel.Guarded(kernel.Halts(false),

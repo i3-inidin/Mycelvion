@@ -11,6 +11,7 @@ Checks (each failure is printed as "path: message"):
    such a pattern.
 7. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
    every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
+8. Every service has a unit.json that matches contracts/k18-unit.schema.yaml and names its directory.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
 """
@@ -167,12 +168,28 @@ def check_indexes() -> None:
         fail(decisions / "README.md", f"{name} listed but missing")
 
 
+def check_units() -> None:
+    """Run check 8 on the description of every service (ADR-0043)."""
+    validator = Draft202012Validator(load(ROOT / "contracts/k18-unit.schema.yaml"))
+    for directory in sorted(path for path in (ROOT / "services").iterdir() if path.is_dir()):
+        path = directory / "unit.json"
+        if not path.is_file():
+            fail(path, "is missing")
+            continue
+        document = load(path)
+        for problem in validator.iter_errors(document):
+            fail(path, f"{problem.json_path}: {problem.message}")
+        if document.get("unit") != directory.name:
+            fail(path, f"describes another unit: {document.get('unit')}")
+
+
 def main() -> int:
     """Run all checks and report the result."""
     check_contracts()
     check_error_catalogues()
     check_links()
     check_indexes()
+    check_units()
     for line in errors:
         print(line)
     print(f"{len(errors)} problem(s)" if errors else "contracts and documents: ok")

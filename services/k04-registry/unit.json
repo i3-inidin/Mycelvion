@@ -1,0 +1,12 @@
+{
+  "unit": "k04-registry",
+  "workload": "k04",
+  "provides": [
+    "k04.registry.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1"
+  ],
+  "publishes": "k04.events.v1"
+}

@@ -12,6 +12,7 @@ Licence: AGPL-3.0-only
 """
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -61,6 +62,20 @@ def third_party() -> str:
     return "\n".join(f"\t{module} // indirect" for module in sorted(modules))
 
 
+def description(arguments: argparse.Namespace, serves: list[Contract], publishes: Contract | None) -> str:
+    """Return the unit.json of a hull: it calls only the trust kernel (contract k18.unit.v1)."""
+    calls = ["k02.identity.v1", "k13.evidence.v1"]
+    content = {
+        "unit": arguments.unit,
+        "workload": arguments.workload or arguments.unit.split("-")[0],
+        "provides": [each.name for each in serves],
+        "calls": calls if arguments.no_halts else [*calls, "k14.halt.v1"],
+    }
+    if publishes:
+        content["publishes"] = publishes.name
+    return json.dumps(content, indent=2)
+
+
 def substitutions(arguments: argparse.Namespace) -> dict[str, str]:
     """Return the text for every placeholder of the template."""
     unit = arguments.unit
@@ -91,6 +106,7 @@ def substitutions(arguments: argparse.Namespace) -> dict[str, str]:
         "PURPOSE": arguments.purpose,
         "SENTENCE": arguments.purpose[0].lower() + arguments.purpose[1:],
         "CONTRACT_ROWS": "\n".join(rows),
+        "DESCRIPTION": description(arguments, serves, publishes),
         "THIRD_PARTY": third_party(),
         "EMBEDDED": "\n".join(each.embed() for each in known),
         "LOADED": "\n".join(loaded),

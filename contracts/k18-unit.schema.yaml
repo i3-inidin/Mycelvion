@@ -1,0 +1,71 @@
+# K18 description of a unit (contract k18.unit.v1), ADR-0043, K18 LLD 5.1.
+# Every service has it as services/<kNN>-<unit>/unit.json.
+# Licence: AGPL-3.0-only
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://mycelvion.dev/contracts/k18-unit.schema.yaml
+title: K18 description of a unit
+x-mycelvion-contract: k18.unit.v1
+x-mycelvion-consumers: [k18]
+description: >
+  What one deployable unit provides and what it needs from the installation. Whoever runs units
+  makes their connections from the descriptions and the contracts and gives a unit nothing else:
+  addresses, rights on the event transport, network rules, a database. A description names no
+  runtime, no address and no secret. Version 0.1.0.
+type: object
+required: [unit, workload, provides, calls]
+additionalProperties: false
+properties:
+  unit:
+    description: Name of the directory and of the image
+    type: string
+    pattern: "^k[0-9]{2}(-[a-z0-9]+)+$"
+  workload:
+    description: Name in the certificate (K22 LLD 3)
+    type: string
+    pattern: "^k[0-9]{2}(-[a-z0-9]+)*$"
+  provides:
+    description: Contracts whose operations the unit answers
+    type: array
+    minItems: 1
+    uniqueItems: true
+    items: { $ref: "#/$defs/Contract" }
+  calls:
+    description: >
+      Contracts whose operations the unit calls. The unit gets the address of the provider in the
+      setting MYCELVION_<KNN>_<PROVIDER>_ADDRESS.
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/Contract" }
+  publishes:
+    description: The component's own event contract, if the unit publishes its events
+    $ref: "#/$defs/Contract"
+  follows:
+    description: Subjects of which the unit handles every event once
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/Subject" }
+  watches:
+    description: Subjects of which the unit only sees the events of the moment
+    type: array
+    uniqueItems: true
+    items: { $ref: "#/$defs/Subject" }
+  database:
+    description: The unit has a database of its own
+    type: boolean
+  outside:
+    description: >
+      What the unit reaches outside the installation, in one sentence. Without it the unit has no
+      way outside (K18 LLD 6.3).
+    type: string
+    maxLength: 200
+$defs:
+  Contract:
+    type: string
+    pattern: "^k[0-9]{2}\\.[a-z0-9-]+\\.v[0-9]+$"
+  Subject:
+    type: object
+    required: [contract, subject]
+    additionalProperties: false
+    properties:
+      contract: { $ref: "#/$defs/Contract" }
+      subject: { type: string, pattern: "^mycelvion\\.k[0-9]{2}\\.[a-z0-9-]+$" }

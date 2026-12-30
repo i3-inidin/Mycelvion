@@ -28,6 +28,7 @@ Every service has the same skeleton, adapted only to the idioms of its language 
 services/k18-keys/
   README.md          fixed headings, see chapter 4
   CHANGELOG.md       Keep a Changelog format
+  unit.json          what the unit provides and needs (contract k18.unit.v1, ADR-0043)
   <manifest>         Cargo.toml, pyproject.toml, package.json or go.mod, with a lock file
   src/
     api/             adapters for the contracts this service provides (HTTP, gRPC, events)
