@@ -14,8 +14,8 @@ type Config struct {
 	InFlight int
 	// Backlog is how much work may wait for the derivation before no new content is taken.
 	Backlog int
-	// Workers is how much of this work the unit does at a time. Without any it leaves the work to other
-	// instances.
+	// Workers is how much of this work the unit does at a time, of each kind. Without any it leaves the work
+	// to other instances.
 	Workers int
 }
 

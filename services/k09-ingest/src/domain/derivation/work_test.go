@@ -17,7 +17,7 @@ import (
 // all are the steps of a derivation.
 var all = []string{
 	"content", "read content text/plain", "describe", "put 1 Rules", "hold a.txt", "prove w.derivative",
-	"save 1 of revision 3 in 1", "hide [old]", "retire [old]", "finish derive",
+	"save 1 of revision 3 in 1", "order embed 3", "hide [old]", "retire [old]", "finish derive",
 }
 
 func TestPassagesAreInForceOnlyWithTheirProof(t *testing.T) {
@@ -38,7 +38,9 @@ func TestAnItemWithoutTextHasNoPassages(t *testing.T) {
 		empty, picture := newParts(), newParts()
 		empty.text.Blocks = nil
 		picture.revision.MediaType = "image/png"
-		rest := []string{"hold a.txt", "save 0 of revision 3 in 1", "hide [old]", "retire [old]", "finish derive"}
+		rest := []string{
+			"hold a.txt", "save 0 of revision 3 in 1", "order embed 3", "hide [old]", "retire [old]", "finish derive",
+		}
 		for parts, first := range map[*standIns][]string{empty: all[:2], picture: nil} {
 			parts.work(t, time.Second)
 			parts.expect(t, slices.Concat(first, rest)...)
@@ -50,7 +52,9 @@ func TestAnItemWithoutTextHasNoPassages(t *testing.T) {
 }
 
 func TestWhatIsMissingHoldsUpAllWork(t *testing.T) {
-	for place, step := range []string{"content", "read", "describe", "put", "hold", "prove", "save", "hide", "retire"} {
+	for place, step := range []string{
+		"content", "read", "describe", "put", "hold", "prove", "save", "order", "hide", "retire",
+	} {
 		synctest.Test(t, func(t *testing.T) {
 			parts := newParts()
 			parts.faults[step] = problems.New("halted.provider")
@@ -163,14 +167,14 @@ func TestWhoeverComesTooLateChangesNothing(t *testing.T) {
 	}{
 		"deletion":     {func(p *standIns) { p.object = nil }, []string{"hide 1 new"}},
 		"new revision": {func(p *standIns) { p.object.Revision = 4 }, []string{"hide 1 new"}},
-		"other title":  {func(p *standIns) { p.object.Described = "sha256:1" }, all[7:9]},
-		"other format": {func(p *standIns) { p.revision.MediaType = "text/html" }, all[7:9]},
+		"other title":  {func(p *standIns) { p.object.Described = "sha256:1" }, all[8:10]},
+		"other format": {func(p *standIns) { p.revision.MediaType = "text/html" }, all[8:10]},
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			parts := newParts()
 			parts.meanwhile = func(context.Context) { wanted.change(parts) }
 			parts.work(t, time.Second)
-			if expected := slices.Concat(first, wanted.rest, all[9:]); !slices.Equal(parts.steps, expected) {
+			if expected := slices.Concat(first, wanted.rest, all[10:]); !slices.Equal(parts.steps, expected) {
 				t.Errorf("%s: %q", name, parts.steps)
 			}
 		})
@@ -186,7 +190,7 @@ func TestWhoeverComesTooLateChangesNothing(t *testing.T) {
 func TestARemovalIsNeverGivenUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		parts := newParts()
-		parts.queue[0].Work, parts.queue[0].Revision = knowledge.Remove, 0
+		parts.kind, parts.queue[0].Work, parts.queue[0].Revision = knowledge.Remove, knowledge.Remove, 0
 		parts.faults["delete"] = errors.New("nobody knows why")
 		parts.work(t, 24*time.Hour)
 		if last := parts.setbacks[len(parts.setbacks)-1]; len(parts.setbacks) < 10 || last.Final || last.Excused {
@@ -194,6 +198,7 @@ func TestARemovalIsNeverGivenUp(t *testing.T) {
 		}
 		parts.faults, parts.steps = nil, nil
 		parts.work(t, 2*time.Hour)
-		parts.expect(t, "clear 1", "clear 2", "delete sales/a/1", "delete sales/a/2", "removed", "finish remove")
+		parts.expect(t, "clear 1", "clear 2", "keep nothing in 2", "delete sales/a/1", "delete sales/a/2", "removed",
+			"finish remove")
 	})
 }

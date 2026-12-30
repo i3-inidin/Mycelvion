@@ -109,7 +109,7 @@ func (m *Models) embed(_ context.Context, request *server.Request) (*server.Answ
 	}
 	vectors := make([][]float32, len(body.Inputs))
 	for index, text := range body.Inputs {
-		vectors[index] = vector(text)
+		vectors[index] = VectorOf(text)
 	}
 	return server.JSON(http.StatusOK, map[string]any{
 		"model": Model, "provider": "test", "dimensions": Dimensions, "vectors": vectors,
@@ -118,9 +118,9 @@ func (m *Models) embed(_ context.Context, request *server.Request) (*server.Answ
 	}), nil
 }
 
-// vector returns the vector of a text. Every word has its place in it. The last place is never empty, so
+// VectorOf returns the vector of a text. Every word has its place in it. The last place is never empty, so
 // that a text without words has a direction as well.
-func vector(text string) []float32 {
+func VectorOf(text string) []float32 {
 	made := make([]float32, Dimensions)
 	made[Dimensions-1] = 0.1
 	for _, word := range strings.FieldsFunc(strings.ToLower(text), func(sign rune) bool {

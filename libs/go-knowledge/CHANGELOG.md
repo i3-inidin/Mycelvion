@@ -23,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- Every kind of work is taken on its own, so that what one of them waits for holds up no other. Vectors do not count for the bound of the backlog.
 - A deletion names the derivatives that are invalid with it, in its proof and with an event for each.
 - An answer of a program that is too large counts as a wrong answer, not as a missing program.
 - The store for originals that Mycelvion brings along needs no access key in the settings.

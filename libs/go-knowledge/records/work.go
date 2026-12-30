@@ -23,14 +23,14 @@ ON CONFLICT (kind, object, revision) DO UPDATE SET attempts = 0, due = now(), ti
 SELECT 'remove', $1::uuid, 0, greatest(now(), max(due)) FROM job WHERE object = $1::uuid AND ticket IS NOT NULL`
 	forgetWork = "DELETE FROM job WHERE object = $1 AND kind <> 'remove'"
 
-	backlog = "SELECT count(*) FROM (SELECT FROM job WHERE NOT given_up LIMIT $1) AS waiting"
+	backlog = "SELECT count(*) FROM (SELECT FROM job WHERE NOT given_up AND kind <> 'embed' LIMIT $1) AS waiting"
 	pending = `SELECT kind, count(*) FILTER (WHERE NOT given_up), count(*) FILTER (WHERE given_up) FROM job
 GROUP BY kind`
 
 	take = `UPDATE job SET attempts = attempts + 1, ticket = nextval('job_ticket'),
-  due = now() + make_interval(secs => $1)
-WHERE (kind, object, revision) = (SELECT kind, object, revision FROM job WHERE NOT given_up AND due <= now()
-  ORDER BY due LIMIT 1 FOR UPDATE SKIP LOCKED)
+  due = now() + make_interval(secs => $2)
+WHERE (kind, object, revision) = (SELECT kind, object, revision FROM job
+  WHERE kind = $1 AND NOT given_up AND due <= now() ORDER BY due LIMIT 1 FOR UPDATE SKIP LOCKED)
 RETURNING kind, object, revision, attempts, ticket`
 	finish  = "DELETE FROM job WHERE kind = $1 AND object = $2 AND revision = $3 AND ticket = $4"
 	putBack = `UPDATE job SET ticket = NULL, due = now() + make_interval(secs => $5), failure = $6, given_up = $7,
@@ -46,7 +46,8 @@ func (d *Database) Order(ctx context.Context, work knowledge.Work, object wire.I
 	})
 }
 
-// Backlog returns how much work waits, but counts no further than the bound.
+// Backlog returns how much work waits, but counts no further than the bound. Vectors do not count: an item
+// is found without them, and a model gateway that is away must not stop the intake.
 func (d *Database) Backlog(ctx context.Context, bound int) (waiting int, err error) {
 	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, backlog, bound).Scan(&waiting)
@@ -73,10 +74,13 @@ func (d *Database) Pending(ctx context.Context) (map[knowledge.Work]knowledge.Pe
 	return counted, err
 }
 
-// Take gives out the work that has waited longest, or nil. Nobody else gets it until the time is over.
-func (d *Database) Take(ctx context.Context, lease time.Duration) (job *knowledge.Job, err error) {
+// Take gives out the work of a kind that has waited longest, or nil. Nobody else gets it until the time is
+// over.
+func (d *Database) Take(
+	ctx context.Context, work knowledge.Work, lease time.Duration,
+) (job *knowledge.Job, err error) {
 	err = d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		rows, _ := tx.Query(ctx, take, lease.Seconds())
+		rows, _ := tx.Query(ctx, take, string(work), lease.Seconds())
 		job, err = one(pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[knowledge.Job]))
 		return err
 	})

@@ -1,6 +1,7 @@
 // Package derivation does the work that a change leaves (K09 LLD 3.1 and 3.4): it makes passages of the
-// text of an original and puts them into the index, and it takes a deleted object out of every store. The
-// work waits in the database, so nothing is lost when the unit ends or something that it needs is away.
+// text of an original and puts them into the full-text index, gives them their vectors, and takes a deleted
+// object out of every store. The work waits in the database, so nothing is lost when the unit ends or
+// something that it needs is away.
 package derivation
 
 import (
@@ -13,6 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/catalogue"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -29,8 +31,10 @@ type Records interface {
 	// Hold makes the current change the only one of an item until it ends.
 	Hold(ctx context.Context, source wire.ID, name string) error
 
-	// Take gives out work that nobody else gets for a time, Finish ends it and PutBack returns it.
-	Take(ctx context.Context, lease time.Duration) (*knowledge.Job, error)
+	// Order adds work. Take gives out some of a kind that nobody else gets for a time, Finish ends it and
+	// PutBack returns it.
+	Order(ctx context.Context, work knowledge.Work, object wire.ID, revision int) error
+	Take(ctx context.Context, work knowledge.Work, lease time.Duration) (*knowledge.Job, error)
 	Finish(ctx context.Context, job knowledge.Job) error
 	PutBack(ctx context.Context, job knowledge.Job, setback knowledge.Setback) error
 	Pending(ctx context.Context) (map[knowledge.Work]knowledge.Pending, error)
@@ -38,14 +42,23 @@ type Records interface {
 	Item(ctx context.Context, id wire.ID) (*knowledge.Object, error)
 	Revision(ctx context.Context, object wire.ID, number int) (*knowledge.Revision, error)
 
-	// Begin returns the indexes that an area uses.
+	// Partition returns the indexes that an area uses. Begin gives it some when it has none yet.
+	Partition(ctx context.Context, area wire.Area) (knowledge.Partition, error)
 	Begin(ctx context.Context, area wire.Area) (knowledge.Partition, error)
+	Derivatives(ctx context.Context, object wire.ID) ([]knowledge.Derivative, error)
 	SaveText(ctx context.Context, in knowledge.Partition, of knowledge.Input, made *knowledge.Derivative,
 		passages []knowledge.Passage) error
 	// Replaced returns the passages that searches find, although others took their place; Retire notes
 	// that they no longer do.
 	Replaced(ctx context.Context, in knowledge.Partition, object wire.ID) ([]wire.ID, error)
 	Retire(ctx context.Context, in knowledge.Partition, object wire.ID, passages []wire.ID) error
+
+	// Current returns the passages of an object that are in force, in their order.
+	Current(ctx context.Context, in knowledge.Partition, object wire.ID) ([]knowledge.KnownPassage, error)
+	// ChooseModel gives indexes the model that they name, unless they have one, and returns them as they
+	// are now.
+	ChooseModel(ctx context.Context, in knowledge.Partition) (knowledge.Partition, error)
+	SaveVectors(ctx context.Context, in knowledge.Partition, object wire.ID, made *knowledge.Derivative) error
 
 	Remains(ctx context.Context, object wire.ID) (knowledge.Remains, error)
 	Removed(ctx context.Context, object wire.ID) error
@@ -67,8 +80,34 @@ type Texts interface {
 // Index finds passages by their words.
 type Index interface {
 	Put(ctx context.Context, in knowledge.Partition, entries []knowledge.Entry) error
+	// Entries returns the entries of passages. Those that the index does not have are missing.
+	Entries(
+		ctx context.Context, in knowledge.Partition, passages []wire.ID,
+	) (map[wire.ID]knowledge.Entry, error)
 	Retire(ctx context.Context, in knowledge.Partition, passages []wire.ID) error
 	Remove(ctx context.Context, from knowledge.Partition, object wire.ID) error
+}
+
+// Vectors finds passages by what they mean.
+type Vectors interface {
+	Put(ctx context.Context, in knowledge.Partition, entries []knowledge.Entry, vectors [][]float32) error
+	// Known returns those of the passages that have a vector made with this title and link.
+	Known(
+		ctx context.Context, in knowledge.Partition, passages []wire.ID, described wire.Hash,
+	) (map[wire.ID]bool, error)
+	// Keep deletes every vector of an object but those of these passages.
+	Keep(ctx context.Context, in knowledge.Partition, object wire.ID, passages []wire.ID) error
+}
+
+// Models makes vectors of texts.
+type Models interface {
+	// Embed asks the model with this name, or without one any that may have texts of the class.
+	Embed(ctx context.Context, model, class string, texts []string) (*knowledge.Vectors, error)
+}
+
+// Classes has the current catalogues of K03.
+type Classes interface {
+	Catalogue() (*catalogue.Catalogue, error)
 }
 
 // Chain is the evidence chain.
@@ -87,10 +126,15 @@ type Service struct {
 	Originals Originals
 	Texts     Texts
 	Index     Index
+	Vectors   Vectors
+	Models    Models
+	Classes   Classes
 	Chain     Chain
 	Gate      Gate
 	Problems  *problem.Catalogue
 	Log       *slog.Logger
 	// Waiting and GivenUp hold how much work of every kind is left.
 	Waiting, GivenUp telemetry.Gauge
+
+	refusals refusals
 }

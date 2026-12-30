@@ -1,0 +1,18 @@
+# Qdrant for the index of vectors of K09. Only the companion before it reaches this program, so
+# certificates and access are its task (K18 LLD 5.1).
+log_level: INFO
+
+# The program reports nothing to its makers.
+telemetry_disabled: true
+
+storage:
+  # Nobody makes snapshots; the program wants a directory for them that it can write to.
+  snapshots_path: /tmp/snapshots
+
+service:
+  # Only the interface over HTTP is used, and it has no pages for a browser.
+  grpc_port: null
+  enable_cors: false
+  enable_static_content: false
+  # The program loads nothing from other places.
+  enable_snapshot_url_recovery: false

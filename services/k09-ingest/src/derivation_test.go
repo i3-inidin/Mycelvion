@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -12,16 +13,18 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/fulltext"
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/knowledgetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-knowledge/vectors"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
-// lookup is the index as the unit sees it that answers questions.
+// lookup are the indexes as the unit sees them that answers questions.
 type lookup struct {
 	*stage
-	index *fulltext.Index
+	index   *fulltext.Index
+	vectors *vectors.Index
 }
 
 // derived has the fields of w.derivative.
@@ -37,11 +40,12 @@ type derived struct {
 func derive(t *testing.T) lookup {
 	t.Helper()
 	made := lookup{stage: start(t, wish{derives: true, subjects: []string{"mycelvion.k09.derivatives"}})}
-	_, err := unittest.Run(t, made.Installation, "k09", knowledgetest.StartSearch(t, made.Installation),
-		func(_ context.Context, base *unit.Base) error {
-			made.index = fulltext.Open(base)
-			return base.Settings.Err()
-		})
+	settings := knowledgetest.StartSearch(t, made.Installation)
+	maps.Copy(settings, knowledgetest.StartVectors(t, made.Installation))
+	_, err := unittest.Run(t, made.Installation, "k09", settings, func(_ context.Context, base *unit.Base) error {
+		made.index, made.vectors = fulltext.Open(base), vectors.Open(base)
+		return base.Settings.Err()
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,8 +78,23 @@ func (l lookup) idle(givenUp int) {
 	knowledgetest.Await(l.t, "the workers", func() bool {
 		left, err := l.records.Pending(l.t.Context())
 		return err == nil && left[knowledge.Derive] == knowledge.Pending{GivenUp: givenUp} &&
-			left[knowledge.Remove] == knowledge.Pending{}
+			left[knowledge.Embed] == knowledge.Pending{} && left[knowledge.Remove] == knowledge.Pending{}
 	})
+}
+
+// made returns the valid derivatives of an object of a kind.
+func (l lookup) made(object wire.ID, kind knowledge.DerivativeKind) (found []knowledge.Derivative) {
+	l.t.Helper()
+	all, err := l.records.Derivatives(l.t.Context(), object)
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	for _, each := range all {
+		if each.Kind == kind {
+			found = append(found, each)
+		}
+	}
+	return found
 }
 
 func TestWhatWasDeliveredIsFound(t *testing.T) {
@@ -93,11 +112,11 @@ func TestWhatWasDeliveredIsFound(t *testing.T) {
 		t.Errorf("the index has %+v", found)
 	}
 	stage.idle(0)
-	made, err := stage.records.Derivatives(t.Context(), taken.Object)
-	if err != nil || len(made) != 1 || !made[0].Complete || !strings.HasPrefix(made[0].Generator, "tika/4") {
-		t.Fatalf("derivatives %+v, %v", made, err)
+	made := stage.made(taken.Object, knowledge.FulltextIndex)
+	if len(made) != 1 || !made[0].Complete || !strings.HasPrefix(made[0].Generator, "tika/4") {
+		t.Fatalf("derivatives %+v", made)
 	}
-	proven, input := decode[derived](t, stage.Chain.Only(t, "w.derivative").Fields), string(taken.Object)+"@1"
+	proven, input := decode[derived](t, stage.Chain.Entries("w.derivative")[0].Fields), string(taken.Object)+"@1"
 	if proven.Original != input || !slices.Equal(proven.Inputs, []string{input}) || proven.Kind != "fulltext" ||
 		proven.Derivative != made[0].ID || proven.Generator != made[0].Generator {
 		t.Errorf("proven %+v", proven)
@@ -132,8 +151,9 @@ func TestNothingIsLeftOfADeletedItem(t *testing.T) {
 	stage.must("Trips cost money.", nil)
 	passages = append(passages, stage.finds("trips", "Trips cost money.")[0].Passage.ID)
 	stage.idle(0)
+	// Both texts can still be cited, but only the current one has vectors.
 	made, err := stage.records.Derivatives(t.Context(), taken.Object)
-	if err != nil || len(made) != 2 {
+	if err != nil || len(made) != 3 || len(stage.made(taken.Object, knowledge.VectorIndex)) != 1 {
 		t.Fatalf("derivatives %+v, %v", made, err)
 	}
 	if _, refused := stage.delete(connector); refused != nil {
@@ -153,7 +173,7 @@ func TestNothingIsLeftOfADeletedItem(t *testing.T) {
 	proven := decode[struct {
 		Derivatives []wire.ID `json:"derivatives"`
 	}](t, stage.Chain.Only(t, "w.deletion").Fields)
-	if !slices.Equal(proven.Derivatives, []wire.ID{made[0].ID, made[1].ID}) {
+	if !slices.Equal(proven.Derivatives, []wire.ID{made[0].ID, made[1].ID, made[2].ID}) {
 		t.Errorf("proven are %v, made were %+v", proven.Derivatives, made)
 	}
 	for _, derivative := range made {
