@@ -1,6 +1,6 @@
 [package]
 name = "mycelvion-trust"
-description = "Evidence, halt state and revocations: what a component needs from the trust kernel"
+description = "Evidence, halts, revocations and keys: what a component needs from the trust kernel"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.101"
@@ -9,8 +9,12 @@ repository = "https://github.com/i3-inidin/Mycelvion"
 publish = false
 
 [features]
-# Stand-ins of K13 and K14 inside the process. Only tests may switch them on.
-local-kernel = ["mycelvion-callctx/local-issuer", "mycelvion-service/local-installation"]
+# Stand-ins of the trust kernel inside the process. Only tests may switch them on.
+local-kernel = [
+    "dep:aws-lc-rs",
+    "mycelvion-callctx/local-issuer",
+    "mycelvion-service/local-installation",
+]
 
 [[test]]
 name = "trust"
@@ -20,12 +24,19 @@ required-features = ["local-kernel"]
 http = "1.6.0"
 mycelvion-callctx = { path = "../rust-callctx" }
 mycelvion-contract = { path = "../rust-contract" }
+mycelvion-jose-pq = { path = "../rust-jose-pq" }
 mycelvion-service = { path = "../rust-service" }
 mycelvion-wire = { path = "../rust-wire" }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tokio = { version = "1.55.1", features = ["sync", "time"] }
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+
+[dependencies.aws-lc-rs]
+version = "1.20.0"
+default-features = false
+features = ["aws-lc-sys", "alloc"]
+optional = true
 
 [dev-dependencies]
 tokio = { version = "1.55.1", features = ["io-util", "macros", "net", "rt", "test-util"] }
