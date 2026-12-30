@@ -54,6 +54,8 @@ Three notices in the health report need an administrator although the unit still
 
 Once the ledger is compared, revoking and reading need only the database and work during a halt. Without the database every operation answers `k19.halted.provider`.
 
+Every ten minutes an instance deletes tokens that ended more than a day ago, and revocations older than an hour. If that fails, the log says `old tokens cannot be deleted`, and the next try does it.
+
 A request for a token fails with the first of its neighbours that does not agree or does not answer. The code says which kind (`k19.halted.evidence` K13, `k19.halted.keys` K18, `k19.halted.provider` K02, K03, K16 or the database), and `origin` in the log names the component. Nothing has to be cleaned up: K11 sends the same request with the same `Idempotency-Key` again, as long as its decision counts.
 
 If K13 does not confirm the use of a token, the token is used up, K11 gets a halt and executes nothing. The entry follows by itself; the plan step needs its second attempt. Many answers `k19.conflict.token_state` or `k19.conflict.mismatch` point to a fault in K11 or to an attack; the entries `h.token.consumed` say which tokens it was.

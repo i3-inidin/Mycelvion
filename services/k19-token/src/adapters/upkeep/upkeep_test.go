@@ -14,10 +14,10 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k19-token/src/adapters/upkeep"
 )
 
-// keeper finds the evidence chain only at the third try.
+// keeper finds the evidence chain only at the third try, and the database only at the second cleaning.
 type keeper struct {
-	t     *testing.T
-	tries atomic.Int32
+	t            *testing.T
+	tries, clean atomic.Int32
 }
 
 // Check implements upkeep.Keeper.
@@ -31,11 +31,19 @@ func (k *keeper) Check(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
+// Clean implements upkeep.Ledger.
+func (k *keeper) Clean(context.Context) error {
+	if k.clean.Add(1) < 2 {
+		return errors.New("no database")
+	}
+	return nil
+}
+
 func TestTheLedgerIsComparedUntilThatSucceeds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var log strings.Builder
 		made := &keeper{t: t}
-		work := upkeep.New(made, slog.New(slog.NewTextHandler(&log, nil)))
+		work := upkeep.New(made, made, slog.New(slog.NewTextHandler(&log, nil)))
 		ctx, cancel := context.WithCancel(t.Context())
 		ended := make(chan error, 1)
 		go func() { ended <- work.Run(ctx) }()
@@ -45,16 +53,19 @@ func TestTheLedgerIsComparedUntilThatSucceeds(t *testing.T) {
 		if tries := made.tries.Load(); tries != 2 {
 			t.Errorf("%d tries after one pause", tries)
 		}
-		time.Sleep(time.Hour)
+		// Every cleaning is an interval after the one before, and the first one after the comparison.
+		time.Sleep(3 * work.Interval)
 		synctest.Wait()
-		if tries := made.tries.Load(); tries != 3 || len(ended) > 0 {
-			t.Errorf("%d tries, and the part of the unit has ended: %v", tries, len(ended) > 0)
+		if tries, clean := made.tries.Load(), made.clean.Load(); tries != 3 || clean != 2 || len(ended) > 0 {
+			t.Errorf("%d tries, %d cleanings, and the part of the unit has ended: %v", tries, clean, len(ended) > 0)
 		}
 		cancel()
 		if err := <-ended; err != nil {
 			t.Error(err)
 		}
-		if text := log.String(); strings.Count(text, "no answer") != 2 || !strings.Contains(text, "new epoch") {
+		text := log.String()
+		if strings.Count(text, "no answer") != 2 || strings.Count(text, "no database") != 1 ||
+			!strings.Contains(text, "new epoch") {
 			t.Errorf("the log says:\n%s", text)
 		}
 	})
@@ -64,7 +75,8 @@ func TestTheUnitCanEndBeforeTheLedgerIsCompared(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		ended := make(chan error, 1)
-		go func() { ended <- upkeep.New(&keeper{t: t}, slog.New(slog.DiscardHandler)).Run(ctx) }()
+		made := &keeper{t: t}
+		go func() { ended <- upkeep.New(made, made, slog.New(slog.DiscardHandler)).Run(ctx) }()
 		synctest.Wait()
 		cancel()
 		if err := <-ended; err != nil {

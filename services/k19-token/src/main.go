@@ -89,7 +89,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	made.journal.Attach(base)
 	base.Health.Add("ledger", made.keeper.Current)
-	base.Go("upkeep of the ledger", upkeep.New(made.keeper, base.Log).Run)
+	base.Go("upkeep of the ledger", upkeep.New(made.keeper, made.ledger, base.Log).Run)
 	if err := announcements.New(made.ledger, made.keeper).Attach(made.bus); err != nil {
 		return nil, err
 	}

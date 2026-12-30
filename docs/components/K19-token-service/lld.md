@@ -178,7 +178,7 @@ PostgreSQL through `libs/go-store`, with synchronous replication (K18 LLD).
 | `revocation` | Number, scope, target and cut-off of the revocations of the last hour, for requests under way and for access tokens from before a cut-off |
 | `outbox` | Entries for K13 and events that are not sent yet |
 
-A unique index allows one token per attempt that is open or has left K19. Tokens are deleted a day after their end; the chain keeps what happened. The ledger has pseudonyms, hashes and names of tools and targets, no parameters and no token.
+A unique index allows one token per attempt that is open or has left K19. Every instance deletes from time to time what is over: tokens a day after their end, revocations after an hour, which is longer than an access token lives. The chain keeps what happened. The ledger has pseudonyms, hashes and names of tools and targets, no parameters and no token.
 
 ---
 
@@ -235,4 +235,4 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| Deletion of old rows (7) | Not there yet | Built step by step |
+| Latency (9) | Not measured yet; `requests.duration` and `calls.duration` have it for every operation | Needs a load test of the whole action path |
