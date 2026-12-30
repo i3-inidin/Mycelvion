@@ -43,7 +43,7 @@ func (c *Client) badResponse(operation *contract.Operation, err error) error {
 		problem.WithCause(fmt.Errorf("%s, %s: %w", c.provider.Workload, operation.ID, err)))
 }
 
-// passOn turns the provider's error into one of the caller, keeping origin and hops.
+// passOn reports the error answer of the provider.
 func (c *Client) passOn(ctx context.Context, operation *contract.Operation, response *http.Response) error {
 	if !strings.HasPrefix(response.Header.Get("Content-Type"), problem.ContentType) {
 		return c.declared(ctx, operation, response)
@@ -52,6 +52,11 @@ func (c *Client) passOn(ctx context.Context, operation *contract.Operation, resp
 	if err != nil {
 		return c.badResponse(operation, err)
 	}
+	return c.refused(operation, received)
+}
+
+// refused turns a problem of the provider into one of the caller, keeping origin and hops.
+func (c *Client) refused(operation *contract.Operation, received *problem.Problem) error {
 	reason := c.provider.Failure
 	switch {
 	case received.Class == problem.Forbidden:

@@ -20,6 +20,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Co-determination | Mitbestimmung | Participation rights of employee representatives, e.g. works councils |
 | Credential binding | Schlüsselbindung | One entry that binds a passkey or an agent's public key to a customer reference for E1 verification, kept in the platform or in the operator's CRM; not an account (ADR-0031) |
 | Crossing | Übergang | One of the three guarded routes to the outside world: knowledge (K09), models (K10), actions (K11) |
+| Deletion watermark | Löschstand | Number of the last deletion that K09 took into account; deletions are numbered without gaps |
 | Department | Abteilung | An organisational unit; modelled as an IDM group, not as an area (ADR-0024) |
 | Deployment site | Betriebsort | A: customer's Azure tenant, B: customer's data centre, C: our EU cloud |
 | Destruction certificate | Vernichtungsnachweis | Signed proof that a key has been destroyed |
@@ -34,10 +35,12 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Hand-over | Übergabe | K01 passes a front conversation to people of the front agent's service team: a live call transfer or a K07 person task; a channel function of K01, never an agent action (ADR-0029) |
 | Hard limit | Harte Grenze | A limit that applies everywhere or bounds the product, e.g. no emotion inference at work (AI Act Art. 5); never a switchable feature (ADR-0028) |
 | Inbound request | Eingehende Anfrage | A request from another agent or client to a person's agent; it carries no rights and runs under the receiving person's delegation and inbound order (ADR-0022) |
+| Index generation | Indexgeneration | All indexes of an area that were built with the same extraction and the same embedding model; a new one replaces the old one in one step (K09) |
 | Installation | Installation | One customer's platform: one package at one deployment site, with its own keys; exactly one customer per installation (I-15) |
 | Key ring | Schlüsselring | Group of keys destroyed together, e.g. per user |
 | Key service | Schlüsseldienst | The K18 interface for signing, wrapping and destroying keys |
 | Kill switch (K14) | Notausschalter | Halts agents, tools, tokens or the whole installation |
+| Knowledge space | Wissensraum | A named part of the knowledge of an area: the sources assigned to it and the statements about them, with the groups that write and read statements there; a delegation can be limited to it (K09) |
 | Mandate | Auftrag | Reason for an agent to act now: the person's request, a standing order fire, an inbound request covered by an inbound order, or a workflow step (ADR-0020, ADR-0022) |
 | Operator | Betreiber | The organisation that runs an installation and decides on and is responsible for its use, normally the customer; at deployment site C we operate only technically (ADR-0028) |
 | Organisation-wide right | Unternehmensrecht | Right every person has, such as reading the address book or free/busy times; a default K03 rule, used by an agent only when the delegation names it (ADR-0022) |

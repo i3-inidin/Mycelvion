@@ -5,23 +5,17 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
+  version: "0.4.0"
   description: "Provider-neutral generation, embeddings, reranking and speech, and catalogue administration (K10\
     \ LLD). Every call is filtered by data class (K03 model.use), admission (K04) and budget (K16) before\
     \ any model is chosen, and evidenced (f.model) before the answer is final. Prompts and answers are\
-    \ not stored.\n"
+    \ not stored. An answer always names the model that gave it. Data types: k10-model.schemas.yaml\
+    \ and k10-model.catalogue.schemas.yaml; errors: k10-errors.yaml.\n"
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k10.model.v1
-  x-mycelvion-consumers:
-  - k05
-  - k06
-  - k09
-  - k12
-  - k15
-  - k16
-  - k01 (k01-voice, speech only)
+  x-mycelvion-consumers: [k01, k05, k06, k08, k09, k10-quality-runner, k12, k15, k16]
 servers:
 - url: "https://k10-model.{namespace}.svc"
   variables:
@@ -42,10 +36,17 @@ paths:
       - Generation
       operationId: generate
       summary: Generate text or multimodal output; streaming via Server-Sent Events if requested
-      description: "Generate text or multimodal output; streaming via Server-Sent Events if requested."
+      description: >
+        Generate text or multimodal output; streaming via Server-Sent Events if requested. A stream
+        has any number of the events delta and tool_call, which holds one complete proposal, and
+        then exactly one done or error. While the model is silent, comment lines show that K10 is
+        still there. An answer is only what ends with done: after error, or if the stream ends
+        without either, the caller discards what it received (I-03).
+      x-mycelvion-consumers: [k05, k06, k08, k10-quality-runner, k12]
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
+      - $ref: "#/components/parameters/Session"
       requestBody:
         required: true
         content:
@@ -54,8 +55,7 @@ paths:
               $ref: "k10-model.schemas.yaml#/$defs/GenerationRequest"
       responses:
         "200":
-          description: "Result (JSON) or stream (text/event-stream with events delta, tool_call, done,\
-            \ error)"
+          description: Result (JSON), or the events of the answer if the request asks for a stream
           content:
             application/json:
               schema:
@@ -63,10 +63,21 @@ paths:
             text/event-stream:
               schema:
                 type: string
+              x-mycelvion-events:
+                delta:
+                  $ref: "#/components/schemas/GenerationDelta"
+                tool_call:
+                  $ref: "#/components/schemas/ToolCall"
+                done:
+                  $ref: "#/components/schemas/GenerationEnd"
+                error:
+                  $ref: "#/components/schemas/Problem"
         "400":
           $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Refused"
         "503":
           $ref: "#/components/responses/Halted"
   /v1/embeddings:
@@ -74,7 +85,9 @@ paths:
       tags:
       - Generation
       operationId: embed
-      description: "Embed. Returns: vectors in input order."
+      summary: Vectors for texts, in their order
+      description: "Vectors for texts, in their order. A fixed model is never replaced by another one."
+      x-mycelvion-consumers: [k09]
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -83,48 +96,20 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-              - inputs
-              - data_class
-              properties:
-                inputs:
-                  type: array
-                  minItems: 1
-                  maxItems: 256
-                  items:
-                    type: string
-                data_class:
-                  type: string
-                model:
-                  type: string
-                  description: Fixed embedding model (K09 keeps one model per collection)
+              $ref: "k10-model.schemas.yaml#/$defs/EmbeddingRequest"
       responses:
         "200":
           description: Vectors in input order
           content:
             application/json:
               schema:
-                type: object
-                required:
-                - model
-                - vectors
-                - evidence
-                properties:
-                  model:
-                    type: string
-                  dimensions:
-                    type: integer
-                  vectors:
-                    type: array
-                    items:
-                      type: array
-                      items:
-                        type: number
-                  evidence:
-                    $ref: "common.yaml#/$defs/EvidenceRef"
+                $ref: "k10-model.schemas.yaml#/$defs/EmbeddingResult"
+        "400":
+          $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Refused"
         "503":
           $ref: "#/components/responses/Halted"
   /v1/rerankings:
@@ -132,7 +117,9 @@ paths:
       tags:
       - Generation
       operationId: rerank
-      description: "Rerank. Returns: scores in input order."
+      summary: How well documents answer a query, in their order
+      description: "How well documents answer a query, in their order."
+      x-mycelvion-consumers: [k09]
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -141,40 +128,20 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required:
-              - query
-              - documents
-              - data_class
-              properties:
-                query:
-                  type: string
-                documents:
-                  type: array
-                  maxItems: 200
-                  items:
-                    type: string
-                data_class:
-                  type: string
+              $ref: "k10-model.schemas.yaml#/$defs/RerankRequest"
       responses:
         "200":
           description: Scores in input order
           content:
             application/json:
               schema:
-                type: object
-                required:
-                - scores
-                - evidence
-                properties:
-                  scores:
-                    type: array
-                    items:
-                      type: number
-                  evidence:
-                    $ref: "common.yaml#/$defs/EvidenceRef"
+                $ref: "k10-model.schemas.yaml#/$defs/RerankResult"
+        "400":
+          $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Refused"
         "503":
           $ref: "#/components/responses/Halted"
   /v1/transcriptions:
@@ -186,8 +153,9 @@ paths:
       description: "K10 decides model.use for principal Service k01-voice with the call's data class.\
         \ Audio is never masked: only models cleared for the data class are candidates (K10 LLD 4).\
         \ Audio and text are not stored; f.model carries hashes and audio seconds.\n"
+      x-mycelvion-consumers: [k01-voice]
       security:
-      - {}
+      - mtls: []
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -218,8 +186,9 @@ paths:
       operationId: speak
       summary: "Text to speech for one sentence of an answer (task speak); only from the k01-voice SPIFFE ID, no token"
       description: "Text to speech for one sentence of an answer (task speak); only from the k01-voice SPIFFE ID, no token."
+      x-mycelvion-consumers: [k01-voice]
       security:
-      - {}
+      - mtls: []
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -250,7 +219,10 @@ paths:
       - Catalogue
       operationId: listUsableModels
       summary: Models the caller may use for a data class and task type (filtered view)
-      description: "Models the caller may use for a data class and task type (filtered view)."
+      description: >
+        Models the caller may use for a data class and task type (filtered view): the result of
+        phase 1 of the routing (K10 LLD 3.1), without looking at whether a provider is healthy.
+      x-mycelvion-consumers: [k05, k06, k08, k09, k12]
       parameters:
       - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
@@ -258,7 +230,7 @@ paths:
         in: query
         required: true
         schema:
-          type: string
+          $ref: "k03-decision.schemas.yaml#/$defs/DataClass"
       - name: task
         in: query
         required: false
@@ -273,140 +245,38 @@ paths:
                 type: array
                 items:
                   $ref: "k10-model.schemas.yaml#/$defs/ModelSummary"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/models/{model}/quality":
+    $ref: "k10-model.catalogue.yaml#/models-model-quality"
   /v1/admin/providers:
-    get:
-      tags:
-      - Catalogue
-      operationId: listProviders
-      description: "List providers. Returns: providers."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: Providers
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k10-model.schemas.yaml#/$defs/Provider"
-    post:
-      tags:
-      - Catalogue
-      operationId: addProvider
-      description: "Add provider. Returns: added."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "k10-model.schemas.yaml#/$defs/Provider"
-      responses:
-        "201":
-          description: Added
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+    $ref: "k10-model.catalogue.yaml#/admin-providers"
+  "/v1/admin/providers/{provider}":
+    $ref: "k10-model.catalogue.yaml#/admin-providers-provider"
   /v1/admin/models:
-    get:
-      tags:
-      - Catalogue
-      operationId: listModels
-      description: "List models. Returns: all catalogue models with scores."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: All catalogue models with scores
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k10-model.schemas.yaml#/$defs/Model"
-    post:
-      tags:
-      - Catalogue
-      operationId: addModel
-      description: "Add model. Returns: added; quality measurement scheduled."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - $ref: "#/components/parameters/Idempotency"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "k10-model.schemas.yaml#/$defs/Model"
-      responses:
-        "201":
-          description: Added; quality measurement scheduled
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+    $ref: "k10-model.catalogue.yaml#/admin-models"
+  "/v1/admin/models/{model}":
+    $ref: "k10-model.catalogue.yaml#/admin-models-model"
   /v1/admin/routing-rules:
-    get:
-      tags:
-      - Catalogue
-      operationId: listRoutingRules
-      description: "List routing rules. Returns: rules."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      responses:
-        "200":
-          description: Rules
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "k10-model.schemas.yaml#/$defs/RoutingRule"
-    put:
-      tags:
-      - Catalogue
-      operationId: replaceRoutingRules
-      summary: Replace the rules of one area (evidenced)
-      description: "Replace the rules of one area (evidenced)."
-      parameters:
-      - $ref: "#/components/parameters/Purpose"
-      - $ref: "#/components/parameters/Run"
-      - name: area
-        in: query
-        required: true
-        schema:
-          $ref: "common.yaml#/$defs/Area"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: array
-              items:
-                $ref: "k10-model.schemas.yaml#/$defs/RoutingRule"
-      responses:
-        "200":
-          description: Replaced
-        "400":
-          $ref: "#/components/responses/Invalid"
-        "403":
-          $ref: "#/components/responses/Forbidden"
+    $ref: "k10-model.catalogue.yaml#/admin-routing-rules"
   /v1/health:
     get:
       tags:
       - Operations
       operationId: health
-      description: "Health. Returns: state per provider."
-      security: []
+      description: >
+        State of the instance that answers, with the circuit breaker of every provider it has
+        called. Only for K15: who the providers are is nobody else's business.
+      x-mycelvion-consumers: [k15]
+      security:
+      - mtls: []
+      parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
       responses:
         "200":
           description: State per provider
@@ -429,6 +299,10 @@ paths:
                       - closed
                       - half_open
                       - open
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
 components:
   securitySchemes:
     mtls:
@@ -439,6 +313,17 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: "Access token from K02 (audience = this component), DPoP-bound; plus mTLS."
+  schemas:
+    # Named here, because the linter's bundler follows only references it knows, and one in an
+    # extension such as x-mycelvion-events is none.
+    GenerationDelta:
+      $ref: "k10-model.schemas.yaml#/$defs/GenerationDelta"
+    ToolCall:
+      $ref: "k10-model.schemas.yaml#/$defs/ToolCall"
+    GenerationEnd:
+      $ref: "k10-model.schemas.yaml#/$defs/GenerationEnd"
+    Problem:
+      $ref: "common.yaml#/$defs/Problem"
   parameters:
     Purpose:
       name: Mycelvion-Purpose
@@ -459,6 +344,26 @@ components:
       schema:
         type: string
         maxLength: 128
+    Session:
+      name: Mycelvion-Session
+      in: header
+      required: false
+      description: >
+        What the agent session has touched so far; K10 takes it only from the session proxy
+        k06-proxy and passes it to K03 (K06 LLD 4)
+      schema:
+        type: string
+        pattern: "^ui=[01]; sd=[01]; ee=[01]$"
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: >
+        Revision the change is based on, in double quotes; "0" when an area has no rules yet. If the
+        entry has another one by now, nothing is changed (409).
+      schema:
+        type: string
+        pattern: '^"[0-9]{1,9}"$'
     Requester:
       name: Mycelvion-Requester
       in: header
@@ -469,7 +374,7 @@ components:
         pattern: "^x-[0-9a-z]{26}$"
   responses:
     Invalid:
-      description: Invalid request or not found
+      description: Invalid request
       content:
         application/problem+json:
           schema:
@@ -480,9 +385,27 @@ components:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
+    NotFound:
+      description: No such entry in the catalogue
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Conflict:
+      description: The entry exists already or was changed meanwhile, or the same idempotency key came with other content
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
+    Refused:
+      description: The provider refuses the request itself, so no other model is tried
+      content:
+        application/problem+json:
+          schema:
+            $ref: "common.yaml#/$defs/Problem"
     Halted:
       description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
+        \ blindly. Also when every provider is down, busy, or broke off the answer (class unavailable)"
       content:
         application/problem+json:
           schema:

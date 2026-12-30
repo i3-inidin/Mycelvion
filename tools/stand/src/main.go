@@ -1,0 +1,90 @@
+// Command stand runs the whole platform from the images of its units on one machine and checks how
+// they work together (ADR-0043). It is made for CI: it needs Docker and nothing else.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/checks"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+)
+
+// usage says how the command is called.
+const usage = `stand [flags] edges          shows who calls and follows whom, from the descriptions of the units
+stand [flags] start          starts all units from their images
+stand [flags] check closed   checks that nothing works without the trust kernel
+stand [flags] report         shows the state and the last messages of all containers
+stand [flags] stop           ends all units and deletes what they stored
+`
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := run(ctx, os.Args[1:])
+	stop()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// run carries out one command.
+func run(ctx context.Context, arguments []string) error {
+	flags := flag.NewFlagSet("stand", flag.ContinueOnError)
+	repository := flags.String("repository", ".", "root of the repository")
+	directory := flags.String("directory", filepath.Join(os.TempDir(), "stand"), "where the stand keeps its files")
+	tag := flags.String("tag", "", "tag of the images")
+	flags.Usage = func() {
+		_, _ = fmt.Fprint(flags.Output(), usage)
+		flags.PrintDefaults()
+	}
+	if err := flags.Parse(arguments); err != nil {
+		return err
+	}
+	units, err := installation.Load(os.DirFS(*repository))
+	if err != nil {
+		return fmt.Errorf("the descriptions of the units do not fit: %w", err)
+	}
+	place, err := filepath.Abs(*directory)
+	if err != nil {
+		return err
+	}
+	stand := containers.New(units, place, *tag, checks.Names())
+	switch command := flags.Arg(0); command {
+	case "edges":
+		fmt.Print(units.Edges())
+		return nil
+	case "start":
+		if *tag == "" {
+			return errors.New("start needs the tag of the images")
+		}
+		return stand.Start(ctx)
+	case "check":
+		return check(ctx, flags.Arg(1), stand, units)
+	case "report":
+		return stand.Report(ctx)
+	case "stop":
+		return stand.Stop(ctx)
+	default:
+		flags.Usage()
+		return fmt.Errorf("unknown command %q", command)
+	}
+}
+
+// check runs one check.
+func check(
+	ctx context.Context, name string, stand *containers.Stand, units *installation.Installation,
+) error {
+	switch name {
+	case "closed":
+		return checks.Closed(ctx, stand, units)
+	default:
+		return fmt.Errorf("unknown check %q", name)
+	}
+}

@@ -1,0 +1,1293 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k11.action.v1",
+ "version": "0.6.0",
+ "consumers": [
+  "k02",
+  "k06",
+  "k07",
+  "k01",
+  "k12",
+  "k20",
+  "k21"
+ ],
+ "operations": [
+  {
+   "id": "declare",
+   "method": "POST",
+   "path": "/v1/declarations",
+   "summary": "Declare a typed action; runs K03, K16, rulebook and, on allow, K19",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.declare.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.declare.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.declare.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.declare.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.declare.200"
+    },
+    "400": {
+     "application/problem+json": "op.declare.400"
+    },
+    "503": {
+     "application/problem+json": "op.declare.503"
+    }
+   }
+  },
+  {
+   "id": "getDeclaration",
+   "method": "GET",
+   "path": "/v1/declarations/{declaration}",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "declaration",
+     "in": "path",
+     "required": true,
+     "schema": "op.getDeclaration.parameter.declaration"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getDeclaration.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getDeclaration.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getDeclaration.200"
+    },
+    "404": {
+     "application/problem+json": "op.getDeclaration.404"
+    }
+   }
+  },
+  {
+   "id": "withdrawDeclaration",
+   "method": "DELETE",
+   "path": "/v1/declarations/{declaration}",
+   "summary": "Withdraw; revokes the token and releases K16 reservations",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "declaration",
+     "in": "path",
+     "required": true,
+     "schema": "op.withdrawDeclaration.parameter.declaration"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.withdrawDeclaration.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "204": {}
+   }
+  },
+  {
+   "id": "listApprovals",
+   "method": "GET",
+   "path": "/v1/approvals",
+   "summary": "Referrals waiting for the caller (people only)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listApprovals.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listApprovals.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listApprovals.200"
+    }
+   }
+  },
+  {
+   "id": "decideReferral",
+   "method": "POST",
+   "path": "/v1/approvals/{referral}",
+   "summary": "Confirm or reject; never by the principal or an agent",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "referral",
+     "in": "path",
+     "required": true,
+     "schema": "op.decideReferral.parameter.referral"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideReferral.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideReferral.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.decideReferral.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.decideReferral.200"
+    },
+    "403": {
+     "application/problem+json": "op.decideReferral.403"
+    },
+    "409": {
+     "application/problem+json": "op.decideReferral.409"
+    }
+   }
+  },
+  {
+   "id": "execute",
+   "method": "POST",
+   "path": "/v1/executions",
+   "summary": "Execute with the action token (H4); consumes the token before execution",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.execute.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.execute.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.execute.parameter.Idempotency-Key"
+    },
+    {
+     "name": "Mycelvion-Action-Token",
+     "in": "header",
+     "required": true,
+     "schema": "op.execute.parameter.Mycelvion-Action-Token"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.execute.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.execute.200"
+    },
+    "409": {
+     "application/problem+json": "op.execute.409"
+    },
+    "503": {
+     "application/problem+json": "op.execute.503"
+    }
+   }
+  },
+  {
+   "id": "getExecution",
+   "method": "GET",
+   "path": "/v1/executions/{execution}",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "execution",
+     "in": "path",
+     "required": true,
+     "schema": "op.getExecution.parameter.execution"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getExecution.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getExecution.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getExecution.200"
+    }
+   }
+  },
+  {
+   "id": "resolveExecution",
+   "method": "POST",
+   "path": "/v1/executions/{execution}/resolution",
+   "summary": "A person resolves an unresolved execution of an unverifiable tool; only the run's principal or the tool's owner, never an agent (ADR-0034)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "execution",
+     "in": "path",
+     "required": true,
+     "schema": "op.resolveExecution.parameter.execution"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.resolveExecution.parameter.Mycelvion-Purpose"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.resolveExecution.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.resolveExecution.200"
+    },
+    "403": {
+     "application/problem+json": "op.resolveExecution.403"
+    },
+    "409": {
+     "application/problem+json": "op.resolveExecution.409"
+    },
+    "503": {
+     "application/problem+json": "op.resolveExecution.503"
+    }
+   }
+  },
+  {
+   "id": "listRuleDocuments",
+   "method": "GET",
+   "path": "/v1/rulebook/documents",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRuleDocuments.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRuleDocuments.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listRuleDocuments.200"
+    }
+   }
+  },
+  {
+   "id": "proposeRuleDocument",
+   "method": "POST",
+   "path": "/v1/rulebook/documents",
+   "summary": "Propose a rule document with tests; lifecycle like K03 policy sets",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeRuleDocument.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeRuleDocument.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposeRuleDocument.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.proposeRuleDocument.request"
+    }
+   },
+   "responses": {
+    "201": {},
+    "400": {
+     "application/problem+json": "op.proposeRuleDocument.400"
+    },
+    "403": {
+     "application/problem+json": "op.proposeRuleDocument.403"
+    }
+   }
+  },
+  {
+   "id": "approveRuleDocument",
+   "method": "POST",
+   "path": "/v1/rulebook/documents/{rule}/approvals",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "rule",
+     "in": "path",
+     "required": true,
+     "schema": "op.approveRuleDocument.parameter.rule"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.approveRuleDocument.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.approveRuleDocument.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.approveRuleDocument.request"
+    }
+   },
+   "responses": {
+    "200": {},
+    "403": {
+     "application/problem+json": "op.approveRuleDocument.403"
+    },
+    "409": {
+     "application/problem+json": "op.approveRuleDocument.409"
+    }
+   }
+  },
+  {
+   "id": "evaluateDeclaration",
+   "method": "POST",
+   "path": "/v1/rulebook/evaluate",
+   "summary": "Dry run for K08 test runs, shadow rules and the K02 task plan pre-check; no state, no token, no execution",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.evaluateDeclaration.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.evaluateDeclaration.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.evaluateDeclaration.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.evaluateDeclaration.200"
+    },
+    "400": {
+     "application/problem+json": "op.evaluateDeclaration.400"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k11-action.Declaration": {
+    "type": "object",
+    "required": [
+     "action",
+     "tool",
+     "target",
+     "parameters",
+     "plan_step"
+    ],
+    "properties": {
+     "plan_step": {
+      "description": "Step of the agent's signed task plan; action, tool and target must match the step (ADR-0020)",
+      "$ref": "#/$defs/k02-identity.PlanStepRef"
+     },
+     "retry_of": {
+      "description": "Only for the one retry of a failed step: the K13 entry t.step of the failed attempt",
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "action": {
+      "type": "string",
+      "description": "Action type from k11.action-types.v1"
+     },
+     "tool": {
+      "type": "string"
+     },
+     "target": {
+      "type": "string"
+     },
+     "parameters": {
+      "type": "object",
+      "description": "Validated against the action type's schema"
+     },
+     "task": {
+      "type": "string"
+     },
+     "memory_entries": {
+      "description": "K12 entries the agent wants to use for this call",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     }
+    }
+   },
+   "k02-identity.PlanStepRef": {
+    "description": "One step of a task plan, form <plan id>/<step number>.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-9][0-9]{0,1}$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "op.declare.request": {
+    "$ref": "#/$defs/k11-action.Declaration"
+   },
+   "k11-action.DeclarationResult": {
+    "type": "object",
+    "required": [
+     "id",
+     "result"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny",
+       "refer"
+      ]
+     },
+     "referral": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "token": {
+      "$ref": "#/$defs/common.Signature"
+     },
+     "token_expires": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.Signature": {
+    "description": "JWS per RFC 7515, compact or detached (empty payload).",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.declare.200": {
+    "$ref": "#/$defs/k11-action.DeclarationResult"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.declare.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.declare.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.declare.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.declare.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.declare.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.getDeclaration.200": {
+    "$ref": "#/$defs/k11-action.DeclarationResult"
+   },
+   "op.getDeclaration.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getDeclaration.parameter.declaration": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getDeclaration.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getDeclaration.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.withdrawDeclaration.parameter.declaration": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.withdrawDeclaration.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k11-action.Referral": {
+    "type": "object",
+    "required": [
+     "id",
+     "declaration",
+     "state"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "declaration": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "action": {
+      "type": "string"
+     },
+     "parameters": {
+      "type": "object"
+     },
+     "facts": {
+      "type": "object",
+      "description": "Detector facts shown to the approver"
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "confirmed",
+       "rejected",
+       "expired"
+      ]
+     },
+     "approver": {
+      "type": "string"
+     },
+     "params_hash": {
+      "description": "Parameter hash of the normalised parameters the approval is bound to (K11 LLD 2.2, 3.4)",
+      "$ref": "#/$defs/common.Hash"
+     },
+     "target": {
+      "type": "string"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "expires": {
+      "description": "End of the approval's validity for a new declaration (default 15 min, at most 24 h)",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.listApprovals.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k11-action.Referral"
+    }
+   },
+   "op.listApprovals.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listApprovals.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.decideReferral.request": {
+    "type": "object",
+    "required": [
+     "result",
+     "justification"
+    ],
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "confirmed",
+       "rejected"
+      ]
+     },
+     "justification": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 1000
+     }
+    }
+   },
+   "op.decideReferral.200": {
+    "$ref": "#/$defs/k11-action.Referral"
+   },
+   "op.decideReferral.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideReferral.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideReferral.parameter.referral": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.decideReferral.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.decideReferral.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.execute.request": {
+    "type": "object",
+    "required": [
+     "declaration",
+     "parameters"
+    ],
+    "properties": {
+     "declaration": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "parameters": {
+      "type": "object"
+     }
+    }
+   },
+   "k11-action.Execution": {
+    "type": "object",
+    "required": [
+     "id",
+     "declaration",
+     "state"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "declaration": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "done",
+       "not_executed",
+       "blocked",
+       "unresolved",
+       "failed",
+       "unknown"
+      ]
+     },
+     "guarantee": {
+      "type": "string",
+      "description": "Outcome guarantee of the tool from its K04 manifest (ADR-0034, K11 LLD 2.4)",
+      "enum": [
+       "idempotent",
+       "verifiable",
+       "unverifiable"
+      ]
+     },
+     "resolved_by": {
+      "type": "string",
+      "description": "Who resolved an unresolved execution: the target's answer, the observer (H5) or a person",
+      "enum": [
+       "target",
+       "observer",
+       "person"
+      ]
+     },
+     "block_reason": {
+      "type": "string",
+      "description": "Reason code of the guardian's block (k20.guardian.v1 Verdict), if state is blocked"
+     },
+     "receipt": {
+      "$ref": "#/$defs/common.SignatureSet"
+     },
+     "target_ref": {
+      "type": "string",
+      "description": "Id in the target (message id, ticket id)"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.SignatureSet": {
+    "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
+    "type": "object",
+    "required": [
+     "signatures"
+    ],
+    "properties": {
+     "payload": {
+      "type": "string",
+      "contentEncoding": "base64url"
+     },
+     "signatures": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "protected",
+        "signature"
+       ],
+       "properties": {
+        "protected": {
+         "type": "string",
+         "contentEncoding": "base64url",
+         "description": "Header with alg and kid"
+        },
+        "signature": {
+         "type": "string",
+         "contentEncoding": "base64url"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.execute.200": {
+    "$ref": "#/$defs/k11-action.Execution"
+   },
+   "op.execute.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.execute.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.execute.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.execute.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.execute.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.execute.parameter.Mycelvion-Action-Token": {
+    "$ref": "#/$defs/common.Signature"
+   },
+   "op.getExecution.200": {
+    "$ref": "#/$defs/k11-action.Execution"
+   },
+   "op.getExecution.parameter.execution": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getExecution.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getExecution.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k11-action.ExecutionResolution": {
+    "type": "object",
+    "description": "A person's resolution of an unresolved execution of an unverifiable tool (ADR-0034)",
+    "required": [
+     "outcome",
+     "checked"
+    ],
+    "properties": {
+     "outcome": {
+      "type": "string",
+      "enum": [
+       "done",
+       "not_executed",
+       "unknown"
+      ]
+     },
+     "checked": {
+      "type": "string",
+      "description": "Where the person checked, as a code (no free text)",
+      "enum": [
+       "target_system",
+       "recipient",
+       "not_checkable"
+      ]
+     },
+     "target_ref": {
+      "type": "string",
+      "description": "Id in the target, if the person found the action"
+     }
+    }
+   },
+   "op.resolveExecution.request": {
+    "$ref": "#/$defs/k11-action.ExecutionResolution"
+   },
+   "op.resolveExecution.200": {
+    "$ref": "#/$defs/k11-action.Execution"
+   },
+   "op.resolveExecution.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.resolveExecution.parameter.execution": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.resolveExecution.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "k11-action.RuleDocument": {
+    "type": "object",
+    "required": [
+     "id",
+     "tier",
+     "reason_code",
+     "owner",
+     "action_types",
+     "rego"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+     },
+     "version": {
+      "type": "integer"
+     },
+     "tier": {
+      "type": "string",
+      "enum": [
+       "baseline",
+       "default",
+       "exception"
+      ]
+     },
+     "reason_code": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     },
+     "action_types": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "data_classes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "relaxes": {
+      "type": "string",
+      "description": "For exceptions, the default rule they relax"
+     },
+     "rego": {
+      "type": "string"
+     },
+     "tests": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "proposed",
+       "approved",
+       "shadow",
+       "active",
+       "superseded",
+       "rejected"
+      ]
+     },
+     "signature": {
+      "$ref": "#/$defs/common.SignatureSet"
+     }
+    }
+   },
+   "op.listRuleDocuments.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k11-action.RuleDocument"
+    }
+   },
+   "op.listRuleDocuments.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listRuleDocuments.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.proposeRuleDocument.request": {
+    "$ref": "#/$defs/k11-action.RuleDocument"
+   },
+   "op.proposeRuleDocument.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeRuleDocument.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposeRuleDocument.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.proposeRuleDocument.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.proposeRuleDocument.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.approveRuleDocument.request": {
+    "type": "object",
+    "required": [
+     "version",
+     "mode"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "approve",
+       "shadow",
+       "activate",
+       "rollback"
+      ]
+     },
+     "justification": {
+      "type": "string"
+     }
+    }
+   },
+   "op.approveRuleDocument.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approveRuleDocument.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approveRuleDocument.parameter.rule": {
+    "type": "string"
+   },
+   "op.approveRuleDocument.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.approveRuleDocument.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.evaluateDeclaration.request": {
+    "type": "object",
+    "required": [
+     "declaration"
+    ],
+    "properties": {
+     "declaration": {
+      "$ref": "#/$defs/k11-action.Declaration"
+     },
+     "rule_document_version": {
+      "type": "integer",
+      "description": "Evaluate against this version instead of the active one"
+     }
+    }
+   },
+   "op.evaluateDeclaration.200": {
+    "type": "object",
+    "required": [
+     "result"
+    ],
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny",
+       "refer"
+      ]
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "facts": {
+      "type": "object"
+     }
+    }
+   },
+   "op.evaluateDeclaration.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.evaluateDeclaration.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.evaluateDeclaration.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   }
+  }
+ }
+}

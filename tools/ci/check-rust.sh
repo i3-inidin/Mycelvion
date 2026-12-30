@@ -39,8 +39,8 @@ formatted() {
 run "generated files are current" "$root/tools/ci/check-generated.sh" "$crate"
 run "lock file is current" locked
 run "formatting" formatted
-run "lint" cargo clippy --all-targets -- -D warnings -W clippy::pedantic
-run "unit and contract tests" cargo test
+run "lint" cargo clippy --all-targets --all-features -- -D warnings -W clippy::pedantic
+run "unit and contract tests" cargo test --all-features
 run "licences, bans, sources and advisories" cargo deny --config "$root/tools/rust/deny.toml" check
 
 if [ "${#failed[@]}" -gt 0 ]; then

@@ -1,0 +1,182 @@
+# Licence: AGPL-3.0-only
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k13-evidence.schemas"
+title: "Data types of k13.evidence.v1"
+description: >
+  Schemas of k13-evidence.openapi.yaml, kept apart from it because of the size target
+  (interface catalogue 2). Part of k13.evidence.v1; versioned with it.
+x-mycelvion-contract: k13.evidence.v1
+$defs:
+  NewEntry:
+    type: object
+    required: [type, version, fields]
+    properties:
+      type:
+        type: string
+        pattern: "^(f|w|h|t|l|k[0-9]{2}|system)\\.[a-z0-9_.-]+$"
+      version: { type: integer, minimum: 1 }
+      principal:
+        description: >
+          Pseudonym of the person or service account behind the entry. K13 takes it from the
+          forwarded access token; a value given here must match it. Without a token only K02 and
+          K14 may name one: K02 issues the tokens, and K14 works while K02 does not.
+        $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
+      actor:
+        description: Pseudonym of the agent that acts, by the same rule
+        $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym"
+      fields:
+        description: Only the fields allowed for this type in catalogue k13.event-types.v1
+        type: object
+      persons:
+        description: >
+          Personal data in plaintext, each person at most once; K13 encrypts it per person before
+          writing
+        type: array
+        items:
+          type: object
+          required: [pseudonym, fields]
+          properties:
+            pseudonym: { $ref: "#/$defs/PersonConcerned" }
+            fields: { type: object }
+    additionalProperties: false
+  PersonConcerned:
+    description: >
+      Pseudonym of a person an entry says something about: p- of the organisation, x- of an external
+      party for one conversation (K02 LLD 3.1)
+    type: string
+    pattern: "^[px]-[0-9a-z]{26}$"
+  PersonalPart:
+    description: >
+      What an entry says about one person, encrypted with AES-256-GCM (K13 LLD 2.3). The plaintext is
+      the canonical form (RFC 8785) of the person's `fields`.
+    type: object
+    required: [ring, key, ciphertext, wrapped_key]
+    properties:
+      ring:
+        description: Ring of the person, `k13.person/<pseudonym>/<year>/<retention class>`
+        type: string
+      key:
+        description: Key of the ring that wraps the data key
+        $ref: "common.yaml#/$defs/KeyRef"
+      ciphertext:
+        description: >
+          Nonce (12 bytes), ciphertext and tag (16 bytes). The additional data are the canonical form
+          of an object with `previous` and `type` of the entry.
+        type: string
+        contentEncoding: base64
+      wrapped_key:
+        description: The data key as K18 has wrapped it, with the type of the entry as its `context`
+        type: string
+        contentEncoding: base64
+  StoredEntry:
+    type: object
+    required: [sequence, leaf, type, version, time, source, fields, previous]
+    properties:
+      epoch:
+        description: Epoch of the tree the sequence number belongs to
+        type: integer
+        minimum: 1
+      sequence: { type: integer, minimum: 0 }
+      leaf: { $ref: "#/$defs/Leaf" }
+      type: { type: string }
+      version: { type: integer }
+      time: { $ref: "common.yaml#/$defs/Timestamp" }
+      source: { type: string }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      run: { $ref: "common.yaml#/$defs/Id" }
+      purpose: { type: string }
+      principal: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
+      actor: { $ref: "k02-access-token.schema.yaml#/$defs/Pseudonym" }
+      fields: { type: object }
+      personal_parts:
+        description: >
+          Only in audit packages with the corresponding approval, also those for K17; absent in every
+          other answer
+        type: array
+        items: { $ref: "#/$defs/PersonalPart" }
+      previous:
+        description: Leaf of the entry before; for the first entry of an epoch the hash of the empty tree
+        $ref: "common.yaml#/$defs/Hash"
+  Leaf:
+    description: >
+      Leaf hash per RFC 9162, section 2.1.1: SHA-256 over a zero byte and the canonical form of the
+      entry (RFC 8785). Sequence, epoch and leaf are not part of that form.
+    $ref: "common.yaml#/$defs/Hash"
+  Acceptance:
+    type: object
+    required: [sequence, leaf, time]
+    properties:
+      sequence: { type: integer, minimum: 0 }
+      leaf: { $ref: "#/$defs/Leaf" }
+      time: { $ref: "common.yaml#/$defs/Timestamp" }
+  TreeHead:
+    type: object
+    required: [epoch, size, root]
+    properties:
+      epoch: { type: integer, minimum: 1 }
+      size: { type: integer, minimum: 0 }
+      root: { $ref: "common.yaml#/$defs/Hash" }
+  Checkpoint:
+    type: object
+    required: [note, size, root]
+    properties:
+      note:
+        description: Signed note per C2SP tlog-checkpoint, unchanged
+        type: string
+      epoch:
+        description: Epoch of the tree
+        type: integer
+        minimum: 1
+      size: { type: integer, minimum: 1 }
+      root: { $ref: "common.yaml#/$defs/Hash" }
+      timestamp_token:
+        description: Qualified time stamp per RFC 3161 (DER, base64), if one exists for this checkpoint
+        type: string
+        contentEncoding: base64
+      timestamp_provider: { type: string }
+      witnessed_by:
+        description: Size of the next stamped checkpoint, if this one has no stamp itself
+        type: integer
+  Proof:
+    type: object
+    required: [hashes]
+    properties:
+      sequence: { type: integer }
+      from: { type: integer }
+      to: { type: integer }
+      size: { type: integer }
+      hashes:
+        type: array
+        items: { $ref: "common.yaml#/$defs/Hash" }
+  AuditPackageRequest:
+    type: object
+    properties:
+      from: { $ref: "common.yaml#/$defs/Timestamp" }
+      to: { $ref: "common.yaml#/$defs/Timestamp" }
+      run: { $ref: "common.yaml#/$defs/Id" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      include_personal_parts:
+        description: Only with approval from K17
+        type: boolean
+        default: false
+      fresh_timestamp:
+        description: Fetch a time stamp for the latest checkpoint before building
+        type: boolean
+        default: true
+  Health:
+    type: object
+    required: [acceptor, log]
+    properties:
+      acceptor: { type: string, enum: [ready, halted] }
+      log:
+        description: Degraded means that entries can be read but none can be written
+        type: string
+        enum: [ready, degraded]
+      last_checkpoint:
+        description: Time of the latest signed checkpoint; absent as long as none is known
+        $ref: "common.yaml#/$defs/Timestamp"
+      last_timestamp:
+        description: Time of the latest qualified time stamp; absent as long as none is known
+        $ref: "common.yaml#/$defs/Timestamp"
+      epoch: { type: integer, minimum: 1 }
+      size: { type: integer }

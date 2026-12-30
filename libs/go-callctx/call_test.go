@@ -22,8 +22,12 @@ func TestContextTravelsWithTheCall(t *testing.T) {
 	if second.Purpose != first.Purpose || second.Run != first.Run || !second.Deadline.Equal(first.Deadline) {
 		t.Errorf("%+v became %+v", first, second)
 	}
-	if second.Trace.ID != first.Trace.ID || second.Trace.Parent == first.Trace.Parent {
-		t.Errorf("trace %+v became %+v; same trace with a new parent expected", first.Trace, second.Trace)
+	if second.Trace.ID != first.Trace.ID || second.Trace.Parent != first.Trace.Span ||
+		second.Trace.Span == first.Trace.Span {
+		t.Errorf("trace %+v became %+v; a step below the first expected", first.Trace, second.Trace)
+	}
+	if next := second.Trace.Next(); next.Parent != second.Trace.Span || next.Span == second.Trace.Span {
+		t.Errorf("trace %+v led to %+v", second.Trace, next)
 	}
 	ctx, cancel := With(context.Background(), second)
 	defer cancel()

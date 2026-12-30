@@ -156,20 +156,31 @@ func (r Ring) ID() string {
 	return name
 }
 
-// CreateRing creates a ring in an area. A ring that exists already is no error, so that two first
-// writes at the same time are safe.
-func (s *Service) CreateRing(ctx context.Context, ring Ring, area wire.Area) error {
+// CreateRing creates a ring. One that exists already is no error, so that two first writes at the
+// same time are safe.
+func (s *Service) CreateRing(ctx context.Context, ring Ring) error {
 	type holder struct {
 		Holder    wire.Pseudonym `json:"holder"`
 		Year      int            `json:"year,omitzero"`
 		Retention string         `json:"retention,omitzero"`
 	}
-	body := struct {
-		Purpose string    `json:"purpose"`
-		Area    wire.Area `json:"area"`
-		Ring    holder    `json:"ring"`
-	}{ring.Purpose, area, holder{ring.Holder, ring.Year, ring.Retention}}
-	ctx, cancel := account(ctx, ring.Purpose)
+	return s.create(ctx, ring.Purpose, struct {
+		Purpose string `json:"purpose"`
+		Ring    holder `json:"ring"`
+	}{ring.Purpose, holder{ring.Holder, ring.Year, ring.Retention}})
+}
+
+// CreateKey creates the key of a purpose that exists only on request of its component, such as
+// k02.external-token (K18 LLD 3). One that exists already is no error.
+func (s *Service) CreateKey(ctx context.Context, purpose string) error {
+	return s.create(ctx, purpose, struct {
+		Purpose string `json:"purpose"`
+	}{purpose})
+}
+
+// create asks K18 for a key or ring.
+func (s *Service) create(ctx context.Context, purpose string, body any) error {
+	ctx, cancel := account(ctx, purpose)
 	defer cancel()
 	_, err := s.calls.Call(ctx, "createKey", client.Input{Body: body}, nil)
 	if received, answered := client.Received(err); answered && received.Class == problem.Conflict {

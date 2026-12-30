@@ -8,7 +8,7 @@ info:
   tags:
   - name: k09
     description: "K09 Knowledge layer"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     K09 events (K09 LLD, sections 2.2 and 3.4), as CloudEvents 1.0. Deletion events are
     how deletions reach K12 and every other holder of derived data (I-09). Events carry
@@ -117,9 +117,10 @@ components:
                 type: object
                 required: [derivative, kind, cause]
                 properties:
-                  derivative: { $ref: "common.yaml#/$defs/Id" }
+                  derivative: { $ref: "common.yaml#/$defs/Id", description: For a statement its ID }
                   kind: { type: string, enum: [fulltext, vector, statement, glossary] }
-                  cause: { $ref: "common.yaml#/$defs/Id" }
+                  cause: { $ref: "common.yaml#/$defs/Id", description: The deleted object }
+                  evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     StatementChanged:
       name: k09.statement.changed
       payload:
@@ -133,6 +134,10 @@ components:
                   statement: { $ref: "common.yaml#/$defs/Id" }
                   status: { type: string, enum: [proposal, proven, reviewed, authoritative, invalid, rejected] }
                   replaces: { $ref: "common.yaml#/$defs/Id" }
+                  owners:
+                    description: People to be told, by their pseudonym
+                    type: array
+                    items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
                   evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     SourceState:
       name: k09.source.state

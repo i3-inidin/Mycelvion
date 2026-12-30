@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,12 +19,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 )
 
 const (
 	connectTimeout = 5 * time.Second
 	pingTimeout    = time.Second
+	// lastTimeout bounds what is done at the end of a unit.
+	lastTimeout = 5 * time.Second
 	// serverLimit ends a statement or an open transaction that its unit has forgotten.
 	serverLimit = "30000"
 	// uniqueViolation is the SQLSTATE of a second row with the same key.
@@ -37,13 +42,32 @@ var passing = []string{"08", "40", "53", "57", "58"}
 type Store struct {
 	pool      *pgxpool.Pool
 	catalogue *problem.Catalogue
+	telemetry *telemetry.Reporter
 	failure   string
+	// report tells the health of the unit whether the database answers.
+	report func(health *unit.Health, name string, answers func() error)
+
+	mu   sync.Mutex
+	last []func(ctx context.Context) error
+}
+
+// Option changes how a unit uses its database.
+type Option func(opened *Store)
+
+// Dispensable is for a unit that does its work from memory and goes on without its database: an outage
+// is a notice in the health report then, and the unit stays ready. It waits for the database at its
+// start all the same.
+func Dispensable(opened *Store) {
+	opened.report = (*unit.Health).AddNotice
 }
 
 // Open connects to the database and brings its schema to the version of the program. The unit waits
-// at its start until the database can be reached; without it, the unit is not ready. The failure is
-// the reason callers get when the database fails, e.g. halted.log; empty means unavailable.provider.
-func Open(ctx context.Context, base *unit.Base, migrations fs.FS, failure string) (*Store, error) {
+// at its start until the database can be reached; without it, the unit is not ready, unless an option
+// says otherwise. The failure is the reason callers get when the database fails, e.g. halted.log;
+// empty means unavailable.provider.
+func Open(
+	ctx context.Context, base *unit.Base, migrations fs.FS, failure string, options ...Option,
+) (*Store, error) {
 	if failure == "" {
 		failure = "unavailable.provider"
 	}
@@ -55,7 +79,13 @@ func Open(ctx context.Context, base *unit.Base, migrations fs.FS, failure string
 	if err != nil {
 		return nil, fmt.Errorf("prepare database connections: %w", err)
 	}
-	opened := &Store{pool: pool, catalogue: base.Catalogue, failure: failure}
+	opened := &Store{
+		pool: pool, catalogue: base.Catalogue, telemetry: base.Telemetry, failure: failure,
+		report: (*unit.Health).Add,
+	}
+	for _, option := range options {
+		option(opened)
+	}
 	err = base.Await(ctx, "database", func(ctx context.Context) error { return opened.explain(opened.ping(ctx)) })
 	if err != nil {
 		pool.Close()
@@ -65,13 +95,51 @@ func Open(ctx context.Context, base *unit.Base, migrations fs.FS, failure string
 		pool.Close()
 		return nil, err
 	}
-	base.Health.Add("database", func() error { return opened.ping(ctx) })
+	opened.report(base.Health, "database", func() error { return opened.ping(ctx) })
+	opened.measure()
 	base.Go("database", func(ctx context.Context) error {
 		<-ctx.Done()
-		pool.Close()
+		opened.end(context.WithoutCancel(ctx), base.Log)
 		return nil
 	})
 	return opened, nil
+}
+
+// measure reports how many connections are in use, and how many there can be: when both are the same,
+// requests wait for the database.
+func (s *Store) measure() {
+	connections := s.telemetry.Gauge("database.connections", "{connection}", telemetry.Kind)
+	s.telemetry.Before(func() {
+		state := s.pool.Stat()
+		connections.Set(float64(state.AcquiredConns()), "in_use")
+		connections.Set(float64(state.MaxConns()), "limit")
+	})
+}
+
+// Telemetry returns what the unit reports with, for the packages that work with the database.
+func (s *Store) Telemetry() *telemetry.Reporter { return s.telemetry }
+
+// Last adds work that is done when the unit ends, before the connections close, e.g. to say that nobody
+// has to wait for this instance any more. The other parts of the unit end at the same time. All work
+// together has five seconds, and a unit that is killed does none of it.
+func (s *Store) Last(work func(ctx context.Context) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.last = append(s.last, work)
+}
+
+// end does the last work and closes the connections.
+func (s *Store) end(ctx context.Context, log *slog.Logger) {
+	defer s.pool.Close()
+	ctx, cancel := context.WithTimeout(ctx, lastTimeout)
+	defer cancel()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, work := range s.last {
+		if err := work(ctx); err != nil {
+			log.Warn("the last work in the database failed", "error", err)
+		}
+	}
 }
 
 // configure reads the settings of the connection. Nothing comes from the variables that PostgreSQL

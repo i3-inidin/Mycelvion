@@ -8,7 +8,7 @@ info:
   tags:
   - name: k10
     description: "K10 Model gateway"
-  version: "0.1.0"
+  version: "0.2.0"
   description: "K10 events (K10 LLD, sections 3 and 5), as CloudEvents 1.0. No prompts or answers.\n"
   license:
     name: AGPL-3.0-only
@@ -34,6 +34,8 @@ channels:
     messages:
       state:
         $ref: "#/components/messages/ProviderState"
+      changed:
+        $ref: "#/components/messages/ProviderChanged"
   models:
     address: mycelvion.k10.models
     messages:
@@ -44,7 +46,7 @@ channels:
 operations:
   publishProviders:
     action: send
-    description: "K10 publishes these events on mycelvion.k10.providers: state."
+    description: "K10 publishes these events on mycelvion.k10.providers: state and changed."
     channel:
       $ref: "#/channels/providers"
   publishModels:
@@ -80,7 +82,9 @@ components:
   messages:
     ProviderState:
       name: k10.provider.state
-      description: Circuit breaker state of a provider changed
+      description: >
+        Circuit breaker of a provider changed, as one instance sees it; every instance has its own
+        (K10 LLD 3.3)
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"
@@ -101,8 +105,23 @@ components:
                   - open
                 error_rate:
                   type: number
+    ProviderChanged:
+      name: k10.provider.changed
+      description: A provider was added, changed or withdrawn; without it none of its models is used
+      payload:
+        allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - properties:
+            data:
+              type: object
+              required: [provider, state, evidence]
+              properties:
+                provider: { type: string }
+                state: { type: string, enum: [available, withdrawn] }
+                evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     ModelChanged:
       name: k10.model.changed
+      description: A model was added, changed or withdrawn, or has its first quality result
       payload:
         allOf:
         - $ref: "#/components/schemas/CloudEvent"

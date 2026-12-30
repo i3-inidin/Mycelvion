@@ -236,7 +236,7 @@ func TestDataKeyOfARing(t *testing.T) {
 		t.Error("a ring that does not exist gives a key")
 	}
 	for range 2 {
-		if err := own.CreateRing(ctx, ring, "default"); err != nil {
+		if err := own.CreateRing(ctx, ring); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -277,8 +277,21 @@ func TestTheTokenOfThePersonIsOnlyForTheirOwnRings(t *testing.T) {
 	if _, err := own.NewDataKey(ctx, "k12.data", "", ""); err != nil {
 		t.Errorf("a key of the component needs a token: %v", err)
 	}
-	if err := own.CreateRing(ctx, keys.Ring{Purpose: "k12.user", Holder: holder}, "default"); err == nil {
+	if err := own.CreateRing(ctx, keys.Ring{Purpose: "k12.user", Holder: holder}); err == nil {
 		t.Error("the ring of a person was created without a token")
+	}
+}
+
+func TestAKeyOnRequestIsCreatedOnce(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k02", kernel.Vault.Address)
+	for range 2 {
+		if err := own.CreateKey(ctx, "k02.external-token"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if set, err := own.KeySet(ctx, "k02.external-token"); err != nil || set.Len() != 1 {
+		t.Errorf("the key set has %d keys, %v", set.Len(), err)
 	}
 }
 

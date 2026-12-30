@@ -1,0 +1,214 @@
+package installation_test
+
+import (
+	"io/fs"
+	"os"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+)
+
+const repository = "../../../.."
+
+// contracts are generated files of the repository that the tests need.
+var contracts = []string{
+	"libs/go-trust/halt/generated/k14.halt.v1.json",
+	"libs/go-trust/evidence/generated/k13.evidence.v1.json",
+	"services/k05-assistant/src/api/generated/k05.assistant.v1.json",
+	"services/k05-assistant/src/api/generated/k05.events.v1.json",
+}
+
+// load reads an installation with the given descriptions and the real contracts. A name with a slash is
+// that of another file of a service.
+func load(t *testing.T, units map[string]string) (*installation.Installation, error) {
+	t.Helper()
+	files := fstest.MapFS{}
+	for _, name := range contracts {
+		text, err := fs.ReadFile(os.DirFS(repository), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[name] = &fstest.MapFile{Data: text}
+	}
+	for name, text := range units {
+		if !strings.Contains(name, "/") {
+			name += "/unit.json"
+		}
+		files["services/"+name] = &fstest.MapFile{Data: []byte(text)}
+	}
+	return installation.Load(files)
+}
+
+func TestTheUnitsOfTheRepositoryFitTheirContracts(t *testing.T) {
+	loaded, err := installation.Load(os.DirFS(repository))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edges := loaded.Edges(); !strings.Contains(edges, "k05-assistant (k05) provides k05.assistant.v1\n") {
+		t.Errorf("the assistant is missing in\n%s", edges)
+	}
+}
+
+func TestConnectionsFollowFromTheDescriptions(t *testing.T) {
+	loaded, err := load(t, map[string]string{
+		"k05-assistant": `{"unit": "k05-assistant", "workload": "k05", "provides": ["k05.assistant.v1"],
+			"calls": ["k13.evidence.v1", "k14.halt.v1"], "publishes": "k05.events.v1"}`,
+		"k14-halt": `{"unit": "k14-halt", "workload": "k14", "provides": ["k14.halt.v1"], "calls": []}`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if provider := loaded.Provider("k14.halt.v1"); provider != "k14" {
+		t.Errorf("K14's contract is provided by %q", provider)
+	}
+	if missing := loaded.Missing(); len(missing) != 1 || missing[0] != "k13.evidence.v1" {
+		t.Errorf("missing: %q", missing)
+	}
+	if events := loaded.Events(); len(events) != 1 || events[0].Workload != "k05" {
+		t.Errorf("units on the event transport: %v", events)
+	}
+}
+
+// The descriptions of a companion, a program and a unit that uses it.
+const (
+	before = `{"unit": "k18-companion", "provides": [], "calls": ["k13.evidence.v1"], "companion": true}`
+	cache  = `{"unit": "k05-cache", "workload": "k05-cache", "provides": [], "calls": [], "program": {
+		"image": "example.org/cache:1.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+		"user": "1000:1000", "port": 6000, "health": "/", "memory": 64}}`
+	usesCache = `{"unit": "k05-assistant", "workload": "k05", "provides": [], "calls": [],
+		"programs": ["k05-cache"]}`
+)
+
+func TestAProgramBelongsToTheUnitsThatUseIt(t *testing.T) {
+	loaded, err := load(t, map[string]string{
+		"k18-companion": before, "k05-cache": cache, "k05-assistant": usesCache,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if users := loaded.Users("k05-cache"); len(users) != 1 || users[0] != "k05" {
+		t.Errorf("the program is used by %q", users)
+	}
+	if loaded.Companion == nil || loaded.Contract("k13.evidence.v1") == nil {
+		t.Error("the companion or its contract is missing")
+	}
+	other := `{"unit": "k06-controller", "workload": "k06", "provides": [], "calls": [], "programs": ["k05-cache"]}`
+	open := strings.Replace(cache, `"calls": []`, `"calls": [], "database": true`, 1)
+	second := strings.Replace(before, "k18-companion", "k18-second", 1)
+	for fault, units := range map[string]map[string]string{
+		"no unit uses the program k05-cache":                  {"k18-companion": before, "k05-cache": cache},
+		"nothing can stand before the program k05-cache":      {"k05-cache": cache, "k05-assistant": usesCache},
+		"k05-assistant uses k05-cache, which is no program":   {"k18-companion": before, "k05-assistant": usesCache},
+		"k06-controller uses k05-cache, which is no program":  {"k05-cache": cache, "k06-controller": other},
+		"k05-cache is a program, so nothing but its companio": {"k05-cache": open},
+		"k18-companion and k18-second both stand before prog": {"k18-companion": before, "k18-second": second},
+		"k05-cache, which is no program of its component for": {
+			"k18-companion": before, "k05-assistant": usesCache,
+			"k05-cache": strings.Replace(cache, `"memory"`, `"everyone": true, "memory"`, 1),
+		},
+	} {
+		if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), fault) {
+			t.Errorf("got %v, not %q", err, fault)
+		}
+	}
+}
+
+func TestAProgramForEveryoneBringsItsFiles(t *testing.T) {
+	loaded, err := installation.Load(os.DirFS(repository))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if users := loaded.Users("k15-collector"); len(users) != len(loaded.Units) {
+		t.Errorf("%d of %d units use the collector", len(users), len(loaded.Units))
+	}
+	for _, unit := range loaded.Units {
+		if unit.Workload == "k15-collector" && !strings.Contains(
+			string(unit.Program.Content["collector.yaml"]), "receivers:") {
+			t.Errorf("the collector has the files %v", unit.Program.Content)
+		}
+	}
+}
+
+func TestADocumentConfiguresAUnitOnlyWhenItFitsTheContract(t *testing.T) {
+	const (
+		configured = `{"unit": "k05-assistant", "workload": "k05", "provides": [], "calls": [],
+			"configuration": "k05.configuration.v1"}`
+		form = `{"contract": "k05.configuration.v1", "version": "0.1.0", "consumers": ["k05"], "schema": "document",
+			"schemas": {"$defs": {"document": {"type": "object", "required": ["areas"]}}}}`
+		place = "k05-assistant/tests/configuration.json"
+	)
+	files := map[string]string{
+		"k05-assistant": configured, "k05-assistant/src/config/generated/k05.configuration.v1.json": form,
+	}
+	if _, err := load(t, files); err == nil || !strings.Contains(err.Error(), place) {
+		t.Errorf("without a document: %v", err)
+	}
+	files[place] = `{"area": "works"}`
+	if _, err := load(t, files); err == nil || !strings.Contains(err.Error(), "configuration.json of k05-assistant") {
+		t.Errorf("with a document of another form: %v", err)
+	}
+	files[place] = `{"areas": ["works"]}`
+	loaded, err := load(t, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(loaded.Units[0].Document); text != files[place] {
+		t.Errorf("the unit gets %s", text)
+	}
+}
+
+func TestConnectionsThatNoContractAllowsAreFaults(t *testing.T) {
+	const assistant = `{"unit": "k05-assistant", "workload": "k05", "provides": ["k05.assistant.v1"], "calls": []}`
+	for name, wrong := range map[string]struct{ unit, text, fault string }{
+		"contract that nobody has": {
+			"k09-ingest", `{"unit": "k09-ingest", "workload": "k09-ingest", "provides": ["k09.x.v1"], "calls": []}`,
+			"k09-ingest names k09.x.v1, which no service",
+		},
+		"call without being a consumer": {
+			"k14-halt", `{"unit": "k14-halt", "workload": "k14", "provides": ["k14.halt.v1"],
+				"calls": ["k05.assistant.v1"]}`, "k14-halt is not a consumer of k05.assistant.v1",
+		},
+		"contract of another component": {
+			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": []}`,
+			"k06-controller provides k14.halt.v1 of another component",
+		},
+		"contract with two providers": {
+			"k05-second", `{"unit": "k05-second", "workload": "k05-second", "provides": ["k05.assistant.v1"],
+				"calls": []}`, "k05.assistant.v1 is provided by",
+		},
+		"workload twice": {
+			"k05-second", `{"unit": "k05-second", "workload": "k05", "provides": ["k05.events.v1"], "calls": []}`,
+			"have the same workload",
+		},
+		"workload of another component": {
+			"k06-controller", `{"unit": "k06-controller", "workload": "k07", "provides": ["k14.halt.v1"], "calls": []}`,
+			"k06-controller has the workload of another component",
+		},
+		"events of another component": {
+			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": [],
+				"publishes": "k05.events.v1"}`, "cannot publish the events",
+		},
+		"subject that is not in the contract": {
+			"k12-experience", `{"unit": "k12-experience", "workload": "k12", "provides": ["k14.halt.v1"], "calls": [],
+				"follows": [{"contract": "k05.events.v1", "subject": "mycelvion.k05.nothing"}]}`, "has no subject",
+		},
+		"events for others": {
+			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": [],
+				"watches": [{"contract": "k05.events.v1", "subject": "mycelvion.k05.answers"}]}`,
+			"k06 is not a consumer of k05.events.v1",
+		},
+		"field that nobody knows": {
+			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": [],
+				"replicas": 3}`, "k06-controller/unit.json",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := load(t, map[string]string{"k05-assistant": assistant, wrong.unit: wrong.text})
+			if err == nil || !strings.Contains(err.Error(), wrong.fault) {
+				t.Errorf("got %v, not %q", err, wrong.fault)
+			}
+		})
+	}
+}

@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 )
 
 const (
@@ -163,12 +164,46 @@ func (i *Input) encode() error {
 	return nil
 }
 
-// once sends a request one time and checks the answer.
+// once sends a request one time within the time limit of the provider.
 func (c *Client) once(
 	ctx context.Context, operation *contract.Operation, call callctx.Call, input Input,
 ) (*Output, error) {
 	ctx, cancel := context.WithTimeout(ctx, c.provider.Timeout)
 	defer cancel()
+	var output *Output
+	err := measured(ctx, c.provider.Workload, operation, call, func(call callctx.Call) error {
+		var err error
+		output, err = c.exchange(ctx, operation, call, input)
+		return err
+	})
+	return output, err
+}
+
+// measured carries out a call as a step of its own in the run and reports it.
+func measured(
+	ctx context.Context, provider string, operation *contract.Operation, call callctx.Call,
+	work func(call callctx.Call) error,
+) error {
+	call.Trace = call.Trace.Next()
+	step := telemetry.Step{
+		Operation: operation.ID, Peer: provider, Run: string(call.Run), Trace: call.Trace, Started: time.Now(),
+	}
+	err := work(call)
+	step.Duration = time.Since(step.Started)
+	if failure, isProblem := problem.As(err); isProblem {
+		step.Code = failure.Code
+		if failure.Origin != nil {
+			step.Origin = failure.Origin.Code
+		}
+	}
+	telemetry.From(ctx).Called(step)
+	return err
+}
+
+// exchange sends a request and checks the answer.
+func (c *Client) exchange(
+	ctx context.Context, operation *contract.Operation, call callctx.Call, input Input,
+) (*Output, error) {
 	response, err := c.send(ctx, operation, call, input)
 	if err != nil {
 		return nil, err

@@ -18,6 +18,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
@@ -25,8 +26,10 @@ import (
 )
 
 const (
-	keySetType  = "application/jwk-set+json"
-	tokenLife   = 5 * time.Minute
+	keySetType = "application/jwk-set+json"
+	tokenLife  = 5 * time.Minute
+	// stepLife is the longest life K02 gives a token for a step of a task plan.
+	stepLife    = 3 * time.Minute
 	tokenType   = "at+jwt"
 	issuedType  = "urn:ietf:params:oauth:token-type:access_token"
 	exchange    = "urn:ietf:params:oauth:grant-type:token-exchange"
@@ -40,14 +43,18 @@ type Issuer struct {
 	// Address is where the stand-in listens; it is also the issuer its tokens name.
 	Address string
 
-	t      *testing.T
-	signer *jose.LocalSigner
-	proofs callctx.Proofs
+	t         *testing.T
+	catalogue *problem.Catalogue
+	signer    *jose.LocalSigner
+	proofs    callctx.Proofs
 
 	mu      sync.Mutex
 	issued  []callctx.Token
 	revoked []revocation
 	failure string
+	// people are those K02 knows, by IDM connection and subject; ended are those without a session.
+	people map[subject]wire.Pseudonym
+	ended  []wire.Pseudonym
 }
 
 // revocation is an entry of the cut-off list.
@@ -68,14 +75,20 @@ func startIssuer(kernel *Kernel) *Issuer {
 	if err != nil {
 		kernel.t.Fatal(err)
 	}
-	issuer := &Issuer{t: kernel.t, signer: signer, revoked: []revocation{}}
+	issuer := &Issuer{
+		t: kernel.t, catalogue: servicetest.Catalogue(kernel.t, "k02"), signer: signer,
+		revoked: []revocation{}, people: map[subject]wire.Pseudonym{},
+	}
+	verifier := issuer.Verifier("k02")
 	issuer.Address = kernel.Serve("k02", server.Settings{
-		Catalogue: servicetest.Catalogue(kernel.t, "k02"),
-		Verifier:  &callctx.Verifier{Audience: "k02", Keys: issuer.keys, Cutoffs: issuer},
+		Catalogue: issuer.catalogue, Verifier: verifier,
 		Provided: []server.Provided{{Contract: tokens.Contract, Handlers: server.Handlers{
 			"token": issuer.token, "jwks": issuer.jwks, "listRevocations": issuer.listRevocations,
+			"resolvePeople": issuer.resolvePeople, "releaseUserAssertion": issuer.releaseUserAssertion,
 		}}},
 	})
+	// The address is the name of the issuer; nobody calls it before the test knows it.
+	verifier.Issuer = issuer.Address
 	return issuer
 }
 
@@ -154,7 +167,7 @@ func (i *Issuer) sign(
 ) (string, error) {
 	now := time.Now()
 	claims.Issuer, claims.Audience, claims.ID = i.Address, audience, wire.NewID()
-	claims.IssuedAt, claims.Expires = now.Unix(), now.Add(tokenLife).Unix()
+	claims.IssuedAt, claims.Expires = now.Unix(), now.Add(lifeOf(claims)).Unix()
 	claims.Confirmation, claims.Client = callctx.Confirmation{Thumbprint: key.Thumbprint()}, "s-k01"
 	if len(holder) > len("s-") {
 		claims.Client = wire.Pseudonym(holder)
@@ -170,6 +183,14 @@ func (i *Issuer) sign(
 		return "", err
 	}
 	return jose.SignCompact(ctx, i.signer, jose.Header{Type: tokenType}, payload)
+}
+
+// lifeOf returns how long a token with these claims is valid.
+func lifeOf(claims callctx.Token) time.Duration {
+	if claims.Step != nil {
+		return stepLife
+	}
+	return tokenLife
 }
 
 // token is the token endpoint. It answers errors as K02 does: without the reason.
@@ -207,7 +228,7 @@ func (i *Issuer) token(ctx context.Context, request *server.Request) (*server.An
 	i.issued = append(i.issued, claims)
 	i.mu.Unlock()
 	return server.JSON(http.StatusOK, map[string]any{
-		"access_token": text, "token_type": "DPoP", "expires_in": int(tokenLife.Seconds()),
+		"access_token": text, "token_type": "DPoP", "expires_in": int(lifeOf(claims).Seconds()),
 		"issued_token_type": issuedType,
 	}), nil
 }

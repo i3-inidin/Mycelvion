@@ -1,0 +1,26 @@
+[package]
+name = "mycelvion-mldsa-mu"
+description = "ML-DSA-65 signatures over an external message representative, through AWS-LC"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.101"
+license = "AGPL-3.0-only"
+repository = "https://github.com/i3-inidin/Mycelvion"
+publish = false
+
+[dependencies]
+# The version aws-lc-rs 1.20 links, so that a program holds AWS-LC once.
+aws-lc-sys = { version = "0.48.0", default-features = false }
+thiserror = "2.0.27"
+
+[dev-dependencies]
+aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"
+expect_used = "deny"

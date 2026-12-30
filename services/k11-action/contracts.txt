@@ -1,0 +1,3 @@
+contracts/k11-action.openapi.yaml -> src/api/generated/k11.action.v1.json
+contracts/k11-events.asyncapi.yaml -> src/api/generated/k11.events.v1.json
+contracts/k11-errors.yaml -> src/api/generated/k11.errors.v1.json

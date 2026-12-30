@@ -5,19 +5,20 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.3.1
+  version: 0.6.1
   description: >
     Access decisions, per-hit batch decisions, explanations, catalogues and policy
     management of K03 (K03 LLD). Principal, actor and delegation are taken from the
     verified access token (audience k03), never from the request body. Decisions and
-    batches also exist as gRPC (proto/mycelvion/k03/v1/decision.proto). Entity model of
-    the policies: k03-policy.cedarschema (contract k03.policy-schema.v1); catalogues:
-    k03-catalogues.yaml (contract k03.catalogues.v1).
+    batches also exist as gRPC (proto/mycelvion/k03/v1/decision.proto). Data types:
+    k03-decision.schemas.yaml. Entity model of the policies: k03-policy.cedarschema
+    (contract k03.policy-schema.v1); catalogues: k03-catalogues.yaml (contract
+    k03.catalogues.v1); errors: k03-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k03.decision.v1
-  x-mycelvion-consumers: [k01, k04, k05, k07, k09, k10, k11, k12, k13, k14, k17, k18, k19]
+  x-mycelvion-consumers: [k01, k02, k04, k05, k07, k09, k10, k11, k12, k13, k14, k16, k17, k18, k19]
 servers:
   - url: https://k03-decision.{namespace}.svc
     variables:
@@ -46,7 +47,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/DecisionRequest" }
+            schema: { $ref: "k03-decision.schemas.yaml#/$defs/DecisionRequest" }
       responses:
         "200":
           description: >
@@ -54,12 +55,13 @@ paths:
             the caller cannot tell a missing right from a missing resource.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Decision" }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/Decision" }
         "400": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Halted" }
     get:
       tags: [Explanation]
       operationId: listDecisions
+      x-mycelvion-consumers: [k01, k17]
       summary: Decisions of a run, for reviewers (permission audit.read on the area)
       description: "Decisions of a run, for reviewers (permission audit.read on the area)."
       parameters:
@@ -76,8 +78,9 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Decision" }
+                items: { $ref: "k03-decision.schemas.yaml#/$defs/Decision" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/decisions/batch:
     post:
       tags: [Decisions]
@@ -94,19 +97,20 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/BatchRequest" }
+            schema: { $ref: "k03-decision.schemas.yaml#/$defs/BatchRequest" }
       responses:
         "200":
           description: One result per item, in request order
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/BatchDecision" }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/BatchDecision" }
         "400": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/decisions/{decision}/explanation:
     get:
       tags: [Explanation]
       operationId: explainDecision
+      x-mycelvion-consumers: [k01, k17]
       summary: Full reasoning of one decision, for reviewers (audit.read) and for the person concerned
       description: "Full reasoning of one decision, for reviewers (audit.read) and for the person concerned."
       parameters:
@@ -118,15 +122,28 @@ paths:
           description: Explanation
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Explanation" }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/Explanation" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/Invalid" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/catalogues:
     get:
       tags: [Catalogues]
       operationId: getCatalogues
-      summary: Current purpose and data class catalogues (structure of k03-catalogues.yaml)
-      description: "Current purpose and data class catalogues (structure of k03-catalogues.yaml)."
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [all]
+      summary: Purposes, data classes and delegation scope patterns (content of k03-catalogues.yaml)
+      description: >
+        Read by every component on its own account (purpose system.catalogues), also during a halt,
+        because a component that starts needs them. They hold no personal data.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
       responses:
         "200":
           description: Catalogues
@@ -135,12 +152,18 @@ paths:
               schema: { type: string }
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/Catalogues" }
+        "304":
+          description: Unchanged
   /v1/policy-sets:
     get:
       tags: [Policies]
       operationId: listPolicySets
-      description: "List policy sets. Returns: policy sets with state."
+      x-mycelvion-consumers: [k01, k08, k17]
+      summary: Versions of the policy sets of an area (permission policy.read)
+      description: >
+        The sets of the area of the token, or of the given area, newest version first, together with
+        the shipped sets baseline and default, which apply everywhere.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -152,12 +175,15 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/PolicySet" }
+                items: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySet" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
     post:
       tags: [Policies]
       operationId: proposePolicySet
-      summary: Propose a new version of an area policy set (state proposed)
-      description: "Propose a new version of an area policy set (state proposed)."
+      x-mycelvion-consumers: [k01]
+      summary: Propose a new version of an area policy set (state proposed; permission policy.manage)
+      description: "Propose a new version of an area policy set (state proposed; permission policy.manage)."
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"
@@ -166,26 +192,53 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/PolicySetProposal" }
+            schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySetProposal" }
       responses:
         "201":
           description: Proposed, validated against the schema and its test cases
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/PolicySet" }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySet" }
         "400":
-          description: Schema validation or a test case failed; details for the proposer
+          description: >
+            Schema validation or a test case failed (k03.invalid.policy_set); the detail tells the
+            proposer which policy or case and why
           content:
             application/problem+json:
               schema: { $ref: "common.yaml#/$defs/Problem" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/policy-sets/{set}/versions/{version}:
+    get:
+      tags: [Policies]
+      operationId: getPolicySet
+      x-mycelvion-consumers: [k01, k08, k17]
+      summary: One version with its rules and test cases (permission policy.read)
+      description: >
+        What a second person reads before approving, and what K08 tests in shadow (K08 LLD 6.1). The
+        shipped sets are read the same way.
+      parameters:
+        - $ref: "#/components/parameters/PolicySetId"
+        - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: Version with its content
+          content:
+            application/json:
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySetContent" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/policy-sets/{set}/approvals:
     post:
       tags: [Policies]
       operationId: approvePolicySet
-      summary: Approval by a second person (not the proposer)
-      description: "Approval by a second person (not the proposer)."
+      x-mycelvion-consumers: [k01]
+      summary: Approval by a second person (not the proposer; permission policy.approve)
+      description: "Approval by a second person (not the proposer; permission policy.approve)."
       parameters:
         - $ref: "#/components/parameters/PolicySetId"
         - $ref: "#/components/parameters/Purpose"
@@ -194,27 +247,58 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [version, justification]
-              properties:
-                version: { type: integer }
-                justification: { type: string, maxLength: 500 }
+            schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySetVerdict" }
       responses:
         "200":
           description: Approved
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/PolicySet" }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySet" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/policy-sets/{set}/rejections:
+    post:
+      tags: [Policies]
+      operationId: rejectPolicySet
+      x-mycelvion-consumers: [k01]
+      summary: End a version that is proposed, approved or in shadow mode
+      description: >
+        A second person rejects it (permission policy.approve), or the proposer withdraws it
+        (permission policy.manage). A rejected version stays readable and never becomes active.
+      parameters:
+        - $ref: "#/components/parameters/PolicySetId"
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySetVerdict" }
+      responses:
+        "200":
+          description: Rejected
+          content:
+            application/json:
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySet" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/policy-sets/{set}/activation:
     post:
       tags: [Policies]
       operationId: activatePolicySet
-      summary: Put an approved version into shadow mode or make it active
-      description: "Put an approved version into shadow mode or make it active."
+      x-mycelvion-consumers: [k01]
+      summary: Put an approved version into shadow mode, make it active, or return to an earlier one
+      description: >
+        Permission policy.manage. A version becomes active only after every running instance has
+        loaded it, K18 has signed it and its K13 entry exists. If one of them fails, nothing changes.
+        A version that was active before comes back with the mode rollback, under the same
+        conditions. The call waits for all instances, so it can take up to 20 seconds.
       parameters:
         - $ref: "#/components/parameters/PolicySetId"
         - $ref: "#/components/parameters/Purpose"
@@ -223,27 +307,27 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [version, mode]
-              properties:
-                version: { type: integer }
-                mode: { type: string, enum: [shadow, active, rollback] }
+            schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySetActivation" }
       responses:
         "200":
           description: Done; the K13 entry exists before the version takes effect
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/PolicySet" }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySet" }
+        "400": { $ref: "#/components/responses/Invalid" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "503": { $ref: "#/components/responses/Halted" }
   /v1/policy-sets/{set}/shadow-report:
     get:
       tags: [Policies]
       operationId: shadowReport
+      x-mycelvion-consumers: [k01, k17]
       summary: Differences between the active and the shadow version since shadow mode started
-      description: "Differences between the active and the shadow version since shadow mode started."
+      description: >
+        Differences between the active and the shadow version since shadow mode started (permission
+        policy.read).
       parameters:
         - $ref: "#/components/parameters/PolicySetId"
         - $ref: "#/components/parameters/Purpose"
@@ -253,8 +337,10 @@ paths:
           description: Counts per action and rule; no resource names
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ShadowReport" }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/ShadowReport" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/health:
     get:
       tags: [Operations]
@@ -266,7 +352,7 @@ paths:
           description: State
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Health" }
+              schema: { $ref: "k03-decision.schemas.yaml#/$defs/Health" }
 components:
   securitySchemes:
     mtls:
@@ -297,10 +383,15 @@ components:
       name: set
       in: path
       required: true
-      schema: { type: string, pattern: "^[a-z0-9][a-z0-9.-]{1,62}$" }
+      schema: { $ref: "k03-decision.schemas.yaml#/$defs/PolicySetId" }
   responses:
     Invalid:
-      description: Invalid request or not found
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    NotFound:
+      description: Not found, or the caller may not know that it exists
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
@@ -310,198 +401,16 @@ components:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Conflict:
-      description: Version does not match, or proposer tries to approve
+      description: >
+        The version or its state does not allow this, or the proposer tries to approve
+        (k03.conflict.version, k03.conflict.state, k03.conflict.second_person)
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
     Halted:
-      description: Halted by K14, or K02, K13 or K04 unavailable; the crossing must halt, not deny
+      description: >
+        Halted by K14, or K02, K13 or K04 unavailable, or this instance does not have the active
+        policy version yet; the crossing must halt, not deny
       content:
         application/problem+json:
           schema: { $ref: "common.yaml#/$defs/Problem" }
-  schemas:
-    Action:
-      description: Cedar action id from k03.policy-schema.v1, e.g. read, model.use, mail.send
-      type: string
-      pattern: "^[a-z][a-z0-9_.-]{0,62}$"
-    Resource:
-      type: object
-      required: [type, id]
-      properties:
-        type:
-          type: string
-          enum: [Document, KnowledgeSpace, PersonalStore, Model, Target, PolicySet, AuditScope]
-        id:
-          type: string
-          maxLength: 256
-        attributes:
-          description: >
-            Attributes the caller knows from its own index (e.g. area, data_class,
-            readers, reader_persons, source for documents). K03 fills the rest from
-            its own caches (K02, K04).
-          type: object
-    DecisionRequest:
-      type: object
-      required: [action, resource]
-      properties:
-        action: { $ref: "#/components/schemas/Action" }
-        resource: { $ref: "#/components/schemas/Resource" }
-        data_class:
-          description: Highest data class of the request's inputs (for model.use)
-          type: string
-        amount_cents:
-          type: integer
-        second_person:
-          type: boolean
-        task_grant: { $ref: "common.yaml#/$defs/Id" }
-    Decision:
-      type: object
-      required: [id, result, policy_version, evidence]
-      properties:
-        id: { $ref: "common.yaml#/$defs/Id" }
-        result: { type: string, enum: [allow, deny] }
-        step:
-          description: Step of the fixed order that ended the decision (K03 LLD 3.1); only in explanations and to the crossing for its own evidence
-          type: integer
-          minimum: 1
-          maximum: 7
-        rules:
-          description: IDs of the policies that determined the result
-          type: array
-          items: { type: string }
-        policy_version:
-          description: Version of the combined policy (baseline, default, area sets)
-          type: string
-        valid_until:
-          description: The caller may reuse an allow for the same request until then (at most 10 s; never for typed actions)
-          $ref: "common.yaml#/$defs/Timestamp"
-        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    BatchRequest:
-      type: object
-      required: [action, items]
-      properties:
-        action: { $ref: "#/components/schemas/Action" }
-        items:
-          type: array
-          minItems: 1
-          maxItems: 1000
-          items: { $ref: "#/components/schemas/Resource" }
-    BatchDecision:
-      type: object
-      required: [id, results, policy_version, evidence]
-      properties:
-        id: { $ref: "common.yaml#/$defs/Id" }
-        results:
-          description: One entry per item in request order; true = allow
-          type: array
-          items: { type: boolean }
-        rules:
-          description: Per item, the determining rule IDs (same order)
-          type: array
-          items:
-            type: array
-            items: { type: string }
-        policy_version: { type: string }
-        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    Explanation:
-      type: object
-      required: [decision, steps]
-      properties:
-        decision: { $ref: "#/components/schemas/Decision" }
-        steps:
-          type: array
-          items:
-            type: object
-            required: [step, name, outcome]
-            properties:
-              step: { type: integer }
-              name:
-                type: string
-                enum: [context, halt, principal, delegation, admission, policies, evidence]
-              outcome: { type: string, enum: [passed, failed, skipped] }
-              detail: { type: string, maxLength: 200 }
-        permits:
-          type: array
-          items: { type: string }
-        forbids:
-          type: array
-          items: { type: string }
-        related:
-          description: Decisions of K16 and K11 in the same run (references), for the combined view (ADR-0017)
-          type: array
-          items:
-            type: object
-            properties:
-              component: { type: string, enum: [k16, k11] }
-              evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    PolicySetProposal:
-      type: object
-      required: [set, area, policies, tests]
-      properties:
-        set: { type: string, pattern: "^[a-z0-9][a-z0-9.-]{1,62}$" }
-        area: { $ref: "common.yaml#/$defs/Area" }
-        based_on: { type: integer, description: Version this proposal replaces }
-        policies:
-          description: Cedar policy text; every policy needs @id and @reason annotations
-          type: string
-        tests:
-          description: Test cases (same structure as contracts/k03-policies/tests); all must pass
-          type: array
-          minItems: 1
-          items:
-            type: object
-            required: [name, expected, principal, action, resource, context]
-            properties:
-              name: { type: string }
-              expected: { type: string, enum: [allow, deny] }
-              principal: { type: string }
-              action: { type: string }
-              resource: { type: string }
-              context: { type: object }
-        co_determination:
-          description: The change concerns monitoring of employees; activation additionally needs the approval role of the employee representation, if configured
-          type: boolean
-          default: false
-    PolicySet:
-      type: object
-      required: [set, tier, version, state]
-      properties:
-        set: { type: string }
-        tier: { type: string, enum: [baseline, default, area] }
-        area: { $ref: "common.yaml#/$defs/Area" }
-        version: { type: integer }
-        state: { type: string, enum: [proposed, approved, shadow, active, superseded, rejected] }
-        hash: { $ref: "common.yaml#/$defs/Hash" }
-        signature: { $ref: "common.yaml#/$defs/SignatureSet" }
-        proposed_by: { type: string }
-        approved_by: { type: string }
-        evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
-    ShadowReport:
-      type: object
-      required: [since, compared]
-      properties:
-        since: { $ref: "common.yaml#/$defs/Timestamp" }
-        compared: { type: integer }
-        newly_allowed:
-          type: array
-          items:
-            type: object
-            properties:
-              action: { type: string }
-              rule: { type: string }
-              count: { type: integer }
-        newly_denied:
-          type: array
-          items:
-            type: object
-            properties:
-              action: { type: string }
-              rule: { type: string }
-              count: { type: integer }
-    Health:
-      type: object
-      required: [state, policy_version]
-      properties:
-        state: { type: string, enum: [ready, halted, degraded] }
-        policy_version: { type: string }
-        facts_age_ms: { type: integer }

@@ -7,7 +7,10 @@ is affected, or when a contract it was generated from changed. Changes to the to
 itself affect every unit of the language concerned.
 
 Usage: tools/ci/changed_units.py --base <commit> [--all]
-Prints one line per language, ready for $GITHUB_OUTPUT: go=["libs/go-problem", ...]
+Prints one line per language, ready for $GITHUB_OUTPUT: go=["libs/go-problem", ...], one that says
+whether the whole platform has to run (ADR-0043): platform=true or platform=false, and one with the
+services whose container image is needed: images=["services/k05-assistant", ...]. The platform needs
+the images of all services; a program that is not ours has no manifest and brings its own image.
 """
 
 import argparse
@@ -27,8 +30,16 @@ GLOBAL_TRIGGERS = {
     ".golangci.yml": ("go",),
     "rust-toolchain.toml": ("rust",),
     "tools/rust/": ("rust",),
+    ".rustfmt.toml": ("rust",),
+    ".clippy.toml": ("rust",),
     ".nvmrc": ("typescript",),
 }
+# A change to what connects the units, or to the trust kernel, affects the whole platform. A change
+# inside any other service affects only that service.
+PLATFORM = re.compile(
+    r"contracts/|libs/|tools/(stand|containers|ci)/|\.github/workflows/units\.yml|\.go-version"
+    r"|rust-toolchain\.toml|services/[^/]+/(unit\.json|files/)|services/(k02|k03|k13|k14|k18|k22)-"
+)
 LOCAL_DEPENDENCY = re.compile(
     r"""=>\s+(\.\.?/\S+)              # go.mod: replace <module> => ../../libs/x
       | path\s*=\s*"(\.\.?/[^"]+)"    # Cargo.toml: x = { path = "../../libs/x" }
@@ -91,7 +102,7 @@ def affected(units: dict[str, str], changed: list[str]) -> set[str]:
 
 
 def main() -> None:
-    """Print the affected units per language."""
+    """Print the affected units per language and the affected images."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="", help="commit to compare with")
     parser.add_argument("--all", action="store_true", help="list every unit")
@@ -99,10 +110,15 @@ def main() -> None:
     units = find_units()
     # An all-zero base is what GitHub sends for the first push of a branch.
     everything = arguments.all or not arguments.base.strip("0")
-    selected = set(units) if everything else affected(units, changed_files(arguments.base))
+    changed = [] if everything else changed_files(arguments.base)
+    selected = set(units) if everything else affected(units, changed)
     for language in sorted(set(MANIFESTS.values())):
         names = sorted(unit for unit in selected if units[unit] == language)
         print(f"{language}={json.dumps(names)}")
+    platform = everything or any(PLATFORM.match(path) for path in changed)
+    print(f"platform={json.dumps(platform)}")
+    needed = units if platform else selected
+    print(f"images={json.dumps(sorted(unit for unit in needed if unit.startswith('services/')))}")
 
 
 if __name__ == "__main__":

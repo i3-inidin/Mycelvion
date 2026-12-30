@@ -1,5 +1,7 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.11.0 (operator feature switches, ADR-0028).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.14.0 (administration of models,
+// sources, knowledge spaces and costs; reading registry entries, the responsible person of an entry;
+// halt orders, reading policy sets, values that not every caller knows are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -69,12 +71,18 @@ namespace Mycelvion {
     data_class: String,
     writers: Set<Group>,
   };
+  entity KnowledgeScope = {     // what of the knowledge layer is administered, id "source/<id>" or "space/<id>" (K09 LLD 2)
+    area: Area,
+  };
   entity PersonalStore = {
     owner: Person,
   };
   entity Model = {
     data_classes: Set<String>,  // data classes the model may receive (I-19)
     location: String,           // eu, eea, adequate, other, local
+  };
+  entity ModelCatalogue = {     // what K10 chooses models by, id "installation" or "area/<area>" (K10 LLD 5.1)
+    area?: Area,                // the routing rules of this area; without it providers and models
   };
   entity Target = {             // target of an action or read (mailbox, calendar, directory, system)
     area: Area,
@@ -88,6 +96,7 @@ namespace Mycelvion {
     kind: String,
     risk_class: String,         // minimal, limited, high
     owner: Person,
+    responsible?: Person,       // answers for what the entry does; K04 always sends it
   };
   entity Feature = {           // switchable feature in one area, id "<feature>@<area>" (ADR-0028)
     area: Area,
@@ -95,10 +104,17 @@ namespace Mycelvion {
   entity Secret = {            // credential held by one workload, id "<owner>/<name>" (ADR-0038)
     owner: String,             // workload name of the holder's K22 certificate, e.g. k10, k01-front
   };
+  entity HaltScope = {          // what a halt order covers, id "<scope>" or "<scope>/<target>" (K14 LLD 2)
+    scope: String,             // installation, area, agent, tool, action_type, task, token, key
+    area?: Area,               // area the target belongs to, if K14 knows it
+  };
   entity PolicySet = {
     area: Area,
   };
   entity AuditScope = {
+    area: Area,
+  };
+  entity CostScope = {          // budgets, limits and cost reports of one area (K16 LLD 4)
     area: Area,
   };
 
@@ -112,8 +128,8 @@ namespace Mycelvion {
     area: Area,
     purpose: Purpose,
     path: String,               // f, w, h, l
-    channel: String,            // web, teams, mcp, rest, slack, background
-    data_class: String,         // of the request (for model use: the highest of the input)
+    channel?: String,           // web, teams, mcp, rest, slack, background; only if the caller knows it
+    data_class?: String,        // of the request (for model use: the highest of the input); else of the resource
     autonomy: String,           // effective: min(delegation, ceiling); "person" without agent
     agent?: Agent,
     delegation?: Delegation,
@@ -165,6 +181,11 @@ namespace Mycelvion {
     resource: [Model],
     context: RequestContext,
   };
+  action "model.manage" appliesTo {    // providers, models and routing rules (K10 LLD 5.1)
+    principal: [Person],
+    resource: [ModelCatalogue],
+    context: RequestContext,
+  };
   // Typed actions (crossing 3); each action type is a member of "execute" or "approve"
   action "execute";
   action "approve";
@@ -207,14 +228,19 @@ namespace Mycelvion {
     context: RequestContext,
   };
   // Administration
-  action "policy.manage", "policy.approve" appliesTo {
+  action "policy.read", "policy.manage", "policy.approve" appliesTo {
     principal: [Person],
     resource: [PolicySet],
     context: RequestContext,
   };
-  action "registry.manage", "registry.admit" appliesTo {
+  action "registry.read", "registry.manage", "registry.admit" appliesTo {
     principal: [Person],
     resource: [RegistryEntry],
+    context: RequestContext,
+  };
+  action "knowledge.manage" appliesTo { // set up sources and knowledge spaces, map their rights (K09 LLD 2)
+    principal: [Person],
+    resource: [KnowledgeScope],
     context: RequestContext,
   };
   action "feature.manage" appliesTo {   // switch operator features (K18 LLD part 2)
@@ -230,6 +256,16 @@ namespace Mycelvion {
   action "audit.read" appliesTo {
     principal: [Person],
     resource: [AuditScope],
+    context: RequestContext,
+  };
+  action "cost.read", "cost.manage" appliesTo {   // see costs; set budgets and limits (K16 LLD 4)
+    principal: [Person],
+    resource: [CostScope],
+    context: RequestContext,
+  };
+  action "halt.order", "halt.release" appliesTo {   // kill switch (K14 LLD 3.2 to 3.4)
+    principal: [Person],
+    resource: [HaltScope],
     context: RequestContext,
   };
 }

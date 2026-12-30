@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.34.0",
+ "version": "0.37.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -71,7 +71,7 @@
   },
   {
    "type": "f.model",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k10"
    ],
@@ -97,6 +97,16 @@
    ],
    "retention": "standard",
    "fields": "type.w.ingest",
+   "persons": ""
+  },
+  {
+   "type": "w.rights",
+   "version": 1,
+   "writers": [
+    "k09"
+   ],
+   "retention": "standard",
+   "fields": "type.w.rights",
    "persons": ""
   },
   {
@@ -131,12 +141,22 @@
   },
   {
    "type": "k09.source",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k09"
    ],
    "retention": "standard",
    "fields": "type.k09.source",
+   "persons": ""
+  },
+  {
+   "type": "k09.space",
+   "version": 1,
+   "writers": [
+    "k09"
+   ],
+   "retention": "standard",
+   "fields": "type.k09.space",
    "persons": ""
   },
   {
@@ -325,7 +345,7 @@
   },
   {
    "type": "k10.catalogue",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k10"
    ],
@@ -335,7 +355,7 @@
   },
   {
    "type": "k16.limit",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k16"
    ],
@@ -345,12 +365,22 @@
   },
   {
    "type": "k16.budget",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k16"
    ],
    "retention": "standard",
    "fields": "type.k16.budget",
+   "persons": ""
+  },
+  {
+   "type": "k16.limit-definition",
+   "version": 1,
+   "writers": [
+    "k16"
+   ],
+   "retention": "standard",
+   "fields": "type.k16.limit-definition",
    "persons": ""
   },
   {
@@ -514,6 +544,16 @@
    "persons": ""
   },
   {
+   "type": "k04.entry",
+   "version": 1,
+   "writers": [
+    "k04"
+   ],
+   "retention": "standard",
+   "fields": "type.k04.entry",
+   "persons": "persons.k04.entry"
+  },
+  {
    "type": "k04.admission",
    "version": 1,
    "writers": [
@@ -595,7 +635,7 @@
   },
   {
    "type": "k14.halt",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k14"
    ],
@@ -605,12 +645,22 @@
   },
   {
    "type": "k14.release",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k14"
    ],
    "retention": "standard",
    "fields": "type.k14.release",
+   "persons": ""
+  },
+  {
+   "type": "k14.journal.gap",
+   "version": 1,
+   "writers": [
+    "k14"
+   ],
+   "retention": "standard",
+   "fields": "type.k14.journal.gap",
    "persons": ""
   },
   {
@@ -1036,11 +1086,37 @@
       "maxLength": 256,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
+     "result": {
+      "type": "string",
+      "enum": [
+       "complete",
+       "broken",
+       "stopped",
+       "failed",
+       "refused"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "left_out": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
      "tokens_in": {
       "type": "number"
      },
      "tokens_out": {
       "type": "number"
+     },
+     "estimated": {
+      "type": "boolean"
      },
      "cost_cents": {
       "type": "number"
@@ -1156,7 +1232,8 @@
       "type": "string",
       "enum": [
        "taken_over",
-       "mapped"
+       "mapped",
+       "row_owner"
       ]
      },
      "rights_version": {
@@ -1165,6 +1242,34 @@
      "data_class": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "type.w.rights": {
+    "type": "object",
+    "properties": {
+     "original": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "rights_version": {
+      "type": "number"
+     },
+     "stale": {
+      "type": "boolean"
+     },
+     "readers_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "confirmed": {
+      "$ref": "#/$defs/common.Timestamp"
      }
     },
     "additionalProperties": false
@@ -1303,7 +1408,9 @@
       "enum": [
        "configured",
        "mapping_changed",
-       "stopped"
+       "changed",
+       "stopped",
+       "started"
       ]
      },
      "standard": {
@@ -1320,6 +1427,39 @@
       ]
      },
      "mapping_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "writers": {
+      "type": "string",
+      "enum": [
+       "curated",
+       "organisation",
+       "external"
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k09.space": {
+    "type": "object",
+    "properties": {
+     "space": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "created",
+       "changed"
+      ]
+     },
+     "data_class": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "groups_hash": {
       "$ref": "#/$defs/common.Hash"
      }
     },
@@ -1444,11 +1584,6 @@
      }
     },
     "additionalProperties": false
-   },
-   "common.Timestamp": {
-    "description": "RFC 3339 in UTC with milliseconds.",
-    "type": "string",
-    "format": "date-time"
    },
    "type.k02.token.exchange": {
     "type": "object",
@@ -2011,8 +2146,12 @@
       "enum": [
        "added",
        "changed",
-       "withdrawn"
+       "withdrawn",
+       "measured"
       ]
+     },
+     "revision": {
+      "type": "number"
      },
      "config_hash": {
       "$ref": "#/$defs/common.Hash"
@@ -2031,6 +2170,15 @@
       ]
      },
      "limits": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "undefined": {
       "type": "array",
       "maxItems": 200,
       "items": {
@@ -2068,6 +2216,64 @@
        "user",
        "agent"
       ]
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "hard",
+       "soft"
+      ]
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "amount_cents": {
+      "type": "number"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k16.limit-definition": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "created",
+       "changed",
+       "deleted"
+      ]
+     },
+     "unit": {
+      "type": "string",
+      "enum": [
+       "count",
+       "amount_cents"
+      ]
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "hour",
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "maximum": {
+      "type": "number"
      }
     },
     "additionalProperties": false
@@ -2723,6 +2929,92 @@
     },
     "additionalProperties": false
    },
+   "type.k04.entry": {
+    "type": "object",
+    "properties": {
+     "entry": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "agent",
+       "tool",
+       "skill",
+       "knowledge_space",
+       "model",
+       "app",
+       "workflow"
+      ]
+     },
+     "subject": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "area": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "registered",
+       "version_added",
+       "changed",
+       "retired"
+      ]
+     },
+     "risk_class": {
+      "type": "string",
+      "enum": [
+       "minimal",
+       "limited",
+       "high"
+      ]
+     },
+     "purpose": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "human",
+       "generated",
+       "marketplace",
+       "external"
+      ]
+     },
+     "test_run": {
+      "$ref": "#/$defs/common.Id"
+     }
+    },
+    "additionalProperties": false
+   },
+   "persons.k04.entry": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "responsible": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k04.admission": {
     "type": "object",
     "properties": {
@@ -2763,7 +3055,16 @@
        "restored",
        "expired",
        "revoked",
-       "inherited"
+       "inherited",
+       "superseded"
+      ]
+     },
+     "risk_class": {
+      "type": "string",
+      "enum": [
+       "minimal",
+       "limited",
+       "high"
       ]
      },
      "limits_hash": {
@@ -2771,6 +3072,15 @@
      },
      "manifest_hash": {
       "$ref": "#/$defs/common.Hash"
+     },
+     "valid_until": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "reason_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "inherited_from": {
+      "$ref": "#/$defs/common.Id"
      },
      "incident": {
       "$ref": "#/$defs/common.Id"
@@ -3042,16 +3352,33 @@
    "type.k14.halt": {
     "type": "object",
     "properties": {
+     "halt": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "ordered",
+       "active",
+       "returned",
+       "lapsed"
+      ]
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
      "scope": {
       "type": "string",
       "enum": [
+       "installation",
+       "area",
        "agent",
        "tool",
        "action_type",
        "task",
        "token",
        "key",
-       "installation"
+       "system"
       ]
      },
      "target": {
@@ -3059,8 +3386,48 @@
       "maxLength": 256,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
+     "effect": {
+      "type": "string",
+      "enum": [
+       "stop",
+       "read_only"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "incident",
+       "misuse",
+       "test",
+       "report",
+       "other",
+       "evidence_missing",
+       "keys_unavailable",
+       "state_lost"
+      ]
+     },
+     "reason_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
      "second_person": {
       "type": "boolean"
+     },
+     "review": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "authority": {
+      "type": "string",
+      "enum": [
+       "decision",
+       "cached_role",
+       "rule",
+       "watcher"
+      ]
+     },
+     "decision": {
+      "$ref": "#/$defs/common.Id"
      }
     },
     "additionalProperties": false
@@ -3069,12 +3436,52 @@
     "type": "object",
     "properties": {
      "halt": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "change": {
       "type": "string",
-      "maxLength": 256,
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      "enum": [
+       "approved",
+       "observation",
+       "ended",
+       "lapsed"
+      ]
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
      },
      "observation_until": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "second_person": {
+      "type": "boolean"
+     },
+     "automatic": {
+      "type": "boolean"
+     },
+     "justification_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "statement_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "decision": {
+      "$ref": "#/$defs/common.Id"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k14.journal.gap": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "to": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "entries": {
+      "type": "number"
      }
     },
     "additionalProperties": false

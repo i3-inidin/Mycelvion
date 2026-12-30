@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 15 Dec 2026, draft 0.7 (credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; front holder row; review of people-related agents; attestation records 6; holder registry for stage 2, legal hold 3.1) |
+| **Version** | 30 Dec 2026, draft 0.8 (holders call on their own account 3; credential bindings in the front holder row, ADR-0031; call recordings with consent, ADR-0029; front holder row; review of people-related agents; attestation records 6; holder registry for stage 2, legal hold 3.1) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k17-privacy.openapi.yaml`](../../../contracts/k17-privacy.openapi.yaml), [`k17-events.asyncapi.yaml`](../../../contracts/k17-events.asyncapi.yaml); evidence types `k17.*` in [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -52,7 +52,7 @@ Third-party documents that merely mention a person are not erased automatically;
 
 1. The person (via K01) or the data protection officer (on behalf of a person) opens a request; identity is the person's K02 identity; requests by others need the DPO role.
 2. K17 writes `k17.request` to K13 and publishes `k17.request.opened` with the person's pseudonym and the kind.
-3. Each holder acts and calls `POST /v1/requests/{id}/confirmations` with its result (export file reference, or erasure with evidence references and destruction certificates).
+3. Each holder acts and calls `POST /v1/requests/{id}/confirmations` with its result (export file reference, or erasure with evidence references and destruction certificates). Nobody is signed in then, so holders call on their own account with purpose `system.data-requests`.
 4. When all holders have confirmed, K17 assembles the **proof package**: request, confirmations, destruction certificates, K13 evidence references and an audit package covering them; signed via K18. For access requests, the export is delivered to the person in K01 (encrypted download, 7 days).
 5. Deadline: one month (GDPR Art. 12(3)); K17 alerts after 14 days if holders are missing.
 
@@ -61,7 +61,7 @@ Third-party documents that merely mention a person are not erased automatically;
 A legal hold keeps a person's data that the controller needs for the establishment, exercise or defence of legal claims (GDPR Art. 17(3)(e)), e.g. during litigation or an authority's investigation.
 
 1. A person with the K03 role `k17.legal-hold` (typically legal counsel or the DPO) proposes a hold: case reference, persons, holders, review date (`POST /v1/legal-holds`). A **second** person with the same role confirms; never the proposer. Release works the same way with two people. Each change is evidenced (`k17.legal-hold`); the case reference stays in K17.
-2. While a hold is active, K18 refuses destructions of the held persons' rings (`k12.user/<p>`, `k13.person/<p>/<year>/<class>`) for reasons `data_subject_erasure` and `retention_end`; K13 skips retention destruction of held person rings; holders listed in the hold do not delete under retention rules.
+2. While a hold is active, K18 refuses destructions of the held persons' rings (`k12.user/<p>`, `k13.person/<p>/<year>/<class>`) for reasons `data_subject_erasure` and `retention_end`; K13 skips retention destruction of held person rings; holders listed in the hold do not delete under retention rules. Every holder asks `GET /v1/legal-holds?pseudonym=` before it deletes; without an answer it keeps the data.
 3. An erasure request for a held person is answered within the deadline: data outside the hold is erased; for held data the person is told that it is kept under Art. 17(3)(e), without the case details. When the hold is released, the erasure completes and the proof package follows.
 4. Holds have a review date (default 6 months); K21 raises an obligation when it passes.
 5. Deletions in source systems (e.g. mail in Microsoft 365) are the source's matter; a hold in Mycelvion does not stop them, and the guide tells the customer to set the source's own hold.

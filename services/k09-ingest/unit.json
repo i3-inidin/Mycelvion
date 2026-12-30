@@ -1,0 +1,13 @@
+{
+  "unit": "k09-ingest",
+  "workload": "k09-ingest",
+  "provides": [
+    "k09.ingest.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1",
+    "k14.halt.v1"
+  ],
+  "publishes": "k09.events.v1"
+}

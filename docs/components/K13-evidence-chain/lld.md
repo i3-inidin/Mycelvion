@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.10 (`system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 30 Dec 2026, draft 0.16 (`w.rights`, `k09.space`, own entries by type and time 5.1; `f.model` version 2: one entry per provider that received the call, with result and reason; `k10.catalogue` version 2 with revision; lines of a checkpoint exact 4.1; form and place of personal parts exact 2.3, repeats about people 3.1; when K14 hears of a halt 3.2; every tree is compared with the one before 3.1, what is checked before it is shown 5.1; rounds and what happens after a failure 3.1, deviations 11; units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
+| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml) with [`k13-evidence.schemas.yaml`](../../../contracts/k13-evidence.schemas.yaml), [`k13-errors.yaml`](../../../contracts/k13-errors.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
 ---
 
@@ -34,6 +34,17 @@ flowchart LR
 | Verifier | Independent verification of packages and log | Go, published as a separate program |
 
 **Language (ADR-0001):** Go, because Tessera and the tools for C2SP formats are available in Go. The hot path (acceptor) needs nothing that Go makes hard.
+
+### 1.1 Units and their names
+
+| Unit | Name in its certificate | Answers |
+|---|---|---|
+| `k13-acceptor` | `k13` | Everything of `k13.evidence.v1` that no other unit answers: writing, reading, proofs, the tree head, health |
+| `k13-checkpoint` | `k13-checkpoint` | The checkpoints (`/v1/checkpoints`) |
+| `k13-package` | `k13-package` | The audit packages (`/v1/audit-packages`) |
+| `k13-verifier` | none | Nothing; it runs outside the installation (5.3) |
+
+The unit that answers the main contract carries the component's number as its name, so that every writer checks for one name only (K22 LLD 3). The other units call the acceptor like any other component. Each has its own store: `k13-checkpoint` keeps the checkpoints it has signed apart from the log and its index, because whoever can change the log must not be able to change what the next tree is compared with.
 
 ---
 
@@ -65,13 +76,14 @@ flowchart LR
 | `type`, `version` | Event type from the `k13.event-types.v1` catalogue; determines the allowed `fields` |
 | `time` | Time of acceptance by K13 (not the caller's; the caller's time may appear as a field) |
 | `source` | Component from the mTLS certificate (issued by K22), never from the request. Writers need no K02 token (I-23); when a person or agent is behind the entry, their pseudonyms come from the forwarded token. Without a token only K02 and K14 may name a principal in the entry: K02 issues the tokens, and K14 works while K02 does not |
-| `area`, `run`, `purpose` | From the mandatory context |
+| `run`, `purpose` | From the mandatory context |
+| `area` | From the forwarded token; an entry without a token has none (L13-5) |
 | `principal`, `actor` | Pseudonyms from K02 (`sub`, `act`); never real names |
 | `fields` | Only the fields allowed for the type: references, hashes, results, rule and version information |
 | `personal_parts` | Encrypted data with a personal reference, separate per person concerned (2.3) |
-| `previous` | Hash of the previous entry; allows simple verification in a stream in addition to the Merkle tree |
+| `previous` | Leaf of the previous entry; allows simple verification in a stream in addition to the Merkle tree. The first entry of an epoch has the hash of the empty tree (SHA-256 of nothing) |
 
-The leaf in the Merkle tree is the hash over the canonical form of the entry (JSON per RFC 8785). Encrypted personal parts are included; after a key is destroyed, the hash stays the same.
+The leaf in the Merkle tree is the hash over the canonical form of the entry (JSON per RFC 8785), as RFC 9162, 2.1.1, defines it: SHA-256 over a zero byte and that form. Encrypted personal parts are included; after a key is destroyed, the hash stays the same. Sequence number, epoch and leaf are not part of the form: they follow from the entry's place and content. The canonical form has at most 65,535 bytes, the limit of a log entry in C2SP `tlog-tiles`.
 
 ### 2.2 Event types
 
@@ -90,9 +102,9 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `f.question` | K05 | Channel, question hash, data class |
 | `f.access` | K03 | Decision, rule and version, reason code |
 | `f.retrieval.evidence` | K09 | Evidence reference with version, decision, live or index |
-| `f.model` | K10 | Model, provider, data class, routing rule, tokens, costs |
+| `f.model` | K10 | Model, provider, data class, routing rule, result and reason, models left out, tokens, costs; one entry per provider that received the call, or one with result `refused` when nothing left K10 (K10 LLD 3.4) |
 | `f.answer` | K05 | Answer hash, evidence references, status, abstention yes/no, memory entries used (references only) |
-| `w.ingest`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, kind of derivative |
+| `w.ingest`, `w.rights`, `w.derivative`, `w.deletion` | K09 | Source, original reference, version, version of the rights with a hash of the readers, kind of derivative |
 | `h.declaration`, `h.decision`, `h.approval`, `h.execution`, `h.reconciliation` | K11 | Stage 2; fields with the K11 LLD and `k13.event-types.v1` |
 | `h.token.issued`, `h.token.consumed`, `h.token.revoked` | K19 | Stage 2; fields with the K19 LLD and `k13.event-types.v1` |
 | `h.guardian` | K20 | Stage 2; blocks only, fields with the K20 LLD |
@@ -103,7 +115,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
 | `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |
-| `k14.halt`, `k14.release` | K14 | Scope, trigger, second person |
+| `k14.halt`, `k14.release`, `k14.journal.gap` | K14 | Halt, change and its time, scope, target, effect, reason code, what allowed it, second person; the gap stands before entries that K14 had to forward late |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
 | `system.timestamp.gap` | K13 | Period without time stamp and reason |
@@ -112,7 +124,8 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 ### 2.3 Personal parts and erasure
 
 - For every person concerned, every calendar year and every retention class there is a ring `k13.person/<pseudonym>/<year>/<class>` in K18. K13 creates it on first need. A person has at most one ring per year for each class in use, so at most three per year.
-- K13 generates one data key per entry and person, encrypts the personal part with AES-256-GCM (additional data: type, sequence number of the predecessor, field name) and stores the wrapped data key next to the ciphertext.
+- An entry has one personal part for each person concerned, which holds all fields about them. K18 makes a data key for every part and wraps it under the person's ring. K13 encrypts the part with AES-256-GCM and stores the wrapped data key next to the ciphertext. The additional data are type and predecessor of the entry, so a part opens only in its own place. The predecessor is named by its leaf (`previous`) and not by its number, because numbers begin again with every epoch (6.1). The exact form is in the contract (`PersonalPart`).
+- K13 gets the data keys before the entry has its place and encrypts when it has one. So nobody else waits for K18, and the year of the ring is the year in which the entry is stored.
 - **Data subject access** (GDPR Art. 15): only via K17. K13 searches the index by pseudonym, unwraps and hands the parts to K17.
 - **Erasure** (Art. 17): K17 has the person's rings destroyed via K18. The index removes the pseudonym. The entries remain, the personal parts are unreadable, and all proofs stay valid.
 - **Retention:** each event type belongs to a retention class in the catalogue (`retention_classes`: `short` 1 year, `standard` 3 years, `long` 10 years, each from the end of the calendar year; default `standard`). An installation assigns types to classes and sets the periods. A personal part is encrypted under the ring of its type's class, so one destruction ends exactly the parts whose period is over. When a class's period for a year ends, K13 has K18 destroy that year's rings of that class for all persons, except rings of persons under an active K17 legal hold (K17 LLD 3.1), which are retried when the hold is released. Non-personal fields stay permanently.
@@ -129,25 +142,29 @@ sequenceDiagram
   participant C as Component
   participant A as K13 acceptor
   participant K18 as K18
+  participant I as Index (PostgreSQL)
   participant L as Log (Tessera)
   C->>A: write(entry) with mandatory context
   A->>A: Check context, type, version, field list
   A->>K18: wrap (only if there are personal parts)
-  A->>L: append
-  L-->>A: Sequence number (durably assigned)
+  A->>I: Record the round with its content
+  A->>L: Append the round
+  L-->>A: Durable and part of the tree
   A-->>C: Sequence number, leaf hash
-  Note over L: Integration into the tree batched, at most 1 s
 ```
 
 - Confirmation comes only once the sequence number is durably assigned. From then on, the component may take effect outside (I-03).
-- **Batching:** components may batch up to 500 entries or 50 ms (`POST /v1/entries:batch`). Each entry gets its own sequence number.
-- **Duplicate submission:** every entry carries a caller key (`Idempotency-Key`). Same key and same content give the same sequence number; same key and different content are rejected.
+- **Rounds:** `previous` needs one writer that gives out the places one after the other. It takes all submissions that wait, until it has 500 entries, records them in the index together with their content in one transaction, and then appends them to the log. So the cost of a durable write is shared by all who wait. The content stays in the index until the next round, when the log is known to have it. Before anything of a round is confirmed, K13 proves to itself that the new tree contains the one before (consistency proof), so the log cannot be replaced under a running K13.
+- **After a failure** nobody knows how far a round came. K13 takes and confirms nothing until index and log agree again. A round that reached only the index is finished with the content recorded there; an index that lacks entries is filled from the log. The caller of such a round got no confirmation; it learns the place of its entry by writing it again with the same key. Any other difference is a contradiction and halts with `k13.halted.consistency` (section 7).
+- **Batching:** components may batch up to 500 entries or 50 ms (`POST /v1/entries:batch`). They are taken together or not at all, and each entry gets its own sequence number.
+- **Duplicate submission:** every entry carries a caller key (`Idempotency-Key`). Same key and same content give the same sequence number; same key and different content are rejected. What an entry says about people can be compared only after K18 has opened it, so such a repeat needs K18 as the first time did. The keys are only in the index, not in the entry; an index that had to be rebuilt from the log knows the entries but no longer their keys.
 - Target: 95th percentile ≤ 50 ms for single entries, 2,000 entries per second per installation in the `standard` profile (to be measured).
 
 ### 3.2 Halt on failure
 
 - Every component that takes effect outside calls `write` before the effect and waits for the confirmation. If none arrives (timeout 2 s), the component answers `halted`.
 - K13 sends K14 a heartbeat with the acceptor's state every 5 seconds. If it is missing for 30 seconds or K13 reports `halted`, K14 halts the crossings.
+- **When K14 hears of a halt:** at once when index and log contradict each other, and after 5 seconds when one of them cannot be written. Whoever needs an entry in these seconds gets no confirmation and halts by itself, while the word to K14 stops the whole installation and is followed by an observation phase. Until then K13 sends nothing, and never `ready`. A heartbeat that could not be sent is not sent later. K14 can also ask `health`; the answer is never delayed or softened.
 - K13 never writes to a buffer to fill in later. What is not in the log did not happen (Keyportis pattern).
 
 ---
@@ -158,6 +175,7 @@ sequenceDiagram
 
 - Format per C2SP `tlog-checkpoint` (signed note): origin `mycelvion/<installation>` in epoch 1 and `mycelvion/<installation>/epoch-<n>` from epoch 2 (6.1), size, root hash, signatures.
 - Every minute (or after 10,000 entries), the checkpoint service signs via K18 with `k13.checkpoint`: Ed25519 **and** ML-DSA-65, both as lines of the signed note (K18 LLD 4.11). A checkpoint with only one signature is invalid.
+- Both signatures are over the text of the note and carry the origin as the name of the signer. Each line names its key by the first four bytes of a SHA-256 over origin, line feed, type and public key (C2SP `signed-note`). The type of Ed25519 is `0x01`. C2SP has none for ML-DSA-65, so ours is `0xff` followed by `github.com/i3-inidin/Mycelvion/ml-dsa-65`, as C2SP recommends for types without a number of their own. A tool that knows only Ed25519 can still check the first line. The text has exactly three lines and one form; a note that writes the same in another way is invalid ([`libs/go-checkpoint`](../../../libs/go-checkpoint/README.md)).
 - Before signing, the service checks the consistency proof to the previous checkpoint. If it fails, nothing is signed; K13 halts and reports to K14 and K21.
 - K18's journal sections are taken in as entries of type `k18.journal.section`. Checkpoint signatures appear there and therefore in the next checkpoint (no loop, K18 LLD 4.6).
 
@@ -181,14 +199,16 @@ On the customer's request, a witness outside our administration countersigns eve
 
 | Reader | What | Check |
 |---|---|---|
-| Components | Their own entries of a run (e.g. K11 for "unresolved") | mTLS, purpose |
+| Components | Their own entries of a run (e.g. K11 for "unresolved") | mTLS, purpose. Without a token a component sees only entries of which it is the source, and a search must name the run, or one type and a start time (K09 finds the deletions that a restored database does not know, K09 LLD 3.4) |
 | Internal audit, security | All entries of their areas without personal parts | K03, action `audit.read` on the area's `AuditScope` |
 | Employee representatives | Summaries and entries without personal parts | K03, role from K17 |
-| K17 | Personal parts for access requests and erasure | K03, request from K17 |
+| K17 | Personal parts for access requests and erasure, in an audit package | K03, request from K17 |
 | The person, through K01 | Entries of runs where they are principal ("my agents' activity", K01 LLD 3), with their own personal parts only | Person's token, purpose `personal-memory`; no administrator role reads through this path |
-| External verifiers | Checkpoints, tiles, audit packages | no rights needed for tiles without content; packages only with approval |
+| External verifiers | Checkpoints, proofs, tiles, audit packages | no rights needed for what holds only hashes; packages only with approval |
 
 The tiles contain only hashes. The entries themselves are stored separately and readable only through the API.
+
+K13 checks what it shows before it shows it: entries and proofs against the root of the tree it last saw, a hit of a search also against the leaf in the index. Readers see only what is confirmed. They go on during a halt as long as the log can be read; a search also needs a complete index. A reader that meets a contradiction gets `k13.halted.consistency` and no content, and K13 takes nothing more until the same place is right again. A page of a search ends after 1,000 entries or about 8 MB, whichever comes first.
 
 ### 5.2 Audit package (output 3)
 
@@ -251,13 +271,16 @@ What happened in the lost range cannot be shown from the evidence chain. Effects
 
 ## 7. Failure cases
 
+The codes and the reaction to each are in [`k13-errors.yaml`](../../../contracts/k13-errors.yaml) and, for what every component has, in [`error-reasons.yaml`](../../../contracts/error-reasons.yaml).
+
 | Case | Behaviour |
 |---|---|
 | Unknown type or field | `k13.invalid.field` (400); the component counts as faulty, report to K15 |
+| Component that may not write the type, or that names a principal it has no token of | `k13.forbidden.denied` (403), with `system.refused` |
 | Mandatory context missing | `k13.invalid.context` (400) |
 | Log not writable | `k13.halted.log` (503); heartbeat to K14 reports `halted` |
-| K18 unreachable | Keep accepting entries without personal parts; with personal parts `k13.halted.keys` (503) |
-| Consistency proof fails | Immediate halt, report to K14 and K21, no further checkpoints |
+| K18 unreachable | Keep accepting entries without personal parts; with personal parts `k13.halted.keys` (503). K13 as a whole stays ready, and K14 hears of no halt |
+| Consistency proof fails, or an entry does not match its leaf | Immediate halt (`k13.halted.consistency`, 503), report to K14 and K21, no further checkpoints |
 | Time-stamping service unreachable | Keep working, add stamps later, `system.timestamp.gap` |
 | Restore lost entries | System halt until two people confirm a new epoch (6.1) |
 | Duplicate submission with different content | `k13.conflict.idempotency` (409) |
@@ -300,3 +323,20 @@ What happened in the lost range cannot be shown from the evidence chain. Effects
 | L13-2 | Retention class per event type | Every type `standard` (3 years) by default; the installation assigns types to `short` or `long` and sets the periods per legal situation; check with the first customer |
 | L13-3 | Time-stamping service: contract and costs | Provider rule decided (EU trusted list, SK ID Solutions as fallback); fix contract and quota before the pilot |
 | L13-4 | Witness at the customer as a product feature | Build only on demand |
+| L13-5 | Entries a component writes on its own account have no area, so area auditors do not see them (e.g. `w.ingest` for a source of one area) | Let the writer name the area when there is no token, checked against what it may write for; decide with the K09 write path |
+
+---
+
+## 11. Deviations
+
+Where the code knowingly differs from this design (guideline 4).
+
+| Design | Code | Why |
+|---|---|---|
+| Tessera's data is encrypted with `k13.data` (6) | Volume and database rely on the platform's encryption at rest; `k13.data` is not used | K13 must take entries while K18 cannot be reached (7), and Tessera has no place for encryption. Entries hold no personal data in plaintext (2.3) |
+| On a store without Ed25519 the classical half of a dual signature is ES256 (K18 LLD 3) | Checkpoints are signed with Ed25519 and ML-DSA-65 only; with another key nothing is signed, and the error says why | C2SP advises against ECDSA in notes, and no such store has been connected yet |
+| Object storage in the profile `standard` (6) | Files on a volume in every profile | Tessera 1.0 has drivers for files, MySQL, AWS (S3 with MySQL) and Google Cloud, none for S3 with PostgreSQL (L13-1) |
+| External verifiers read tiles over HTTP (5.1) | Tiles are not served; the proof operations answer for every size the tree had | The paths of C2SP `tlog-tiles` (`/tile/<level>/<index>`, any depth) cannot be written as OpenAPI paths, and a verifier learns the same from the proofs. Serving them comes with the first consumer |
+| A changed entry is found and halts K13 (9) | It is found when somebody reads the entry, makes a proof with it, or at the start for the last ones | Only what is read is compared with the tree. Entries nobody asks for need a check of the whole log that runs beside the writer |
+| K13 opens personal parts for K17 and ends them with their period (2.3) | They are written, and opened only to recognise a repeat. Every type has the class of the catalogue | Reading them comes with the audit packages, the only answer that has them; ending them comes with K17's legal holds; classes per installation are open (L13-2) |
+| Two or more acceptors in the profile `standard` (1, 6) | One acceptor; a second one on the same volume does not start | `previous` needs one writer (3.1), and a volume has one owner. A standby with a leader election comes with the profile |

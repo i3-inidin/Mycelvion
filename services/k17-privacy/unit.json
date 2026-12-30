@@ -1,0 +1,12 @@
+{
+  "unit": "k17-privacy",
+  "workload": "k17",
+  "provides": [
+    "k17.privacy.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1"
+  ],
+  "publishes": "k17.events.v1"
+}

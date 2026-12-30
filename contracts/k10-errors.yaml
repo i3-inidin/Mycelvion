@@ -1,0 +1,148 @@
+# Errors of K10 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k10.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.2.0
+description: >
+  Errors of the model gateway (K10 LLD 3 and 7). Codes that every component has are in
+  error-reasons.yaml. The last ones tell the gateway why a call to a provider failed; a caller of
+  K10 finds them only as the origin of another error.
+errors:
+  - code: forbidden.no_model
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      No model is allowed for this task type and data class, or none of the allowed ones is
+      healthy. The candidates and why each was left out are in the evidence entry.
+    alert: warning
+  - code: forbidden.budget
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      K16 refused the reservation for every model that meets the quality floor. See the budgets of
+      the person and the area in K16.
+    alert: none
+  - code: forbidden.step
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The call does not match the step of the task plan its token was issued for. A repeated case
+      points to an agent that was led astray.
+    alert: warning
+  - code: unavailable.providers
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      All providers the operator has configured for this task are down. Check the providers and
+      the way to them.
+    alert: page
+  - code: unavailable.masking
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      Personal data has to be masked for this model, and the masking service does not answer. The
+      call has not left the installation. Check the unit k10-masking; without it only models that
+      are allowed for the data class unmasked can be used.
+    alert: page
+  - code: unavailable.answer_broken
+    status: 503
+    title: The answer broke off
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The provider ended the answer in the middle. What the caller had received is no answer. K10
+      does not let another model continue it; the cost up to then is charged, see the entry f.model.
+    alert: warning
+  - code: invalid.model_input
+    status: 422
+    title: The model cannot process this request
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      The provider refuses the request itself, e.g. a tool definition, a parameter or a length the
+      model does not take, or a model name it does not know. Its answer is in the log of
+      k10-adapter. Compare the catalogue entry of the model with the provider's documentation.
+    alert: warning
+  - code: conflict.exists
+    status: 409
+    title: This entry exists already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The catalogue has a provider or a model with this ID, perhaps a withdrawn one. Change that
+      entry, or choose another ID.
+    alert: none
+  - code: conflict.revision
+    status: 409
+    title: Changed meanwhile
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      Somebody changed the entry after it was read. Nothing was changed now. Read it again and
+      decide whether the change is still right.
+    alert: none
+  - code: unavailable.provider_timeout
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The provider did not answer within the time for this task type, or fell silent in the middle.
+      Check its status page and the way to it.
+    alert: warning
+  - code: unavailable.provider_busy
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The provider refuses calls because of its load or our quota. If this repeats, raise the quota
+      at the provider or configure another provider for the task.
+    alert: warning
+  - code: unavailable.provider_failed
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The provider could not be reached, reported a fault of its own, or sent something that is not
+      an answer. The log of k10-adapter names which. Check its status page and the way to it.
+    alert: warning
+  - code: unavailable.credential
+    status: 503
+    title: Not available at the moment
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      The provider does not take our credential, or K18 has none under the name in the catalogue.
+      Check the entry credential_ref of the provider and the current version in K18.
+    alert: page
+  - code: forbidden.provider_host
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: being_looked_at
+    admin_message: >
+      The endpoint of the provider in the catalogue is on a host that the operator has not allowed
+      for k10-adapter. Add the host to its setting and to the network's list, or correct the entry.
+    alert: page

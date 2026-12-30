@@ -61,7 +61,10 @@ $defs:
     required: [$ref]
     properties:
       $ref: { type: string, pattern: "^#/schemas/[a-z0-9-]+$" }
-  Duration: { type: string, pattern: "^P(?!$)(\\d+D)?(T(?=\\d)(\\d+H)?(\\d+M)?(\\d+S)?)?$" }
+  Duration:
+    description: ISO 8601 duration in days, hours, minutes and seconds, at least one of them
+    type: string
+    pattern: "^P(\\d+D(T(\\d+H(\\d+M)?(\\d+S)?|\\d+M(\\d+S)?|\\d+S))?|T(\\d+H(\\d+M)?(\\d+S)?|\\d+M(\\d+S)?|\\d+S))$"
   Step:
     type: object
     required: [id, kind]

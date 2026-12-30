@@ -1,0 +1,12 @@
+{
+  "unit": "k12-experience",
+  "workload": "k12",
+  "provides": [
+    "k12.experience.v1"
+  ],
+  "calls": [
+    "k02.identity.v1",
+    "k13.evidence.v1"
+  ],
+  "publishes": "k12.events.v1"
+}
