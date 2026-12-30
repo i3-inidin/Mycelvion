@@ -1,0 +1,204 @@
+package declaration_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/actiontype"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/declaration"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/installation"
+	"github.com/i3-inidin/Mycelvion/services/k11-action/src/domain/rulebook"
+)
+
+func TestEverybodyIsAskedInTheFixedOrder(t *testing.T) {
+	w := newWorld(t)
+	made, err := w.declare(mail())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wanted := []string{
+		"begin", "declared", "catalogue", "admission", "k03", "k16", "rules", "earlier", "referrals", "decided", "k19",
+		"end",
+	}
+	if !slices.Equal(w.asked, wanted) {
+		t.Errorf("asked %q instead of %q", w.asked, wanted)
+	}
+	if made.State != declaration.Allowed || made.Token.Text != "signed" || made.Decision.Result != rulebook.Allow {
+		t.Errorf("state %s, token %q, result %q", made.State, made.Token.Text, made.Decision.Result)
+	}
+	if len(w.ended) != 1 || w.ended[0].Token.ID != made.Token.ID || w.ended[0].Reservation == "" {
+		t.Errorf("stored %+v", w.ended)
+	}
+	if w.order.Mode != "write" || w.order.Lifetime != 2*time.Minute || w.order.Access.PolicyVersion != "7" {
+		t.Errorf("order for the token: %+v", w.order)
+	}
+}
+
+func TestTheQuestionsSayWhatTheTargetIs(t *testing.T) {
+	w := newWorld(t)
+	if _, err := w.declare(mail()); err != nil {
+		t.Fatal(err)
+	}
+	asked := w.question
+	attributes := asked.Resource.Attributes
+	if asked.Action != "mail.send" || asked.Resource.Type != "Target" || asked.Resource.ID != mailbox {
+		t.Errorf("K03 was asked for %s on %+v", asked.Action, asked.Resource)
+	}
+	// The mailbox is Anna's own, so it belongs to her and to the area of the call. Its class counts,
+	// because it needs more protection than what the agent has put into the mail.
+	if attributes["owner"] != anna || attributes["area"] != wire.Area("finance") || asked.DataClass != "internal" {
+		t.Errorf("attributes %v, data class %s", attributes, asked.DataClass)
+	}
+	if !slices.Equal(w.needs.Recipients, []string{"ben@example.org"}) || w.needs.Quantities["mail.per-agent-day"] != 1 {
+		t.Errorf("K16 was asked for %+v", w.needs)
+	}
+}
+
+func TestAFailureDecidesNothing(t *testing.T) {
+	down := errors.New("no answer")
+	for _, name := range []string{
+		"begin", "declared", "catalogue", "admission", "k03", "k16", "rules", "earlier", "referrals", "decided", "k19",
+		"end",
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.failures[name] = down
+			made, err := w.declare(mail())
+			if !errors.Is(err, down) || made.Token.Text != "" || made.State != "" {
+				t.Fatalf("%v, and the declaration %+v", err, made)
+			}
+			if len(w.ended) != 0 {
+				t.Errorf("a decision was stored: %+v", w.ended)
+			}
+			// Nobody is asked after the failure, but what others hold for the declaration is given back.
+			after := w.asked[slices.Index(w.asked, name)+1:]
+			var wanted []string
+			if name == "end" {
+				wanted = append(wanted, "revoke")
+			}
+			if w.needs.Tool != "" && name != "k16" {
+				wanted = append(wanted, "release")
+			}
+			if name != "begin" {
+				wanted = append(wanted, "stop")
+			}
+			if !slices.Equal(after, wanted) {
+				t.Errorf("after the failure %q instead of %q", after, wanted)
+			}
+		})
+	}
+}
+
+func TestACallerWhoHasGoneGetsNoToken(t *testing.T) {
+	w, wish := newWorld(t), mail()
+	reachable, leave := context.WithCancel(t.Context())
+	ctx, cancel := callctx.With(reachable, wish.Call)
+	defer cancel()
+	w.leave = leave
+	if made, err := w.desk.Declare(ctx, wish); err == nil || made.Token.ID != "" {
+		t.Errorf("%+v, %v", made, err)
+	}
+	if !w.wasAsked("revoke") || !w.wasAsked("release") || !w.wasAsked("stop") {
+		t.Errorf("asked %q", w.asked)
+	}
+}
+
+func TestAPersonWithoutAnAgentNeedsNoAutonomy(t *testing.T) {
+	w, wish := newWorld(t), mail()
+	w.admission.Autonomy = installation.Assist
+	wish.Call.Token.Actor, wish.Call.Token.Autonomy = nil, ""
+	if made, err := w.declare(wish); err != nil || made.State != declaration.Allowed || made.Acting != "" {
+		t.Errorf("%+v, %v", made, err)
+	}
+}
+
+func TestADeclarationIsAboutTheStepOfItsToken(t *testing.T) {
+	cited := wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256(nil)}
+	cases := map[string]func(wish *declaration.Wish){
+		"no token":                         func(wish *declaration.Wish) { wish.Call.Token = nil },
+		"a token without a step":           func(wish *declaration.Wish) { wish.Call.Token.Step = nil },
+		"another plan":                     func(wish *declaration.Wish) { wish.Plan = wire.NewID() },
+		"another step":                     func(wish *declaration.Wish) { wish.Step = 4 },
+		"another target":                   func(wish *declaration.Wish) { wish.Target = invoices },
+		"a first attempt that is a second": func(wish *declaration.Wish) { wish.RetryOf = cited },
+		"a second attempt without a first": func(wish *declaration.Wish) { wish.Call.Token.Step.Attempt = 2 },
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			w, wish := newWorld(t), mail()
+			change(&wish)
+			if _, err := w.declare(wish); !errors.Is(err, declaration.ErrStep) {
+				t.Errorf("%v", err)
+			}
+			if len(w.asked) != 0 {
+				t.Errorf("asked %q", w.asked)
+			}
+		})
+	}
+}
+
+func TestWhatCannotBeCheckedIsNotDeclared(t *testing.T) {
+	w := newWorld(t)
+	attached := strings.Replace(toBen, `"body"`,
+		`"attachments": [{"name": "a.pdf", "passage_or_object": "k09:1"}], "body"`, 1)
+	starts := mail()
+	starts.Action, starts.Parameters = "workflow.start", []byte(`{"definition": "leave@1", "inputs": {"days": 3}}`)
+	withFile, wrong := mail(), mail()
+	withFile.Parameters = []byte(attached)
+	wrong.Parameters = []byte(`{"to": ["ben@example.org"], "subject": "Lunch"}`)
+	for _, wish := range []declaration.Wish{starts, withFile} {
+		if _, err := w.declare(wish); !errors.Is(err, declaration.ErrNotBuilt) {
+			t.Errorf("%s %s: %v", wish.Action, wish.Parameters, err)
+		}
+	}
+	var fault *actiontype.Fault
+	if _, err := w.declare(wrong); !errors.As(err, &fault) {
+		t.Errorf("parameters without a body: %v", err)
+	}
+	if len(w.asked) != 0 {
+		t.Errorf("asked %q", w.asked)
+	}
+}
+
+func TestTheSameRequestGetsTheSameAnswer(t *testing.T) {
+	w := newWorld(t)
+	made, err := w.declare(mail())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.known, w.asked = &made, nil
+	again, err := w.declare(mail())
+	if err != nil || again.ID != made.ID || again.Token != made.Token || !slices.Equal(w.asked, []string{"begin"}) {
+		t.Errorf("%+v, %v, asked %q", again, err, w.asked)
+	}
+	w.desk.Now = func() time.Time { return made.Token.Expires }
+	if late, err := w.declare(mail()); err != nil || late.State != declaration.Expired || late.Token.Text != "" {
+		t.Errorf("after the end of the token: %+v, %v", late, err)
+	}
+}
+
+func TestOnlyWhoDeclaredFindsADeclaration(t *testing.T) {
+	w := newWorld(t)
+	made, err := w.declare(mail())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.known = &made
+	if found, err := w.desk.Find(t.Context(), made.ID, token()); err != nil || found.ID != made.ID {
+		t.Errorf("%+v, %v", found, err)
+	}
+	other, alone, elsewhere := token(), token(), token()
+	other.Subject = "p-01h2xcejqtf2nbrexx3vqjhp42"
+	alone.Actor, elsewhere.Area = nil, "sales"
+	for _, each := range []*callctx.Token{other, alone, elsewhere, nil} {
+		if _, err := w.desk.Find(t.Context(), made.ID, each); !errors.Is(err, declaration.ErrUnknown) {
+			t.Errorf("%+v finds it: %v", each, err)
+		}
+	}
+}

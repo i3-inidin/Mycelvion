@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -25,7 +26,8 @@ type Type struct {
 	Name string
 	// Mode is write, change or delete (ADR-0022).
 	Mode string
-	// ToolClass says what a tool for it has to prove at least: A, B or C (K11 LLD 2.1).
+	// ToolClass is the class of the tools the type is meant for (K11 LLD 2.1). What a tool really proves is
+	// in its manifest.
 	ToolClass string
 	// Lifetime is the longest life of an action token for it.
 	Lifetime time.Duration
@@ -143,8 +145,12 @@ func compile(parameters, addresses jsontext.Value) (*contract.Contract, error) {
 }
 
 // consistent checks that everything the entry says about members is about members that exist. A
-// misspelt name would otherwise keep a text from the detectors or an amount from its limit.
+// misspelt name would otherwise keep a text from the detectors or an amount from its limit. And it
+// checks that K16 has something to count, because an action without a reservation gets no token.
 func (t *Type) consistent() error {
+	if len(t.limits) == 0 {
+		return errors.New("no limit counts it")
+	}
 	for _, member := range slices.Concat(t.content, t.recipients) {
 		if t.shape.Properties[member] == nil {
 			return fmt.Errorf("there is no member %q", member)
