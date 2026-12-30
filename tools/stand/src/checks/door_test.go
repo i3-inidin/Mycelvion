@@ -37,8 +37,8 @@ func TestAStrangerMustNotGetIn(t *testing.T) {
 		t.Fatal("nobody calls the operation from outside")
 	}
 	for status, fine := range map[int]bool{
-		http.StatusUnauthorized: true, http.StatusServiceUnavailable: true,
-		http.StatusOK: false, http.StatusFound: false,
+		http.StatusUnauthorized: true, http.StatusServiceUnavailable: true, http.StatusSeeOther: true,
+		http.StatusOK: false, http.StatusAccepted: false,
 		http.StatusInternalServerError: false, http.StatusBadGateway: false,
 	} {
 		err := stranger(t.Context(), answering{t, status}, "people.example.org", operation)

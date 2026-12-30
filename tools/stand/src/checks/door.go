@@ -30,8 +30,8 @@ func (r *round) atDoor(ctx context.Context, unit installation.Unit, operation *c
 	return stranger(ctx, way, outside.Doors[unit.Door], operation)
 }
 
-// stranger calls an operation without any proof. A stranger may learn how to go on, but the unit does
-// nothing for them, and nothing they send makes it fail.
+// stranger calls an operation without any proof. A stranger may learn how to go on, for example by a
+// redirect to where people sign in, but they get nothing, and nothing they send makes the unit fail.
 func stranger(ctx context.Context, way http.RoundTripper, host string, operation *contract.Operation) error {
 	given, err := sample.NewRequest(operation)
 	if err != nil {
@@ -56,7 +56,7 @@ func stranger(ctx context.Context, way http.RoundTripper, host string, operation
 	}
 	_ = response.Body.Close()
 	switch status := response.StatusCode; {
-	case status < http.StatusBadRequest:
+	case status < http.StatusMultipleChoices:
 		return fmt.Errorf("a stranger gets in with status %d", status)
 	case status == http.StatusInternalServerError || status == http.StatusBadGateway:
 		return fmt.Errorf("a stranger makes the unit fail with status %d", status)
