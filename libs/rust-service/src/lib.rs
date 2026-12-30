@@ -13,9 +13,10 @@ mod telemetry;
 mod unit;
 
 pub use client::{Client, Event, Events, Input, Provider};
-pub use listen::{Unfinished, listen};
+pub use listen::{Host, Unfinished, listen};
 pub use server::{
-    Answer, Gate, Mismatch, Outcome, Parts, Provided, Recorder, RefusedCall, Request, Server,
+    Accounts, Answer, Gate, Mismatch, Outcome, Parts, Provided, Recorder, RefusedCall, Request,
+    Server, Visit,
 };
 pub use settings::{Faults, Settings};
 pub use telemetry::{Gauge, Name, Telemetry, Timer};
