@@ -47,7 +47,7 @@ A step has 25 seconds. An error leaves the request as it was; the same step come
 |---|---|---|
 | `k17.privacy.v1` | 0.5 | `confirm` and `checkLegalHolds` called |
 | `k17.events.v1` | 0.2 | `k17.request.opened`, `resumed`, `completed` and `rejected` followed |
-| `k17.holders.v1` | 0.1 | registry, part of the program |
+| `k17.holders.v1` | 0.2 | registry, part of the program |
 | `k15.telemetry.v1` | 0.3 | `data-requests.waiting`, `data-requests.confirmed` |
 
 ## Run locally
