@@ -42,7 +42,21 @@ func Listen(
 // ListenPlain does the same without TLS. It is only for the way between a companion and its program,
 // which knows no certificates with ML-DSA: nobody else may reach the listener (K18 LLD 5.1).
 func ListenPlain(ctx context.Context, listener net.Listener, handler http.Handler, log *slog.Logger) error {
-	return serve(ctx, handler, log, func(web *http.Server) error { return web.Serve(listener) })
+	return serve(ctx, onlyRequests(handler), log, func(web *http.Server) error { return web.Serve(listener) })
+}
+
+// onlyRequests keeps the beginning of an HTTP/2 connection from the handler. Without TLS nobody has
+// agreed on HTTP/2, but some programs try it again and again, and net/http passes what they say on as
+// a request with the method PRI. To the handler it would look like a forbidden call.
+func onlyRequests(handler http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 1 {
+			w.Header().Set("Connection", "close")
+			w.WriteHeader(http.StatusHTTPVersionNotSupported)
+			return
+		}
+		handler.ServeHTTP(w, r)
+	})
 }
 
 // serve runs a server with the limits every unit has and ends it in order.

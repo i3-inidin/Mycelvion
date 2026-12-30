@@ -19,7 +19,7 @@ This is a program that is not ours: [Prometheus](https://github.com/prometheus/p
 
 ## Alerts
 
-The level `page` calls the person on duty at once, `warning` waits until somebody looks. The text of an alert says where something is wrong, this table what to look at first. The health report of a unit is at `/readyz` on its health listener.
+The store raises the alerts and sends them to [k15-alerts](../k15-alerts/README.md), which passes them on. The level `page` calls the person on duty at once, `warning` waits until somebody looks. The text of an alert says where something is wrong, this table what to look at first. The health report of a unit is at `/readyz` on its health listener.
 
 | Alert | Level | What to look at first |
 |---|---|---|
@@ -43,6 +43,7 @@ The level `page` calls the person on duty at once, `warning` waits until somebod
 | `HaltActive` | page | K14: it says who has ordered the halt, and why |
 | `AreaBudgetNearlyUsed` | warning | K16. The owner of the area decides what happens at 100 % |
 | `SearchSlow` | warning | The steps of `retrieve`: the index, or a connected system that answers slowly |
+| `AlertsWork` | none | Nothing: it is always there and shows that alerts arrive |
 
 A new alert is a rule in `files/alerts/` with a level and a summary, a test in `files/alerts/tests/` in which it fires and one in which it stays quiet, and a row in this table. `tools/check_contracts.py` asks for all of it, and lets a rule use only what the contract says is measured. The tests run in the platform job before the store starts, and they alone need the directory `/tmp`.
 

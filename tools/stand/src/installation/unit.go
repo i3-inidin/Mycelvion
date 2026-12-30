@@ -44,9 +44,9 @@ type Unit struct {
 	DatabaseOf string `json:"database_of"`
 	Keeper     string `json:"-"`
 
-	Volumes   []Volume  `json:"volumes"`
-	Instances int       `json:"instances"`
-	Outside   string    `json:"outside"`
+	Volumes   []Volume `json:"volumes"`
+	Instances int      `json:"instances"`
+	Outside   string   `json:"outside"`
 	// Configuration is the contract of the document that configures the unit, Document the one that the
 	// unit gets here: tests/configuration.json of its service.
 	Configuration string `json:"configuration"`
@@ -80,8 +80,9 @@ type Program struct {
 	Temporary   []string          `json:"temporary"`
 	Writable    string            `json:"writable"`
 	Memory      int               `json:"memory"`
-	// Everyone says that every unit uses the program.
-	Everyone bool `json:"everyone"`
+	// Everyone says that every unit uses the program, Consumers which units of other components may.
+	Everyone  bool     `json:"everyone"`
+	Consumers []string `json:"consumers"`
 	// Files is the directory in which the program finds the files of its service, Content what they
 	// hold, by their paths below that directory. Checks are the commands that say whether they fit.
 	Files   string            `json:"files"`
