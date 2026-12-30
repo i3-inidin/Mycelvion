@@ -58,7 +58,7 @@ func TestGroupsWithABudget(t *testing.T) {
 		of(budgets.Area, "sales"), of(budgets.Group, "g-field"), of(budgets.User, "group:g-all"),
 		of(budgets.User, "p-anna"), of(budgets.User, "group:g-field"), of(budgets.Agent, "a-offers"),
 	})
-	if !slices.Equal(found, []string{"g-field", "g-all"}) {
+	if !slices.Equal(found, []string{"g-all", "g-field"}) {
 		t.Errorf("groups with a budget are %v", found)
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/reports"
 )
 
 // version is set when the image is built.
@@ -89,10 +90,12 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	made.journal.Attach(base)
 	base.Go("expired reservations and periods", made.ledger.Run(base.Log))
 	handlers := api.Reservations(made.ledger, made.ledger.Now)
+	rules := reports.Rules{Calendar: made.ledger.Calendar, Least: made.ledger.Least}
 	for _, each := range []server.Handlers{
 		api.Limits(made.ledger, made.chain, made.ledger.Now),
 		api.Budgets(made.ledger, made.rights, made.chain, made.ledger.Least),
 		api.Definitions(made.ledger, made.rights, made.chain),
+		api.Reports(made.ledger, made.rights, rules, made.ledger.Now),
 	} {
 		maps.Copy(handlers, each)
 	}

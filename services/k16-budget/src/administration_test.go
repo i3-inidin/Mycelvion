@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"testing"
 
@@ -199,6 +200,7 @@ func TestWhatNobodyMayDo(t *testing.T) {
 	for operation, input := range map[string]client.Input{
 		"listBudgets": {}, "createBudget": budget, "changeBudget": amount, "deleteBudget": named,
 		"listLimits": {}, "createLimit": limit, "changeLimit": maximum, "deleteLimit": named,
+		"usageReport": january(url.Values{"by": {"area"}}),
 	} {
 		if code := s.call(s.client("k01", of(anna)), operation, input, nil); code != "forbidden.denied" {
 			t.Errorf("%s without the right: %q", operation, code)

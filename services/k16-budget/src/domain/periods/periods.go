@@ -51,6 +51,40 @@ func (c Calendar) At(length Length, moment time.Time) Period {
 	}
 }
 
+// Days returns the whole days from the one that a moment lies in up to the last one that begins before
+// another.
+func (c Calendar) Days(from, to time.Time) Period {
+	return Period{c.At(Day, from).Start, c.At(Day, to.Add(-1)).End}
+}
+
+// Divide cuts a span of time wherever a period of the length begins.
+func (c Calendar) Divide(span Period, length Length) []Period {
+	var parts []Period
+	for start := span.Start; start.Before(span.End); {
+		end := c.At(length, start).End
+		if end.After(span.End) {
+			end = span.End
+		}
+		parts = append(parts, Period{start, end})
+		start = end
+	}
+	return parts
+}
+
+// Back returns the start of the day that lies so many months before the one of a moment. In a month
+// that is too short for it, that is the last day. So a later moment never leads further back.
+func (c Calendar) Back(moment time.Time, months int) time.Time {
+	year, month, day := moment.In(c.zone).Date()
+	month -= time.Month(months)
+	last := time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	return c.begin(year, month, min(day, last))
+}
+
+// Date names the day that a moment lies in, e.g. 2026-03-29.
+func (c Calendar) Date(moment time.Time) string {
+	return moment.In(c.zone).Format(time.DateOnly)
+}
+
 // hour returns the hour on the clock. When the clock is set back, the hour that comes twice is two
 // periods.
 func hour(local time.Time) Period {

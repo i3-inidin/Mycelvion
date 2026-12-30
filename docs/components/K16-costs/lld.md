@@ -84,10 +84,11 @@ Every consumer receives every event. Nothing is therefore published about user b
 
 No report shows other people's individual usage (I-12, ADR-0009). Groups smaller than 5 people are merged into "other" in reports to prevent re-identification (configurable, co-determination). The rule holds for every row, whatever it stands for:
 
-- What counts is the number of different people behind the row in the chosen range. Rows with too few go into `other`; as long as `other` itself has too few, the next smallest row joins it. A row that holds only the usage of services concerns nobody and is shown.
+- What counts is the number of different people behind the row in the chosen range. Rows with too few go into `other`; as long as `other` itself has too few, the row with the lowest cost joins it, in the end all of them. A row that holds only the usage of services concerns nobody and is shown.
+- Costs without the attribute of the report, e.g. without an agent, are in `other` too, so the rows add up to the area.
 - The sum of the area is always shown: whoever sets its budget has to know it, and it names nobody.
 - A cost counts in every group of its person that has a budget in the area, so rows by group can add up to more than the area.
-- A range counts in whole days, so that nobody can cut out a single call.
+- A range counts in whole days, so that nobody can cut out a single call. It cannot begin before the time for which usage is kept: such a report would look complete and not be it.
 - The list of budgets follows the same rule: amounts of group and agent budgets are missing as long as fewer than five people are behind them, those of user budgets always. Whether a budget of an area, group or agent is exhausted is shown. With `mine`, everybody sees the budgets that apply to them and what they alone have used and reserved there, from their own records; whether such a budget is exhausted depends on all its people.
 
 ### 4.1 Administration
@@ -106,10 +107,10 @@ One row per calendar month, combination of groups and task type; per month, rows
 | Column | Value |
 |---|---|
 | `BillingAccountId`, `BillingAccountName` | Area; name empty |
-| `BillingPeriodStart`, `BillingPeriodEnd`, `ChargePeriodStart`, `ChargePeriodEnd` | The month and the part of it in the range, in UTC |
+| `BillingPeriodStart`, `BillingPeriodEnd`, `ChargePeriodStart`, `ChargePeriodEnd` | The month of the installation's time zone and the part of it in the range, written in UTC |
 | `BillingCurrency` | `EUR` |
-| `EffectiveCost`, `ListCost`, `ContractedCost` | Cost in EUR |
 | `BilledCost` | 0: K16 issues no invoice, and FOCUS asks for 0 then |
+| `EffectiveCost`, `ListCost`, `ContractedCost` | Cost in EUR |
 | `ChargeCategory`, `ChargeClass`, `ChargeDescription` | `Usage`; empty; task type in words |
 | `ServiceCategory`, `ServiceName`, `ServiceProviderName`, `HostProviderName`, `InvoiceIssuerName` | `AI and Machine Learning`; `Model gateway`; `Mycelvion`; empty; `Mycelvion` |
 | `PricingQuantity`, `PricingUnit` | Empty: a row holds models with different units |
@@ -159,7 +160,7 @@ Concurrency (no overspend with 1,000 parallel reservations against one budget), 
 | L16-1 | Currency and price updates | K16 counts EUR cents and has no prices. Provider prices in USD are converted by K10, which keeps them, daily with the ECB reference rate |
 | L16-2 | Budget sharing for background jobs without a person | Charged to the area budget and the agent; a service account counts as itself in user budgets that name it |
 | L16-3 | Calls inside a larger reservation: K02 reserves for a filed plan (K02 LLD part 2), K06 for a session (stage 2), and K10 is to charge its calls to that | `reserve` gets an optional reservation to charge to; the part is taken from it and not reserved twice. With stage 2 |
-| L16-4 | Two reports whose ranges differ by one day show the usage of a group on that day, even if fewer than five people used something then | Reports by group only for whole weeks or months, if the works council asks for it |
+| L16-4 | The rule for rows holds within one report. Two reports whose ranges differ by one day show the usage of a group on that day, even if fewer than five people used something then; so do, where they overlap, reports by different attributes and two groups with nearly the same people | Reports by group only for whole weeks or months, if the works council asks for it |
 
 ---
 
@@ -167,6 +168,7 @@ Concurrency (no overspend with 1,000 parallel reservations against one budget), 
 
 | Design | Code | Reason |
 |---|---|---|
-| Reports and data requests (4, 4.2, 4.3) | The operations answer `not_built` | Built next |
+| Reporter, an hourly job (1) | A report is computed from the usage records when somebody asks for it; if that takes longer than 30 s, it is refused and never cut | How many different people are behind a row cannot be added up from prepared sums. A second copy of the usage needs a measurement that shows the first is too slow |
+| Data requests (4.3), and the deletion of old records (2) | `exportUsage` answers `not_built`, and nothing is deleted yet | Built next |
 | Sharded counters for soft budgets above 500 calls/s (5) | Every counter is one row under a lock | A second way of counting needs a measurement that shows the first is too slow |
 | Caps of external channels (3.2a), reservations inside a larger one (L16-3) | Not built | They come with their callers, in stages 2 and 3 |

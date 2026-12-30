@@ -18,3 +18,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   the answer.
 - Administration of budgets and limits: list, create, change and delete, with the rights `cost.read` and `cost.manage`
   of K03 and the entries `k16.budget` and `k16.limit-definition`; one's own budgets and what one has used of them.
+- Operation `usageReport`: costs by area, group, task type, model, agent or day, or as a FOCUS export, without a row that
+  has too few people behind it.

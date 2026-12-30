@@ -1,6 +1,7 @@
 package periods_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -82,6 +83,47 @@ func TestPeriodsHaveNoGaps(t *testing.T) {
 				last = next
 			}
 		}
+	}
+}
+
+// A span is cut where periods begin, and has a part of the first and of the last one.
+func TestDividing(t *testing.T) {
+	days := calendar(t, berlin)
+	span := days.Days(at(t, "2026-03-28 12:00"), at(t, "2026-04-01 22:00"))
+	if !span.Start.Equal(at(t, "2026-03-27 23:00")) || !span.End.Equal(at(t, "2026-04-01 22:00")) {
+		t.Errorf("the days: %v", span)
+	}
+	months := days.Divide(span, periods.Month)
+	if len(months) != 2 || months[0].Start != span.Start || !months[0].End.Equal(at(t, "2026-03-31 22:00")) ||
+		months[1].Start != months[0].End || months[1].End != span.End {
+		t.Errorf("the months: %v", months)
+	}
+	var names []string
+	for _, day := range days.Divide(span, periods.Day) {
+		names = append(names, days.Date(day.Start))
+	}
+	if !slices.Equal(names, []string{"2026-03-28", "2026-03-29", "2026-03-30", "2026-03-31", "2026-04-01"}) {
+		t.Errorf("the days: %q", names)
+	}
+}
+
+// Going back some months never leads to an earlier day than it did the day before.
+func TestGoingBackMonths(t *testing.T) {
+	days := calendar(t, berlin)
+	for moment, wanted := range map[string]string{
+		"2026-03-31 12:00": "2025-02-28", "2026-04-01 12:00": "2025-03-01", "2026-01-15 23:30": "2024-12-16",
+	} {
+		if found := days.Date(days.Back(at(t, moment), 13)); found != wanted {
+			t.Errorf("13 months before %s is %s instead of %s", moment, found, wanted)
+		}
+	}
+	last := days.Back(at(t, "2026-01-01 12:00"), 13)
+	for day := at(t, "2026-01-02 12:00"); day.Year() < 2030; day = day.AddDate(0, 0, 1) {
+		next := days.Back(day, 13)
+		if next.Before(last) {
+			t.Fatalf("on %s it is %s after %s", day, next, last)
+		}
+		last = next
 	}
 }
 

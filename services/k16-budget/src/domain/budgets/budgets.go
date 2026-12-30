@@ -64,7 +64,7 @@ func (b Budget) OfGroup() (string, bool) {
 	}
 }
 
-// GroupsOf returns the groups that budgets are for.
+// GroupsOf returns the groups that budgets are for, in the order of their names.
 func GroupsOf(all []Budget) []string {
 	var found []string
 	for _, each := range all {
@@ -72,6 +72,7 @@ func GroupsOf(all []Budget) []string {
 			found = append(found, group)
 		}
 	}
+	slices.Sort(found)
 	return found
 }
 

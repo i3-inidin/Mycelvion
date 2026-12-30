@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/budgets"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/limits"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/reports"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/reservations"
 )
 
@@ -51,6 +52,7 @@ var refusals = []struct {
 	{limits.ErrKey, "invalid.request", true},
 	{limits.ErrIncomplete, "invalid.request", true},
 	{limits.ErrTooMany, "invalid.request", true},
+	{reports.ErrRange, "invalid.request", true},
 	{reservations.ErrUnknown, "forbidden.reservation", false},
 	{reservations.ErrContradiction, "conflict.state", false},
 	{reservations.ErrUnfit, "invalid.request", true},
