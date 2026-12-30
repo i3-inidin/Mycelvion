@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
+http = "1.6.0"
 mycelvion-callctx = { path = "../../libs/rust-callctx" }
 mycelvion-contract = { path = "../../libs/rust-contract" }
 mycelvion-identity = { path = "../../libs/rust-identity" }
@@ -30,7 +31,6 @@ zeroize = "1.9.2"
 
 [dev-dependencies]
 bytes = "1.12.2"
-http = "1.6.0"
 http-body-util = "0.1.5"
 mycelvion-callctx = { path = "../../libs/rust-callctx", features = ["local-issuer"] }
 mycelvion-identity = { path = "../../libs/rust-identity", features = ["local-ca"] }

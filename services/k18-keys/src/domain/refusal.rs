@@ -17,6 +17,9 @@ pub enum Refusal {
     /// The key rules do not allow it.
     #[error("{0}")]
     Rule(String),
+    /// A halt names the key itself.
+    #[error("{0} is halted")]
+    Halt(String),
     /// The key cannot be used like this now or any more.
     #[error("{0}")]
     State(String),
@@ -54,12 +57,16 @@ impl Refusal {
             Self::Invalid(_) => "invalid.request",
             Self::Unknown(_) => "invalid.not_found",
             Self::Rule(_) => "forbidden.rule",
+            Self::Halt(_) => "halted.halt",
             Self::State(_) => "forbidden.state",
             Self::Rate(_) => "halted.rate",
             Self::Exists(_) => "conflict.exists",
             Self::LegalHold(_) => "conflict.legal_hold",
             Self::Evidence(_) => "halted.evidence",
-            Self::Problem(problem) => problem.code(),
+            Self::Problem(problem) => {
+                let code = problem.code().split_once('.');
+                code.map_or(problem.code(), |(_, code)| code)
+            }
             Self::Store(_) => "halted.store",
             Self::Journal(_) => "halted.journal",
             Self::Defect(_) => "internal.unexpected",
@@ -76,7 +83,8 @@ impl Refusal {
             | Self::State(_)
             | Self::Exists(_)
             | Self::LegalHold(_) => Outcome::Denied,
-            Self::Rate(_)
+            Self::Halt(_)
+            | Self::Rate(_)
             | Self::Evidence(_)
             | Self::Problem(_)
             | Self::Store(_)

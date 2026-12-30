@@ -5,7 +5,8 @@
     "k18.key-service.v1"
   ],
   "calls": [
-    "k02.identity.v1"
+    "k02.identity.v1",
+    "k14.halt.v1"
   ],
   "database": true
 }

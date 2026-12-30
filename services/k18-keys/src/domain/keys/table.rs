@@ -18,6 +18,9 @@ pub enum Published<'a> {
 /// Keeps the versions of all keys. Every instance reads it for every use, so that a change counts
 /// everywhere at once.
 pub trait KeyTable: Send + Sync {
+    /// Tells why the table cannot be read at the moment, or nothing when it can.
+    fn outage(&self) -> Option<String>;
+
     /// Finds a version.
     fn version<'a>(
         &'a self,

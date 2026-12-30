@@ -43,6 +43,18 @@ impl Input {
         }
     }
 
+    /// Reports whether an algorithm signs this.
+    #[must_use]
+    pub fn is_for(&self, algorithm: Algorithm) -> bool {
+        match self {
+            Self::Hash(hash) => {
+                algorithm == Algorithm::Es256 && hash.as_str().starts_with("sha256:")
+            }
+            Self::Mu(_) => algorithm == Algorithm::MlDsa65,
+            Self::Statement(_) => algorithm == Algorithm::EdDsa,
+        }
+    }
+
     /// Returns what the journal keeps: the hash that was given, or the hash of what was given.
     #[must_use]
     pub fn trace(&self) -> Hash {
@@ -67,6 +79,9 @@ pub struct Created {
 pub trait KeyStore: Send + Sync {
     /// Returns the kind of the store, as the contract names it.
     fn name(&self) -> &'static str;
+
+    /// Asks the store for a sign of life.
+    fn check(&self) -> Pending<'_, Result<(), Refusal>>;
 
     /// Creates the key of a version. A store that has it already, because an earlier attempt was
     /// interrupted, returns that one.
@@ -131,6 +146,7 @@ mod tests {
         let hash = input(Algorithm::Es256);
         assert_eq!(hash, Input::Hash(Hash::sha256(b"message")));
         assert_eq!(hash.trace(), Hash::sha256(b"message"));
+        assert!(hash.is_for(Algorithm::Es256) && !hash.is_for(Algorithm::EdDsa));
         let statement = input(Algorithm::EdDsa);
         assert_eq!(statement, Input::Statement(b"message".to_vec()));
         assert_eq!(statement.trace(), Hash::sha256(b"message"));

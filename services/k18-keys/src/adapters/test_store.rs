@@ -208,6 +208,10 @@ impl KeyStore for TestStore {
         "test"
     }
 
+    fn check(&self) -> Pending<'_, Result<(), Refusal>> {
+        Box::pin(async { Ok(()) })
+    }
+
     fn create<'a>(
         &'a self,
         version: &'a KeyRef,

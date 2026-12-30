@@ -1,8 +1,13 @@
 //! The settings of the unit besides those that every unit has.
 
+use std::path::{Path, PathBuf};
+
 use mycelvion_service::Settings;
 
 use crate::adapters::database::SignIn;
+
+/// The file of the key store for development in the directory that a unit has for its state.
+const KEYS: &str = "keys.json";
 
 /// The settings of the unit.
 pub struct Config {
@@ -10,6 +15,8 @@ pub struct Config {
     pub issuer: String,
     /// The database of keys and journal.
     pub database: SignIn,
+    /// The file of the key store for development.
+    pub keys: PathBuf,
 }
 
 impl Config {
@@ -28,6 +35,7 @@ impl Config {
                     .trim_ascii()
                     .to_vec(),
             },
+            keys: Path::new(&settings.text("STATE_DIR")).join(KEYS),
         }
     }
 }

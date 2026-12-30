@@ -2,7 +2,7 @@
 //! database of its own in it.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
@@ -103,11 +103,13 @@ impl Server {
     }
 }
 
-/// An empty database, and the user to whom it belongs.
+/// An empty database, the user to whom it belongs, and the directory of the unit that uses it.
 pub struct TestDatabase {
     server: &'static Server,
     name: String,
     password: String,
+    /// Where the unit keeps its state.
+    pub directory: PathBuf,
 }
 
 impl TestDatabase {
@@ -122,10 +124,14 @@ impl TestDatabase {
             format!("CREATE DATABASE {name} OWNER {name}"),
         ];
         server.administer(&statements).await;
+        let directory = Id::generate();
+        let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(directory.as_str());
+        fs::create_dir(&directory).unwrap();
         Self {
             server,
             name,
             password,
+            directory,
         }
     }
 
@@ -167,15 +173,18 @@ impl TestDatabase {
         Installation::of(Arc::clone(&self.server.authority))
     }
 
-    /// Returns the settings with which the unit finds the database.
+    /// Returns the settings with which the unit finds the database and its directory. Every start
+    /// finds what the one before has left there.
     pub fn settings(&self) -> Vec<(&'static str, String)> {
-        let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(Id::generate().as_str());
+        let file = self.directory.join("password");
         fs::write(&file, &self.password).unwrap();
+        let text = |path: &Path| path.to_str().unwrap().to_owned();
         vec![
             ("DATABASE_ADDRESS", self.server.container.address.clone()),
             ("DATABASE_NAME", self.name.clone()),
             ("DATABASE_USER", self.name.clone()),
-            ("DATABASE_PASSWORD_FILE", file.to_str().unwrap().to_owned()),
+            ("DATABASE_PASSWORD_FILE", text(&file)),
+            ("STATE_DIR", text(&self.directory)),
         ]
     }
 }

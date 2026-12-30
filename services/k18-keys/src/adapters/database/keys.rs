@@ -39,6 +39,10 @@ const ADD: &str = "WITH added AS (
     SELECT count(*) FROM added";
 
 impl KeyTable for Database {
+    fn outage(&self) -> Option<String> {
+        Self::outage(self)
+    }
+
     fn version<'a>(
         &'a self,
         reference: &'a KeyRef,
