@@ -26,6 +26,9 @@ const (
 	firstHost = 10
 	// port is where every unit of ours answers.
 	port = "8443"
+	// identityContract is the contract of whoever issues the tokens. K02 and everybody who checks its
+	// tokens know the issuer by the same address.
+	identityContract = "k02.identity.v1"
 )
 
 // file is the part of the Compose format the stand uses.
@@ -177,9 +180,9 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 	for _, name := range unit.Calls {
 		provider := s.installation.Provider(name)
 		settings[addressSetting(provider)] = addressOf(provider)
-		if name == "k02.identity.v1" {
-			settings["ISSUER"] = addressOf(provider)
-		}
+	}
+	if slices.Contains(slices.Concat(unit.Calls, unit.Provides), identityContract) {
+		settings["ISSUER"] = addressOf(s.installation.Provider(identityContract))
 	}
 	if unit.Configuration != "" {
 		settings["CONFIGURATION_FILE"] = "/run/configuration/configuration.json"
