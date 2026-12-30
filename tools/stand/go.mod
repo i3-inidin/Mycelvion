@@ -10,6 +10,7 @@ godebug (
 
 require (
 	github.com/i3-inidin/Mycelvion/libs/go-callctx v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-checkpoint v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-contract v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-events v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0
@@ -35,6 +36,7 @@ require (
 
 replace (
 	github.com/i3-inidin/Mycelvion/libs/go-callctx => ../../libs/go-callctx
+	github.com/i3-inidin/Mycelvion/libs/go-checkpoint => ../../libs/go-checkpoint
 	github.com/i3-inidin/Mycelvion/libs/go-contract => ../../libs/go-contract
 	github.com/i3-inidin/Mycelvion/libs/go-events => ../../libs/go-events
 	github.com/i3-inidin/Mycelvion/libs/go-identity => ../../libs/go-identity

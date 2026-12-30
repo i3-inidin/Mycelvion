@@ -24,6 +24,7 @@ An installation needs a customer with an identity provider, and an address at wh
 |---|---|
 | `idm.example.org` | Keycloak with the realm `customer`, behind a program of the stand, because Keycloak has no certificate that K02 accepts and cannot check that of the platform |
 | `mycelvion.example.org` | A stand-in of K01's outer edge. It lets browsers through to K02 for signing in, and the identity provider for the keys of K02 and to the unit `k02-directory`, where it brings its people (SCIM). It goes when K01 is there |
+| `tsa.example.org` | The time-stamping authority of the operator (RFC 3161), for the checkpoints of K13 |
 
 The customer has a group for every group that the shipped rules of K03 name, with two people in each, for example `auditors-1` and `auditors-2`, and two people without any of these rights, `staff-1` and `staff-2`. Their passwords are new in every run. In the configuration document of a unit, a certificate with the text `of the outside world of the stand` stands for that of the authority.
 

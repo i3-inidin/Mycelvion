@@ -1,5 +1,6 @@
 // Package outside plays what lies around an installation: a customer with an identity provider and
-// people, and the address at which browsers reach K01. Nothing of it belongs to the platform.
+// people, the address at which browsers reach K01, and those from whom the operator buys services. Nothing
+// of it belongs to the platform.
 package outside
 
 import (
@@ -10,6 +11,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp/timestamptest"
 )
 
 const (
@@ -19,19 +22,24 @@ const (
 	PlatformHost = "mycelvion.example.org"
 	// Home is where K01 takes people back after they have signed in.
 	Home = "https://" + PlatformHost + "/signed-in"
+	// StampHost is where the time-stamping authority answers that the operator has chosen.
+	StampHost = "tsa.example.org"
 
 	// anchorFile has the certificate of the authority of the outside world, identityFile the key and the
-	// certificate of a program, peopleFile the people with their passwords.
+	// certificate of a program, stampsFile those for time stamps, peopleFile the people with their
+	// passwords.
 	anchorFile   = "anchor.pem"
 	identityFile = "identity.pem"
+	stampsFile   = "stamps.pem"
 	peopleFile   = "people.json"
 )
 
-// The directories of the outside world: one for each of its two programs, and what the identity
-// provider reads when it starts.
+// The directories of the outside world: one for each of its programs, and what the identity provider
+// reads when it starts.
 const (
 	CustomerFiles = "customer"
 	EdgeFiles     = "edge"
+	SupplierFiles = "supplier"
 	RealmFiles    = "realm"
 )
 
@@ -51,7 +59,9 @@ func Create(directory string, groups []string) error {
 	list, listErr := json.Marshal(people)
 	provider, providerErr := authority.certify(ProviderHost)
 	platform, platformErr := authority.certify(PlatformHost)
-	if err := errors.Join(realmErr, listErr, providerErr, platformErr); err != nil {
+	supplier, supplierErr := authority.certify(StampHost)
+	stamps, stampsErr := authority.issue(timestamptest.Template())
+	if err := errors.Join(realmErr, listErr, providerErr, platformErr, supplierErr, stampsErr); err != nil {
 		return err
 	}
 	// Keycloak runs as a user of its own, so everybody on this machine can read its people. They exist
@@ -64,6 +74,8 @@ func Create(directory string, groups []string) error {
 		CustomerFiles + "/" + anchorFile:   authority.anchor(),
 		CustomerFiles + "/" + identityFile: provider,
 		EdgeFiles + "/" + identityFile:     platform,
+		SupplierFiles + "/" + identityFile: supplier,
+		SupplierFiles + "/" + stampsFile:   stamps,
 	} {
 		if err := write(filepath.Join(directory, filepath.FromSlash(name)), content, 0o700, 0o600); err != nil {
 			return err

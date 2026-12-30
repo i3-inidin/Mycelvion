@@ -1,5 +1,5 @@
-// The two programs of the outside world. Each runs in a container of its own, from the program of the
-// stand itself.
+// The programs of the outside world. Each runs in a container of its own, from the program of the stand
+// itself.
 
 package outside
 
@@ -14,6 +14,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp/timestamptest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 )
 
@@ -78,6 +79,27 @@ func Customer(ctx context.Context, directory string) error {
 		err = errors.Join(err, inside)
 	}
 	return err
+}
+
+// Supplier answers until the context ends as those from whom the operator buys services: the
+// time-stamping authority for the checkpoints of K13.
+func Supplier(ctx context.Context, directory string) error {
+	own, ownErr := shown(directory)
+	signer, signerErr := issued(directory, stampsFile)
+	if err := errors.Join(ownErr, signerErr); err != nil {
+		return err
+	}
+	stamps, err := timestamptest.With(signer)
+	if err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp", ":443") //nolint:gosec // its container has only the networks it needs
+	if err != nil {
+		return err
+	}
+	hosts := http.NewServeMux()
+	hosts.Handle(StampHost+"/", stamps)
+	return server.Listen(ctx, listener, own, hosts, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 }
 
 // Door is what the outer edge of K01 lets through to one unit.

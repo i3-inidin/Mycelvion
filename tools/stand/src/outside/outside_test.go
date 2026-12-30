@@ -13,6 +13,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp"
+	"github.com/i3-inidin/Mycelvion/libs/go-checkpoint/timestamp/timestamptest"
 )
 
 // created returns the directory of a new outside world.
@@ -92,6 +95,37 @@ func TestAConfigurationGetsTheAuthorityOfThisWorld(t *testing.T) {
 	}
 	if found["trust_anchor"] != string(read(t, directory, anchorFile)) || found["other"] != "stays" {
 		t.Errorf("the unit reads %q", found)
+	}
+}
+
+func TestTheTimeStampsOfTheSupplierCount(t *testing.T) {
+	directory := created(t)
+	signer, err := issued(filepath.Join(directory, SupplierFiles), stampsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamps, err := timestamptest.With(signer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	trusted, err := timestamp.ParseAuthorities(read(t, directory, anchorFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	query, err := timestamp.NewQuery([]byte("a checkpoint"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	question, err := query.Question()
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, err := stamps.Answer(question)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := query.Read(answer, trusted); err != nil {
+		t.Errorf("the platform does not take the time stamp: %v", err)
 	}
 }
 

@@ -57,12 +57,17 @@ func (a *authority) sign(template *x509.Certificate) (*mldsa.PrivateKey, []byte,
 	return key, certificate, err
 }
 
-// certify returns key and certificate of a host as one PEM text.
-func (a *authority) certify(host string) ([]byte, error) {
-	key, certificate, err := a.sign(&x509.Certificate{
-		DNSNames: []string{host}, KeyUsage: x509.KeyUsageDigitalSignature,
+// certify returns key and certificate of a program that answers for hosts, as one PEM text.
+func (a *authority) certify(hosts ...string) ([]byte, error) {
+	return a.issue(&x509.Certificate{
+		DNSNames: hosts, KeyUsage: x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	})
+}
+
+// issue returns a new key and a certificate for it as one PEM text.
+func (a *authority) issue(template *x509.Certificate) ([]byte, error) {
+	key, certificate, err := a.sign(template)
 	if err != nil {
 		return nil, err
 	}
@@ -101,14 +106,19 @@ func Trust(directory string) (*tls.Config, error) {
 
 // shown returns the TLS settings of a program with its certificate.
 func shown(directory string) (*tls.Config, error) {
-	name := filepath.Join(directory, identityFile)
-	certificate, err := tls.LoadX509KeyPair(name, name)
+	certificate, err := issued(directory, identityFile)
 	if err != nil {
 		return nil, err
 	}
 	settings := modern()
 	settings.Certificates = []tls.Certificate{certificate}
 	return settings, nil
+}
+
+// issued returns a key with its certificate from one file.
+func issued(directory, file string) (tls.Certificate, error) {
+	name := filepath.Join(directory, file)
+	return tls.LoadX509KeyPair(name, name)
 }
 
 func modern() *tls.Config {

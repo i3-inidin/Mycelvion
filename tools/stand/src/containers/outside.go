@@ -1,5 +1,5 @@
-// The outside world of the stand: the customer's identity provider with the program before it, and the
-// outer edge of K01 as long as there is no K01.
+// The outside world of the stand: the customer's identity provider with the program before it, those from
+// whom the operator buys services, and the outer edge of K01 as long as there is no K01.
 
 package containers
 
@@ -29,6 +29,8 @@ const (
 	// the platform.
 	edgeName     = "edge"
 	edgeWorkload = "k01"
+	// supplierName is the container that answers for everything the operator buys outside.
+	supplierName = "supplier"
 	// outsidePlace is where a program of the outside world finds its files.
 	outsidePlace = "/run/outside"
 	// providerWait bounds how long Keycloak may take until it answers.
@@ -57,6 +59,11 @@ func (s *Stand) addOutside(content *file) error {
 		outside.ProviderName: {},
 	}
 	content.Services[outside.CustomerName] = customer
+	supplier := s.own(program, supplierName, outside.SupplierFiles)
+	supplier.Networks = map[string]attachment{
+		openNetwork: {Address: s.openHost(supplierName), Aliases: []string{outside.StampHost}},
+	}
+	content.Services[supplierName] = supplier
 	edge := s.own(program, edgeName, outside.EdgeFiles)
 	edge.Networks[openNetwork] = attachment{Address: s.openHost(edgeName), Aliases: []string{outside.PlatformHost}}
 	content.Services[edgeName] = edge

@@ -82,7 +82,7 @@ func TestEveryContainerIsShutIn(t *testing.T) {
 // foreign reports whether a container has no place in the network of the platform.
 func foreign(name string) bool {
 	return strings.HasSuffix(name, "-program") || strings.HasSuffix(name, "-owner") ||
-		name == outside.CustomerName || name == outside.ProviderName
+		slices.Contains([]string{outside.CustomerName, outside.ProviderName, supplierName}, name)
 }
 
 func TestTheOutsideWorldIsKnownByItsNames(t *testing.T) {
@@ -93,6 +93,11 @@ func TestTheOutsideWorldIsKnownByItsNames(t *testing.T) {
 	}
 	if aliases := customer.Networks[openNetwork].Aliases; !slices.Equal(aliases, []string{"idm.example.org"}) {
 		t.Errorf("the program before Keycloak is known as %q", aliases)
+	}
+	if aliases := content.Services[supplierName].Networks[openNetwork].Aliases; !slices.Equal(
+		aliases, []string{"tsa.example.org"},
+	) {
+		t.Errorf("those from whom the operator buys are known as %q", aliases)
 	}
 	edge := content.Services[edgeName]
 	if aliases := edge.Networks[openNetwork].Aliases; !slices.Equal(aliases, []string{"mycelvion.example.org"}) {
