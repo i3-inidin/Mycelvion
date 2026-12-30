@@ -40,7 +40,8 @@ impl Sample {
     pub fn new() -> Self {
         let keys = LocalKeys::default();
         keys.renew(token::PURPOSE, None).unwrap();
-        keys.renew(receipt::PURPOSE, Some(Algorithm::Es256)).unwrap();
+        keys.renew(receipt::PURPOSE, Some(Algorithm::Es256))
+            .unwrap();
         let now = Timestamp::now();
         let issued = now.time().unix_timestamp();
         let claims = json!({
@@ -77,7 +78,10 @@ impl Sample {
         let kind = "mycelvion-action+jwt";
         let token = self.keys.token(token::PURPOSE, kind, &self.claims).unwrap();
         let receipt = self.receipt.to_string();
-        let set = self.keys.sign(receipt::PURPOSE, receipt.as_bytes()).unwrap();
+        let set = self
+            .keys
+            .sign(receipt::PURPOSE, receipt.as_bytes())
+            .unwrap();
         header(token::HEADER, &token)
             .into_iter()
             .chain(header(receipt::HEADER, &encoded(&json!(set))))
@@ -108,5 +112,8 @@ pub fn asked() -> Asked {
         headers: &headers,
         body: PAYMENT.as_bytes(),
     };
-    translator.unwrap().read(arrived).unwrap_or_else(|block| panic!("{block:?}"))
+    translator
+        .unwrap()
+        .read(arrived)
+        .unwrap_or_else(|block| panic!("{block:?}"))
 }
