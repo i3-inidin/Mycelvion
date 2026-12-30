@@ -31,6 +31,8 @@ type Contract struct {
 	operations []*Operation
 	events     map[string]*Event
 	schemas    map[string]*jsonschema.Schema
+	// document is the schema name of a contract that describes one JSON document, e.g. a token.
+	document string
 }
 
 // document is the generated form.
@@ -40,6 +42,7 @@ type document struct {
 	Consumers  []string       `json:"consumers"`
 	Operations []*Operation   `json:"operations"`
 	Events     []*Event       `json:"events"`
+	Schema     string         `json:"schema"`
 	Schemas    jsontext.Value `json:"schemas"`
 }
 
@@ -56,6 +59,7 @@ func Load(generated []byte) (*Contract, error) {
 		operations: parsed.Operations,
 		events:     make(map[string]*Event, len(parsed.Events)),
 		schemas:    map[string]*jsonschema.Schema{},
+		document:   parsed.Schema,
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.AssertFormat()
@@ -66,6 +70,11 @@ func Load(generated []byte) (*Contract, error) {
 		}
 		if err := compiler.AddResource(resource, schemas); err != nil {
 			return nil, fmt.Errorf("add schemas of %s: %w", loaded.Name, err)
+		}
+	}
+	if loaded.document != "" {
+		if err := loaded.compile(compiler, []string{loaded.document}); err != nil {
+			return nil, err
 		}
 	}
 	for _, operation := range parsed.Operations {
@@ -92,6 +101,15 @@ func MustLoad(generated []byte) *Contract {
 		panic(err)
 	}
 	return loaded
+}
+
+// CheckDocument checks a JSON text against a contract that describes one document, such as the
+// claims of an access token.
+func (c *Contract) CheckDocument(text []byte) error {
+	if c.document == "" {
+		return fmt.Errorf("%s does not describe a document", c.Name)
+	}
+	return c.checkJSON("document", c.document, text)
 }
 
 // compile prepares the named schemas.

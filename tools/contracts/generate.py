@@ -6,8 +6,8 @@ A unit lists what it needs in the file contracts.txt in its directory, one line 
     contracts/k13-evidence.openapi.yaml -> generated/k13.evidence.v1.json
 
 OpenAPI files become a list of operations with self-contained schemas, AsyncAPI files a list of
-event types, error catalogues a list of codes together with the shared reasons, and any other YAML
-file the same content as JSON. The files are written in place; CI fails when they differ from what
+event types, JSON Schemas one self-contained schema, error catalogues a list of codes together with
+the shared reasons, and any other YAML file the same content as JSON. The files are written in place; CI fails when they differ from what
 is committed.
 
 Usage: tools/contracts/generate.py [unit directory ...]   Licence: AGPL-3.0-only
@@ -140,6 +140,8 @@ def generate(path: Path) -> dict:
         content = asyncapi(collector, path)
     elif "errors" in document:
         content = errors(collector, path)
+    elif "$schema" in document:
+        content = {"schema": collector.define("document", path, document)}
     else:
         content = {"content": document}
     information = document.get("info", document)

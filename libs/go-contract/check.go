@@ -19,7 +19,7 @@ const maxFields = 5
 // Fault says which part of a message does not match the contract. It names fields and never their
 // values, so it may be logged and sent to the caller.
 type Fault struct {
-	// Place is path, query, header, body, answer or event.
+	// Place is path, query, header, body, answer, event or document.
 	Place string
 	// Fields are the paths of the fields that do not match.
 	Fields []string
