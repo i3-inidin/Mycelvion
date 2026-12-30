@@ -12,3 +12,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Client that calls by contract, keeps the origin of errors, repeats at most once, and follows streams of events.
 - Start, settings, health and orderly end of a unit.
 - Test installation with real identities, and a log that tests can wait for.
+- Addresses of the form `host:port`, and notices in the health report for faults that do not stop a unit.
+- Certificates of the test installation as files, for programs that are not ours.

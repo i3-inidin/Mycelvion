@@ -66,6 +66,7 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 - `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
 - One log line per request: operation, caller, run, trace, status, duration, code and origin. Never content.
 - During the start `/readyz` names the component the unit waits for. When a part of the unit ends, the unit ends and names the part.
+- `notices` in the health report are faults that need an administrator although the unit still does its work, e.g. a missing connection to the event transport.
 
 ## Security notes
 

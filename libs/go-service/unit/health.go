@@ -35,6 +35,7 @@ type Health struct {
 	waiting  string
 	provided []Version
 	checks   []check
+	notices  []check
 }
 
 // check is one named condition; it returns nil or the reason why it does not hold.
@@ -55,6 +56,8 @@ type Report struct {
 	Version   string   `json:"version"`
 	Ready     bool     `json:"ready"`
 	Reasons   []string `json:"reasons,omitempty"`
+	// Notices are faults that need an administrator although the unit still does its work.
+	Notices []string `json:"notices,omitempty"`
 }
 
 // newHealth creates the health of a unit that is starting.
@@ -67,6 +70,14 @@ func (h *Health) Add(name string, run func() error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.checks = append(h.checks, check{name, run})
+}
+
+// AddNotice registers a condition that does not decide about readiness, e.g. the way to the event
+// transport: a unit works without it, but somebody has to know.
+func (h *Health) AddNotice(name string, run func() error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.notices = append(h.notices, check{name, run})
 }
 
 // started ends the start and records what the unit provides.
@@ -89,19 +100,27 @@ func (h *Health) waitsFor(name string) {
 // Report checks all conditions.
 func (h *Health) Report() Report {
 	h.mu.Lock()
-	checks, starting, waiting := slices.Clone(h.checks), h.starting, h.waiting
+	checks, notices, starting, waiting := slices.Clone(h.checks), slices.Clone(h.notices), h.starting, h.waiting
 	h.mu.Unlock()
 	report := Report{Component: h.workload, Version: h.version}
 	if starting {
 		report.Reasons = append(report.Reasons, strings.TrimSpace("starting "+waiting))
 	}
-	for _, each := range checks {
-		if err := each.run(); err != nil {
-			report.Reasons = append(report.Reasons, each.name+": "+err.Error())
-		}
-	}
+	report.Reasons = append(report.Reasons, failing(checks)...)
+	report.Notices = failing(notices)
 	report.Ready = len(report.Reasons) == 0
 	return report
+}
+
+// failing returns the reasons of all conditions that do not hold.
+func failing(checks []check) []string {
+	var reasons []string
+	for _, each := range checks {
+		if err := each.run(); err != nil {
+			reasons = append(reasons, each.name+": "+err.Error())
+		}
+	}
+	return reasons
 }
 
 // ServeHTTP answers /livez, /readyz and /version.

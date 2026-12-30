@@ -148,6 +148,19 @@ func TestUnitServesAndEndsInOrder(t *testing.T) {
 	}
 }
 
+func TestANoticeDoesNotEndReadiness(t *testing.T) {
+	health := newHealth(Component{Workload: "k09"})
+	health.started(nil)
+	health.AddNotice("events", func() error { return errors.New("not connected") })
+	if report := health.Report(); !report.Ready || len(report.Notices) != 1 {
+		t.Errorf("a unit with a notice reports %+v", report)
+	}
+	health.Add("database", func() error { return errors.New("not reachable") })
+	if report := health.Report(); report.Ready || len(report.Reasons) != 1 {
+		t.Errorf("a unit without its database reports %+v", report)
+	}
+}
+
 func TestUnitWaitsForAMissingComponentAndSaysSo(t *testing.T) {
 	installation, attempts, available := servicetest.New(t), 0, make(chan struct{})
 	started := launch(t, Component{

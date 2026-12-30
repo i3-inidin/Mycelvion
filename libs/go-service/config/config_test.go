@@ -28,9 +28,13 @@ func TestSettingsAreRead(t *testing.T) {
 		"MYCELVION_K13_BATCH":       "250",
 		"MYCELVION_K13_PROFILE":     "development",
 		"MYCELVION_K13_INPUT":       path,
+		"MYCELVION_K13_ENDPOINT":    "database:5432",
 	})
 	if got := settings.Address("K22_ADDRESS"); got != "https://k22:8443" {
 		t.Errorf("address %q", got)
+	}
+	if got := settings.Endpoint("ENDPOINT"); got != "database:5432" {
+		t.Errorf("endpoint %q", got)
 	}
 	if got := settings.Duration("INTERVAL", time.Minute, time.Second, time.Hour); got != 90*time.Second {
 		t.Errorf("interval %s", got)
@@ -62,6 +66,7 @@ func TestEveryFaultIsReportedWithoutItsValue(t *testing.T) {
 		"MYCELVION_K13_BATCH":       "900",
 		"MYCELVION_K13_PROFILE":     "hidden",
 		"MYCELVION_K13_INPUT":       "/no/hidden/here",
+		"MYCELVION_K13_ENDPOINT":    "hidden-host",
 	})
 	settings.Text("INSTALLATION")
 	settings.Address("K22_ADDRESS")
@@ -69,11 +74,14 @@ func TestEveryFaultIsReportedWithoutItsValue(t *testing.T) {
 	settings.Number("BATCH", 500, 1, 500)
 	settings.Choice("PROFILE", "development", "small")
 	settings.File("INPUT")
+	settings.Endpoint("ENDPOINT")
 	err := settings.Err()
 	if err == nil {
 		t.Fatal("faulty settings are accepted")
 	}
-	for _, name := range []string{"INSTALLATION", "K22_ADDRESS", "INTERVAL", "BATCH", "PROFILE", "INPUT"} {
+	for _, name := range []string{
+		"INSTALLATION", "K22_ADDRESS", "INTERVAL", "BATCH", "PROFILE", "INPUT", "ENDPOINT",
+	} {
 		if !strings.Contains(err.Error(), "MYCELVION_K13_"+name) {
 			t.Errorf("%s is not reported", name)
 		}

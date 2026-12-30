@@ -5,11 +5,17 @@ package servicetest
 
 import (
 	"context"
+	"crypto/mldsa"
+	"crypto/rand"
+	"crypto/x509"
 	_ "embed"
+	"encoding/pem"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -23,6 +29,12 @@ import (
 //go:embed generated/errors.reasons.v1.json
 var reasons string
 
+// authority is one for all tests of a process, so that they can share a program in a container that
+// trusts it, e.g. a database.
+var authority = sync.OnceValues(func() (*localca.Authority, error) {
+	return localca.New("test", "https://k22.test")
+})
+
 // Installation is a certificate authority with the components a test starts.
 type Installation struct {
 	Authority *localca.Authority
@@ -33,11 +45,11 @@ type Installation struct {
 // New creates an installation that ends with the test.
 func New(t *testing.T) *Installation {
 	t.Helper()
-	authority, err := localca.New("test", "https://k22.test")
+	shared, err := authority()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Installation{Authority: authority, t: t}
+	return &Installation{Authority: shared, t: t}
 }
 
 // Identity gives a component its certificate.
@@ -48,6 +60,43 @@ func (i *Installation) Identity(component string) *identity.Identity {
 		i.t.Fatal(err)
 	}
 	return own
+}
+
+// Files are certificate, key and trust anchor in PEM form, for programs that are not ours.
+type Files struct {
+	Certificate, Key, Anchor []byte
+}
+
+// Files gives a program that is not ours, such as a database, a certificate of the installation.
+func (i *Installation) Files(workload string) Files {
+	i.t.Helper()
+	name, err := identity.NewName("test", workload)
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	private, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	template := &x509.CertificateRequest{URIs: []*url.URL{name.URI()}}
+	request, err := x509.CreateCertificateRequest(rand.Reader, template, private)
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	text := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: request})
+	issued, err := i.Authority.Issue(name, string(text))
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	key, err := x509.MarshalPKCS8PrivateKey(private)
+	if err != nil {
+		i.t.Fatal(err)
+	}
+	return Files{
+		Certificate: []byte(issued.Certificate),
+		Key:         pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}),
+		Anchor:      []byte(strings.Join(issued.Chain, "")),
+	}
 }
 
 // Catalogue returns the shared error codes as the catalogue of a component.

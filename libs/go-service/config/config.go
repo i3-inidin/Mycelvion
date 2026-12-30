@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strconv"
@@ -75,6 +76,16 @@ func (r *Reader) Address(name string) string {
 		r.fault(name, "is not an https address")
 	}
 	return strings.TrimSuffix(value, "/")
+}
+
+// Endpoint returns a mandatory address of the form host:port, for connections that are not HTTP.
+func (r *Reader) Endpoint(name string) string {
+	value := r.Text(name)
+	host, port, err := net.SplitHostPort(value)
+	if value != "" && (err != nil || host == "" || port == "") {
+		r.fault(name, "is not of the form host:port")
+	}
+	return value
 }
 
 // Duration returns a setting such as 30s or 5m, or its default, within limits.
