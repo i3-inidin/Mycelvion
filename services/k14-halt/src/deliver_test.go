@@ -37,7 +37,7 @@ func TestRevocations(t *testing.T) {
 		t.Fatalf("K19 was asked for %+v", orders)
 	}
 	want := revocationstest.Order{
-		Scope: "tool", Target: "mail/send", Reason: "halt", Run: orders[0].Run, Subject: halts.Itself,
+		Scope: "tool", Target: "mail/send", Reason: "halt", Run: orders[0].Run, Caller: "k14",
 	}
 	if orders[0] != want {
 		t.Errorf("K19 was asked for %+v, expected %+v", orders[0], want)
