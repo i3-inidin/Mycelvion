@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k13-evidence.openapi.yaml contracts/k13-evidence.schemas.yaml by tools/contracts/generate.py",
  "contract": "k13.evidence.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k01",
   "k02",
@@ -325,62 +325,6 @@
     },
     "503": {
      "application/problem+json": "op.treeHead.503"
-    }
-   }
-  },
-  {
-   "id": "latestCheckpoint",
-   "method": "GET",
-   "path": "/v1/checkpoints/latest",
-   "summary": "",
-   "security": [],
-   "parameters": [],
-   "request": null,
-   "responses": {
-    "200": {
-     "application/json": "op.latestCheckpoint.200"
-    },
-    "404": {
-     "application/problem+json": "op.latestCheckpoint.404"
-    },
-    "503": {
-     "application/problem+json": "op.latestCheckpoint.503"
-    }
-   }
-  },
-  {
-   "id": "getCheckpoint",
-   "method": "GET",
-   "path": "/v1/checkpoints/{size}",
-   "summary": "",
-   "security": [],
-   "parameters": [
-    {
-     "name": "size",
-     "in": "path",
-     "required": true,
-     "schema": "op.getCheckpoint.parameter.size"
-    },
-    {
-     "name": "epoch",
-     "in": "query",
-     "required": false,
-     "schema": "op.getCheckpoint.parameter.epoch"
-    }
-   ],
-   "request": null,
-   "responses": {
-    "200": {
-     "application/json": "op.getCheckpoint.200"
-    },
-    "400": {
-     "application/problem+json": "op.getCheckpoint.400"
-    },
-    "404": {
-     "application/problem+json": "op.getCheckpoint.404"
-    },
-    "503": {
-     "application/problem+json": "op.getCheckpoint.503"
     }
    }
   },
@@ -1113,73 +1057,6 @@
    "op.treeHead.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "k13-evidence.Checkpoint": {
-    "type": "object",
-    "required": [
-     "note",
-     "size",
-     "root"
-    ],
-    "properties": {
-     "note": {
-      "description": "Signed note per C2SP tlog-checkpoint, unchanged",
-      "type": "string"
-     },
-     "epoch": {
-      "description": "Epoch of the tree",
-      "type": "integer",
-      "minimum": 1
-     },
-     "size": {
-      "type": "integer",
-      "minimum": 1
-     },
-     "root": {
-      "$ref": "#/$defs/common.Hash"
-     },
-     "timestamp_token": {
-      "description": "Qualified time stamp per RFC 3161 (DER, base64), if one exists for this checkpoint",
-      "type": "string",
-      "contentEncoding": "base64"
-     },
-     "timestamp_provider": {
-      "type": "string"
-     },
-     "witnessed_by": {
-      "description": "Size of the next stamped checkpoint, if this one has no stamp itself",
-      "type": "integer"
-     }
-    }
-   },
-   "op.latestCheckpoint.200": {
-    "$ref": "#/$defs/k13-evidence.Checkpoint"
-   },
-   "op.latestCheckpoint.404": {
-    "$ref": "#/$defs/common.Problem"
-   },
-   "op.latestCheckpoint.503": {
-    "$ref": "#/$defs/common.Problem"
-   },
-   "op.getCheckpoint.200": {
-    "$ref": "#/$defs/k13-evidence.Checkpoint"
-   },
-   "op.getCheckpoint.400": {
-    "$ref": "#/$defs/common.Problem"
-   },
-   "op.getCheckpoint.404": {
-    "$ref": "#/$defs/common.Problem"
-   },
-   "op.getCheckpoint.503": {
-    "$ref": "#/$defs/common.Problem"
-   },
-   "op.getCheckpoint.parameter.size": {
-    "type": "integer",
-    "minimum": 1
-   },
-   "op.getCheckpoint.parameter.epoch": {
-    "type": "integer",
-    "minimum": 1
-   },
    "k13-evidence.Proof": {
     "type": "object",
     "required": [
@@ -1349,14 +1226,6 @@
        "ready",
        "degraded"
       ]
-     },
-     "last_checkpoint": {
-      "description": "Time of the latest signed checkpoint; absent as long as none is known",
-      "$ref": "#/$defs/common.Timestamp"
-     },
-     "last_timestamp": {
-      "description": "Time of the latest qualified time stamp; absent as long as none is known",
-      "$ref": "#/$defs/common.Timestamp"
      },
      "epoch": {
       "type": "integer",

@@ -1,0 +1,334 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k13-checkpoints.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k13.checkpoints.v1",
+ "version": "0.1.0",
+ "consumers": [
+  "k13",
+  "k14",
+  "k15",
+  "k17",
+  "k18",
+  "k21"
+ ],
+ "operations": [
+  {
+   "id": "latestCheckpoint",
+   "method": "GET",
+   "path": "/v1/checkpoints/latest",
+   "summary": "The checkpoint that was signed last",
+   "security": [],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.latestCheckpoint.200"
+    },
+    "404": {
+     "application/problem+json": "op.latestCheckpoint.404"
+    },
+    "503": {
+     "application/problem+json": "op.latestCheckpoint.503"
+    }
+   }
+  },
+  {
+   "id": "getCheckpoint",
+   "method": "GET",
+   "path": "/v1/checkpoints/{size}",
+   "summary": "The checkpoint of a tree size",
+   "security": [],
+   "parameters": [
+    {
+     "name": "size",
+     "in": "path",
+     "required": true,
+     "schema": "op.getCheckpoint.parameter.size"
+    },
+    {
+     "name": "epoch",
+     "in": "query",
+     "required": false,
+     "schema": "op.getCheckpoint.parameter.epoch"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getCheckpoint.200"
+    },
+    "400": {
+     "application/problem+json": "op.getCheckpoint.400"
+    },
+    "404": {
+     "application/problem+json": "op.getCheckpoint.404"
+    },
+    "503": {
+     "application/problem+json": "op.getCheckpoint.503"
+    }
+   }
+  },
+  {
+   "id": "health",
+   "method": "GET",
+   "path": "/v1/health",
+   "summary": "Whether checkpoints are signed",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.health.200"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k13-checkpoints.Checkpoint": {
+    "type": "object",
+    "required": [
+     "note",
+     "epoch",
+     "size",
+     "root",
+     "created"
+    ],
+    "properties": {
+     "note": {
+      "description": "Signed note per C2SP tlog-checkpoint, unchanged. Only what it says and what both its signatures cover counts; the other fields are for finding it.\n",
+      "type": "string"
+     },
+     "epoch": {
+      "description": "Epoch of the tree",
+      "type": "integer",
+      "minimum": 1
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "root": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "created": {
+      "description": "When K13 signed it, by its own clock. Only a time stamp proves a time.",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "timestamp_token": {
+      "description": "Qualified time stamp per RFC 3161 (DER, base64), if one exists for this checkpoint",
+      "type": "string",
+      "contentEncoding": "base64"
+     },
+     "timestamp_provider": {
+      "type": "string"
+     },
+     "witnessed_by": {
+      "description": "Size of the next stamped checkpoint, if this one has no stamp itself",
+      "type": "integer"
+     }
+    }
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.latestCheckpoint.200": {
+    "$ref": "#/$defs/k13-checkpoints.Checkpoint"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.latestCheckpoint.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.latestCheckpoint.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getCheckpoint.200": {
+    "$ref": "#/$defs/k13-checkpoints.Checkpoint"
+   },
+   "op.getCheckpoint.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getCheckpoint.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getCheckpoint.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getCheckpoint.parameter.size": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "op.getCheckpoint.parameter.epoch": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "k13-checkpoints.Health": {
+    "type": "object",
+    "required": [
+     "signing"
+    ],
+    "properties": {
+     "signing": {
+      "description": "ready: every tree that has grown gets its checkpoint. delayed: the evidence chain, K18 or the store did not answer; the next attempt follows by itself. halted: the tree does not contain the last checkpoint, so nothing is signed and K14 is told (K13 LLD 4.1).\n",
+      "type": "string",
+      "enum": [
+       "ready",
+       "delayed",
+       "halted"
+      ]
+     },
+     "last_checkpoint": {
+      "description": "Time of the latest signed checkpoint; absent as long as none is known",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "last_timestamp": {
+      "description": "Time of the latest qualified time stamp; absent as long as none is known",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "epoch": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "size": {
+      "description": "Size of the tree the latest checkpoint is about",
+      "type": "integer",
+      "minimum": 1
+     }
+    }
+   },
+   "op.health.200": {
+    "$ref": "#/$defs/k13-checkpoints.Health"
+   }
+  }
+ }
+}

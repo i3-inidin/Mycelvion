@@ -8,10 +8,11 @@ info:
   tags:
   - name: k13
     description: "K13 Evidence chain"
-  version: 0.1.0
+  version: 0.2.0
   description: >
     K13 events (K13 LLD, sections 3.2 and 4), as CloudEvents 1.0. Contain only
-    sequence numbers, sizes and hashes.
+    sequence numbers, sizes and hashes. Several units of K13 send them; the source
+    of an event names the one that speaks.
   license:
     name: AGPL-3.0-only
   x-mycelvion-contract: k13.events.v1
@@ -60,14 +61,19 @@ components:
   messages:
     CheckpointCreated:
       name: k13.checkpoint.created
+      description: The tree of an epoch was signed. The signed note is in k13.checkpoints.v1.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
           - properties:
               data:
                 type: object
-                required: [size, root]
+                required: [epoch, size, root]
                 properties:
+                  epoch:
+                    description: Epoch of the tree (K13 LLD 6.1); sizes start again with every epoch
+                    type: integer
+                    minimum: 1
                   size: { type: integer }
                   root: { $ref: "common.yaml#/$defs/Hash" }
     TimestampReceived:
@@ -86,7 +92,10 @@ components:
                   added_later: { type: boolean }
     Heartbeat:
       name: k13.heartbeat
-      description: Every 5 seconds to K14; if missing for 30 seconds, the crossings halt.
+      description: >
+        Every 5 seconds from the acceptor to K14; if missing for 30 seconds, the crossings halt.
+        ready says only that entries are taken; it does not end what another unit reports with
+        k13.halted.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
@@ -99,6 +108,12 @@ components:
                   size: { type: integer }
     Halted:
       name: k13.halted
+      description: >
+        The evidence chain cannot be relied on. The acceptor sends it when the log fails or an entry
+        is not what was written, and k13-checkpoint when the tree does not contain the last
+        checkpoint. Each says it again every 5 seconds while it is true, the acceptor with its
+        heartbeat, k13-checkpoint with this event. Each unit speaks for itself, so the halt lasts as
+        long as one of them says so.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"

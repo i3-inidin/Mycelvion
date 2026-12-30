@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k13.events.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "k14",
   "k15",
@@ -91,10 +91,16 @@
        "data": {
         "type": "object",
         "required": [
+         "epoch",
          "size",
          "root"
         ],
         "properties": {
+         "epoch": {
+          "description": "Epoch of the tree (K13 LLD 6.1); sizes start again with every epoch",
+          "type": "integer",
+          "minimum": 1
+         },
          "size": {
           "type": "integer"
          },
