@@ -52,6 +52,32 @@ func TestWhereCostsCount(t *testing.T) {
 	}
 }
 
+// Only for these groups does a person's membership matter.
+func TestGroupsWithABudget(t *testing.T) {
+	found := budgets.GroupsOf([]budgets.Budget{
+		of(budgets.Area, "sales"), of(budgets.Group, "g-field"), of(budgets.User, "group:g-all"),
+		of(budgets.User, "p-anna"), of(budgets.User, "group:g-field"), of(budgets.Agent, "a-offers"),
+	})
+	if !slices.Equal(found, []string{"g-field", "g-all"}) {
+		t.Errorf("groups with a budget are %v", found)
+	}
+}
+
+// What is used is shown unless it says something about single people.
+func TestWhoMaySeeAnAmount(t *testing.T) {
+	few := budgets.Count{People: []string{"p-anna", "p-ben"}}
+	enough := budgets.Count{People: []string{"p-anna", "p-ben", "p-cleo"}}
+	for scope, shown := range map[budgets.Scope][2]bool{
+		budgets.Area: {true, true}, budgets.Group: {false, true},
+		budgets.Agent: {false, true}, budgets.User: {false, false},
+	} {
+		budget := of(scope, "x")
+		if found := [2]bool{budget.Shows(few, 3), budget.Shows(enough, 3)}; found != shown {
+			t.Errorf("budget of the scope %s: %v", scope, found)
+		}
+	}
+}
+
 // Used, reserved and new amount together have to stay within a hard budget.
 func TestRoom(t *testing.T) {
 	count := budgets.Count{Used: money.Cents(60), Reserved: money.Cents(30)}

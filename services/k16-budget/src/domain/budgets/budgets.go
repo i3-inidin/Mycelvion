@@ -3,13 +3,18 @@
 package budgets
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/money"
+	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/people"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/periods"
 )
+
+// ErrNoRoom says that a cost does not fit into one of the hard budgets it belongs to.
+var ErrNoRoom = errors.New("the amount does not fit into a budget")
 
 // Scope says for whom a budget is.
 type Scope string
@@ -59,6 +64,17 @@ func (b Budget) OfGroup() (string, bool) {
 	}
 }
 
+// GroupsOf returns the groups that budgets are for.
+func GroupsOf(all []Budget) []string {
+	var found []string
+	for _, each := range all {
+		if group, ofGroup := each.OfGroup(); ofGroup && !slices.Contains(found, group) {
+			found = append(found, group)
+		}
+	}
+	return found
+}
+
 // Counts reports whether the costs of somebody count in the budget, and in whose counter. In a user
 // budget that is the principal's own; the others have one counter, whose name is empty.
 func (b Budget) Counts(costs Attribution) (member string, applies bool) {
@@ -76,6 +92,19 @@ func (b Budget) Counts(costs Attribution) (member string, applies bool) {
 		return string(costs.Principal), inGroup || b.Subject == string(costs.Principal)
 	default:
 		return "", costs.Agent != "" && b.Subject == string(costs.Agent)
+	}
+}
+
+// Shows reports whether others may know how much is used: never in a budget of people, and in one of
+// a group or an agent when enough people are behind the amount (K16 LLD 4).
+func (b Budget) Shows(count Count, least people.Least) bool {
+	switch b.Scope {
+	case Area:
+		return true
+	case User:
+		return false
+	default:
+		return least.Shows(len(count.People))
 	}
 }
 
