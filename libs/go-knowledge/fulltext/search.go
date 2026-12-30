@@ -9,7 +9,6 @@ import (
 	"net/http"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-knowledge"
-	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // fields are where the words are looked for. A word in the title says more than one in the text.
@@ -18,20 +17,12 @@ var fields = []string{
 	"title^2", "title.german^2", "title.english^2", "title.identifier^2",
 }
 
-// Question is what somebody looks for.
-type Question struct {
-	Words string
-	// Sources and Languages narrow the search; nil means all.
-	Sources   []wire.ID
-	Languages []string
-	// Limit is the largest number of entries that come back.
-	Limit int
-}
-
 // Search returns the entries that fit best, the best first. An index that cannot search all of its
 // entries is an error, never a shorter result.
-func (i *Index) Search(ctx context.Context, in knowledge.Partition, wanted Question) ([]knowledge.Entry, error) {
-	body, err := json.Marshal(wanted.request())
+func (i *Index) Search(
+	ctx context.Context, in knowledge.Partition, wanted knowledge.Question,
+) ([]knowledge.Entry, error) {
+	body, err := json.Marshal(request(wanted))
 	if err != nil {
 		return nil, i.program.Unusable(err)
 	}
@@ -61,17 +52,17 @@ func (i *Index) Search(ctx context.Context, in knowledge.Partition, wanted Quest
 
 // request returns the request for a question. How many entries there are is not asked for, because
 // nobody may learn it.
-func (q Question) request() map[string]any {
+func request(wanted knowledge.Question) map[string]any {
 	filter := []any{map[string]any{"term": map[string]any{"current": true}}}
-	if q.Sources != nil {
-		filter = append(filter, map[string]any{"terms": map[string]any{"source": q.Sources}})
+	if wanted.Sources != nil {
+		filter = append(filter, map[string]any{"terms": map[string]any{"source": wanted.Sources}})
 	}
-	if q.Languages != nil {
-		filter = append(filter, map[string]any{"terms": map[string]any{"language": q.Languages}})
+	if wanted.Languages != nil {
+		filter = append(filter, map[string]any{"terms": map[string]any{"language": wanted.Languages}})
 	}
-	words := map[string]any{"query": q.Words, "type": "most_fields", "fields": fields}
+	words := map[string]any{"query": wanted.Words, "type": "most_fields", "fields": fields}
 	return map[string]any{
-		"size": q.Limit, "track_total_hits": false,
+		"size": wanted.Limit, "track_total_hits": false,
 		"query": map[string]any{"bool": map[string]any{
 			"filter": filter, "must": map[string]any{"multi_match": words},
 		}},

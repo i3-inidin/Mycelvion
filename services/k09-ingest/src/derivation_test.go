@@ -51,7 +51,7 @@ func derive(t *testing.T) lookup {
 // search returns what the index finds of the source of this test.
 func (l lookup) search(words string) ([]knowledge.Entry, error) {
 	return l.index.Search(servicetest.Run(l.t), knowledge.Partition{Area: area, Generation: 1},
-		fulltext.Question{Words: words, Sources: []wire.ID{l.source.ID}, Limit: 10})
+		knowledge.Question{Words: words, Sources: []wire.ID{l.source.ID}, Limit: 10})
 }
 
 // finds waits until words lead to these texts and nothing else.

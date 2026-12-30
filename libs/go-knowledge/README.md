@@ -6,7 +6,7 @@ What the units of the knowledge layer share ([K09 LLD](../../docs/components/K09
 
 | Package | What it does |
 |---|---|
-| `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, passages, derivatives, work that waits, data class, age of rights, trust. No access to any store |
+| `knowledge` | Model and rules: sources, knowledge spaces, items with revisions and readers, passages, questions, derivatives, work that waits, data class, age of rights, trust. No access to any store |
 | `records` | The metadata in PostgreSQL: schema, transactions, queries |
 | `journal` | Events of a change, sent after it through the outbox |
 | `deletion` | The one way to delete an object: next number, proof, effect, event |

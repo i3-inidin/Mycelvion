@@ -141,10 +141,13 @@ func readRevision(row pgx.CollectableRow) (revision knowledge.Revision, err erro
 }
 
 // readRights reads a row of the query rights.
-func readRights(row pgx.CollectableRow) (rights knowledge.Rights, err error) {
+func readRights(row pgx.CollectableRow) (knowledge.Rights, error) { return scanRights(row) }
+
+// scanRights reads rights from a row, after the columns before them.
+func scanRights(row pgx.CollectableRow, before ...any) (rights knowledge.Rights, err error) {
 	var persons []string
 	var owner, evidence string
-	err = row.Scan(&rights.Version, &rights.Groups, &persons, &owner, &rights.Stale, &evidence)
+	err = row.Scan(append(before, &rights.Version, &rights.Groups, &persons, &owner, &rights.Stale, &evidence)...)
 	if err != nil {
 		return rights, err
 	}

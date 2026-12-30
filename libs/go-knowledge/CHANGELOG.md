@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `HasText`: which formats have text that K09 can read.
 - Passages, derivatives with their inputs, and work that waits, fails or is given up, with their tables and queries in `records`.
 - Package `fulltext`: passages in OpenSearch.
+- Look-up of what an index found: passages, their objects and the rights somebody read last.
 
 ### Changed
 

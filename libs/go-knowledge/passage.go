@@ -4,6 +4,7 @@ package knowledge
 
 import (
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -40,6 +41,28 @@ type Entry struct {
 	Passage   Passage
 	Described Description
 	Source    wire.ID
+}
+
+// KnownPassage is what the metadata know about a passage. Its text and its path are missing in it.
+type KnownPassage struct {
+	Passage Passage
+	// Hash is that of its text and path.
+	Hash wire.Hash
+	// Current says that it belongs to what searches find of its object.
+	Current bool
+	// Modified and MediaType are those of its revision.
+	Modified  time.Time
+	MediaType string
+}
+
+// Question is what an index looks for.
+type Question struct {
+	Words string
+	// Sources and Languages narrow the search; nil means all.
+	Sources   []wire.ID
+	Languages []string
+	// Limit is the largest number of passages that come back.
+	Limit int
 }
 
 // Hash returns the hash of text and path. A passage that comes back from an index with another one is
