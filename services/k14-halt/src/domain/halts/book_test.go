@@ -158,3 +158,27 @@ func TestHalts(t *testing.T) {
 		t.Errorf("one: %+v", one)
 	}
 }
+
+// What waits for a second person counts until that person agrees or the time is over.
+func TestWaiting(t *testing.T) {
+	f := newFixture(t)
+	expect := func(when string, want Waiting) {
+		t.Helper()
+		if found := f.book.Waiting(); found != want {
+			t.Errorf("%s: %+v, want %+v", when, found, want)
+		}
+	}
+	id := f.order(anna, Tool, "mail/send").ID
+	f.approve(anna, id, 15)
+	expect("nothing needs two people", Waiting{})
+	f.order(anna, Installation, "")
+	expect("one has ordered", Waiting{Halts: 1})
+	f.later(secondPerson)
+	expect("nobody has confirmed", Waiting{})
+	id = f.installation().ID
+	expect("two have ordered", Waiting{})
+	f.approve(anna, id, 60)
+	expect("one has released", Waiting{Releases: 1})
+	f.approve(bert, id, 60)
+	expect("two have released", Waiting{})
+}

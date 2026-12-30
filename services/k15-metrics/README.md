@@ -41,6 +41,7 @@ The store raises the alerts and sends them to [k15-alerts](../k15-alerts/README.
 | `StepTokensRefused` | warning | Who shows these tokens: a clock that is wrong, a call that is repeated, or somebody who tries |
 | `EvidenceHeartbeatMissing` | page | K13, then the event transport. K14 halts the platform without the heartbeat |
 | `HaltActive` | page | K14: it says who has ordered the halt, and why |
+| `SecondPersonNeeded` | page | The list of halts at K14: it says who wants to halt the installation or to go on, and why. Somebody else who may halt the installation confirms it within ten minutes; otherwise it lapses |
 | `AreaBudgetNearlyUsed` | warning | K16. The owner of the area decides what happens at 100 % |
 | `SearchSlow` | warning | The steps of `retrieve`: the index, or a connected system that answers slowly |
 | `AlertsWork` | none | Nothing: it is always there and shows that alerts arrive |

@@ -63,7 +63,7 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	base.Go("node", node.Run)
 	base.Health.Add("majority", node.Current)
-	levels.Report(base.Telemetry, node.State)
+	levels.Report(base.Telemetry, node.Look)
 	bus, err := events.Connect(base, announcements.Contract)
 	if err != nil {
 		return nil, err

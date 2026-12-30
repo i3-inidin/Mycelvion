@@ -13,7 +13,7 @@ It answers questions about one or many resources for people, also which models m
 | `k03.decision.v1` | 0.9 | provided |
 | `k03.events.v1` | 0.2 | published: steps of policy sets |
 | `k03.policy-schema.v1` | 0.17 | built in, with the policy sets of `contracts/k03-policies/` |
-| `k03.catalogues.v1` | 0.16 | built in |
+| `k03.catalogues.v1` | 0.17 | built in |
 | `k13.event-types.v1` | 0.38 | the entries `f.access`, `k03.decision.batch` and `k03.policy-set`; decisions are read back from the first |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 directly, the rest through [go-trust](../../libs/go-trust/README.md) |
 | `k02.events.v1` | 0.3 | watched: people and revocations |

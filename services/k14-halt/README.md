@@ -11,7 +11,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 - the nodes (`src/adapters/replica`): all of them keep the same halts, and none vouches for halts that could be out of date;
 - the ways to K03 and K18 (`src/adapters/permits`);
 - what a change means for others (`src/domain/deliver`): one courier each for the entries of the evidence chain (`src/adapters/journal`), the events (`src/adapters/announcements`) and the revocations at K19 (`src/adapters/revocations`);
-- what K15 gets to know about halts (`src/adapters/levels`);
+- what K15 gets to know about halts and about what waits for a second person (`src/adapters/levels`);
 - the watchers (`src/domain/watch`): all that K14 does by itself (LLD 3.5), with what it hears from K13 and K15 and its questions to K13 and K18 (`src/adapters/signals`);
 - the interface (`src/api`).
 
@@ -29,7 +29,7 @@ Every component can follow the state; people can halt, confirm, release and see 
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k13.events.v1` | 0.3 | watched: `k13.heartbeat` and `k13.halted` |
 | `k15.events.v1` | 0.2 | followed: `k15.anomaly` |
-| `k15.telemetry.v1` | 0.11 | names of the measurements `halts.in-force`, `halts.age` and `outbox.age` |
+| `k15.telemetry.v1` | 0.12 | names of the measurements `halts.in-force`, `halts.age`, `confirmations.waiting` and `outbox.age` |
 
 ## Run locally
 
@@ -73,7 +73,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - **Ports:** 8443 for the contract; 8444 only between the instances.
 - **Ready** means that this instance vouches for the state. Otherwise the reason `majority` says what is missing, e.g. which instance cannot be reached.
 - **Notices** in the health report need somebody although the unit works: `evidence chain` (K13 is missing, halted, or its heartbeats do not come), `keys` (K18 is missing or halted), `events` (the transport is missing or an event cannot be handled), and `journal`, `announcements` and `revocations`: something waits for K13, for the transport or for K19, with how much, since when and why. K14 tries again every five seconds. Only the instance that leads asks and delivers, so look at all of them.
-- **Measurements** besides those of every unit: `halts.in-force` and `halts.age` by scope, from every instance that vouches for the halts, so take the highest number; and from the instance that leads `outbox.age`, with the same names as the notices, for what a receiver does not take.
+- **Measurements** besides those of every unit: `halts.in-force` and `halts.age` by scope, and `confirmations.waiting` for halts and releases that a second person has to confirm, from every instance that vouches for the halts, so take the highest number; and from the instance that leads `outbox.age`, with the same names as the notices, for what a receiver does not take.
 - **An entry that K13 refuses** holds up all later ones, because the chain has them in their order or not at all. K14 leaves none out. The notice `journal` has the reason; it is a defect of one of the two components, most likely different versions of the catalogue of entries.
 - **First start:** give all instances `FORM=first-start` with the same `FORM_UNTIL` and start all of them. Afterwards the two settings do nothing; remove them.
 - **One instance lost:** start it again with the same number, with its volume or an empty one. It gets everything from the others. Wait until it is ready before another one is taken away.

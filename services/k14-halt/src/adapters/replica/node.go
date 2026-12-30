@@ -184,6 +184,16 @@ func (n *Node) State() (halts.State, error) {
 	return state, nil
 }
 
+// Look gives the book of this node to a function, which must neither keep nor change it, if the node can
+// vouch for it. It asks nobody.
+func (n *Node) Look(read func(book *halts.Book)) error {
+	_, err := n.vouched()
+	if err == nil {
+		n.machine.read(read)
+	}
+	return err
+}
+
 // Read gives the book to a function, which must neither keep nor change it. The book has everything
 // that any node has confirmed to anybody before.
 func (n *Node) Read(ctx context.Context, read func(book *halts.Book)) error {

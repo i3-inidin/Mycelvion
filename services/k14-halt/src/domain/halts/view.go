@@ -51,6 +51,23 @@ func (b *Book) State(issued wire.Timestamp) State {
 	return state
 }
 
+// Waiting is what takes effect only when a second person agrees to it (K14 LLD 3.3 and 3.4).
+type Waiting struct{ Halts, Releases int }
+
+// Waiting counts what waits for a second person.
+func (b *Book) Waiting() Waiting {
+	var waiting Waiting
+	for _, record := range b.Records {
+		switch {
+		case record.State == Pending:
+			waiting.Halts++
+		case record.State == Active && record.Release != nil:
+			waiting.Releases++
+		}
+	}
+	return waiting
+}
+
 // Signalled returns where the halt for a missing component stands, or nothing if none is in force.
 func (b *Book) Signalled(reason Code) Phase {
 	if record := b.systemHalt(reason); record != nil {

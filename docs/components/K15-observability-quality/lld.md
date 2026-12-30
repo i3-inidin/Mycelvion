@@ -86,6 +86,7 @@ The contract also lists the measurements that all units have, and those of singl
 | `events.published`, `events.handled` | subject, outcome | Events given to the transport; events of other units, by what became of them |
 | `events.delay` | subject | Time from an event until the unit has handled it |
 | `halts.in-force`, `halts.age` | kind | Only K14: halts in force by their scope, and seconds since the oldest of them was ordered |
+| `confirmations.waiting` | kind | Only K14: halts and releases of the installation that wait for a second person |
 | `budgets.used` | area, kind | Only K16: share of a budget of an area that is used in the running period; kind is e.g. `hard-month` |
 
 ---
@@ -102,6 +103,7 @@ The unit `k15-alerts` makes one message of all alerts with the same name, repeat
 |---|---|---|
 | Evidence gap | K13 heartbeat missing or `system.timestamp.gap` | `EvidenceHeartbeatMissing` |
 | Halt active | Any K14 halt, with scope: `mycelvion.k14.halts.in-force` > 0 in any instance; how long it lasts says `halts.age` | `HaltActive` |
+| Second person | A halt of the installation, or its release, waits for a second person, who has ten minutes: `mycelvion.k14.confirmations.waiting` > 0 in any instance | `SecondPersonNeeded` |
 | Crossing latency | K05 p95 above its target per question class (K05 LLD 6) for 15 min; K09 p95 > 2.5 s | `SearchSlow` |
 | Error budget | 5xx rate > 1 % for 10 min per component. Halts and what is not built yet do not count | `ErrorBudgetUsedUp` |
 | Single errors | An error code has the level `page`, or `warning` and comes five times in 15 min | `SeriousError`, `RepeatedError` |

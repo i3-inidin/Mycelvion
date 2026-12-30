@@ -35,6 +35,25 @@ tests:
             exp_annotations: { summary: "Halts in force with the scope tool: 2" }
       - { eval_time: 14m, alertname: HaltActive }
 
+  - name: a second person
+    input_series:
+      # Node b knows about the release a little later than node a.
+      - series: 'mycelvion_k14_confirmations_waiting{service_name="k14", instance="a", kind="release"}'
+        values: 0x5 1x5 0x5
+      - series: 'mycelvion_k14_confirmations_waiting{service_name="k14", instance="b", kind="release"}'
+        values: 0x6 1x5 0x4
+      - series: 'mycelvion_k14_confirmations_waiting{service_name="k14", instance="a", kind="halt"}'
+        values: 0x15
+    alert_rule_test:
+      - { eval_time: 5m, alertname: SecondPersonNeeded }
+      - eval_time: 8m
+        alertname: SecondPersonNeeded
+        exp_alerts:
+          - exp_labels: { kind: release, level: page }
+            exp_annotations:
+              summary: The release of the installation waits for a second person, at most ten minutes
+      - { eval_time: 14m, alertname: SecondPersonNeeded }
+
   - name: budgets of areas
     input_series:
       - series: 'mycelvion_k16_budgets_used_ratio{service_name="k16", instance="a", area="sales", kind="money-month"}'

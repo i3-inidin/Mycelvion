@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.16.0
+version: 0.17.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -113,6 +113,10 @@ system_purposes:
     description: Call without a certificate, e.g. for the trust bundle, public keys or a health check
   - id: system.halt-state
     description: Follow the halt state of K14
+  - id: system.halt
+    description: >
+      Halt the installation when the evidence chain or the keys are missing, end such a halt, and write
+      both into the evidence chain; for this K14 asks K13 and K18 how they are (K14 LLD 3.5)
   - id: system.verification-keys
     description: Get the public keys that tokens and signatures are checked with (K02, K18)
   - id: system.revocations
