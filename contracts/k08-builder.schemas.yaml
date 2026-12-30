@@ -190,16 +190,14 @@ $defs:
       problem:
         description: Why the run has ended without a verdict; missing if somebody stopped it
         allOf: [{ $ref: "common.yaml#/$defs/ProblemCode" }]
-      report: { $ref: "#/$defs/Report" }
+      report: { $ref: "#/$defs/Report", description: "As soon as every test has ended, but never in a list of runs" }
       report_hash:
         description: SHA-256 over the canonical JSON (RFC 8785) of the report, as in the evidence chain
         allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
     allOf:
       - if: { properties: { state: { enum: [passed, failed] } } }
-        then: { required: [ended, report, report_hash, evidence] }
-      - if: { properties: { state: { const: review } } }
-        then: { required: [report] }
+        then: { required: [ended, report_hash, evidence] }
   Report:
     description: There is one as soon as every test has ended. It is final once the run has passed or failed.
     type: object
@@ -248,7 +246,7 @@ $defs:
   TestReport:
     description: One repetition of a case
     type: object
-    required: [number, result, failed_checks, transcript_hash]
+    required: [number, result, failed_checks]
     properties:
       number: { type: integer, minimum: 1 }
       result: { $ref: "#/$defs/TestResult" }
@@ -259,7 +257,9 @@ $defs:
       scores: { type: array, items: { type: integer, minimum: 1, maximum: 5 }, description: "Of the judge, in the order of the rubrics" }
       reason: { type: string, maxLength: 200, description: Why the test is inconclusive }
       transcript_hash:
-        description: SHA-256 over the canonical JSON (RFC 8785) of the transcript
+        description: >
+          SHA-256 over the canonical JSON (RFC 8785) of the transcript; missing if K06 has lost the test,
+          because then there is none
         allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
       cost_cents: { type: number, minimum: 0 }
       ms: { type: integer, minimum: 0, description: Duration }
@@ -280,7 +280,7 @@ $defs:
       at: { $ref: "common.yaml#/$defs/Timestamp" }
   CaseDetail:
     type: object
-    required: [case, result, tests]
+    required: [case, tests]
     properties:
       case: { $ref: k08-test-case.schema.yaml }
       result: { $ref: "#/$defs/CaseResult", description: Missing while tests of the case still run }

@@ -10,7 +10,7 @@ Built so far: drafts of agents, each with a definition and a test set, and what 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k08.builder.v1` | 0.4 | provided: `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `getSuite`, `putSuite` |
+| `k08.builder.v1` | 0.5 | provided: `listDrafts`, `createDraft`, `getDraft`, `updateDraft`, `deleteDraft`, `getSuite`, `putSuite` |
 | `k08.test-case.v1` | 0.2 | checked when a test set is saved |
 | `k08.events.v1` | 0.3 | published; nothing yet |
 | `k04.registry.v1` | 0.8 | called: `registerEntry` for a new agent, `getEntry` and `listEntries` for who may read, `getVersion`, `checkAdmission` for who writes into a knowledge space |

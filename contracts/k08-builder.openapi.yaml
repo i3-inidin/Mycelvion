@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.4.0"
+  version: "0.5.0"
   description: >
     Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD). Publishing
     goes into the registry, never directly into operation. A draft belongs to an entry of K04; who may
@@ -420,7 +420,8 @@ paths:
       description: >
         K06 sends every reading call of an agent in a test here (K06 LLD 3.1), on its own account and with
         the purpose system.agent-test. K08 keeps the call and answers with the response of the case. A call
-        for which the case has none is kept too, and is an error.
+        for which the case has none is kept too, and is an error. An agent can call a tool before K08 has
+        written down the number of its test; so K08 looks for an unknown one for up to 5 seconds.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

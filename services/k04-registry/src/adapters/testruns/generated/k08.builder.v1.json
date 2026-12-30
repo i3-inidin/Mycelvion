@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.schemas.yaml contracts/k08-builder.openapi.yaml contracts/k08-builder.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k08.builder.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k01",
   "k04",
@@ -2482,7 +2482,8 @@
       ]
      },
      "report": {
-      "$ref": "#/$defs/k08-builder.Report"
+      "$ref": "#/$defs/k08-builder.Report",
+      "description": "As soon as every test has ended, but never in a list of runs"
      },
      "report_hash": {
       "description": "SHA-256 over the canonical JSON (RFC 8785) of the report, as in the evidence chain",
@@ -2511,23 +2512,8 @@
       "then": {
        "required": [
         "ended",
-        "report",
         "report_hash",
         "evidence"
-       ]
-      }
-     },
-     {
-      "if": {
-       "properties": {
-        "state": {
-         "const": "review"
-        }
-       }
-      },
-      "then": {
-       "required": [
-        "report"
        ]
       }
      }
@@ -2693,8 +2679,7 @@
     "required": [
      "number",
      "result",
-     "failed_checks",
-     "transcript_hash"
+     "failed_checks"
     ],
     "properties": {
      "number": {
@@ -2726,7 +2711,7 @@
       "description": "Why the test is inconclusive"
      },
      "transcript_hash": {
-      "description": "SHA-256 over the canonical JSON (RFC 8785) of the transcript",
+      "description": "SHA-256 over the canonical JSON (RFC 8785) of the transcript; missing if K06 has lost the test, because then there is none\n",
       "allOf": [
        {
         "$ref": "#/$defs/common.Hash"
@@ -3042,7 +3027,6 @@
     "type": "object",
     "required": [
      "case",
-     "result",
      "tests"
     ],
     "properties": {

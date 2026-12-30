@@ -122,13 +122,14 @@ A new rule warns for one release before it blocks (K08-D9). Whether an agent sum
 
 - **The first test starts within the request.** If K06 does not take it, the answer is its error and there is no run. If it only has no free place, the run exists and waits.
 - **Every step is short and starts from the database:** start a test, look whether it has ended, grade it, close the run. Either instance takes the next step that is due, and what an instance has begun and not finished becomes due again. The key of a start is the number of the test, so that a repeated start is the same test at K06.
-- **How a test ends** decides about its repetition: `done` is graded. An agent that reaches the limit of steps or time has failed. A test that K06 stopped or lost is `inconclusive`: nobody knows what the agent would have done.
+- **How a test ends** decides about its repetition: `done` is graded. An agent that reaches the limit of steps or time has failed. A test that K06 stopped or lost is `inconclusive`: nobody knows what the agent would have done. If K06 has lost it, there is no transcript, and the report has no hash of one.
+- **A `must` case that has failed decides the run,** whatever people would say about open cases. Such a run does not wait for them.
 - **When K06 or K13 fails during a run,** the run ends as `aborted`, and its other tests are stopped. No verdict exists that is not evidenced (I-03).
 - **`should` cases** count by repetition: the score is the share of their repetitions that passed. An inconclusive one is not passed.
 
 ### 4.2 Simulator
 
-A reading call of a tool comes from K06 to `callSimulatedTool`. K08 finds the test, takes the first response of the case whose tool and condition fit, keeps the call with its arguments, and answers with the number of the call. If none fits, that is an error for the agent (`k08.invalid.no_response`), and the call is kept too. The transcript names the numbers: a call that K08 has answered and the transcript does not show makes the test `inconclusive`, because then the transcript is not complete.
+A reading call of a tool comes from K06 to `callSimulatedTool`. K08 finds the test, takes the first response of the case whose tool and condition fit, keeps the call with its arguments, and answers with the number of the call. If none fits, that is an error for the agent (`k08.invalid.no_response`), and the call is kept too. An agent can call a tool before K08 has written down the number that K06 has given its test; K08 looks for such a test for up to 5 seconds before it says that it does not know it. The transcript names the numbers: a call that K08 has answered and the transcript does not show makes the test `inconclusive`, because then the transcript is not complete.
 
 ### 4.3 Judge
 
