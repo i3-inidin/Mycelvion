@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Added
 
+- Masking: patterns of the operator for one area or for all, e.g. for customer numbers.
 - The quality runner reads the models of the catalogue with its certificate.
 - Masking: a model that may not have personal data gets placeholders, and the answer comes back with the values. Without the analyzer such a model gets nothing.
 - Calls of agents: each carries out the step that its token names, once, and ends with a result (`t.step`).

@@ -57,6 +57,11 @@ var watches = []transport.Follow{
 	{Provider: registry.Events, Subject: "mycelvion.k04.entries"},
 }
 
+// ownNumbers is the configuration of an operator whose areas have numbers of their own.
+const ownNumbers = `{"masking":{"patterns":[
+	{"name":"customer number","area":"works","pattern":"\\bC-[0-9]{6}\\b"},
+	{"name":"case number","area":"trade","pattern":"\\bR-[0-9]{4}\\b"}]}}`
+
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 
 // stage is a running gateway with everything around it.
@@ -114,7 +119,7 @@ func start(t *testing.T) *stage {
 		"reserve": made.purse.reserve, "commit": made.purse.commit, "release": made.purse.release,
 	})
 	settings["K10_MASKING_ADDRESS"] = made.Program(presidio.Name, made.analyst.start(t), "k10")
-	settings["CONFIGURATION_FILE"] = undecided(t)
+	settings["CONFIGURATION_FILE"] = configured(t, ownNumbers)
 	made.unit = made.Start(component(), settings)
 	made.unit.Address()
 	if _, err := unittest.Run(t, made.Installation, "k15", made.carrier.Settings(), made.follow); err != nil {

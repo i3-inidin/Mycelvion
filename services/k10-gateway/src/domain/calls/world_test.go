@@ -57,8 +57,8 @@ func newWorld(t *testing.T) *world {
 		says: map[string]func(context.Context, func(Part) error) error{},
 	}
 	made.Engine = &Engine{
-		Health: health.NewProviders(), Finder: made, Carrier: made, Budgets: made, Chain: made,
-		Problems: problem.MustLoad("k10", errors),
+		Health: health.NewProviders(), Carrier: made, Budgets: made, Chain: made,
+		Masking: masking.Guard{Program: made}, Problems: problem.MustLoad("k10", errors),
 	}
 	return made
 }

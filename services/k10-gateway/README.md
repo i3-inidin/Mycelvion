@@ -11,7 +11,7 @@ Built so far are the catalogue (providers, models with their quality results, an
 | Contract | Version | Role |
 |---|---|---|
 | `k10.model.v1` | 0.5 | provided: the catalogue under `/v1/admin`, `recordQuality`, `listUsableModels`, `generate`, `embed` and `health`; every other operation answers `k10.unavailable.not_built` |
-| `k10.configuration.v1` | 0.2 | read at the start |
+| `k10.configuration.v1` | 0.3 | read at the start |
 | `k10.events.v1` | 0.2 | published: `k10.provider.changed`, `k10.provider.state`, `k10.model.changed`, `k10.model.quality` |
 | `k03.decision.v1` | 0.6 | called for the rights `model.manage` and `model.use`, with [go-trust](../../libs/go-trust/README.md) |
 | `k04.registry.v1` | 0.5 | called: `checkAdmission` for models |
@@ -45,7 +45,10 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | `MYCELVION_K10_K10_MASKING_ADDRESS` | – | https address of `k10-masking` |
 | `MYCELVION_K10_CONFIGURATION_FILE` | – | File with the configuration of the installation |
 
-The configuration is a JSON document of the contract [`k10.configuration.v1`](../../contracts/k10-configuration.schema.yaml), the same that `k10-adapter` reads. The gateway takes `masking.languages` from it: the languages of the texts, as ISO 639-1 has them, without it German and English. The analyzer has to know each of them; without that, calls that need a mask are refused. `{}` is a configuration.
+The configuration is a JSON document of the contract [`k10.configuration.v1`](../../contracts/k10-configuration.schema.yaml), the same that `k10-adapter` reads. The gateway takes two things from it, and `{}` is a configuration:
+
+- `masking.languages`: the languages of the texts, as ISO 639-1 has them, without it German and English. The analyzer has to know each of them; without that, calls that need a mask are refused.
+- `masking.patterns`: what says only in this installation who somebody is, as regular expressions for one area or for all, e.g. `{"name": "customer number", "area": "sales", "pattern": "\\bC-[0-9]{6}\\b"}`. The unit does not start with an expression that it cannot read.
 
 Providers, models and rules are not settings. A person with the right `model.manage` enters them through K01 (LLD 5.1).
 
