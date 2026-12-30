@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k02.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k01",
   "k03",
@@ -15,7 +15,8 @@
   "k15",
   "k17",
   "k19",
-  "k20"
+  "k20",
+  "k21"
  ],
  "events": [
   {
@@ -77,6 +78,11 @@
    "message": "k02.revocation",
    "subject": "mycelvion.k02.revocations",
    "schema": "event.revocations.revocation"
+  },
+  {
+   "message": "k02.finding",
+   "subject": "mycelvion.k02.findings",
+   "schema": "event.findings.finding"
   }
  ],
  "schemas": {
@@ -369,6 +375,14 @@
            "expired"
           ]
          },
+         "agent": {
+          "description": "The agent that held the delegation",
+          "allOf": [
+           {
+            "$ref": "#/$defs/k02-events.Pseudonym"
+           }
+          ]
+         },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
          }
@@ -479,6 +493,14 @@
            "expired"
           ]
          },
+         "agent": {
+          "description": "The agent the order was for; K21 tells its responsible person",
+          "allOf": [
+           {
+            "$ref": "#/$defs/k02-events.Pseudonym"
+           }
+          ]
+         },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
          }
@@ -512,6 +534,14 @@
            "closed",
            "failed",
            "expired"
+          ]
+         },
+         "agent": {
+          "description": "The agent that filed the plan",
+          "allOf": [
+           {
+            "$ref": "#/$defs/k02-events.Pseudonym"
+           }
           ]
          },
          "evidence": {
@@ -626,6 +656,66 @@
          },
          "revoked_before": {
           "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "event.findings.finding": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k02-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "finding",
+         "evidence"
+        ],
+        "properties": {
+         "finding": {
+          "type": "string",
+          "enum": [
+           "agent_orphaned",
+           "agent_reassigned",
+           "agent_grace_ended",
+           "trust_anchor_changed",
+           "mapped_group_missing",
+           "standing_orders_scope_drift",
+           "plan_refused",
+           "step_refused"
+          ]
+         },
+         "agent": {
+          "description": "In every finding about an agent or its plan",
+          "allOf": [
+           {
+            "$ref": "#/$defs/k02-events.Pseudonym"
+           }
+          ]
+         },
+         "area": {
+          "$ref": "#/$defs/common.Area"
+         },
+         "due": {
+          "description": "agent_orphaned: end of the grace period",
+          "allOf": [
+           {
+            "$ref": "#/$defs/common.Timestamp"
+           }
+          ]
+         },
+         "reference": {
+          "description": "The connection, mapping or plan it is about; never a person or an address",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
          }
         }
        }

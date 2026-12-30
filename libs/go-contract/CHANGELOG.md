@@ -11,3 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Consumers per operation, the events of streams, and the types of the evidence chain with their writers and fields.
 - Consumers of events.
 - Package `sample`: messages that match a contract, for tests.
+
+### Security
+
+- `golang.org/x/text` 0.45.0: 0.14.0 could be made to loop for ever or to stop with crafted input (CVE-2026-56852, CVE-2026-56851). Neither function is called here.

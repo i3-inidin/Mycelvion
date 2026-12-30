@@ -11,7 +11,7 @@ description: >
   makes their connections from the descriptions and the contracts and gives a unit nothing else:
   addresses, rights on the event transport, network rules, a database. A description names no
   runtime, no address and no secret. Programs that are not ours have a description as well.
-  Version 0.4.0.
+  Version 0.5.0.
 type: object
 required: [unit, provides, calls]
 additionalProperties: false
@@ -93,7 +93,11 @@ properties:
   program:
     description: >
       The unit is a program that is not ours. A companion with the certificate of the unit stands
-      before it (K18 LLD 5.1); nothing else reaches the program.
+      before it (K18 LLD 5.1); nothing else reaches the program. The program may call the programs
+      in `programs` and the providers of the contracts in `calls`, but only through its companion:
+      http://companion:8480/<workload>/<path> leads to <path> of the workload. The name `companion`
+      has a meaning only for the program. It gets no setting; its own configuration names the
+      addresses.
     $ref: "#/$defs/Program"
   companion:
     description: The unit stands before programs, once for each, with the certificate of the program
@@ -140,6 +144,14 @@ $defs:
         type: integer
         minimum: 1
         maximum: 65535
+      paths:
+        description: >
+          Paths that the program answers at another port, with that port, e.g. the intake of a store.
+          A request whose path begins with one of them goes there; the longest one counts.
+        type: object
+        minProperties: 1
+        propertyNames: { pattern: "^/[^=,]*$" }
+        additionalProperties: { type: integer, minimum: 1, maximum: 65535 }
       health:
         description: Path that answers without a server error while the program works
         type: string

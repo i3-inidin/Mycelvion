@@ -81,7 +81,7 @@ func (b *Base) report(chosen collector) {
 
 // measureItself sets the levels every unit has before each report.
 func (b *Base) measureItself() {
-	ready, notices := b.Telemetry.Gauge("ready", "1"), b.Telemetry.Gauge("notices", "{notice}")
+	ready, notices := b.Telemetry.Gauge("ready", "{unit}"), b.Telemetry.Gauge("notices", "{notice}")
 	certificate := b.Telemetry.Gauge("certificate.remaining", "s")
 	memory, tasks := b.Telemetry.Gauge("process.memory", "By"), b.Telemetry.Gauge("process.tasks", "{task}")
 	b.Telemetry.Before(func() {

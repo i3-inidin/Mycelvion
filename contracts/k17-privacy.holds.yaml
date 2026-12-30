@@ -1,0 +1,143 @@
+# Path items /v1/legal-holds* and /v1/legal-hold-register of k17-privacy.openapi.yaml
+# (k17.privacy.v1), kept here because of the size target (guideline 2.2). Versioned with
+# k17-privacy.openapi.yaml. K03 decides legal-hold.read and legal-hold.manage on the PrivacyScope of
+# the area (K17 LLD 3.1). Licence: AGPL-3.0-only
+legal-holds:
+  post:
+    tags: [Legal holds]
+    operationId: proposeLegalHold
+    x-mycelvion-consumers: [k01]
+    summary: Propose a legal hold (legal-hold.manage); it keeps data once a second person has confirmed it
+    description: >
+      Propose a legal hold for people in the area of the caller. It keeps nothing until a second person
+      has confirmed it (decideLegalHold). A person whom K02 does not know or who is not in the area is
+      k17.invalid.person, a component that is no holder k17.invalid.holder.
+    parameters:
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Run"
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k17-privacy.schemas.yaml#/$defs/LegalHoldNew" }
+    responses:
+      "201":
+        description: Proposed
+        content:
+          application/json:
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/LegalHold" }
+      "400": { $ref: "k17-privacy.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k17-privacy.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k17-privacy.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k17-privacy.openapi.yaml#/components/responses/Halted" }
+  get:
+    tags: [Legal holds]
+    operationId: checkLegalHolds
+    x-mycelvion-consumers: [k01, k02, k05, k09, k12, k13, k16, k18]
+    summary: Holds that keep data of a person; a holder asks before it deletes, K18 before a destruction
+    description: >
+      Holds in force that name a person. A holder asks before it deletes data of the person, for a request
+      or at the end of retention, K18 before it destroys a ring; on the component's own account with the
+      purpose system.data-requests. A hold keeps the data of the holders it names. The answer is good for
+      this one deletion: nobody keeps it. Without an answer the data stays (K17 LLD 3.1).
+    security:
+      - mtls: []
+    parameters:
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Run"
+      - name: pseudonym
+        in: query
+        required: true
+        description: The person; for anybody else than a person the answer is empty
+        schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+    responses:
+      "200":
+        description: Holds in force, an empty list when there is none; never the case
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k17-privacy.schemas.yaml#/$defs/LegalHoldRef" }
+      "400": { $ref: "k17-privacy.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k17-privacy.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k17-privacy.openapi.yaml#/components/responses/Halted" }
+legal-holds-hold:
+  parameters:
+    - { name: hold, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  get:
+    tags: [Legal holds]
+    operationId: getLegalHold
+    x-mycelvion-consumers: [k01]
+    summary: A legal hold with its case and its history (legal-hold.read)
+    description: >
+      A legal hold of the area of the caller. One of another area is answered like one that does not
+      exist.
+    parameters:
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: The hold
+        content:
+          application/json:
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/LegalHold" }
+      "400": { $ref: "k17-privacy.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k17-privacy.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k17-privacy.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k17-privacy.openapi.yaml#/components/responses/Halted" }
+legal-holds-hold-decisions:
+  parameters:
+    - { name: hold, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+  post:
+    tags: [Legal holds]
+    operationId: decideLegalHold
+    x-mycelvion-consumers: [k01]
+    summary: Confirm, reject or release a legal hold (legal-hold.manage); always with a second person
+    description: >
+      Decide about a hold or its release. Whoever proposed it cannot confirm it
+      (k17.forbidden.second_person). A decision that does not fit the state is k17.conflict.state. After a
+      release the erasures that waited for it go on (event k17.request.resumed).
+    parameters:
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Run"
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Idempotency"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "k17-privacy.schemas.yaml#/$defs/LegalHoldDecision" }
+    responses:
+      "200":
+        description: Decided
+        content:
+          application/json:
+            schema: { $ref: "k17-privacy.schemas.yaml#/$defs/LegalHold" }
+      "400": { $ref: "k17-privacy.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k17-privacy.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k17-privacy.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k17-privacy.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k17-privacy.openapi.yaml#/components/responses/Halted" }
+legal-hold-register:
+  get:
+    tags: [Legal holds]
+    operationId: listLegalHolds
+    x-mycelvion-consumers: [k01]
+    summary: Legal holds of the area, the newest first (legal-hold.read)
+    description: >
+      All legal holds of the area of the caller, also proposed, rejected and released ones, the newest
+      first. Holders ask checkLegalHolds instead, which says nothing about the case.
+    parameters:
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k17-privacy.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Holds of the area
+        content:
+          application/json:
+            schema:
+              type: array
+              items: { $ref: "k17-privacy.schemas.yaml#/$defs/LegalHold" }
+      "400": { $ref: "k17-privacy.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k17-privacy.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k17-privacy.openapi.yaml#/components/responses/Halted" }

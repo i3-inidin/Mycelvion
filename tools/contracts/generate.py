@@ -22,7 +22,6 @@ from event_types import event_types
 from schemas import SchemaCollector
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-CONTRACTS = ROOT / "contracts"
 METHODS = ("get", "put", "post", "delete", "patch", "head")
 JSON_SCHEMA = "https://json-schema.org/draft/2020-12/schema"
 CONSUMERS = "x-mycelvion-consumers"
@@ -113,9 +112,10 @@ def openapi(collector: SchemaCollector, path: Path) -> dict:
             if method in source[1]:
                 operations.append(operation(collector, source, (method, url)))
     for entry in operations:
-        # An operation without its own security uses the one of the document (ADR-0038).
-        security = entry["security"] if entry["security"] is not None else document["security"]
-        entry["security"] = [sorted(requirement) for requirement in security]
+        # An operation without its own security uses the one of the document (ADR-0038). Without either
+        # it stays empty, and declarations.py refuses the contract.
+        security = entry["security"] if entry["security"] is not None else document.get("security")
+        entry["security"] = None if security is None else [sorted(requirement) for requirement in security]
     return {"operations": operations}
 
 
@@ -141,7 +141,7 @@ def asyncapi(collector: SchemaCollector, path: Path) -> dict:
 def errors(collector: SchemaCollector, path: Path) -> dict:
     """Return the component's error codes followed by the shared reasons."""
     own = collector.document(path)["errors"]
-    shared = collector.document(CONTRACTS / "error-reasons.yaml")["errors"]
+    shared = collector.document(path.with_name("error-reasons.yaml"))["errors"]
     entries = [dict(entry) for entry in [*own, *(shared if own is not shared else [])]]
     for entry in entries:
         entry["admin_message"] = " ".join(entry["admin_message"].split())
@@ -150,7 +150,7 @@ def errors(collector: SchemaCollector, path: Path) -> dict:
 
 def generate(path: Path) -> dict:
     """Return the generated document for one contract file."""
-    collector = SchemaCollector(CONTRACTS)
+    collector = SchemaCollector(path.parent)
     document = collector.document(path)
     if "openapi" in document:
         content = openapi(collector, path)
@@ -163,7 +163,8 @@ def generate(path: Path) -> dict:
     elif "$schema" in document:
         content = {"schema": collector.define("document", path, document)}
     else:
-        content = {"content": document}
+        # The head names the consumers. Some units refuse a member of the content that they do not know.
+        content = {"content": {key: value for key, value in document.items() if key != CONSUMERS}}
     information = document.get("info", document)
     result = {
         "$comment": f"@generated from {' '.join(collector.sources())} by tools/contracts/generate.py",

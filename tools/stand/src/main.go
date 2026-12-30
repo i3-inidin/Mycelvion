@@ -10,10 +10,12 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"syscall"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/checks"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
 // usage says how the command is called.
@@ -22,10 +24,15 @@ stand [flags] start          starts all units from their images
 stand [flags] check closed   checks that nothing works without the trust kernel
 stand [flags] report         shows the state and the last messages of all containers
 stand [flags] stop           ends all units and deletes what they stored
+
+Inside the containers of the stand, with the directory of their files:
+
+stand [flags] customer       answers as the customer's identity provider, before Keycloak
+stand [flags] edge           answers as the outer edge of K01
 `
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:])
 	stop()
 	if err != nil {
@@ -47,13 +54,19 @@ func run(ctx context.Context, arguments []string) error {
 	if err := flags.Parse(arguments); err != nil {
 		return err
 	}
-	units, err := installation.Load(os.DirFS(*repository))
-	if err != nil {
-		return fmt.Errorf("the descriptions of the units do not fit: %w", err)
-	}
 	place, err := filepath.Abs(*directory)
 	if err != nil {
 		return err
+	}
+	switch flags.Arg(0) {
+	case "customer":
+		return outside.Customer(ctx, place)
+	case "edge":
+		return containers.Edge(ctx, place)
+	}
+	units, err := installation.Load(os.DirFS(*repository))
+	if err != nil {
+		return fmt.Errorf("the descriptions of the units do not fit: %w", err)
 	}
 	stand := containers.New(units, place, *tag, checks.Names())
 	switch command := flags.Arg(0); command {

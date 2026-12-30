@@ -3,7 +3,8 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.12.0
+x-mycelvion-consumers: [all]
+version: 0.14.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -129,6 +130,10 @@ system_purposes:
     description: Read prices and quality of the models, or record a quality result (K10 LLD 5)
   - id: system.component-state
     description: Ask a component how it is (K15)
+  - id: system.program-call
+    description: >
+      Call of a program that is not ours. Its companion sets this context, because the program knows
+      none (K18 LLD 5.1)
   - id: system.ingest
     description: >
       Take over content, rights and deletions from a source: between the connectors and K09, and to
@@ -141,6 +146,10 @@ system_purposes:
       for legal holds before anything is deleted (K17 LLD 3)
   - id: system.admissions
     description: Ask what is admitted, and read entries and manifests (K04)
+  - id: system.incidents
+    description: >
+      Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt
+      by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)
   - id: system.action-check
     description: >
       Ask K11 what it would say about an action, before a task plan is signed (K02) or for a proposed

@@ -21,6 +21,10 @@ var Contract = contract.MustLoad(contractText)
 // because is the reason that K19 gets for every revocation.
 const because = "halt"
 
+// purpose is that of every call, because K14 calls on its own account and not for the person who ordered
+// the halt.
+const purpose = "system.revocations"
+
 // Provider describes K19 for a client.
 func Provider(address string) client.Provider {
 	return client.Provider{Workload: "k19", Address: address, Contract: Contract}
@@ -29,7 +33,7 @@ func Provider(address string) client.Provider {
 // At returns how K14 has a K19 revoke tokens: on its own account, in the run that has caused the halt.
 func At(calls *client.Client) deliver.Revoke {
 	return func(ctx context.Context, revocation halts.Revocation) error {
-		call := callctx.NewCall(revocation.Origin.Purpose)
+		call := callctx.NewCall(purpose)
 		call.Run = revocation.Origin.Run
 		ctx, cancel := callctx.With(ctx, call)
 		defer cancel()

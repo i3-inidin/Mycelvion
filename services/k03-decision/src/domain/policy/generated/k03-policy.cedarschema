@@ -1,8 +1,8 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.16.0 (approving referred actions
-// and administration of the rules of K11; administration of models, sources, knowledge spaces and
-// costs; reading registry entries, the responsible person of an entry; halt orders, reading policy
-// sets, values that not every caller knows are optional).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.17.0 (approving referred actions
+// and administration of the rules of K11; data requests and legal holds; incidents; administration of
+// models, sources, knowledge spaces and costs; reading registry entries, the responsible person of an
+// entry; halt orders, reading policy sets, values that not every caller knows are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -72,7 +72,7 @@ namespace Mycelvion {
     data_class: String,
     writers: Set<Group>,
   };
-  entity KnowledgeScope = {     // what of the knowledge layer is administered, id "source/<id>" or "space/<id>" (K09 LLD 2)
+  entity KnowledgeScope = {     // what of the knowledge is administered: "source/<id>" or "space/<id>" (K09 LLD 2), "area/<area>" (K12 LLD 4.1)
     area: Area,
   };
   entity PersonalStore = {
@@ -121,6 +121,14 @@ namespace Mycelvion {
   entity CostScope = {          // budgets, limits and cost reports of one area (K16 LLD 4)
     area: Area,
   };
+  entity PrivacyScope = {       // data requests and legal holds of one area (K17 LLD 3)
+    area: Area,
+  };
+  entity Incident = {           // incident or obligation about an agent, a tool or the platform (K21 LLD 2)
+    area: Area,
+    owners: Set<Person>,        // who answers for the agent or tool; empty if only operations does
+  };
+  entity IncidentRules;         // the rules K21 reacts by, id "installation" (K21 LLD 2)
 
   type Delegation = {
     id: String,
@@ -249,7 +257,7 @@ namespace Mycelvion {
     resource: [RegistryEntry],
     context: RequestContext,
   };
-  action "knowledge.manage" appliesTo { // set up sources and knowledge spaces, map their rights (K09 LLD 2)
+  action "knowledge.manage" appliesTo { // set up sources and knowledge spaces, map their rights (K09 LLD 2); reports about their use (K12 LLD 4.1)
     principal: [Person],
     resource: [KnowledgeScope],
     context: RequestContext,
@@ -272,6 +280,21 @@ namespace Mycelvion {
   action "cost.read", "cost.manage" appliesTo {   // see costs; set budgets and limits (K16 LLD 4)
     principal: [Person],
     resource: [CostScope],
+    context: RequestContext,
+  };
+  action "privacy.manage" appliesTo {   // data requests of other people: open, see, decide (K17 LLD 3.3)
+    principal: [Person],
+    resource: [PrivacyScope],
+    context: RequestContext,
+  };
+  action "legal-hold.read", "legal-hold.manage" appliesTo {   // see holds; propose, confirm, release (K17 LLD 3.1)
+    principal: [Person],
+    resource: [PrivacyScope],
+    context: RequestContext,
+  };
+  action "incident.read", "incident.manage" appliesTo {   // see and handle incidents and the rules (K21 LLD 2)
+    principal: [Person],
+    resource: [Incident, IncidentRules],
     context: RequestContext,
   };
   action "halt.order", "halt.release" appliesTo {   // kill switch (K14 LLD 3.2 to 3.4)

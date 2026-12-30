@@ -4,9 +4,12 @@
 package catalogue
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -30,6 +33,8 @@ type Class struct {
 	ID string `json:"id"`
 	// Rank orders the classes; a higher one needs more protection.
 	Rank int `json:"rank"`
+	// Description says what belongs to the class, for people and for models that judge a text.
+	Description string `json:"description"`
 	// MaxRightsAge is how old rights may be that were taken over from a source; zero with LiveOnly.
 	MaxRightsAge wire.Duration `json:"max_rights_age"`
 	LiveCheck    LiveCheck     `json:"live_check"`
@@ -84,6 +89,13 @@ func Read(text []byte) (*Catalogue, error) {
 func (c *Catalogue) Class(id string) (Class, bool) {
 	class, known := c.classes[id]
 	return class, known
+}
+
+// Classes returns all data classes, beginning with the one that needs the least protection.
+func (c *Catalogue) Classes() []Class {
+	return slices.SortedFunc(maps.Values(c.classes), func(a, b Class) int {
+		return cmp.Or(cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.ID, b.ID))
+	})
 }
 
 // Unlabelled returns the class of content without a label.

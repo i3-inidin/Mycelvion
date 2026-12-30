@@ -11,6 +11,8 @@ import (
 func TestContracts(t *testing.T) {
 	contracttest.Check(t, contracttest.Unit{
 		Component: component(),
-		Settings:  map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"},
+		Settings: map[string]string{
+			"EVENTS_ADDRESS": "127.0.0.1:1", "CONFIGURATION_FILE": "../tests/configuration.json",
+		},
 	})
 }

@@ -1,11 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.12.0",
- "consumers": [],
+ "version": "0.14.0",
+ "consumers": [
+  "all"
+ ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.12.0",
+  "version": "0.14.0",
   "data_classes": [
    {
     "id": "public",
@@ -232,6 +234,10 @@
     "description": "Ask a component how it is (K15)"
    },
    {
+    "id": "system.program-call",
+    "description": "Call of a program that is not ours. Its companion sets this context, because the program knows none (K18 LLD 5.1)\n"
+   },
+   {
     "id": "system.ingest",
     "description": "Take over content, rights and deletions from a source: between the connectors and K09, and to look up the people a source names (K09 LLD 3)\n"
    },
@@ -246,6 +252,10 @@
    {
     "id": "system.admissions",
     "description": "Ask what is admitted, and read entries and manifests (K04)"
+   },
+   {
+    "id": "system.incidents",
+    "description": "Handle what was reported about an agent or a tool: K21 asks who answers for it and orders a halt by rule, K08 gets the cases of an incident for a revalidation (K21 LLD 2)\n"
    },
    {
     "id": "system.action-check",

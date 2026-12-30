@@ -9,5 +9,6 @@
     "k13.evidence.v1",
     "k14.halt.v1"
   ],
-  "publishes": "k21.report.v1"
+  "publishes": "k21.report.v1",
+  "configuration": "k21.configuration.v1"
 }

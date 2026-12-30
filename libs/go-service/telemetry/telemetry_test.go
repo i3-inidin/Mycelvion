@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -145,6 +147,23 @@ func TestWhatDidNotArriveIsSentAgain(t *testing.T) {
 	}
 	if err := reporter.Failure(); err != nil {
 		t.Errorf("the failure stays: %v", err)
+	}
+}
+
+func TestTheAnswerSaysWhetherToSendAgain(t *testing.T) {
+	for status, again := range map[int]bool{
+		http.StatusBadRequest: false, http.StatusForbidden: false, http.StatusInternalServerError: false,
+		http.StatusTooManyRequests: true, http.StatusBadGateway: true, http.StatusServiceUnavailable: true,
+		http.StatusGatewayTimeout: true,
+	} {
+		collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+		}))
+		err := telemetry.Over(collector.Client(), collector.URL)(t.Context(), "/v1/logs", nil)
+		if err == nil || errors.Is(err, telemetry.ErrRefused) == again {
+			t.Errorf("status %d gives %v", status, err)
+		}
+		collector.Close()
 	}
 }
 
