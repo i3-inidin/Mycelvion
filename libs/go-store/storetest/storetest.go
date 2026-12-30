@@ -101,9 +101,11 @@ func Settings(t *testing.T, installation *servicetest.Installation) map[string]s
 }
 
 // Open returns a store with the given migrations, for tests of an adapter without its unit.
-func Open(t *testing.T, installation *servicetest.Installation, migrations fs.FS) *store.Store {
+func Open(
+	t *testing.T, installation *servicetest.Installation, migrations fs.FS, parts ...store.Part,
+) *store.Store {
 	t.Helper()
-	opened, err := OpenWith(t, installation, Settings(t, installation), migrations)
+	opened, err := OpenWith(t, installation, Settings(t, installation), migrations, parts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,11 +116,12 @@ func Open(t *testing.T, installation *servicetest.Installation, migrations fs.FS
 // test. It returns the error with which the unit's start ends.
 func OpenWith(
 	t *testing.T, installation *servicetest.Installation, settings map[string]string, migrations fs.FS,
+	parts ...store.Part,
 ) (*store.Store, error) {
 	t.Helper()
 	var opened *store.Store
 	_, err := unittest.Run(t, installation, "k09", settings, func(ctx context.Context, base *unit.Base) error {
-		made, err := store.Open(ctx, base, migrations, "")
+		made, err := store.Open(ctx, base, migrations, "", parts...)
 		opened = made
 		return err
 	})
