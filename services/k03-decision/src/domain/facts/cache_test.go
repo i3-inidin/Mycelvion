@@ -150,6 +150,9 @@ func TestFailureIsForAllAndNotKept(t *testing.T) {
 		if _, err := cache.About(t.Context(), anna, bob); !errors.Is(err, k02.fail) {
 			t.Errorf("error %v", err)
 		}
+		// The first failure ends the question about both. The other one may still be under way, and
+		// whoever asks the same meanwhile shares its end.
+		synctest.Wait()
 		k02.fail = nil
 		answer, err := cache.About(t.Context(), anna, bob)
 		if err != nil {
