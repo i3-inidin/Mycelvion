@@ -37,6 +37,7 @@ jobs:
       rust: ${{ steps.plan.outputs.rust }}
       images: ${{ steps.plan.outputs.images }}
       platform: ${{ steps.plan.outputs.platform }}
+      others: ${{ steps.others.outputs.targets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,6 +49,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 tools/ci/changed_units.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
+      - id: others
+        name: List what this change takes from others
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: tools/supply-chain/targets.py --base "$BASE" | tee -a "$GITHUB_OUTPUT"
 
   go:
     name: go ${{ matrix.job.name }}
@@ -211,10 +217,19 @@ jobs:
         if: always() && steps.start.outcome != 'skipped'
         run: '"$RUNNER_TEMP/stand" stop'
 
+  others:
+    # Lock files, actions, base images and programs that are not ours (guideline 6.4).
+    name: supply chain
+    needs: plan
+    if: needs.plan.outputs.others != ''
+    uses: ./.github/workflows/supply-chain.yml
+    with:
+      base: ${{ github.event.pull_request.base.sha || github.event.before }}
+
   result:
     # One stable check name for branch protection, whatever units a change affects.
     name: units result
-    needs: [plan, go, rust, images, platform]
+    needs: [plan, go, rust, images, platform, others]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,131 @@
+"""Tests which findings and licences stop a change."""
+
+import datetime
+import unittest
+
+import policy
+
+TODAY = datetime.date(2027, 1, 15)
+LATER = datetime.date(2027, 2, 15)
+
+
+def match(severity: str, *fixed: str, place: str = "/go.mod", exploited: bool = False) -> dict:
+    """Return one match of a report of grype."""
+    return {
+        "vulnerability": {
+            "id": "GHSA-1", "severity": severity,
+            "fix": {"state": "fixed" if fixed else "not-fixed", "versions": list(fixed)},
+            "knownExploited": [{"cve": "CVE-2026-1"}] if exploited else [],
+        },
+        "relatedVulnerabilities": [{"id": "CVE-2026-1"}],
+        "artifact": {"name": "parser", "version": "1.0", "locations": [{"path": place}]},
+    }  # fmt: skip
+
+
+def found(*matches: dict, target: str = "repository") -> list[policy.Finding]:
+    """Return the findings of a report with some matches."""
+    return policy.findings(target, {"matches": list(matches)})
+
+
+def component(name: str, *licences: dict, kind: str = "golang") -> dict:
+    """Return a component of a bill of materials."""
+    return {"name": name, "version": "1.0", "purl": f"pkg:{kind}/{name}@1.0", "licenses": list(licences)}
+
+
+class Vulnerabilities(unittest.TestCase):
+    """What a finding does to a change."""
+
+    def test_a_fault_with_a_way_out_stops_from_high_on(self) -> None:
+        stops = {name: found(match(name, "1.1"))[0].stops for name in ("Critical", "High", "Medium", "Low")}
+        self.assertEqual(stops, {"Critical": True, "High": True, "Medium": False, "Low": False})
+
+    def test_a_fault_nobody_has_rated_yet_counts_as_high(self) -> None:
+        self.assertTrue(found(match("Unknown", "1.1"))[0].stops)
+
+    def test_a_fault_without_a_way_out_is_listed_unless_it_is_exploited(self) -> None:
+        self.assertFalse(found(match("Critical"))[0].stops)
+        self.assertTrue(found(match("Low", exploited=True))[0].stops)
+
+    def test_a_package_in_several_places_is_one_finding_with_the_name_of_the_cve(self) -> None:
+        findings = found(match("High", "1.1", place="/b/go.mod"), match("High", "1.1", place="/a/go.mod"))
+        text = "parser 1.0: CVE-2026-1, rated high, fixed in 1.1 (/a/go.mod, /b/go.mod)"
+        self.assertEqual([str(finding) for finding in findings], [text])
+
+
+class Exceptions(unittest.TestCase):
+    """Entries of exceptions.toml."""
+
+    def entry(self, **changes: object) -> dict:
+        """Return a valid entry with some changes."""
+        return {"target": "nats:", "name": "CVE-2026-1", "reason": "never called", "until": LATER, **changes}
+
+    def test_an_entry_covers_its_finding_in_its_target(self) -> None:
+        (entry,), faulty, remarks = policy.accepted([self.entry()], TODAY)
+        self.assertEqual((faulty, remarks), ([], []))
+        self.assertTrue(entry.covers(found(match("High", "1.1"), target="nats:2.0")[0]))
+        self.assertFalse(entry.covers(found(match("High", "1.1"), target="postgres:18")[0]))
+
+    def test_an_entry_for_a_file_covers_only_what_is_nowhere_else(self) -> None:
+        (entry,), _, _ = policy.accepted([self.entry(name="", path="/bin/tool")], TODAY)
+        inside, beside = match("High", "1.1", place="/bin/tool"), match("High", "1.1", place="/lib/other")
+        self.assertTrue(entry.covers(found(inside, target="nats:2.0")[0]))
+        self.assertFalse(entry.covers(found(inside, beside, target="nats:2.0")[0]))
+
+    def test_an_entry_ends(self) -> None:
+        valid, faulty, remarks = policy.accepted([self.entry(until=datetime.date(2027, 1, 14))], TODAY)
+        self.assertEqual((valid, faulty, len(remarks)), ([], [], 1))
+
+    def test_an_entry_needs_a_reason_an_early_end_and_one_way_to_say_what_it_covers(self) -> None:
+        for change in ({"reason": " "}, {"until": datetime.date(2027, 6, 1)}, {"path": "/bin/tool"}, {"name": ""}):
+            with self.subTest(change=change):
+                valid, faulty, _ = policy.accepted([self.entry(**change)], TODAY)
+                self.assertEqual((valid, len(faulty)), ([], 1))
+
+
+class Licences(unittest.TestCase):
+    """Licences of dependencies."""
+
+    def problems(self, *components: dict, read: tuple[dict, ...] = ()) -> list[str]:
+        """Return the problems if only two licences are allowed."""
+        return policy.licence_problems({"components": list(components)}, {"MIT", "BSD-3-Clause"}, read)
+
+    def test_every_licence_of_a_package_must_be_allowed(self) -> None:
+        mit, other = {"license": {"id": "MIT"}}, {"license": {"id": "BUSL-1.1"}}
+        self.assertEqual(self.problems(component("one", mit)), [])
+        self.assertEqual(self.problems(component("two", mit, other)), ["two 1.0: BUSL-1.1"])
+        self.assertEqual(self.problems(component("three")), ["three 1.0: names no licence"])
+
+    def test_expressions_may_leave_a_choice(self) -> None:
+        cases = {
+            "MIT OR SSPL-1.0": True,
+            "SSPL-1.0 OR (MIT AND BSD-3-Clause)": True,
+            "MIT AND SSPL-1.0": False,
+            "(MIT OR SSPL-1.0) AND SSPL-1.0": False,
+            "MIT WITH LLVM-exception": True,
+        }
+        for expression, expected in cases.items():
+            with self.subTest(expression=expression):
+                self.assertEqual(policy.permitted(expression, {"MIT", "BSD-3-Clause"}), expected)
+
+    def test_an_unknown_text_needs_a_person_who_read_it(self) -> None:
+        unknown = component("one", {"license": {"name": "sha256:ab"}})
+        read = {"package": "one", "text": "sha256:ab", "licence": "MIT", "reason": "read"}
+        self.assertEqual(self.problems(unknown), ["one 1.0: sha256:ab"])
+        self.assertEqual(self.problems(unknown, read=(read,)), [])
+        self.assertEqual(self.problems(unknown, read=({**read, "text": "sha256:cd"},)), ["one 1.0: sha256:ab"])
+
+    def test_our_own_modules_and_what_other_tools_check_are_left_out(self) -> None:
+        own = component("github.com/i3-inidin/Mycelvion/libs/go-wire")
+        self.assertEqual(self.problems(own, component("ring", kind="cargo"), component("base-files", kind="deb")), [])
+
+
+class Files(unittest.TestCase):
+    """The files the rules come from."""
+
+    def test_the_files_can_be_read(self) -> None:
+        self.assertIn("AGPL-3.0-only", policy.allowed_licences())
+        self.assertLessEqual(set(policy.exceptions()), {"licence", "vulnerability"})
+
+
+if __name__ == "__main__":
+    unittest.main()

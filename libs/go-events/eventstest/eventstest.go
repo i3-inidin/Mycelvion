@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	image = "nats:2.15.4-alpine3.25@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523"
+	image = "nats:2.15.4-scratch@sha256:0991889c3f87631b510ecdf0cd0a93cc119bd4107c07f992419a1bd9349c6f7f"
 	// server is the name in the server's certificate, administrator the workload that creates
 	// streams and consumers.
 	server, administrator = "k18-nats", "k18-setup"

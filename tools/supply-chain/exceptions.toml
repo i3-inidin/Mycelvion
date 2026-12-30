@@ -1,0 +1,18 @@
+# What we live with for a time (guideline 6.4). The summary of every run shows these entries.
+# Licence: AGPL-3.0-only
+#
+# [[vulnerability]]  one finding ("name"), or everything found in one file of an image ("path"), in
+#                    the targets whose name begins with "target"; "until" is at most 90 days away
+# [[licence]]        a licence text the scanner does not know, by its digest, and what a person read
+
+[[vulnerability]]
+target = "postgres:"
+path = "/usr/local/bin/gosu"
+reason = "gosu gives up root when the image starts and reads nothing from outside, so nobody can reach the faults of its Go library. The stand starts the image without root, so gosu runs only in tests"
+until = 2027-03-30
+
+[[licence]]
+package = "github.com/jackc/pgx/v5"
+text = "sha256:4b9071daf5f9975eb936c370200709bb7433862c5d4a32d21db65620133f4a8e"
+licence = "MIT"
+reason = "pgproto3/notice_response.go of 5.11.0: source code under the licence of the module, which the scanner takes for a licence because of its name"

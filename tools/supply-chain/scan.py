@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Describes what comes from others and checks it (guideline 6.4).
+
+For every target it writes a bill of materials (CycloneDX) with syft, looks for known
+vulnerabilities with grype and judges both with policy.py.
+Usage: tools/supply-chain/scan.py --results <directory> <target>...
+  repository           the lock files and the actions of the workflows
+  services/<unit>      the image that tools/containers/build.sh made of it
+  <image>@sha256:...   a pinned program that is not ours
+Licence: AGPL-3.0-only
+"""
+
+import argparse
+import datetime
+import json
+import os
+import subprocess
+import sys
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import policy
+
+ROOT = Path(__file__).resolve().parents[2]
+SETTINGS = {
+    "GRYPE_CHECK_FOR_APP_UPDATE": "false",
+    "SYFT_CHECK_FOR_APP_UPDATE": "false",
+    # A lock file does not name licences; they are in the module itself.
+    "SYFT_GOLANG_SEARCH_REMOTE_LICENSES": "true",
+    "SYFT_GOLANG_USE_PACKAGES_LIB": "false",
+    "SYFT_JAVASCRIPT_SEARCH_REMOTE_LICENSES": "true",
+}
+# What the bill of materials of an image must name, by the manifest of the unit inside it.
+BUILT_FROM = {"go.mod": "pkg:golang/", "Cargo.toml": "pkg:cargo/", "package.json": "pkg:npm/"}
+
+
+@dataclass
+class Result:
+    """What was found in one target."""
+
+    target: str
+    packages: int = 0
+    problems: list[str] = field(default_factory=list)
+    accepted: list[str] = field(default_factory=list)
+    listed: list[policy.Finding] = field(default_factory=list)
+
+
+def tag() -> str:
+    """Return the tag build.sh gives the images."""
+    command = ["git", "rev-parse", "--short=12", "HEAD"]
+    commit = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    return os.environ.get("IMAGE_TAG") or commit
+
+
+def described(target: str) -> tuple[str, str]:
+    """Return the name of a target and where syft reads it."""
+    if target == "repository":
+        return target, "dir:."
+    if target.startswith("services/"):
+        name = target.removeprefix("services/")
+        return name, f"docker:mycelvion/{name}:{tag()}"
+    return target.split("@")[0], f"registry:{target}"
+
+
+def scanned(source: str, name: str, results: Path) -> tuple[dict, dict]:
+    """Return the bill of materials of a source and the report about it."""
+    stem = name.replace("/", "_").replace(":", "_")
+    bill, report = results / f"{stem}.cdx.json", results / f"{stem}.vulnerabilities.json"
+    environment = {**os.environ, **SETTINGS}
+    for command in (
+        ["syft", "scan", source, "--quiet", "--source-name", name, "--output", f"cyclonedx-json={bill}"],
+        ["grype", f"sbom:{bill}", "--quiet", "--output", "json", "--file", str(report)],
+    ):
+        subprocess.run(command, cwd=ROOT, env=environment, check=True)
+    return tuple(json.loads(path.read_text(encoding="utf-8")) for path in (bill, report))
+
+
+def packages(bill: dict) -> int:
+    """Count what a bill of materials names besides the single files of an image."""
+    return sum(component["type"] != "file" for component in bill.get("components", []))
+
+
+def missing_content(target: str, bill: dict) -> list[str]:
+    """Return a problem if an image does not say what its program is built from."""
+    kinds = [kind for manifest, kind in BUILT_FROM.items() if (ROOT / target / manifest).is_file()]
+    if not target.startswith("services/") or any(
+        component.get("purl", "").startswith(tuple(kinds)) for component in bill.get("components", [])
+    ):
+        return []
+    return [f"the bill of materials names nothing of {' or '.join(kinds)}, so nobody can look for its faults"]
+
+
+def judged(target: str, name: str, bill: dict, report: dict, valid: list[policy.Accepted]) -> Result:
+    """Apply the rules to one target."""
+    result = Result(name, packages(bill), missing_content(target, bill))
+    if target == "repository" or target.startswith("services/"):
+        read = policy.exceptions().get("licence", [])
+        result.problems += policy.licence_problems(bill, policy.allowed_licences(), read)
+    for finding in policy.findings(name, report):
+        if entry := next((each for each in valid if each.covers(finding)), None):
+            result.accepted.append(f"{finding} until {entry.until}: {entry.reason}")
+        elif finding.stops:
+            result.problems.append(str(finding))
+        else:
+            result.listed.append(finding)
+    return result
+
+
+def summary(results: list[Result], faulty: list[str], remarks: list[str]) -> str:
+    """Return the outcome as Markdown; nothing that was found is left out."""
+    lines = ["### What comes from others", "", "| Target | Packages | Stops | Accepted for a time | Listed |"]
+    lines.append("|---|---|---|---|---|")
+    for each in results:
+        ratings = Counter(finding.severity.lower() for finding in each.listed)
+        listed = ", ".join(f"{count} {rating}" for rating, count in ratings.most_common()) or "0"
+        lines.append(f"| {each.target} | {each.packages} | {len(each.problems)} | {len(each.accepted)} | {listed} |")
+    for heading, notes in (("Faulty exceptions", faulty), ("Exceptions to look at", remarks)):
+        if notes:
+            lines += ["", f"**{heading}**", "", *(f"- {note}" for note in notes)]
+    for each in results:
+        for heading, notes in (
+            ("stops", each.problems),
+            ("accepted for a time", each.accepted),
+            ("listed: rated lower, or no version without it yet", sorted(map(str, each.listed))),
+        ):
+            if notes:
+                opened = " open" if heading == "stops" else ""
+                lines += ["", f"<details{opened}><summary>{each.target}: {heading} ({len(notes)})</summary>", ""]
+                lines += [*(f"- {note}" for note in notes), "", "</details>"]
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    """Look at every target and return 1 if something stops the change."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--results", required=True, type=Path, help="directory for the reports")
+    parser.add_argument("targets", nargs="+")
+    arguments = parser.parse_args()
+    arguments.results.mkdir(parents=True, exist_ok=True)
+    today = datetime.datetime.now(tz=datetime.UTC).date()
+    valid, faulty, remarks = policy.accepted(policy.exceptions().get("vulnerability", []), today)
+    results = []
+    for target in arguments.targets:
+        name, source = described(target)
+        results.append(judged(target, name, *scanned(source, name, arguments.results.resolve()), valid))
+        for problem in results[-1].problems:
+            print(f"::error::{name}: {problem}")
+        print(f"looked at {name}, {results[-1].packages} packages", flush=True)
+    text = summary(results, faulty, remarks)
+    print(text)
+    if place := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(place).open("a", encoding="utf-8") as file:
+            file.write(text)
+    for entry in faulty:
+        print(f"::error file=tools/supply-chain/exceptions.toml::{entry}")
+    return int(bool(faulty) or any(each.problems for each in results))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

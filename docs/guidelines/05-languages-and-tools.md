@@ -35,7 +35,7 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 - Version: one of the two supported Go releases; pinned in `go.mod`.
 - Format: `gofmt` and `goimports`.
 - Lint: `golangci-lint` with `govet`, `staticcheck`, `errcheck`, `gosec`, `revive`, `funlen` (80 lines), `gocyclo` (15), `nestif` (4); the configuration for every module is [`.golangci.yml`](../../.golangci.yml).
-- Supply chain: `govulncheck`.
+- Supply chain: `govulncheck`; the licences and known vulnerabilities of all modules in the lock file (chapter 6.4).
 - Allowed modules: the standard library first, then the list in [ADR-0041](../decisions/ADR-0041.md).
 - A library's package sits in the root of its module (`libs/go-problem` is imported as `.../libs/go-problem`); a service keeps the `src/` skeleton of chapter 1.2.
 
@@ -52,6 +52,7 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 - `.github/workflows/units.yml` checks every service, library and tool a change touches, and everything that depends on it; `tools/ci/changed_units.py` works out the list. A change to a toolchain, a lint rule or CI itself runs all of them.
 - Units share jobs, because GitHub runs only a few jobs at a time for the whole repository: `changed_units.py` opens another job only when the checks of one would take longer than about five minutes. A job checks its units one after the other, goes on when one fails, and ends with the result and the time of each.
 - A change to a contract, a library, the trust kernel, a `unit.json` or CI also runs the whole platform: `tools/stand` starts all units from their images and checks how they work together ([ADR-0043](../decisions/ADR-0043.md)). A change inside any other service runs only that service.
+- When a change touches a lock file, an action, a base image or a pinned program, `units.yml` also calls `.github/workflows/supply-chain.yml` (chapter 6.4). `units result` stands for all of it.
 - `tools/ci/check-go.sh <directory>` and `tools/ci/check-rust.sh <directory>` run all checks of one unit and report every failure at once; `tools/ci/check-units.sh go|rust <directory>...` does it for several. When a formatter or a lock file tool would change files, CI offers the difference as the artifact `fixes-…`; `git apply fixes.patch` takes it over.
 - Shell scripts, secrets and commit messages are checked for the whole repository (`.github/workflows/guidelines.yml`).
 
