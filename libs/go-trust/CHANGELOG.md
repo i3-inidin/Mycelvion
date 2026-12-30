@@ -18,7 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Package `contracttest`: a check of every contract a unit provides, for the tests of each component.
 - Stand-in for the collector of K15; `contracttest` checks that a unit reports to it and names nobody.
 - Decisions about many resources with a data class and the marks of an agent session, which only the session proxy of K06 may send.
-- Package `catalogue`: the data classes and sensitivity labels of K03, followed as long as the unit runs.
+- Package `catalogue`: the data classes and sensitivity labels of K03, followed as long as the unit runs; all classes by rank with their descriptions.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
 
