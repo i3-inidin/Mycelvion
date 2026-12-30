@@ -19,6 +19,9 @@ import (
 // ErrKey is wrapped by every error about a key that cannot be used.
 var ErrKey = errors.New("key is not usable")
 
+// verifyOnly is the state of a key version that the key service no longer signs with.
+const verifyOnly = "verify_only"
+
 // encoding is unpadded base64url that refuses non-zero trailing bits, so every value has one form.
 var encoding = base64.RawURLEncoding.Strict()
 
@@ -101,6 +104,9 @@ func (k PublicKey) Thumbprint() string {
 // toJWK returns the JSON form of the key.
 func (k PublicKey) toJWK() jwk {
 	form := jwk{KeyID: k.KeyID, Algorithm: k.Algorithm, Use: "sig"}
+	if !k.Active {
+		form.State = verifyOnly
+	}
 	switch key := k.key.(type) {
 	case *mldsa.PublicKey:
 		form.KeyType, form.Public = "AKP", encoding.EncodeToString(key.Bytes())
@@ -149,7 +155,7 @@ func (k *PublicKey) UnmarshalJSON(data []byte) error {
 	if form.Algorithm != "" && form.Algorithm != result.Algorithm {
 		return fmt.Errorf("algorithm %.20q does not fit the key: %w", form.Algorithm, ErrKey)
 	}
-	result.Active = form.State != "verify_only"
+	result.Active = form.State != verifyOnly
 	*k = result
 	return nil
 }

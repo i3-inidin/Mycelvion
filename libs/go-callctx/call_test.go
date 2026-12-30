@@ -59,3 +59,18 @@ func TestIncompleteContextIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestCallOnOwnAccountHasNoToken(t *testing.T) {
+	call := NewCall("operations")
+	call.Token = &Token{Subject: person}
+	ctx, cancel := With(context.Background(), call)
+	defer cancel()
+	own, end := OnOwnAccount(ctx)
+	defer end()
+	if found, inRun := From(own); !inRun || found.Token != nil || found.Run != call.Run {
+		t.Errorf("own call %+v", found)
+	}
+	if kept, _ := From(ctx); kept.Token == nil {
+		t.Error("the token is gone from the call itself")
+	}
+}

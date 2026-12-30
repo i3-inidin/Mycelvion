@@ -2,13 +2,17 @@
 
 ## Purpose
 
-What every Go component needs from the trust kernel, so that failing closed exists once: evidence before effect ([I-03](../../docs/01-high-level-design.md)) and the halt state ([K14 LLD](../../docs/components/K14-kill-switch/lld.md) 3.1). Consumers: every Go service.
+What every Go component needs from the trust kernel, so that failing closed exists once: evidence before effect ([I-03](../../docs/01-high-level-design.md)), the halt state ([K14 LLD](../../docs/components/K14-kill-switch/lld.md) 3.1), keys ([K18 LLD](../../docs/components/K18-keys-package-operations/lld.md) 4), tokens ([K02 LLD](../../docs/components/K02-identity/lld.md) 4 to 6) and decisions ([K03 LLD](../../docs/components/K03-access-decision/lld.md) 3). Consumers: every Go service.
 
 | Package | What it does |
 |---|---|
+| `trust` | Connects a unit with the parts below, from its settings |
 | `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `go-service` |
 | `halt` | Follows K14's state and decides from memory whether a call may start |
-| `trusttest` | Stand-ins for K13 and K14 in tests; they serve the real contracts and check what they get |
+| `keys` | Signs with the keys of a purpose, gives verification keys, seals data with keys that K18 wraps |
+| `tokens` | Gets tokens for calls from K02, and has the verification keys and the cut-off list for those of callers |
+| `decision` | Asks K03 whether the person behind a call may do something |
+| `trusttest` | Stand-ins for K02, K03, K13, K14 and K18 in tests, and units that run against them |
 
 ## Contracts
 
@@ -17,7 +21,10 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `k13.evidence.v1` | 0.2 | called |
 | `k13.event-types.v1` | 0.34 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.3 | called |
-| `errors.reasons.v1` | 0.4 | errors `halted.evidence`, `halted.halt`, `halted.halt_state` |
+| `k18.key-service.v1` | 0.5 | called |
+| `k02.identity.v1` | 0.13 | called |
+| `k03.decision.v1` | 0.3 | called |
+| `errors.reasons.v1` | 0.4 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
 
 ## Run locally
 
@@ -29,12 +36,18 @@ Not a program.
 
 ## Configuration
 
-None; the service passes addresses and catalogue.
+`trust.Connect` reads the settings of the unit for each part it connects, with the prefix of the component (`MYCELVION_<KNN>_`):
+
+| Setting | Meaning |
+|---|---|
+| `K02_ADDRESS`, `K03_ADDRESS`, `K13_ADDRESS`, `K14_ADDRESS`, `K18_ADDRESS` | Address of the component, `https://…` without a path |
+| `ISSUER` | Issuer that access tokens must name |
 
 ## Operations
 
-- `halt.Follower.Current` is a condition for the readiness of a unit: without a halt state it is not ready.
-- The follower logs every new version of the state, and once when it loses the stream.
+- A unit is ready only with a current halt state and a current list of revocations. K13, K14, K18 and K22 are ready without the list, because K02 needs them first.
+- The follower logs every new version of the halt state, and once when it loses the stream. A list of revocations that cannot be read is logged once.
+- Verification keys are read again after a minute and used for at most five.
 
 ## Security notes
 
@@ -42,4 +55,9 @@ None; the service passes addresses and catalogue.
 - When K13 refuses a component as a writer, that is a halt too: the component cannot give evidence.
 - Until the first halt state, and 30 seconds after the last confirmed one, every call halts. A state older than the known one is not a confirmation, because it could lack a halt.
 - A halt names its scope and identifier only in the log. The caller learns that it is halted, not why.
+- K18 gets a hash, the external μ or a short statement, never the content. Every signature is verified before it is used.
+- Data keys stay in memory for at most five minutes. Sealed data opens only at the place it was sealed for.
+- The token of a person goes only where a contract takes one. K18 gets it only for the person's own rings.
+- The key that tokens are bound to is made at the start and never leaves the memory of the unit.
+- A denial of K03 is recorded by K03; the refusal carries that entry and gets no second one.
 - `trusttest` is only for tests; no service imports it outside of test files.

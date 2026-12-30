@@ -108,6 +108,10 @@ func TestValidTokenGivesItsClaims(t *testing.T) {
 	if found, ok := token.Agent(); !ok || found != agent || token.Subject != person {
 		t.Errorf("agent %s for %s", found, token.Subject)
 	}
+	if token.Acting() != agent || (&Token{}).Acting() != "" ||
+		(&Token{Actor: &Actor{Subject: "s-k05"}}).Acting() != "s-k05" {
+		t.Error("who acts is read wrongly")
+	}
 	if !token.HasScope("knowledge:read") || token.HasScope("knowledge:write") {
 		t.Error("the scope is read wrongly")
 	}

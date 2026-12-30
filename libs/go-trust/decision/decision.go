@@ -1,0 +1,129 @@
+// Package decision asks K03 whether the person behind a call may do something (K03 LLD; contract
+// k03.decision.v1). K03 takes person, agent and delegation from the forwarded token. Without an
+// answer nothing is allowed.
+package decision
+
+import (
+	"context"
+	_ "embed"
+	"fmt"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+const (
+	timeout = 2 * time.Second
+	allow   = "allow"
+	// maxBatch is the number of resources K03 decides in one call.
+	maxBatch = 1000
+)
+
+//go:embed generated/k03.decision.v1.json
+var decisionContract []byte
+
+// Contract is the interface of K03.
+var Contract = contract.MustLoad(decisionContract)
+
+// Provider describes K03 for a client.
+func Provider(address string) client.Provider {
+	return client.Provider{
+		Workload: "k03", Address: address, Contract: Contract, Failure: "halted.provider", Timeout: timeout,
+	}
+}
+
+// Resource is what the person wants to use.
+type Resource struct {
+	// Type is an entity type of the policy schema, e.g. KnowledgeSpace.
+	Type string `json:"type"`
+	ID   string `json:"id"`
+	// Attributes are those the caller knows; K03 adds the rest.
+	Attributes map[string]any `json:"attributes,omitzero"`
+}
+
+// Question is an action on one resource.
+type Question struct {
+	Action       string   `json:"action"`
+	Resource     Resource `json:"resource"`
+	DataClass    string   `json:"data_class,omitzero"`
+	AmountCents  int64    `json:"amount_cents,omitzero"`
+	SecondPerson bool     `json:"second_person,omitzero"`
+	TaskGrant    wire.ID  `json:"task_grant,omitzero"`
+}
+
+// Decision is the answer of K03 with the entry that proves it.
+type Decision struct {
+	ID            wire.ID          `json:"id"`
+	Result        string           `json:"result"`
+	Rules         []string         `json:"rules"`
+	PolicyVersion string           `json:"policy_version"`
+	ValidUntil    wire.Timestamp   `json:"valid_until"`
+	Evidence      wire.EvidenceRef `json:"evidence"`
+}
+
+// Allowed reports whether the action may take place.
+func (d Decision) Allowed() bool { return d.Result == allow }
+
+// Batch is the answer for many resources: one result per resource, in their order.
+type Batch struct {
+	ID            wire.ID          `json:"id"`
+	Results       []bool           `json:"results"`
+	Rules         [][]string       `json:"rules"`
+	PolicyVersion string           `json:"policy_version"`
+	Evidence      wire.EvidenceRef `json:"evidence"`
+}
+
+// Client asks for decisions.
+type Client struct {
+	calls     *client.Client
+	catalogue *problem.Catalogue
+}
+
+// NewClient returns a client of K03. The calls are for Provider and need a source of tokens.
+func NewClient(calls *client.Client, catalogue *problem.Catalogue) *Client {
+	return &Client{calls, catalogue}
+}
+
+// Decide returns the decision. A denial is a decision and no error.
+func (c *Client) Decide(ctx context.Context, question Question) (Decision, error) {
+	var decided Decision
+	if _, err := c.calls.Call(ctx, "decide", client.Input{Body: question}, &decided); err != nil {
+		return Decision{}, err
+	}
+	return decided, nil
+}
+
+// Require returns nil only when the action is allowed. A denial becomes forbidden.denied with the
+// entry of K03, so the component writes no second one.
+func (c *Client) Require(ctx context.Context, question Question) error {
+	decided, err := c.Decide(ctx, question)
+	if err != nil {
+		return err
+	}
+	if !decided.Allowed() {
+		return c.catalogue.New("forbidden.denied", problem.WithEvidence(decided.Evidence),
+			problem.WithCause(fmt.Errorf("k03 decision %s denies %s", decided.ID, question.Action)))
+	}
+	return nil
+}
+
+// DecideAll decides an action for many resources with the same policy version (I-04).
+func (c *Client) DecideAll(ctx context.Context, action string, resources []Resource) (Batch, error) {
+	if len(resources) == 0 || len(resources) > maxBatch {
+		return Batch{}, c.catalogue.New("internal.unexpected",
+			problem.WithCause(fmt.Errorf("decision for %d resources", len(resources))))
+	}
+	body := map[string]any{"action": action, "items": resources}
+	var decided Batch
+	if _, err := c.calls.Call(ctx, "decideBatch", client.Input{Body: body}, &decided); err != nil {
+		return Batch{}, err
+	}
+	if len(decided.Results) != len(resources) {
+		return Batch{}, c.catalogue.New("internal.bad_response",
+			problem.WithCause(fmt.Errorf("k03 decided %d of %d resources", len(decided.Results), len(resources))))
+	}
+	return decided, nil
+}

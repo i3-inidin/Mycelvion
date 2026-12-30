@@ -1,0 +1,195 @@
+// Tests of getting and verifying tokens against a stand-in for K02 that issues real ones.
+
+package tokens_test
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+const (
+	person = wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp41")
+	target = "https://k09.test/v1/retrievals"
+)
+
+// calls returns the client with which a component calls K02.
+func calls(t *testing.T, kernel *trusttest.Kernel, component string) *client.Client {
+	t.Helper()
+	return kernel.Client(component, tokens.Provider(kernel.Issuer.Address), nil)
+}
+
+// source returns the source of tokens of a component.
+func source(t *testing.T, kernel *trusttest.Kernel, component string) *tokens.Source {
+	t.Helper()
+	key, err := jose.GenerateLocalSigner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tokens.NewSource(
+		calls(t, kernel, component), kernel.Issuer.Address, servicetest.Catalogue(t, component), key)
+}
+
+// receive returns the call a component gets when a session calls it, with the verified token.
+func receive(t *testing.T, kernel *trusttest.Kernel, component string, session *trusttest.Session) callctx.Call {
+	t.Helper()
+	call := callctx.NewCall("answer-question")
+	call.Caller = "k05"
+	text, key, err := session.Token(t.Context(), call, component)
+	if err != nil {
+		t.Fatal(err)
+	}
+	call.Token, err = kernel.Issuer.Verifier(component).Verify(request(t, text, key))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return call
+}
+
+// request returns a request with a token and its proof.
+func request(t *testing.T, token string, key *jose.LocalSigner) *http.Request {
+	t.Helper()
+	made := httptest.NewRequest(http.MethodPost, target, nil)
+	if err := callctx.Authorize(t.Context(), made, token, key); err != nil {
+		t.Fatal(err)
+	}
+	return made
+}
+
+func TestThePersonStaysTheSubjectOfTheNextToken(t *testing.T) {
+	kernel := trusttest.New(t)
+	call := receive(t, kernel, "k09", kernel.Issuer.Session(callctx.Token{Subject: person, Area: "sales"}))
+	ctx, cancel := callctx.With(t.Context(), call)
+	defer cancel()
+	own := source(t, kernel, "k09")
+	text, key, err := own.Token(ctx, call, "k03")
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := kernel.Issuer.Verifier("k03").Verify(request(t, text, key))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Subject != person || next.Area != "sales" || next.Client != "s-k09" || next.Acting() != "" {
+		t.Errorf("next token %+v", next)
+	}
+	if again, _, err := own.Token(ctx, call, "k03"); err != nil || again != text {
+		t.Errorf("the token was not used again: %v", err)
+	}
+	if _, _, err := own.Token(ctx, call, "k13"); err != nil || len(kernel.Issuer.Issued()) != 2 {
+		t.Errorf("%d tokens for two components, %v", len(kernel.Issuer.Issued()), err)
+	}
+}
+
+func TestAComponentGetsATokenOfItsOwn(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	call, _ := callctx.From(ctx)
+	if _, _, err := source(t, kernel, "k09").Token(ctx, call, "k03"); err != nil {
+		t.Fatal(err)
+	}
+	if issued := kernel.Issuer.Issued(); len(issued) != 1 || issued[0].Subject != "s-k09" {
+		t.Errorf("issued %+v", issued)
+	}
+}
+
+func TestRefusalAndHaltOfTheTokenEndpointDiffer(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	call, _ := callctx.From(ctx)
+	for failure, expected := range map[string]string{
+		"invalid_grant": "k09.forbidden.denied", "temporarily_unavailable": "k09.halted.provider",
+	} {
+		kernel.Issuer.Fail(failure)
+		_, _, err := source(t, kernel, "k09").Token(ctx, call, "k03")
+		found, isProblem := problem.As(err)
+		if !isProblem || found.Code != expected {
+			t.Errorf("%s gives %v", failure, err)
+		}
+	}
+}
+
+// revocations returns the cut-off list of a component.
+func revocations(t *testing.T, kernel *trusttest.Kernel) *tokens.Revocations {
+	t.Helper()
+	return tokens.NewRevocations(calls(t, kernel, "k09"), slog.New(slog.DiscardHandler))
+}
+
+func TestARevokedTokenIsRefused(t *testing.T) {
+	kernel := trusttest.New(t)
+	list := revocations(t, kernel)
+	verifier := &callctx.Verifier{
+		Issuer: kernel.Issuer.Address, Audience: "k09", Cutoffs: list,
+		Keys: tokens.Keys(calls(t, kernel, "k09")).KeySet,
+	}
+	session := kernel.Issuer.Session(callctx.Token{Subject: person})
+	verify := func() error {
+		text, key, err := session.Token(t.Context(), callctx.Call{Caller: "k05"}, "k09")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = verifier.Verify(request(t, text, key))
+		return err
+	}
+	if err := verify(); !errors.Is(err, callctx.ErrUnverifiable) {
+		t.Errorf("without a list a token gives %v", err)
+	}
+	if err := list.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(); err != nil {
+		t.Errorf("valid token: %v", err)
+	}
+	kernel.Issuer.Revoke("principal", string(person))
+	if err := list.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify(); !errors.Is(err, callctx.ErrToken) {
+		t.Errorf("a revoked token gives %v", err)
+	}
+}
+
+func TestAnOldListDecidesNothing(t *testing.T) {
+	kernel, now := trusttest.New(t), time.Now()
+	list := revocations(t, kernel)
+	list.SetClock(func() time.Time { return now })
+	if err := list.Poll(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(59 * time.Second)
+	if err := list.Current(); err != nil {
+		t.Errorf("list of 59 seconds: %v", err)
+	}
+	now = now.Add(time.Second)
+	if _, err := list.RevokedBefore(t.Context(), "area", "sales"); err == nil || list.Current() == nil {
+		t.Error("a list of one minute still decides")
+	}
+}
+
+func TestRunReadsTheListAtOnceAndEndsWithItsContext(t *testing.T) {
+	kernel := trusttest.New(t)
+	list := revocations(t, kernel)
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan error, 1)
+	go func() { ended <- list.Run(ctx) }()
+	for end := time.Now().Add(20 * time.Second); list.Current() != nil; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the list is never read")
+		}
+	}
+	stop()
+	if err := <-ended; err != nil {
+		t.Errorf("ordered end gives %v", err)
+	}
+}

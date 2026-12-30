@@ -1,0 +1,1302 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k03-decision.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k03.decision.v1",
+ "version": "0.3.1",
+ "consumers": [
+  "k01",
+  "k04",
+  "k05",
+  "k07",
+  "k09",
+  "k10",
+  "k11",
+  "k12",
+  "k13",
+  "k14",
+  "k17",
+  "k18",
+  "k19"
+ ],
+ "operations": [
+  {
+   "id": "listDecisions",
+   "method": "GET",
+   "path": "/v1/decisions",
+   "summary": "Decisions of a run, for reviewers (permission audit.read on the area)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listDecisions.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listDecisions.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "run",
+     "in": "query",
+     "required": true,
+     "schema": "op.listDecisions.parameter.run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listDecisions.200"
+    },
+    "403": {
+     "application/problem+json": "op.listDecisions.403"
+    }
+   }
+  },
+  {
+   "id": "decide",
+   "method": "POST",
+   "path": "/v1/decisions",
+   "summary": "Decide one request (action on one resource)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.decide.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.decide.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.decide.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.decide.200"
+    },
+    "400": {
+     "application/problem+json": "op.decide.400"
+    },
+    "503": {
+     "application/problem+json": "op.decide.503"
+    }
+   }
+  },
+  {
+   "id": "decideBatch",
+   "method": "POST",
+   "path": "/v1/decisions/batch",
+   "summary": "Decide up to 1,000 resources for the same action, per hit (I-04)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideBatch.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.decideBatch.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.decideBatch.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.decideBatch.200"
+    },
+    "400": {
+     "application/problem+json": "op.decideBatch.400"
+    },
+    "503": {
+     "application/problem+json": "op.decideBatch.503"
+    }
+   }
+  },
+  {
+   "id": "explainDecision",
+   "method": "GET",
+   "path": "/v1/decisions/{decision}/explanation",
+   "summary": "Full reasoning of one decision, for reviewers (audit.read) and for the person concerned",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "decision",
+     "in": "path",
+     "required": true,
+     "schema": "op.explainDecision.parameter.decision"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.explainDecision.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.explainDecision.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.explainDecision.200"
+    },
+    "403": {
+     "application/problem+json": "op.explainDecision.403"
+    },
+    "404": {
+     "application/problem+json": "op.explainDecision.404"
+    }
+   }
+  },
+  {
+   "id": "getCatalogues",
+   "method": "GET",
+   "path": "/v1/catalogues",
+   "summary": "Current purpose and data class catalogues (structure of k03-catalogues.yaml)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getCatalogues.200"
+    }
+   }
+  },
+  {
+   "id": "listPolicySets",
+   "method": "GET",
+   "path": "/v1/policy-sets",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listPolicySets.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listPolicySets.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "area",
+     "in": "query",
+     "required": false,
+     "schema": "op.listPolicySets.parameter.area"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listPolicySets.200"
+    }
+   }
+  },
+  {
+   "id": "proposePolicySet",
+   "method": "POST",
+   "path": "/v1/policy-sets",
+   "summary": "Propose a new version of an area policy set (state proposed)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposePolicySet.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposePolicySet.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.proposePolicySet.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.proposePolicySet.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.proposePolicySet.201"
+    },
+    "400": {
+     "application/problem+json": "op.proposePolicySet.400"
+    },
+    "403": {
+     "application/problem+json": "op.proposePolicySet.403"
+    },
+    "503": {
+     "application/problem+json": "op.proposePolicySet.503"
+    }
+   }
+  },
+  {
+   "id": "approvePolicySet",
+   "method": "POST",
+   "path": "/v1/policy-sets/{set}/approvals",
+   "summary": "Approval by a second person (not the proposer)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "set",
+     "in": "path",
+     "required": true,
+     "schema": "op.approvePolicySet.parameter.set"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.approvePolicySet.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.approvePolicySet.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.approvePolicySet.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.approvePolicySet.200"
+    },
+    "403": {
+     "application/problem+json": "op.approvePolicySet.403"
+    },
+    "409": {
+     "application/problem+json": "op.approvePolicySet.409"
+    },
+    "503": {
+     "application/problem+json": "op.approvePolicySet.503"
+    }
+   }
+  },
+  {
+   "id": "activatePolicySet",
+   "method": "POST",
+   "path": "/v1/policy-sets/{set}/activation",
+   "summary": "Put an approved version into shadow mode or make it active",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "set",
+     "in": "path",
+     "required": true,
+     "schema": "op.activatePolicySet.parameter.set"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.activatePolicySet.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.activatePolicySet.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.activatePolicySet.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.activatePolicySet.200"
+    },
+    "403": {
+     "application/problem+json": "op.activatePolicySet.403"
+    },
+    "409": {
+     "application/problem+json": "op.activatePolicySet.409"
+    },
+    "503": {
+     "application/problem+json": "op.activatePolicySet.503"
+    }
+   }
+  },
+  {
+   "id": "shadowReport",
+   "method": "GET",
+   "path": "/v1/policy-sets/{set}/shadow-report",
+   "summary": "Differences between the active and the shadow version since shadow mode started",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "set",
+     "in": "path",
+     "required": true,
+     "schema": "op.shadowReport.parameter.set"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.shadowReport.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.shadowReport.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.shadowReport.200"
+    },
+    "403": {
+     "application/problem+json": "op.shadowReport.403"
+    }
+   }
+  },
+  {
+   "id": "health",
+   "method": "GET",
+   "path": "/v1/health",
+   "summary": "",
+   "security": [],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.health.200"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k03-decision.Decision": {
+    "type": "object",
+    "required": [
+     "id",
+     "result",
+     "policy_version",
+     "evidence"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny"
+      ]
+     },
+     "step": {
+      "description": "Step of the fixed order that ended the decision (K03 LLD 3.1); only in explanations and to the crossing for its own evidence",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7
+     },
+     "rules": {
+      "description": "IDs of the policies that determined the result",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "policy_version": {
+      "description": "Version of the combined policy (baseline, default, area sets)",
+      "type": "string"
+     },
+     "valid_until": {
+      "description": "The caller may reuse an allow for the same request until then (at most 10 s; never for typed actions)",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "op.listDecisions.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k03-decision.Decision"
+    }
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.listDecisions.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listDecisions.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listDecisions.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listDecisions.parameter.run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k03-decision.DecisionRequest": {
+    "type": "object",
+    "required": [
+     "action",
+     "resource"
+    ],
+    "properties": {
+     "action": {
+      "$ref": "#/$defs/k03-decision.Action"
+     },
+     "resource": {
+      "$ref": "#/$defs/k03-decision.Resource"
+     },
+     "data_class": {
+      "description": "Highest data class of the request's inputs (for model.use)",
+      "type": "string"
+     },
+     "amount_cents": {
+      "type": "integer"
+     },
+     "second_person": {
+      "type": "boolean"
+     },
+     "task_grant": {
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "k03-decision.Action": {
+    "description": "Cedar action id from k03.policy-schema.v1, e.g. read, model.use, mail.send",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_.-]{0,62}$"
+   },
+   "k03-decision.Resource": {
+    "type": "object",
+    "required": [
+     "type",
+     "id"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "Document",
+       "KnowledgeSpace",
+       "PersonalStore",
+       "Model",
+       "Target",
+       "PolicySet",
+       "AuditScope"
+      ]
+     },
+     "id": {
+      "type": "string",
+      "maxLength": 256
+     },
+     "attributes": {
+      "description": "Attributes the caller knows from its own index (e.g. area, data_class, readers, reader_persons, source for documents). K03 fills the rest from its own caches (K02, K04).\n",
+      "type": "object"
+     }
+    }
+   },
+   "op.decide.request": {
+    "$ref": "#/$defs/k03-decision.DecisionRequest"
+   },
+   "op.decide.200": {
+    "$ref": "#/$defs/k03-decision.Decision"
+   },
+   "op.decide.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decide.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decide.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.decide.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k03-decision.BatchRequest": {
+    "type": "object",
+    "required": [
+     "action",
+     "items"
+    ],
+    "properties": {
+     "action": {
+      "$ref": "#/$defs/k03-decision.Action"
+     },
+     "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/$defs/k03-decision.Resource"
+      }
+     }
+    }
+   },
+   "op.decideBatch.request": {
+    "$ref": "#/$defs/k03-decision.BatchRequest"
+   },
+   "k03-decision.BatchDecision": {
+    "type": "object",
+    "required": [
+     "id",
+     "results",
+     "policy_version",
+     "evidence"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "results": {
+      "description": "One entry per item in request order; true = allow",
+      "type": "array",
+      "items": {
+       "type": "boolean"
+      }
+     },
+     "rules": {
+      "description": "Per item, the determining rule IDs (same order)",
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "policy_version": {
+      "type": "string"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.decideBatch.200": {
+    "$ref": "#/$defs/k03-decision.BatchDecision"
+   },
+   "op.decideBatch.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideBatch.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.decideBatch.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.decideBatch.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k03-decision.Explanation": {
+    "type": "object",
+    "required": [
+     "decision",
+     "steps"
+    ],
+    "properties": {
+     "decision": {
+      "$ref": "#/$defs/k03-decision.Decision"
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "step",
+        "name",
+        "outcome"
+       ],
+       "properties": {
+        "step": {
+         "type": "integer"
+        },
+        "name": {
+         "type": "string",
+         "enum": [
+          "context",
+          "halt",
+          "principal",
+          "delegation",
+          "admission",
+          "policies",
+          "evidence"
+         ]
+        },
+        "outcome": {
+         "type": "string",
+         "enum": [
+          "passed",
+          "failed",
+          "skipped"
+         ]
+        },
+        "detail": {
+         "type": "string",
+         "maxLength": 200
+        }
+       }
+      }
+     },
+     "permits": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "forbids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "related": {
+      "description": "Decisions of K16 and K11 in the same run (references), for the combined view (ADR-0017)",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "component": {
+         "type": "string",
+         "enum": [
+          "k16",
+          "k11"
+         ]
+        },
+        "evidence": {
+         "$ref": "#/$defs/common.EvidenceRef"
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.explainDecision.200": {
+    "$ref": "#/$defs/k03-decision.Explanation"
+   },
+   "op.explainDecision.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.explainDecision.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.explainDecision.parameter.decision": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.explainDecision.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.explainDecision.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getCatalogues.200": {
+    "type": "object"
+   },
+   "k03-decision.PolicySet": {
+    "type": "object",
+    "required": [
+     "set",
+     "tier",
+     "version",
+     "state"
+    ],
+    "properties": {
+     "set": {
+      "type": "string"
+     },
+     "tier": {
+      "type": "string",
+      "enum": [
+       "baseline",
+       "default",
+       "area"
+      ]
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "version": {
+      "type": "integer"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "proposed",
+       "approved",
+       "shadow",
+       "active",
+       "superseded",
+       "rejected"
+      ]
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "signature": {
+      "$ref": "#/$defs/common.SignatureSet"
+     },
+     "proposed_by": {
+      "type": "string"
+     },
+     "approved_by": {
+      "type": "string"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "common.SignatureSet": {
+    "description": "Dual signature for everything verified longer than a year (coding guideline 7.3, K18 LLD 4.11): JWS JSON general serialization (RFC 7515, 7.2.1) with exactly one classical signature (ES256 or EdDSA) and one ML-DSA-65 signature (RFC 9964) over the same payload. The payload may be omitted (detached). Verifiers require both signatures.\n",
+    "type": "object",
+    "required": [
+     "signatures"
+    ],
+    "properties": {
+     "payload": {
+      "type": "string",
+      "contentEncoding": "base64url"
+     },
+     "signatures": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+       "type": "object",
+       "required": [
+        "protected",
+        "signature"
+       ],
+       "properties": {
+        "protected": {
+         "type": "string",
+         "contentEncoding": "base64url",
+         "description": "Header with alg and kid"
+        },
+        "signature": {
+         "type": "string",
+         "contentEncoding": "base64url"
+        }
+       },
+       "additionalProperties": false
+      }
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.listPolicySets.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k03-decision.PolicySet"
+    }
+   },
+   "op.listPolicySets.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listPolicySets.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listPolicySets.parameter.area": {
+    "$ref": "#/$defs/common.Area"
+   },
+   "k03-decision.PolicySetProposal": {
+    "type": "object",
+    "required": [
+     "set",
+     "area",
+     "policies",
+     "tests"
+    ],
+    "properties": {
+     "set": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "based_on": {
+      "type": "integer",
+      "description": "Version this proposal replaces"
+     },
+     "policies": {
+      "description": "Cedar policy text; every policy needs @id and @reason annotations",
+      "type": "string"
+     },
+     "tests": {
+      "description": "Test cases (same structure as contracts/k03-policies/tests); all must pass",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "expected",
+        "principal",
+        "action",
+        "resource",
+        "context"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "expected": {
+         "type": "string",
+         "enum": [
+          "allow",
+          "deny"
+         ]
+        },
+        "principal": {
+         "type": "string"
+        },
+        "action": {
+         "type": "string"
+        },
+        "resource": {
+         "type": "string"
+        },
+        "context": {
+         "type": "object"
+        }
+       }
+      }
+     },
+     "co_determination": {
+      "description": "The change concerns monitoring of employees; activation additionally needs the approval role of the employee representation, if configured",
+      "type": "boolean",
+      "default": false
+     }
+    }
+   },
+   "op.proposePolicySet.request": {
+    "$ref": "#/$defs/k03-decision.PolicySetProposal"
+   },
+   "op.proposePolicySet.201": {
+    "$ref": "#/$defs/k03-decision.PolicySet"
+   },
+   "op.proposePolicySet.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposePolicySet.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposePolicySet.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.proposePolicySet.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.proposePolicySet.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.proposePolicySet.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.approvePolicySet.request": {
+    "type": "object",
+    "required": [
+     "version",
+     "justification"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer"
+     },
+     "justification": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "op.approvePolicySet.200": {
+    "$ref": "#/$defs/k03-decision.PolicySet"
+   },
+   "op.approvePolicySet.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approvePolicySet.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approvePolicySet.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.approvePolicySet.parameter.set": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+   },
+   "op.approvePolicySet.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.approvePolicySet.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.activatePolicySet.request": {
+    "type": "object",
+    "required": [
+     "version",
+     "mode"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "shadow",
+       "active",
+       "rollback"
+      ]
+     }
+    }
+   },
+   "op.activatePolicySet.200": {
+    "$ref": "#/$defs/k03-decision.PolicySet"
+   },
+   "op.activatePolicySet.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activatePolicySet.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activatePolicySet.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.activatePolicySet.parameter.set": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+   },
+   "op.activatePolicySet.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.activatePolicySet.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k03-decision.ShadowReport": {
+    "type": "object",
+    "required": [
+     "since",
+     "compared"
+    ],
+    "properties": {
+     "since": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "compared": {
+      "type": "integer"
+     },
+     "newly_allowed": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "action": {
+         "type": "string"
+        },
+        "rule": {
+         "type": "string"
+        },
+        "count": {
+         "type": "integer"
+        }
+       }
+      }
+     },
+     "newly_denied": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "action": {
+         "type": "string"
+        },
+        "rule": {
+         "type": "string"
+        },
+        "count": {
+         "type": "integer"
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.shadowReport.200": {
+    "$ref": "#/$defs/k03-decision.ShadowReport"
+   },
+   "op.shadowReport.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.shadowReport.parameter.set": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+   },
+   "op.shadowReport.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.shadowReport.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k03-decision.Health": {
+    "type": "object",
+    "required": [
+     "state",
+     "policy_version"
+    ],
+    "properties": {
+     "state": {
+      "type": "string",
+      "enum": [
+       "ready",
+       "halted",
+       "degraded"
+      ]
+     },
+     "policy_version": {
+      "type": "string"
+     },
+     "facts_age_ms": {
+      "type": "integer"
+     }
+    }
+   },
+   "op.health.200": {
+    "$ref": "#/$defs/k03-decision.Health"
+   }
+  }
+ }
+}

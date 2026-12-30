@@ -1,0 +1,147 @@
+// Data keys and rings of the stand-in for K18.
+
+package trusttest
+
+import (
+	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// wrap encrypts a data key, normally a new one.
+func (v *Vault) wrap(_ context.Context, request *server.Request) (*server.Answer, error) {
+	var order struct {
+		Purpose string `json:"purpose"`
+		Ring    string `json:"ring"`
+		DataKey []byte `json:"data_key"`
+		Context string `json:"context"`
+	}
+	if err := request.Decode(&order); err != nil {
+		return nil, err
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	note, err := v.use("wrap", order.Purpose)
+	if err != nil {
+		return nil, err
+	}
+	name := order.Purpose + "/main@1"
+	if order.Ring != "" {
+		name = keyOf(order.Ring)
+	} else if err := v.addWrapping(name); err != nil {
+		return nil, err
+	}
+	key, known := v.wrapping[name]
+	if !known {
+		return nil, v.catalogue.New("invalid.not_found")
+	}
+	answer := map[string]any{"key": name, "journal": note}
+	if order.DataKey == nil {
+		order.DataKey = make([]byte, 32)
+		if _, err := rand.Read(order.DataKey); err != nil {
+			return nil, err
+		}
+		answer["plaintext"] = order.DataKey
+	}
+	//nolint:gosec // this cipher makes its own random nonce
+	answer["wrapped"] = key.Seal(nil, nil, order.DataKey, []byte(order.Context))
+	return server.JSON(http.StatusOK, answer), nil
+}
+
+// unwrap decrypts a data key.
+func (v *Vault) unwrap(_ context.Context, request *server.Request) (*server.Answer, error) {
+	var order struct {
+		Key     string `json:"key"`
+		Wrapped []byte `json:"wrapped"`
+		Context string `json:"context"`
+	}
+	if err := request.Decode(&order); err != nil {
+		return nil, err
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	purpose, _, _ := strings.Cut(order.Key, "/")
+	note, err := v.use("unwrap", purpose)
+	if err != nil {
+		return nil, err
+	}
+	key, known := v.wrapping[order.Key]
+	if !known {
+		return nil, v.catalogue.New("invalid.not_found")
+	}
+	plaintext, err := key.Open(nil, nil, order.Wrapped, []byte(order.Context))
+	if err != nil {
+		return nil, v.catalogue.New("invalid.request", problem.WithCause(err))
+	}
+	return server.JSON(http.StatusOK, map[string]any{
+		"plaintext": plaintext, "valid_until": wire.At(time.Now().Add(5 * time.Minute)), "journal": note,
+	}), nil
+}
+
+// create makes a ring.
+func (v *Vault) create(_ context.Context, request *server.Request) (*server.Answer, error) {
+	var order struct {
+		Purpose string    `json:"purpose"`
+		Area    wire.Area `json:"area"`
+		Ring    struct {
+			Holder    wire.Pseudonym `json:"holder"`
+			Year      int            `json:"year"`
+			Retention string         `json:"retention"`
+		} `json:"ring"`
+	}
+	if err := request.Decode(&order); err != nil {
+		return nil, err
+	}
+	ring := keys.Ring{
+		Purpose: order.Purpose, Holder: order.Ring.Holder, Year: order.Ring.Year, Retention: order.Ring.Retention,
+	}.ID()
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if _, err := v.use("create", order.Purpose); err != nil {
+		return nil, err
+	}
+	name := keyOf(ring)
+	if _, exists := v.wrapping[name]; exists {
+		// The only conflict among the shared codes; K18 has one of its own.
+		return nil, v.catalogue.New("conflict.idempotency")
+	}
+	if err := v.addWrapping(name); err != nil {
+		return nil, err
+	}
+	return server.JSON(http.StatusCreated, map[string]any{
+		"ref": name, "purpose": order.Purpose, "area": order.Area, "algorithm": "A256GCM", "state": "active",
+		"store": "test", "ring": ring, "created": wire.Now(),
+	}), nil
+}
+
+// addWrapping makes a wrapping key unless it exists. The caller holds the lock.
+func (v *Vault) addWrapping(name string) error {
+	if _, exists := v.wrapping[name]; exists {
+		return nil
+	}
+	secret := make([]byte, 32)
+	_, errRandom := rand.Read(secret)
+	block, errBlock := aes.NewCipher(secret)
+	if err := errors.Join(errRandom, errBlock); err != nil {
+		return err
+	}
+	key, err := cipher.NewGCMWithRandomNonce(block)
+	v.wrapping[name] = key
+	return err
+}
+
+// keyOf returns the key of a ring: k13.person/p-…/2026/standard has k13.person/p-…-2026-standard@1.
+func keyOf(ring string) string {
+	purpose, rest, _ := strings.Cut(ring, "/")
+	return purpose + "/" + strings.ReplaceAll(rest, "/", "-") + "@1"
+}

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
@@ -56,8 +57,9 @@ type Entry struct {
 	Fields any
 	// Persons holds the personal parts. K13 encrypts each under a key of its person.
 	Persons []Person
-	// Principal and Actor are only for K02 and K14, which write without a token of the person.
-	// For all others K13 takes them from the forwarded token.
+	// Principal and Actor are only for K02 and K14, which write without a token of the person; left
+	// empty, they are taken from the token in the call. For all others K13 takes them from the
+	// forwarded token.
 	Principal, Actor wire.Pseudonym
 }
 
@@ -72,12 +74,19 @@ type Writer struct {
 	calls     *client.Client
 	workload  string
 	catalogue *problem.Catalogue
+	direct    bool
 }
 
 // NewWriter returns the writer of a workload. The client is one for Provider; the catalogue is the
 // component's own.
 func NewWriter(workload string, calls *client.Client, catalogue *problem.Catalogue) *Writer {
-	return &Writer{calls, workload, catalogue}
+	return &Writer{calls, workload, catalogue, NamesPeople(workload)}
+}
+
+// NamesPeople reports whether a component names the person of an entry itself instead of forwarding
+// a token: K02 issues the tokens, and K14 must work when no token can be had (K13 LLD 2.1).
+func NamesPeople(workload string) bool {
+	return workload == "k02" || workload == "k14"
 }
 
 // newEntry is an entry as K13 takes it (NewEntry in the contract).
@@ -111,10 +120,12 @@ type acceptance struct {
 // Write writes an entry and returns its place in the chain after it is durable. Every error is a
 // problem of the component's catalogue, and the component must not take effect then.
 func (w *Writer) Write(ctx context.Context, entry Entry) (wire.EvidenceRef, error) {
-	prepared, err := w.prepare(entry)
+	prepared, err := w.prepare(ctx, entry)
 	if err != nil {
 		return wire.EvidenceRef{}, err
 	}
+	ctx, cancel := w.account(ctx)
+	defer cancel()
 	var accepted acceptance
 	_, err = w.calls.Call(ctx, "writeEntry", client.Input{
 		Header: http.Header{"Idempotency-Key": {entry.key()}}, Body: prepared,
@@ -132,12 +143,14 @@ func (w *Writer) WriteAll(ctx context.Context, entries []Entry) ([]wire.Evidence
 	}
 	items := make([]batchItem, len(entries))
 	for index, entry := range entries {
-		prepared, err := w.prepare(entry)
+		prepared, err := w.prepare(ctx, entry)
 		if err != nil {
 			return nil, err
 		}
 		items[index] = batchItem{entry.key(), prepared}
 	}
+	ctx, cancel := w.account(ctx)
+	defer cancel()
 	var answer struct {
 		Acceptances []acceptance `json:"acceptances"`
 	}
@@ -174,12 +187,23 @@ func (e Entry) key() string {
 	return string(wire.NewID())
 }
 
+// account returns the context of the write: K02 and K14 write without the person's token.
+func (w *Writer) account(ctx context.Context) (context.Context, context.CancelFunc) {
+	if w.direct {
+		return callctx.OnOwnAccount(ctx)
+	}
+	return context.WithCancel(ctx)
+}
+
 // prepare encodes an entry and checks it against the catalogue. An entry that does not fit is a
 // defect of the writing component, found here and not first in K13.
-func (w *Writer) prepare(entry Entry) (newEntry, error) {
+func (w *Writer) prepare(ctx context.Context, entry Entry) (newEntry, error) {
 	kind, known := Types.EvidenceType(entry.Type)
 	if !known || !kind.AllowsWriter(w.workload) {
 		return newEntry{}, w.defect(fmt.Errorf("%s does not write entries of type %q", w.workload, entry.Type))
+	}
+	if call, _ := callctx.From(ctx); w.direct && entry.Principal == "" && call.Token != nil {
+		entry.Principal, entry.Actor = call.Token.Subject, call.Token.Acting()
 	}
 	prepared := newEntry{Type: kind.Name, Version: kind.Version, Principal: entry.Principal, Actor: entry.Actor}
 	fields, err := encode(entry.Fields, kind.CheckFields)

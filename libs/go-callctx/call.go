@@ -126,6 +126,17 @@ func With(ctx context.Context, call Call) (context.Context, context.CancelFunc) 
 	return context.WithDeadline(ctx, call.Deadline)
 }
 
+// OnOwnAccount returns a context for a call that a component makes for itself in the same run: without
+// the token of the person or agent behind the run. The callee then decides by the certificate.
+func OnOwnAccount(ctx context.Context) (context.Context, context.CancelFunc) {
+	call, inRun := From(ctx)
+	if !inRun || call.Token == nil {
+		return context.WithCancel(ctx)
+	}
+	call.Token = nil
+	return With(ctx, call)
+}
+
 // From returns the call a context carries.
 func From(ctx context.Context) (Call, bool) {
 	call, found := ctx.Value(contextKey{}).(Call)

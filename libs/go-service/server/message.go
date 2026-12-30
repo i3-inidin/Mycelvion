@@ -31,6 +31,9 @@ type Request struct {
 	Header    http.Header
 	MediaType string
 	Body      []byte
+	// Original is the request as it came in, only for checks that cover method and address, such as a
+	// proof of possession. Its body is already read.
+	Original *http.Request
 }
 
 // Decode reads the JSON body into a value.
@@ -137,6 +140,7 @@ func (s *Server) read(
 	}
 	return &Request{
 		Operation: operation, Path: path, Query: query, Header: r.Header, MediaType: mediaType, Body: body,
+		Original: r,
 	}, nil
 }
 

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
@@ -35,11 +36,12 @@ type Chain struct {
 // Entry is an entry as a test finds it in the chain.
 type Entry struct {
 	// Source is the component that wrote the entry, by its certificate.
-	Source    string
-	Purpose   string
-	Run       wire.ID
-	Type      string         `json:"type"`
-	Version   int            `json:"version"`
+	Source  string
+	Purpose string
+	Run     wire.ID
+	Type    string `json:"type"`
+	Version int    `json:"version"`
+	// Principal and Actor come from the forwarded token, or from K02 and K14 themselves.
 	Principal wire.Pseudonym `json:"principal"`
 	Actor     wire.Pseudonym `json:"actor"`
 	Fields    jsontext.Value `json:"fields"`
@@ -130,8 +132,12 @@ func (c *Chain) add(request *server.Request, keys []string, entries []Entry) ([]
 	if c.failure != "" {
 		return nil, c.catalogue.New(c.failure)
 	}
-	for _, entry := range entries {
-		if fault := check(request.Call.Caller, entry); fault != "" {
+	for index := range entries {
+		fault := check(request.Call.Caller, entries[index])
+		if fault == "" {
+			fault = attribute(request.Call, &entries[index])
+		}
+		if fault != "" {
 			return nil, c.catalogue.New("invalid.request", problem.WithDetail(fault))
 		}
 	}
@@ -157,6 +163,24 @@ func (c *Chain) add(request *server.Request, keys []string, entries []Entry) ([]
 // leaf returns a hash that differs for every place; the real leaf is over the stored entry.
 func leaf(place int) wire.Hash {
 	return wire.SHA256([]byte(strconv.Itoa(place)))
+}
+
+// attribute sets who is behind an entry and returns what is wrong with it, or an empty text: the
+// token of the call decides, and only K02 and K14 may name somebody without one.
+func attribute(call callctx.Call, entry *Entry) string {
+	named := entry.Principal != "" || entry.Actor != ""
+	if call.Token == nil {
+		if named && !evidence.NamesPeople(call.Caller) {
+			return call.Caller + " names a person without that person's token"
+		}
+		return ""
+	}
+	principal, actor := call.Token.Subject, call.Token.Acting()
+	if named && (entry.Principal != principal || entry.Actor != actor) {
+		return "principal and actor differ from the token"
+	}
+	entry.Principal, entry.Actor = principal, actor
+	return ""
 }
 
 // check returns what is wrong with an entry, or an empty text.

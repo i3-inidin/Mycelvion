@@ -9,7 +9,7 @@ The mandatory context of every call between components (I-01, [interface catalog
 | Contract | Version | Role |
 |---|---|---|
 | `k02.access-token.v1` | 0.3 | verified |
-| Interface catalogue, section 3 | 1.7 | implemented |
+| Interface catalogue, section 3 | 1.8 | implemented |
 
 ## Run locally
 

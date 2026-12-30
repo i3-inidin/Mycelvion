@@ -98,6 +98,18 @@ func (t *Token) Agent() (wire.Pseudonym, bool) {
 	return "", false
 }
 
+// Acting returns who acts for the subject: the agent, or without one the component in between, or
+// nobody.
+func (t *Token) Acting() wire.Pseudonym {
+	if agent, found := t.Agent(); found {
+		return agent
+	}
+	if t.Actor != nil {
+		return t.Actor.Subject
+	}
+	return ""
+}
+
 // HasScope reports whether the token allows an action on a resource, given as in the claim.
 func (t *Token) HasScope(scope string) bool {
 	for entry := range strings.FieldsSeq(t.Scope) {

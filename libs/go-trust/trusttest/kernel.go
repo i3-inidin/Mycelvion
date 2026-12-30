@@ -4,13 +4,9 @@
 package trusttest
 
 import (
-	"context"
-	"errors"
 	"testing"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
-	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 )
@@ -18,10 +14,16 @@ import (
 // Kernel is a test installation with stand-ins for the trust kernel.
 type Kernel struct {
 	*servicetest.Installation
+	// Issuer stands in for K02.
+	Issuer *Issuer
+	// Rules stands in for K03.
+	Rules *Rules
 	// Chain stands in for K13.
 	Chain *Chain
 	// Halts stands in for K14.
 	Halts *Halts
+	// Vault stands in for K18.
+	Vault *Vault
 
 	t *testing.T
 }
@@ -30,19 +32,21 @@ type Kernel struct {
 func New(t *testing.T) *Kernel {
 	t.Helper()
 	kernel := &Kernel{Installation: servicetest.New(t), t: t}
+	kernel.Issuer = startIssuer(kernel)
+	kernel.Rules = startRules(kernel)
 	kernel.Chain = startChain(kernel)
 	kernel.Halts = startHalts(kernel)
+	kernel.Vault = startVault(kernel)
 	return kernel
 }
 
-// serve starts a stand-in for a component and returns its address.
+// serve starts a stand-in for a component and returns its address. It takes the tokens of the
+// Issuer, as the real component takes those of K02.
 func (k *Kernel) serve(component string, provided *contract.Contract, handlers server.Handlers) string {
 	k.t.Helper()
 	return k.Serve(component, server.Settings{
 		Catalogue: servicetest.Catalogue(k.t, component),
 		Provided:  []server.Provided{{Contract: provided, Handlers: handlers}},
-		Verifier: &callctx.Verifier{Audience: component, Keys: func(context.Context) (jose.KeySet, error) {
-			return jose.KeySet{}, errors.New("the stand-in knows no tokens")
-		}},
+		Verifier:  k.Issuer.Verifier(component),
 	})
 }
