@@ -160,7 +160,7 @@ Rate limits and K16 budgets stop a loop only late. Each session therefore carrie
 
 - An event counts as caused by a session if it names that session's run (e.g. `k11.execution.done`), or if it names an object that a K11 execution of that session wrote (`target_ref`, looked back 24 h), e.g. a K09 change event for a file the agent wrote or an inbound ticket webhook for a ticket it created.
 - A trigger does not fire on an event caused by a session of the **same trigger**, and not when the chain would exceed **3** hops (configurable up to 10). The fire is skipped with reason `loop`.
-- After 3 loop skips within one hour, the trigger pauses with reason `loop`, and a finding goes to K21 for the agent's responsible person.
+- After 3 loop skips within one hour, the trigger pauses with reason `loop`; K21 takes the event `k06.trigger.paused`, which names the agent, and tells the agent's responsible person.
 
 ---
 

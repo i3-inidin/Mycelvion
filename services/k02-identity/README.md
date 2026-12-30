@@ -16,10 +16,10 @@ Built so far:
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.18 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.21 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
-| `k02.events.v1` | 0.2 | published |
+| `k02.events.v1` | 0.3 | published |
 | `k02.configuration.v1` | 0.5 | read at the start |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 

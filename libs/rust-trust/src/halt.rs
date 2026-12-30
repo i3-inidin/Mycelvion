@@ -117,6 +117,16 @@ impl Follower {
         }
     }
 
+    /// Lists what the halts in force name in a scope, by the last known state however old it is.
+    /// K18 needs it for its keys: one that is halted stays halted while K14 is away.
+    #[must_use]
+    pub fn halted(&self, scope: Scope) -> Vec<String> {
+        let known = self.read();
+        let halts = known.iter().flat_map(|known| &known.state.halts);
+        let halts = halts.filter(|halt| halt.scope == scope && halt.applies(self.takes_actions));
+        halts.filter_map(|halt| halt.target.clone()).collect()
+    }
+
     /// Tells why there is no current state, or nothing when there is one.
     #[must_use]
     pub fn outdated(&self) -> Option<String> {

@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k12-experience.openapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k12-experience.openapi.yaml contracts/k12-experience.schemas.yaml by tools/contracts/generate.py",
  "contract": "k12.experience.v1",
- "version": "0.4.0",
+ "version": "0.5.0",
  "consumers": [
   "k01",
   "k05",
@@ -16,12 +16,19 @@
    "id": "recordRun",
    "method": "POST",
    "path": "/v1/runs",
-   "summary": "",
+   "summary": "What happened in a run, as the sender saw it",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k05",
+    "k06",
+    "k09",
+    "k10",
+    "k11"
    ],
    "parameters": [
     {
@@ -56,6 +63,12 @@
     "400": {
      "application/problem+json": "op.recordRun.400"
     },
+    "403": {
+     "application/problem+json": "op.recordRun.403"
+    },
+    "409": {
+     "application/problem+json": "op.recordRun.409"
+    },
     "503": {
      "application/problem+json": "op.recordRun.503"
     }
@@ -65,12 +78,15 @@
    "id": "addFeedback",
    "method": "POST",
    "path": "/v1/runs/{run}/feedback",
-   "summary": "",
+   "summary": "What the person says about the result of their own run",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k05"
    ],
    "parameters": [
     {
@@ -90,6 +106,12 @@
      "in": "header",
      "required": true,
      "schema": "op.addFeedback.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.addFeedback.parameter.Idempotency-Key"
     }
    ],
    "request": {
@@ -99,9 +121,23 @@
     }
    },
    "responses": {
-    "202": {},
+    "201": {
+     "application/json": "op.addFeedback.201"
+    },
+    "400": {
+     "application/problem+json": "op.addFeedback.400"
+    },
+    "403": {
+     "application/problem+json": "op.addFeedback.403"
+    },
     "404": {
      "application/problem+json": "op.addFeedback.404"
+    },
+    "409": {
+     "application/problem+json": "op.addFeedback.409"
+    },
+    "503": {
+     "application/problem+json": "op.addFeedback.503"
     }
    }
   },
@@ -109,12 +145,17 @@
    "id": "recall",
    "method": "POST",
    "path": "/v1/recall",
-   "summary": "",
+   "summary": "What the person, and later the organisation, wants to be considered for a task",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k05",
+    "k06",
+    "k11"
    ],
    "parameters": [
     {
@@ -139,6 +180,15 @@
    "responses": {
     "200": {
      "application/json": "op.recall.200"
+    },
+    "400": {
+     "application/problem+json": "op.recall.400"
+    },
+    "403": {
+     "application/problem+json": "op.recall.403"
+    },
+    "503": {
+     "application/problem+json": "op.recall.503"
     }
    }
   },
@@ -146,12 +196,15 @@
    "id": "listMyMemory",
    "method": "GET",
    "path": "/v1/me/memory",
-   "summary": "",
+   "summary": "Every entry in the person's own store",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -174,6 +227,9 @@
     },
     "403": {
      "application/problem+json": "op.listMyMemory.403"
+    },
+    "503": {
+     "application/problem+json": "op.listMyMemory.503"
     }
    }
   },
@@ -187,6 +243,10 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k05"
    ],
    "parameters": [
     {
@@ -218,8 +278,17 @@
     "201": {
      "application/json": "op.addInstruction.201"
     },
+    "400": {
+     "application/problem+json": "op.addInstruction.400"
+    },
     "403": {
      "application/problem+json": "op.addInstruction.403"
+    },
+    "409": {
+     "application/problem+json": "op.addInstruction.409"
+    },
+    "503": {
+     "application/problem+json": "op.addInstruction.503"
     }
    }
   },
@@ -227,12 +296,15 @@
    "id": "deleteMyEntry",
    "method": "DELETE",
    "path": "/v1/me/memory/{entry}",
-   "summary": "",
+   "summary": "Delete an own entry",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -256,19 +328,31 @@
    ],
    "request": null,
    "responses": {
-    "204": {}
+    "204": {},
+    "403": {
+     "application/problem+json": "op.deleteMyEntry.403"
+    },
+    "404": {
+     "application/problem+json": "op.deleteMyEntry.404"
+    },
+    "503": {
+     "application/problem+json": "op.deleteMyEntry.503"
+    }
    }
   },
   {
    "id": "changeMyEntry",
    "method": "PATCH",
    "path": "/v1/me/memory/{entry}",
-   "summary": "",
+   "summary": "Change the text of an own entry",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -299,6 +383,135 @@
    "responses": {
     "200": {
      "application/json": "op.changeMyEntry.200"
+    },
+    "400": {
+     "application/problem+json": "op.changeMyEntry.400"
+    },
+    "403": {
+     "application/problem+json": "op.changeMyEntry.403"
+    },
+    "404": {
+     "application/problem+json": "op.changeMyEntry.404"
+    },
+    "503": {
+     "application/problem+json": "op.changeMyEntry.503"
+    }
+   }
+  },
+  {
+   "id": "runsReport",
+   "method": "GET",
+   "path": "/v1/reports/runs",
+   "summary": "Unanswered questions, use of sources and feedback, per task type and never per person",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.runsReport.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.runsReport.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "by",
+     "in": "query",
+     "required": true,
+     "schema": "op.runsReport.parameter.by"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": true,
+     "schema": "op.runsReport.parameter.from"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": true,
+     "schema": "op.runsReport.parameter.to"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.runsReport.200"
+    },
+    "400": {
+     "application/problem+json": "op.runsReport.400"
+    },
+    "403": {
+     "application/problem+json": "op.runsReport.403"
+    },
+    "503": {
+     "application/problem+json": "op.runsReport.503"
+    }
+   }
+  },
+  {
+   "id": "exportRuns",
+   "method": "GET",
+   "path": "/v1/data-requests/{request}/runs",
+   "summary": "Run records of the person of an access request, only for K17",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k17"
+   ],
+   "parameters": [
+    {
+     "name": "request",
+     "in": "path",
+     "required": true,
+     "schema": "op.exportRuns.parameter.request"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportRuns.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.exportRuns.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "after",
+     "in": "query",
+     "required": false,
+     "schema": "op.exportRuns.parameter.after"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.exportRuns.200"
+    },
+    "400": {
+     "application/problem+json": "op.exportRuns.400"
+    },
+    "403": {
+     "application/problem+json": "op.exportRuns.403"
+    },
+    "503": {
+     "application/problem+json": "op.exportRuns.503"
     }
    }
   },
@@ -312,6 +525,9 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -343,6 +559,12 @@
    "responses": {
     "200": {
      "application/json": "op.listSharedEntries.200"
+    },
+    "403": {
+     "application/problem+json": "op.listSharedEntries.403"
+    },
+    "503": {
+     "application/problem+json": "op.listSharedEntries.503"
     }
    }
   },
@@ -356,6 +578,9 @@
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -389,6 +614,12 @@
     },
     "403": {
      "application/problem+json": "op.reviewEntry.403"
+    },
+    "404": {
+     "application/problem+json": "op.reviewEntry.404"
+    },
+    "503": {
+     "application/problem+json": "op.reviewEntry.503"
     }
    }
   }
@@ -397,6 +628,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
    "k12-experience.RunRecord": {
+    "description": "What happened in a run as its sender saw it, in codes and references. The sender comes from the certificate; person, agent and area come from the access token.\n",
     "type": "object",
     "required": [
      "run",
@@ -405,32 +637,38 @@
     ],
     "properties": {
      "run": {
-      "$ref": "#/$defs/common.Id"
+      "$ref": "#/$defs/common.Id",
+      "description": "The run of the call (Mycelvion-Run), which the entry l.recorded names"
      },
      "task": {
-      "type": "string"
+      "$ref": "#/$defs/k12-experience.Code",
+      "description": "Task type; what is counted is counted by it, never by person (ADR-0009)"
      },
      "route": {
-      "type": "string"
+      "$ref": "#/$defs/k12-experience.Code",
+      "description": "How something was reached: api, mcp, live or index"
      },
      "tool_versions": {
+      "description": "Tools the run used, with the version of each",
       "type": "object",
+      "maxProperties": 100,
+      "propertyNames": {
+       "pattern": "^[a-z0-9][a-z0-9._/-]{0,127}$"
+      },
       "additionalProperties": {
-       "type": "string"
+       "type": "string",
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
       }
      },
      "parts": {
       "type": "array",
       "maxItems": 500,
       "items": {
-       "$ref": "#/$defs/k12-experience.Part"
+       "$ref": "#/$defs/k12-experience.SentPart"
       }
      },
      "entries_used": {
-      "type": "array",
-      "items": {
-       "$ref": "#/$defs/common.Id"
-      }
+      "$ref": "#/$defs/k12-experience.EntryList"
      }
     }
    },
@@ -439,7 +677,54 @@
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
    },
+   "k12-experience.Code": {
+    "description": "A word of a contract, e.g. a task type, a route or an error code; never a text",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+   },
+   "k12-experience.SentPart": {
+    "description": "A part as a component sends it. The sender decides which origins are possible: K05 and K06 agent_action and content_read, K09 tool_response and content_read, K10 tool_response, K11 tool_response and target_reconciliation. What a person says comes only through addFeedback. Any other origin is k12.forbidden.origin.\n",
+    "allOf": [
+     {
+      "$ref": "#/$defs/k12-experience.Part"
+     },
+     {
+      "if": {
+       "properties": {
+        "kind": {
+         "const": "passage"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "object"
+       ],
+       "properties": {
+        "origin": {
+         "const": "content_read"
+        }
+       }
+      },
+      "else": {
+       "properties": {
+        "origin": {
+         "enum": [
+          "agent_action",
+          "tool_response",
+          "user_feedback",
+          "target_reconciliation"
+         ]
+        },
+        "object": false,
+        "source": false
+       }
+      }
+     }
+    ]
+   },
    "k12-experience.Part": {
+    "description": "One thing that happened in the run. Everything but content_read is a signal to learn from (I-10).",
     "type": "object",
     "required": [
      "origin",
@@ -457,6 +742,7 @@
       ]
      },
      "kind": {
+      "description": "passage: content that was read, and only that",
       "type": "string",
       "enum": [
        "step",
@@ -464,20 +750,36 @@
        "error",
        "correction",
        "draft",
-       "outcome"
+       "outcome",
+       "passage"
       ]
      },
+     "code": {
+      "description": "How it ended. For kind outcome the word of the sender's own contract, from K05 answered, unavailable or abstained.<reason>; for kind error the error code.\n",
+      "$ref": "#/$defs/k12-experience.Code"
+     },
      "ref": {
-      "type": "string",
-      "description": "Evidence, passage, tool or error code reference; never content"
+      "description": "The tool, or for a passage its identifier",
+      "$ref": "#/$defs/k12-experience.Reference"
+     },
+     "object": {
+      "description": "Only for a passage: the original or statement it belongs to (anchor.object of K09). When K09 deletes it, K12 removes object, ref and evidence of the part (I-09); the part itself stays.\n",
+      "$ref": "#/$defs/common.Id"
+     },
+     "source": {
+      "description": "Only for a passage: where it comes from, as K09 names it (source.standard)",
+      "$ref": "#/$defs/k12-experience.Code"
      },
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
-     },
-     "code": {
-      "type": "string"
      }
     }
+   },
+   "k12-experience.Reference": {
+    "description": "Names something of another component, with its version if it has one; never content",
+    "type": "string",
+    "maxLength": 256,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
    },
    "common.EvidenceRef": {
     "description": "Reference to an entry in the evidence chain (K13).",
@@ -502,16 +804,31 @@
     "type": "string",
     "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
    },
+   "k12-experience.EntryList": {
+    "description": "Entries of K12 that shaped the result",
+    "type": "array",
+    "maxItems": 200,
+    "uniqueItems": true,
+    "items": {
+     "$ref": "#/$defs/common.Id"
+    }
+   },
    "op.recordRun.request": {
     "$ref": "#/$defs/k12-experience.RunRecord"
    },
-   "op.recordRun.201": {
+   "k12-experience.Recorded": {
     "type": "object",
+    "required": [
+     "evidence"
+    ],
     "properties": {
      "evidence": {
       "$ref": "#/$defs/common.EvidenceRef"
      }
     }
+   },
+   "op.recordRun.201": {
+    "$ref": "#/$defs/k12-experience.Recorded"
    },
    "common.Problem": {
     "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
@@ -618,6 +935,12 @@
    "op.recordRun.400": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.recordRun.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.recordRun.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.recordRun.503": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -629,39 +952,60 @@
    },
    "op.recordRun.parameter.Idempotency-Key": {
     "type": "string",
+    "minLength": 1,
     "maxLength": 128
    },
-   "op.addFeedback.request": {
+   "k12-experience.Feedback": {
     "type": "object",
     "required": [
      "class"
     ],
     "properties": {
      "class": {
-      "type": "string",
-      "enum": [
-       "helpful",
-       "wrong",
-       "incomplete",
-       "outdated"
-      ]
+      "$ref": "#/$defs/k12-experience.FeedbackClass"
      },
      "answer": {
       "$ref": "#/$defs/common.Id"
      },
      "correction": {
+      "description": "What the person says instead. K12 keeps it encrypted as long as the run record; it goes with the first original that the answer used and that is deleted.\n",
       "type": "string",
+      "minLength": 1,
       "maxLength": 4000
      },
      "entries_used": {
-      "type": "array",
-      "items": {
-       "$ref": "#/$defs/common.Id"
-      }
+      "$ref": "#/$defs/k12-experience.EntryList"
      }
     }
    },
+   "k12-experience.FeedbackClass": {
+    "type": "string",
+    "enum": [
+     "helpful",
+     "wrong",
+     "incomplete",
+     "outdated"
+    ]
+   },
+   "op.addFeedback.request": {
+    "$ref": "#/$defs/k12-experience.Feedback"
+   },
+   "op.addFeedback.201": {
+    "$ref": "#/$defs/k12-experience.Recorded"
+   },
+   "op.addFeedback.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addFeedback.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.addFeedback.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addFeedback.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addFeedback.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.addFeedback.parameter.run": {
@@ -673,6 +1017,45 @@
    "op.addFeedback.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.addFeedback.parameter.Idempotency-Key": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 128
+   },
+   "k12-experience.RecallRequest": {
+    "type": "object",
+    "required": [
+     "task",
+     "levels"
+    ],
+    "properties": {
+     "task": {
+      "$ref": "#/$defs/k12-experience.Code"
+     },
+     "tool": {
+      "$ref": "#/$defs/k12-experience.Reference"
+     },
+     "customer_ref": {
+      "$ref": "#/$defs/k12-experience.CustomerRef",
+      "description": "Without it no entry for a customer applies"
+     },
+     "levels": {
+      "description": "Where to look. The caller names every level, so that none is left out without a word.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k12-experience.Level"
+      }
+     }
+    }
+   },
+   "k12-experience.CustomerRef": {
+    "description": "Reference of a customer in the systems of the operator, never a name",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 64
+   },
    "k12-experience.Level": {
     "type": "string",
     "enum": [
@@ -683,24 +1066,51 @@
     ]
    },
    "op.recall.request": {
+    "$ref": "#/$defs/k12-experience.RecallRequest"
+   },
+   "k12-experience.Recall": {
+    "description": "What is known for a task. An empty list of entries means that there are none only when the answer is complete.\n",
     "type": "object",
     "required": [
-     "task"
+     "completeness",
+     "entries"
     ],
     "properties": {
-     "task": {
-      "type": "string"
+     "completeness": {
+      "description": "partial: some of the levels could not be looked up; unavailable: none of them",
+      "type": "string",
+      "enum": [
+       "complete",
+       "partial",
+       "unavailable"
+      ]
      },
-     "tool": {
-      "type": "string"
-     },
-     "customer_ref": {
-      "type": "string"
-     },
-     "levels": {
+     "missing": {
+      "description": "Levels that could not be looked up. Whoever uses the answer says so to the person.",
       "type": "array",
       "items": {
-       "$ref": "#/$defs/k12-experience.Level"
+       "type": "object",
+       "required": [
+        "level",
+        "code"
+       ],
+       "properties": {
+        "level": {
+         "$ref": "#/$defs/k12-experience.Level"
+        },
+        "code": {
+         "type": "string",
+         "pattern": "^k12\\.[a-z]+\\.[a-z0-9_]+$",
+         "description": "Why, e.g. k12.halted.keys"
+        }
+       }
+      }
+     },
+     "entries": {
+      "description": "In the order in which they apply: what is meant for the customer before what is meant always, and the newer before the older. Where two contradict each other, the first one counts.\n",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k12-experience.Entry"
       }
      }
     }
@@ -751,30 +1161,37 @@
         "$ref": "#/$defs/common.Area"
        },
        "tool": {
-        "type": "string"
+        "$ref": "#/$defs/k12-experience.Reference"
        },
        "customer_ref": {
-        "type": "string"
+        "$ref": "#/$defs/k12-experience.CustomerRef"
        },
        "group": {
         "type": "string"
        }
       }
      },
+     "created": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "changed": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
      "tool_version": {
       "type": "string"
      },
      "effect_class": {
+      "description": "What the entry can steer; sets its thresholds, review and expiry (K12 LLD 3.3.1). Only ever raised",
       "type": "string",
       "enum": [
        "answer",
        "internal_write",
        "external_effect"
-      ],
-      "description": "What the entry can steer; sets its thresholds, review and expiry (K12 LLD 3.3.1). Only ever raised"
+      ]
      },
      "reviewers": {
       "type": "integer",
+      "minimum": 0,
       "description": "Number of distinct reviewers so far"
      },
      "counters": {
@@ -826,10 +1243,16 @@
     "format": "date-time"
    },
    "op.recall.200": {
-    "type": "array",
-    "items": {
-     "$ref": "#/$defs/k12-experience.Entry"
-    }
+    "$ref": "#/$defs/k12-experience.Recall"
+   },
+   "op.recall.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.recall.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.recall.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.recall.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -846,13 +1269,16 @@
    "op.listMyMemory.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.listMyMemory.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listMyMemory.parameter.Mycelvion-Purpose": {
     "type": "string"
    },
    "op.listMyMemory.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "op.addInstruction.request": {
+   "k12-experience.Instruction": {
     "type": "object",
     "required": [
      "text",
@@ -860,25 +1286,64 @@
     ],
     "properties": {
      "text": {
-      "type": "string",
-      "maxLength": 1000
+      "$ref": "#/$defs/k12-experience.Text"
      },
      "level": {
-      "type": "string",
-      "enum": [
-       "user_customer",
-       "user_general"
-      ]
+      "$ref": "#/$defs/k12-experience.PersonalLevel"
      },
      "customer_ref": {
-      "type": "string"
+      "$ref": "#/$defs/k12-experience.CustomerRef",
+      "description": "The customer it is for; only and always with user_customer"
+     }
+    },
+    "if": {
+     "properties": {
+      "level": {
+       "const": "user_customer"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "customer_ref"
+     ]
+    },
+    "else": {
+     "properties": {
+      "customer_ref": false
      }
     }
+   },
+   "k12-experience.Text": {
+    "description": "What the person wants the platform to remember, in their own words",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 1000
+   },
+   "k12-experience.PersonalLevel": {
+    "description": "user_customer: for one customer; user_general: always",
+    "type": "string",
+    "enum": [
+     "user_customer",
+     "user_general"
+    ]
+   },
+   "op.addInstruction.request": {
+    "$ref": "#/$defs/k12-experience.Instruction"
    },
    "op.addInstruction.201": {
     "$ref": "#/$defs/k12-experience.Entry"
    },
+   "op.addInstruction.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.addInstruction.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addInstruction.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.addInstruction.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.addInstruction.parameter.Mycelvion-Purpose": {
@@ -889,7 +1354,17 @@
    },
    "op.addInstruction.parameter.Idempotency-Key": {
     "type": "string",
+    "minLength": 1,
     "maxLength": 128
+   },
+   "op.deleteMyEntry.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteMyEntry.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteMyEntry.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.deleteMyEntry.parameter.entry": {
     "$ref": "#/$defs/common.Id"
@@ -900,21 +1375,36 @@
    "op.deleteMyEntry.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "op.changeMyEntry.request": {
+   "k12-experience.EntryChange": {
     "type": "object",
+    "minProperties": 1,
     "properties": {
      "text": {
-      "type": "string",
-      "maxLength": 1000
+      "$ref": "#/$defs/k12-experience.Text"
      },
      "share_up": {
-      "description": "Consent to move this entry's content up a level",
+      "description": "Consent to move the content of this entry up a level (stage 2). Until then true is k12.unavailable.not_built, and no entry moves.\n",
       "type": "boolean"
      }
     }
    },
+   "op.changeMyEntry.request": {
+    "$ref": "#/$defs/k12-experience.EntryChange"
+   },
    "op.changeMyEntry.200": {
     "$ref": "#/$defs/k12-experience.Entry"
+   },
+   "op.changeMyEntry.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMyEntry.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMyEntry.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.changeMyEntry.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.changeMyEntry.parameter.entry": {
     "$ref": "#/$defs/common.Id"
@@ -925,11 +1415,241 @@
    "op.changeMyEntry.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "k12-experience.Report": {
+    "type": "object",
+    "required": [
+     "by",
+     "from",
+     "to",
+     "rows",
+     "withheld"
+    ],
+    "properties": {
+     "by": {
+      "$ref": "#/$defs/k12-experience.ReportBy"
+     },
+     "from": {
+      "type": "string",
+      "format": "date"
+     },
+     "to": {
+      "type": "string",
+      "format": "date"
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "task",
+        "value",
+        "runs"
+       ],
+       "properties": {
+        "task": {
+         "$ref": "#/$defs/k12-experience.Code"
+        },
+        "value": {
+         "$ref": "#/$defs/k12-experience.Code"
+        },
+        "runs": {
+         "type": "integer",
+         "minimum": 1
+        }
+       }
+      }
+     },
+     "other": {
+      "description": "Runs of all rows that have too few people behind them",
+      "type": "integer",
+      "minimum": 1
+     },
+     "withheld": {
+      "description": "True when too few people are behind all of it, so that not even other is shown",
+      "type": "boolean"
+     }
+    }
+   },
+   "k12-experience.ReportBy": {
+    "description": "outcome: how runs ended; source: where the content they used came from; feedback: what people said",
+    "type": "string",
+    "enum": [
+     "outcome",
+     "source",
+     "feedback"
+    ]
+   },
+   "op.runsReport.200": {
+    "$ref": "#/$defs/k12-experience.Report"
+   },
+   "op.runsReport.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.runsReport.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.runsReport.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.runsReport.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.runsReport.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.runsReport.parameter.by": {
+    "$ref": "#/$defs/k12-experience.ReportBy"
+   },
+   "op.runsReport.parameter.from": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+   },
+   "op.runsReport.parameter.to": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+   },
+   "k12-experience.RunExport": {
+    "description": "Run records of one person, for the answer to an access request",
+    "type": "object",
+    "required": [
+     "records",
+     "personal_entries"
+    ],
+    "properties": {
+     "personal_entries": {
+      "description": "Number of entries in the personal store. Only the person can open them (I-13); K01 gives them to the person with listMyMemory.\n",
+      "type": "integer",
+      "minimum": 0
+     },
+     "records": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "time",
+        "area",
+        "sender",
+        "run",
+        "task",
+        "parts"
+       ],
+       "properties": {
+        "id": {
+         "$ref": "#/$defs/common.Id"
+        },
+        "time": {
+         "$ref": "#/$defs/common.Timestamp"
+        },
+        "area": {
+         "$ref": "#/$defs/common.Area"
+        },
+        "sender": {
+         "type": "string",
+         "pattern": "^k[0-9]{2}$"
+        },
+        "agent": {
+         "$ref": "#/$defs/k02-identity.Pseudonym"
+        },
+        "run": {
+         "$ref": "#/$defs/common.Id"
+        },
+        "task": {
+         "$ref": "#/$defs/k12-experience.Code"
+        },
+        "route": {
+         "$ref": "#/$defs/k12-experience.Code"
+        },
+        "tool_versions": {
+         "type": "object",
+         "additionalProperties": {
+          "type": "string"
+         }
+        },
+        "parts": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/k12-experience.Part"
+         }
+        },
+        "entries_used": {
+         "$ref": "#/$defs/k12-experience.EntryList"
+        },
+        "feedback": {
+         "type": "object",
+         "required": [
+          "class",
+          "time"
+         ],
+         "properties": {
+          "class": {
+           "$ref": "#/$defs/k12-experience.FeedbackClass"
+          },
+          "time": {
+           "$ref": "#/$defs/common.Timestamp"
+          },
+          "answer": {
+           "$ref": "#/$defs/common.Id"
+          },
+          "correction": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     },
+     "next": {
+      "description": "Value of after for the records that follow; missing at the end",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "op.exportRuns.200": {
+    "$ref": "#/$defs/k12-experience.RunExport"
+   },
+   "op.exportRuns.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportRuns.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportRuns.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.exportRuns.parameter.request": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportRuns.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.exportRuns.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.exportRuns.parameter.after": {
+    "$ref": "#/$defs/common.Id"
+   },
    "op.listSharedEntries.200": {
     "type": "array",
     "items": {
      "$ref": "#/$defs/k12-experience.Entry"
     }
+   },
+   "op.listSharedEntries.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listSharedEntries.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.listSharedEntries.parameter.Mycelvion-Purpose": {
     "type": "string"
@@ -966,6 +1686,12 @@
     "$ref": "#/$defs/k12-experience.Entry"
    },
    "op.reviewEntry.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewEntry.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewEntry.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.reviewEntry.parameter.entry": {

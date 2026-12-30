@@ -1,11 +1,30 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k05-errors.yaml by tools/contracts/generate.py",
  "contract": "k05.errors.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
  "errors": [
+  {
+   "code": "conflict.turns",
+   "status": 409,
+   "title": "The conversation is full",
+   "reaction": "abort",
+   "person_message": "check_input",
+   "admin_message": "The conversation has as many questions as the installation allows (setting QUESTIONS of K05). The person goes on in a new conversation.",
+   "alert": "none"
+  },
+  {
+   "code": "forbidden.data_request",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "not_allowed",
+   "admin_message": "K05 knows no access request with this ID, so it gives out no conversations. It learns of requests from the events of K17; check whether K05 follows them (K05 LLD 3.3).",
+   "alert": "warning"
+  },
   {
    "code": "invalid.context",
    "status": 400,

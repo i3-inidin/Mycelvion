@@ -440,7 +440,10 @@
        "PolicySet",
        "RuleSet",
        "AuditScope",
-       "CostScope"
+       "CostScope",
+       "PrivacyScope",
+       "Incident",
+       "IncidentRules"
       ]
      },
      "id": {
@@ -479,6 +482,15 @@
      },
      "responsible": {
       "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "owners": {
+      "description": "Everybody who answers for the resource; an empty list says that nobody does",
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
      },
      "readers": {
       "$ref": "#/$defs/k03-decision.GroupList"

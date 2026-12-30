@@ -37,7 +37,15 @@ impl LocalKernel {
     ///
     /// Returns why one of them cannot start.
     pub async fn start() -> Result<Self, Cause> {
-        let installation = Installation::new()?;
+        Self::start_in(Installation::new()?).await
+    }
+
+    /// Starts all of them in an installation that is there already.
+    ///
+    /// # Errors
+    ///
+    /// Returns why one of them cannot start.
+    pub async fn start_in(installation: Installation) -> Result<Self, Cause> {
         Ok(Self {
             chain: Chain::start(&installation).await?,
             halts: Halts::start(&installation).await?,

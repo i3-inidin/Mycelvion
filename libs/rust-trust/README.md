@@ -18,10 +18,10 @@ Not here, because no Rust component needs it: decisions of K03, keys of K18, sev
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.3 | called |
-| `k13.event-types.v1` | 0.35 | entries are checked with it before they are sent |
-| `k14.halt.v1` | 0.4 | called |
-| `k02.identity.v1` | 0.13 | called |
+| `k13.evidence.v1` | 0.4 | called |
+| `k13.event-types.v1` | 0.41 | entries are checked with it before they are sent |
+| `k14.halt.v1` | 0.5 | called |
+| `k02.identity.v1` | 0.21 | called |
 | `errors.reasons.v1` | 0.4 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `internal.unexpected` |
 
 ## Run locally
@@ -42,7 +42,7 @@ Not a program.
 
 ## Operations
 
-- A unit is ready only with a current halt state and a current list of revocations. For K13, K14, K18 and K22 a missing list is only a notice in the health report, because K02 needs them first.
+- A unit is ready only with a current halt state and a current list of revocations. For K13, K14, K18 and K22 their absence is only a notice in the health report, because K02 or K14 needs them first.
 - The follower logs every new version of the halt state, and once when it loses the stream. A list of revocations that cannot be read is logged once.
 
 ## Security notes
@@ -50,6 +50,7 @@ Not a program.
 - An entry counts only when K13 has confirmed it within two seconds. Otherwise the answer is `halted.evidence`, and the component takes no effect. Nothing is kept to be written later.
 - When K13 refuses a component as a writer, that is a halt too: the component cannot give evidence.
 - Until the first halt state, and 30 seconds after the last confirmed one, every call halts. A state older than the known one is not a confirmation, because it could lack a halt.
+- `Follower::halted` lists what is halted in a scope by the last known state, however old, for a component that has to keep something halted by itself (K18 its keys).
 - A halt names its scope and identifier only in the log. The caller learns that it is halted, not why.
 - A list of revocations older than one minute decides nothing: tokens can then not be checked, and the call halts.
 - `local_kernel` is only for tests; no service switches the feature on outside of them.

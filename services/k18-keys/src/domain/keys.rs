@@ -1,10 +1,14 @@
-//! The versions of keys as the facade knows them (K18 LLD 2 and 4.7). The keys themselves are in the
-//! key store and never here.
+//! The versions of keys as the facade knows them (K18 LLD 2 and 4.7). The keys themselves are in
+//! the key store and never here.
+
+mod table;
 
 use std::time::Duration;
 
 use mycelvion_jose_pq::{Algorithm, PublicKey, Refusal};
 use mycelvion_wire::{KeyRef, Malformed, Timestamp};
+
+pub use table::{KeyTable, Published};
 
 /// How long a replaced version still signs for a caller that names it: callers read the
 /// verification keys at most this late.

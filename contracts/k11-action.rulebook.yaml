@@ -12,8 +12,8 @@ documents:
       ones. A component without a token gets the active documents of all areas with their signatures;
       K20 takes the prohibitions from it (K20 LLD 2). Tests are left out.
     security:
-      - { mtls: [], accessToken: [] }
       - { mtls: [] }
+      - { mtls: [], accessToken: [] }
     parameters:
       - $ref: "k11-action.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k11-action.openapi.yaml#/components/parameters/Run"
@@ -121,8 +121,8 @@ evaluate:
       target are checked and complete is false; the full check runs when the action is declared. Writes no
       evidence: K08 evidences the test run as a whole, K02 the plan.
     security:
-      - { mtls: [], accessToken: [] }
       - { mtls: [] }
+      - { mtls: [], accessToken: [] }
     parameters:
       - $ref: "k11-action.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k11-action.openapi.yaml#/components/parameters/Run"

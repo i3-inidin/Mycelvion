@@ -7,10 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
@@ -119,8 +122,12 @@ func (r *round) as(
 }
 
 // program sends a request to a program that is not ours, as a component that does not use it. What
-// the program answers its users is no contract of ours.
+// the program answers its users is no contract of ours. If the program calls others, nobody else may
+// find the way that its companion gives it.
 func (r *round) program(ctx context.Context, unit installation.Unit) {
+	if len(r.units.Reaches(unit)) > 0 {
+		r.done(unit, "a call with its certificate", shut(ctx, r.stand.Outbound(unit.Workload)))
+	}
 	users := r.units.Users(unit.Workload)
 	names := slices.DeleteFunc(Names(), func(name string) bool { return slices.Contains(users, name) })
 	if len(names) == 0 {
@@ -132,6 +139,18 @@ func (r *round) program(ctx context.Context, unit installation.Unit) {
 		err = r.judge(false, refusal)
 	}
 	r.done(unit, "a request as "+names[0], err)
+}
+
+// shut checks that the machine at an address is there and lets nobody in.
+func shut(ctx context.Context, address string) error {
+	connection, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, "tcp", address)
+	switch {
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return nil
+	case err != nil:
+		return err
+	}
+	return errors.Join(errors.New("everyone can call with the certificate of the program"), connection.Close())
 }
 
 // request sends a plain request and returns the problem in its answer. Any other answer is an error.

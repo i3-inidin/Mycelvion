@@ -90,19 +90,6 @@ func TestABatchCarriesDataClassAndSession(t *testing.T) {
 	}
 }
 
-func TestAQuestionKeepsEveryMemberOfTheContract(t *testing.T) {
-	kernel := trusttest.New(t)
-	client, ctx := ask(t, kernel)
-	kernel.Rules.Allow(func(asked trusttest.Asked) bool {
-		return asked.ActionType == "hr.leave-request" && asked.Channel == "teams"
-	})
-	asked := question("handbook")
-	asked.Action, asked.ActionType, asked.Channel = "package.write", "hr.leave-request", "teams"
-	if err := client.Require(ctx, asked); err != nil {
-		t.Errorf("action type and channel do not arrive: %v", err)
-	}
-}
-
 func TestAnApprovalNamesWhatWaits(t *testing.T) {
 	kernel := trusttest.New(t)
 	client, ctx := ask(t, kernel)
@@ -125,6 +112,19 @@ func TestAnApprovalNamesWhatWaits(t *testing.T) {
 	many.ActionType = "payment.create"
 	if decided, err := client.DecideBatch(ctx, many); err != nil || decided.Results[0] {
 		t.Errorf("another type: %v, %v", decided.Results, err)
+	}
+}
+
+func TestAQuestionKeepsEveryMemberOfTheContract(t *testing.T) {
+	kernel := trusttest.New(t)
+	client, ctx := ask(t, kernel)
+	kernel.Rules.Allow(func(asked trusttest.Asked) bool {
+		return asked.ActionType == "hr.leave-request" && asked.Channel == "teams"
+	})
+	asked := question("handbook")
+	asked.Action, asked.ActionType, asked.Channel = "package.write", "hr.leave-request", "teams"
+	if err := client.Require(ctx, asked); err != nil {
+		t.Errorf("action type and channel do not arrive: %v", err)
 	}
 }
 
