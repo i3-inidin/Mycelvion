@@ -3,6 +3,7 @@
 package main
 
 import (
+	"net/url"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
@@ -34,9 +35,14 @@ func TestWithoutItsDatabaseTheRegistryHalts(t *testing.T) {
 	stage := start(t, nil)
 	made := stage.register(entry(registry.Agent, nil))
 	read := request{component: "k06", operation: "getEntry", entry: made.ID}
+	check := request{component: "k03", operation: "checkAdmission", query: url.Values{
+		"kind": {"agent"}, "subject": {string(made.ID)}, "area": {"works"},
+	}}
 	storetest.Outage(t, func() {
-		if code := stage.do(read, nil); code != "halted.provider" {
-			t.Errorf("reading: %q", code)
+		for what, asked := range map[string]request{"reading": read, "a check": check} {
+			if code := stage.do(asked, nil); code != "halted.provider" {
+				t.Errorf("%s: %q", what, code)
+			}
 		}
 	})
 	stage.wait("the entry after the outage", func() bool { return stage.do(read, nil) == "" })

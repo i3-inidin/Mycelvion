@@ -4,13 +4,13 @@
 
 Keeps what may run on the platform: agents, models, tools, skills, knowledge spaces, apps and workflows, with their versions and with their admissions per area. Design: [HLD](../../docs/components/K04-registry-marketplace/hld.md), [LLD](../../docs/components/K04-registry-marketplace/lld.md).
 
-Built so far: the entries, with who answers for them, their versions, admissions by two people, and what happens to an admission after that. Every other operation answers `k04.unavailable.not_built`. So does a request for the admission of an agent of the platform or of a people-related agent, because K08 and K17 are not connected yet.
+Built so far: the entries, with who answers for them, their versions, admissions by two people, what happens to an admission after that, and the check with which components ask whether something may run. Every other operation answers `k04.unavailable.not_built`. So does a request for the admission of an agent of the platform or of a people-related agent, because K08 and K17 are not connected yet.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k04.registry.v1` | 0.6 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion`, `listAdmissions`, `requestAdmission`, `getAdmission`, `decideAdmission`, `changeAdmissionState` |
+| `k04.registry.v1` | 0.6 | provided: `listEntries`, `registerEntry`, `getEntry`, `changeEntry`, `listVersions`, `registerVersion`, `getVersion`, `listAdmissions`, `requestAdmission`, `getAdmission`, `decideAdmission`, `changeAdmissionState`, `checkAdmission` |
 | `k04.manifest.v1` | 0.2 | checked when a version is registered |
 | `k04.events.v1` | 0.2 | published: `k04.entry.changed`, `k04.admission.changed` |
 | `k02.identity.v1`, `k03.decision.v1`, `k03.catalogues.v1`, `k13.evidence.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
@@ -37,13 +37,18 @@ Four changes run at a time in each instance; others wait. `MYCELVION_K04_DATABAS
 
 Health as in every unit. One log line per request, without content.
 
-The notice `events of changes` in the health report says that the event transport does not take events, since when and why. The changes are effective and proven; their events are sent later in their order.
+The health report has two notices. The unit does its work all the same:
+
+- `events of changes`: the event transport does not take events, since when and why. The changes are effective and proven; their events are sent later in their order.
+- `admissions whose time is over`: such admissions cannot be written down, proven and announced, and why. The check says all the same that they have expired.
+
+What components learn from the check comes from the database, so every instance knows a change as soon as it has taken effect.
 
 | What does not answer | What the unit does |
 |---|---|
 | K02 | `halted.provider`. After a minute without its list of revocations also for components, and the unit is not ready |
 | K03 | Changes, and what people read, answer `halted.provider`. The unit is not ready until it has read the catalogues of K03 once; it keeps those it has read |
-| K13 | Nothing is changed: `halted.evidence` |
+| K13 | Nothing is changed: `halted.evidence`. Reading and the check go on |
 | Database | Everything answers `halted.provider`, and the unit is not ready |
 
 ## Security notes

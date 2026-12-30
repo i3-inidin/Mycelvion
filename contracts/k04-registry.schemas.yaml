@@ -222,7 +222,8 @@ $defs:
     properties:
       admitted: { type: boolean }
       state:
-        description: State of the admission; none when there never was one
+        description: >
+          State of the admission; none when there never was one, expired as soon as its last day is over
         type: string
         enum: [none, proposed, admitted, suspended, revalidation, expired, revoked, rejected, superseded]
       entry: { $ref: "common.yaml#/$defs/Id" }
@@ -230,8 +231,10 @@ $defs:
       version: { $ref: "#/$defs/SemVer" }
       manifest_hash: { $ref: "common.yaml#/$defs/Hash" }
       risk_class: { $ref: "#/$defs/RiskClass" }
-      limits: { $ref: "#/$defs/Limits" }
-      max_age: { type: integer, minimum: 0, maximum: 60, description: Seconds }
+      limits:
+        description: Only when it is admitted
+        allOf: [{ $ref: "#/$defs/Limits" }]
+      max_age: { type: integer, minimum: 0, maximum: 60, description: Seconds for which the answer can be used }
   Skill:
     type: object
     required: [name, version, body, hash, scope]

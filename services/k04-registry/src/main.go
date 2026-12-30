@@ -53,6 +53,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	changes := journal.New(database, kernel.Evidence(), bus, base.Log)
 	changes.Attach(base)
 	records := postgres.New(database, base.Catalogue, changes)
+	expiry := registry.NewExpiry(records, records, base.Log)
+	base.Health.AddNotice("admissions whose time is over", expiry.Waiting)
+	base.Go("admissions whose time is over", expiry.Run)
 	rules := registry.New(access.New(kernel.Decisions(), kernel.Catalogues()), records, kinds)
 	settings := kernel.Guarded(nil)
 	settings.Provided = []server.Provided{{

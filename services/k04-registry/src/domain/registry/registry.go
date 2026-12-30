@@ -63,6 +63,11 @@ type Records interface {
 	// Admissions returns the admissions that a filter lets through, in the order in which somebody
 	// asked for them.
 	Admissions(ctx context.Context, filter AdmissionFilter) ([]Admission, error)
+	// Matches returns the admissions that a question can be about: those in force, then the newest of
+	// the others.
+	Matches(ctx context.Context, asked Question) ([]Match, error)
+	// Overdue returns admissions that are proposed or in force although their last day was before today.
+	Overdue(ctx context.Context, today Day, limit int) ([]wire.ID, error)
 }
 
 // Book is the registry inside of one change. Everything a change writes takes effect together, and only

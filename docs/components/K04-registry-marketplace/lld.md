@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.14 (what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
+| **Version** | 30 Dec 2026, draft 0.15 (two entries for one model and the end of an admission 3.1; what a patch version may change and takes over 2.2, restoring 3; limits per kind and days of an admission 3; purpose of a workflow and data classes 2.1; purpose of an agent 2.3 and deviations of the code 9; manifests as a schema 2.1; names of what is registered 2.3, version rules 2.2, four eyes and limits 3, check for components 3.1, reading 3.4, more errors 6; tool outcome guarantee, ADR-0034; feature switch for people-related agents, ADR-0028; external allow-list contract; front agents and external allow-list; people-related agents, ADR-0026; personal agents, action type packages in app manifests) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k04-registry.openapi.yaml`](../../../contracts/k04-registry.openapi.yaml) with [`k04-registry.schemas.yaml`](../../../contracts/k04-registry.schemas.yaml), [`k04-manifest.schema.yaml`](../../../contracts/k04-manifest.schema.yaml), [`k04-events.asyncapi.yaml`](../../../contracts/k04-events.asyncapi.yaml), [`k04-errors.yaml`](../../../contracts/k04-errors.yaml); Cedar actions `registry.read`, `registry.manage`, `registry.admit` and entity `RegistryEntry` in [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema); action type `skill.publish` in [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml); evidence types `k04.entry` and `k04.admission` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -100,7 +100,7 @@ The purpose of an entry is one that K03 knows in this installation. An agent can
 3. Reviewer decides (`registry.admit`). K03 baseline forbids the owner and any agent; risk class `high` needs an explicit area rule. **Four eyes** also means that K04 refuses whoever asked for the admission or registered the version (`k04.forbidden.self_admission`), because the owner need not be the one who does either. While an admission is proposed, owner, responsible person, purpose and risk class of the entry do not change; purpose and risk class not while one is in force either.
    **People-related agents** (manifest `people_related: true`, ADR-0026) get risk class `high`, need the K17 review (K17 LLD 4) and the mandatory K08 cases. Their manifest says in `about_people` what they do with data about others: `availability`, `absence`, `working_time` and `stated_wishes` are possible. K04 refuses any manifest of an agent or a tool that declares ranking, scoring or assessing people, allocation by skill, behaviour or performance, per-person history statistics, or emotion inference (`k04.invalid.purpose`); without such tools no agent can use one. These refusals are hard limits (H-01, H-05 of the K18 feature catalogue) and have no switch. Admitting a people-related agent at all additionally needs the switchable feature `people.availability-agents` to be on in the area (`k04.forbidden.feature_off` otherwise; ADR-0028); when it is switched off, admitted entries stay admitted but K06 starts no sessions.
 4. Decision is evidenced (`k04.admission`) and published (`k04.admission.changed`); caches in K02, K03, K10, K11 invalidate.
-5. Admissions expire (default 12 months; `high` 6 months; a request can only be shorter). The time counts from the day of the request, and days are those of UTC. K21 tracks the obligation 30 days before; the event carries the last day. After it the check answers `expired` at once, and evidence and event follow within a minute.
+5. Admissions expire (default 12 months; `high` 6 months; a request can only be shorter). The time counts from the day of the request, and days are those of UTC. K21 tracks the obligation 30 days before; the event carries the last day. After it the check answers `expired` at once; evidence and event follow within seconds, or as soon as K13 answers again.
 
 K04 asks K03 about the entry with its kind, risk class, owner and responsible person, and with the **area in which the right is used**: that of the admission, otherwise that of the person's token. Entries of `installation` are therefore managed from any area, by the people of the entry and by the registry administrators there, and admitted in every area by its own reviewers.
 
@@ -121,7 +121,9 @@ Duration, steps and parallel sessions that neither the manifest nor the admissio
 
 ### 3.1 Check
 
-`GET /v1/check?kind=…&subject=…&version=…&area=…` returns `admitted`, the state, the limits, the hash of the manifest and a `max_age` of at most 60 s, less when the admission ends sooner. Callers may cache up to `max_age`; events invalidate earlier. Without a version the answer is about the admission in force. What is not registered, or never was proposed for the area, is answered with state `none`, not with an error: it is not admitted.
+`GET /v1/check?kind=…&subject=…&version=…&area=…` returns `admitted`, the state, the limits, the hash of the manifest and a `max_age` of at most 60 s, less when the admission ends sooner. Callers may cache up to `max_age`; events invalidate earlier. Without a version the answer is about the admission in force. What is not registered, or never was proposed for the area, is answered with state `none`, not with an error: it is not admitted. There are limits in the answer only when something is admitted.
+
+A model can be registered for the installation and by an area for itself, so two admissions of one subject can be in force in that area. If one of them is suspended or in revalidation, the model is not admitted; otherwise the entry of the area counts.
 
 Components ask on their own account with the purpose `system.admissions`, because the answer is the same whoever is behind the call. An instance that does not know the state of the platform (no current revocations of K02, no database) answers `halted` instead of guessing; the callers use what they have cached for at most 60 s and then halt (K03 LLD 9).
 
@@ -186,7 +188,7 @@ Exports a version as a package: manifest, skill text, K08 test suite, signed wit
 
 ## 7. Operations and tests
 
-Two instances, PostgreSQL (CloudNativePG); the check index is rebuilt from the database at start and kept current by events. Tests: admission check latency, cache invalidation in K03 ≤ 10 s, four-eyes (K03 test cases), version rules, revalidation end to end with K21 and K08, skill withdrawal, stage 1 kind restriction.
+Two instances, PostgreSQL (CloudNativePG). Each of them ends admissions whose last day is over; one of them ends each admission. Tests: admission check latency, cache invalidation in K03 ≤ 10 s, four-eyes (K03 test cases), version rules, revalidation end to end with K21 and K08, skill withdrawal, stage 1 kind restriction.
 
 ---
 
@@ -204,4 +206,5 @@ Two instances, PostgreSQL (CloudNativePG); the check index is rebuilt from the d
 | Design | Code | Reason |
 |---|---|---|
 | A change is effective and evidenced (3, step 4) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a change that did not take place; the caller got an error | K13 learns who decided only from the forwarded token, which K04 does not keep. The other order would let a change take effect without its proof (I-03) |
+| The check reads an index in memory that is rebuilt from events (1) | It reads the database, with an index for the question | An index in memory follows a change by the way of its event, so a revoked admission would count a little longer in one instance than in the other. The database answers within the target of the design, which a test measures with 20,000 admissions |
 | Owner and responsible person are people (2) | K04 checks the form of the pseudonym, not whether the person is still active | K02 has no operation that tells K04 |

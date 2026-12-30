@@ -41,7 +41,8 @@ func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
 	return store.Open(ctx, base, steps, "halted.provider")
 }
 
-// Registry is the database of the registry. It implements registry.Records and api.Changes.
+// Registry is the database of the registry. It implements registry.Records, registry.Changes and
+// api.Changes.
 type Registry struct {
 	store     *store.Store
 	catalogue *problem.Catalogue
@@ -61,14 +62,8 @@ func New(database *store.Store, catalogue *problem.Catalogue, changes *journal.J
 func (r *Registry) Once(
 	ctx context.Context, request *server.Request, work func(book registry.Book) (*server.Answer, error),
 ) (*server.Answer, error) {
-	select {
-	case r.changes <- struct{}{}:
-		defer func() { <-r.changes }()
-	case <-ctx.Done():
-		return nil, fmt.Errorf("wait for the changes before this one: %w", ctx.Err())
-	}
 	var answer *server.Answer
-	err := r.store.Write(ctx, func(tx pgx.Tx) error {
+	err := r.inTurn(ctx, func(tx pgx.Tx) error {
 		made, err := once.Do(ctx, tx, r.catalogue, request, func() (*server.Answer, error) {
 			return work(&book{tx: tx, journal: r.journal})
 		})
@@ -79,6 +74,22 @@ func (r *Registry) Once(
 		return nil, err
 	}
 	return answer, nil
+}
+
+// Change implements registry.Changes.
+func (r *Registry) Change(ctx context.Context, work func(book registry.Book) error) error {
+	return r.inTurn(ctx, func(tx pgx.Tx) error { return work(&book{tx: tx, journal: r.journal}) })
+}
+
+// inTurn runs a change as one transaction, when there is room for it.
+func (r *Registry) inTurn(ctx context.Context, work func(tx pgx.Tx) error) error {
+	select {
+	case r.changes <- struct{}{}:
+		defer func() { <-r.changes }()
+	case <-ctx.Done():
+		return fmt.Errorf("wait for the changes before this one: %w", ctx.Err())
+	}
+	return r.store.Write(ctx, work)
 }
 
 // book is the registry inside of one transaction. It implements registry.Book.

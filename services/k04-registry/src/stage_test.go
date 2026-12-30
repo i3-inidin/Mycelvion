@@ -60,15 +60,21 @@ type stage struct {
 	t       *testing.T
 	unit    *trusttest.Unit
 	address string
+	// database has the settings of the database.
+	database map[string]string
 
 	mu      sync.Mutex
 	clients map[string]*client.Client
 }
 
-// start runs the unit without an event transport. Its events wait, which must not disturb anything.
+// alone are the settings of a unit without an event transport. Its events wait, which must not disturb
+// anything.
+var alone = map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"}
+
+// start runs the unit without an event transport.
 func start(t *testing.T, settings map[string]string) *stage {
 	t.Helper()
-	all := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1"}
+	all := maps.Clone(alone)
 	maps.Copy(all, settings)
 	return begin(t, trusttest.New(t), all)
 }
@@ -90,12 +96,27 @@ func startWithEvents(t *testing.T) (*stage, *heard) {
 func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *stage {
 	t.Helper()
 	kernel.Rules.Allow(decide)
-	all := storetest.Settings(t, kernel.Installation)
-	maps.Copy(all, settings)
-	made := &stage{Kernel: kernel, t: t, clients: map[string]*client.Client{}}
-	made.unit = kernel.Start(component(), all)
-	made.address = made.unit.Address()
+	made := &stage{Kernel: kernel, t: t, database: storetest.Settings(t, kernel.Installation)}
+	made.run(settings)
 	return made
+}
+
+// another runs a second instance of the unit with the same database, without an event transport.
+func (s *stage) another() *stage {
+	s.t.Helper()
+	made := &stage{Kernel: s.Kernel, t: s.t, database: s.database}
+	made.run(alone)
+	return made
+}
+
+// run starts the unit and waits until it is ready.
+func (s *stage) run(settings map[string]string) {
+	s.t.Helper()
+	all := maps.Clone(s.database)
+	maps.Copy(all, settings)
+	s.clients = map[string]*client.Client{}
+	s.unit = s.Start(component(), all)
+	s.address = s.unit.Address()
 }
 
 // decide says what K03 allows: owner and responsible person manage an entry, registry administrators

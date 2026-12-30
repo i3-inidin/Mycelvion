@@ -12,3 +12,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Versions with their manifests, which are checked for their kind, their entry and the catalogues of K03. A version never changes.
 - Admissions: somebody asks for one, a second person admits or rejects it, and both can only make the limits narrower and the time shorter. One admission of an entry is in force in an area. Retiring an entry revokes its admissions.
 - Whoever manages or admits an entry can suspend and revoke its admissions; a suspended one comes back only through a second person. A patch version that changes nothing but text takes over the admissions of the version before it.
+- The check for components: is something admitted in an area, and within which limits. An admission whose last day is over is not, and is then ended with proof and event.
