@@ -887,6 +887,7 @@ dependencies = [
  "mycelvion-identity",
  "mycelvion-jose-pq",
  "mycelvion-wire",
+ "regex",
  "serde",
  "serde_json",
  "thiserror",

@@ -25,9 +25,6 @@ const (
 	brokenTrace = "5b8efff798038103d269b633813fc60c"
 )
 
-// mute are the units that cannot report yet: the library of the units in Rust sends no telemetry.
-var mute = []string{"k18"}
-
 // broken holds one report of each kind from a unit that filters nothing: it has a name that is not on
 // the list, a person, a text where a name belongs, and it pretends to be another unit. Only the names
 // that end in "-kept" may arrive.
@@ -73,8 +70,7 @@ func observed(ctx context.Context, stand *containers.Stand, units *installation.
 	for end := time.Now().Add(firstReports); ; {
 		err := look(ctx, stand, units)
 		if err == nil || time.Now().After(end) {
-			fmt.Printf("telemetry of %d units, without %v, which cannot report yet; faults: %v\n",
-				len(units.Units)-len(mute), mute, err)
+			fmt.Printf("telemetry of %d units; faults: %v\n", len(units.Units), err)
 			return err
 		}
 		select {
@@ -102,7 +98,7 @@ func look(ctx context.Context, stand *containers.Stand, units *installation.Inst
 	}
 	var faults []error
 	for _, unit := range units.Units {
-		if !slices.Contains(senders, unit.Workload) && !slices.Contains(mute, unit.Workload) {
+		if !slices.Contains(senders, unit.Workload) {
 			faults = append(faults, fmt.Errorf("%s does not report to K15", unit.Name))
 		}
 	}

@@ -125,6 +125,25 @@ async fn an_old_state_halts_everything() {
 }
 
 #[tokio::test]
+async fn what_is_halted_stays_halted_without_a_current_state() {
+    let follower = follower().await;
+    assert_eq!(follower.halted(Scope::Key), [""; 0]);
+    let released = Halt {
+        state: Phase::Observation,
+        ..halt(Scope::Key, "k09.data/main@2")
+    };
+    let halts = vec![
+        halt(Scope::Key, "k09.data/main@1"),
+        halt(Scope::Agent, AGENT),
+        released,
+    ];
+    follower.accept(state(4, halts)).unwrap();
+    advance(Duration::from_hours(1)).await;
+    assert!(follower.outdated().is_some());
+    assert_eq!(follower.halted(Scope::Key), ["k09.data/main@1"]);
+}
+
+#[tokio::test]
 async fn a_node_that_lags_behind_confirms_nothing() {
     let follower = follower().await;
     let halts = vec![halt(Scope::Agent, AGENT)];

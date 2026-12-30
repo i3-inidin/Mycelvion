@@ -1,0 +1,118 @@
+//! The unit as it runs in an installation, with stand-ins for the components around it.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use mycelvion_contract::Cause;
+use mycelvion_identity::local_ca::LocalAuthority;
+use mycelvion_service::local_installation::Collector;
+use mycelvion_service::{Settings, run};
+use mycelvion_trust::local_kernel::LocalKernel;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::join;
+use tokio::net::{TcpListener, TcpStream};
+use tokio::time::sleep;
+use tokio_util::sync::CancellationToken;
+
+use crate::caller::Caller;
+use crate::postgres::TestDatabase;
+
+/// The unit and what is around it.
+pub struct Running {
+    /// Plays the other components.
+    pub kernel: LocalKernel,
+    /// Keeps what the unit reports.
+    pub collector: Collector,
+    /// The address of the unit.
+    pub address: String,
+    health: String,
+}
+
+impl Running {
+    /// Waits until the health of the unit answers with a text.
+    pub async fn shows(&self, wanted: &str) {
+        let mut answer = String::new();
+        for _ in 0..600 {
+            if let Ok(mut stream) = TcpStream::connect(&self.health).await {
+                let request = "GET /readyz HTTP/1.1\r\nhost: k18\r\nconnection: close\r\n\r\n";
+                stream.write_all(request.as_bytes()).await.unwrap();
+                answer.clear();
+                stream.read_to_string(&mut answer).await.unwrap();
+            }
+            if answer.contains(wanted) {
+                return;
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+        panic!("no {wanted} in {answer}");
+    }
+
+    /// Waits until the unit is ready and misses nothing.
+    pub async fn is_whole(&self) {
+        self.shows(r#""ready":true}"#).await;
+    }
+
+    /// Returns a component that calls the unit.
+    pub async fn caller(&self, component: &str) -> Caller {
+        let identity = self.kernel.installation.identity(component).await;
+        Caller::new(&identity.unwrap(), &self.address)
+    }
+}
+
+/// Returns an address that nobody uses.
+async fn free() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    listener.local_addr().unwrap().to_string()
+}
+
+/// Runs the unit with settings from its environment until it is told to stop.
+pub async fn unit(
+    authority: Arc<LocalAuthority>,
+    values: Vec<(&'static str, String)>,
+    stop: CancellationToken,
+) -> Result<(), Cause> {
+    let settings = Settings::new("k18", move |name| {
+        let name = name.strip_prefix("MYCELVION_K18_")?;
+        let found = values.iter().find(|(other, _)| *other == name);
+        found.map(|(_, value)| value.into())
+    });
+    let unit = k18_keys::component().enrolled_by(move |name| {
+        let authority = Arc::clone(&authority);
+        Box::pin(async move { authority.identity(name.component()).await })
+    });
+    run(unit, settings, stop).await
+}
+
+/// Runs the unit while a test looks at it.
+pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
+    let kernel = LocalKernel::start_in(database.installation()).await;
+    let kernel = kernel.unwrap();
+    let collector = kernel.installation.collect().await.unwrap();
+    let (server, health) = (free().await, free().await);
+    let mut values = database.settings();
+    values.extend([
+        ("INSTALLATION", "test".to_owned()),
+        ("PROFILE", "development".to_owned()),
+        ("LISTEN", server.clone()),
+        ("HEALTH_LISTEN", health.clone()),
+        ("ISSUER", "https://k02.test".to_owned()),
+        ("K02_ADDRESS", kernel.revoked.address().to_owned()),
+        ("K14_ADDRESS", kernel.halts.address().to_owned()),
+        ("K15_COLLECTOR_ADDRESS", collector.address().to_owned()),
+        ("TELEMETRY_INTERVAL", "1s".to_owned()),
+    ]);
+    let authority = Arc::clone(kernel.installation.authority());
+    let running = Running {
+        kernel,
+        collector,
+        address: format!("https://{server}"),
+        health,
+    };
+    let stop = CancellationToken::new();
+    let looking = async {
+        look(&running).await;
+        stop.cancel();
+    };
+    let (ended, ()) = join!(unit(authority, values, stop.clone()), looking);
+    ended.unwrap();
+}
