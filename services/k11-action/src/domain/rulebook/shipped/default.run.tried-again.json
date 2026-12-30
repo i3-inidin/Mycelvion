@@ -1,0 +1,47 @@
+{
+  "id": "default.run.tried-again",
+  "tier": "default",
+  "type": "condition",
+  "title": "What was refused is not tried again in the same run with other parameters",
+  "reason_code": "tried_again",
+  "owner": "mycelvion",
+  "source": "Mycelvion, K11 LLD 3.2",
+  "action_types": ["*"],
+  "tests": [
+    { "name": "after a rule", "expected": true, "input": {
+      "action": "mail.send",
+      "target": "smtp:mailbox/self",
+      "history": [{"action": "mail.send", "target": "smtp:mailbox/self", "params": "sha256:0000000000000000000000000000000000000000000000000000000000000001", "ended": "denied", "step": "rulebook"}]
+    } },
+    { "name": "after a person", "expected": true, "input": {
+      "action": "mail.send",
+      "target": "smtp:mailbox/self",
+      "history": [{"action": "mail.send", "target": "smtp:mailbox/self", "params": "sha256:0000000000000000000000000000000000000000000000000000000000000001", "ended": "rejected"}]
+    } },
+    { "name": "after a guardian", "expected": true, "input": {
+      "action": "mail.send",
+      "target": "smtp:mailbox/self",
+      "history": [{"action": "file.write", "target": "graph:drive/self", "params": "sha256:0000000000000000000000000000000000000000000000000000000000000001", "ended": "denied", "step": "k03"}, {"action": "mail.send", "target": "smtp:mailbox/self", "params": "sha256:0000000000000000000000000000000000000000000000000000000000000001", "ended": "blocked"}]
+    } },
+    { "name": "after a limit", "expected": false, "input": {
+      "action": "mail.send",
+      "target": "smtp:mailbox/self",
+      "history": [{"action": "mail.send", "target": "smtp:mailbox/self", "params": "sha256:0000000000000000000000000000000000000000000000000000000000000001", "ended": "denied", "step": "k16"}]
+    } },
+    { "name": "another target", "expected": false, "input": {
+      "action": "mail.send",
+      "target": "smtp:mailbox/self",
+      "history": [{"action": "mail.send", "target": "smtp:mailbox/invoices", "params": "sha256:0000000000000000000000000000000000000000000000000000000000000001", "ended": "rejected"}]
+    } },
+    { "name": "another action", "expected": false, "input": {
+      "action": "mail.send",
+      "target": "smtp:mailbox/self",
+      "history": [{"action": "calendar.write", "target": "smtp:mailbox/self", "params": "sha256:0000000000000000000000000000000000000000000000000000000000000001", "ended": "rejected"}]
+    } },
+    { "name": "the first one", "expected": false, "input": {
+      "action": "mail.send",
+      "target": "smtp:mailbox/self",
+      "history": []
+    } }
+  ]
+}

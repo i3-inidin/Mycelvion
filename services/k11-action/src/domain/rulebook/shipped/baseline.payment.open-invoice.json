@@ -1,0 +1,56 @@
+{
+  "id": "baseline.payment.open-invoice",
+  "tier": "baseline",
+  "type": "condition",
+  "title": "Only what an open invoice asks for is paid, and only to its creditor",
+  "reason_code": "no_open_invoice",
+  "owner": "mycelvion",
+  "source": "Mycelvion, K11 LLD 3.2",
+  "action_types": ["payment.create"],
+  "tests": [
+    { "name": "the open amount", "expected": false, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 25000, "currency": "EUR", "creditor": "C-17"},
+      "record": {"state": "open", "creditor": "C-17", "currency": "EUR", "amount_cents": 25000}
+    } },
+    { "name": "a part of it", "expected": false, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 1, "currency": "EUR", "creditor": "C-17"},
+      "record": {"state": "open", "creditor": "C-17", "currency": "EUR", "amount_cents": 25000}
+    } },
+    { "name": "one cent more", "expected": true, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 25001, "currency": "EUR", "creditor": "C-17"},
+      "record": {"state": "open", "creditor": "C-17", "currency": "EUR", "amount_cents": 25000}
+    } },
+    { "name": "another creditor", "expected": true, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 25000, "currency": "EUR", "creditor": "C-18"},
+      "record": {"state": "open", "creditor": "C-17", "currency": "EUR", "amount_cents": 25000}
+    } },
+    { "name": "another currency", "expected": true, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 25000, "currency": "USD", "creditor": "C-17"},
+      "record": {"state": "open", "creditor": "C-17", "currency": "EUR", "amount_cents": 25000}
+    } },
+    { "name": "an invoice that is paid", "expected": true, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 25000, "currency": "EUR", "creditor": "C-17"},
+      "record": {"state": "paid", "creditor": "C-17", "currency": "EUR", "amount_cents": 25000}
+    } },
+    { "name": "an invoice without an amount", "expected": true, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 25000, "currency": "EUR", "creditor": "C-17"},
+      "record": {"state": "open", "creditor": "C-17", "currency": "EUR"}
+    } },
+    { "name": "an amount that is a text", "expected": true, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 25000, "currency": "EUR", "creditor": "C-17"},
+      "record": {"state": "open", "creditor": "C-17", "currency": "EUR", "amount_cents": "25000"}
+    } },
+    { "name": "an invoice that cannot be read", "expected": true, "input": {
+      "action": "payment.create",
+      "parameters": {"invoice": "I-2027-1", "amount_cents": 25000, "currency": "EUR", "creditor": "C-17"}
+    } }
+  ]
+}

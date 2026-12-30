@@ -20,6 +20,7 @@ type Content struct {
 type Facts struct {
 	Recipients   Recipients   `json:"recipients"`
 	IBANs        IBANs        `json:"ibans"`
+	Attachments  Attachments  `json:"attachments"`
 	Amounts      Amounts      `json:"amounts"`
 	PersonalData PersonalData `json:"personal_data"`
 }
@@ -37,6 +38,15 @@ type Recipients struct {
 type IBANs struct {
 	Count int      `json:"count"`
 	Forms []string `json:"forms"`
+}
+
+// Attachments says how much is attached and of which kind. Nothing finds it yet: these are the facts of
+// an action without attachments, and K11 has to refuse any other (LLD 10).
+type Attachments struct {
+	Count int      `json:"count"`
+	Bytes int64    `json:"bytes"`
+	Types []string `json:"types"`
+	Signs []string `json:"signs"`
 }
 
 // Amounts says how many different amounts of money there are, and the largest in hundredths of its

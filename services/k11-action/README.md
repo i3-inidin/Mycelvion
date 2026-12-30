@@ -10,7 +10,7 @@ Every operation answers `k11.unavailable.not_built` until it is built; identity,
 |---|---|
 | `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
-| `rulebook` | One rule document: what its module in Rego may do, its tests, and what it says about an action (LLD 3.2) |
+| `rulebook` | The rules: what the module of one may do, its tests, how the rules in force become one decision, and those of the product in `shipped` (LLD 3.2) |
 
 ## Contracts
 
@@ -29,6 +29,8 @@ The unit runs in a container with the other units of an installation; it needs K
 ## Test
 
 `go test ./...` in this directory; no containers. One test runs the unit against stand-ins of the trust kernel and checks every operation of its contracts. The normal form of parameters has to pass the corpus [`k11-parameter-corpus.yaml`](../../contracts/k11-parameter-corpus.yaml), and the detectors have to pass [`k11-detector-corpus.yaml`](../../contracts/k11-detector-corpus.yaml). K20 passes both with implementations of its own.
+
+Whoever changes a rule in `src/domain/rulebook/shipped` adds the hash of its new version to the end of its list in `versions.json`; the test says which hash it is.
 
 ## Configuration
 

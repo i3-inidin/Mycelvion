@@ -147,8 +147,18 @@ Each step is stored before the next one begins, and no transaction stays open du
 - **What detectors find** is in the table below; the cases in [`k11-detector-corpus.yaml`](../../../contracts/k11-detector-corpus.yaml) say it exactly, and K11 and K20 both have to pass them.
 - **No way out.** Each document is compiled alone, as package `rule`, with the functions the contract lists (`x-mycelvion-functions`): those that compute with their arguments. The compiler knows no others, so nothing reaches the network, the clock, chance, the environment or the evaluator itself. A module can read only the input, and the time is part of it.
 - **No rule that never speaks.** The compiler checks every member of the input a module names against the contract, so `input.facts.ibans.cuont` is refused and not simply never true. Every document has at least one test in which it speaks and one in which it does not. In a prohibition, character classes such as `\w` and `\d` are written out, because the evaluators of K11 and K20 count different letters among them.
-- **Standard rules:** payment only for an open invoice; second human above an amount threshold (refer); mail only to allowed domains; no IBAN in outgoing mail; no re-declaration of a denied action with changed parameters. Authorisation-like rules moved out (O-02): roles → K03 policies, daily amounts and send limits → K16 limits.
+- **Shipped rules** are in the table below. Rules about who may do something moved out (O-02): roles → K03 policies, daily amounts and send limits → K16 limits.
 - **Lifecycle** like K03 policy sets ([K03 LLD](../K03-access-decision/lld.md) 5.2): propose with tests (`rule.manage`), a second person approves (`rule.approve`), shadow, activate after signature and K13 entry, roll back. The version of the rulebook in an area names the active documents: `<first 16 hex digits of the SHA-256 over id, version and hash of each>`.
+
+**What the product ships.** Each rule is a part of the program with its tests. The program also has the hash of every version there has been, so that a rule cannot change without a new version.
+
+| Rule | Type | Says |
+|---|---|---|
+| `baseline.text.account-number` | `prohibition` | No account number in a mail or an invitation with a recipient outside the organisation, and none in a ticket, because nobody knows who will read it |
+| `baseline.payment.open-invoice` | `condition` | A payment goes only to the creditor of an open invoice, in its currency, and is at most what is still to be paid. What the target cannot show is not paid |
+| `default.text.recipient-outside` | `condition` | No mail and no invitation to another organisation. An exception of the area names the domains that are allowed |
+| `default.payment.second-person` | `referral` | A second person confirms a payment above 1,000.00, whatever its currency |
+| `default.run.tried-again` | `condition` | What a rule, a person or a guardian has refused is not tried again in the same run with other parameters. A limit or a missing right says nothing about the content, so it does not count |
 
 **What detectors find.** The texts of the content are searched as one text: the members the action type lists, in its order, with an end of line between them; below a member in the order of the normal form; where the type leaves an object to the agent, with the names of its members. The text is searched as it is and, if it has markup, also as a reader of the page sees it: without tags and comments, with characters that stand there by name or number. Letters and digits of another shape and digits of other scripts count as plain ones, marks nobody sees as nothing.
 
@@ -306,6 +316,6 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, and the check of a single rule document (3.2) | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, and of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle | Built part by part, the rules before what uses them |
 | Building blocks "from Actarius" (1, L11-1) | Written anew; ideas and test cases of Actarius only | The contracts, the order of the steps and the outcome guarantees differ, and adopted code would need its origin noted (ADR-0016) |
 | Action type packages (2.3) | Not loaded | They come with the packages of K04 |
