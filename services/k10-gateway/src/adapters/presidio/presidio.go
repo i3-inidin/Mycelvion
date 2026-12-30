@@ -24,9 +24,11 @@ const Name = "k10-masking"
 const (
 	// watchPause lies between two looks at what the program can do.
 	watchPause = 15 * time.Second
-	// watchTime bounds one look, and askTime the search in one batch of texts.
-	watchTime = 5 * time.Second
-	askTime   = 30 * time.Second
+	// askTime bounds one request. The program can have others to read first, so a late answer does not mean
+	// that it is out of order.
+	askTime = 30 * time.Second
+	// againTime bounds the look of a call whether a program that was out of order works again.
+	againTime = 5 * time.Second
 )
 
 // kinds are the placeholders of what the program must be able to find in every language. The name of an
@@ -77,9 +79,9 @@ func (a *Analyzer) state() error {
 	return a.fault
 }
 
-// keep notes what is wrong and returns it. The end of a call says nothing about the program.
-func (a *Analyzer) keep(ctx context.Context, fault error) error {
-	if errors.Is(ctx.Err(), context.Canceled) {
+// keep notes what is wrong and returns it. That a call has ended says nothing about the program.
+func (a *Analyzer) keep(call context.Context, fault error) error {
+	if call.Err() != nil {
 		return fault
 	}
 	a.mu.Lock()
@@ -91,7 +93,7 @@ func (a *Analyzer) keep(ctx context.Context, fault error) error {
 // watch looks at the program again and again.
 func (a *Analyzer) watch(ctx context.Context) error {
 	for {
-		_ = a.look(ctx)
+		_ = a.look(ctx, askTime)
 		select {
 		case <-ctx.Done():
 			return nil
@@ -100,14 +102,14 @@ func (a *Analyzer) watch(ctx context.Context) error {
 	}
 }
 
-// look finds out whether the program can find everything in every language.
-func (a *Analyzer) look(ctx context.Context) error {
-	ctx, end := context.WithTimeout(ctx, watchTime)
+// look finds out within a time whether the program can find everything in every language.
+func (a *Analyzer) look(ctx context.Context, limit time.Duration) error {
+	bounded, end := context.WithTimeout(ctx, limit)
 	defer end()
 	for _, language := range a.languages {
 		var able []string
 		path := "/supportedentities?" + url.Values{"language": {language}}.Encode()
-		if err := a.ask(ctx, http.MethodGet, path, nil, &able); err != nil {
+		if err := a.ask(bounded, http.MethodGet, path, nil, &able); err != nil {
 			return a.keep(ctx, fmt.Errorf("language %s: %w", language, err))
 		}
 		for kind := range kinds {
@@ -134,7 +136,7 @@ func (a *Analyzer) Find(ctx context.Context, texts []string) ([][]masking.Findin
 
 func (a *Analyzer) find(ctx context.Context, texts []string) ([][]masking.Finding, error) {
 	if a.state() != nil {
-		if err := a.look(ctx); err != nil {
+		if err := a.look(ctx, againTime); err != nil {
 			return nil, err
 		}
 	}

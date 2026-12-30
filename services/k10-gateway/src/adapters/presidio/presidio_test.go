@@ -5,12 +5,15 @@ package presidio
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json/v2"
 	"io/fs"
 	"net/http"
 	"os"
+	"os/exec"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -31,11 +34,19 @@ type described struct {
 		Health      string            `json:"health"`
 		Environment map[string]string `json:"environment"`
 		Files       string            `json:"files"`
+		Memory      int               `json:"memory"`
 	} `json:"program"`
 }
 
-// launch starts the program with the rights that it has in an installation, and returns its address.
-func launch(t *testing.T) string {
+// launched is the running program: its address, the name of its container, and the memory in MB that
+// it may have.
+type launched struct {
+	address, name string
+	limit         int
+}
+
+// launch starts the program with the rights and the memory that it has in an installation.
+func launch(t *testing.T) launched {
 	t.Helper()
 	const directory = "../../../../k10-masking"
 	text, err := os.ReadFile(directory + "/unit.json")
@@ -50,9 +61,11 @@ func launch(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	made := launched{name: "k10-masking-" + rand.Text(), limit: unit.Program.Memory}
+	limit := strconv.Itoa(made.limit) + "m"
 	options := []string{
-		"--user", unit.Program.User, "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL",
-		"--security-opt", "no-new-privileges:true",
+		"--name", made.name, "--user", unit.Program.User, "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL",
+		"--security-opt", "no-new-privileges:true", "--memory", limit, "--memory-swap", limit,
 	}
 	for name, value := range unit.Program.Environment {
 		options = append(options, "--env", name+"="+strings.Replace(value, unit.Program.Files, "/input", 1))
@@ -69,17 +82,40 @@ func launch(t *testing.T) string {
 			t.Error(err)
 		}
 	})
+	made.address = program.Address
 	for end := time.Now().Add(3 * time.Minute); time.Now().Before(end); time.Sleep(time.Second) {
-		response, err := http.Get("http://" + program.Address + unit.Program.Health)
+		response, err := http.Get("http://" + made.address + unit.Program.Health)
 		if err != nil {
 			continue
 		}
 		if _ = response.Body.Close(); response.StatusCode == http.StatusOK {
-			return program.Address
+			return made
 		}
 	}
 	t.Fatalf("the program does not answer\n%s", program.Log())
-	return ""
+	return made
+}
+
+// held returns the MB of memory that the program holds. The system can take back at any time what it
+// keeps of files, so that does not count.
+func (l launched) held(t *testing.T) int {
+	t.Helper()
+	show := exec.Command("docker", "exec", l.name, "cat", "/sys/fs/cgroup/memory.stat") //nolint:gosec // own container
+	text, err := show.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(text)) {
+		if number, isIt := strings.CutPrefix(line, "anon "); isIt {
+			held, err := strconv.Atoi(strings.TrimSpace(number))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return held >> 20
+		}
+	}
+	t.Fatalf("the system does not say what the program holds: %s", text)
+	return 0
 }
 
 // open returns the analyzer of a unit that reaches a program behind its companion.
@@ -140,11 +176,14 @@ func covered(found []masking.Finding, value masking.Finding) bool {
 	return place >= value.End
 }
 
-// The aim of K10 LLD 4: at least 95 percent of names and IDs, and here of every other kind as well.
-func TestWhatTheProgramFinds(t *testing.T) {
-	program := launch(t)
-	analyzer := open(t, servicetest.New(t), program, "en")
-	texts, expected := labelled(t, "english.txt")
+// patterned are the kinds of values that have a form of their own, in English and in German.
+var patterned = []string{"EMAIL", "PHONE", "IBAN", "ID", "ADDRESS"}
+
+// judge asks for the aim of K10 LLD 4, at least 95 percent of names and IDs, for every kind in question. If
+// names are among them, the program knows the language of the texts, and leaves alone what has no mark.
+func judge(t *testing.T, analyzer *Analyzer, set string, kinds ...string) {
+	t.Helper()
+	texts, expected := labelled(t, set)
 	found, err := analyzer.Find(servicetest.Run(t), texts)
 	if err != nil {
 		t.Fatal(err)
@@ -156,29 +195,63 @@ func TestWhatTheProgramFinds(t *testing.T) {
 				missed[value.Kind] = append(missed[value.Kind], texts[index][value.Start:value.End])
 			}
 		}
-	}
-	for kind, number := range all {
-		recall := 1 - float64(len(missed[kind]))/float64(number)
-		t.Logf("%s: %.3f of %d", kind, recall, number)
-		if recall < 0.95 {
-			t.Errorf("%s: only %.3f of %d are found, missing %q", kind, recall, number, missed[kind])
+		if len(values) == 0 && len(found[index]) != 0 && slices.Contains(kinds, "PERSON") {
+			t.Errorf("%s: %q has nothing to protect, but %+v", set, texts[index], found[index])
 		}
 	}
-	for index, text := range texts {
-		if len(expected[index]) == 0 && len(found[index]) != 0 {
-			t.Errorf("%q has nothing to protect, but %+v", text, found[index])
+	for _, kind := range kinds {
+		recall := 1 - float64(len(missed[kind]))/float64(all[kind])
+		t.Logf("%s: %.3f of %d values of the kind %s", set, recall, all[kind], kind)
+		if all[kind] == 0 || recall < 0.95 {
+			t.Errorf("%s: %.3f of %d values of the kind %s, missing %q", set, recall, all[kind], kind, missed[kind])
 		}
 	}
-	// A character is no byte, and a text can be longer than one request.
+}
+
+// readLong lets the program read a text that is longer than one request, and in which a character is no
+// byte. The program reads one request after the other, and has to answer others in between.
+func readLong(t *testing.T, analyzer *Analyzer) {
+	t.Helper()
 	long := strings.Repeat("Nothing to see here – 你好 😀.\n", 6_000)
 	name := masking.Finding{Start: len(long) + len("Please ask "), End: len(long) + len("Please ask Anna Schmidt")}
-	found, err = analyzer.Find(servicetest.Run(t), []string{long + "Please ask Anna Schmidt about the invoice."})
-	if err != nil || !covered(found[0], name) {
-		t.Errorf("in a long text: %+v, %v", found, err)
+	ctx, read := servicetest.Run(t), make(chan []masking.Finding, 1)
+	go func() {
+		found, err := analyzer.Find(ctx, []string{long + "Please ask Anna Schmidt about the invoice."})
+		if err != nil {
+			t.Errorf("in a long text: %v", err)
+			found = [][]masking.Finding{nil}
+		}
+		read <- found[0]
+	}()
+	for {
+		select {
+		case found := <-read:
+			if !covered(found, name) {
+				t.Errorf("in a long text: %+v", found)
+			}
+			return
+		default:
+			if err := analyzer.look(ctx, againTime); err != nil {
+				t.Errorf("while the program reads a long text: %v", err)
+			}
+		}
 	}
-	// The image has no model for German, so nobody finds names there. That must not go unnoticed.
-	german := open(t, servicetest.New(t), program, "en", "de")
-	if _, err := german.Find(servicetest.Run(t), texts); err == nil || german.state() == nil {
+}
+
+func TestWhatTheProgramFinds(t *testing.T) {
+	program := launch(t)
+	analyzer := open(t, servicetest.New(t), program.address, "en")
+	judge(t, analyzer, "english.txt", append([]string{"PERSON"}, patterned...)...)
+	// The image has no model for German. What has a form of its own is found there all the same.
+	judge(t, analyzer, "german.txt", patterned...)
+	readLong(t, analyzer)
+	if held := program.held(t); held > program.limit*3/4 {
+		t.Errorf("the program holds %d of the %d MB that it may have, which is more than three quarters",
+			held, program.limit)
+	}
+	// Nobody looks for names in German texts as long as there is no model. That must not go unnoticed.
+	german := open(t, servicetest.New(t), program.address, "en", "de")
+	if _, err := german.Find(servicetest.Run(t), []string{"Anna Schmidt"}); err == nil || german.state() == nil {
 		t.Errorf("German: %v, %v", err, german.state())
 	}
 }

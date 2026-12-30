@@ -89,7 +89,7 @@ recognizer_registry:
       supported_languages: *languages
       patterns:
         - name: number after its name
-          regex: '(?<=\b(?:(?:passport|identity card|id card|driv(?:er''?s|ing) licen[cs]e|social security|national insurance|health insurance|ssn|reisepass|personalausweis|ausweis|führerschein)(?:[ -]?(?:number|nummer|card|no|nr)\b\.?)?|(?:tax|taxpayer|patient|insurance|personal|national|employee|steuer|sozialversicherungs|krankenversicherten|versicherten)[ -]?(?:identifikationsnummer|identification|id|code|number|nummer|no|nr)\b\.?(?: number)?|isikukood)(?: (?:is|was|ist|lautet)\b)?[ :#]{1,3})(?-i:(?=[A-Z0-9 ./-]*\d)[A-Z0-9](?:[ ./-]?[A-Z0-9]){4,19}(?![\p{L}\p{N}]))'
+          regex: '(?<=\b(?:(?:passport|identity card|id card|driv(?:er''?s|ing) licen[cs]e|social security|national insurance|health insurance|ssn|reisepass|personalausweis|ausweis|führerschein)(?:[ -]?(?:number|nummer|card|no|nr)\b\.?)?|(?:tax|taxpayer|patient|insurance|personal|national|employee|steuer|(?:sozial|kranken|renten)?versicherungs|(?:kranken)?versicherten)[ -]?(?:identifikationsnummer|identification|id|code|number|nummer|no|nr)\b\.?(?: number)?|isikukood)(?: (?:is|was|ist|lautet)\b)?[ :#]{1,3})(?-i:(?=[A-Z0-9 ./-]*\d)[A-Z0-9](?:[ ./-]?[A-Z0-9]){4,19}(?![\p{L}\p{N}]))'
           score: 0.6
 
     - name: Addresses with a street
