@@ -4,7 +4,12 @@
 
 Tells a component which of the operator's switchable features are on ([ADR-0028](../../docs/decisions/ADR-0028.md), [K18 LLD part 2](../../docs/components/K18-keys-package-operations/lld-features.md), 4.4 and 5). Consumers: the Go units of the components that the catalogue names under `enforced_by`: K01, K03, K04, K06, K09 and K11.
 
-The library follows the state and answers from memory. A component connects once, when it starts, and makes its questions then:
+| Package | What it does |
+|---|---|
+| `features` | Follows the state and answers from memory |
+| `featurestest` | Plays K18 for the tests of a component: switches features on and off, tells changes over a real event transport, or gives no answer |
+
+A component connects once, when it starts, and makes its questions then:
 
 ```go
 switches, err := features.Connect(base, bus) // bus comes from events.Connect
@@ -40,7 +45,7 @@ Not a program.
 
 ## Test
 
-Runs in CI: `tools/ci/check-go.sh libs/go-features`; no containers. The tests of the follower run in an artificial time.
+Runs in CI: `tools/ci/check-go.sh libs/go-features`. The tests of the connection start NATS with Docker; those of the follower run in an artificial time.
 
 ## Configuration
 
