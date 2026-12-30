@@ -3,5 +3,8 @@
 pub mod journal;
 pub mod keys;
 pub mod rate;
+pub mod refusal;
 pub mod rings;
 pub mod rules;
+
+pub use refusal::Refusal;

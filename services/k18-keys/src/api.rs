@@ -1,7 +1,9 @@
 //! The contract `k18.key-service.v1` and the operations behind it.
 
-use mycelvion_contract::Unusable;
+use mycelvion_contract::{Catalogue, Problem, Unusable};
 use mycelvion_service::Provided;
+
+use crate::domain::Refusal;
 
 /// The generated contract.
 pub const CONTRACT: &[u8] = include_bytes!("api/generated/k18.key-service.v1.json");
@@ -20,4 +22,18 @@ pub const RULES: &[u8] = include_bytes!("api/generated/k18.key-rules.v1.json");
 /// Returns [`Unusable`] when the generated contract cannot be read.
 pub fn provided() -> Result<Provided, Unusable> {
     Provided::new(CONTRACT)
+}
+
+/// Turns a refusal into the problem the caller gets. The reason goes to the log only, except for a
+/// request that contradicts itself.
+#[must_use]
+pub fn problem(catalogue: &Catalogue, refusal: Refusal) -> Problem {
+    match refusal {
+        Refusal::Problem(problem) => problem,
+        Refusal::Invalid(text) => catalogue.problem("invalid.request").with_detail(text),
+        other => {
+            let problem = catalogue.problem(other.code());
+            problem.because(other)
+        }
+    }
 }

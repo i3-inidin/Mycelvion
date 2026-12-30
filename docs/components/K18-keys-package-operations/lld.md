@@ -186,7 +186,8 @@ For development and tests there is a `store-test` adapter with keys in memory, a
 
 ### 4.6 Journal and evidence chain
 
-- Every facade instance keeps its own hash chain in the journal (sequence number, previous hash). Every 1,000 entries or every minute, the facade signs a section with `k18.journal`. These signatures have no entries of their own; the section is their proof.
+- Every facade instance keeps its own hash chain in the journal (sequence number, previous hash). It holds the chain with a lock of the database that ends with its connection; an instance that starts goes on with the first chain that nobody holds.
+- Every 1,000 entries or every minute, the facade signs a section with `k18.journal`. These signatures have no entries of their own; the section is their proof.
 - The facade writes every section as an entry `k18.journal.section` into K13 and repeats it with the same key until K13 has confirmed it. Only then may the facade remove journal entries older than 30 days.
 - One instance at a time keeps house for all: it makes and hands over the sections of every chain, rotates keys and finishes destructions. A lock in the database says which one it is.
 - **Mutual dependency with K13:** K13 signs its checkpoints via the facade. These signatures appear in the journal like any other use. K13 includes them in the *next* checkpoint. This avoids a loop.

@@ -6,5 +6,6 @@
   ],
   "calls": [
     "k02.identity.v1"
-  ]
+  ],
+  "database": true
 }

@@ -1,7 +1,5 @@
 //! The contract `k18.key-service.v1`: who is let in, and what every operation answers.
 
-mod unit;
-
 use std::collections::BTreeSet;
 use std::sync::Arc;
 

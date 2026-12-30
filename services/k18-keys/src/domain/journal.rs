@@ -1,8 +1,29 @@
 //! The journal: every use and every change of a key, in one hash chain per instance (K18 LLD 2 and
 //! 4.6). It holds hashes and references, never content, key material or names.
 
+use mycelvion_callctx::Pending;
 use mycelvion_wire::{Hash, Id, KeyRef, Malformed, Pseudonym, Timestamp, canonical, read};
 use serde::{Deserialize, Serialize};
+
+use super::Refusal;
+
+/// Writes the journal.
+pub trait Journal: Send + Sync {
+    /// Writes a record and returns where it is as soon as it is durable. Without that nothing
+    /// happens with a key (I-03).
+    fn write(&self, record: Record) -> Pending<'_, Result<JournalRef, Refusal>>;
+}
+
+/// Names an entry of the journal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct JournalRef {
+    /// The chain.
+    pub instance: String,
+    /// The place in the chain.
+    pub sequence: u64,
+    /// The hash of the entry.
+    pub hash: Hash,
+}
 
 /// What became of a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

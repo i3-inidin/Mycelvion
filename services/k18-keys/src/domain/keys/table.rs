@@ -1,0 +1,43 @@
+//! What the facade needs from the table of key versions.
+
+use mycelvion_callctx::Pending;
+use mycelvion_wire::{KeyRef, Timestamp};
+
+use super::KeyVersion;
+use crate::domain::Refusal;
+
+/// The verification keys that somebody asks for.
+#[derive(Debug, Clone, Copy)]
+pub enum Published<'a> {
+    /// Those of the installation for some purposes.
+    Purposes(&'a [&'a str]),
+    /// Those of one key, e.g. of a ring.
+    Key(&'a str),
+}
+
+/// Keeps the versions of all keys. Every instance reads it for every use, so that a change counts
+/// everywhere at once.
+pub trait KeyTable: Send + Sync {
+    /// Finds a version.
+    fn version<'a>(
+        &'a self,
+        reference: &'a KeyRef,
+    ) -> Pending<'a, Result<Option<KeyVersion>, Refusal>>;
+
+    /// Finds the version of a key that is active at a time or, when there is none, the newest one.
+    fn current<'a>(
+        &'a self,
+        key: &'a str,
+        now: Timestamp,
+    ) -> Pending<'a, Result<Option<KeyVersion>, Refusal>>;
+
+    /// Lists versions of signing keys that are not destroyed, the newest of each key first.
+    fn published<'a>(
+        &'a self,
+        wanted: Published<'a>,
+    ) -> Pending<'a, Result<Vec<KeyVersion>, Refusal>>;
+
+    /// Adds a version, which replaces the one before it as soon as it is active. Returns `false`
+    /// when there is such a version already, because another instance was faster.
+    fn add<'a>(&'a self, version: &'a KeyVersion) -> Pending<'a, Result<bool, Refusal>>;
+}
