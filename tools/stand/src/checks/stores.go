@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
@@ -22,6 +23,8 @@ const (
 	metricStore = "k15-metrics"
 	logStore    = "k15-logs"
 	traceStore  = "k15-traces"
+	// alertStore passes on the alerts that the store for measurements raises.
+	alertStore = "k15-alerts"
 	// maxAnswer bounds what a store may answer.
 	maxAnswer = 64 << 20
 )
@@ -43,7 +46,7 @@ func deliver(ctx context.Context, stand *containers.Stand, unit, kind, report st
 // measured returns all series of the store for measurements as a text, and who has sent them.
 func measured(ctx context.Context, stand *containers.Stand) (string, []string, error) {
 	every := url.Values{"match[]": {`{__name__=~".+"}`}}
-	text, err := ask(ctx, stand, metricStore, "/api/v1/series?"+every.Encode())
+	text, err := ask(ctx, stand, collector, metricStore, "/api/v1/series?"+every.Encode())
 	if err != nil {
 		return "", nil, err
 	}
@@ -60,19 +63,18 @@ func measured(ctx context.Context, stand *containers.Stand) (string, []string, e
 	return text, senders, nil
 }
 
-// alerted returns the names of the alerts that fire. A rule that the store cannot work out is an error,
-// because its alert would never fire.
-func alerted(ctx context.Context, stand *containers.Stand) ([]string, error) {
-	text, err := ask(ctx, stand, metricStore, "/api/v1/rules")
+// working returns an error for every rule that the store for measurements cannot work out, because its
+// alert would never fire.
+func working(ctx context.Context, stand *containers.Stand) error {
+	text, err := ask(ctx, stand, collector, metricStore, "/api/v1/rules")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	var answer struct {
 		Data struct {
 			Groups []struct {
 				Rules []struct {
 					Name   string `json:"name"`
-					State  string `json:"state"`
 					Health string `json:"health"`
 					Error  string `json:"lastError"`
 				} `json:"rules"`
@@ -80,53 +82,69 @@ func alerted(ctx context.Context, stand *containers.Stand) ([]string, error) {
 		} `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(text), &answer); err != nil {
-		return nil, fmt.Errorf("read the rules of %s: %w", metricStore, err)
+		return fmt.Errorf("read the rules of %s: %w", metricStore, err)
 	}
-	var firing []string
 	var faults []error
 	for _, group := range answer.Data.Groups {
 		for _, rule := range group.Rules {
 			if rule.Health != "ok" {
 				faults = append(faults, fmt.Errorf("the rule %s is %s: %s", rule.Name, rule.Health, rule.Error))
 			}
-			if rule.State == "firing" {
-				firing = append(firing, rule.Name)
-			}
 		}
 	}
-	return firing, errors.Join(faults...)
+	return errors.Join(faults...)
+}
+
+// alerted returns the names of the alerts that have arrived where they are passed on.
+func alerted(ctx context.Context, stand *containers.Stand) ([]string, error) {
+	text, err := ask(ctx, stand, metricStore, alertStore, "/api/v2/alerts")
+	if err != nil {
+		return nil, err
+	}
+	var alerts []struct {
+		Labels map[string]string `json:"labels"`
+	}
+	if err := json.Unmarshal([]byte(text), &alerts); err != nil {
+		return nil, fmt.Errorf("read the alerts of %s: %w", alertStore, err)
+	}
+	var names []string
+	for _, each := range alerts {
+		names = append(names, each.Labels["alertname"])
+	}
+	slices.Sort(names)
+	return slices.Compact(names), nil
 }
 
 // logged returns the names of all who have sent lines to the store for them, and the line of the broken
 // report with everything it has with it.
 func logged(ctx context.Context, stand *containers.Stand) (string, error) {
-	senders, err := ask(ctx, stand, logStore, "/loki/api/v1/label/service_name/values")
+	senders, err := ask(ctx, stand, collector, logStore, "/loki/api/v1/label/service_name/values")
 	if err != nil {
 		return "", err
 	}
 	line := url.Values{"query": {`{service_name=~".+"} | run="logs-kept"`}}
-	found, err := ask(ctx, stand, logStore, "/loki/api/v1/query_range?"+line.Encode())
+	found, err := ask(ctx, stand, collector, logStore, "/loki/api/v1/query_range?"+line.Encode())
 	return senders + found, err
 }
 
 // traced returns the names of all who have sent steps to the store for them, and the steps of the broken
 // report with everything they have with them.
 func traced(ctx context.Context, stand *containers.Stand) (string, error) {
-	senders, err := ask(ctx, stand, traceStore, "/api/v2/search/tag/resource.service.name/values")
+	senders, err := ask(ctx, stand, collector, traceStore, "/api/v2/search/tag/resource.service.name/values")
 	if err != nil {
 		return "", err
 	}
-	found, err := ask(ctx, stand, traceStore, "/api/v2/traces/"+brokenTrace)
+	found, err := ask(ctx, stand, collector, traceStore, "/api/v2/traces/"+brokenTrace)
 	return senders + found, err
 }
 
-// ask puts a question to a store and returns the text of its answer.
-func ask(ctx context.Context, stand *containers.Stand, store, question string) (string, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, stand.Address(store)+question, nil)
+// ask puts a question to a program as one of its users and returns the text of the answer.
+func ask(ctx context.Context, stand *containers.Stand, user, program, question string) (string, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, stand.Address(program)+question, nil)
 	if err != nil {
 		return "", err
 	}
-	content, err := exchange(stand, collector, store, request)
+	content, err := exchange(stand, user, program, request)
 	return string(content), err
 }
 

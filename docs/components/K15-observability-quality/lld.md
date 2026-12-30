@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.8 (rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.9 (`k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -29,6 +29,7 @@ The programs that are not ours run as units behind companions ([K18 LLD](../K18-
 |---|---|---|
 | [`k15-collector`](../../../services/k15-collector/README.md) | OpenTelemetry Collector | every unit |
 | [`k15-metrics`](../../../services/k15-metrics/README.md) | Prometheus | `k15-collector` |
+| [`k15-alerts`](../../../services/k15-alerts/README.md) | Alertmanager | `k15-metrics` |
 | [`k15-logs`](../../../services/k15-logs/README.md) | Grafana Loki, one process | `k15-collector` |
 | [`k15-traces`](../../../services/k15-traces/README.md) | Grafana Tempo, one process | `k15-collector` |
 
@@ -80,7 +81,9 @@ The contract also lists the measurements that all units have, and those of singl
 
 The rules are files of the [metrics store](../../../services/k15-metrics/README.md), each with a test in which it fires and one in which it stays quiet. An alert has a level, with the words of the error catalogues (ADR-0042): `page` calls the person on duty at once, `warning` waits until somebody looks. Its text says where something is wrong; the README of the store says what to look at first.
 
-An alert on a name that nobody measures never fires, and nobody notices. So CI checks that the rules use only the measurements of the contract `k15.telemetry.v1`.
+An alert on a name that nobody measures never fires, and nobody notices. So CI checks that the rules use only the measurements of the contract `k15.telemetry.v1`. One alert, `AlertsWork`, is always there: whoever misses it knows that no alert can arrive.
+
+The unit `k15-alerts` makes one message of all alerts with the same name, repeats it while the fault lasts, and leaves out what follows from another alert, such as the refusals of all units while the evidence chain is missing.
 
 | Alert | Condition | Rule |
 |---|---|---|
@@ -127,6 +130,7 @@ Marker injection (content never reaches stores), alert rules with synthetic sign
 |---|---|---|
 | L15-1 | Who receives alerts at site A/B/C | Defined per operating model in the service agreement |
 | L15-2 | Human rating of answer quality beyond test sets | Sampled review by owners in stage 2, aggregated only |
+| L15-3 | How an alert leaves the platform. K15 has no way outside (K18 LLD 6.3), so the person on duty hears nothing | One address per level that the operator sets, a mail server or a web hook, as the only way out of `k15-alerts`. The message names units, codes and numbers, never a person or content |
 
 ---
 
@@ -139,4 +143,4 @@ What the code does differently from the sections above, and what it does not do 
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
 | 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
 | 3 | No rule for what nobody measures yet: gaps in the time stamps of K13, the time to an answer per question class at K05, keys and external certificates that end |
-| 3 | Nobody is told: an alert can only be seen in the metrics store |
+| 3 | Nobody is told: the alerts arrive at `k15-alerts`, which has no receiver (L15-3) |

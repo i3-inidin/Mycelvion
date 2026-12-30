@@ -66,9 +66,10 @@ var arrived = map[string][]string{
 	"logs":    {"logs-kept", `"dropped":"3"`},
 }
 
-// alarming names the alerts that must fire now: the broken reports bring something that K15 does not take,
-// and without a trust kernel all units answer with errors that need somebody at once.
-var alarming = []string{"SeriousError", "TelemetryDropped"}
+// alarming names the alerts that must arrive now: the one that is always there, one because the broken
+// reports bring something that K15 does not take, and one because without a trust kernel all units answer
+// with errors that need somebody at once.
+var alarming = []string{"AlertsWork", "TelemetryDropped", "SeriousError"}
 
 // observed checks what K15 has after a while: reports of every unit, the alerts that follow from them, and
 // nothing of what a broken unit has smuggled in.
@@ -83,10 +84,10 @@ func observed(ctx context.Context, stand *containers.Stand, units *installation.
 		alerts, err := alerted(ctx, stand)
 		for _, name := range alarming {
 			if !slices.Contains(alerts, name) {
-				err = errors.Join(err, fmt.Errorf("the alert %s does not fire", name))
+				err = errors.Join(err, fmt.Errorf("the alert %s does not arrive", name))
 			}
 		}
-		err = errors.Join(err, look(ctx, stand, units))
+		err = errors.Join(err, working(ctx, stand), look(ctx, stand, units))
 		if err == nil || time.Now().After(end) {
 			fmt.Printf("telemetry of %d units, alerts: %v, faults: %v\n", len(units.Units), alerts, err)
 			return err

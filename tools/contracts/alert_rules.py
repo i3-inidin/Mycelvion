@@ -1,4 +1,4 @@
-"""Checks the alert rules of K15: what they rely on is measured, and every alert is tested.
+"""Checks the alert rules of K15: what they rely on is measured, and every alert is explained and tested.
 
 An alert on a name that nobody measures never fires, and nobody notices. So every measurement and every
 label in a rule must come from contracts/k15-telemetry.yaml, in the form Prometheus gives it.
@@ -65,7 +65,8 @@ def check(root: Path, fail: Callable[[Path, str], None]) -> None:
             fail(path, f"{name} has no level or no summary")
         if f"| `{name}` | {level} |" not in explained:
             fail(path, f"{name} has no row with its level in {UNIT}/README.md")
-        if name not in quiet or name not in firing:
+        # An alert of the level none is always there.
+        if name not in firing or (level != "none" and name not in quiet):
             fail(path, f"{name} needs a test in which it is quiet and one in which it fires")
 
 

@@ -3,6 +3,11 @@
 global:
   evaluation_interval: 15s
 rule_files: [alerts/*.yaml]
+alerting:
+  alertmanagers:
+    # The companion passes the alerts on with the certificate of this store.
+    - path_prefix: /k15-alerts
+      static_configs: [{ targets: [companion:8480] }]
 otlp:
   # The unit that has sent a measurement. The collector takes the name from its certificate.
   promote_resource_attributes: [service.name]
