@@ -1,13 +1,14 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k10.configuration:0.1"
+$id: "urn:mycelvion:contracts:k10.configuration:0.2"
 title: "K10 configuration of an installation (contract k10.configuration.v1)"
 description: >
-  What the operator decides for K10: to which hosts outside of the installation calls may go, and whom
-  K10 trusts there (K10 LLD 1.2). One JSON document per installation, kept in version control and read
-  when a unit starts. {} is a configuration: an installation that calls only its own model servers.
-  What the providers and their models are is not said here but in the catalogue. The document never
-  contains a secret.
-  Version 0.1.0. Licence AGPL-3.0-only.
+  What the operator decides for K10: to which hosts outside of the installation calls may go, whom K10
+  trusts there (K10 LLD 1.2), and in which languages it looks for personal data (4.1). One JSON document
+  per installation, kept in version control and read when a unit starts. {} is a configuration: an
+  installation with texts in German and English that calls only its own model servers. What the
+  providers and their models are is not said here but in the catalogue. The document never contains a
+  secret.
+  Version 0.2.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k10.configuration.v1
 x-mycelvion-consumers: [k10]
 type: object
@@ -19,6 +20,9 @@ properties:
     type: array
     maxItems: 100
     items: { $ref: "#/$defs/ProviderHost" }
+  masking:
+    description: How K10 looks for personal data before a text goes to a model that must not have it
+    $ref: "#/$defs/Masking"
 additionalProperties: false
 $defs:
   ProviderHost:
@@ -36,6 +40,20 @@ $defs:
           The certificates, in PEM, of the only authorities whose word K10 takes for the TLS certificate
           of this host. Those of other hosts and those of the operating system do not count.
         $ref: "#/$defs/Certificates"
+    additionalProperties: false
+  Masking:
+    type: object
+    properties:
+      languages:
+        description: >
+          The languages of the texts in the installation, as ISO 639-1 has them; default de and en. The
+          program k10-masking has to know each of them. While it does not, a call that needs a mask is
+          refused.
+        type: array
+        minItems: 1
+        maxItems: 10
+        uniqueItems: true
+        items: { type: string, pattern: "^[a-z]{2}$" }
     additionalProperties: false
   Certificates:
     description: One certificate in PEM, or several one after the other

@@ -37,7 +37,7 @@ K10 is **crossing 2**: the only route from the platform to any model. It is prov
 | Provided | Catalogue and routing administration | `k10.model.v1` (admin part) |
 | Provided | Events: provider state, provider or model added, changed or withdrawn, quality | `k10.events.v1` (AsyncAPI) |
 | Inside | Decided calls from the gateway to the unit that calls the providers (LLD 1.1) | `k10.provider.v1` (OpenAPI) |
-| Used | Hosts of providers to which calls may go, from the operator | `k10.configuration.v1` (JSON Schema) |
+| Used | Hosts of providers to which calls may go and languages for masking, from the operator | `k10.configuration.v1` (JSON Schema) |
 | Used | `model.use` decisions | `k03.decision.v1` |
 | Used | Reservations and commits | `k16.budget.v1` |
 | Used | Model admission | `k04.registry.v1` |

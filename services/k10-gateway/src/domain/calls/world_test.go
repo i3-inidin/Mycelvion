@@ -16,6 +16,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/health"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/masking"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/steps"
 )
@@ -31,8 +32,9 @@ type world struct {
 	answers map[string]answer
 	// says has what the models say to a question before the answer is complete.
 	says map[string]func(ctx context.Context, take func(Part) error) error
-	// question is what the last model got.
+	// question or texts is what the last model got.
 	question Question
+	texts    []string
 	// step is the step that the calls carry out, and until the end of the token behind them; both can be
 	// missing.
 	step  *steps.Step
@@ -55,7 +57,7 @@ func newWorld(t *testing.T) *world {
 		says: map[string]func(context.Context, func(Part) error) error{},
 	}
 	made.Engine = &Engine{
-		Health: health.NewProviders(), Carrier: made, Budgets: made, Chain: made,
+		Health: health.NewProviders(), Finder: made, Carrier: made, Budgets: made, Chain: made,
 		Problems: problem.MustLoad("k10", errors),
 	}
 	return made
@@ -63,6 +65,20 @@ func newWorld(t *testing.T) *world {
 
 func (w *world) note(format string, values ...any) {
 	w.protocol = append(w.protocol, fmt.Sprintf(format, values...))
+}
+
+// Find implements masking.Finder. It knows only Anna.
+func (w *world) Find(_ context.Context, texts []string) ([][]masking.Finding, error) {
+	w.note("mask")
+	found := make([][]masking.Finding, len(texts))
+	for index, text := range texts {
+		for place := range len(text) {
+			if strings.HasPrefix(text[place:], "Anna") {
+				found[index] = append(found[index], masking.Finding{Start: place, End: place + 4, Kind: "PERSON"})
+			}
+		}
+	}
+	return found, w.broken["mask"]
 }
 
 // Generate implements Carrier.
@@ -80,8 +96,9 @@ func (w *world) Generate(
 }
 
 // Embed implements Carrier.
-func (w *world) Embed(ctx context.Context, offer routing.Offer, _ []string) (Vectors, error) {
+func (w *world) Embed(ctx context.Context, offer routing.Offer, texts []string) (Vectors, error) {
 	w.note("call %s", offer.Model.ID)
+	w.texts = texts
 	if fails := w.answers[offer.Model.ID]; fails != nil {
 		return Vectors{}, fails(ctx)
 	}
@@ -159,7 +176,7 @@ func (w *world) embed(ctx context.Context, candidates ...routing.Candidate) (*Do
 	vectors, done, err := w.Engine.Embed(ctx, &Plan{
 		call:  Call{Call: routing.Call{Task: "embed", DataClass: "internal", Input: 1_000}, Step: w.step},
 		route: routing.Route{Candidates: candidates, Rules: "works@3"},
-	}, []string{"text"})
+	}, []string{"text of Anna"})
 	if (err == nil) != (len(vectors) == 1) {
 		w.t.Errorf("%d vectors with the error %v", len(vectors), err)
 	}

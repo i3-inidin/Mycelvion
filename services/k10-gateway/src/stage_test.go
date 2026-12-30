@@ -32,6 +32,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/budget"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/carrier"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/presidio"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
 )
@@ -69,6 +70,7 @@ type stage struct {
 	registry  *admissions
 	outlet    *outlet
 	purse     *purse
+	analyst   *analyst
 
 	mu    sync.Mutex
 	heard []events.Event
@@ -78,7 +80,7 @@ type stage struct {
 // the installation and one area.
 func start(t *testing.T) *stage {
 	t.Helper()
-	made := &stage{Kernel: trusttest.New(t), t: t}
+	made := &stage{Kernel: trusttest.New(t), t: t, analyst: &analyst{}}
 	made.directory = &directory{
 		neighbour: neighbour{catalogue: servicetest.Catalogue(t, "k02")},
 		groups:    map[string][]string{string(employee): {"g-field"}},
@@ -111,6 +113,8 @@ func start(t *testing.T) *stage {
 	settings["K16_ADDRESS"] = made.provide("k16", budget.Contract, server.Handlers{
 		"reserve": made.purse.reserve, "commit": made.purse.commit, "release": made.purse.release,
 	})
+	settings["K10_MASKING_ADDRESS"] = made.Program(presidio.Name, made.analyst.start(t), "k10")
+	settings["CONFIGURATION_FILE"] = undecided(t)
 	made.unit = made.Start(component(), settings)
 	made.unit.Address()
 	if _, err := unittest.Run(t, made.Installation, "k15", made.carrier.Settings(), made.follow); err != nil {

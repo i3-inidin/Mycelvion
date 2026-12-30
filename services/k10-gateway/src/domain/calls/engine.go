@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/health"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/masking"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/steps"
 )
@@ -38,14 +39,21 @@ type Engine struct {
 	Steps     steps.Tokens
 	Router    *routing.Router
 	Health    *health.Providers
+	Finder    masking.Finder
 	Carrier   Carrier
 	Budgets   Budgets
 	Chain     Chain
 	Problems  *problem.Catalogue
 }
 
-// work lets a model do the call. It calls heard with every part of the answer that comes before its end.
-type work func(ctx context.Context, candidate routing.Candidate, heard func()) (used, error)
+// task is what the models of a call have to do.
+type task interface {
+	// mask makes the version without personal data, for the models that must not have any.
+	mask(ctx context.Context, finder masking.Finder) error
+	// work lets a model do the task, with the masked version if it needs that. It calls heard with every
+	// part of the answer that comes before its end.
+	work(ctx context.Context, candidate routing.Candidate, heard func()) (used, error)
+}
 
 // used is what a model has used for a call, as far as anybody knows.
 type used struct {
@@ -61,8 +69,9 @@ type used struct {
 
 // carryOut tries the candidates in their order until one has given a complete answer or no other may
 // follow. The answer counts only with the proof that this returns (I-03).
-func (e *Engine) carryOut(ctx context.Context, plan *Plan, work work) (*Done, error) {
+func (e *Engine) carryOut(ctx context.Context, plan *Plan, task task) (*Done, error) {
 	run := e.start(plan)
+	run.task = task
 	for _, candidate := range plan.route.Candidates {
 		if run.exhausted() {
 			break
@@ -76,7 +85,7 @@ func (e *Engine) carryOut(ctx context.Context, plan *Plan, work work) (*Done, er
 			run.left = append(run.left, routing.LeftOut{Model: candidate.Model.ID, Reason: reason})
 			continue
 		}
-		if !run.try(ctx, candidate, attempt, work) {
+		if !run.try(ctx, candidate, attempt) {
 			break
 		}
 	}
@@ -93,10 +102,13 @@ func (e *Engine) carryOut(ctx context.Context, plan *Plan, work work) (*Done, er
 type run struct {
 	*Engine
 	*Plan
+	task   task
 	limits routing.Limits
 	// until is when the call has to be over.
 	until time.Time
 	left  []routing.LeftOut
+	// masked says whether the task could be masked; it is missing until a model needs that.
+	masked *bool
 	// ceiling is the cost that a budget has refused; only cheaper models can follow.
 	ceiling float64
 	held    *reservation
@@ -130,27 +142,43 @@ func (e *Engine) start(plan *Plan) *run {
 // begin gets everything ready for a call to a model, or returns the reason why the model cannot take
 // it now.
 func (r *run) begin(ctx context.Context, candidate routing.Candidate) (*health.Attempt, string, error) {
-	switch {
-	case !candidate.Unmasked():
-		return nil, byMasking, nil
-	case candidate.Cost >= r.ceiling:
+	if candidate.Cost >= r.ceiling {
 		return nil, byBudget, nil
 	}
 	attempt, up := r.Health.Begin(candidate.Provider.ID, candidate.Model.ID)
 	if !up {
 		return nil, byHealth, nil
 	}
-	granted, err := r.reserve(ctx, candidate)
-	switch {
-	case err != nil:
+	reason, err := r.prepare(ctx, candidate)
+	if reason != "" || err != nil {
 		attempt.End(health.Nothing, 0)
-		return nil, "", err
-	case !granted:
-		attempt.End(health.Nothing, 0)
-		r.ceiling = candidate.Cost
-		return nil, byBudget, nil
+		return nil, reason, err
 	}
 	return attempt, "", nil
+}
+
+// prepare masks the task if the model needs that, and makes sure that the call can be paid.
+func (r *run) prepare(ctx context.Context, candidate routing.Candidate) (reason string, err error) {
+	if !candidate.Unmasked() && !r.mask(ctx) {
+		return byMasking, context.Cause(ctx)
+	}
+	granted, err := r.reserve(ctx, candidate)
+	if err != nil || granted {
+		return "", err
+	}
+	r.ceiling = candidate.Cost
+	return byBudget, nil
+}
+
+// mask masks the task for the first model that needs that, and for all that follow. It reports whether
+// that has worked. If not, no model gets the task that needs it masked; there is no way around it.
+func (r *run) mask(ctx context.Context) bool {
+	if r.masked == nil {
+		bounded, end := context.WithDeadline(ctx, r.until)
+		defer end()
+		r.masked = new(r.task.mask(bounded, r.Finder) == nil)
+	}
+	return *r.masked
 }
 
 // reserve makes sure that enough is reserved for a model. What was reserved for a model that did not

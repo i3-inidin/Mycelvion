@@ -11,6 +11,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/masking"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 )
 
@@ -45,23 +46,49 @@ type Answer struct {
 func (e *Engine) Generate(
 	ctx context.Context, plan *Plan, question Question, audience func(Part) error,
 ) (*Answer, *Done, error) {
-	var answer Answer
-	done, err := e.carryOut(ctx, plan, func(
-		ctx context.Context, candidate routing.Candidate, heard func(),
-	) (used, error) {
-		written := writing{heard: heard, audience: audience, problems: e.Problems}
-		end, err := e.Carrier.Generate(ctx, candidate.Offer, question.to(candidate.Model), written.take)
-		answer = Answer{written.message(), end.FinishReason}
-		output, fault := hashOf(answer.Message)
-		if err == nil {
-			err = fault
-		}
-		return used{tokens: end.Tokens, written: written.size, sent: written.sent, output: output}, err
-	})
+	task := &generation{carrier: e.Carrier, problems: e.Problems, question: question, audience: audience}
+	done, err := e.carryOut(ctx, plan, task)
 	if err != nil {
 		return nil, nil, err
 	}
-	return &answer, done, nil
+	return &task.answer, done, nil
+}
+
+// generation is a call for text.
+type generation struct {
+	carrier  Carrier
+	problems *problem.Catalogue
+	question Question
+	audience func(Part) error
+	// hidden is the question without personal data, and values puts that back into the answer.
+	hidden Question
+	values *masking.Mask
+	answer Answer
+}
+
+// mask implements task.
+func (g *generation) mask(ctx context.Context, finder masking.Finder) (err error) {
+	g.hidden, g.values, err = g.question.masked(ctx, finder)
+	return err
+}
+
+// work implements task.
+func (g *generation) work(ctx context.Context, candidate routing.Candidate, heard func()) (used, error) {
+	question, written := g.question, writing{heard: heard, audience: g.audience, problems: g.problems}
+	if !candidate.Unmasked() {
+		question, written.values = g.hidden, g.values
+		written.back = g.values.Stream(question.ResponseFormat != nil && question.ResponseFormat.Type == ofSchema)
+	}
+	end, err := g.carrier.Generate(ctx, candidate.Offer, question.to(candidate.Model), written.take)
+	if err == nil {
+		err = written.end()
+	}
+	g.answer = Answer{written.message(), end.FinishReason}
+	output, fault := hashOf(g.answer.Message)
+	if err == nil {
+		err = fault
+	}
+	return used{tokens: end.Tokens, written: written.size, sent: written.sent, output: output}, err
 }
 
 // writing is the answer of one model as far as it has come.
@@ -69,6 +96,9 @@ type writing struct {
 	heard    func()
 	audience func(Part) error
 	problems *problem.Catalogue
+	// values and back put personal data back into an answer, if the model has got none.
+	values *masking.Mask
+	back   *masking.Stream
 
 	text      strings.Builder
 	proposals []ToolCall
@@ -77,9 +107,37 @@ type writing struct {
 	sent bool
 }
 
-// take adds a part and hands it on.
+// take takes the next part from the model.
 func (w *writing) take(part Part) error {
 	w.heard()
+	if w.back == nil {
+		return w.add(part)
+	}
+	if part.ToolCall == nil {
+		return w.add(Part{Text: w.back.Take(part.Text)})
+	}
+	if err := w.end(); err != nil {
+		return err
+	}
+	restored, err := proposed([]ToolCall{*part.ToolCall}, func(text string) string {
+		return w.values.Restore(text, false)
+	})
+	if err != nil {
+		return err
+	}
+	return w.add(Part{ToolCall: &restored[0]})
+}
+
+// end adds what was held back, because no more text follows.
+func (w *writing) end() error {
+	if w.back == nil {
+		return nil
+	}
+	return w.add(Part{Text: w.back.Rest()})
+}
+
+// add adds a part and hands it on.
+func (w *writing) add(part Part) error {
 	if part.Text == "" && part.ToolCall == nil {
 		return nil
 	}

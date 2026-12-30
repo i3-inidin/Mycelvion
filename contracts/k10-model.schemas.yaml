@@ -209,7 +209,9 @@ $defs:
       finish_reason:
         $ref: "#/$defs/FinishReason"
       masked:
-        description: Personal data was replaced before the call and restored in the answer
+        description: >
+          Personal data that K10 found was replaced before the call and restored in the answer. K10 can
+          overlook some, so this lowers the risk and proves nothing about what the provider got.
         type: boolean
       fallbacks:
         description: How many other models were tried before this one
@@ -236,7 +238,7 @@ $defs:
       provider: { $ref: "#/$defs/ProviderId" }
       finish_reason: { $ref: "#/$defs/FinishReason" }
       usage: { $ref: "#/$defs/Usage" }
-      masked: { type: boolean }
+      masked: { type: boolean, description: As in GenerationResult }
       fallbacks: { type: integer, minimum: 0 }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   EmbeddingRequest:

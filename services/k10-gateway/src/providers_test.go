@@ -37,6 +37,15 @@ type outlet struct {
 	waits chan error
 	// breaks lets an answer end after its first part.
 	breaks bool
+	// repeats lets an answer go on with what the model was asked last.
+	repeats bool
+}
+
+// repeat lets every answer go on with the last message, in small parts.
+func (o *outlet) repeat() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.repeats = true
 }
 
 // breakOff lets every answer end after its first part.
@@ -61,7 +70,22 @@ func (o *outlet) got() []carried {
 	return slices.Clone(o.calls)
 }
 
-// generateAt answers in two parts.
+// words returns what an answer says after its first part.
+func (o *outlet) words() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if !o.repeats {
+		return []string{"", "asked."}
+	}
+	asked := o.calls[len(o.calls)-1].Messages
+	var parts []string
+	for part := range slices.Chunk([]rune(asked[len(asked)-1].Content), 4) {
+		parts = append(parts, string(part))
+	}
+	return parts
+}
+
+// generateAt answers in parts.
 func (o *outlet) generateAt(_ context.Context, request *server.Request) (*server.Answer, error) {
 	waits, err := o.receive(request)
 	if err != nil {
@@ -70,6 +94,7 @@ func (o *outlet) generateAt(_ context.Context, request *server.Request) (*server
 	o.mu.Lock()
 	breaks := o.breaks
 	o.mu.Unlock()
+	words := o.words()
 	return server.Stream(func(events *server.Events) error {
 		say := func(text string) error { return events.Send("delta", map[string]string{"text": text}) }
 		if err := say("You "); err != nil || breaks {
@@ -80,9 +105,14 @@ func (o *outlet) generateAt(_ context.Context, request *server.Request) (*server
 			waits <- events.Context().Err()
 			return events.Context().Err()
 		}
-		return errors.Join(say(""), say("asked."), events.Send("done", map[string]any{
+		for _, word := range words {
+			if err := say(word); err != nil {
+				return err
+			}
+		}
+		return events.Send("done", map[string]any{
 			"finish_reason": "stop", "tokens": map[string]int{"input": 1_000, "output": 10},
-		}))
+		})
 	}), nil
 }
 

@@ -32,7 +32,7 @@ type Plan struct {
 // proven before the caller learns it.
 func (e *Engine) Plan(ctx context.Context, call Call) (*Plan, error) {
 	plan := &Plan{call: call}
-	err := e.prepare(ctx, plan)
+	err := e.choose(ctx, plan)
 	run := e.start(plan)
 	if err != nil {
 		run.failure = run.why(ctx, err)
@@ -45,8 +45,8 @@ func (e *Engine) Plan(ctx context.Context, call Call) (*Plan, error) {
 	return plan, nil
 }
 
-// prepare finds out whether the call may go on, and with which models.
-func (e *Engine) prepare(ctx context.Context, plan *Plan) error {
+// choose finds out whether the call may go on, and with which models.
+func (e *Engine) choose(ctx context.Context, plan *Plan) error {
 	goesOn, err := plan.call.Step.Begin(ctx, e.Steps)
 	if err != nil {
 		return err

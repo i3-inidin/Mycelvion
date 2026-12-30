@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/presidio"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/config"
@@ -78,7 +79,11 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 func connectEngine(
 	base *unit.Base, kernel *trust.Kernel, bus *events.Bus, decisions *decision.Client, chain *evidence.Writer,
 ) (*calls.Engine, error) {
-	chosen, providers := config.Read(base.Settings), health.NewProviders()
+	chosen, err := config.Read(base.Settings)
+	if err != nil {
+		return nil, err
+	}
+	providers := health.NewProviders()
 	breakers := journal.NewBreakers(bus, base.Log)
 	providers.Changed = breakers.Changed
 	base.Go("state of the providers", breakers.Run)
@@ -93,6 +98,7 @@ func connectEngine(
 	}
 	return &calls.Engine{
 		Router: router, Health: providers, Problems: api.Catalogue, Chain: journal.Calls{Chain: chain},
+		Finder:  presidio.Open(base, chosen.MaskingAddress, chosen.MaskingLanguages),
 		Budgets: budget.New(kernel.Client(budget.Provider(chosen.BudgetAddress)), base),
 		Carrier: carrier.New(kernel.Client(carrier.Provider(chosen.AdapterAddress)), api.Catalogue),
 	}, nil

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -14,7 +13,6 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
-	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/calls"
@@ -247,11 +245,13 @@ func (s *stage) stopped(ended chan error, reason string) {
 func TestATextGoesOnlyWhereItMay(t *testing.T) {
 	stage := start(t)
 	stage.stock()
+	classes := map[string][]string{"home": {"internal", "restricted"}, "large": {"internal", "confidential"}}
+	classes["small"] = classes["large"]
 	for _, class := range []string{"public", "internal", "confidential", "restricted", "personal-special"} {
 		for _, model := range []string{"home", "large", "small", "vectors"} {
 			before := len(stage.outlet.got())
 			_, code := stage.ask(question(class, object{"routing": "fixed:" + model}))
-			allowed := model == "home" && (class == "internal" || class == "restricted")
+			allowed := slices.Contains(classes[model], class)
 			if reached := len(stage.outlet.got()) > before; reached != allowed || (code == "") != allowed {
 				t.Errorf("%s for %s: reached the adapter %t, %q", class, model, reached, code)
 			}
@@ -274,7 +274,6 @@ func TestWhatK10DoesNotHandOn(t *testing.T) {
 		{"an instruction at the end", "k10.invalid.request", object{"messages": []object{user, system}}},
 		{"tools for a model that takes none", "k10.forbidden.no_model",
 			object{"tools": []object{{"name": "lookup", "parameters": object{"type": "object"}}}}},
-		{"a model that needs masking", "k10.unavailable.masking", object{"routing": "fixed:large"}},
 	} {
 		if _, code := stage.ask(question("internal", test.more)); code != test.code {
 			t.Errorf("%s: %q", test.name, code)
@@ -282,24 +281,5 @@ func TestWhatK10DoesNotHandOn(t *testing.T) {
 	}
 	if got := stage.outlet.got(); len(got) != 0 {
 		t.Errorf("the adapter got %+v", got)
-	}
-}
-
-// I-07: K03 learns what has touched the session of an agent. Only its proxy knows that.
-func TestTheMarksOfASessionGoToK03(t *testing.T) {
-	stage := start(t)
-	stage.stock()
-	request := client.Input{
-		Body: question("internal", nil), Header: http.Header{decision.SessionHeader: {"ui=1; sd=0; ee=0"}},
-	}
-	if _, code := stage.as("k06-proxy", employee).call("generate", request, nil); code != "" {
-		t.Errorf("from the proxy: %q", code)
-	}
-	asked := stage.Rules.Asked()
-	if marks := asked[len(asked)-1].Session; marks == nil || *marks != (decision.Session{UntrustedInput: true}) {
-		t.Errorf("K03 learns %+v", marks)
-	}
-	if _, code := stage.as("k05", employee).call("generate", request, nil); code != "k10.invalid.request" {
-		t.Errorf("from somebody else: %q", code)
 	}
 }

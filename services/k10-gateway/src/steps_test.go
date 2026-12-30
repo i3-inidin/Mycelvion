@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"sync"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/steps"
@@ -189,5 +191,24 @@ func TestEveryStepHasAResult(t *testing.T) {
 	}
 	if results := stage.results(); len(results) != 5 {
 		t.Errorf("results %v", results)
+	}
+}
+
+// I-07: K03 learns what has touched the session of an agent. Only its proxy knows that.
+func TestTheMarksOfASessionGoToK03(t *testing.T) {
+	stage := start(t)
+	stage.stock()
+	request := client.Input{
+		Body: question("internal", nil), Header: http.Header{decision.SessionHeader: {"ui=1; sd=0; ee=0"}},
+	}
+	if _, code := stage.as("k06-proxy", employee).call("generate", request, nil); code != "" {
+		t.Errorf("from the proxy: %q", code)
+	}
+	asked := stage.Rules.Asked()
+	if marks := asked[len(asked)-1].Session; marks == nil || *marks != (decision.Session{UntrustedInput: true}) {
+		t.Errorf("K03 learns %+v", marks)
+	}
+	if _, code := stage.as("k05", employee).call("generate", request, nil); code != "k10.invalid.request" {
+		t.Errorf("from somebody else: %q", code)
 	}
 }

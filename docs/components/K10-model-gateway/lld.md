@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.7 (calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 30 Dec 2026, draft 0.8 (how personal data is found and put back 4.1; calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); from the operator [`k10-configuration.schema.yaml`](../../../contracts/k10-configuration.schema.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -237,9 +237,18 @@ An agent may try a step that has failed once more, but not one that was refused 
 
 Speech (`transcribe`, `speak`) is never masked: only models cleared for the call's data class are candidates (2.1).
 
-Masking never widens anything: the model must be allowed for the data class of the call in any case (3.1). What a provider is allowed for are the data classes that catalogue and admission leave its model.
+**Masking lowers the risk and proves nothing.** What looks for personal data can overlook some. So masking never widens anything: the model must be allowed for the data class of the call in any case (3.1), and what must not leave the installation has a data class that keeps it inside. What a provider is allowed for are the data classes that catalogue and admission leave its model.
 
 Masking replaces each detected value with a stable placeholder per call (`<PERSON_1>`), keeps the mapping only in memory for the call, and restores placeholders in the answer, also in the arguments of a tool call. Numbers start above any placeholder that the text itself contains. Vectors and scores have nothing to restore, so `embed` and `rerank` use placeholders without numbers (`<PERSON>`): the same text then has the same vector in every call. Detection: Presidio recognisers for German and English plus area-specific patterns (customer numbers). Measured on a labelled test set; recall target ≥ 95 % for names and IDs. If masking is required and the masking service is down, the call is refused (no unmasked fallback) with `k10.unavailable.masking`; models that need no masking can still be used.
+
+### 4.1 How it works
+
+- **What is searched.** Every text of the call that somebody has written: the messages with their passages, the arguments of earlier proposals with their names, and what the schemas of tools and answer say in words or values. The names of tools and of what they take belong to a program and stay.
+- **Once for a call.** The gateway asks the program when the first model needs the mask, and every later model gets the same masked version. For a model that needs none it asks nobody.
+- **In every language of the installation.** A text can have several, so the program looks at each text once for every language that the configuration of the installation names (`masking.languages` in `k10.configuration.v1`; without it German and English). All findings count together, and those that overlap are one value. Whatever the program finds besides the five kinds with a name (`PERSON`, `EMAIL`, `PHONE`, `IBAN`, `ADDRESS`) becomes an `ID`. Cities, companies and dates alone stay, because an answer needs them.
+- **The program has to be able to.** Without a model for a language, or without its configuration, the program would find little and report nothing. So K10 asks it every 15 seconds what it can find. If one of the five kinds is missing in one language, that counts as down, and the health report of the gateway says so (`masking`).
+- **Back again.** In a stream, the end of a text that can be the beginning of a placeholder waits for the next part. In the arguments of a proposal, and in an answer of the form `json_schema`, a value is written as JSON wants it. A placeholder that K10 has not given stays as it is. The hash of the answer in the evidence is that of the restored one, which the caller gets.
+- **Nothing is kept.** The program holds a text only while it reads it, and neither its answers nor its errors reach a log. Its patterns are in `services/k10-masking`.
 
 ---
 
@@ -274,7 +283,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Timeouts | Per task type (3.4) |
 | Egress | Only `k10-adapter` may reach provider hosts (network rule plus its own list of hosts, 1.1) |
 | Secrets | Provider credentials in K18, owner `k10-adapter`, rotated per provider policy. The adapter keeps the current version in memory, reads it again after its time, on `k18.secret.changed`, and once per minute at most when a provider refuses it |
-| Measurements | `providers.duration`: calls to providers by provider, operation and code. `costs.uncommitted`: calls whose cost K16 did not take, by model and code |
+| Measurements | `providers.duration`: calls to providers by provider, operation and code. `costs.uncommitted`: calls whose cost K16 did not take, by model and code. `masking.duration`: the search for personal data of a call, by outcome |
 | Local models | vLLM (Apache-2.0) with OpenAI-compatible API on GPU nodes, behind a companion (1.1); optional |
 
 ---
@@ -293,7 +302,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Provider breaks off, or halt, during an answer | The call ends with an error; cost and evidence as in 3.3 and 3.6 |
 | `k10-adapter` down | As if all providers were down |
 | Credential missing or refused | `k10.unavailable.credential` for the attempt, alarm; the breaker does not hide it |
-| Masking service down | Calls that need masking are refused |
+| Masking service down, or unable to find a kind of personal data in a language of the installation (4.1) | Calls that need masking are refused; the health report has the notice `masking` |
 
 ---
 
@@ -313,7 +322,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | Level | Content |
 |---|---|
 | Routing | Every data class against every provider location: a disallowed combination never reaches the adapter |
-| Masking | Labelled test set, recall and precision per entity type; round trip restoration |
+| Masking | Labelled test set against the real program, recall per entity type; round trip restoration, also in parts; personal data in every place of a call never reaches the adapter |
 | Budget | Reservation refused → cheaper candidate or error; no overspend under concurrency |
 | Steps | A token used twice, also at the same time; every kind of mismatch; a result for every way in which a call can end |
 | Fallback | Simulated provider errors, circuit breaker states |
@@ -332,6 +341,7 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | L10-3 | Caching of identical requests | Not in stage 1 (privacy and data class complexity) |
 | L10-4 | The installation guide (step 6) wants models and rules in the GitOps repository, before the first administrator signs in | Stage 1: a model administrator enters them through the API (5.1). A file that K10 reads at its start, as K02 does, if operators want to keep them in Git |
 | L10-5 | An image is a reference (`image_ref`), but no contract says from whom K10 gets it, nor where it puts one that a model made | Until then requests with an image and the task type `image` are answered with `k10.unavailable.not_built` |
+| L10-6 | The published image of the Presidio analyzer has a language model for English only, and a program in an installation cannot fetch one | An image of our own: the published one with `de_core_news_lg` (MIT), built, pinned and published like every other image of the platform. Then `services/k10-masking` names it and gets German |
 
 ---
 
@@ -344,6 +354,7 @@ Where the code knowingly differs from this design.
 | All operations (2) | The catalogue (5.1), `GET /v1/models`, `GET /v1/health`, `POST /v1/generations` for text and `POST /v1/embeddings` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
 | Derived tokens are charged to the K16 reservation of the assistant's step (3.3) | Every call reserves for itself | K16 has no reservation inside another one yet (K16 LLD, L16-3) |
 | K10 asks K03, K13, K16 and K18 for an agent with a token of its own (3.3) | K10 exchanges the step token that it has consumed | K02 refuses to exchange a token that names an agent (K02 LLD 5.4). Until both sides agree on how a component goes on with the step, calls of agents work with the stand-in of K02, and an installation refuses them |
-| Masking (4) | A model that needs it is left out with the reason `masking`; if no other one remains, the call is refused with `k10.unavailable.masking` | One piece after the other |
+| Masking of German texts (4) | The program knows only English (L10-6). With the languages that the design wants, and that are the default, K10 refuses every call that needs a mask. An operator whose texts are all English can set the languages to `en` | Names in German texts would leave the installation without anybody noticing |
+| Patterns of an area, e.g. for customer numbers (4) | None; the patterns are the same for the whole installation | One piece after the other. They need a place in the administration of the catalogue (5.1) |
 | Five families (1.2) | `openai-compatible` and `mistral`; a call for another one is answered with `k10.unavailable.not_built` | One piece after the other |
 | Providers show classical certificates, a registered exception (1.1; guideline 7.6) | `k10-adapter` accepts only certificates with ML-DSA, and no commercial provider has one yet. In front of such a provider the operator puts a TLS proxy with a certificate for the provider's host name from an authority of the operator, which is then the trust anchor; the proxy checks the provider's own certificate. It sees questions, answers and the credential and needs the same protection as the adapter. Model servers in the installation need none of this | The check that all units pass allows no exception for a single unit yet. When it does, the adapter gives up the setting `tlsauth=pq`, counts every use in `mycelvion.k10.tls.classical_handshakes`, and this row becomes the entry of the exception. Review 30 Jun 2027 |

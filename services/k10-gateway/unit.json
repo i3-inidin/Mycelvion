@@ -13,7 +13,11 @@
     "k14.halt.v1",
     "k16.budget.v1"
   ],
+  "programs": [
+    "k10-masking"
+  ],
   "publishes": "k10.events.v1",
+  "configuration": "k10.configuration.v1",
   "watches": [
     {
       "contract": "k04.events.v1",
