@@ -91,15 +91,20 @@ func (s *Stand) invite(ctx context.Context) error {
 	if _, err := s.Identity(ctx, edgeWorkload); err != nil {
 		return err
 	}
+	files, err := os.OpenRoot(s.directory)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = files.Close() }()
 	for target, source := range map[string]string{
-		componentFile: s.path("acting", edgeWorkload+".pem"),
-		bundleKeyFile: s.path("enrolment", s.place(edgeWorkload), "bundle-key.pem"),
+		componentFile: "acting/" + edgeWorkload + ".pem",
+		bundleKeyFile: "enrolment/" + s.place(edgeWorkload) + "/bundle-key.pem",
 	} {
-		content, err := os.ReadFile(source)
+		content, err := files.ReadFile(source)
 		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(s.path("outside", outside.EdgeFiles, target), content, 0o600); err != nil {
+		if err := files.WriteFile("outside/"+outside.EdgeFiles+"/"+target, content, 0o600); err != nil {
 			return err
 		}
 	}

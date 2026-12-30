@@ -81,10 +81,10 @@ type attachment struct {
 	Aliases []string `json:"aliases,omitzero"`
 }
 
-// compose returns the file for the whole installation.
+// composeFile returns the file for the whole installation.
 func (s *Stand) composeFile() ([]byte, error) {
 	content := file{
-		Name: "mycelvion",
+		Name:     "mycelvion",
 		Networks: map[string]network{platform: {Internal: true, IPAM: within(subnet)}},
 		Services: map[string]service{databaseName: s.database(), eventsName: s.events()},
 		Volumes:  map[string]struct{}{},

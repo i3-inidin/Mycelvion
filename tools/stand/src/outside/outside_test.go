@@ -131,7 +131,9 @@ func TestABrowserSignsSomebodyIn(t *testing.T) {
 	directory, pages := created(t), http.NewServeMux()
 	address, _ := site(t, directory, pages)
 	pages.HandleFunc("GET /start", func(writer http.ResponseWriter, request *http.Request) {
-		http.SetCookie(writer, &http.Cookie{Name: "seen", Value: "1", Path: "/", Secure: true, HttpOnly: true})
+		http.SetCookie(writer, &http.Cookie{
+			Name: "seen", Value: "1", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		})
 		http.Redirect(writer, request, "/login", http.StatusFound)
 	})
 	pages.HandleFunc("GET /login", func(writer http.ResponseWriter, _ *http.Request) {

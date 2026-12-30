@@ -13,9 +13,9 @@ import (
 )
 
 const (
-	// ProviderHost is where the customer's identity provider answers, PlatformHost where the outer edge
-	// of K01 does.
+	// ProviderHost is where the customer's identity provider answers.
 	ProviderHost = "idm.example.org"
+	// PlatformHost is where the outer edge of K01 answers.
 	PlatformHost = "mycelvion.example.org"
 	// Home is where K01 takes people back after they have signed in.
 	Home = "https://" + PlatformHost + "/signed-in"
