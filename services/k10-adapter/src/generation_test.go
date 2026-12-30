@@ -18,7 +18,7 @@ import (
 
 func TestAnAnswerComesFromTheProvider(t *testing.T) {
 	s := start(t, nil)
-	for _, family := range []string{"openai-compatible", "mistral"} {
+	for _, family := range []string{"openai-compatible", "mistral", "anthropic"} {
 		t.Run(family, func(t *testing.T) {
 			call := s.question("some-model", "What does the adapter do?")
 			target := s.target("some-model")
@@ -33,7 +33,10 @@ func TestAnAnswerComesFromTheProvider(t *testing.T) {
 			}
 		})
 	}
-	expected := []string{"Accept-Encoding", "Authorization", "Content-Length", "Content-Type", "User-Agent"}
+	expected := []string{
+		"Accept-Encoding", "Anthropic-Version", "Authorization", "Content-Length", "Content-Type", "User-Agent",
+		"X-Api-Key",
+	}
 	for _, question := range s.provider.Questions() {
 		for name := range question.Header {
 			if !slices.Contains(expected, name) {
@@ -46,17 +49,23 @@ func TestAnAnswerComesFromTheProvider(t *testing.T) {
 
 func TestAToolCallLeavesAsAWhole(t *testing.T) {
 	s := start(t, nil)
-	call := s.question(models.CallsTool, "Look it up.")
-	call["tools"] = []map[string]any{{"name": "lookup", "parameters": map[string]any{
-		"type": "object", "required": []string{"word"},
-		"properties": map[string]any{"word": map[string]any{"type": "string", "minLength": 6}},
-	}}}
-	got := s.ask(s.run(), call, nil)
-	if len(got.tools) != 1 || got.tools[0].Name != "lookup" || string(got.tools[0].Arguments) != `{"word":"textxx"}` {
-		t.Errorf("proposed %+v", got.tools)
-	}
-	if got.text != "" || got.end.FinishReason != calls.ToolCalls {
-		t.Errorf("answer %+v", got)
+	for _, family := range []string{"openai-compatible", "anthropic"} {
+		call := s.question(models.CallsTool, "Look it up.")
+		target := s.target(models.CallsTool)
+		target["family"] = family
+		call["target"] = target
+		call["tools"] = []map[string]any{{"name": "lookup", "parameters": map[string]any{
+			"type": "object", "required": []string{"word"},
+			"properties": map[string]any{"word": map[string]any{"type": "string", "minLength": 6}},
+		}}}
+		got := s.ask(s.run(), call, nil)
+		if len(got.tools) != 1 || got.tools[0].Name != "lookup" ||
+			string(got.tools[0].Arguments) != `{"word":"textxx"}` {
+			t.Errorf("%s proposes %+v", family, got.tools)
+		}
+		if got.text != "" || got.end.FinishReason != calls.ToolCalls {
+			t.Errorf("%s: answer %+v", family, got)
+		}
 	}
 }
 

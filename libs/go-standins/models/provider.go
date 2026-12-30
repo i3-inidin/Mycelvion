@@ -1,13 +1,13 @@
-// Package models plays a provider of models with the interface of OpenAI. The same question always gets
-// the same answer, so that a test can say what has to come out, and the provider can also do what
-// providers do wrong. Who serves the handler decides where, and with which certificate.
+// Package models plays a provider of models with the interfaces of OpenAI and Anthropic. The same question
+// always gets the same answer, so that a test can say what has to come out, and the provider can also do
+// what providers do wrong. Who serves the handler decides where, and with which certificate.
 package models
 
 import (
 	"encoding/json/v2"
-	"fmt"
 	"io"
 	"net/http"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -67,24 +67,25 @@ func (p *Provider) Questions() []Question {
 	return slices.Clone(p.questions)
 }
 
-// call is the part of a question that decides about the answer.
+// call is what decides about the answer, whatever the interface.
 type call struct {
-	Model    string `json:"model"`
-	Messages []struct {
-		Content string `json:"content"`
-	} `json:"messages"`
-	Tools []struct {
-		Function struct {
-			Name       string         `json:"name"`
-			Parameters map[string]any `json:"parameters"`
-		} `json:"function"`
-	} `json:"tools"`
-	ResponseFormat struct {
-		JSONSchema struct {
-			Schema map[string]any `json:"schema"`
-		} `json:"json_schema"`
-	} `json:"response_format"`
-	Input []string `json:"input"`
+	model    string
+	messages []string
+	// tool is the name of the first tool, and parameters what it takes.
+	tool       string
+	parameters map[string]any
+	schema     map[string]any
+	inputs     []string
+}
+
+// voice says an answer in the words of an interface.
+type voice interface {
+	// begin opens the answer when the model has read so many words.
+	begin(read int)
+	say(word string)
+	propose(name, arguments string)
+	// end says how it ends, and how many words the model has read and written.
+	end(proposed bool, read, written int)
 }
 
 // ServeHTTP implements http.Handler.
@@ -97,25 +98,30 @@ func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	accepts := p.accepts
 	p.questions = append(p.questions, Question{r.URL.Path, r.Header.Clone(), string(body)})
 	p.mu.Unlock()
-	var asked call
-	if err := json.Unmarshal(body, &asked); err != nil {
+	out := &stream{w, http.NewResponseController(w)}
+	read, shown, voice := readChat, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), voice(chat{out})
+	if strings.HasSuffix(r.URL.Path, "/messages") {
+		read, shown, voice = readMessages, r.Header.Get("X-Api-Key"), &blocks{stream: out}
+	}
+	asked, err := read(body)
+	if err != nil {
 		refuse(w, http.StatusBadRequest, string(body))
 		return
 	}
-	if accepts != "" && r.Header.Get("Authorization") != "Bearer "+accepts {
+	if accepts != "" && shown != accepts {
 		refuse(w, http.StatusUnauthorized, asked.text())
 		return
 	}
-	if name, isStatus := strings.CutPrefix(asked.Model, "status-"); isStatus {
+	if name, isStatus := strings.CutPrefix(asked.model, "status-"); isStatus {
 		status, _ := strconv.Atoi(name)
 		refuse(w, status, asked.text())
 		return
 	}
-	switch {
-	case strings.HasSuffix(r.URL.Path, "/embeddings"):
+	switch path.Base(r.URL.Path) {
+	case "embeddings":
 		write(w, http.StatusOK, asked.vectors())
-	case strings.HasSuffix(r.URL.Path, "/chat/completions"):
-		p.speak(w, r, asked)
+	case "completions", "messages":
+		p.speak(w, r, asked, voice)
 	default:
 		refuse(w, http.StatusNotFound, r.URL.Path)
 	}
@@ -144,69 +150,48 @@ func write(w http.ResponseWriter, status int, document any) {
 
 // text returns the last message.
 func (c call) text() string {
-	if len(c.Messages) == 0 {
+	if len(c.messages) == 0 {
 		return ""
 	}
-	return c.Messages[len(c.Messages)-1].Content
+	return c.messages[len(c.messages)-1]
 }
 
 // words counts the words of all messages, which are the tokens of this provider.
-func (c call) words() int {
-	count := 0
-	for _, each := range c.Messages {
-		count += len(strings.Fields(each.Content))
-	}
-	return count
-}
-
-// vectors returns a vector of three numbers for each input, in the opposite order: the interface gives
-// their numbers and promises no order.
-func (c call) vectors() map[string]any {
-	data := make([]map[string]any, 0, len(c.Input))
-	tokens := 0
-	for index, text := range slices.Backward(c.Input) {
-		words := len(strings.Fields(text))
-		tokens += words
-		data = append(data, map[string]any{
-			"index": index, "embedding": []float64{float64(len(text)), float64(words), 0.5},
-		})
-	}
-	return map[string]any{"data": data, "usage": map[string]any{"prompt_tokens": tokens, "total_tokens": tokens}}
-}
+func (c call) words() int { return len(strings.Fields(strings.Join(c.messages, " "))) }
 
 // speak streams an answer.
-func (p *Provider) speak(w http.ResponseWriter, r *http.Request, asked call) {
-	if asked.Model == Hesitates {
-		p.wait(r, asked.Model)
+func (p *Provider) speak(w http.ResponseWriter, r *http.Request, asked call, voice voice) {
+	if asked.model == Hesitates {
+		p.wait(r, asked.model)
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.WriteHeader(http.StatusOK)
-	out := &stream{w, http.NewResponseController(w)}
-	reason, answer := "stop", "You said: "+asked.text()
-	if schema := asked.ResponseFormat.JSONSchema.Schema; schema != nil {
-		answer = documentFor(schema)
+	voice.begin(asked.words())
+	answer := "You said: " + asked.text()
+	if asked.schema != nil {
+		answer = documentFor(asked.schema)
 	}
-	if asked.Model == CallsTool && len(asked.Tools) > 0 {
-		reason, answer = "tool_calls", ""
-		tool := asked.Tools[0].Function
-		out.call(tool.Name, documentFor(tool.Parameters))
+	proposes := asked.model == CallsTool && asked.tool != ""
+	if proposes {
+		answer = ""
+		voice.propose(asked.tool, documentFor(asked.parameters))
 	}
-	for _, word := range strings.SplitAfter(answer, " ") {
-		out.piece(map[string]any{"content": word}, nil)
-		switch asked.Model {
+	for word := range strings.SplitAfterSeq(answer, " ") {
+		if word == "" {
+			// Nothing is said beside a proposal.
+			continue
+		}
+		voice.say(word)
+		switch asked.model {
 		case Silent:
-			p.wait(r, asked.Model)
+			p.wait(r, asked.model)
 			return
 		case BreaksOff:
 			panic(http.ErrAbortHandler)
 		}
 	}
-	out.piece(map[string]any{}, reason)
-	out.send(map[string]any{"choices": []any{}, "usage": map[string]any{
-		"prompt_tokens": asked.words(), "completion_tokens": len(strings.Fields(answer)),
-	}})
-	out.write("[DONE]")
+	voice.end(proposes, asked.words(), len(strings.Fields(answer)))
 }
 
 // wait lasts until the caller has gone.
@@ -215,43 +200,24 @@ func (p *Provider) wait(r *http.Request, model string) {
 	p.Left <- model
 }
 
-// stream writes pieces of an answer.
+// stream writes the events of an answer.
 type stream struct {
 	w          http.ResponseWriter
 	controller *http.ResponseController
 }
 
-// call proposes a tool call, its arguments in two pieces.
-func (s *stream) call(name, arguments string) {
-	half := len(arguments) / 2
-	s.piece(map[string]any{"role": "assistant", "content": nil, "tool_calls": []any{map[string]any{
-		"index": 0, "id": "call_" + name, "type": "function",
-		"function": map[string]any{"name": name, "arguments": arguments[:half]},
-	}}}, nil)
-	s.piece(map[string]any{"tool_calls": []any{map[string]any{
-		"index": 0, "function": map[string]any{"arguments": arguments[half:]},
-	}}}, nil)
-}
-
-// piece sends what is added to the answer, and with the last one how it has ended.
-func (s *stream) piece(delta map[string]any, reason any) {
-	s.send(map[string]any{
-		"choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": reason}}, "usage": nil,
-	})
-}
-
-// send writes a document as one event.
+// send writes a document as one event at once. When the caller has gone, the next wait or the end of the
+// answer notices it.
 func (s *stream) send(document any) {
 	text, err := json.Marshal(document, json.Deterministic(true))
 	if err != nil {
 		panic(err)
 	}
-	s.write(string(text))
+	s.write("data: " + string(text))
 }
 
-// write sends one event at once. When the caller has gone, the next wait or the end of the answer
-// notices it.
-func (s *stream) write(text string) {
-	_, _ = fmt.Fprintf(s.w, "data: %s\n\n", text)
+// write sends the lines of one event.
+func (s *stream) write(lines string) {
+	_, _ = io.WriteString(s.w, lines+"\n\n")
 	_ = s.controller.Flush()
 }

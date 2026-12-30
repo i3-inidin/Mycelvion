@@ -71,6 +71,35 @@ func TestTheSameQuestionGetsTheSameAnswer(t *testing.T) {
 	}
 }
 
+// Over the interface of Anthropic every block of an answer has a beginning and an end.
+func TestTheOtherInterface(t *testing.T) {
+	provider := models.New("first")
+	const begun = "message_start content_block_start ping content_block_delta content_block_delta " +
+		"content_block_stop "
+	for body, expected := range map[string]string{
+		`{"model":"any","messages":[{"content":[{"text":"Good"},{"content":"day"}]}]}`: begun +
+			"content_block_start " + strings.Repeat("content_block_delta ", 4) +
+			"content_block_stop message_delta message_stop",
+		`{"model":"calls-tool","tools":[{"name":"f","input_schema":{"type":"object"}}]}`: begun +
+			"content_block_start content_block_delta content_block_delta " +
+			"content_block_stop message_delta message_stop",
+	} {
+		request := httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(body))
+		request.Header.Set("X-Api-Key", "first")
+		answer := httptest.NewRecorder()
+		provider.ServeHTTP(answer, request)
+		var kinds []string
+		for line := range strings.Lines(answer.Body.String()) {
+			if kind, named := strings.CutPrefix(strings.TrimSpace(line), "event: "); named {
+				kinds = append(kinds, kind)
+			}
+		}
+		if got := strings.Join(kinds, " "); answer.Code != http.StatusOK || got != expected {
+			t.Errorf("%s: status %d, events %s", body, answer.Code, got)
+		}
+	}
+}
+
 func TestWhatTheProviderRefuses(t *testing.T) {
 	provider := models.New("first")
 	for _, test := range []struct {

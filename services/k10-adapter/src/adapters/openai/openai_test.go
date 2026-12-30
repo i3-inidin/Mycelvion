@@ -98,6 +98,8 @@ func TestAnswers(t *testing.T) {
 			`+|+|c1 f {"x":1}|c2 f {}|tool_calls 3 2`},
 		{"tool call cut off by the limit", []string{
 			tool(`"index":0,`, `"c1"`, `"f"`, `"{\"x\""`), ended("length"), "[DONE]"}, "+|length 3 2"},
+		{"tool call cut off before its arguments", []string{
+			tool(`"index":0,`, `"c1"`, `"f"`, `""`), ended("length"), "[DONE]"}, "length 3 2"},
 		{"tool call that is no object", []string{
 			tool(`"index":0,`, `"c1"`, `"f"`, `"[1]"`), ended("tool_calls"), "[DONE]"}, "+"},
 		{"tool call without a name", []string{

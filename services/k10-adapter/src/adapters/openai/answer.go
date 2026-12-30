@@ -141,11 +141,11 @@ func (r *reading) end(send func(calls.Part) error) (calls.End, error) {
 	if !known {
 		return calls.End{}, errEnd
 	}
-	proposals := 0
+	proposals, cutOff := 0, reason == calls.Length || reason == calls.ContentFilter
 	for _, each := range r.calls {
-		call, err := each.whole()
-		if err != nil && (reason == calls.Length || reason == calls.ContentFilter) {
-			// The end says that the answer was cut off; what is left of the call is of no use.
+		call, err := calls.Whole(each.id, each.name, each.arguments.String())
+		if cutOff && (err != nil || each.arguments.Len() == 0) {
+			// What is left of the last call is of no use. One without arguments can have lost them.
 			continue
 		}
 		if err == nil {

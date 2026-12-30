@@ -11,6 +11,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/anthropic"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/openai"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/outside"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/secrets"
@@ -55,7 +56,9 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	taken := base.Telemetry.Timer("providers.duration", telemetry.Provider, telemetry.Operation, telemetry.Code)
 	caller := &calls.Caller{
-		Families:    map[string]calls.Family{"openai-compatible": openai.Compatible, "mistral": openai.Mistral},
+		Families: map[string]calls.Family{
+			"openai-compatible": openai.Compatible, "mistral": openai.Mistral, "anthropic": anthropic.Family{},
+		},
 		Ways:        outside.New(hosts, base.Identity, base.Catalogue),
 		Credentials: credentials,
 		Catalogue:   base.Catalogue,
