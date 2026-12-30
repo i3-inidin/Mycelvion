@@ -20,7 +20,7 @@ use serde_json::{Map, Value, json};
 use tokio::sync::Notify;
 use tracing::Level;
 
-pub use measure::{Gauge, Timer};
+pub use measure::{Counter, Gauge, Timer};
 pub use names::Name;
 
 pub(crate) use names::List;
