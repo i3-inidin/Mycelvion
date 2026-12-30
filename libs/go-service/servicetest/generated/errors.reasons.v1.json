@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml by tools/contracts/generate.py",
  "contract": "errors.reasons.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -152,6 +152,15 @@
    "person_message": "not_available_yet",
    "admin_message": "The operation is part of the contract, but this version of the component does not contain it yet.",
    "alert": "none"
+  },
+  {
+   "code": "conflict.idempotency",
+   "status": 409,
+   "title": "The same key was used for something else",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The caller sent an Idempotency-Key it had already used for a request with another content. The first request stands, the second had no effect. This is a fault of the calling component.",
+   "alert": "warning"
   },
   {
    "code": "internal.bad_response",

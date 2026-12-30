@@ -2,7 +2,7 @@
 # in front, e.g. k13.invalid.context. Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
 x-mycelvion-contract: errors.reasons.v1
 x-mycelvion-consumers: [all]
-version: 0.3.0
+version: 0.4.0
 description: Reasons shared by every component; the component's own reasons are in its <kNN>-errors.yaml.
 errors:
   - code: invalid.context
@@ -144,6 +144,15 @@ errors:
     person_message: not_available_yet
     admin_message: The operation is part of the contract, but this version of the component does not contain it yet.
     alert: none
+  - code: conflict.idempotency
+    status: 409
+    title: The same key was used for something else
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      The caller sent an Idempotency-Key it had already used for a request with another content. The
+      first request stands, the second had no effect. This is a fault of the calling component.
+    alert: warning
   - code: internal.bad_response
     status: 502
     title: An answer inside the platform was not valid

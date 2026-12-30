@@ -1,0 +1,188 @@
+// Tests of writing evidence against a stand-in that checks every entry as K13 does.
+
+package evidence_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/halt"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// writer returns the evidence writer of a component.
+func writer(t *testing.T, kernel *trusttest.Kernel, workload string) *evidence.Writer {
+	t.Helper()
+	calls := kernel.Client(workload, evidence.Provider(kernel.Chain.Address), nil)
+	return evidence.NewWriter(workload, calls, servicetest.Catalogue(t, workload))
+}
+
+// decision returns an entry about a decision of K03.
+func decision(key, result string) evidence.Entry {
+	return evidence.Entry{Type: "f.access", Key: key, Fields: map[string]any{
+		"decision": result, "action": "read", "step": 6, "policy_version": "1.2.0",
+	}}
+}
+
+// codeOf returns the code of a problem and that of its origin.
+func codeOf(t *testing.T, err error) (string, string) {
+	t.Helper()
+	found, isProblem := problem.As(err)
+	if !isProblem {
+		t.Fatalf("not a problem: %v", err)
+	}
+	if found.Origin == nil {
+		return found.Code, ""
+	}
+	return found.Code, found.Origin.Code
+}
+
+func TestWrittenEntryNamesItsSourceAndRun(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	place, err := writer(t, kernel, "k03").Write(ctx, decision("", "allowed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	call, _ := callctx.From(ctx)
+	entry := kernel.Chain.Only(t, "f.access")
+	if entry.Source != "k03" || entry.Purpose != "operations" || entry.Run != call.Run {
+		t.Errorf("entry of %s for %s in run %s", entry.Source, entry.Purpose, entry.Run)
+	}
+	if place.Sequence != 0 || place.Hash == "" {
+		t.Errorf("place in the chain %+v", place)
+	}
+}
+
+func TestPersonalPartsStayApart(t *testing.T) {
+	kernel := trusttest.New(t)
+	person := wire.Pseudonym("p-01h2xcejqtf2nbrexx3vqjhp41")
+	_, err := writer(t, kernel, "k18").Write(servicetest.Run(t), evidence.Entry{
+		Type: "k18.feature", Fields: map[string]any{"feature": "web-search", "change": "activated"},
+		Persons: []evidence.Person{{person, map[string]any{"actor": "Any Name"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parts := kernel.Chain.Only(t, "k18.feature").Persons; len(parts) != 1 || parts[0].Pseudonym != person {
+		t.Errorf("personal parts %+v", parts)
+	}
+}
+
+func TestSameKeyIsTheSameEntry(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	chain := writer(t, kernel, "k03")
+	first, err := chain.Write(ctx, decision("one", "allowed"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := chain.Write(ctx, decision("one", "allowed")); err != nil || again != first {
+		t.Errorf("the repeat gives %+v, %v", again, err)
+	}
+	_, err = chain.Write(ctx, decision("one", "denied"))
+	if code, origin := codeOf(t, err); code != "k03.internal.unexpected" || origin != "k13.conflict.idempotency" {
+		t.Errorf("other content under the same key: %s from %s", code, origin)
+	}
+	if len(kernel.Chain.Entries("")) != 1 {
+		t.Error("a repeat became an entry")
+	}
+}
+
+func TestBatchIsAllOrNone(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	chain := writer(t, kernel, "k03")
+	places, err := chain.WriteAll(ctx, []evidence.Entry{decision("a", "allowed"), decision("b", "denied")})
+	if err != nil || len(places) != 2 || places[0] == places[1] {
+		t.Fatalf("places %+v, %v", places, err)
+	}
+	if _, err := chain.WriteAll(ctx, []evidence.Entry{decision("c", "allowed"), decision("a", "denied")}); err == nil {
+		t.Error("a batch with a conflict was accepted")
+	}
+	for _, size := range []int{0, 501} {
+		if _, err := chain.WriteAll(ctx, make([]evidence.Entry, size)); err == nil {
+			t.Errorf("a batch of %d entries was accepted", size)
+		}
+	}
+	if found := len(kernel.Chain.Entries("f.access")); found != 2 {
+		t.Errorf("%d entries", found)
+	}
+}
+
+func TestDefectsAreFoundBeforeSending(t *testing.T) {
+	kernel := trusttest.New(t)
+	for name, entry := range map[string]evidence.Entry{
+		"unknown type":    {Type: "f.unknown"},
+		"another writer":  {Type: "k13.checkpoint"},
+		"unknown field":   {Type: "f.access", Fields: map[string]any{"question": "x"}},
+		"text in a field": {Type: "f.access", Fields: map[string]any{"rule": "a name with spaces"}},
+		"personal part of a type without one": {
+			Type: "f.access", Persons: []evidence.Person{{"p-01h2xcejqtf2nbrexx3vqjhp41", nil}},
+		},
+	} {
+		_, err := writer(t, kernel, "k03").Write(servicetest.Run(t), entry)
+		if code, origin := codeOf(t, err); code != "k03.internal.unexpected" || origin != "" {
+			t.Errorf("%s: %s from %q", name, code, origin)
+		}
+	}
+	if len(kernel.Chain.Entries("")) != 0 {
+		t.Error("a defective entry was written")
+	}
+}
+
+func TestWithoutConfirmationTheComponentHalts(t *testing.T) {
+	kernel := trusttest.New(t)
+	kernel.Chain.Fail("halted.provider")
+	_, err := writer(t, kernel, "k03").Write(servicetest.Run(t), decision("", "allowed"))
+	if code, origin := codeOf(t, err); code != "k03.halted.evidence" || origin != "k13.halted.provider" {
+		t.Errorf("a halted chain gives %s from %s", code, origin)
+	}
+	kernel.Chain.Fail("forbidden.denied")
+	_, err = writer(t, kernel, "k03").Write(servicetest.Run(t), decision("", "allowed"))
+	if code, origin := codeOf(t, err); code != "k03.halted.evidence" || origin != "k13.forbidden.denied" {
+		t.Errorf("a refused writer gives %s from %s", code, origin)
+	}
+	kernel.Chain.Fail("")
+	if _, err = writer(t, kernel, "k03").Write(servicetest.Run(t), decision("", "allowed")); err != nil {
+		t.Errorf("after the halt: %v", err)
+	}
+}
+
+func TestRefusalOfAServerIsEvidence(t *testing.T) {
+	kernel := trusttest.New(t)
+	address := kernel.Serve("k14", server.Settings{
+		Catalogue: servicetest.Catalogue(t, "k14"),
+		Provided: []server.Provided{{Contract: halt.Contract, Handlers: server.Handlers{
+			"getState": func(context.Context, *server.Request) (*server.Answer, error) {
+				return nil, errors.New("no state")
+			},
+		}}},
+		Verifier: &callctx.Verifier{Audience: "k14"},
+		Recorder: writer(t, kernel, "k14"),
+	})
+	ask := func(caller string) *problem.Problem {
+		_, err := kernel.Client(caller, halt.Provider(address), nil).Call(
+			servicetest.Run(t), "getState", client.Input{}, nil)
+		received, _ := client.Received(err)
+		return received
+	}
+	if refused := ask("k13"); refused == nil || refused.Code != "k14.forbidden.edge" || refused.Evidence == nil {
+		t.Errorf("a caller that is no consumer gets %+v", refused)
+	}
+	if entry := kernel.Chain.Only(t, "system.refused"); entry.Source != "k14" ||
+		string(entry.Fields) != `{"operation":"getState","caller":"k13","code":"k14.forbidden.edge"}` {
+		t.Errorf("entry %s of %s", entry.Fields, entry.Source)
+	}
+	kernel.Chain.Fail("halted.provider")
+	if halted := ask("k13"); halted == nil || halted.Code != "k14.halted.evidence" ||
+		halted.Status != http.StatusServiceUnavailable {
+		t.Errorf("without evidence the caller gets %+v", halted)
+	}
+}
