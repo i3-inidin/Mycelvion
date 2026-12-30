@@ -50,7 +50,7 @@ const (
 // Reason says why a question was denied: a closed list (K03 LLD 3.4).
 type Reason string
 
-// The reasons that exist without agents and without a registry.
+// The reasons that exist without agents.
 const (
 	PurposeUnknown      Reason = "purpose_unknown"
 	ActionUnknown       Reason = "action_unknown"
@@ -60,7 +60,7 @@ const (
 	PrincipalRevoked    Reason = "principal_revoked"
 	RequesterNotFront   Reason = "requester_not_front"
 	AgentsClosed        Reason = "agents_closed"
-	AdmissionClosed     Reason = "admission_closed"
+	ModelNotAdmitted    Reason = "model_not_admitted"
 	RuleForbids         Reason = "rule_forbids"
 	NoPermit            Reason = "no_permit"
 	RuleError           Reason = "rule_error"

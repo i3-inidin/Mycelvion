@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.8.0
+  version: 0.9.0
   description: >
     Access decisions, per-hit batch decisions, explanations, catalogues and policy
     management of K03 (K03 LLD). Principal, actor and delegation are taken from the
@@ -298,7 +298,9 @@ paths:
         Permission policy.manage. A version becomes active only after every running instance has
         loaded it, K18 has signed it and its K13 entry exists. If one of them fails, nothing changes.
         A version that was active before comes back with the mode rollback, under the same
-        conditions. The call waits for all instances, so it can take up to 20 seconds.
+        conditions. The call waits for all instances, so it can take up to 20 seconds. A version in
+        shadow mode answers questions beside the active one without any effect, until it becomes
+        active or is rejected; a set has one such version at a time.
       parameters:
         - $ref: "#/components/parameters/PolicySetId"
         - $ref: "#/components/parameters/Purpose"
@@ -326,8 +328,9 @@ paths:
       x-mycelvion-consumers: [k01, k17]
       summary: Differences between the active and the shadow version since shadow mode started
       description: >
-        Differences between the active and the shadow version since shadow mode started (permission
-        policy.read).
+        Permission policy.read. The report is about the version of the set that was put into shadow
+        mode last, and stays when that version has become active or was rejected. Without one the
+        answer is k03.invalid.not_found.
       parameters:
         - $ref: "#/components/parameters/PolicySetId"
         - $ref: "#/components/parameters/Purpose"

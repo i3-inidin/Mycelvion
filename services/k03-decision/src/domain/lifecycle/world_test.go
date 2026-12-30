@@ -36,6 +36,8 @@ type world struct {
 	steps    []Step
 	// order has what an activation asked for, in this order.
 	order []string
+	// report is that about every set.
+	report *Report
 	// The failures of each dependency.
 	noStore, noEvidence, noDecision, noInstances, noConfirmation, noSignature error
 }
@@ -123,6 +125,11 @@ func (w *world) Change(
 	return nil
 }
 
+// Report implements Store.
+func (w *world) Report(context.Context, string) (*Report, error) {
+	return w.report, w.noStore
+}
+
 // of returns the versions of a set, newest first.
 func (w *world) of(set string) []Version {
 	found := slices.DeleteFunc(slices.Clone(w.versions), func(version Version) bool { return version.Set != set })
@@ -200,7 +207,7 @@ func (w *world) reject(person wire.Pseudonym, set string, number int) error {
 // stored is a version that has passed its checks.
 func (w *world) stored(content Content, number int, state State) Version {
 	w.t.Helper()
-	hash, err := content.hash()
+	hash, err := content.Digest()
 	if err != nil {
 		w.t.Fatal(err)
 	}

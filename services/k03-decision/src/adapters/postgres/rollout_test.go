@@ -19,7 +19,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/rollout"
 )
 
-// enforce puts a version of the set sales into force, after some more work in the same transaction.
+// enforce puts a version of the set sales into force or into shadow mode, after some more work in the
+// same transaction.
 func enforce(
 	t *testing.T, sets *postgres.Policies, number int, change lifecycle.Change, before ...func(ctx context.Context),
 ) lifecycle.Version {
@@ -33,6 +34,9 @@ func enforce(
 		}
 		enforced = known[len(known)-number]
 		enforced.State, enforced.Signature = lifecycle.Active, jsontext.Value(`{"signatures":[]}`)
+		if change == lifecycle.ToShadow {
+			enforced.State, enforced.Signature = lifecycle.Shadow, nil
+		}
 		enforced.Changed, enforced.Evidence.Sequence = wire.Now(), enforced.Evidence.Sequence+1
 		return lifecycle.Step{Change: change, Version: enforced}, nil
 	})

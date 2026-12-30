@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/postgres"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/adapters/signatures"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/config"
@@ -23,6 +25,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/rollout"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/shadow"
 )
 
 // bodyLimit is the size of the largest question: 1,000 documents with about a hundred groups of readers
@@ -51,7 +54,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	people, err := know(base, kernel, bus)
+	people, admissions, err := know(base, kernel, bus)
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +68,10 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	engine, follower := product.engine, kernel.Halts(false)
 	written := journal.Journal{Chain: kernel.Evidence()}
-	engine.Facts, engine.Halts = people, halts.State{Follower: follower}
+	engine.Facts, engine.Admissions, engine.Halts = people, admissions, halts.State{Follower: follower}
 	engine.Evidence, engine.Alarm = written, alarm(base.Log)
+	engine.Comparer = decision.NewComparer(product.shadows, people)
+	base.Go("comparisons with versions in shadow mode", engine.Comparer.Run)
 	product.administration.Evidence = written
 	answers := api.Answers{
 		Decider: engine, Catalogues: engine.Catalogues.Text, Policies: product.administration, Once: kept.Once,
@@ -81,12 +86,13 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	return base.Serve(guarded)
 }
 
-// know connects the facts of K02 with the events that make them outdated.
-func know(base *unit.Base, kernel *trust.Kernel, bus *events.Bus) (*facts.Cache, error) {
+// know connects the facts of K02 and the admissions of K04 with the events that make them outdated.
+func know(base *unit.Base, kernel *trust.Kernel, bus *events.Bus) (*facts.Cache, *facts.Admissions, error) {
 	settings := config.Read(base.Settings)
-	source := identity.NewFacts(kernel.Client(identity.Provider(settings.FactsAddress)), base.Catalogue)
-	people := facts.NewCache(source.About)
-	return people, identity.Watch(bus, people)
+	directory := identity.NewFacts(kernel.Client(identity.Provider(settings.FactsAddress)), base.Catalogue)
+	people := facts.NewCache(directory.About)
+	admissions := facts.NewAdmissions(registry.New(kernel.Client(registry.Provider(settings.RegistryAddress))).Check)
+	return people, admissions, errors.Join(identity.Watch(bus, people), registry.Watch(bus, admissions))
 }
 
 // release is what the product release brings: an engine, the rules in force, which are the shipped ones
@@ -95,6 +101,8 @@ type release struct {
 	engine         *decision.Engine
 	administration *lifecycle.Administration
 	book           *rollout.Book
+	// shadows are the versions in shadow mode, beside the rules in force.
+	shadows *shadow.Versions
 }
 
 // follow connects the rules in force with the database, where the instances of the unit agree on them.
@@ -113,12 +121,16 @@ func (r *release) follow(
 	if err := base.Await(ctx, "rules in force", instance.Start); err != nil {
 		return nil, err
 	}
-	base.Log.Info("follows the rules in force", "instance", instance.ID())
+	base.Log.Info("follows the rules in force", "id", instance.ID())
 	base.Go("rules in force", instance.Run)
 	database.Last(instance.Leave)
 	base.Health.Add("rules in force", r.book.Current)
 	base.Health.AddNotice("rules of areas", r.book.Failures)
 	r.administration.Store, r.administration.Instances, r.administration.Signer = kept, instance, signer
+	r.shadows = shadow.NewVersions(kept, r.administration.Checker)
+	base.Go("versions in shadow mode", r.shadows.Run)
+	database.Last(r.shadows.Finish)
+	base.Health.AddNotice("versions in shadow mode", r.shadows.Failure)
 	return kept, nil
 }
 

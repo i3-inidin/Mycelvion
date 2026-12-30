@@ -51,6 +51,7 @@ func (a *Answers) Provided() server.Provided {
 			"listPolicySets": a.listPolicySets, "getPolicySet": a.getPolicySet,
 			"proposePolicySet": a.proposePolicySet, "approvePolicySet": a.approvePolicySet,
 			"rejectPolicySet": a.rejectPolicySet, "activatePolicySet": a.activatePolicySet,
+			"shadowReport": a.shadowReport,
 		},
 		DuringHalt: []string{"decide", "decideBatch", "getCatalogues"},
 	}

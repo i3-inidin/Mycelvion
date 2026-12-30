@@ -14,6 +14,7 @@ func TestContracts(t *testing.T) {
 	kernel := trusttest.New(t)
 	settings := storetest.Settings(t, kernel.Installation)
 	_, settings["FACTS_ADDRESS"] = newDirectory(t, kernel)
+	_, settings["K04_ADDRESS"] = newRegister(t, kernel)
 	settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
 	contracttest.Check(t, contracttest.Unit{
 		Component: component(),

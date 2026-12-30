@@ -1,6 +1,6 @@
 // The stage of the tests: the running unit with a real database and the stand-ins of the trust kernel.
 // What K02 knows about people comes from a directory of the test, because the stand-in for K02 only
-// issues tokens.
+// issues tokens, and what K04 has admitted from a register (registry_test.go).
 
 package main
 
@@ -104,6 +104,7 @@ type stage struct {
 	unit      *trusttest.Unit
 	address   string
 	directory *directory
+	register  *register
 	settings  map[string]string
 }
 
@@ -113,6 +114,7 @@ func start(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *
 	t.Helper()
 	made := &stage{Kernel: kernel, t: t, settings: storetest.Settings(t, kernel.Installation)}
 	made.directory, made.settings["FACTS_ADDRESS"] = newDirectory(t, kernel)
+	made.register, made.settings["K04_ADDRESS"] = newRegister(t, kernel)
 	made.settings["EVENTS_ADDRESS"] = "127.0.0.1:1"
 	maps.Copy(made.settings, settings)
 	return made.another()
