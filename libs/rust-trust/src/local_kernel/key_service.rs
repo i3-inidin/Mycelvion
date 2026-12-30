@@ -70,9 +70,15 @@ impl Kept {
         if let Some(reason) = *self.failure() {
             return Err(self.catalogue.problem(reason));
         }
-        let keys = self.keys.published(request.path("purpose").unwrap_or_default());
+        let keys = self
+            .keys
+            .published(request.path("purpose").unwrap_or_default());
         let keys = keys.map_err(|error| self.catalogue.unexpected(error))?;
         let keys = keys.ok_or_else(|| self.catalogue.problem("invalid.not_found"))?;
-        Ok(Answer::of(StatusCode::OK, "application/jwk-set+json", &keys))
+        Ok(Answer::of(
+            StatusCode::OK,
+            "application/jwk-set+json",
+            &keys,
+        ))
     }
 }
