@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Stand-ins for K02, K03 and K18, and a way to run a unit against all of them.
 - `Kernel.Guarded`: the settings of a server whose callers, halts and refusals the trust kernel decides.
 - Package `contracttest`: a check of every contract a unit provides, for the tests of each component.
+- Stand-in for the collector of K15; `contracttest` checks that a unit reports to it and names nobody.
 
 ### Fixed
 

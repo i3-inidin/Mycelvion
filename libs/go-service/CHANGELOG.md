@@ -18,6 +18,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Calls of an operation with a sample message, for tests that know only the contract.
 - Small units inside tests, for libraries that work within a unit; programs that are not ours in containers.
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
+- `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from a closed list.
+
+### Changed
+
+- What net/http says about a connection is a log line with a fixed text and the cause as its error.
 
 ### Fixed
 

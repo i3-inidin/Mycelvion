@@ -12,7 +12,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `keys` | Signs with the keys of a purpose, gives verification keys, seals data with keys that K18 wraps |
 | `tokens` | Gets tokens for calls from K02, and has the verification keys and the cut-off list for those of callers |
 | `decision` | Asks K03 whether the person behind a call may do something |
-| `trusttest` | Stand-ins for K02, K03, K13, K14 and K18 in tests, and units that run against them |
+| `trusttest` | Stand-ins for K02, K03, K13, K14, K18 and the collector of K15 in tests, and units that run against them |
 | `contracttest` | Checks that a unit fulfils every contract it provides, whether its operations are built or not |
 
 ## Contracts

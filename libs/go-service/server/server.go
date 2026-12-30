@@ -82,12 +82,14 @@ type Record struct {
 	Operation string
 	Caller    string
 	Run       string
-	Trace     string
+	Trace     callctx.Trace
+	Started   time.Time
 	Status    int
 	// Code is the error code, or empty.
 	Code string
 	// Origin is the code of the first cause when the error came from another component.
-	Origin   string
+	Origin string
+	// Duration is the time until the answer was there; a stream can stay open much longer.
 	Duration time.Duration
 
 	call      callctx.Call
@@ -160,8 +162,7 @@ func (s *Server) Provides() []*contract.Contract {
 
 // ServeHTTP implements http.Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	started := time.Now()
-	record := Record{Operation: "unknown"}
+	record := Record{Operation: "unknown", Started: time.Now()}
 	answer, failure := s.process(r, &record)
 	if failure != nil {
 		failure = s.recordRefusal(r.Context(), &record, failure)
@@ -171,6 +172,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		answer = s.inOwnForm(record, failure)
 	}
+	record.Duration = time.Since(record.Started)
 	err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(sendTimeout))
 	if answer == nil {
 		record.Status = failure.Status
@@ -182,7 +184,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.settings.Log.Warn("answer not sent", "run", record.Run, "error", err)
 	}
-	record.Duration = time.Since(started)
 	s.report(record, failure)
 }
 
@@ -194,7 +195,7 @@ func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Pro
 	}
 	record.Operation, record.operation, record.form = operation.ID, operation, provided.Forms[operation.ID]
 	call, failure := s.admit(r, provided, operation)
-	record.Caller, record.Run, record.Trace = call.Caller, string(call.Run), call.Trace.ID
+	record.Caller, record.Run, record.Trace = call.Caller, string(call.Run), call.Trace
 	record.call = call
 	if failure != nil {
 		return nil, failure
@@ -333,7 +334,7 @@ func (s *Server) run(ctx context.Context, handler Handler, request *Request) (an
 func (s *Server) report(record Record, failure *problem.Problem) {
 	attributes := []any{
 		"operation", record.Operation, "caller", record.Caller, "run", record.Run,
-		"trace", record.Trace, "status", record.Status, "ms", record.Duration.Milliseconds(),
+		"trace", record.Trace.ID, "status", record.Status, "ms", record.Duration.Milliseconds(),
 	}
 	level := slog.LevelInfo
 	if failure != nil {

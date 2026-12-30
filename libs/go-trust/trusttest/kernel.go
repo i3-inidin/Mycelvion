@@ -24,6 +24,8 @@ type Kernel struct {
 	Halts *Halts
 	// Vault stands in for K18.
 	Vault *Vault
+	// Collector stands in for the collector of K15.
+	Collector *Collector
 
 	t *testing.T
 }
@@ -37,6 +39,7 @@ func New(t *testing.T) *Kernel {
 	kernel.Chain = startChain(kernel)
 	kernel.Halts = startHalts(kernel)
 	kernel.Vault = startVault(kernel)
+	kernel.Collector = startCollector(kernel)
 	return kernel
 }
 
