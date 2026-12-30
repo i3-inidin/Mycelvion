@@ -15,8 +15,10 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-store v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-trust v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0
 	github.com/jackc/pgx/v5 v5.11.0
+	github.com/nats-io/nats.go v1.56.0
 )
 
 require (
@@ -26,7 +28,6 @@ require (
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.2 // indirect
 	github.com/klauspost/compress v1.20.0 // indirect
-	github.com/nats-io/nats.go v1.56.0 // indirect
 	github.com/nats-io/nkeys v0.4.16 // indirect
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
@@ -45,5 +46,6 @@ replace (
 	github.com/i3-inidin/Mycelvion/libs/go-problem => ../go-problem
 	github.com/i3-inidin/Mycelvion/libs/go-service => ../go-service
 	github.com/i3-inidin/Mycelvion/libs/go-store => ../go-store
+	github.com/i3-inidin/Mycelvion/libs/go-trust => ../go-trust
 	github.com/i3-inidin/Mycelvion/libs/go-wire => ../go-wire
 )

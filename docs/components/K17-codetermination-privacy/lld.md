@@ -77,7 +77,7 @@ A legal hold keeps a person's data that the controller needs for the establishme
 
 ### 3.2 What a holder does
 
-Every holder does the same, so units in Go use the library [`libs/go-privacy`](../../../libs/go-privacy/README.md); the holder itself only says what it has, hands over and erases.
+Every holder does the same, so units in Go use the library [`libs/go-privacy`](../../../libs/go-privacy/README.md); the holder itself only says what it has, hands over and erases. The library brings the cases that every holder has to pass in its tests.
 
 1. It follows `mycelvion.k17.requests` and keeps every request that names it in its own database, in the same step in which it accepts the event.
 2. **Access:** it answers `done` with the address of the export, or `nothing_held`. An export is an operation of the holder's own contract under `GET /v1/data-requests/{request}/…`, only for K17 and with purpose `system.data-requests`: it knows the request from the event, gives at most 1,000 records at a time, the oldest first, and names the following page as `next`, which the caller sends as `after`. The holder registry names the operation; K17 calls no address that a confirmation names. A holder whose entry names no operation yet cannot confirm that it has data: K17 refuses that, because the person would never get it.
