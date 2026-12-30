@@ -5,12 +5,20 @@ package containers
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
-	"strconv"
+	"slices"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+)
+
+const (
+	// companionName and outboundPort are where a program asks its companion for others (contract
+	// k18.unit.v1). The name exists only in the network that the two share.
+	companionName = "companion"
+	outboundPort  = "8480"
 )
 
 // addProgram adds a program, the companion before it, and the volume with its data.
@@ -27,18 +35,33 @@ func (s *Stand) addProgram(content *file, unit installation.Unit) {
 	content.Services[unit.Workload+"-program"] = program
 }
 
-// companion returns the container before a program. It has the name and the certificate of the program.
+// companion returns the container before a program. It has the name and the certificate of the program,
+// and the addresses of those that the program calls.
 func (s *Stand) companion(program installation.Unit) service {
 	unit := *s.installation.Companion
-	unit.Workload = program.Workload
+	unit.Workload, unit.Programs = program.Workload, program.Programs
+	unit.Calls = slices.Concat(unit.Calls, program.Calls)
 	described := s.unit(unit, 0)
-	described.Networks[program.Workload] = attachment{}
+	described.Networks[program.Workload] = attachment{Aliases: []string{companionName}}
 	described.Environment["MYCELVION_K18_PROGRAM"] = program.Workload
-	for name, value := range map[string]string{
-		"PROGRAM_ADDRESS": program.Workload + "-program:" + strconv.Itoa(program.Program.Port),
+	at := func(port int) string { return fmt.Sprintf("%s-program:%d", program.Workload, port) }
+	settings := map[string]string{
+		"PROGRAM_ADDRESS": at(program.Program.Port),
 		"PROGRAM_CALLERS": strings.Join(s.installation.Users(program.Workload), ","),
 		"PROGRAM_HEALTH":  program.Program.Health,
-	} {
+	}
+	var paths []string
+	for _, path := range slices.Sorted(maps.Keys(program.Program.Paths)) {
+		paths = append(paths, path+"="+at(program.Program.Paths[path]))
+	}
+	if len(paths) > 0 {
+		settings["PROGRAM_PATHS"] = strings.Join(paths, ",")
+	}
+	if reached := s.installation.Reaches(program); len(reached) > 0 {
+		settings["PROGRAM_REACHES"] = strings.Join(reached, ",")
+		settings["PROGRAM_OUTBOUND_LISTEN"] = companionName + ":" + outboundPort
+	}
+	for name, value := range settings {
 		described.Environment[setting(program, name)] = value
 	}
 	return described

@@ -108,6 +108,12 @@ func (s *Stand) Address(workload string) string {
 	return "https://" + s.host(s.place(workload)) + ":" + port
 }
 
+// Outbound returns where the companion of a program would take calls if it did so for everyone. In the
+// network of the units nothing may answer there.
+func (s *Stand) Outbound(program string) string {
+	return s.host(program) + ":" + outboundPort
+}
+
 // Identity lets the stand act as a workload. For a running unit it uses a copy of the certificate the
 // unit keeps, for every other name the credential K22 gave out.
 func (s *Stand) Identity(ctx context.Context, workload string) (*identity.Identity, error) {
