@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -16,11 +17,27 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
+// ends notes which sessions have ended, and how, or fails.
+type ends struct {
+	known   map[wire.ID]session.End
+	failure error
+}
+
+// Announce implements postgres.Announcer.
+func (e *ends) Announce(_ context.Context, _ pgx.Tx, over *session.Session, how session.End) error {
+	if over.Run == "" || over.Ends.IsZero() {
+		return errors.New("nobody knows to which run the end belongs")
+	}
+	e.known[over.ID] = how
+	return e.failure
+}
+
 // begin keeps a session that opens with "the value".
-func begin(t *testing.T) (*postgres.Sessions, *store.Store, *session.Session) {
+func begin(t *testing.T, heard *ends) (*postgres.Sessions, *store.Store, *session.Session) {
 	t.Helper()
+	heard.known = map[wire.ID]session.End{}
 	database, box := open(t)
-	sessions := postgres.NewSessions(database, box)
+	sessions := postgres.NewSessions(database, box, heard)
 	begun := &session.Session{
 		ID: wire.NewID(), Person: "p-01h2xcejqtf2nbrexx3vqjhp41", Areas: []wire.Area{"default", "works"},
 		Area: "default", SignedIn: time.Now(), Ends: time.Now().Add(time.Hour), Run: wire.NewID(),
@@ -32,7 +49,7 @@ func begin(t *testing.T) (*postgres.Sessions, *store.Store, *session.Session) {
 }
 
 func TestASessionStaysAsItHasBegun(t *testing.T) {
-	sessions, _, begun := begin(t)
+	sessions, _, begun := begin(t, &ends{})
 	ctx := servicetest.Run(t)
 	if err := sessions.Move(ctx, "the value", "works"); err != nil {
 		t.Fatal(err)
@@ -45,11 +62,16 @@ func TestASessionStaysAsItHasBegun(t *testing.T) {
 		!slices.Equal(found.Areas, begun.Areas) || found.Used.IsZero() {
 		t.Errorf("the session is %+v", found)
 	}
-	if identity, err := sessions.Identity(ctx, "the value"); identity != "the id_token" || err != nil {
-		t.Errorf("the id_token is %q, %v", identity, err)
-	}
 	if other, err := sessions.Use(ctx, "another value"); other != nil || err != nil {
 		t.Errorf("another value opens %+v, %v", other, err)
+	}
+}
+
+func TestASessionHasItsIdentityUntilItIsGone(t *testing.T) {
+	sessions, _, _ := begin(t, &ends{})
+	ctx := servicetest.Run(t)
+	if identity, err := sessions.Identity(ctx, "the value"); identity != "the id_token" || err != nil {
+		t.Errorf("the id_token is %q, %v", identity, err)
 	}
 	if err := sessions.Remove(ctx, "the value"); err != nil {
 		t.Fatal(err)
@@ -60,12 +82,16 @@ func TestASessionStaysAsItHasBegun(t *testing.T) {
 }
 
 func TestASessionEndsByItself(t *testing.T) {
-	sessions, database, _ := begin(t)
-	ctx := servicetest.Run(t)
 	for name, statement := range map[string]string{
-		"unused": "UPDATE session SET used = now() - interval '30 minutes', ends = now() + interval '1 hour'",
-		"old":    "UPDATE session SET used = now(), ends = now()",
+		"unused": "UPDATE session SET used = now() - interval '30 minutes'",
+		"old":    "UPDATE session SET ends = now()",
 	} {
+		heard := &ends{}
+		sessions, database, begun := begin(t, heard)
+		ctx := servicetest.Run(t)
+		if err := sessions.Expire(ctx); err != nil || len(heard.known) != 0 {
+			t.Errorf("%s: before its time, the ends are %v, %v", name, heard.known, err)
+		}
 		err := database.Write(ctx, func(tx pgx.Tx) error {
 			_, err := tx.Exec(ctx, statement)
 			return err
@@ -76,11 +102,34 @@ func TestASessionEndsByItself(t *testing.T) {
 		if found, err := sessions.Use(ctx, "the value"); found != nil || err != nil {
 			t.Errorf("%s: the session is %+v, %v", name, found, err)
 		}
+		if err := sessions.Expire(ctx); err != nil || heard.known[begun.ID] != session.Expired {
+			t.Errorf("%s: the ends are %v, %v", name, heard.known, err)
+		}
+	}
+}
+
+func TestNoSessionEndsUnheard(t *testing.T) {
+	heard := &ends{failure: errors.New("the end cannot be announced")}
+	sessions, _, begun := begin(t, heard)
+	ctx := servicetest.Run(t)
+	if err := sessions.End(ctx, begun.ID, session.Ended); !errors.Is(err, heard.failure) {
+		t.Errorf("the end gives %v", err)
+	}
+	if found, err := sessions.Use(ctx, "the value"); found == nil || err != nil {
+		t.Errorf("the session is %+v, %v", found, err)
+	}
+	heard.failure = nil
+	if err := sessions.End(ctx, begun.ID, session.Ended); err != nil || heard.known[begun.ID] != session.Ended {
+		t.Errorf("the ends are %v, %v", heard.known, err)
+	}
+	clear(heard.known)
+	if err := sessions.End(ctx, begun.ID, session.Ended); err != nil || len(heard.known) != 0 {
+		t.Errorf("the second end gives %v, %v", heard.known, err)
 	}
 }
 
 func TestTheDatabaseCannotOpenASession(t *testing.T) {
-	_, database, begun := begin(t)
+	_, database, begun := begin(t, &ends{})
 	ctx := servicetest.Run(t)
 	var value, identity []byte
 	err := database.Read(ctx, func(tx pgx.Tx) error {

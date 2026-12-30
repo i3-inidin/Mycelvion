@@ -4,9 +4,11 @@ package signin
 
 import (
 	"context"
+	"slices"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
 // Return is what a browser brings back from K02 (RFC 6749, 4.1.2; RFC 9207).
@@ -62,7 +64,7 @@ func (s *Service) goOn(ctx context.Context, attempt *Attempt, came Return, brows
 		}
 		again := attempt.Wish
 		again.Fresh = true
-		address, err := s.Begin(ctx, again, browser)
+		address, err := s.begin(ctx, again, browser, attempt.Former)
 		return Next{Address: address}, err
 	case "access_denied":
 		return Next{}, ErrRefused
@@ -72,7 +74,8 @@ func (s *Service) goOn(ctx context.Context, attempt *Attempt, came Return, brows
 	return Next{}, ErrStale
 }
 
-// arrive begins the session of the person for whom the code stands.
+// arrive begins the session of the person for whom the code stands. The one before it ends first, so a
+// browser never has two of them.
 func (s *Service) arrive(ctx context.Context, attempt *Attempt, code string) (Next, error) {
 	if code == "" {
 		return Next{}, ErrStale
@@ -82,6 +85,14 @@ func (s *Service) arrive(ctx context.Context, attempt *Attempt, code string) (Ne
 		return Next{}, err
 	}
 	arrival.Session.Run = attempt.Run
+	if former := attempt.Former; former != nil {
+		if err := s.sessions.End(ctx, former.Session, session.Ended); err != nil {
+			return Next{}, err
+		}
+		if slices.Contains(arrival.Session.Areas, former.Area) {
+			arrival.Session.Area = former.Area
+		}
+	}
 	ctx, cancel := within(ctx, attempt.Run, arrival.Token)
 	defer cancel()
 	value, err := s.sessions.Start(ctx, arrival.Session, arrival.Identity)

@@ -25,17 +25,29 @@ RETURNING id, person, areas, area, signed_in, used, ends, run`
 	identityOfSession = "SELECT id, identity_key, identity_wrapped, identity FROM session WHERE value_hash = $1"
 	moveSession       = "UPDATE session SET area = $2 WHERE value_hash = $1"
 	removeSession     = "DELETE FROM session WHERE value_hash = $1"
+	endSession        = "DELETE FROM session WHERE id = $1 RETURNING id, run, ends"
+	expireSessions    = `DELETE FROM session WHERE id IN (
+  SELECT id FROM session WHERE ends <= now() OR used <= now() - make_interval(secs => $1)
+  LIMIT 100 FOR UPDATE SKIP LOCKED)
+RETURNING id, run, ends`
 )
+
+// Announcer lets others know about the end of a session. It works in the transaction of the end, so they
+// hear about every end, and about nothing else.
+type Announcer interface {
+	Announce(ctx context.Context, tx pgx.Tx, over *session.Session, how session.End) error
+}
 
 // Sessions implements session.Store.
 type Sessions struct {
-	store *store.Store
-	box   *keys.Box
+	store     *store.Store
+	box       *keys.Box
+	announcer Announcer
 }
 
 // NewSessions returns the sessions in a database. The box seals what K02 has given for them.
-func NewSessions(database *store.Store, box *keys.Box) *Sessions {
-	return &Sessions{store: database, box: box}
+func NewSessions(database *store.Store, box *keys.Box, announcer Announcer) *Sessions {
+	return &Sessions{store: database, box: box, announcer: announcer}
 }
 
 // Add implements session.Store.
@@ -95,6 +107,48 @@ func (s *Sessions) Move(ctx context.Context, value string, area wire.Area) error
 // Remove implements session.Store.
 func (s *Sessions) Remove(ctx context.Context, value string) error {
 	return s.change(ctx, removeSession, hashed(value))
+}
+
+// End implements session.Store.
+func (s *Sessions) End(ctx context.Context, id wire.ID, how session.End) error {
+	_, err := s.end(ctx, how, endSession, string(id))
+	return err
+}
+
+// Expire implements session.Store.
+func (s *Sessions) Expire(ctx context.Context) error {
+	for {
+		ended, err := s.end(ctx, session.Expired, expireSessions, session.IdleLife.Seconds())
+		if err != nil || ended == 0 {
+			return err
+		}
+	}
+}
+
+// end removes the sessions that a statement returns, and announces it. It returns how many they were.
+func (s *Sessions) end(ctx context.Context, how session.End, statement string, argument any) (int, error) {
+	ended := 0
+	err := s.store.Write(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, statement, argument)
+		if err != nil {
+			return err
+		}
+		all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*session.Session, error) {
+			var over session.Session
+			return &over, row.Scan(&over.ID, &over.Run, &over.Ends)
+		})
+		if err != nil {
+			return err
+		}
+		for _, over := range all {
+			if err := s.announcer.Announce(ctx, tx, over, how); err != nil {
+				return err
+			}
+		}
+		ended = len(all)
+		return nil
+	})
+	return ended, err
 }
 
 // change carries out a statement of which nobody needs the result.

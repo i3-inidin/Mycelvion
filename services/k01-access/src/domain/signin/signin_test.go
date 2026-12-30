@@ -35,7 +35,8 @@ func (p *provider) Redeem(ctx context.Context, code string, proof signin.Proof) 
 		return nil, signin.ErrStale
 	}
 	return &signin.Arrival{
-		Session: &session.Session{Person: person}, Identity: "the id_token", Token: &callctx.Token{Subject: person},
+		Session:  &session.Session{Person: person, Areas: []wire.Area{"default", "works"}, Area: "default"},
+		Identity: "the id_token", Token: &callctx.Token{Subject: person},
 	}, nil
 }
 
@@ -59,12 +60,26 @@ func (a attempts) Take(_ context.Context, state, browser string) (*signin.Attemp
 	return &attempt, nil
 }
 
-// sessions keeps the sessions that begin, and in whose name their entries are. A sign-in needs nothing
-// else of a session.
+// sessions keeps the sessions that begin, in whose name their entries are, and which one has ended.
 type sessions struct {
 	session.Store
 	begun []*session.Session
 	names []wire.Pseudonym
+	// open is the one that the browser had before.
+	open  *session.Session
+	ended wire.ID
+}
+
+// Use implements session.Store.
+func (s *sessions) Use(context.Context, string) (*session.Session, error) { return s.open, nil }
+
+// End implements session.Store.
+func (s *sessions) End(_ context.Context, id wire.ID, how session.End) error {
+	if how != session.Ended || len(s.begun) != 0 {
+		return errors.New("the former session ends first, and because the person signs in anew")
+	}
+	s.ended = id
+	return nil
 }
 
 // Add implements session.Store.
@@ -91,13 +106,13 @@ func newService(k02 *provider, kept attempts, begun *sessions) *signin.Service {
 func TestASignInRemembersWhatItNeeds(t *testing.T) {
 	k02, kept, ctx := &provider{}, attempts{}, servicetest.Run(t)
 	wish := signin.Wish{Page: "/spaces", Fresh: true}
-	address, err := newService(k02, kept, &sessions{}).Begin(ctx, wish, "browser")
+	address, err := newService(k02, kept, &sessions{}).Begin(ctx, wish, "browser", "")
 	if err != nil || address != "https://k02" || k02.call.Purpose != "system.sign-in" {
 		t.Fatalf("the browser goes to %q, purpose %q, %v", address, k02.call.Purpose, err)
 	}
 	call, _ := callctx.From(ctx)
 	attempt := kept[[2]string{k02.state, "browser"}]
-	if attempt.Wish != wish || attempt.Proof.Nonce != "once" || attempt.Run != call.Run {
+	if attempt.Wish != wish || attempt.Proof.Nonce != "once" || attempt.Run != call.Run || attempt.Former != nil {
 		t.Errorf("K01 remembers %+v", attempt)
 	}
 }
@@ -106,7 +121,7 @@ func TestNoAttemptThatK02DoesNotKnow(t *testing.T) {
 	kept := attempts{}
 	away := errors.New("k02 does not answer")
 	service := newService(&provider{failure: away}, kept, &sessions{})
-	_, err := service.Begin(servicetest.Run(t), signin.Wish{Page: "/"}, "browser")
+	_, err := service.Begin(servicetest.Run(t), signin.Wish{Page: "/"}, "browser", "")
 	if !errors.Is(err, away) || len(kept) != 0 {
 		t.Errorf("%d attempts, %v", len(kept), err)
 	}

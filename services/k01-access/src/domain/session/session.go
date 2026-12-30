@@ -59,7 +59,13 @@ type Store interface {
 	// Identity returns the id_token of a session, for a new access token.
 	Identity(ctx context.Context, value string) (string, error)
 	Move(ctx context.Context, value string, area wire.Area) error
+	// Remove takes back a session that nobody has used, without a word to anybody.
 	Remove(ctx context.Context, value string) error
+	// End ends a session, if it is still there. The evidence chain and K02 learn from it what they do not
+	// know yet, even if they do not answer at the moment.
+	End(ctx context.Context, id wire.ID, how End) error
+	// Expire ends all sessions whose time is over.
+	Expire(ctx context.Context) error
 }
 
 // Provider is K02, which gives access tokens for a session as long as it goes on there.
@@ -124,7 +130,7 @@ func (s *Service) Open(ctx context.Context, value string) (*callctx.Token, error
 	}
 	token, err := s.token(ctx, value, found)
 	if errors.Is(err, ErrOver) {
-		return nil, errors.Join(err, s.store.Remove(ctx, value))
+		return nil, errors.Join(err, s.End(ctx, found.ID, Expired))
 	}
 	return token, err
 }

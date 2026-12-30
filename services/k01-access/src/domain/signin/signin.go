@@ -46,6 +46,15 @@ type Attempt struct {
 	Proof Proof `json:"proof"`
 	// Run is that of the whole sign-in, whatever the runs of the two requests are.
 	Run wire.ID `json:"run"`
+	// Former is the session that the new one replaces, if the browser had one. It is noted at the begin,
+	// because the browser shows no session when it comes from K02.
+	Former *Former `json:"former,omitzero"`
+}
+
+// Former is what a sign-in has to know about the session before it.
+type Former struct {
+	Session wire.ID   `json:"session"`
+	Area    wire.Area `json:"area"`
 }
 
 // Arrival is somebody who has signed in.
@@ -97,9 +106,33 @@ func New(issuer string, provider Provider, attempts Attempts, sessions *session.
 	return &Service{issuer: issuer, provider: provider, attempts: attempts, sessions: sessions}
 }
 
-// Begin begins a sign-in for a browser and returns where it goes next. The run of the call in the
-// context becomes the run of the sign-in.
-func (s *Service) Begin(ctx context.Context, wish Wish, browser string) (string, error) {
+// Begin begins a sign-in for a browser and returns where it goes next. The browser shows the value of the
+// session that it has, if any. The run of the call in the context becomes the run of the sign-in.
+func (s *Service) Begin(ctx context.Context, wish Wish, browser, opened string) (string, error) {
+	former, err := s.former(ctx, opened)
+	if err != nil {
+		return "", err
+	}
+	return s.begin(ctx, wish, browser, former)
+}
+
+// former returns the session that a value opens, or nil.
+func (s *Service) former(ctx context.Context, opened string) (*Former, error) {
+	if opened == "" {
+		return nil, nil
+	}
+	found, err := s.sessions.Look(ctx, opened)
+	if errors.Is(err, session.ErrOver) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &Former{Session: found.ID, Area: found.Area}, nil
+}
+
+// begin announces a sign-in to K02 and remembers it.
+func (s *Service) begin(ctx context.Context, wish Wish, browser string, former *Former) (string, error) {
 	call, _ := callctx.From(ctx)
 	ctx, cancel := within(ctx, call.Run, nil)
 	defer cancel()
@@ -108,7 +141,8 @@ func (s *Service) Begin(ctx context.Context, wish Wish, browser string) (string,
 	if err != nil {
 		return "", err
 	}
-	if err := s.attempts.Put(ctx, state, browser, Attempt{Wish: wish, Proof: proof, Run: call.Run}); err != nil {
+	attempt := Attempt{Wish: wish, Proof: proof, Run: call.Run, Former: former}
+	if err := s.attempts.Put(ctx, state, browser, attempt); err != nil {
 		return "", err
 	}
 	return address, nil

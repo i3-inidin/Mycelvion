@@ -34,7 +34,8 @@ func Outside(identity *client.Client, people *signin.Service, sessions *session.
 	admitted, signIn, way := &admission{sessions: sessions}, &signInWay{people}, &sessionWay{sessions}
 	return []server.Provided{
 		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: server.Handlers{
-			"signIn": signIn.begin, "signedIn": signIn.finish, "getSession": way.show, "chooseArea": way.choose,
+			"signIn": signIn.begin, "signedIn": signIn.finish,
+			"getSession": way.show, "chooseArea": way.choose, "signOut": way.leave,
 		}},
 		{Contract: API, Outside: admitted.to(API), Forms: reduced(API)},
 		{Contract: Identity, Handlers: passedOn(identity), Forms: map[string]server.Form{

@@ -23,7 +23,7 @@ const (
 
 // alone are the operations that need nobody but K01. They run during a halt and when K02 does not answer,
 // so that the application can say what is going on.
-var alone = []string{"getSession"}
+var alone = []string{"getSession", "signOut"}
 
 // purposes has the purpose of every operation that people call. What somebody calls says what for; the
 // caller cannot choose.

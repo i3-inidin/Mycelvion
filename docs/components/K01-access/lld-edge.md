@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 |
+| **Version** | 30 Dec 2026, draft 0.4 |
 | **Part 1** | [lld.md](lld.md), above all 2 (channels), 5 (limits) and 7 (security) |
 | **Decisions** | [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0038](../../decisions/ADR-0038.md) (caller authentication), [ADR-0042](../../decisions/ADR-0042.md) (errors) |
 | **Contracts** | [`k01-web.openapi.yaml`](../../../contracts/k01-web.openapi.yaml), [`k01-api.openapi.yaml`](../../../contracts/k01-api.openapi.yaml), [`k01-errors.yaml`](../../../contracts/k01-errors.yaml); K02's side in [K02 LLD part 4](../K02-identity/lld-sign-in.md) |
@@ -84,6 +84,7 @@ sequenceDiagram
 | id_token | Sealed with `k01.data` | Every further token |
 | Pseudonym, areas, chosen area, time of the sign-in, id of K02's session | As they are | `getSession`, evidence, signing out |
 | Begin, last use, end | As they are | The end of the session |
+| Run of the sign-in | As it is | All entries about the session are in this run |
 
 There is no name, no address and no description of the browser, and no access token.
 
@@ -100,11 +101,14 @@ There is no name, no address and no description of the browser, and no access to
 | When | How |
 |---|---|
 | The person signs out | The session is gone when the answer comes. K01 tells K02 at once and, if K02 does not answer, again until it does or its session has run out by itself |
+| The person signs in anew in the same browser | The new session replaces the one before. It goes on in the same area if the person still belongs to it, so nobody finds themselves in another one after a fresh sign-in |
 | 30 min without a request | K01 looks at the last use, K02 at the last token; the earlier one counts |
 | 8 h after its begin | However much it is used |
 | K02 gives no token any more | The person was suspended, has left or was cut off (K02 LLD part 4, 4) |
 
-K01 writes `k01.session` with `ended` for the first, with `expired` for the others.
+K01 writes `k01.session` with `ended` for the first two, with `expired` for the others. It looks every minute for sessions whose time is over; nobody can use one in the meantime.
+
+**What follows from an end** is part of the same change in the database: the entry and the message to K02 wait in the outbox until they are taken. So nobody needs K13 or K02 to sign out, not even during a halt, and nothing is lost. The entry is in the run of the sign-in, but without the token of the person, who may have none any more; `started` in the same run names the person. Tokens that instances of K01 still have in memory are of no use without the session, and run out within 5 minutes.
 
 ## 4. What leaves the installation
 

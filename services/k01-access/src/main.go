@@ -7,11 +7,13 @@ import (
 	"context"
 	"os"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/door"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/announce"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/openid"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/adapters/postgres"
@@ -46,27 +48,42 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	database, err := postgres.Open(ctx, base)
-	if err != nil {
-		return nil, err
-	}
-	k02, box := base.Settings.Address("K02_ADDRESS"), kernel.Keys(false).Box(dataPurpose)
 	inside := kernel.Guarded(kernel.Halts(false), server.Provided{Contract: api.API})
-	provider, err := openid.New(
-		tokens.Endpoint{Calls: kernel.Client(tokens.Provider(k02)), Address: k02}, inside.Verifier, api.Catalogue)
+	people, sessions, err := application(ctx, base, kernel, inside.Verifier)
 	if err != nil {
 		return nil, err
 	}
-	sessions := session.New(
-		postgres.NewSessions(database, box), provider, journal.NewSessions(kernel.Evidence()))
-	people := signin.New(inside.Verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions)
 	outside := inside
 	outside.Log = outer.Log()
-	outside.Provided = api.Outside(kernel.Client(api.IdentityProvider(k02)), people, sessions)
+	outside.Provided = api.Outside(
+		kernel.Client(api.IdentityProvider(base.Settings.Address("K02_ADDRESS"))), people, sessions)
 	answering, err := base.Serve(outside)
 	if err != nil {
 		return nil, err
 	}
 	outer.Serve(api.Front(answering))
 	return base.Serve(inside)
+}
+
+// application connects what lets people sign in to the web application and keeps them signed in.
+func application(
+	ctx context.Context, base *unit.Base, kernel *trust.Kernel, verifier *callctx.Verifier,
+) (*signin.Service, *session.Service, error) {
+	database, err := postgres.Open(ctx, base)
+	if err != nil {
+		return nil, nil, err
+	}
+	k02, box := base.Settings.Address("K02_ADDRESS"), kernel.Keys(false).Box(dataPurpose)
+	calls, entries := kernel.Client(tokens.Provider(k02)), journal.NewSessions(kernel.Evidence())
+	provider, err := openid.New(tokens.Endpoint{Calls: calls, Address: k02}, verifier, api.Catalogue)
+	if err != nil {
+		return nil, nil, err
+	}
+	ends := announce.NewEnds(database, entries, calls, base.Log)
+	ends.Attach(base)
+	sessions := session.New(postgres.NewSessions(database, box, ends), provider, entries)
+	base.Go("ends of sessions", func(ctx context.Context) error {
+		return sessions.Sweep(ctx, func(err error) { base.Log.Warn("sessions that are over wait", "error", err) })
+	})
+	return signin.New(verifier.Issuer, provider, postgres.NewAttempts(database, box), sessions), sessions, nil
 }

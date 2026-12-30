@@ -10,16 +10,17 @@ Built so far:
 - the way of browsers and of the customer's IDM to K02;
 - errors that tell somebody outside what they can do, and nothing about the inside;
 - the sign-in over K02, which begins a session;
-- requests over a session, with an access token for the area in which the person works.
+- requests over a session, with an access token for the area in which the person works;
+- the end of a session: the person signs out or signs in anew, nobody uses it, or K02 gives no token any more.
 
-What is not there yet: signing out, access tokens of people's own programs, and everything behind `k01.api.v1`.
+What is not there yet: access tokens of people's own programs, and everything behind `k01.api.v1`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `k01.api.v1` | 0.5 | provided at both doors: outside for people, inside for K06; every operation answers `k01.unavailable.not_built` |
-| `k01.web.v1` | 0.2 | provided at the outer door; `signOut` answers `k01.unavailable.not_built` |
+| `k01.web.v1` | 0.2 | provided at the outer door |
 | `k02.identity.v1` | 0.19 | called: `pushAuthorization`, `token`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
@@ -53,6 +54,8 @@ Health as in every unit. The notice `certificate for the outside` says from 14 d
 When nobody can sign in, the log lines of `signIn` and `signedIn` say why. `k02 refuses a request of s-k01: invalid_client` or `invalid_request` means that K02's configuration does not know K01 or has another redirect address.
 
 K01 needs K02 every two to three minutes for each session. When K02 does not answer, the sessions stay, but requests that need a new token fail with 503 until K02 is back.
+
+The health report has two notices about sessions that have ended: `evidence of ended sessions` when K13 does not take the entries, and `ended sessions at k02` when K02 cannot be told. Both say since when something waits. Nothing has to be done by hand; it leaves in its order as soon as the other side answers.
 
 Somebody who reports an error has a reference, which is the run. It is on the page they saw or in the header `Mycelvion-Run`, and it leads to the log lines and evidence entries of all components.
 

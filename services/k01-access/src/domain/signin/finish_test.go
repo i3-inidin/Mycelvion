@@ -6,6 +6,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
 
@@ -67,15 +68,35 @@ func TestASessionBeginsInTheNameOfThePerson(t *testing.T) {
 	}
 }
 
+func TestANewSessionReplacesTheOneBefore(t *testing.T) {
+	for before, expected := range map[wire.Area]wire.Area{"works": "works", "elsewhere": "default"} {
+		k02, former := &provider{}, &session.Session{ID: wire.NewID(), Area: before}
+		begun := &sessions{open: former}
+		service := newService(k02, attempts{}, begun)
+		if _, err := service.Begin(servicetest.Run(t), signin.Wish{Page: "/"}, "browser", "a value"); err != nil {
+			t.Fatal(err)
+		}
+		came := signin.Return{State: k02.state, Issuer: "https://k02", Code: "the code"}
+		if _, err := service.Finish(servicetest.Run(t), came, "browser"); err != nil {
+			t.Fatal(err)
+		}
+		if begun.ended != former.ID || begun.begun[0].Area != expected {
+			t.Errorf("after one in %s, a session begins in %s; %q has ended", before, begun.begun[0].Area, begun.ended)
+		}
+	}
+}
+
 func TestASecondSignInIsAFreshOne(t *testing.T) {
-	k02, kept := &provider{}, attempts{}
-	kept[[2]string{"state", "browser"}] = signin.Attempt{Wish: signin.Wish{Page: "/spaces", Connection: "staff"}}
+	k02, kept, former := &provider{}, attempts{}, &signin.Former{Session: wire.NewID(), Area: "works"}
+	kept[[2]string{"state", "browser"}] = signin.Attempt{
+		Wish: signin.Wish{Page: "/spaces", Connection: "staff"}, Former: former,
+	}
 	came := signin.Return{State: "state", Issuer: "https://k02", Error: "login_required"}
 	if _, err := newService(k02, kept, &sessions{}).Finish(servicetest.Run(t), came, "browser"); err != nil {
 		t.Fatal(err)
 	}
 	again := kept[[2]string{k02.state, "browser"}]
-	if again.Wish != (signin.Wish{Page: "/spaces", Connection: "staff", Fresh: true}) {
-		t.Errorf("K01 begins again with %+v", again.Wish)
+	if again.Wish != (signin.Wish{Page: "/spaces", Connection: "staff", Fresh: true}) || again.Former != former {
+		t.Errorf("K01 begins again with %+v", again)
 	}
 }

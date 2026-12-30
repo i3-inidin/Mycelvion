@@ -1,5 +1,5 @@
-// What the web application asks about its session (K01 LLD part 4, 3; operations getSession and
-// chooseArea).
+// What the web application does with its session (K01 LLD part 4, 3; operations getSession, chooseArea and
+// signOut).
 
 package api
 
@@ -46,6 +46,16 @@ func (w *sessionWay) choose(ctx context.Context, request *server.Request) (*serv
 	value := cookieOf(request.Original, sessionCookie)
 	found, err := w.sessions.ChooseArea(ctx, value, chosen.Area)
 	return viewed(value, found, err)
+}
+
+// leave answers signOut. The browser forgets the cookie, which opens nothing any more.
+func (w *sessionWay) leave(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	if err := w.sessions.SignOut(ctx, cookieOf(request.Original, sessionCookie)); err != nil {
+		return nil, notOpen(err)
+	}
+	gone := opening("")
+	gone.MaxAge = -1
+	return server.Empty(http.StatusNoContent).WithHeader("Set-Cookie", gone.String()), nil
 }
 
 // viewed returns the answer about a session.

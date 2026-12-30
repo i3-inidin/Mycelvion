@@ -46,6 +46,13 @@ func (t *tokens) of(session wire.ID) *slot {
 	return made
 }
 
+// drop forgets the token of a session.
+func (t *tokens) drop(session wire.ID) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.held, session)
+}
+
 // idle reports whether nobody has any use for a slot.
 func (s *slot) idle() bool {
 	if !s.mu.TryLock() {

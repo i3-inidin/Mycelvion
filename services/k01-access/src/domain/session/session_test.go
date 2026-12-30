@@ -3,8 +3,11 @@ package session_test
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -14,18 +17,23 @@ import (
 
 const person = "p-01h2xcejqtf2nbrexx3vqjhp41"
 
-// store keeps the sessions of a test.
-type store map[string]*session.Session
+// store keeps the sessions of a test, and how others have ended.
+type store struct {
+	open  map[string]*session.Session
+	ended []session.End
+	// swept counts the calls of Expire, of which the first one fails.
+	swept int
+}
 
 // Add implements session.Store.
-func (s store) Add(_ context.Context, value string, begun *session.Session, _ string) error {
-	s[value] = begun
+func (s *store) Add(_ context.Context, value string, begun *session.Session, _ string) error {
+	s.open[value] = begun
 	return nil
 }
 
 // Use implements session.Store.
-func (s store) Use(_ context.Context, value string) (*session.Session, error) {
-	found := s[value]
+func (s *store) Use(_ context.Context, value string) (*session.Session, error) {
+	found := s.open[value]
 	if found == nil {
 		return nil, nil
 	}
@@ -34,17 +42,33 @@ func (s store) Use(_ context.Context, value string) (*session.Session, error) {
 }
 
 // Identity implements session.Store.
-func (s store) Identity(context.Context, string) (string, error) { return "the id_token", nil }
+func (s *store) Identity(context.Context, string) (string, error) { return "the id_token", nil }
 
 // Move implements session.Store.
-func (s store) Move(_ context.Context, value string, area wire.Area) error {
-	s[value].Area = area
+func (s *store) Move(_ context.Context, value string, area wire.Area) error {
+	s.open[value].Area = area
 	return nil
 }
 
 // Remove implements session.Store.
-func (s store) Remove(_ context.Context, value string) error {
-	delete(s, value)
+func (s *store) Remove(_ context.Context, value string) error {
+	delete(s.open, value)
+	return nil
+}
+
+// End implements session.Store.
+func (s *store) End(_ context.Context, id wire.ID, how session.End) error {
+	maps.DeleteFunc(s.open, func(_ string, each *session.Session) bool { return each.ID == id })
+	s.ended = append(s.ended, how)
+	return nil
+}
+
+// Expire implements session.Store.
+func (s *store) Expire(context.Context) error {
+	s.swept++
+	if s.swept == 1 {
+		return errors.New("the database does not answer")
+	}
 	return nil
 }
 
@@ -82,10 +106,10 @@ func (p *provider) Renew(_ context.Context, identity string, area wire.Area) (*c
 func (p *provider) Good(context.Context, *callctx.Token) (bool, error) { return !p.revoked, nil }
 
 // started returns a service with one session, which opens with "value".
-func started(k02 *provider) (*session.Service, store) {
-	kept := store{"value": {
+func started(k02 *provider) (*session.Service, *store) {
+	kept := &store{open: map[string]*session.Session{"value": {
 		ID: wire.NewID(), Person: person, Areas: []wire.Area{"default", "works"}, Area: "default",
-	}}
+	}}}
 	return session.New(kept, k02, journal{}), kept
 }
 
@@ -100,11 +124,11 @@ func open(t *testing.T, service *session.Service, times int) {
 }
 
 func TestASessionOpensWithItsValue(t *testing.T) {
-	kept, begun := store{}, &session.Session{Person: person}
-	service := session.New(kept, &provider{}, journal{})
+	service, kept := started(&provider{})
+	begun := &session.Session{ID: wire.NewID(), Person: person}
 	value, err := service.Start(t.Context(), begun, "the id_token")
-	if err != nil || len(value) != 43 || kept[value] != begun {
-		t.Errorf("the value %q opens %+v, %v", value, kept[value], err)
+	if err != nil || len(value) != 43 || kept.open[value] != begun {
+		t.Errorf("the value %q opens %+v, %v", value, kept.open[value], err)
 	}
 	if _, err := service.Look(t.Context(), "another value"); !errors.Is(err, session.ErrOver) {
 		t.Errorf("another value gives %v", err)
@@ -112,11 +136,11 @@ func TestASessionOpensWithItsValue(t *testing.T) {
 }
 
 func TestNoSessionWithoutEvidence(t *testing.T) {
-	kept, away := store{}, errors.New("k13 does not answer")
+	kept, away := &store{open: map[string]*session.Session{}}, errors.New("k13 does not answer")
 	service := session.New(kept, &provider{}, journal{away})
 	value, err := service.Start(t.Context(), &session.Session{}, "the id_token")
-	if !errors.Is(err, away) || value != "" || len(kept) != 0 {
-		t.Errorf("the value %q, %d sessions, %v", value, len(kept), err)
+	if !errors.Is(err, away) || value != "" || len(kept.open) != 0 || len(kept.ended) != 0 {
+		t.Errorf("the value %q, %+v, %v", value, kept, err)
 	}
 }
 
@@ -156,13 +180,44 @@ func TestATokenIsReplacedInTime(t *testing.T) {
 
 func TestASessionEndsWithThatOfK02(t *testing.T) {
 	away := errors.New("k02 does not answer")
-	for failure, left := range map[error]int{away: 1, session.ErrOver: 0} {
-		k02 := &provider{failure: failure}
-		service, kept := started(k02)
-		if _, err := service.Open(t.Context(), "value"); !errors.Is(err, failure) || len(kept) != left {
-			t.Errorf("%v: %d sessions, %v", failure, len(kept), err)
+	for failure, expected := range map[error][]session.End{away: nil, session.ErrOver: {session.Expired}} {
+		service, kept := started(&provider{failure: failure})
+		_, err := service.Open(t.Context(), "value")
+		if !errors.Is(err, failure) || !slices.Equal(kept.ended, expected) {
+			t.Errorf("%v: the ends are %q, %v", failure, kept.ended, err)
 		}
 	}
+}
+
+func TestAPersonSignsOut(t *testing.T) {
+	k02 := &provider{}
+	service, kept := started(k02)
+	open(t, service, 1)
+	if err := service.SignOut(t.Context(), "value"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(kept.ended, []session.End{session.Ended}) {
+		t.Errorf("the ends are %q", kept.ended)
+	}
+	if err := service.SignOut(t.Context(), "value"); !errors.Is(err, session.ErrOver) {
+		t.Errorf("the second time gives %v", err)
+	}
+	if _, err := service.Open(t.Context(), "value"); !errors.Is(err, session.ErrOver) || len(k02.given) != 1 {
+		t.Errorf("the session still opens: %v", err)
+	}
+}
+
+func TestSessionsAreSweptEveryMinute(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		service, kept := started(&provider{})
+		var failures []error
+		ctx, cancel := context.WithTimeout(t.Context(), 150*time.Second)
+		defer cancel()
+		err := service.Sweep(ctx, func(err error) { failures = append(failures, err) })
+		if err != nil || kept.swept != 3 || len(failures) != 1 {
+			t.Errorf("swept %d times, %d failures, %v", kept.swept, len(failures), err)
+		}
+	})
 }
 
 func TestAPersonWorksInOneOfTheirAreas(t *testing.T) {

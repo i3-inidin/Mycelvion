@@ -39,7 +39,7 @@ func (w *signInWay) begin(ctx context.Context, request *server.Request) (*server
 		Page:       cmp.Or(request.Query.Get("return_to"), "/"),
 		Connection: request.Query.Get("connection"),
 		Fresh:      request.Query.Get("fresh") == "true",
-	}, browser)
+	}, browser, cookieOf(request.Original, sessionCookie))
 	if err != nil {
 		return nil, err
 	}
@@ -74,10 +74,15 @@ func onward(address, browser string) *server.Answer {
 // arrived sends a browser with a new session to the application. No other site can make the browser send
 // this cookie, not even with a link.
 func arrived(next signin.Next) *server.Answer {
-	return redirect(next.Address, http.Cookie{
-		Name: sessionCookie, Value: next.Session, Path: "/",
+	return redirect(next.Address, opening(next.Session))
+}
+
+// opening returns the cookie with the value of a session. It ends with the browser.
+func opening(value string) http.Cookie {
+	return http.Cookie{
+		Name: sessionCookie, Value: value, Path: "/",
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode,
-	})
+	}
 }
 
 // redirect sends a browser to an address and lets it keep a cookie.
