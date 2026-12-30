@@ -4,6 +4,9 @@ package trusttest
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 	"slices"
 	"sync"
@@ -15,6 +18,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
+
+//go:embed generated/k03.catalogues.v1.json
+var shippedCatalogues []byte
 
 // Asked is a question with who asked it for whom.
 type Asked struct {
@@ -35,14 +41,21 @@ type Rules struct {
 	allows    func(Asked) bool
 	asked     []Asked
 	failure   string
+	published []byte
 }
 
 // startRules starts the stand-in; it denies everything.
 func startRules(kernel *Kernel) *Rules {
 	kernel.t.Helper()
-	rules := &Rules{catalogue: servicetest.Catalogue(kernel.t, "k03")}
+	var shipped struct {
+		Content jsontext.Value `json:"content"`
+	}
+	if err := json.Unmarshal(shippedCatalogues, &shipped); err != nil {
+		kernel.t.Fatal(err)
+	}
+	rules := &Rules{catalogue: servicetest.Catalogue(kernel.t, "k03"), published: shipped.Content}
 	rules.Address = kernel.serve("k03", decision.Contract, server.Handlers{
-		"decide": rules.decide, "decideBatch": rules.decideBatch,
+		"decide": rules.decide, "decideBatch": rules.decideBatch, "getCatalogues": rules.getCatalogues,
 	})
 	return rules
 }
@@ -121,6 +134,21 @@ func (r *Rules) decideBatch(_ context.Context, request *server.Request) (*server
 	return server.JSON(http.StatusOK, map[string]any{
 		"id": wire.NewID(), "results": results, "policy_version": "test-1", "evidence": r.place(),
 	}), nil
+}
+
+// getCatalogues answers with the catalogues as they are shipped, or that the caller has them.
+func (r *Rules) getCatalogues(_ context.Context, request *server.Request) (*server.Answer, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.failure != "" {
+		return nil, r.catalogue.New(r.failure)
+	}
+	tag := `"` + string(wire.SHA256(r.published)) + `"`
+	if request.Header.Get("If-None-Match") == tag {
+		return server.Empty(http.StatusNotModified), nil
+	}
+	answer := &server.Answer{Status: http.StatusOK, Raw: r.published, MediaType: "application/json"}
+	return answer.WithHeader("ETag", tag), nil
 }
 
 // place returns a reference as K03 returns it for its own entry. The stand-in writes none.
