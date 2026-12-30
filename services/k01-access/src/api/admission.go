@@ -3,6 +3,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/limit"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 )
 
@@ -54,6 +56,7 @@ func purposesOf(operations map[string][]string) map[string]string {
 // admission decides who comes in at the outer door.
 type admission struct {
 	sessions *session.Service
+	limits   *limit.Service
 	// origins refuses what the browser itself says comes from another site.
 	origins http.CrossOriginProtection
 }
@@ -96,8 +99,29 @@ func (a *admission) admit(request *http.Request, operation *contract.Operation) 
 	ctx, cancel := callctx.With(request.Context(), call)
 	defer cancel()
 	token, err := a.sessions.Open(ctx, value)
+	if err != nil {
+		return call, notOpen(err)
+	}
 	call.Token = token
-	return call, notOpen(err)
+	return call, a.count(ctx, token, operation.ID)
+}
+
+// count refuses the request of a person who has used up this minute.
+func (a *admission) count(ctx context.Context, token *callctx.Token, operation string) error {
+	kinds := []limit.Kind{limit.Calls}
+	if operation == "ask" {
+		kinds = append(kinds, limit.Questions)
+	}
+	for _, kind := range kinds {
+		wait, err := a.limits.Take(ctx, limit.Who{Person: token.Subject, Client: token.Client}, kind)
+		if err != nil {
+			return err
+		}
+		if wait > 0 {
+			return Catalogue.New("unavailable.too_many", problem.WithRetryAfter(wait))
+		}
+	}
+	return nil
 }
 
 // changes reports whether an operation changes something, so that a request over a session has to prove

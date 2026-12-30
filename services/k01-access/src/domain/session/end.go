@@ -4,7 +4,6 @@ package session
 
 import (
 	"context"
-	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -18,9 +17,6 @@ const (
 	// Expired is every other end: by time, or because K02 gives no token any more.
 	Expired End = "expired"
 )
-
-// sweepPause is the time between two looks for sessions whose time is over.
-const sweepPause = time.Minute
 
 // SignOut ends the session that a value opens, or returns ErrOver. It needs nobody but K01.
 func (s *Service) SignOut(ctx context.Context, value string) error {
@@ -40,17 +36,8 @@ func (s *Service) End(ctx context.Context, id wire.ID, how End) error {
 	return nil
 }
 
-// Sweep ends the sessions whose time is over, until the context ends. A failure is reported, and the
-// next look comes after the usual time: nobody can use such a session in the meantime.
-func (s *Service) Sweep(ctx context.Context, report func(err error)) error {
-	for {
-		if err := s.store.Expire(ctx); err != nil && ctx.Err() == nil {
-			report(err)
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(sweepPause):
-		}
-	}
+// Expire ends all sessions whose time is over. Nobody can use them any more, but they still need their end
+// in the evidence chain.
+func (s *Service) Expire(ctx context.Context) error {
+	return s.store.Expire(ctx)
 }

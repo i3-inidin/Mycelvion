@@ -7,7 +7,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -21,8 +20,6 @@ const person = "p-01h2xcejqtf2nbrexx3vqjhp41"
 type store struct {
 	open  map[string]*session.Session
 	ended []session.End
-	// swept counts the calls of Expire, of which the first one fails.
-	swept int
 }
 
 // Add implements session.Store.
@@ -63,14 +60,8 @@ func (s *store) End(_ context.Context, id wire.ID, how session.End) error {
 	return nil
 }
 
-// Expire implements session.Store.
-func (s *store) Expire(context.Context) error {
-	s.swept++
-	if s.swept == 1 {
-		return errors.New("the database does not answer")
-	}
-	return nil
-}
+// Expire implements session.Store. Time is a matter of the database.
+func (s *store) Expire(context.Context) error { return nil }
 
 // journal takes every entry, or none.
 type journal struct{ failure error }
@@ -205,19 +196,6 @@ func TestAPersonSignsOut(t *testing.T) {
 	if _, err := service.Open(t.Context(), "value"); !errors.Is(err, session.ErrOver) || len(k02.given) != 1 {
 		t.Errorf("the session still opens: %v", err)
 	}
-}
-
-func TestSessionsAreSweptEveryMinute(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		service, kept := started(&provider{})
-		var failures []error
-		ctx, cancel := context.WithTimeout(t.Context(), 150*time.Second)
-		defer cancel()
-		err := service.Sweep(ctx, func(err error) { failures = append(failures, err) })
-		if err != nil || kept.swept != 3 || len(failures) != 1 {
-			t.Errorf("swept %d times, %d failures, %v", kept.swept, len(failures), err)
-		}
-	})
 }
 
 func TestAPersonWorksInOneOfTheirAreas(t *testing.T) {

@@ -21,7 +21,7 @@ What is not there yet: access tokens of people's own programs, and everything be
 |---|---|---|
 | `k01.api.v1` | 0.5 | provided at both doors: outside for people, inside for K06; every operation answers `k01.unavailable.not_built` |
 | `k01.web.v1` | 0.2 | provided at the outer door |
-| `k02.identity.v1` | 0.19 | called: `pushAuthorization`, `token`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
+| `k02.identity.v1` | 0.19 | called: `pushAuthorization`, `token`, `endSession`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
 
@@ -42,6 +42,8 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K01_ISSUER` | – | Address of the outer door for people and the customer's IDM, e.g. `https://mycelvion.example.org`. K02 has the same setting with the same value |
 | `MYCELVION_K01_OUTSIDE_LISTEN` | `:8444` | Where the outer door is open |
 | `MYCELVION_K01_OUTSIDE_CERTIFICATE_FILE` | – | Certificate for the outer door with the ones above it and its key, in PEM form |
+| `MYCELVION_K01_CALLS_PER_MINUTE` | `600` | Calls that a person can make in a minute with one client, 1 to 100,000 |
+| `MYCELVION_K01_QUESTIONS_PER_MINUTE` | `60` | Questions to the assistant among them, 1 to 10,000 |
 
 K02's configuration names K01 in `clients` as `k01`, with the redirect address `<ISSUER>/signed-in`.
 

@@ -10,6 +10,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
+	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/limit"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/session"
 	"github.com/i3-inidin/Mycelvion/services/k01-access/src/domain/signin"
 )
@@ -26,19 +27,29 @@ var protection = http.Header{
 	"X-Content-Type-Options":       {"nosniff"},
 }
 
-// Outside returns the contracts of the outer door. The client calls K02, for what is passed on; the two
-// services let people sign in and keep them signed in.
-func Outside(identity *client.Client, people *signin.Service, sessions *session.Service) []server.Provided {
+// Services are what the outer door works with.
+type Services struct {
+	// Identity calls K02, for what is passed on.
+	Identity *client.Client
+	// SignIns lets people sign in, Sessions keeps them signed in, and Limits bounds what they ask for.
+	SignIns  *signin.Service
+	Sessions *session.Service
+	Limits   *limit.Service
+}
+
+// Outside returns the contracts of the outer door.
+func Outside(services Services) []server.Provided {
 	forms := reduced(Web)
 	forms["signIn"], forms["signedIn"] = asPage, asPage
-	admitted, signIn, way := &admission{sessions: sessions}, &signInWay{people}, &sessionWay{sessions}
+	admitted := &admission{sessions: services.Sessions, limits: services.Limits}
+	signIn, way := &signInWay{services.SignIns}, &sessionWay{services.Sessions}
 	return []server.Provided{
 		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: server.Handlers{
 			"signIn": signIn.begin, "signedIn": signIn.finish,
 			"getSession": way.show, "chooseArea": way.choose, "signOut": way.leave,
 		}},
 		{Contract: API, Outside: admitted.to(API), Forms: reduced(API)},
-		{Contract: Identity, Handlers: passedOn(identity), Forms: map[string]server.Form{
+		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": asProblem,
 		}},
 	}
