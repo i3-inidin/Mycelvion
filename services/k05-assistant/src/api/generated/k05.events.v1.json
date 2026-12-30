@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k05-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k05.events.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "k12",
   "k15"
@@ -134,6 +134,14 @@
          },
          "task": {
           "type": "string"
+         },
+         "question_class": {
+          "description": "Class of the question for the latency targets (ADR-0040)",
+          "type": "string",
+          "enum": [
+           "simple",
+           "complex"
+          ]
          },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"

@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.37.0
+version: 0.38.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -104,18 +104,32 @@ types:
       audio_seconds: { type: number, note: "transcribe: seconds of audio in; speak: seconds of audio out" }
       characters: { type: number, note: "speak: characters synthesised" }
   f.answer:
-    version: 1
+    version: 2
     writers: [k05]
     fields:
-      answer_hash: { type: hash }
-      evidence: { type: ref_list }
+      answer_hash: { type: hash, note: "over the canonical form of the answer as its conversation keeps it: without quotes and without the reference to this entry" }
+      evidence: { type: ref_list, note: "entries of K09 that released the passages the answer shows" }
       outcome: { type: code, values: [answered, abstained, unavailable] }
       abstention: { type: code, values: [no_evidence, insufficient, contradictory, outdated, not_allowed_model] }
+      reason: { type: code, note: "only with unavailable: error code of what was missing" }
+      task: { type: code, values: [answer, summarise] }
+      question_class: { type: code, values: [simple, complex], note: "ADR-0040" }
       claims: { type: number }
       dropped_claims: { type: number }
       status: { type: code, values: [proposal, proven, reviewed, authoritative] }
       abstained: { type: boolean }
       memory: { type: ref_list, note: "references only, never content ([R2])" }
+  k05.conversation:
+    version: 1
+    writers: [k05]
+    fields:
+      conversation: { type: id }
+      change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on a deleted original (I-09)" }
+      reason: { type: code, values: [person, retention, erasure, source_deleted] }
+      questions: { type: number, note: "with closed and destroyed: how many it had" }
+      request: { type: id, note: "with erasure: the request of K17" }
+      original: { type: id, note: "with source_deleted: the object or statement of K09" }
+      claims: { type: number, note: "with claims_removed: how many were taken out" }
   w.ingest:
     version: 1
     writers: [k09]
