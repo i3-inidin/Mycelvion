@@ -5,10 +5,10 @@ package limits
 import (
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
-	"strconv"
 	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 // Autonomy is how far an agent goes without a person.
@@ -117,31 +117,14 @@ func narrowRuntime(has, wanted Duration, free bool) (Duration, bool) {
 	return wanted, err == nil && asked <= most
 }
 
-// Duration is an ISO 8601 duration in days, hours, minutes and seconds (Duration in k07.definition.v1).
+// Duration is how long a session may take, as somebody has written it (Duration in k07.definition.v1).
 type Duration string
-
-// duration is its form. Longer numbers do not fit into what they are compared with.
-var duration = regexp.MustCompile(`^P(?:(\d{1,5})D)?(?:T(?:(\d{1,5})H)?(?:(\d{1,5})M)?(?:(\d{1,5})S)?)?$`)
 
 // Length returns how long it is. A duration of nothing is an error.
 func (d Duration) Length() (time.Duration, error) {
-	parts := duration.FindStringSubmatch(string(d))
-	if parts == nil {
-		return 0, fmt.Errorf("%.40q is not a duration that can be compared", string(d))
+	length, err := wire.ParseDuration(string(d))
+	if err == nil && length == 0 {
+		err = fmt.Errorf("%.40q is a duration of nothing", string(d))
 	}
-	var length time.Duration
-	for index, unit := range []time.Duration{24 * time.Hour, time.Hour, time.Minute, time.Second} {
-		if parts[index+1] == "" {
-			continue
-		}
-		count, err := strconv.Atoi(parts[index+1])
-		if err != nil {
-			return 0, fmt.Errorf("%.40q is not a duration: %w", string(d), err)
-		}
-		length += time.Duration(count) * unit
-	}
-	if length == 0 {
-		return 0, fmt.Errorf("%.40q is a duration of nothing", string(d))
-	}
-	return length, nil
+	return time.Duration(length), err
 }
