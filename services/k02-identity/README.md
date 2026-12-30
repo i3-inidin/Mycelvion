@@ -24,13 +24,14 @@ The program runs as one of several units, which share a database. `MYCELVION_K02
 
 | Contract | Version | Role |
 |---|---|---|
-| `k02.identity.v1` | 0.18 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components; every other operation answers `k02.unavailable.not_built` |
+| `k02.identity.v1` | 0.19 | provided: `discovery`, `pushAuthorization`, `authorize`, `callback`, `token` (code of a sign-in, token exchange, client credentials), `endSession`, `jwks`, `clientKeys`, `listRevocations`, `getFacts` for people and components; every other operation answers `k02.unavailable.not_built` |
 | `k02.access-token.v1` | 0.3 | every access token it issues |
 | `k02.id-token.v1` | 0.1 | the id_token with which K01 goes on with a session |
 | `k02.events.v1` | 0.2 | published |
 | `k02.scim.v1` | 0.1 | provided by the unit `directory`: the operations for people and the descriptions of the service; those for groups answer `k02.unavailable.not_built` |
 | `k02.configuration.v1` | 0.6 | read at the start |
 | `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
+| `k15.telemetry.v1` | – | names of what the units report to K15, through [go-service](../../libs/go-service/README.md) |
 
 The unit `token` is certified as `k02`, the name every caller checks. A component therefore needs one address, `K02_ADDRESS`, for everything it asks K02, `getFacts` included.
 
@@ -140,7 +141,7 @@ A component that gets no token learns only an error of OAuth. The reason is in t
 
 ## Security notes
 
-- Names and e-mail addresses are in the database only in sealed form, under a data key per person that K18 wraps. Logs, events and evidence have pseudonyms only.
+- Names and e-mail addresses are in the database only in sealed form, under a data key per person that K18 wraps. Events and evidence have pseudonyms only; logs and what K15 gets have not even these.
 - A person is known by issuer and immutable subject. The same e-mail address with another subject is another person.
 - A sign-in never brings back somebody whom SCIM, the reconciler or an administrator has suspended or removed.
 - A change that takes the platform away from somebody cuts off all their tokens in the same transaction.
