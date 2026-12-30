@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.5 (units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 30 Dec 2026, draft 0.6 (deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -278,3 +278,13 @@ Test sets per task type are versioned in the repository (demo data set, ADR-0009
 | L10-3 | Caching of identical requests | Not in stage 1 (privacy and data class complexity) |
 | L10-4 | The installation guide (step 6) wants models and rules in the GitOps repository, before the first administrator signs in | Stage 1: a model administrator enters them through the API (5.1). A file that K10 reads at its start, as K02 does, if operators want to keep them in Git |
 | L10-5 | An image is a reference (`image_ref`), but no contract says from whom K10 gets it, nor where it puts one that a model made | Until then requests with an image and the task type `image` are answered with `k10.unavailable.not_built` |
+
+---
+
+## 11. Deviations
+
+Where the code knowingly differs from this design.
+
+| Design | Code | Why |
+|---|---|---|
+| All operations (2) | Only the catalogue is built (5.1); every other operation answers `k10.unavailable.not_built` | One piece after the other |

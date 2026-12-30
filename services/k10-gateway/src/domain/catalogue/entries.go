@@ -1,0 +1,162 @@
+// Package catalogue has what K10 chooses models by: providers, models with their quality results, and
+// the routing rules of the areas (K10 LLD 5). It checks every change and does no I/O itself.
+package catalogue
+
+import (
+	"net/url"
+	"strings"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// State says whether a provider or a model may be used. Only Withdrawn is a decision of a person.
+type State string
+
+// The states of a model; a provider is available or withdrawn.
+const (
+	Measuring State = "measuring"
+	Available State = "available"
+	Withdrawn State = "withdrawn"
+)
+
+const (
+	// ofProvider begins the name of all models of a provider in a rule.
+	ofProvider = "provider:"
+	// fixed begins a mode that names one model.
+	fixed = "fixed:"
+	// compatible is the only family whose servers can work without a credential.
+	compatible = "openai-compatible"
+	local      = "local"
+)
+
+// Provider is a company or a model server that answers calls.
+type Provider struct {
+	ID       string `json:"id"`
+	Family   string `json:"family"`
+	Endpoint string `json:"endpoint"`
+	// Program is the certificate name of the companion in front of a server of the installation.
+	Program       string   `json:"program,omitzero"`
+	Location      string   `json:"location"`
+	NoTraining    *bool    `json:"no_training,omitzero"`
+	RetentionDays *int     `json:"retention_days,omitzero"`
+	CredentialRef string   `json:"credential_ref,omitzero"`
+	EgressHosts   []string `json:"egress_hosts,omitzero"`
+	State         State    `json:"state,omitzero"`
+	Revision      int      `json:"revision,omitzero"`
+}
+
+// fault says why a provider could not work as it is described, or nothing.
+func (p Provider) fault() string {
+	address, err := url.Parse(p.Endpoint)
+	switch {
+	case err != nil || address.Scheme != "https" || address.Hostname() == "" || address.User != nil ||
+		address.RawQuery != "" || address.Fragment != "":
+		return "endpoint is not the https address of a host"
+	case p.Program != "" && p.Location != local:
+		return "a program of the installation has the location local"
+	case p.Program != "" && p.CredentialRef != "":
+		return "a program of the installation gets no credential"
+	case p.Program == "" && p.CredentialRef == "" && p.Family != compatible:
+		return "a provider of this family needs credential_ref"
+	}
+	return ""
+}
+
+// Prices are in cents of a euro. A pointer is nil when the administrator gave no price.
+type Prices struct {
+	InputPerMTok          float64  `json:"input_per_mtok_cents"`
+	OutputPerMTok         *float64 `json:"output_per_mtok_cents,omitzero"`
+	PerImage              *float64 `json:"per_image_cents,omitzero"`
+	PerAudioSecond        *float64 `json:"per_audio_second_cents,omitzero"`
+	PerThousandCharacters *float64 `json:"per_1000_characters_cents,omitzero"`
+}
+
+// of returns the price that a capability needs besides the one for the input, and its name.
+func (p Prices) of(capability string) (price *float64, name string) {
+	switch capability {
+	case "text":
+		return p.OutputPerMTok, "output_per_mtok_cents"
+	case "image-out":
+		return p.PerImage, "per_image_cents"
+	case "speech-in":
+		return p.PerAudioSecond, "per_audio_second_cents"
+	case "speech-out":
+		return p.PerThousandCharacters, "per_1000_characters_cents"
+	}
+	return &p.InputPerMTok, "input_per_mtok_cents"
+}
+
+// Result is the result of one test set for one task type and one version of a model.
+type Result struct {
+	Version    string         `json:"version,omitzero"`
+	Task       string         `json:"task"`
+	TestSet    string         `json:"test_set"`
+	Score      float64        `json:"score"`
+	Cases      int            `json:"cases"`
+	MeasuredAt wire.Timestamp `json:"measured_at"`
+}
+
+// Model is a model of a provider.
+type Model struct {
+	ID            string `json:"id"`
+	Provider      string `json:"provider"`
+	ProviderModel string `json:"provider_model,omitzero"`
+	Version       string `json:"version,omitzero"`
+	// ContextWindow counts tokens in and out together, MaxOutputTokens the longest answer.
+	ContextWindow   int      `json:"context_window"`
+	MaxOutputTokens int      `json:"max_output_tokens,omitzero"`
+	Capabilities    []string `json:"capabilities"`
+	Prices          Prices   `json:"prices"`
+	// DataClasses are the operator's proposal; K04 can narrow them and K03 decides (I-19).
+	DataClasses []string           `json:"data_classes_proposed"`
+	State       State              `json:"state,omitzero"`
+	Quality     map[string]float64 `json:"quality,omitzero"`
+	Results     []Result           `json:"results,omitzero"`
+	Revision    int                `json:"revision,omitzero"`
+}
+
+// fault says why a model does not fit, or nothing.
+func (m Model) fault() string {
+	if strings.HasPrefix(m.ID, ofProvider) {
+		return "an id that begins with provider: would mean a provider in a rule"
+	}
+	if m.MaxOutputTokens > m.ContextWindow {
+		return "max_output_tokens is larger than context_window"
+	}
+	for _, capability := range m.Capabilities {
+		if price, name := m.Prices.of(capability); price == nil {
+			return "the capability " + capability + " needs the price " + name
+		}
+	}
+	return ""
+}
+
+// WithResults returns the model with the newest result per task type of its version. They are what
+// the state depends on, unless a person has withdrawn the model.
+func (m Model) WithResults(results []Result) Model {
+	m.Results, m.Quality = results, nil
+	if len(results) > 0 {
+		m.Quality = make(map[string]float64, len(results))
+	}
+	for _, result := range results {
+		m.Quality[result.Task] = result.Score
+	}
+	switch {
+	case m.State == Withdrawn:
+	case len(results) > 0:
+		m.State = Available
+	default:
+		m.State = Measuring
+	}
+	return m
+}
+
+// newest returns the result that counts for a task type, or nil.
+func (m Model) newest(task string) *Result {
+	for index := range m.Results {
+		if m.Results[index].Task == task {
+			return &m.Results[index]
+		}
+	}
+	return nil
+}
