@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.35.0",
+ "version": "0.36.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -100,6 +100,16 @@
    "persons": ""
   },
   {
+   "type": "w.rights",
+   "version": 1,
+   "writers": [
+    "k09"
+   ],
+   "retention": "standard",
+   "fields": "type.w.rights",
+   "persons": ""
+  },
+  {
    "type": "w.derivative",
    "version": 1,
    "writers": [
@@ -131,12 +141,22 @@
   },
   {
    "type": "k09.source",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k09"
    ],
    "retention": "standard",
    "fields": "type.k09.source",
+   "persons": ""
+  },
+  {
+   "type": "k09.space",
+   "version": 1,
+   "writers": [
+    "k09"
+   ],
+   "retention": "standard",
+   "fields": "type.k09.space",
    "persons": ""
   },
   {
@@ -1166,7 +1186,8 @@
       "type": "string",
       "enum": [
        "taken_over",
-       "mapped"
+       "mapped",
+       "row_owner"
       ]
      },
      "rights_version": {
@@ -1175,6 +1196,34 @@
      "data_class": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "type.w.rights": {
+    "type": "object",
+    "properties": {
+     "original": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "rights_version": {
+      "type": "number"
+     },
+     "stale": {
+      "type": "boolean"
+     },
+     "readers_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "confirmed": {
+      "$ref": "#/$defs/common.Timestamp"
      }
     },
     "additionalProperties": false
@@ -1313,7 +1362,9 @@
       "enum": [
        "configured",
        "mapping_changed",
-       "stopped"
+       "changed",
+       "stopped",
+       "started"
       ]
      },
      "standard": {
@@ -1330,6 +1381,39 @@
       ]
      },
      "mapping_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "writers": {
+      "type": "string",
+      "enum": [
+       "curated",
+       "organisation",
+       "external"
+      ]
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k09.space": {
+    "type": "object",
+    "properties": {
+     "space": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "created",
+       "changed"
+      ]
+     },
+     "data_class": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "groups_hash": {
       "$ref": "#/$defs/common.Hash"
      }
     },
@@ -1454,11 +1538,6 @@
      }
     },
     "additionalProperties": false
-   },
-   "common.Timestamp": {
-    "description": "RFC 3339 in UTC with milliseconds.",
-    "type": "string",
-    "format": "date-time"
    },
    "type.k02.token.exchange": {
     "type": "object",

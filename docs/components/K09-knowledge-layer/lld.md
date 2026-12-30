@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 16 Dec 2026, draft 0.12 (rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 30 Dec 2026, draft 0.13 (units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml) with [`k09-retrieval.schemas.yaml`](../../../contracts/k09-retrieval.schemas.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml), [`k09-errors.yaml`](../../../contracts/k09-errors.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -47,6 +47,18 @@ MinIO is not used: its community edition went into maintenance mode in 2025. The
 
 **Language (ADR-0001):** Go, like K02, K03 and K13; Microsoft Graph SDK for Go (MIT) is available. Extraction runs as a separate Java service (Tika) behind an internal API.
 
+### 1.1 Units and stores
+
+| Unit | Certificate | Answers | Writes |
+|---|---|---|---|
+| `k09-retrieval` | `k09` | `k09.retrieval.v1`, `k09.availability.v1` | Sources, spaces, statements, erasures |
+| `k09-ingest` | `k09-ingest` | `k09.ingest.v1` | Objects, revisions, rights, deletions; with its derivation workers passages, derivatives and both indexes |
+| `k09-connector-<name>` | The same name | `k09.connector.v1` | Nothing; it delivers over `k09.ingest.v1` |
+
+- The two central units use **one database**. Its tables and the clients of the other stores are in the library `libs/go-knowledge`, which K09 owns, so that both units mean the same by every row and every index field (guideline 1.4). No other component reaches the database or a store.
+- The originals store, OpenSearch, Qdrant and Tika are programs that are not ours. Each has its own certificate and stands behind a companion that admits only the units of K09: `k09-originals`, `k09-search`, `k09-vectors`, `k09-extraction`.
+- The derivation workers run in `k09-ingest`, with their own bound on parallel work: they need the same stores and keys, and more instances of the unit mean more workers. A unit of their own, should they have to be scaled apart from the entrance, is a matter of wiring.
+
 ---
 
 ## 2. Data model
@@ -55,11 +67,12 @@ MinIO is not used: its community edition went into maintenance mode in 2025. The
 
 | Entity | Fields | Notes |
 |---|---|---|
-| `source` | id, area, standard, connector config ref, rights mode (`taken_over`, `mapped`, `live_only`), max rights age, state | One configured source per connector deployment |
-| `object` | id, source, external id, area, data class, title hash, current revision, rights version, deleted_at | External id unique per source |
-| `revision` | object, number, content hash (`sha256:`), size, media type, store key, key ref, created, ingest evidence | Immutable, content-addressed |
-| `rights` | object, version, readers (group ids), reader persons (pseudonyms), owner, taken from (standard), taken at | Versioned; each hit is decided against the version in the snapshot |
-| `passage` | id, revision, anchor (byte or character range, page, element path), text hash, language, extraction version | Unit of evidence |
+| `source` | id, area, space, standard, connector (workload name), connector config ref, rights mode (`taken_over`, `mapped`, `live_only`, `row_owner`), mapping with its version, max rights age, writers, state, complete until | One configured source per connector deployment |
+| `space` | id, area, name, data class, writers and readers (group ids) | 2.3 |
+| `object` | id, source, external id with its hash, area, container, data class, current revision, rights version, confirmed at, deletion | External id unique per source; after a deletion only its hash stays |
+| `revision` | object, number, content hash (`sha256:`), size, media type, store key, wrapped data key with key ref, title and link (encrypted with it), created, ingest evidence | Immutable; stored under its hash within the object |
+| `rights` | object, version, readers (group ids), reader persons (pseudonyms), owner, stale | Versioned; each hit is decided against the version in the snapshot |
+| `passage` | id, revision, index generation, anchor (character range, page), hash of what the indexes hold of it (text, element path, title, link), language | Unit of evidence. Its text is only in the indexes; a passage whose hash differs is never released |
 | `derivative` | id, kind (`fulltext`, `vector`, `statement`, `glossary`), generator and version, input revisions (≥ 1), state (`valid`, `invalid`), created | Provenance: every derivative names all inputs |
 | `deletion_log` | sequence, object or revision, reason (`source_deleted`, `erasure`, `retention`, `admin`), time, evidence | Append-only; replayed after a restore |
 
@@ -75,9 +88,28 @@ MinIO is not used: its community edition went into maintenance mode in 2025. The
 | valid_from, valid_until | Validity |
 | second_review | Person and time, required for `reviewed` and above |
 | relations | `supports`, `contradicts`, `replaces`, `related` to other statements |
-| scope | Groups or the whole area |
+| space, scope | Knowledge space it belongs to (2.3); groups that may read it, by default the readers of the space |
+| data class | The highest class of its sources; never above that of its space |
 
-A model proposal never becomes `reviewed` by itself; a person creates a new statement with `origin=human` that `replaces` the proposal (Mnemosarch pattern). Statements are derivatives: if a source passage is deleted, the statement becomes `invalid` and its owners are notified.
+A model proposal never becomes `reviewed` by itself; a person creates a new statement with `origin=human` that `replaces` the proposal (Mnemosarch pattern). Statements are derivatives: if a source passage is deleted, the statement becomes `invalid` and its owners are notified (event `k09.statement.changed` names them).
+
+Who writes needs the K03 action `write` on the space; who cites a passage must be allowed to read it, otherwise it counts as not found. A second review needs the same right and another person than the author. The text is encrypted under `k09.data` in the database; the indexes hold it like the text of a passage.
+
+### 2.3 Knowledge spaces
+
+A **knowledge space** is a named part of the knowledge of an area: the sources assigned to it, and the statements about them. It exists for three things:
+
+- **Narrowing:** a delegation can be limited to it (`read:space/<id>`, K03 LLD 3.2), and a request can name spaces within its token.
+- **Writing:** its `writers` may create and review statements there (K03 rule `default.write.space-writers`).
+- **Reading statements:** its `readers` see the statements of the space that name no groups of their own. Readers of a space get no right to the content of its sources; there the rights of the source decide.
+
+A source belongs to one space or to none. A token for `read:knowledge` covers both, one for a space only what belongs to it. The registry refers to spaces (K04 LLD 2.1); K09 keeps them.
+
+### 2.4 Setting up sources and spaces
+
+An administrator of the area sets up a source with `POST /v1/sources` and a space with `PUT /v1/spaces/{space}`, through K01. K03 decides `knowledge.manage` on `KnowledgeScope` `source/<id>` or `space/<id>`; agents never can. Each change is evidenced (`k09.source`, `k09.space`) before it applies. The connector's deployment follows through GitOps and holds the certificate that the source names as `connector`: only this workload delivers for the source, whatever source it names in a call.
+
+K09 refuses a configuration that contradicts itself (`k09.invalid.source`): `trust: internal` with `writers: external` (ADR-0037), `mapped` without a mapping, a maximum rights age above that of the source's default data class (ADR-0035), or a data class and a label mapping the catalogue does not have. A stopped source delivers nothing, and nothing of it is released.
 
 ---
 
@@ -86,10 +118,12 @@ A model proposal never becomes `reviewed` by itself; a person creates a new stat
 ### 3.1 Flow
 
 1. The connector worker reads a changed item (delta or notification), fetches content and rights.
-2. It calls `POST /v1/items` (k09.ingest.v1) with metadata, rights and the content as a stream.
-3. The ingest service checks the source's area and data class mapping (K03 catalogue), hashes the content, encrypts it with a data key under `k09.data` (K18), and stores it under its hash.
-4. It writes `w.ingest` to K13 and only then commits the revision (I-03). The object becomes visible with the next index generation.
+2. It calls `POST /v1/items` (k09.ingest.v1) with metadata, rights and the content.
+3. The ingest service checks that the source belongs to the calling worker, finds the data class (the label of the item through the source's label mapping, else the default of the source, else that of the K03 catalogue), hashes the content, encrypts it with a new data key under `k09.data` (K18), and stores it under its hash. A label nobody can translate is refused instead of guessed, and `personal-special` is never stored.
+4. It writes `w.ingest` to K13 and only then commits the revision, its rights and its derivation job in one transaction (I-03). Content and rights that are the same as before change nothing. The object can be found as soon as its text is in the index.
 5. Derivation jobs run: extraction → passages → full-text index; embeddings via K10 (`model.use` with the object's data class; if no admitted embedding model is allowed for the data class, the object is indexed full-text only); each derivative writes `w.derivative`.
+
+Embedding waits as a job of its own, so that K10 can be away while full text goes on. The queue has a bound: when more jobs wait than the installation allows, the ingest service takes nothing new and answers `k09.unavailable.overloaded`; the worker continues later from its last confirmed item. A job that fails is tried again after a growing pause, at most five times for the same content; then the object stays without that derivative and the unit reports it.
 
 Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 
@@ -112,7 +146,15 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 
 `mapped` means an administrator assigns groups per source, bucket, repository or entity set. Every mapping is a K03-checked administration action and appears in the evidence entry of each ingest (`rights_mode`). If neither `taken_over` nor `mapped` is configured, the source is `live_only`.
 
-**Rights freshness (ADR-0035):** for `taken_over` sources the data class sets the maximum rights age and the live check rule (`k03.catalogues.v1`): `public` 24 h, `internal` 4 h, `confidential` 1 h with a live check where the source supports it, `restricted` 15 min and always a live check; `personal-special` is never indexed. A source's `max_rights_age` may only be shorter. `mapped` sources keep their own age (default 7 d), because their readers are resolved through K02 groups at decision time. Objects whose rights are older than the limit are treated as not indexed: the retrieval service checks or fetches them live (where possible) or drops them.
+**Who the readers are:**
+
+| Mode | Readers of an item |
+|---|---|
+| `taken_over` | The groups and people the source names, by their ID at the IDM. K02 knows groups by the same ID (K02 LLD 6.3) and gives the pseudonyms of the people (`resolvePeople`); somebody K02 does not know becomes no reader, and the connector learns how many. If the source opens the item to the whole organisation, the group the administrator named for that (`organisation_group`) is a reader; without such a group the opening gives nobody a right |
+| `mapped` | The groups the mapping of the source gives the item's container **at the moment of the question**. A changed mapping therefore applies to every item at once; its version is the rights version in the evidence. The container `*` stands for every one that is not named; a container without a mapping has no readers |
+| `row_owner` | The person the record belongs to |
+
+**Rights freshness (ADR-0035):** for `taken_over` sources the data class sets the maximum rights age and the live check rule (`k03.catalogues.v1`): `public` 24 h, `internal` 4 h, `confidential` 1 h with a live check where the source supports it, `restricted` 15 min and always a live check; `personal-special` is never indexed. A source's `max_rights_age` may only be shorter. `mapped` sources keep their own age (default 7 d), because their readers are resolved through K02 groups at decision time. The age counts from the moment the source last confirmed the rights: when the connector delivered them, or when it reported that K09 has every change of the source up to a time, sharing included (`complete_until` of the sync state). A connector whose source does not report changes of sharing cannot say that; its rights age from the moment they were read. Objects whose rights are older than the limit are treated as not indexed: the retrieval service checks or fetches them live (where possible) or drops them.
 
 **Pending revocations:** when a connector learns that an item's rights changed (change notification, or a delta entry about sharing) and has not yet read them, it calls `updateRights` with `stale: true` at once. K09 stores a rights version without readers; until the new rights arrive, the item is released only after a live check, or not at all, whatever its data class.
 
@@ -125,12 +167,14 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 
 ### 3.4 Deletion (I-09)
 
-1. The connector reports a deletion (delta) or the ingest API receives `DELETE /v1/items/{source}/{external_id}`; K17 erasure arrives via the retrieval API with `audit` purpose.
-2. The object is marked deleted and the deletion log entry is written together with `w.deletion` in K13. From this moment the retrieval service excludes it (the deletion watermark is part of every snapshot).
+1. The connector reports a deletion (`DELETE /v1/items/{source}/{external_id}`); K17 erasure arrives via the retrieval API with `audit` purpose.
+2. The object is marked deleted and the deletion log entry is written together with `w.deletion` in K13. From this moment the retrieval service excludes it (the deletion watermark is part of every snapshot). Deletions get consecutive numbers one after the other, so whoever knows the watermark knows that nothing before it is missing.
 3. Derivatives that name the object as input are invalidated, including those with several inputs; statements become `invalid`.
-4. Event `k09.original.deleted` and `k09.derivative.invalidated` go out; K12 removes learned entries that reference them.
-5. Index entries and vectors are removed asynchronously; the originals' data keys are destroyed (crypto-shredding via K18, destruction certificate) when no revision of the object remains.
-6. **After a restore**, the deletion log from K13 (`w.deletion` entries after the backup time) is replayed before the retrieval service opens.
+4. Event `k09.original.deleted` and `k09.derivative.invalidated` go out; K12 removes learned entries that reference them. Whoever missed events or was restored reads the deletions after a number from `GET /v1/deletions`.
+5. Index entries and vectors are removed asynchronously, the stored originals and the wrapped data keys of all revisions with them. Every revision has a data key of its own; without its wrapped form nobody opens a copy of the original that is left in a backup of the store. A backup of the database holds the wrapped key until the backup expires, and the replay (6) deletes it again after a restore.
+6. **After a restore**, the deletions that the database lost are replayed before the units open: at every start each unit asks K13 for its own `w.deletion` entries since the last deletion it knows, with an overlap of one day, and applies those that are missing. Until that is done it answers `k09.halted.deletions`. The next number follows the highest one K13 knows.
+
+**Erased content does not come back.** The source may still hold an object that was erased here, and its connector delivers it again with the next full sync. K09 keeps the hash of the item's name in the source and of its content, and refuses the same content (`k09.conflict.erased`); a changed one, e.g. without the personal data, is a new object.
 
 ### 3.5 Availability, directory and rooms (ADR-0022)
 
@@ -152,7 +196,7 @@ For the E1 level of an external requester, K01 asks K09 for the contact on file 
 
 The lookup also returns a keyed hash of the contact; K01 revokes platform credential bindings of the reference when it changes. Where the operator keeps credential bindings in the CRM (ADR-0031), `k01-front` reads them with `POST /v1/credential-lookup`: public keys, expiry and the customer's domain only, the same empty answer for unknown references, offered only while `front.verify-passkey` or `front.verify-agent-key` is on.
 
-The contact lookup and its redemption are offered while `front.contact-verification` or `front.verify-magic-link` is on in the area (either method needs the contact on file); when both are off K09 answers `k09.feature-off` (K18 LLD part 2, ADR-0028, G-49).
+The contact lookup and its redemption are offered while `front.contact-verification` or `front.verify-magic-link` is on in the area (either method needs the contact on file); when both are off K09 answers `k09.forbidden.feature_off` (K18 LLD part 2, ADR-0028, G-49).
 
 ---
 
@@ -182,15 +226,19 @@ sequenceDiagram
   R-->>K05: evidence (passages, anchors, sources, status), completeness
 ```
 
-1. **Snapshot:** the request fixes index generation, rights versions and deletion watermark. Every later step uses only this snapshot (Mnemosarch `QueryEpoch`).
-2. **Search:** BM25 and vector search in the area's partitions, each returning up to 4 × `top_k` passages. A **pre-filter** on the principal's groups reduces work but is only an optimisation: the authoritative check is step 4.
-3. **Live search** for sources in `live_only` or `taken_over` with live enabled, in parallel, with a deadline (default 2 s). For On-Behalf-Of (interactive runs only), K09 obtains the user assertion for the plan step from K02 (`/v1/user-assertions`) and the connector performs OBO; for scheduled runs it uses the narrowed application permission on the signer's own resources; for MCP and REST it exchanges the token (K02 LLD 5.4). If the person's session has ended, the live source counts as not answered (`partial`).
-4. **Freshness and decision:** each index hit from a `taken_over` source whose rights are stale, older than its data class allows, or whose data class requires a live check, is checked through the connector's `liveCheck` in the person's context within the deadline; items the source does not confirm are dropped (3.2, ADR-0035). Then K03 `DecideBatch` with action `read`; each item carries area, data class, readers, reader persons and source of the snapshot's rights version. Live hits carry the source's own check as `source` and are still decided by K03 for area, purpose and data class.
+1. **Snapshot:** the request fixes index generation, rights versions and deletion watermark. Every later step uses only this snapshot (Mnemosarch `QueryEpoch`): one transaction on the metadata resolves all hits of the indexes to objects, current revisions and rights, and a hit that it does not know, or knows only as an old revision, is dropped.
+2. **Search:** BM25 and vector search in the area's partitions, each returning up to 4 × `top_k` passages. A **pre-filter** on the principal's groups reduces work but is only an optimisation: the authoritative check is step 4. K09 embeds the question with the model of the generation; if it cannot, words alone are searched (`mode=fulltext`).
+3. **Live search** for sources in `live_only` or `taken_over` with live enabled, in parallel, with a deadline (default 2 s). For On-Behalf-Of (interactive runs only), K09 obtains the user assertion from K02 (`/v1/user-assertions`, with an agent for its plan step) and the connector performs OBO; for scheduled runs it uses the narrowed application permission on the signer's own resources; for MCP and REST it exchanges the token (K02 LLD 5.4). If the person's session has ended, the live source counts as not answered (`partial`).
+4. **Decision and freshness:** K03 `DecideBatch` with action `read` over all hits; each item carries area, data class, readers, reader persons and source of the snapshot's rights version. Then each allowed index hit from a `taken_over` source whose rights are stale, older than its data class allows, or whose data class requires a live check, is checked through the connector's `liveCheck` in the person's context within the deadline; items the source does not confirm are dropped (3.2, ADR-0035). For a stale item K03 is asked with the readers it had before the revocation was reported: the live check can only take a right away, never give one. A hit that K03 denies never reaches the source, which saves calls and keeps the time of the answer free of hints. Live hits carry the source's own check as `source` and are still decided by K03 for area, purpose and data class.
 5. **Release:** denied hits are dropped without trace in the response; the deletion log is checked once more; `f.retrieval.evidence` (version 2, with `rights_check` and, for index rights, `rights_age_s`) is written per released hit; then the response is returned.
+
+**What the decision is asked with.** An item is a `Document` with the ID of the object; several passages of one object are one item. For a hit of the live search the item names the person as its only reader: the source has decided about reading, K03 decides about area, purpose, data class and agent rules.
+
+**Nothing found and nothing allowed look the same.** The response then has no policy version, because K03 is only asked when there are hits. The time does not tell them apart either: a response without evidence leaves at the next full half second after the request came in, so the time of a decision does not show.
 
 ### 4.2 Result
 
-Each hit is **evidence**: passage text, anchor (object, revision, range), source, title, data class, rights version, statement status if the passage belongs to a statement, and the evidence reference. The response carries one **completeness** value only:
+Each hit is **evidence**: passage text, anchor (object, revision, range), source, title, data class, rights version, time of the last change, and the evidence reference. A statement is evidence of its own: its anchor names the statement, its source standard is `statement`, and it carries status, origin, validity and relations, so that K05 can weigh it against others. A statement by a person has `trust: internal`; a generated one is only as trustworthy as the least trusted of its sources. The response carries one **completeness** value only:
 
 | Value | Meaning |
 |---|---|
@@ -198,11 +246,11 @@ Each hit is **evidence**: passage text, anchor (object, revision, range), source
 | `partial` | At least one source did not answer (named by source type only, never with counts) |
 | `unavailable` | No source answered |
 
-No counts of total hits, denied hits or hidden documents are returned (Mnemosarch pattern).
+No counts of total hits, denied hits or hidden documents are returned (Mnemosarch pattern). `mode` says how the index was searched: `hybrid`, `fulltext` only by words, `vector` only by vectors.
 
 ### 4.3 Citation
 
-`GET /v1/passages/{id}` returns a passage again under the same checks (K03 single decision), for citations shown later. `GET /v1/objects/{id}/revisions/{n}/content` returns the original only for purposes that allow it and is evidenced.
+`GET /v1/passages/{id}` returns a passage again under the same checks (K03 single decision), for citations shown later. `GET /v1/objects/{id}/revisions/{n}/content` returns the original only under the purposes `answer-question`, `act-on-behalf` and `audit`, after the same checks, and is evidenced. An object the person may not read and one that does not exist look the same (404).
 
 ---
 
@@ -232,10 +280,10 @@ Agents (K06) use the same API with a **step token** (audience `k09`, `act` = age
 
 | Item | Value |
 |---|---|
-| Deployments | `k09-retrieval` (≥ 3), `k09-ingest` (≥ 2), `k09-derive` (workers, scaled by queue length), one `k09-connector-<source>` per source |
+| Deployments | `k09-retrieval` (≥ 3), `k09-ingest` (≥ 2, with the derivation workers, scaled by queue length), one `k09-connector-<name>` per source |
 | Latency target | Retrieval p95 ≤ 800 ms with index only, ≤ 2.5 s with live sources; K03 batch included |
 | Ingest | ≥ 50 documents/s per ingest instance; derivation by queue |
-| Partitions | OpenSearch index and Qdrant collection per area; aliases per index generation, so re-indexing switches atomically |
+| Partitions | OpenSearch index and Qdrant collection per area and generation; the metadata says which generation of an area is in use, so re-indexing switches both at once |
 | Re-index | From originals at any time (I-08); new extraction or embedding version → new generation, old one kept until switch |
 | Backup | PostgreSQL and originals by Velero/CloudNativePG (K18 LLD); indices are rebuilt, not backed up (optional snapshots for faster restore) |
 
@@ -252,14 +300,22 @@ Agents (K06) use the same API with a **step token** (audience `k09`, `act` = age
 | Live source slow | Deadline, then `partial` |
 | Connector stops | Rights freshness ensures stale objects drop out after the maximum rights age |
 | Graph throttling | Back-off; sync lag reported to K15 |
+| K18 unreachable | Ingest and derivation halt (`k09.halted.keys`); retrieval goes on, only originals and statements in the database cannot be opened |
+| K02 unreachable | Ingest of items whose rights name people halts; retrieval halts, because no token for K03 can be had |
+| Originals store or Tika unreachable | Ingest answers `k09.unavailable.provider`; derivation waits |
+| Database restored | `k09.halted.deletions` until the replay is done (3.4) |
+
+Own errors ([`k09-errors.yaml`](../../../contracts/k09-errors.yaml)): `invalid.label`, `invalid.data_class`, `invalid.source`, `forbidden.source`, `forbidden.feature_off`, `conflict.source_state`, `conflict.second_person`, `conflict.statement_state`, `conflict.erased`, `halted.deletions`. The others are the shared reasons. A source that did not answer is no error but `partial` (4.2).
 
 ---
 
 ## 9. Security
 
 - Source credentials only in the connector workers (K18 secrets, per source), never in the retrieval service.
-- Originals encrypted at rest with per-object data keys; crypto-shredding on deletion.
+- Originals encrypted at rest with a data key per revision; crypto-shredding on deletion (3.4).
 - Area partitions in every store; queries never span areas (I-15).
+- Callers per operation (`x-mycelvion-consumers`): administration only through K01, erasure only from K17, deletions only for K12 and K17, contact and credentials only for `k01-front`. Connectors reach only `k09.ingest.v1`.
+- The indexes hold the text of passages, because no search works without it. They are trusted for finding, never for deciding: rights, revision and deletion come from the metadata, and a passage is released only if the hash of its text, title and link is the one stored there.
 - No content in logs or metrics; queries are stored only as hashes in evidence.
 - Prompt injection from content is out of scope for K09 but every passage carries its origin so that K05/K06 can treat it as untrusted (I-07). Trust follows who can write, not where content is stored (ADR-0037):
   - Each source declares `writers`: `curated` (a named group of editors), `organisation` (any account of the customer) or `external` (people outside can write: mail, ticket portals, forms, guest or anonymous sharing). Default `external`.
