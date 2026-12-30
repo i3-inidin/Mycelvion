@@ -29,6 +29,7 @@ import (
 const (
 	anna wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp41"
 	bob  wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp42"
+	dora wire.Pseudonym = "p-01h2xcejqtf2nbrexx3vqjhp46"
 
 	answering = "answer-question"
 	// patience bounds how long something may take that happens beside a call.
@@ -46,8 +47,8 @@ type directory struct {
 	failure string
 }
 
-// newDirectory serves what K02 knows about two people and returns it with its address. Anna belongs to a
-// team and to the people who may stop agents, Bob to nothing.
+// newDirectory serves what K02 knows about three people and returns it with its address. Anna belongs to
+// a team and to the people who may stop agents, Bob to nothing, and Dora reviews.
 func newDirectory(t *testing.T, kernel *trusttest.Kernel) (*directory, string) {
 	t.Helper()
 	made := &directory{
@@ -55,6 +56,7 @@ func newDirectory(t *testing.T, kernel *trusttest.Kernel) (*directory, string) {
 		people: map[wire.Pseudonym]map[string]any{
 			anna: {"state": "active", "areas": []string{"default"}, "groups": []string{"g-team", "halt-operators"}},
 			bob:  {"state": "active", "areas": []string{"default"}, "groups": []string{}},
+			dora: {"state": "active", "areas": []string{"default", "sales"}, "groups": []string{"auditors"}},
 		},
 	}
 	return made, kernel.Serve("k02", server.Settings{

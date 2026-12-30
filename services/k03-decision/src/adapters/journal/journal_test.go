@@ -46,8 +46,8 @@ func TestEveryResourceHasANameInTheEvidence(t *testing.T) {
 		if name := written.entry.Fields.(access).Resource; name != expected {
 			t.Errorf("%.40s is %s, expected %s", id, name, expected)
 		}
-		if written.entry.Key != string(made.ID) {
-			t.Errorf("the entry has the key %q", written.entry.Key)
+		if named := written.entry.Fields.(access).ID; named != made.ID || written.entry.Key != string(made.ID) {
+			t.Errorf("the entry of %s names %s and has the key %q", made.ID, named, written.entry.Key)
 		}
 		text, err := json.Marshal(written.entry.Fields)
 		if err != nil {

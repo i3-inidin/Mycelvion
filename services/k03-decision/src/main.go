@@ -24,6 +24,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/facts"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/review"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/rollout"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/shadow"
 )
@@ -44,7 +45,7 @@ func component() unit.Component {
 	return unit.Component{Workload: "k03", Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build connects the unit. An operation without a handler answers that it is not built yet.
+// build connects the unit.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
@@ -75,6 +76,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	product.administration.Evidence = written
 	answers := api.Answers{
 		Decider: engine, Catalogues: engine.Catalogues.Text, Policies: product.administration, Once: kept.Once,
+		Reviews: &review.Reviews{Chain: journal.Past{Written: kernel.Written()}, Decider: engine},
 		Health: func() api.Health {
 			return api.Health{
 				State: state(base.Health.Report()), PolicyVersion: product.book.Version(), FactsAge: people.Age(),

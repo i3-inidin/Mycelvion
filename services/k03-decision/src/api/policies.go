@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/decision"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/lifecycle"
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
+	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/review"
 )
 
 // Administration leads policy sets through their states; lifecycle.Administration does.
@@ -64,7 +65,7 @@ type policySetContent struct {
 	Justification string           `json:"justification,omitzero"`
 }
 
-// refusals are the codes for what the engine and the administration refuse.
+// refusals are the codes for what the engine, the administration and the reviews refuse.
 var refusals = map[error]string{
 	decision.ErrOutdated:      "halted.policy_version",
 	lifecycle.ErrInstances:    "halted.policy_version",
@@ -73,6 +74,8 @@ var refusals = map[error]string{
 	lifecycle.ErrVersion:      "conflict.version",
 	lifecycle.ErrState:        "conflict.state",
 	lifecycle.ErrSecondPerson: "conflict.second_person",
+	review.ErrDenied:          "forbidden.denied",
+	review.ErrUnknown:         "invalid.not_found",
 }
 
 // describe returns a version without its content. The shipped sets have neither an area nor a history.
@@ -85,8 +88,8 @@ func describe(version lifecycle.Version) policySet {
 	}
 }
 
-// refuse turns what the engine and the administration refuse into a problem of the catalogue. The
-// proposer learns everything that is wrong with a set.
+// refuse turns what the domain refuses into a problem of the catalogue. The proposer learns everything
+// that is wrong with a set.
 func refuse(err error) error {
 	var flaws lifecycle.Flaws
 	if errors.As(err, &flaws) {

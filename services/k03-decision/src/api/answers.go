@@ -1,4 +1,4 @@
-// The operations of the unit. An operation without a handler answers that it is not built yet.
+// The operations of the unit.
 
 package api
 
@@ -36,6 +36,7 @@ type Answers struct {
 	// Catalogues is the content of k03.catalogues.v1.
 	Catalogues jsontext.Value
 	Policies   Administration
+	Reviews    Reviews
 	Once       Once
 	Health     func() Health
 }
@@ -48,6 +49,7 @@ func (a *Answers) Provided() server.Provided {
 		Contract: Decision,
 		Handlers: server.Handlers{
 			"decide": a.decide, "decideBatch": a.decideBatch, "getCatalogues": a.getCatalogues, "health": a.health,
+			"listDecisions": a.listDecisions, "explainDecision": a.explainDecision,
 			"listPolicySets": a.listPolicySets, "getPolicySet": a.getPolicySet,
 			"proposePolicySet": a.proposePolicySet, "approvePolicySet": a.approvePolicySet,
 			"rejectPolicySet": a.rejectPolicySet, "activatePolicySet": a.activatePolicySet,
