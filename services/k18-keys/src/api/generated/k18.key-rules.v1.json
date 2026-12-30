@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k18-key-rules.yaml by tools/contracts/generate.py",
  "contract": "k18.key-rules.v1",
- "version": "0.1.1",
+ "version": "0.1.2",
  "consumers": [
   "k18"
  ],
  "content": {
   "contract": "k18.key-rules.v1",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "rules": [
    {
     "purpose": "k01.edge-tls",
@@ -176,6 +176,17 @@
     ],
     "rotation_days": 365,
     "max_per_second": 2000
+   },
+   {
+    "purpose": "k11.data",
+    "wrap": [
+     "k11"
+    ],
+    "unwrap": [
+     "k11"
+    ],
+    "rotation_days": 365,
+    "max_per_second": 1000
    },
    {
     "purpose": "k11.receipt",
