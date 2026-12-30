@@ -31,5 +31,5 @@ None.
 
 - Reading refuses malformed values, so later code need not check them again.
 - `read` refuses a member name that occurs twice; two parties must never see different values in one text.
-- `canonical` writes whole numbers only. Any other number is an error, never a hash that another language does not get.
+- `canonical` writes a number as ECMAScript does (RFC 8785). One of 2^53 or more is an error, because not every reader keeps its value.
 - Error texts never quote a value.

@@ -11,7 +11,8 @@ publish = false
 [dependencies]
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+# With float_roundtrip a number is read as the double that is nearest to it, as every other reader does.
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 thiserror = "2.0.27"
 time = { version = "0.3.55", default-features = false, features = ["std", "parsing"] }
 uuid = { version = "1.30.0", features = ["v7"] }
