@@ -34,8 +34,10 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 
 - Version: one of the two supported Go releases; pinned in `go.mod`.
 - Format: `gofmt` and `goimports`.
-- Lint: `golangci-lint` with `govet`, `staticcheck`, `errcheck`, `gosec`, `revive`, `funlen` (80 lines), `gocyclo` (15), `nestif` (4).
+- Lint: `golangci-lint` with `govet`, `staticcheck`, `errcheck`, `gosec`, `revive`, `funlen` (80 lines), `gocyclo` (15), `nestif` (4); the configuration for every module is [`.golangci.yml`](../../.golangci.yml).
 - Supply chain: `govulncheck`.
+- Allowed modules: the standard library first, then the list in [ADR-0041](../decisions/ADR-0041.md).
+- A library's package sits in the root of its module (`libs/go-problem` is imported as `.../libs/go-problem`); a service keeps the `src/` skeleton of chapter 1.2.
 
 ## 5.5 Contracts and documents
 
@@ -44,7 +46,13 @@ The formatter decides layout; nobody argues about it in review. Linter and type 
 - Markdown: `markdownlint` with default rules except line length.
 - Shell scripts: `shellcheck`; `set -euo pipefail` at the top.
 
-## 5.6 Tests
+## 5.6 Checks in CI
+
+- `.github/workflows/units.yml` checks every service, library and tool a change touches, and everything that depends on it; `tools/ci/changed_units.py` works out the list. A change to a toolchain, a lint rule or CI itself runs all of them.
+- `tools/ci/check-go.sh <directory>` and `tools/ci/check-rust.sh <directory>` run all checks of one unit and report every failure at once. When a formatter or a lock file tool would change files, CI offers the difference as the artifact `fixes-…`; `git apply fixes.patch` takes it over.
+- Shell scripts, secrets and commit messages are checked for the whole repository (`.github/workflows/guidelines.yml`).
+
+## 5.7 Tests
 
 - Every bug fix comes with a test that fails without it.
 - Test names describe behaviour: `rejects_token_after_nonce_consumed`.
