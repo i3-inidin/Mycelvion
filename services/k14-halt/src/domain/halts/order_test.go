@@ -22,6 +22,9 @@ func TestOrder(t *testing.T) {
 				!slices.Equal(halt.Authors, []wire.Pseudonym{anna}) {
 				t.Errorf("halt %+v", halt)
 			}
+			if revoked := len(halt.FollowUps) == 1; revoked != (scope != Key) {
+				t.Errorf("follow-ups %+v", halt.FollowUps)
+			}
 			entry := f.left([]string{"k14.halt active"}, []string{eventHalted})[0]
 			change := entry.Halt
 			if change.Scope != scope || change.Target != target || change.Authority != ByDecision ||

@@ -18,6 +18,12 @@ type Command struct {
 	Order   *Order         `json:"order,omitzero"`
 	Confirm *Confirm       `json:"confirm,omitzero"`
 	Approve *Approve       `json:"approve,omitzero"`
+	Signal  *Signal        `json:"signal,omitzero"`
+	Anomaly *Anomaly       `json:"anomaly,omitzero"`
+	Roles   *Roles         `json:"roles,omitzero"`
+	Sent    *Sent          `json:"sent,omitzero"`
+	// Late says that K13 takes entries again after some had to wait.
+	Late *Origin `json:"late,omitzero"`
 }
 
 // Origin is the run in which something happens, and for what purpose.
@@ -42,8 +48,10 @@ type Cause struct {
 	Origin
 	Principal wire.Pseudonym `json:"principal"`
 	Authority Authority      `json:"authority"`
-	// Decision is the decision of K03.
-	Decision wire.ID `json:"decision,omitzero"`
+	// Area is where the person acts, and Decision the decision of K03; for a remembered role it is
+	// the one the role was taken from.
+	Area     wire.Area `json:"area,omitzero"`
+	Decision wire.ID   `json:"decision,omitzero"`
 }
 
 // Order asks for a halt. Its scope, target and reason have the form of the contract.
@@ -59,7 +67,9 @@ type Order struct {
 	Effect    Effect    `json:"effect"`
 	Reason    Reason    `json:"reason"`
 	ReviewRef string    `json:"review_ref,omitzero"`
-	Cause     Cause     `json:"cause"`
+	// Revoke says that K19 belongs to the installation and has open action tokens to revoke.
+	Revoke bool  `json:"revoke,omitzero"`
+	Cause  Cause `json:"cause"`
 }
 
 // Confirm is the consent of the second person to a halt.

@@ -41,7 +41,7 @@ func origin() Origin {
 // cause is a person whom K03 has allowed what they do.
 func cause(person wire.Pseudonym) Cause {
 	return Cause{
-		Origin: origin(), Principal: person, Authority: ByDecision, Decision: wire.NewID(),
+		Origin: origin(), Principal: person, Authority: ByDecision, Area: "sales", Decision: wire.NewID(),
 	}
 }
 
@@ -90,7 +90,7 @@ func newOrder(person wire.Pseudonym, scope Scope, target string) Order {
 		ID: wire.NewID(), Key: "k01/" + string(wire.NewID()), Content: wire.SHA256([]byte(target)),
 		Scope: scope, Target: target, Effect: Stop,
 		Reason: Reason{Code: "incident", Text: "it sends offers twice"},
-		Cause:  cause(person),
+		Revoke: true, Cause: cause(person),
 	}
 }
 

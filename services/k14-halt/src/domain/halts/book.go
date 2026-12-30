@@ -37,6 +37,8 @@ type Book struct {
 	Records []*Record `json:"records,omitzero"`
 	// Used are the orders whose repeat is recognised, by their key.
 	Used map[string]Use `json:"used,omitzero"`
+	// Roles are what K03 has allowed people, by person, area and scope.
+	Roles map[string]Role `json:"roles,omitzero"`
 	// Journal and Events wait for K13 and for the event transport, in the order of the changes.
 	Journal []Entry `json:"journal,omitzero"`
 	Events  []Event `json:"events,omitzero"`
@@ -51,6 +53,10 @@ type Record struct {
 	Origin Origin `json:"origin"`
 	// Changes counts the changes; journal entries and events are named by the number of theirs.
 	Changes int `json:"changes"`
+	// Revoke says that K19 has open action tokens to revoke whenever the halt comes into force, and
+	// Since when that happened last.
+	Revoke bool           `json:"revoke,omitzero"`
+	Since  wire.Timestamp `json:"since,omitzero"`
 }
 
 // Use is an order that was taken once.
@@ -66,7 +72,9 @@ type Found struct {
 	// everything is, until two people have looked.
 	AfterLoss bool    `json:"after_loss"`
 	ID        wire.ID `json:"id"`
-	Origin    Origin  `json:"origin"`
+	// Revoke is as in an order.
+	Revoke bool   `json:"revoke,omitzero"`
+	Origin Origin `json:"origin"`
 }
 
 // Apply changes the book. The same commands in the same order give the same book on every node.
@@ -78,6 +86,9 @@ func (b *Book) Apply(command Command) Outcome {
 	b.Last = at
 	if b.Used == nil {
 		b.Used = map[string]Use{}
+	}
+	if b.Roles == nil {
+		b.Roles = map[string]Role{}
 	}
 	b.due(at)
 	outcome := b.apply(at, command)
@@ -98,6 +109,16 @@ func (b *Book) apply(at wire.Timestamp, command Command) Outcome {
 		return b.confirm(at, *command.Confirm)
 	case command.Approve != nil:
 		return b.approve(at, *command.Approve)
+	case command.Signal != nil:
+		b.signal(at, *command.Signal)
+	case command.Anomaly != nil:
+		b.anomaly(at, *command.Anomaly)
+	case command.Roles != nil:
+		b.learnAll(at, *command.Roles)
+	case command.Sent != nil:
+		b.sent(at, *command.Sent)
+	case command.Late != nil:
+		b.late(at, *command.Late)
 	}
 	return Outcome{}
 }
@@ -111,7 +132,9 @@ func (b *Book) found(at wire.Timestamp, found Found) {
 	if found.AfterLoss {
 		halt := Halt{ID: found.ID, Scope: Installation, Effect: Stop, Reason: Reason{Code: StateLost}}
 		cause := itself(found.Origin)
-		b.activate(at, b.add(at, halt, cause), cause, activated)
+		record := b.add(at, halt, cause)
+		record.Revoke = found.Revoke
+		b.activate(at, record, cause, activated)
 	}
 }
 
@@ -174,6 +197,11 @@ func (b *Book) Due(now time.Time) bool {
 			return true
 		}
 	}
+	for _, role := range b.Roles {
+		if now.Sub(role.Decided.Time) >= roleLife {
+			return true
+		}
+	}
 	for _, use := range b.Used {
 		if now.Sub(use.At.Time) >= useLife {
 			return true
@@ -202,7 +230,7 @@ func (b *Book) due(at wire.Timestamp) {
 }
 
 // forget removes what is kept for a limited time only: halts that are over with the texts of people,
-// and orders whose repeat nobody expects any more.
+// orders whose repeat nobody expects any more, and old roles.
 func (b *Book) forget(at wire.Timestamp) {
 	over := 0
 	for _, record := range b.Records {
@@ -218,4 +246,5 @@ func (b *Book) forget(at wire.Timestamp) {
 		return true
 	})
 	maps.DeleteFunc(b.Used, func(_ string, use Use) bool { return at.Sub(use.At.Time) >= useLife })
+	maps.DeleteFunc(b.Roles, func(_ string, role Role) bool { return at.Sub(role.Decided.Time) >= roleLife })
 }

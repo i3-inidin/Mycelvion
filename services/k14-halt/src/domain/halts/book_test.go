@@ -25,7 +25,7 @@ func TestFirstStart(t *testing.T) {
 // After the loss of all data nobody knows what was halted, so everything is.
 func TestAfterLoss(t *testing.T) {
 	f := &fixture{T: t, now: time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)}
-	f.apply(Command{Found: &Found{AfterLoss: true, ID: wire.NewID(), Origin: origin()}})
+	f.apply(Command{Found: &Found{AfterLoss: true, ID: wire.NewID(), Revoke: true, Origin: origin()}})
 	halts := f.book.State(wire.At(f.now)).Halts
 	if len(halts) != 1 || halts[0].Scope != Installation || halts[0].Effect != Stop ||
 		halts[0].Reason.Code != StateLost {

@@ -24,6 +24,7 @@ func (b *Book) order(at wire.Timestamp, order Order) Outcome {
 	default:
 		record = b.begin(at, order)
 	}
+	b.learn(at, order.Scope, order.Cause)
 	b.Used[order.Key] = Use{Halt: record.ID, Content: order.Content, At: at}
 	return Outcome{Halt: record.copied()}
 }
@@ -59,6 +60,7 @@ func (b *Book) begin(at wire.Timestamp, order Order) *Record {
 		ID: order.ID, Scope: order.Scope, Target: order.Target, Effect: order.Effect,
 		Reason: order.Reason, ReviewRef: order.ReviewRef,
 	}, order.Cause)
+	record.Revoke = order.Revoke && order.Scope != Key
 	if record.needsTwo() && order.ReviewRef == "" {
 		record.State, record.ConfirmUntil = Pending, wire.At(at.Add(secondPerson))
 		b.noteHalt(at, record, order.Cause, ordered)
@@ -85,6 +87,7 @@ func (b *Book) confirm(at wire.Timestamp, confirm Confirm) Outcome {
 		return Outcome{Fault: SamePerson}
 	}
 	b.consent(at, record, confirm.Cause)
+	b.learn(at, record.Scope, confirm.Cause)
 	return Outcome{Halt: record.copied()}
 }
 
@@ -99,6 +102,9 @@ func (b *Book) consent(at wire.Timestamp, record *Record, cause Cause) {
 func (b *Book) activate(at wire.Timestamp, record *Record, cause Cause, change string) {
 	record.State, b.changed = Active, true
 	record.ConfirmUntil, record.ObservationUntil, record.Release = wire.Timestamp{}, wire.Timestamp{}, nil
+	if record.Revoke {
+		record.Since, record.FollowUps = at, []FollowUp{{Component: revoker}}
+	}
 	name := b.noteHalt(at, record, cause, change)
 	b.announce(at, name, eventHalted, EventData{
 		Halt: record.ID, Scope: record.Scope, Target: record.Target, Effect: record.Effect,
