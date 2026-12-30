@@ -1,3 +1,4 @@
 contracts/k19-action-token.openapi.yaml -> src/api/generated/k19.action-token.v1.json
 contracts/k19-events.asyncapi.yaml -> src/api/generated/k19.events.v1.json
 contracts/k19-errors.yaml -> src/api/generated/k19.errors.v1.json
+contracts/k11-decision.schema.yaml -> src/domain/decisions/generated/k11.decision.v1.json

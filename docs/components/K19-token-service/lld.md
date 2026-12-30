@@ -221,4 +221,4 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| All of it | Every operation answers `not_built` | The contracts come first (I-21) |
+| All operations | Every operation answers `not_built`. The checks 2 and 3 of the decision (3.1) exist | Built step by step |

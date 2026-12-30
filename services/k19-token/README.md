@@ -4,7 +4,7 @@
 
 Issues the single-use token without which no tool acts. Design: [HLD](../../docs/components/K19-token-service/hld.md), [LLD](../../docs/components/K19-token-service/lld.md).
 
-The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k19.unavailable.not_built` until it is built.
+The unit is a hull: identity, contracts, halts, evidence and events are real, and every operation answers `k19.unavailable.not_built` until it is built. What makes a decision of K11 valid is there already.
 
 ## Contracts
 
@@ -12,6 +12,7 @@ The unit is a hull: identity, contracts, halts, evidence and events are real, an
 |---|---|---|
 | `k19.action-token.v1` | 0.4 | provided |
 | `k19.events.v1` | 0.2 | published |
+| `k11.decision.v1` | 0.1 | signed decision of K11, verified without calling K11 |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
