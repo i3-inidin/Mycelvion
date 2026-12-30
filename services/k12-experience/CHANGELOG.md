@@ -15,3 +15,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   with a key that only the token of the person opens.
 - Operation `recall`: what a person has said applies to a run, the entries for the customer first. The answer names
   every level that could not be looked up, so that a store that stays closed never looks like an empty one.
+- What K09 has deleted goes from the run records: at once with its events, and every night with its deletion log.
