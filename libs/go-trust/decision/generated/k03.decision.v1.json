@@ -1650,7 +1650,7 @@
       "$ref": "#/$defs/common.Hash"
      },
      "signature": {
-      "description": "Signature of K03 (K18, key k03.policy) over the version; from its activation on. Baseline and default are signed with the product release instead.\n",
+      "description": "Signature of K03 (K18, key k03.policy) from the activation of the version on, without its payload: the canonical JSON (RFC 8785) of set, area, version and hash. Baseline and default are signed with the product release instead.\n",
       "$ref": "#/$defs/common.SignatureSet"
      },
      "co_determination": {
