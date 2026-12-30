@@ -28,6 +28,7 @@ jobs:
     outputs:
       go: ${{ steps.plan.outputs.go }}
       rust: ${{ steps.plan.outputs.rust }}
+      images: ${{ steps.plan.outputs.images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,10 +122,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  images:
+    # One job for all images, because they share the compiled libraries.
+    name: images
+    needs: plan
+    if: needs.plan.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    env:
+      UNITS: ${{ join(fromJSON(needs.plan.outputs.images), ' ') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the images of the changed services
+        run: tools/containers/build.sh $UNITS
+      - name: Check the images
+        run: tools/containers/check.sh $UNITS
+
   result:
     # One stable check name for branch protection, whatever units a change affects.
     name: units result
-    needs: [plan, go, rust]
+    needs: [plan, go, rust, images]
     if: always()
     runs-on: ubuntu-latest
     steps:
