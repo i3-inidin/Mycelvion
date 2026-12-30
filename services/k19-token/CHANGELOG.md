@@ -14,5 +14,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Revocations in the ledger: they end open tokens and reach every request that is under way.
 - Epochs: the ledger is compared with the evidence chain, and after a loss a new epoch ends every token from before it.
 - `issue`: a token for a decision of K11, once K03, K16, the ledger, K13 and K18 agree. The same request gets the same token again.
+- `consume`: a token is used up once, right before the execution, and only counts when K13 has confirmed that. Refusals are proven too.
 - `getTokenState`, `revoke`, `revokeBulk` and `listRevocations`, also during a halt. Entries and events about revoked tokens wait in the outbox and follow when K13 or the event transport is back.
 - No operation answers before the ledger is compared with the evidence chain.

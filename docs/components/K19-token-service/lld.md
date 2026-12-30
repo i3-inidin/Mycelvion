@@ -104,8 +104,8 @@ K11 calls `issue` with its signed decision, the question it asked K03, the key o
 K11 calls `consume` as its last check before the execution, with the hash of the parameters it is about to execute.
 
 1. Halts are checked for everything the ledger knows about the token: area, agent, run, tool, action type, `jti` and signing key.
-2. One statement changes `reserved` to `consumed`, if the token has left K19, has not expired, its epoch counts and the hash is the same. Otherwise nothing changes: a wrong hash gives `k19.conflict.mismatch`, everything else `k19.conflict.token_state`. A faulty request does not spoil a valid token (Sigillarch pattern).
-3. `h.token.consumed` goes to K13 with the result, also for a refusal. Only then K11 gets its answer.
+2. One transaction changes `reserved` to `consumed` under the lock of the token's row, if the token has left K19, has not expired, its epoch counts and the hash is the same. Otherwise nothing changes: a wrong hash gives `k19.conflict.mismatch`, everything else `k19.conflict.token_state`. A faulty request does not spoil a valid token (Sigillarch pattern).
+3. `h.token.consumed` goes to K13 with the result, also for a refusal. Only then K11 gets its answer. The entry of a use is part of the transaction in step 2 (outbox, 7), so it cannot be forgotten.
 
 If K13 does not confirm, the token is used up and the answer is a halt: K11 executes nothing. The same holds when the answer is lost. A failure costs an attempt, never a second execution. The entry of a token that was used up follows as soon as K13 answers again.
 
@@ -206,7 +206,7 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 |---|---|---|
 | K11 is faulty or taken over and asks for a token nobody allowed | K19 asks K03 and K16 itself, with the token of the person; without a valid step token of an agent there is nothing to ask with | Denial by K03 after an `allow` of K11 |
 | A decision is reused for another step, person or action | The signature of K11 covers all of them; each is compared with the access token; one token per attempt | Every member changed, one at a time |
-| Double use by a repeated or parallel request | One statement in the ledger decides; an answer that is lost counts as used | Concurrent use with several instances |
+| Double use by a repeated or parallel request | One transaction with the locked row decides; an answer that is lost counts as used | Concurrent use with several instances |
 | Double use after the ledger was lost or restored | Epoch, comparison with K13 at every start, lost attempts count as taken | Ledger set back to every earlier state |
 | A token leaves although it was just revoked | Number of the revocation and lock (5.2) | Revocation at every step of an issue |
 | Reading the database gives a usable token | The token is never stored; a new signature needs K18 and the certificate of K19 | – |
@@ -231,5 +231,4 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| `consume` (4) | Answers `not_built`. Its rules and the ledger that applies them exist and are tested | Built step by step |
-| Events of K02 and K18 (5.1), deletion of old rows (7) | Not there yet. A restore is only noticed at the next start (6) | The same |
+| Events of K02 and K18 (5.1), deletion of old rows (7) | Not there yet. A restore is only noticed at the next start (6) | Built step by step |

@@ -148,7 +148,7 @@ func (s *stage) issued(area wire.Area) ledger.Token {
 	claims := tokens.Claims{
 		ID: wire.NewID(), Subject: anna, Area: area, Action: "payment.create", Tool: "erp-payments@3.2.0",
 		Step:       callctx.Step{Plan: wire.NewID(), Number: 1, Attempt: 1},
-		Parameters: wire.SHA256([]byte("payment")), Epoch: at.Epoch, IssuedAt: now.Unix(), Expires: now.Unix() + 120,
+		Parameters: payment, Epoch: at.Epoch, IssuedAt: now.Unix(), Expires: now.Unix() + 120,
 		Decisions: tokens.Decisions{Access: wire.NewID(), Reservation: wire.NewID(), Gateway: wire.NewID()},
 	}
 	made, err := s.ledger.Reserve(servicetest.Run(s.t), ledger.Token{

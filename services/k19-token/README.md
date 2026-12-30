@@ -4,7 +4,7 @@
 
 Issues the single-use token without which no tool acts. Design: [HLD](../../docs/components/K19-token-service/hld.md), [LLD](../../docs/components/K19-token-service/lld.md).
 
-K11 gets a token for its signed decision when K03, K16, the ledger, K13 and K18 agree, each asked by K19 itself. Tokens can be seen and revoked: by K11 when a declaration has ended, by K14 because of a halt. `consume` answers `k19.unavailable.not_built` until it is built; the rules and the ledger behind it are there. At every start the unit finds out whether its ledger has lost something, and ends all tokens then.
+K11 gets a token for its signed decision when K03, K16, the ledger, K13 and K18 agree, each asked by K19 itself. Right before it executes, it uses the token up, which works once. Tokens can be seen and revoked: by K11 when a declaration has ended, by K14 because of a halt. At every start the unit finds out whether its ledger has lost something, and ends all tokens then.
 
 ## Contracts
 
@@ -51,6 +51,8 @@ Two notices in the health report need an administrator although the unit still w
 Once the ledger is compared, revoking and reading need only the database and work during a halt. Without the database every operation answers `k19.halted.provider`.
 
 A request for a token fails with the first of its neighbours that does not agree or does not answer. The code says which kind (`k19.halted.evidence` K13, `k19.halted.keys` K18, `k19.halted.provider` K02, K03, K16 or the database), and `origin` in the log names the component. Nothing has to be cleaned up: K11 sends the same request with the same `Idempotency-Key` again, as long as its decision counts.
+
+If K13 does not confirm the use of a token, the token is used up, K11 gets a halt and executes nothing. The entry follows by itself; the plan step needs its second attempt. Many answers `k19.conflict.token_state` or `k19.conflict.mismatch` point to a fault in K11 or to an attack; the entries `h.token.consumed` say which tokens it was.
 
 ## Security notes
 
