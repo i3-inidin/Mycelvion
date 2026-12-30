@@ -67,9 +67,14 @@ func TestTheFactsAboutAPerson(t *testing.T) {
 	if _, code := stage.ask("k05", person.Pseudonym, nil); code != "k02.forbidden.edge" {
 		t.Errorf("k05 gets %q", code)
 	}
-	delegation := url.Values{"delegation": {string(wire.NewID())}}
-	if _, code := stage.ask("k03", person.Pseudonym, delegation); code != "k02.unavailable.not_built" {
-		t.Errorf("facts about a delegation give %q", code)
+	id := string(wire.NewID())
+	for part, value := range map[string]string{
+		"delegation": id, "step": id + "/1", "runtime": id, "requester": "x-01h2xcejqtf2nbrexx3vqjhp41",
+	} {
+		_, code := stage.ask("k03", person.Pseudonym, url.Values{part: {value}})
+		if code != "k02.unavailable.not_built" {
+			t.Errorf("facts about a %s give %q", part, code)
+		}
 	}
 }
 
