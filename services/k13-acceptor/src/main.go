@@ -11,15 +11,18 @@ import (
 
 	"k8s.io/klog/v2"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-events"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/index"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/heartbeat"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
 )
 
@@ -37,7 +40,7 @@ var version = "development"
 func main() {
 	// Tessera writes its messages with klog; they join the log of the unit.
 	klog.SetSlogLogger(slog.New(slog.NewJSONHandler(os.Stdout, nil)).
-		With("component", workload, "version", version, "library", "tessera"))
+		With("component", workload, "version", version, "origin", "tessera"))
 	os.Exit(unit.Main(component(), os.Args[1:]))
 }
 
@@ -46,13 +49,18 @@ func component() unit.Component {
 	return unit.Component{Workload: workload, Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build opens index and log and lets the chain write to them as long as the unit runs.
+// build opens index and log and lets the chain write to them as long as the unit runs, while the
+// heartbeat tells K14 how it is doing.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
 	verifier, settings := kernel.Verifier(), config.Read(base.Settings)
+	bus, err := events.Connect(base, api.Events)
+	if err != nil {
+		return nil, err
+	}
 	entries, err := index.Open(ctx, base, epoch)
 	if err != nil {
 		return nil, err
@@ -64,10 +72,22 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	evidence := chain.New(entries, log, base.Log)
 	base.Go("chain", func(ctx context.Context) error { return errors.Join(evidence.Run(ctx), log.Close()) })
 	base.Health.Add("chain", evidence.Ready)
+	base.Go("heartbeat", heartbeat.New(evidence, sender(bus), base.Log).Run)
 	answers := api.New(base.Name, epoch, intake.NewRules(api.Types), evidence)
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{answers.Provided()}, Verifier: verifier, Recorder: answers, BodyLimit: bodyLimit,
 	})
+}
+
+// sender returns how the heartbeat gets to K14: as an event, each with an identifier of its own.
+func sender(bus *events.Bus) heartbeat.Publish {
+	return func(ctx context.Context, kind string, data any) error {
+		event, err := bus.New(wire.NewID(), kind, data)
+		if err != nil {
+			return err
+		}
+		return bus.Publish(ctx, event)
+	}
 }
 
 // openLog opens the log. While the process before this one still has it, the unit waits; every other

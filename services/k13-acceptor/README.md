@@ -4,13 +4,14 @@
 
 Takes entries into the evidence chain, keeps them in the log and answers for them ([K13 LLD](../../docs/components/K13-evidence-chain/lld.md) 1.1). It is the unit that every other component calls; its certificate carries the name `k13`.
 
-Built so far: writing entries, reading them as the component that wrote them, the tree and its proofs. Every other operation answers `k13.unavailable.not_built`; so do an entry with personal parts and reading with the token of a person, which K03 has to decide on.
+Built so far: writing entries, reading them as the component that wrote them, the tree and its proofs, health and the heartbeat to K14. Every other operation answers `k13.unavailable.not_built`; so do an entry with personal parts and reading with the token of a person, which K03 has to decide on.
 
 | Package | Task |
 |---|---|
 | `src/domain/entry` | What the log holds: the form of an entry, its canonical bytes and its leaf |
 | `src/domain/intake` | Whether an entry is taken: catalogue, writer, principal and actor |
-| `src/domain/chain` | Places, `previous`, repeats, confirmation, and what happens after a failure |
+| `src/domain/chain` | Places, `previous`, repeats, confirmation, what happens after a failure, and reading |
+| `src/domain/heartbeat` | What K14 hears, and when |
 | `src/adapters/tree` | The log: entries and Merkle tree as files, written by Tessera |
 | `src/adapters/index` | The index in PostgreSQL |
 | `src/api` | The operations of the contract, and the entries K13 writes about its own refusals |
@@ -21,19 +22,20 @@ Built so far: writing entries, reading them as the component that wrote them, th
 |---|---|---|
 | `k13.evidence.v1` | 0.3 | provided, except for checkpoints (`k13-checkpoint`) and audit packages (`k13-package`) |
 | `k13.event-types.v1` | 0.34 | decides which entries are taken |
+| `k13.events.v1` | 0.1 | published: `k13.heartbeat` and `k13.halted` |
 | `k02.identity.v1` | – | called through [go-trust](../../libs/go-trust/README.md) to check the tokens of people and agents behind an entry |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, a PostgreSQL database and a volume. It starts and works without K02: only calls with a token have to wait for it (I-23).
+The unit runs in a container with the other units of an installation. It needs K22, a PostgreSQL database and a volume. It starts and works without K02: only calls with a token have to wait for it (I-23). It also works without the event transport, but then K14 hears nothing and asks for its health.
 
 ## Test
 
-`go test ./...` in this directory. The tests of the index and of the whole unit start PostgreSQL in a container and need Docker. The tests of the chain run it over stores in memory that fail before, during and after every step, and restart it at any time. The tests of the unit write with the library that every component uses, and take the database, the volume and K02 away.
+`go test ./...` in this directory. The tests of the index and of the whole unit start PostgreSQL and NATS in containers and need Docker. The tests of the chain run it over stores in memory that fail before, during and after every step, and restart it at any time. The tests of the unit write with the library that every component uses, and take the database, the volume and K02 away.
 
 ## Configuration
 
-Besides the settings of every unit ([go-service](../../libs/go-service/README.md)), of its database ([go-store](../../libs/go-store/README.md)) and of the check of tokens ([go-trust](../../libs/go-trust/README.md): `K02_ADDRESS`, `ISSUER`), with the prefix `MYCELVION_K13_`:
+Besides the settings of every unit ([go-service](../../libs/go-service/README.md)), of its database ([go-store](../../libs/go-store/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)) and of the check of tokens ([go-trust](../../libs/go-trust/README.md): `K02_ADDRESS`, `ISSUER`), with the prefix `MYCELVION_K13_`:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -41,7 +43,7 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 
 ## Operations
 
-The unit is ready when index and log agree and both can be written; without entries it tries that every 5 seconds. One log line for each request, without content. The messages of Tessera have the attribute `library`.
+The unit is ready when index and log agree and both can be written; without entries it tries that every 5 seconds. One log line for each request, without content. The messages of Tessera have the attribute `origin`.
 
 How a write goes: the chain collects the submissions that wait, gives their entries places, records them with their content in the index in one transaction, appends them to the log and confirms them. The content stays in the index until the next round, so a round that did not reach the log is finished at the next start. After any failure nobody gets a confirmation until index and log agree again; nothing is buffered.
 
@@ -49,7 +51,7 @@ How a read goes: beside the chain, and only up to the last confirmed entry. It g
 
 The volume of the log has one directory for each epoch (`epoch-1`), a file `lock`, by which one process at a time writes the log, and a file `probe`, which is written when nobody else writes. In the directory of an epoch, `tile/` has the entries and hashes in the layout of C2SP `tlog-tiles`, and `.state/` the size of the tree. The file `checkpoint` is a note of Tessera for itself; it has no signature and proves nothing. Back up the volume and the database together; of the two, the volume is the one that cannot be made again.
 
-The chain halts with the reason `log` when a store does not work and goes on by itself as soon as it does. It halts with the reason `consistency` when the stores contradict each other, and stays halted until they no longer do.
+The chain halts with the reason `log` when a store does not work and goes on by itself as soon as it does. When that takes longer than 5 seconds, K14 hears of it and stops the installation. It halts with the reason `consistency` when the stores contradict each other, and stays halted until they no longer do; K14 hears of that at once.
 
 ## Security notes
 

@@ -47,6 +47,7 @@ func prepare(t *testing.T) *acceptor {
 	kernel := trusttest.New(t)
 	settings := storetest.Settings(t, kernel.Installation)
 	settings["LOG_DIR"] = treetest.Volume(t)
+	settings["EVENTS_ADDRESS"] = "127.0.0.1:1" // nobody: entries are taken without the event transport
 	return &acceptor{t: t, kernel: kernel, settings: settings}
 }
 

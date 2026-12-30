@@ -46,6 +46,7 @@ func (a *API) Provided() server.Provided {
 		"writeEntry": a.writeEntry, "writeBatch": a.writeBatch,
 		"getEntry": a.getEntry, "searchEntries": a.searchEntries,
 		"treeHead": a.treeHead, "inclusionProof": a.inclusionProof, "consistencyProof": a.consistencyProof,
+		"health": a.health,
 	}}
 }
 

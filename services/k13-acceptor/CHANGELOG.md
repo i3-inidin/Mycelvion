@@ -13,4 +13,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `getEntry` and `searchEntries` for the component that wrote the entries.
 - `treeHead`, `inclusionProof` and `consistencyProof`.
 - A comparison with the root of the tree for every entry and proof that is answered, and for every round with the tree before it.
+- `health`, the heartbeat and the event `k13.halted`.
 - The description of the unit (`unit.json`).

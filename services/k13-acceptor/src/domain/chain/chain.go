@@ -90,8 +90,10 @@ type Chain struct {
 
 	mu   sync.RWMutex
 	head Head
-	// halt is why no entries are taken, or nil; stopped is closed when it changes from nil.
+	// halt is why no entries are taken, or nil, since is when that began; stopped is closed when it
+	// begins.
 	halt    *Halt
+	since   time.Time
 	stopped chan struct{}
 }
 
@@ -113,7 +115,7 @@ type result struct {
 func New(index Index, tree Tree, log *slog.Logger) *Chain {
 	return &Chain{
 		index: index, tree: tree, log: log, queue: make(chan *submission), doubts: make(chan error, 1),
-		halt: &Halt{Log, errors.New("the log is being opened")},
+		halt: &Halt{Log, errors.New("the log is being opened")}, since: time.Now(),
 	}
 }
 
@@ -122,6 +124,14 @@ func (c *Chain) Head() Head {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.head
+}
+
+// Halted returns the halt that keeps the chain from taking entries, with the time since when none is
+// taken, or nil.
+func (c *Chain) Halted() (*Halt, time.Time) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.halt, c.since
 }
 
 // Ready returns nil, or the halt that keeps the chain from taking entries.
@@ -257,6 +267,7 @@ func (c *Chain) stop(halt *Halt) bool {
 	before := c.halt
 	if before == nil {
 		close(c.stopped)
+		c.since = time.Now()
 	}
 	c.halt = halt
 	return before == nil || before.Error() != halt.Error()
