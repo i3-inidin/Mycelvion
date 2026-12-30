@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.15 (names of stored originals 2.1, 3.1, signature towards their store 9; changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
+| **Version** | 30 Dec 2026, draft 0.16 (changes without new content 3.1, rights that come late 3.2, names of stored originals 2.1, 3.1, signature towards their store 9; changes and states of a source 2.4, deviations 12; units and stores 1.1, knowledge spaces 2.3, setting up sources 2.4, readers and age of rights 3.2, numbers of deletions and their replay 3.4, snapshot and equal answers 4.1, statements as evidence 4.2, errors 8, callers 9; rights freshness by data class and pending revocations 3.2, 4.1, ADR-0035; contact lookup for code or magic link, credential lookup by credential id, G-49, G-50; credential lookup and contact hash 3.6, ADR-0031; handle redemption for one-time codes 3.6, ADR-0030; feature switch for the contact lookup, ADR-0028; contact lookup 3.6; absences, ADR-0026; rights mode row_owner 3.2; structured availability, directory and rooms, 3.5) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k09-retrieval.openapi.yaml`](../../../contracts/k09-retrieval.openapi.yaml) with [`k09-retrieval.schemas.yaml`](../../../contracts/k09-retrieval.schemas.yaml), [`k09-availability.openapi.yaml`](../../../contracts/k09-availability.openapi.yaml), [`k09-ingest.openapi.yaml`](../../../contracts/k09-ingest.openapi.yaml), [`k09-connector.openapi.yaml`](../../../contracts/k09-connector.openapi.yaml), [`k09-events.asyncapi.yaml`](../../../contracts/k09-events.asyncapi.yaml), [`k09-errors.yaml`](../../../contracts/k09-errors.yaml); evidence types `w.*`, `f.retrieval.evidence`, `k09.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -130,12 +130,14 @@ A change names only what it changes: a missing member keeps its value, `remove` 
 1. The connector worker reads a changed item (delta or notification), fetches content and rights.
 2. It calls `POST /v1/items` (k09.ingest.v1) with metadata, rights and the content.
 3. The ingest service checks that the source belongs to the calling worker, finds the data class (the label of the item through the source's label mapping, else the default of the source, else that of the K03 catalogue), hashes the content, encrypts it with a new data key under `k09.data` (K18), and stores it under the hash of its encrypted form. A label nobody can translate is refused instead of guessed, and `personal-special` is never stored.
-4. It writes `w.ingest` to K13 and only then commits the revision, its rights and its derivation job in one transaction (I-03). Content and rights that are the same as before change nothing. The object can be found as soon as its text is in the index.
+4. It writes `w.ingest` to K13 and only then commits the revision, its rights and its derivation job in one transaction (I-03). What is the same as before changes nothing and leaves no entry. When the content is the same but its data class, container, author, title, link, media type or language is not, the revision stays and `w.ingest` is written again; the text is derived anew when the indexes hold what has changed. The object can be found as soon as its text is in the index.
 5. Derivation jobs run: extraction → passages → full-text index; embeddings via K10 (`model.use` with the object's data class; if no admitted embedding model is allowed for the data class, the object is indexed full-text only); each derivative writes `w.derivative`.
 
 Embedding waits as a job of its own, so that K10 can be away while full text goes on. The queue has a bound: when more jobs wait than the installation allows, the ingest service takes nothing new and answers `k09.unavailable.overloaded`; the worker continues later from its last confirmed item. A job that fails is tried again after a growing pause, at most five times for the same content; then the object stays without that derivative and the unit reports it.
 
 Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
+
+**Several workers, one item.** Deliveries of one item take effect one after the other. A delivery is prepared outside of the transaction, because K02, K18 and the store take their time; when another change of the item was faster, it is prepared again, at most three times, and then refused as `k09.unavailable.overloaded`.
 
 ### 3.2 Rights take-over per standard (ADR-0003)
 
@@ -165,6 +167,8 @@ Unknown formats are kept as originals but not indexed (Mnemosarch pattern).
 | `row_owner` | The person the record belongs to |
 
 **Rights freshness (ADR-0035):** for `taken_over` sources the data class sets the maximum rights age and the live check rule (`k03.catalogues.v1`): `public` 24 h, `internal` 4 h, `confidential` 1 h with a live check where the source supports it, `restricted` 15 min and always a live check; `personal-special` is never indexed. A source's `max_rights_age` may only be shorter. `mapped` sources keep their own age (default 7 d), because their readers are resolved through K02 groups at decision time. The age counts from the moment the source last confirmed the rights: when the connector delivered them, or when it reported that K09 has every change of the source up to a time, sharing included (`complete_until` of the sync state). A connector whose source does not report changes of sharing cannot say that; its rights age from the moment they were read. Objects whose rights are older than the limit are treated as not indexed: the retrieval service checks or fetches them live (where possible) or drops them.
+
+**Rights that come late** change nothing: when a worker read the rights of an item (`taken_at`) before those K09 has, they may be the ones that were taken away since.
 
 **Pending revocations:** when a connector learns that an item's rights changed (change notification, or a delta entry about sharing) and has not yet read them, it calls `updateRights` with `stale: true` at once. K09 stores a rights version without readers; until the new rights arrive, the item is released only after a live check, or not at all, whatever its data class.
 
@@ -323,7 +327,7 @@ Own errors ([`k09-errors.yaml`](../../../contracts/k09-errors.yaml)): `invalid.l
 
 - Source credentials only in the connector workers (K18 secrets, per source), never in the retrieval service.
 - Originals encrypted at rest with a data key per revision; crypto-shredding on deletion (3.4).
-- The store for originals demands signed requests (AWS Signature Version 4, HMAC-SHA-256 with the access key of the bucket). That key only opens the bucket: it reads nothing, because everything in it is sealed, and it replaces no check between components. The connection to the companion of the store is the post-quantum TLS of the installation.
+- The store for originals demands signed requests (AWS Signature Version 4, HMAC-SHA-256 with the access key of the bucket). That key only opens the bucket: it reads nothing, because everything in it is sealed, and it replaces no check between components. For the store that Mycelvion brings along the key is public, because the companion decides by the certificate who gets in; an S3 service of the operator has a key of its own. The connection to the companion of the store is the post-quantum TLS of the installation.
 - Area partitions in every store; queries never span areas (I-15).
 - Callers per operation (`x-mycelvion-consumers`): administration only through K01, erasure only from K17, deletions only for K12 and K17, contact and credentials only for `k01-front`. Connectors reach only `k09.ingest.v1`.
 - The indexes hold the text of passages, because no search works without it. They are trusted for finding, never for deciding: rights, revision and deletion come from the metadata, and a passage is released only if the hash of its text, title and link is the one stored there.
@@ -370,3 +374,5 @@ Where the code knowingly differs from this design (guideline 4).
 | Design | Code | Why |
 |---|---|---|
 | `rights_mode: row_owner` (3.2) | Setting up such a source answers `k09.unavailable.not_built` | K02 has no way from the value of an IdP attribute to a person; taken as it is, the item would have no owner |
+| Originals belong to a revision (2.1) | When the unit ends between storing an original and committing its revision, the sealed original stays in the store. Nothing looks for such leftovers | Its key is nowhere, so nobody can open it; it costs space |
+| State `degraded` (2.4) | The list of sources shows it, but no event `k09.source.state` announces it | The state follows from the time that has passed, not from a change; what is announced so far are the changes a connector or an administrator causes |
