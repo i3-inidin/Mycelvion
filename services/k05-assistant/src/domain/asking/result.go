@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/checking"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/models"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/passages"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/planning"
 )
 
@@ -29,6 +30,8 @@ type Result struct {
 	// Task and QuestionClass are empty when there was no plan.
 	Task          models.Task
 	QuestionClass planning.Class
+	// Read are the passages that were there for the one who writes.
+	Read []passages.Passage
 	// Dropped is how many claims of the draft do not count, by the reason.
 	Dropped map[checking.Drop]int
 	// Cause is what did not work, with the outcome Unavailable.

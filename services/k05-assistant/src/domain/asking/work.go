@@ -64,6 +64,7 @@ func (w *Work) Finish(ctx context.Context) (*answers.Answer, error) {
 		w.result.Answer.Outcome, w.result.Cause, w.result.Refused = answers.Unavailable, err, err
 		return nil, err
 	}
+	w.with.parts.Runs.Record(ctx, &w.result)
 	return &w.result.Answer, nil
 }
 
@@ -135,7 +136,7 @@ func (w *Work) compose(
 		// A passage has a class that the catalogue does not have (yet), so no model may see it.
 		return &answers.Failure{Part: answers.Knowledge, Cause: err}
 	}
-	w.result.Class = class.ID
+	w.result.Class, w.result.Read = class.ID, found.Passages
 	brief := &composing.Brief{
 		Task: plan.Task, Class: class.ID, Question: plan.Question, Language: w.asked.Language, Today: time.Now(),
 		Earlier: w.asked.Earlier, Evidence: found.Passages,

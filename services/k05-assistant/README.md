@@ -14,6 +14,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/domain/conversations` | What a conversation is and whom it belongs to |
 | `src/domain/endings` | When and how the content of a conversation goes |
 | `src/domain/deletions` | What goes from kept answers when K09 deletes what they rest on |
+| `src/domain/later` | What another component can also take later |
 | `src/domain/planning` | What a question means: the full question, search queries, task, data class, question class |
 | `src/domain/searching`, `src/domain/passages` | The evidence for a plan, from several searches |
 | `src/domain/composing` | A model writes an answer from the evidence; the draft is read while it is written |
@@ -24,7 +25,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `src/domain/protection` | The highest of several data classes |
 | `src/domain/parallel` | Several things at the same time that are only of use together |
 | `src/adapters/knowledge`, `src/adapters/models` | Questions to K09, what it has deleted, and orders to K10 |
-| `src/adapters/experience` | Preferences from K12, and ratings for it |
+| `src/adapters/experience` | Preferences from K12, and records of runs and ratings for it |
 | `src/adapters/failures` | What a failed call means for an answer |
 | `src/adapters/postgres` | Conversations in the database, sealed |
 | `src/adapters/journal` | Entries of the evidence chain |
@@ -44,7 +45,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | `k09.retrieval.v1` | 0.12 | called: evidence, deletions |
 | `k09.events.v1` | 0.2 | followed: statements that are not valid any more |
 | `k10.model.v1` | 0.4 | called: plans, answers, checks |
-| `k12.experience.v1` | 0.4 | called: preferences, feedback |
+| `k12.experience.v1` | 0.5 | called: preferences, records of runs, feedback |
 | `k17.privacy.v1`, `k17.events.v1`, `k17.holders.v1` | 0.5, 0.2, 0.2 | legal holds and requests of people, through [go-privacy](../../libs/go-privacy/README.md) |
 | `k02.identity.v1`, `k03.decision.v1` (data classes), `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
@@ -92,6 +93,8 @@ Health as in every unit. One log line per request, without content. Nothing says
 | Not ready: `catalogues` | K03 has not yet said which data classes there are; without them no text goes to a model | Look at K03 |
 | Log line `a question has no answer, because a part does not work` | The person has got an answer that says what is missing; the line has the error and its code | Look at the component in the code |
 | Log line `an answer does without the preferences of the person` | K12 is down, not built or too slow; the answer says `memory: unavailable` | Look at the component in the code |
+| Notice `run records` | K12 does not take the records of runs for now; the answers go out all the same, but nobody can rate them | Look at the component in the notice; the records are sent again |
+| Log line `K12 has no record of a run, so it takes no feedback about the answer` | K12 is not built, was away for longer than the token of the person was valid, or has refused the record | Look at the component in the code |
 | Log line `K12 has taken a rating, but there is no event for it` | The rating counts, but K15 does not hear of it | Look at the database |
 | Notice `events of answers` | The event transport does not take the events; they wait in the outbox | Look at the event transport |
 | Not ready: `evidence of ended conversations` | The unit reads from K13 which conversations have ended, in case the database was restored; until then every call gets `k05.halted.evidence` | Look at K13 |

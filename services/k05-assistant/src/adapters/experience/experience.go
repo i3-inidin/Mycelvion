@@ -6,6 +6,7 @@ package experience
 import (
 	"context"
 	_ "embed"
+	"net/http"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
@@ -59,23 +60,46 @@ func New(calls *client.Client, catalogue *problem.Catalogue) *Memory {
 func (m *Memory) Preferences(ctx context.Context) ([]preferences.Preference, error) {
 	ctx, cancel := within(ctx, remembering)
 	defer cancel()
-	var entries []struct {
-		ID    wire.ID `json:"id"`
-		Level string  `json:"level"`
-		Kind  string  `json:"kind"`
-		Text  string  `json:"text"`
+	var known struct {
+		Completeness string   `json:"completeness"`
+		Missing      []absent `json:"missing"`
+		Entries      []struct {
+			ID    wire.ID `json:"id"`
+			Level string  `json:"level"`
+			Kind  string  `json:"kind"`
+			Text  string  `json:"text"`
+		} `json:"entries"`
 	}
 	input := client.Input{Body: map[string]any{"task": task, "levels": []string{general}}}
-	if _, err := m.calls.Call(ctx, "recall", input, &entries); err != nil {
+	if _, err := m.calls.Call(ctx, "recall", input, &known); err != nil {
 		return nil, err
 	}
+	if known.Completeness != "complete" {
+		// It was asked for one level, so there is nothing that it could look up.
+		return nil, m.closed(known.Missing)
+	}
 	var found []preferences.Preference
-	for _, each := range entries {
+	for _, each := range known.Entries {
 		if each.Level == general && each.Kind == wish {
 			found = append(found, preferences.Preference{ID: each.ID, Text: each.Text})
 		}
 	}
 	return found, nil
+}
+
+// absent is what K12 says about a level that it could not look up.
+type absent struct {
+	Code string `json:"code"`
+}
+
+// closed says why nobody knows the preferences although K12 has answered.
+func (m *Memory) closed(missing []absent) error {
+	if len(missing) == 0 {
+		return m.catalogue.New("internal.bad_response",
+			problem.WithDetail("K12 does not say what it could not look up"))
+	}
+	return m.catalogue.New("unavailable.provider",
+		problem.Via("k12", "recall", &problem.Problem{Code: missing[0].Code}))
 }
 
 // feedback is the body of addFeedback in the contract.
@@ -91,12 +115,13 @@ func (m *Memory) Learn(ctx context.Context, rated rating.Rated, given rating.Rat
 	ctx, cancel := within(ctx, learning)
 	defer cancel()
 	_, err := m.calls.Call(ctx, "addFeedback", client.Input{
-		Path: map[string]string{"run": string(rated.Run)},
-		Body: feedback{given.Class, given.Answer, given.Correction, rated.Preferences},
+		Path:   map[string]string{"run": string(rated.Run)},
+		Header: http.Header{"Idempotency-Key": {string(wire.NewID())}},
+		Body:   feedback{given.Class, given.Answer, given.Correction, rated.Preferences},
 	}, nil)
 	if received, answered := client.Received(err); answered && received.HasReason("invalid.not_found") {
-		// K12 knows the run from the event about its answer, which can still be on its way. That is not the
-		// fault of the person, and no defect here.
+		// K12 knows the run from the record about it, which can still be on its way. That is not the fault of
+		// the person, and no defect here.
 		return m.catalogue.New("unavailable.provider", problem.Via("k12", "addFeedback", received))
 	}
 	return err

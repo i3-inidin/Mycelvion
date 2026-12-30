@@ -75,10 +75,13 @@ func TestAnAnswerSaysWhenNobodyKnowsThePreferences(t *testing.T) {
 		check(entry.Code)
 	}
 	stage.memory.Fail("")
+	stage.memory.Close("k12.halted.keys")
+	check("a store that K18 does not open")
+	stage.memory.Close("")
 	stage.memory.Silence()
 	check("no answer at all")
 	stage.Collector.Await(t, "k05", "mycelvion.k05.preferences.unread", "k12.unavailable.not_built",
-		"an answer does without the preferences of the person")
+		"k12.halted.keys", "an answer does without the preferences of the person")
 }
 
 // rate says what a person thinks of an answer. It returns the status, and the code of a refusal.
@@ -107,6 +110,7 @@ func TestARatingReachesK12(t *testing.T) {
 	wish := standin.Preference("Be brief.")
 	stage.memory.Remember(anna, wish)
 	answer, id := stage.ask("", question)
+	stage.record(0)
 	if status, code := stage.rate(anna, answer.ID, "wrong", "Take the plane."); status != http.StatusAccepted {
 		t.Fatalf("the rating gets %d %s", status, code)
 	}

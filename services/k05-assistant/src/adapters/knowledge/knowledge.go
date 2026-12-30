@@ -60,7 +60,8 @@ type evidence struct {
 	} `json:"anchor"`
 	Title  string `json:"title"`
 	Source struct {
-		Link string `json:"link"`
+		Standard string `json:"standard"`
+		Link     string `json:"link"`
 	} `json:"source"`
 	Modified  wire.Timestamp   `json:"modified"`
 	Route     string           `json:"route"`
@@ -84,7 +85,8 @@ type statement struct {
 // counts as authoritative (K05 LLD 2.4).
 func (e *evidence) passage() passages.Passage {
 	found := passages.Passage{
-		ID: e.Passage, Text: e.Text, Original: e.Anchor.Object, Title: e.Title, Link: e.Source.Link,
+		ID: e.Passage, Text: e.Text, Original: e.Anchor.Object, Title: e.Title,
+		Source: e.Source.Standard, Link: e.Source.Link,
 		Status: answers.Authoritative, Class: e.Class, Route: e.Route, Modified: e.Modified, Evidence: e.Evidence,
 	}
 	if e.Statement == nil {

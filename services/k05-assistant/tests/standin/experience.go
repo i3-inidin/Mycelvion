@@ -67,7 +67,9 @@ type Experience struct {
 	entries  map[wire.Pseudonym][]Entry
 	recalls  []Recall
 	feedback []Feedback
+	records  []Record
 	failure  string
+	closed   string
 	silent   bool
 }
 
@@ -78,7 +80,7 @@ func StartExperience(t *testing.T, kernel *trusttest.Kernel) *Experience {
 	made.Address = kernel.Serve("k12", server.Settings{
 		Catalogue: made.Errors, Verifier: kernel.Issuer.Verifier("k12"),
 		Provided: []server.Provided{{Contract: experience.Contract, Handlers: server.Handlers{
-			"recall": made.recall, "addFeedback": made.addFeedback,
+			"recall": made.recall, "addFeedback": made.addFeedback, "recordRun": made.recordRun,
 		}}},
 	})
 	return made
@@ -96,6 +98,14 @@ func (e *Experience) Fail(reason string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.failure = reason
+}
+
+// Close lets every question for entries get the answer that the store of the person was not opened, for a reason
+// such as k12.halted.keys; an empty one ends that.
+func (e *Experience) Close(code string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.closed = code
 }
 
 // Silence lets no question for entries get an answer.
@@ -128,6 +138,7 @@ func (e *Experience) recall(ctx context.Context, request *server.Request) (*serv
 	e.mu.Lock()
 	e.recalls = append(e.recalls, recall)
 	entries, failure, silent := slices.Clone(e.entries[recall.Subject]), e.failure, e.silent
+	closed := e.closed
 	e.mu.Unlock()
 	if silent {
 		<-ctx.Done()
@@ -136,10 +147,17 @@ func (e *Experience) recall(ctx context.Context, request *server.Request) (*serv
 	if failure != "" {
 		return nil, e.Errors.New(failure)
 	}
-	return server.JSON(http.StatusOK, append([]Entry{}, entries...)), nil
+	known := map[string]any{"completeness": "complete", "entries": append([]Entry{}, entries...)}
+	if closed != "" {
+		known = map[string]any{
+			"completeness": "unavailable", "entries": []Entry{},
+			"missing": []map[string]string{{"level": recall.Levels[0], "code": closed}},
+		}
+	}
+	return server.JSON(http.StatusOK, known), nil
 }
 
-// addFeedback answers the operation of the same name.
+// addFeedback answers the operation of the same name. A run without a record of its person is not known.
 func (e *Experience) addFeedback(_ context.Context, request *server.Request) (*server.Answer, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -152,6 +170,11 @@ func (e *Experience) addFeedback(_ context.Context, request *server.Request) (*s
 	if err := request.Decode(&came); err != nil {
 		return nil, err
 	}
+	if !slices.ContainsFunc(e.records, func(each Record) bool {
+		return each.Run == came.Run && each.Subject == came.Subject
+	}) {
+		return nil, e.Errors.New("invalid.not_found")
+	}
 	e.feedback = append(e.feedback, came)
-	return server.Empty(http.StatusAccepted), nil
+	return recorded(), nil
 }

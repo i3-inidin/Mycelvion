@@ -209,6 +209,11 @@ An answer that cannot be changed does not hold up the others; the health report 
 - An answer that can be written does not wait for them. K12 has as long as the plan and the search take, and at least one second.
 - `memory` in the answer says what came of it: `applied`, `none`, or `unavailable` when nobody knows them. `f.answer` names the entries that the answer has followed. Both are missing when no model was asked to write.
 
+**Runs.** K12 takes feedback only about a run that it knows. So when an answer is kept, K05 tells K12 what has happened in its run (`POST /v1/runs`, purpose `learn`): how it has ended, the error code when a part did not work, the preferences it has followed, and references to the passages that were there for the model that writes. The end is an action of the agent and a signal; the passages are content that was read and never one (I-10).
+
+- No answer waits for K12. What it does not take because it is halted or away is sent again every two seconds, as long as the token of the person is valid; after that, or when K12 refuses it, K05 gives up and says so in its log. Up to 1,000 records wait. They are in memory only, because a token is never stored: an instance that ends tries each once more.
+- A question without an answer that is kept has no record.
+
 **Feedback.** The user can rate an answer (`helpful`, `wrong`, `incomplete`, `outdated`) and correct it, as long as its conversation is open to them. K05 forwards the feedback to K12 (`l.feedback`) with the run of the answer and the preferences it has followed, with the purpose `learn`. Corrections are user feedback (allowed learning signal, I-10), never retrieved content. The person's feedback counts only when K12 has taken it; until then K05 passes on the error. The event `k05.answer.feedback` follows and says only that an answer was rated, how, and whether it was corrected.
 
 ---
@@ -274,7 +279,8 @@ There is one deadline for the whole answer and none for single steps: a step tha
 | Halt while an answer is in work | It ends, and the caller gets the halt; `f.answer` names it |
 | K12 unavailable, not built, or slower than the evidence | The answer comes without preferences and says so (`memory: unavailable`) |
 | K12 does not take feedback | The person gets the error; nothing was forwarded |
-| K12 does not know the run of a rated answer (yet) | `k05.unavailable.provider`: it knows the run from the event about the answer, which can still be on its way |
+| K12 does not know the run of a rated answer (yet) | `k05.unavailable.provider`: it knows the run from its record, which can still be on its way |
+| K12 does not take the record of a run | The answer is not affected. The record is sent again or given up (4); the health report or the log says so |
 | The event about a rating cannot be stored | The rating counts, because K12 has it; the log says what is missing |
 | K17 unavailable | Nothing is destroyed (3.2); requests wait |
 | K09 does not say what it has deleted | Kept answers stay as they are; K05 goes on later from the same number (3.4), and the health report says so |

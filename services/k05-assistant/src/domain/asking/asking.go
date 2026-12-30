@@ -61,6 +61,12 @@ type Chain interface {
 // Reports gets to know how questions end.
 type Reports interface{ Ended(result *Result) }
 
+// Runs gets to know what has happened in the run of an answer that is kept, with the token of the person in the
+// context. No answer waits for it.
+type Runs interface {
+	Record(ctx context.Context, result *Result)
+}
+
 // Parts are what an assistant works with.
 type Parts struct {
 	Models  models.Models
@@ -69,6 +75,7 @@ type Parts struct {
 	Classes protection.Classes
 	Chain   Chain
 	Reports Reports
+	Runs    Runs
 }
 
 // Assistant answers questions.

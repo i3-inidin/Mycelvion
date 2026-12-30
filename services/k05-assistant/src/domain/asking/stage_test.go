@@ -42,6 +42,7 @@ type stage struct {
 	asked   []asking.Asked
 	proven  []asking.Result
 	reports []asking.Result
+	runs    []asking.Result
 	kept    []conversations.Turn
 	notices []conversations.Notice
 	heard   []string
@@ -86,6 +87,8 @@ func (s *stage) Answered(ctx context.Context, result *asking.Result) (wire.Evide
 }
 
 func (s *stage) Ended(result *asking.Result) { s.reports = append(s.reports, *result) }
+
+func (s *stage) Record(_ context.Context, result *asking.Result) { s.runs = append(s.runs, *result) }
 
 func (s *stage) Search(ctx context.Context, _ searching.Query) (searching.Result, error) {
 	return searching.Result{Passages: s.hits, Complete: true}, s.at(ctx, "search")
@@ -142,7 +145,7 @@ func (s *stage) Claim(claim answers.Claim) error {
 // ask takes a question from its beginning to its end. The context is that of the steps.
 func (s *stage) ask(ctx context.Context) (*answers.Answer, error) {
 	s.t.Helper()
-	assistant := asking.New(asking.Parts{Models: s, Library: s, Memory: s, Classes: s, Chain: s, Reports: s})
+	assistant := asking.New(asking.Parts{Models: s, Library: s, Memory: s, Classes: s, Chain: s, Reports: s, Runs: s})
 	work, err := assistant.Begin(s.t.Context(), s, asking.Question{Text: "Who?", Run: "r1"})
 	if err != nil {
 		return nil, err

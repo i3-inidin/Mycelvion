@@ -125,6 +125,9 @@ func connect(ctx context.Context, base *unit.Base, chosen config.Config) (*parts
 	return made, nil
 }
 
+// runRecords names the part that tells K12 about the runs of answers.
+const runRecords = "run records"
+
 // questions returns the operations with which somebody asks, and what answers them. The context is that of
 // the unit.
 func (p *parts) questions(
@@ -133,13 +136,16 @@ func (p *parts) questions(
 	waiting := line.New(chosen.Answers, chosen.Waiting)
 	inLine := base.Telemetry.Gauge("questions.waiting", "{question}")
 	base.Telemetry.Before(func() { inLine.Set(float64(waiting.Waiting())) })
+	records := experience.NewRecords(p.memory, base.Log)
+	base.Go(runRecords, records.Send)
+	base.Health.AddNotice(runRecords, records.Fault)
 	return api.Questions(api.Desk{
 		Dialogues: p.kept, Line: waiting, Gate: gate, Time: chosen.AnswerTime, Stopping: ctx,
 		Assistant: asking.New(asking.Parts{
 			Models:  models.New(p.kernel.Client(models.Provider(chosen.ModelsAddress))),
 			Library: knowledge.New(p.kernel.Client(knowledge.Provider(chosen.KnowledgeAddress))),
 			Memory:  p.memory, Classes: p.kernel.Catalogues(), Chain: p.journal,
-			Reports: reports.New(base.Telemetry, base.Log, base.Catalogue),
+			Reports: reports.New(base.Telemetry, base.Log, base.Catalogue), Runs: records,
 		}),
 	})
 }
