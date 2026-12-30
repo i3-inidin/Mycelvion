@@ -69,7 +69,7 @@ impl Block {
 
     /// Adds what an administrator needs to find the fault.
     #[must_use]
-    pub fn because(mut self, detail: impl ToString) -> Self {
+    pub fn because(mut self, detail: &impl ToString) -> Self {
         self.detail = Some(detail.to_string());
         self
     }

@@ -114,8 +114,18 @@ impl Document {
         let name = |text: &String| HeaderName::from_bytes(text.as_bytes());
         let passing = Passing {
             credential: name(&self.rest.credential_header)?,
-            idempotency: self.rest.idempotency_header.as_ref().map(name).transpose()?,
-            correlation: self.rest.correlation_header.as_ref().map(name).transpose()?,
+            idempotency: self
+                .rest
+                .idempotency_header
+                .as_ref()
+                .map(name)
+                .transpose()?,
+            correlation: self
+                .rest
+                .correlation_header
+                .as_ref()
+                .map(name)
+                .transpose()?,
         };
         let address: Uri = self.rest.address.parse()?;
         let base = address.path().trim_end_matches('/').to_owned();

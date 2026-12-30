@@ -148,7 +148,7 @@ impl Translator {
         let headers = self.headers(arrived.headers)?;
         let members = members(arrived)?;
         let body = match &members {
-            Some(members) => Some(canonical(members).map_err(not_exact)?),
+            Some(members) => Some(canonical(members).map_err(|error| not_exact(&error))?),
             None => None,
         };
         let parameters = parameters(&found, members.unwrap_or_default())?;
@@ -176,7 +176,8 @@ impl Translator {
                 continue;
             }
             let mut values = arrived.get_all(name).iter();
-            let (Some(value), None, true) = (values.next(), values.next(), self.passes(name)) else {
+            let (Some(value), None, true) = (values.next(), values.next(), self.passes(name))
+            else {
                 return Err(Block::unsupported("header").because(name));
             };
             let mut value = value.clone();
@@ -221,7 +222,7 @@ fn members(arrived: Arrived<'_>) -> Result<Option<Map<String, Value>>, Block> {
     let members = read(arrived.body);
     members
         .map(Some)
-        .map_err(|error| Block::unsupported("body").because(error))
+        .map_err(|error| Block::unsupported("body").because(&error))
 }
 
 /// Puts the parameters of path and body together and checks them against the action type.
@@ -229,17 +230,17 @@ fn parameters(found: &Found, mut members: Map<String, Value>) -> Result<Paramete
     for (name, value) in &found.values {
         if members.insert(name.clone(), value.clone()).is_some() {
             let reason = format!("{name} is in the path and in the body");
-            return Err(Block::unsupported("body").because(reason));
+            return Err(Block::unsupported("body").because(&reason));
         }
     }
-    let parameters = Parameters::new(members).map_err(not_exact)?;
+    let parameters = Parameters::new(members).map_err(|error| not_exact(&error))?;
     let checked = found.action.check(parameters.text());
-    checked.map_err(|fault| Block::unsupported("schema").because(fault))?;
+    checked.map_err(|fault| Block::unsupported("schema").because(&fault))?;
     Ok(parameters)
 }
 
 /// Blocks a number that not every reader keeps.
-fn not_exact(error: impl ToString) -> Block {
+fn not_exact(error: &impl ToString) -> Block {
     Block::unsupported("body").because(error)
 }
 

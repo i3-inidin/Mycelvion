@@ -764,6 +764,7 @@ dependencies = [
  "mycelvion-wire",
  "serde",
  "serde_json",
+ "thiserror",
  "tokio",
  "tokio-util",
  "tracing",

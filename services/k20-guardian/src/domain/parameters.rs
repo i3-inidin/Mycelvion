@@ -62,8 +62,7 @@ mod tests {
     use crate::domain::action_type::ActionTypes;
 
     /// The corpus that K11 and the guardians both have to pass.
-    const CORPUS: &str =
-        include_str!("../../tests/corpus/generated/k11.parameter-corpus.v1.json");
+    const CORPUS: &str = include_str!("../../tests/corpus/generated/k11.parameter-corpus.v1.json");
 
     #[derive(Deserialize)]
     struct Corpus {

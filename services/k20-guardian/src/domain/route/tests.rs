@@ -9,11 +9,11 @@ use crate::domain::action_type::ActionTypes;
 /// A package of the customer with a type that has all forms of parameters.
 fn types() -> ActionTypes {
     let packages = json!({"hr.leave-request": {"parameters": {
-        "type": "object", "additionalProperties": false, "required": ["person", "year", "days"],
-        "properties": {
-            "person": {"type": "string"}, "year": {"type": "integer"}, "days": {"type": "number"},
-            "note": {"type": "string"},
-        }}}});
+    "type": "object", "additionalProperties": false, "required": ["person", "year", "days"],
+    "properties": {
+        "person": {"type": "string"}, "year": {"type": "integer"}, "days": {"type": "number"},
+        "note": {"type": "string"},
+    }}}});
     ActionTypes::new(serde_json::from_value(packages).unwrap()).unwrap()
 }
 
@@ -84,25 +84,50 @@ fn another_method_is_another_request() {
 
 #[test]
 fn a_description_that_contradicts_itself_is_refused() {
-    let route = |action: &str, path: &str, target: Value| {
-        json!({"action": action, "method": "PUT", "path": path, "target": target})
-    };
+    let route = |action: &str, path: &str, target: Value| json!({"action": action, "method": "PUT", "path": path, "target": target});
     let (leave, own) = ("hr.leave-request", json!("hr:leave/self"));
     let none = Value::Null;
     let cases = [
-        ("nobody knows hr.other", json!([route("hr.other", "/a", own.clone())])),
+        (
+            "nobody knows hr.other",
+            json!([route("hr.other", "/a", own.clone())]),
+        ),
         ("name the target", json!([route(leave, "/a", none.clone())])),
-        ("name the target", json!([route(leave, "/{$target}", own.clone())])),
-        ("not among", json!([route(leave, "/a", json!("hr:company-02"))])),
-        ("twice", json!([route(leave, "/{person}/{person}", own.clone())])),
-        ("twice", json!([route(leave, "/{$target}/{$target}", none.clone())])),
+        (
+            "name the target",
+            json!([route(leave, "/{$target}", own.clone())]),
+        ),
+        (
+            "not among",
+            json!([route(leave, "/a", json!("hr:company-02"))]),
+        ),
+        (
+            "twice",
+            json!([route(leave, "/{person}/{person}", own.clone())]),
+        ),
+        (
+            "twice",
+            json!([route(leave, "/{$target}/{$target}", none.clone())]),
+        ),
         // One is no text and no whole number, one can be missing, and nobody knows the last one.
-        ("days is no parameter", json!([route(leave, "/{days}", own.clone())])),
-        ("note is no parameter", json!([route(leave, "/{note}", own.clone())])),
-        ("name is no parameter", json!([route(leave, "/{name}", own.clone())])),
+        (
+            "days is no parameter",
+            json!([route(leave, "/{days}", own.clone())]),
+        ),
+        (
+            "note is no parameter",
+            json!([route(leave, "/{note}", own.clone())]),
+        ),
+        (
+            "name is no parameter",
+            json!([route(leave, "/{name}", own.clone())]),
+        ),
         (
             "same requests",
-            json!([route(leave, "/a/{person}", own.clone()), route(leave, "/{year}/b", own)]),
+            json!([
+                route(leave, "/a/{person}", own.clone()),
+                route(leave, "/{year}/b", own)
+            ]),
         ),
     ];
     for (expected, described) in cases {

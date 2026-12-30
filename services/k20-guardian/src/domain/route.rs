@@ -190,7 +190,9 @@ impl Route {
 
 impl Segment {
     fn new(text: &str, action: &ActionType) -> Result<Self, String> {
-        let name = text.strip_prefix('{').and_then(|rest| rest.strip_suffix('}'));
+        let name = text
+            .strip_prefix('{')
+            .and_then(|rest| rest.strip_suffix('}'));
         let Some(name) = name else {
             return Ok(Self::Fixed(text.to_owned()));
         };

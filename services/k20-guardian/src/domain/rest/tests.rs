@@ -38,7 +38,10 @@ fn payment() -> Sent {
         ("user-agent", "Go-http-client/1.1"),
         ("accept-encoding", "gzip"),
         ("authorization", "Bearer sample"),
-        ("x-request-reference", "019413b1-8a40-7000-8000-000000000001"),
+        (
+            "x-request-reference",
+            "019413b1-8a40-7000-8000-000000000001",
+        ),
         ("mycelvion-action-token", "a.b.c"),
         ("mycelvion-purpose", "system.tool-call"),
         ("traceparent", "00-1-2-01"),
@@ -50,7 +53,10 @@ fn payment() -> Sent {
 
 impl Sent {
     fn with(mut self, name: &'static str, value: &'static str) -> Self {
-        let (name, value) = (HeaderName::from_static(name), HeaderValue::from_static(value));
+        let (name, value) = (
+            HeaderName::from_static(name),
+            HeaderValue::from_static(value),
+        );
         self.headers.append(name, value);
         self
     }
@@ -92,18 +98,26 @@ fn a_request_is_understood_and_rebuilt() {
     let onward = asked.onward;
     assert_eq!(onward.method, Method::POST);
     assert_eq!(onward.path, format!("/api/v2{PATH}"));
-    let body = br#"{"amount_cents":120000,"creditor":"K-1001","currency":"EUR","invoice":"2027-0042"}"#;
+    let body =
+        br#"{"amount_cents":120000,"creditor":"K-1001","currency":"EUR","invoice":"2027-0042"}"#;
     assert_eq!(onward.body.unwrap(), body);
     let mut names: Vec<_> = onward.headers.keys().map(HeaderName::as_str).collect();
     names.sort_unstable();
     assert_eq!(names, ["authorization", "x-request-reference"]);
-    assert_eq!(asked.correlation.as_ref(), onward.headers.get("x-request-reference"));
+    assert_eq!(
+        asked.correlation.as_ref(),
+        onward.headers.get("x-request-reference")
+    );
 }
 
 #[test]
 fn a_parameter_in_the_path_counts_like_one_in_the_body() {
     let path = format!("{PATH}/P-2027-7/approval");
-    let asked = payment().to(Method::PUT, &path).saying("{}").arrive().unwrap();
+    let asked = payment()
+        .to(Method::PUT, &path)
+        .saying("{}")
+        .arrive()
+        .unwrap();
     assert_eq!(asked.action.name, "payment.approve");
     let hash = "sha256:a19055564462bd2c84a9d794205412ab06f221bf6afcf6f9e109853e0eae2050";
     assert_eq!(asked.parameters.hash().as_str(), hash);
@@ -122,24 +136,45 @@ fn what_the_guardian_does_not_know_is_blocked() {
     let cases = [
         ("route", payment().to(Method::PUT, PATH)),
         ("route", payment().to(Method::GET, PATH)),
-        ("route", payment().to(Method::POST, "/companies/company-03/payments")),
+        (
+            "route",
+            payment().to(Method::POST, "/companies/company-03/payments"),
+        ),
         ("route", payment().to(Method::POST, "/$batch")),
-        ("route", payment().to(Method::POST, "/companies/./company-01/payments")),
+        (
+            "route",
+            payment().to(Method::POST, "/companies/./company-01/payments"),
+        ),
         ("query", payment().to(Method::POST, &format!("{PATH}?"))),
-        ("query", payment().to(Method::POST, &format!("{PATH}?dry-run=false"))),
+        (
+            "query",
+            payment().to(Method::POST, &format!("{PATH}?dry-run=false")),
+        ),
         ("framing", payment().with("transfer-encoding", "chunked")),
         ("header", payment().with("x-http-method-override", "DELETE")),
         ("header", payment().with("content-encoding", "gzip")),
         ("header", payment().with("expect", "100-continue")),
         ("header", payment().with("authorization", "Bearer second")),
-        ("media_type", payment().with("content-type", "application/json")),
-        ("body", payment().to(Method::PUT, &approval).saying(r#"{"payment":"P-2"}"#)),
+        (
+            "media_type",
+            payment().with("content-type", "application/json"),
+        ),
+        (
+            "body",
+            payment()
+                .to(Method::PUT, &approval)
+                .saying(r#"{"payment":"P-2"}"#),
+        ),
         ("size", payment().saying(vec![b' '; MAX_BODY + 1])),
     ];
     for (check, sent) in cases {
         let (method, uri, headers) = (&sent.method, &sent.uri, &sent.headers);
         let blocked = sent.arrive().err();
-        assert_eq!(blocked.as_deref(), Some(check), "{method} {uri} {headers:?}");
+        assert_eq!(
+            blocked.as_deref(),
+            Some(check),
+            "{method} {uri} {headers:?}"
+        );
     }
 }
 
@@ -170,7 +205,12 @@ fn a_body_that_can_be_read_in_two_ways_is_blocked() {
 
 #[test]
 fn a_header_that_stands_for_two_things_is_refused() {
-    for name in ["Host", "Mycelvion-Token", "Transfer-Encoding", "X-Request-Reference"] {
+    for name in [
+        "Host",
+        "Mycelvion-Token",
+        "Transfer-Encoding",
+        "X-Request-Reference",
+    ] {
         let mut document = Document::read(CONFIGURATION).unwrap();
         document.rest.credential_header = name.to_owned();
         assert!(document.translator().is_err(), "{name}");
@@ -179,7 +219,9 @@ fn a_header_that_stands_for_two_things_is_refused() {
 
 #[test]
 fn another_spelling_of_the_same_values_is_the_same_request() {
-    let spelled = PAYMENT.replace("120000", " 1.2e5 ").replace("EUR", r"\u0045UR");
+    let spelled = PAYMENT
+        .replace("120000", " 1.2e5 ")
+        .replace("EUR", r"\u0045UR");
     let (one, two) = (payment(), payment().saying(spelled));
     assert_eq!(one.arrive().unwrap().onward, two.arrive().unwrap().onward);
 }

@@ -216,7 +216,16 @@ K20 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 ---
 
-## 9. Open points
+## 9. Deviations
+
+| Rule | Deviation | Why |
+|---|---|---|
+| All of sections 2 to 6 | The guardian reads its configuration and the requests to a tool with a REST interface (2.1). Every operation answers `k20.unavailable.not_built`, and nothing goes on to a tool | Built step by step. Forwarding comes last, when every check exists |
+| A request that could be read in two ways is blocked (2.1) | The HTTP library joins two `Content-Length` headers with the same number before the guardian sees them | RFC 9110, 8.6 allows it, and the request to the tool gets a new header anyway |
+
+---
+
+## 10. Open points
 
 | No. | Point | Proposal |
 |---|---|---|
