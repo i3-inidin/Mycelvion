@@ -40,7 +40,7 @@ The caller learns only the class and a reference. Codes with `evidence: true` in
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.4 | the codes above |
-| `k15.telemetry.v1` | 0.1 | embedded: the names and values that may leave a unit |
+| `k15.telemetry.v1` | 0.2 | embedded: the names and values that may leave a unit |
 | Interface catalogue, sections 2 to 5 | 1.9 | implemented |
 
 ## Run locally

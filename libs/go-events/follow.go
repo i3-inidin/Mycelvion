@@ -54,6 +54,7 @@ func (b *Bus) Watch(provider *contract.Contract, subject string, handle func(eve
 			return
 		}
 		handle(event)
+		b.measured.took(subject, event)
 	})
 	if err != nil {
 		return fmt.Errorf("watch %s: %w", subject, err)
@@ -70,6 +71,7 @@ func (b *Bus) mayFollow(provider *contract.Contract, subject string) error {
 // refuse reports an event that does not match the contract. The event itself stays in the stream of
 // its provider until its retention ends.
 func (b *Bus) refuse(subject string, event Event, fault error) {
+	b.measured.handled.Add(1, subject, refused)
 	b.base.Log.Error("event refused", "subject", subject, "id", string(event.ID), "error", fault)
 	b.note("refused on "+subject, fmt.Errorf("event %.40q: %w", string(event.ID), fault))
 }
@@ -129,13 +131,17 @@ func (f *following) one(ctx context.Context, message jetstream.Msg) error {
 		f.bus.refuse(f.subject, event, err)
 		return message.TermWithReason("does not match the contract")
 	}
-	if !slices.Contains(f.handled, event.ID) {
+	if slices.Contains(f.handled, event.ID) {
+		f.bus.measured.handled.Add(1, f.subject, repeated)
+	} else {
 		limited, cancel := context.WithTimeout(ctx, handleTime)
 		defer cancel()
 		if err := f.handle(limited, event); err != nil {
+			f.bus.measured.handled.Add(1, f.subject, failed)
 			f.bus.base.Log.Warn("event not handled", "subject", f.subject, "id", string(event.ID), "error", err)
 			return errors.Join(fmt.Errorf("event %s is not handled: %w", event.ID, err), message.NakWithDelay(again))
 		}
+		f.bus.measured.took(f.subject, event)
 		f.handled = append(f.handled, event.ID)
 		f.handled = f.handled[max(0, len(f.handled)-remembered):]
 	}

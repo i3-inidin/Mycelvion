@@ -52,6 +52,10 @@ Every unit reports by itself, from its first start; a Go unit does it with [`lib
 | `certificate.remaining` | – | Seconds until the certificate of the unit ends |
 | `process.memory`, `process.tasks` | – | Memory and tasks of the process |
 | `telemetry.lost` | kind | Measurements, steps and lines the collector never got |
+| `database.connections` | kind | Units with a database: connections in use, and how many there can be |
+| `outbox.age` | kind | Units with a database: seconds for which the oldest message waits that could not be sent |
+| `events.published`, `events.handled` | subject, outcome | Events given to the transport; events of other units, by what became of them |
+| `events.delay` | subject | Time from an event until the unit has handled it |
 
 ---
 

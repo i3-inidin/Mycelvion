@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
@@ -11,7 +11,7 @@
   "x-mycelvion-consumers": [
    "all"
   ],
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person].\n",
   "sender": [
    {
@@ -314,6 +314,53 @@
      "kind"
     ],
     "holds": "Measurements, steps and lines the collector never got"
+   },
+   {
+    "name": "database.connections",
+    "unit": "{connection}",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit has a database",
+    "holds": "Connections in use, and how many there can be"
+   },
+   {
+    "name": "outbox.age",
+    "unit": "s",
+    "attributes": [
+     "kind"
+    ],
+    "when": "The unit has a database",
+    "holds": "Time for which the oldest message waits that could not be sent"
+   },
+   {
+    "name": "events.published",
+    "unit": "{event}",
+    "attributes": [
+     "subject",
+     "outcome"
+    ],
+    "when": "The unit publishes events",
+    "holds": "Events the unit has given to the transport"
+   },
+   {
+    "name": "events.handled",
+    "unit": "{event}",
+    "attributes": [
+     "subject",
+     "outcome"
+    ],
+    "when": "The unit follows events",
+    "holds": "Events of other units, by what became of them"
+   },
+   {
+    "name": "events.delay",
+    "unit": "s",
+    "attributes": [
+     "subject"
+    ],
+    "when": "The unit follows events",
+    "holds": "Time from an event until the unit has handled it"
    }
   ]
  }

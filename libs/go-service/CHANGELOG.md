@@ -12,7 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Operations that also run during a halt.
 - Client that calls by contract, keeps the origin of errors, repeats at most once, and follows streams of events.
 - Start, settings, health and orderly end of a unit.
-- Test installation with real identities, and a log that tests can wait for.
+- Test installation with real identities, a stand-in for the collector of K15, and a log that tests can wait for.
 - Addresses of the form `host:port`, and notices in the health report for faults that do not stop a unit.
 - Certificates of the test installation as files, for programs that are not ours.
 - Calls of an operation with a sample message, for tests that know only the contract.

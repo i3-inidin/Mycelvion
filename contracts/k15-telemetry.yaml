@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -71,7 +71,8 @@ values:
   form: "^[A-Za-z0-9._:/+-]{0,128}(@[0-9]+)?$"
   # What stands for a person in any text: a pseudonym or an e-mail address. [person] takes its place.
   person: "\\b[px]-[0-9a-z]{26}\\b|[\\p{L}0-9._%+-]+@[\\p{L}0-9-]+(\\.[\\p{L}0-9-]+)+"
-# Measurements every unit has, after mycelvion.<kNN>. in their names.
+# Measurements that are the same in all units, after mycelvion.<kNN>. in their names. Without "when"
+# every unit has them.
 measurements:
   - name: requests.duration
     unit: "s"
@@ -105,3 +106,28 @@ measurements:
     unit: "1"
     attributes: [kind]
     holds: Measurements, steps and lines the collector never got
+  - name: database.connections
+    unit: "{connection}"
+    attributes: [kind]
+    when: The unit has a database
+    holds: Connections in use, and how many there can be
+  - name: outbox.age
+    unit: "s"
+    attributes: [kind]
+    when: The unit has a database
+    holds: Time for which the oldest message waits that could not be sent
+  - name: events.published
+    unit: "{event}"
+    attributes: [subject, outcome]
+    when: The unit publishes events
+    holds: Events the unit has given to the transport
+  - name: events.handled
+    unit: "{event}"
+    attributes: [subject, outcome]
+    when: The unit follows events
+    holds: Events of other units, by what became of them
+  - name: events.delay
+    unit: "s"
+    attributes: [subject]
+    when: The unit follows events
+    holds: Time from an event until the unit has handled it

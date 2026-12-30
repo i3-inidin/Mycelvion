@@ -32,6 +32,7 @@ type Bus struct {
 	base       *unit.Base
 	connection *nats.Conn
 	stream     jetstream.JetStream
+	measured   measured
 	// closed ends when the connection has made its last report.
 	closed chan struct{}
 
@@ -47,7 +48,10 @@ func Connect(base *unit.Base, own *contract.Contract) (*Bus, error) {
 	if err := base.Settings.Err(); err != nil {
 		return nil, err
 	}
-	bus := &Bus{own: own, base: base, closed: make(chan struct{}), faults: map[string]error{}}
+	bus := &Bus{
+		own: own, base: base, measured: measure(base.Telemetry),
+		closed: make(chan struct{}), faults: map[string]error{},
+	}
 	connection, err := transport.Dial(address, base.Name.Component, base.Identity.ClientTLS(server),
 		nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1), nats.IgnoreAuthErrorAbort(),
 		nats.ConnectHandler(bus.connected), nats.ReconnectHandler(bus.connected),
@@ -95,6 +99,7 @@ func (b *Bus) Publish(ctx context.Context, event Event) error {
 	message := &nats.Msg{Subject: subject, Data: text, Header: nats.Header{"Content-Type": {MediaType}}}
 	_, err = b.stream.PublishMsg(ctx, message, jetstream.WithMsgID(string(event.ID)),
 		jetstream.WithExpectStream(b.own.Component()), jetstream.WithRetryAttempts(0))
+	b.measured.published.Add(1, subject, outcome(err))
 	if err != nil {
 		return b.base.Catalogue.New("unavailable.provider", problem.WithCause(fmt.Errorf("event transport: %w", err)))
 	}

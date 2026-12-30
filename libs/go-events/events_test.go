@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -116,12 +117,17 @@ type stage struct {
 
 	t            *testing.T
 	installation *servicetest.Installation
+	collector    *servicetest.Collector
+	settings     map[string]string
 }
 
 func start(t *testing.T) *stage {
 	t.Helper()
 	installation := servicetest.New(t)
-	return &stage{Transport: eventstest.Start(t, installation, acceptor, halt), t: t, installation: installation}
+	made := &stage{Transport: eventstest.Start(t, installation, acceptor, halt), t: t, installation: installation}
+	made.collector, made.settings = installation.StartCollector()
+	maps.Copy(made.settings, made.Settings())
+	return made
 }
 
 // run starts a unit with a connection to the transport.
@@ -137,7 +143,7 @@ func (s *stage) run(
 		bus = made
 		return use(made)
 	}
-	stop, err := unittest.Run(s.t, s.installation, workload, s.Settings(), build)
+	stop, err := unittest.Run(s.t, s.installation, workload, s.settings, build)
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -231,6 +237,9 @@ func TestEventsOutsideTheContractAreRefusedAndRepeatsRecognised(t *testing.T) {
 	if _, err := source.New(wire.NewID(), "k14.halted", size{}); err == nil {
 		t.Error("a unit can make an event of another component")
 	}
+	server.collector.Await(t, "k13-acceptor", "mycelvion.k13.events.published")
+	server.collector.Await(t, "k14-halt", "mycelvion.k14.events.handled", "mycelvion.k14.events.delay",
+		`"refused"`, `"repeated"`, `"done"`)
 }
 
 func TestSignsOfLifeAreOnlyThoseOfTheMoment(t *testing.T) {

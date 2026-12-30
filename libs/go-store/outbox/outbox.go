@@ -5,6 +5,7 @@
 package outbox
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
@@ -60,6 +62,8 @@ type Relay struct {
 	kind string
 	take func(ctx context.Context, tx pgx.Tx, message Message) error
 	log  *slog.Logger
+	// age is how long the oldest message waits that could not be sent.
+	age telemetry.Gauge
 
 	mu sync.Mutex
 
@@ -83,7 +87,8 @@ func NewStep(
 	from *store.Store, log *slog.Logger, kind string,
 	take func(ctx context.Context, tx pgx.Tx, message Message) error,
 ) *Relay {
-	return &Relay{store: from, kind: kind, take: take, log: log}
+	age := from.Telemetry().Gauge("outbox.age", "s", telemetry.Kind)
+	return &Relay{store: from, kind: kind, take: take, log: log, age: age}
 }
 
 // Run sends what Flush has left over, until the context ends.
@@ -166,8 +171,14 @@ func (r *Relay) one(ctx context.Context, tx pgx.Tx, message Message) error {
 	})
 }
 
-// note keeps the state for Waiting.
+// note keeps the state for Waiting, and reports how long the oldest message waits.
 func (r *Relay) note(since time.Time, reason error) {
+	waited := 0.0
+	if reason != nil {
+		// The clock of the database can be ahead.
+		waited = max(0, time.Since(since).Seconds())
+	}
+	r.age.Set(waited, cmp.Or(r.kind, "all"))
 	r.state.Lock()
 	defer r.state.Unlock()
 	r.waits, r.reason = since, reason
