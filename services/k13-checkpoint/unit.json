@@ -9,5 +9,6 @@
     "k18.key-service.v1"
   ],
   "publishes": "k13.events.v1",
-  "database": true
+  "database": true,
+  "outside": "Asks the time-stamping authorities that the operator has chosen (RFC 3161); of a checkpoint they get only the hash"
 }

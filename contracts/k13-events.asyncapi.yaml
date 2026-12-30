@@ -8,7 +8,7 @@ info:
   tags:
   - name: k13
     description: "K13 Evidence chain"
-  version: 0.2.0
+  version: 0.3.0
   description: >
     K13 events (K13 LLD, sections 3.2 and 4), as CloudEvents 1.0. Contain only
     sequence numbers, sizes and hashes. Several units of K13 send them; the source
@@ -78,18 +78,36 @@ components:
                   root: { $ref: "common.yaml#/$defs/Hash" }
     TimestampReceived:
       name: k13.timestamp.received
+      description: >
+        An authority outside of the installation has said when a checkpoint existed (K13 LLD 4.2).
+        That counts for every checkpoint before it in the same epoch. The token is in
+        k13.checkpoints.v1.
       payload:
         allOf:
           - $ref: "#/components/schemas/CloudEvent"
           - properties:
               data:
                 type: object
-                required: [size, provider, time]
+                required: [epoch, size, provider, time]
                 properties:
-                  size: { type: integer }
-                  provider: { type: string }
-                  time: { $ref: "common.yaml#/$defs/Timestamp" }
-                  added_later: { type: boolean }
+                  epoch:
+                    description: Epoch of the checkpoint; sizes start again with every epoch
+                    type: integer
+                    minimum: 1
+                  size:
+                    description: Size of the tree the checkpoint is about
+                    type: integer
+                  provider:
+                    description: Host name of the authority
+                    type: string
+                  time:
+                    description: When the authority saw the checkpoint, by its clock
+                    $ref: "common.yaml#/$defs/Timestamp"
+                  added_later:
+                    description: >
+                      true when the first checkpoint it counts for had waited too long, so that the
+                      evidence chain has an entry about a gap (system.timestamp.gap)
+                    type: boolean
     Heartbeat:
       name: k13.heartbeat
       description: >

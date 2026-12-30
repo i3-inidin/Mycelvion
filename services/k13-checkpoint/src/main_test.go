@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
@@ -61,9 +62,16 @@ func TestTheRegisterAnswersWithoutAnybodyElse(t *testing.T) {
 	unit.run()
 	unit.waitFor(3)
 	unit.becomes("delayed", 3)
-	if notices := unit.Report().Notices; len(notices) != 2 {
-		t.Errorf("the administrator hears %q, not of the tree and of the event transport", notices)
+	until(t, "events, checkpoints, time stamps", func() string { return subjectsOf(unit.Report().Notices) })
+}
+
+// subjectsOf returns what the administrator hears of.
+func subjectsOf(notices []string) string {
+	subjects := make([]string, len(notices))
+	for index, notice := range notices {
+		subjects[index], _, _ = strings.Cut(notice, ":")
 	}
+	return strings.Join(subjects, ", ")
 }
 
 func TestAStrangerIsRefusedWithATrace(t *testing.T) {

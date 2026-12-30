@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.1.0
+  version: 0.2.0
   description: >
     The signed checkpoints of the evidence chain (K13 LLD 4.1). The unit k13-checkpoint answers. It
     signs the tree that k13-acceptor reports, after it has proved that the tree contains the one it
@@ -118,13 +118,19 @@ components:
           description: When K13 signed it, by its own clock. Only a time stamp proves a time.
           $ref: "common.yaml#/$defs/Timestamp"
         timestamp_token:
-          description: Qualified time stamp per RFC 3161 (DER, base64), if one exists for this checkpoint
+          description: Time stamp per RFC 3161 over the note (DER, base64), if this checkpoint has one
           type: string
           contentEncoding: base64
-        timestamp_provider: { type: string }
+        timestamp_provider:
+          description: Host name of the authority that gave the time stamp
+          type: string
         witnessed_by:
-          description: Size of the next stamped checkpoint, if this one has no stamp itself
+          description: >
+            Size of the next checkpoint with a time stamp, if this one has none. That time stamp
+            counts for this one too: a consistency proof shows that its tree contains this one.
+            Absent as long as no later checkpoint of the epoch has one.
           type: integer
+          minimum: 1
     Health:
       type: object
       required: [signing]
@@ -140,7 +146,7 @@ components:
           description: Time of the latest signed checkpoint; absent as long as none is known
           $ref: "common.yaml#/$defs/Timestamp"
         last_timestamp:
-          description: Time of the latest qualified time stamp; absent as long as none is known
+          description: Time of the latest time stamp, by the clock of its authority; absent as long as none is known
           $ref: "common.yaml#/$defs/Timestamp"
         epoch: { type: integer, minimum: 1 }
         size:

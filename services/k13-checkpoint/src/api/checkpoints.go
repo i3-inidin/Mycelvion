@@ -13,17 +13,23 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/checkpoints"
+	"github.com/i3-inidin/Mycelvion/services/k13-checkpoint/src/domain/stamps"
 )
 
-// API answers the operations of the unit.
-type API struct {
-	signer   *checkpoints.Signer
-	register checkpoints.Register
+// Parts are what the answers come from.
+type Parts struct {
+	Signer      *checkpoints.Signer
+	Checkpoints checkpoints.Register
+	Stamper     *stamps.Stamper
+	Stamps      stamps.Register
 }
 
-// New returns the answers of a unit with this signer and its register.
-func New(signer *checkpoints.Signer, register checkpoints.Register) *API {
-	return &API{signer, register}
+// API answers the operations of the unit.
+type API struct{ Parts }
+
+// New returns the answers of a unit.
+func New(from Parts) *API {
+	return &API{from}
 }
 
 // Provided returns the contract with its operations.
@@ -35,7 +41,8 @@ func (a *API) Provided() server.Provided {
 
 // latestCheckpoint returns the checkpoint that was signed last.
 func (a *API) latestCheckpoint(ctx context.Context, _ *server.Request) (*server.Answer, error) {
-	return shown(a.register.Latest(ctx))
+	found, err := a.Checkpoints.Latest(ctx)
+	return a.shown(ctx, found, err)
 }
 
 // getCheckpoint returns the checkpoint of a tree size.
@@ -50,7 +57,8 @@ func (a *API) getCheckpoint(ctx context.Context, request *server.Request) (*serv
 			return nil, err
 		}
 	}
-	return shown(a.register.Find(ctx, epoch, size))
+	found, err := a.Checkpoints.Find(ctx, epoch, size)
+	return a.shown(ctx, found, err)
 }
 
 // number reads a whole number. It matches the contract; what cannot be read is beyond every range.
@@ -62,30 +70,46 @@ func number(name, text string) (uint64, error) {
 	return value, nil
 }
 
-// shown answers with a checkpoint (Checkpoint in the contract).
-func shown(found checkpoints.Signed, err error) (*server.Answer, error) {
+// shown answers with a checkpoint (Checkpoint in the contract) and its time stamp. One without a time stamp
+// names the next checkpoint that has one, if there is such a checkpoint.
+func (a *API) shown(ctx context.Context, found checkpoints.Signed, err error) (*server.Answer, error) {
 	if errors.Is(err, checkpoints.ErrNotFound) {
 		return nil, Catalogue.New("invalid.not_found", problem.WithCause(err))
 	}
 	if err != nil {
 		return nil, err
 	}
-	return server.JSON(http.StatusOK, struct {
-		Note    string         `json:"note"`
-		Epoch   uint64         `json:"epoch"`
-		Size    uint64         `json:"size"`
-		Root    wire.Hash      `json:"root"`
-		Created wire.Timestamp `json:"created"`
-	}{string(found.Note), found.Epoch, found.Size, found.Root, found.Created}), nil
+	shown := struct {
+		Note      string         `json:"note"`
+		Epoch     uint64         `json:"epoch"`
+		Size      uint64         `json:"size"`
+		Root      wire.Hash      `json:"root"`
+		Created   wire.Timestamp `json:"created"`
+		Token     []byte         `json:"timestamp_token,omitzero"`
+		Provider  string         `json:"timestamp_provider,omitzero"`
+		Witnessed uint64         `json:"witnessed_by,omitzero"`
+	}{Note: string(found.Note), Epoch: found.Epoch, Size: found.Size, Root: found.Root, Created: found.Created}
+	stamp, err := a.Stamps.Covering(ctx, found.Tree)
+	switch {
+	case errors.Is(err, stamps.ErrNotFound):
+	case err != nil:
+		return nil, err
+	case stamp.Size == found.Size:
+		shown.Token, shown.Provider = stamp.Token, stamp.Provider
+	default:
+		shown.Witnessed = stamp.Size
+	}
+	return server.JSON(http.StatusOK, shown), nil
 }
 
 // health says how the signing goes. What this instance does not know is absent.
 func (a *API) health(context.Context, *server.Request) (*server.Answer, error) {
-	state, last := a.signer.Report()
+	state, last := a.Signer.Report()
 	return server.JSON(http.StatusOK, struct {
 		Signing checkpoints.State `json:"signing"`
 		Last    wire.Timestamp    `json:"last_checkpoint,omitzero"`
+		Stamped wire.Timestamp    `json:"last_timestamp,omitzero"`
 		Epoch   uint64            `json:"epoch,omitzero"`
 		Size    uint64            `json:"size,omitzero"`
-	}{state, last.Created, last.Epoch, last.Size}), nil
+	}{state, last.Created, a.Stamper.Last(), last.Epoch, last.Size}), nil
 }

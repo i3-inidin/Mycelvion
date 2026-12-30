@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k13.events.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "k14",
   "k15",
@@ -123,21 +123,31 @@
        "data": {
         "type": "object",
         "required": [
+         "epoch",
          "size",
          "provider",
          "time"
         ],
         "properties": {
+         "epoch": {
+          "description": "Epoch of the checkpoint; sizes start again with every epoch",
+          "type": "integer",
+          "minimum": 1
+         },
          "size": {
+          "description": "Size of the tree the checkpoint is about",
           "type": "integer"
          },
          "provider": {
+          "description": "Host name of the authority",
           "type": "string"
          },
          "time": {
+          "description": "When the authority saw the checkpoint, by its clock",
           "$ref": "#/$defs/common.Timestamp"
          },
          "added_later": {
+          "description": "true when the first checkpoint it counts for had waited too long, so that the evidence chain has an entry about a gap (system.timestamp.gap)\n",
           "type": "boolean"
          }
         }

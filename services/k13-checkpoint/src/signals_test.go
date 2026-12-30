@@ -78,9 +78,12 @@ func TestATreeThatWasCutHaltsTheInstallation(t *testing.T) {
 		transport.Unit{Workload: workload, Publishes: api.Events},
 		transport.Unit{Workload: "k14", Watches: follows})
 	maps.Copy(unit.settings, carrier.Settings())
+	unit.asks(t)
 	heard := unit.listen(carrier)
 	unit.run()
 	unit.waitFor(3)
+	hears(t, heard, `k13.timestamp.received {"added_later":false,"epoch":1,"provider":"127.0.0.1","size":3,`+
+		`"time":"2026-12-30T12:00:00.000Z"}`)
 
 	cut := testonly.New(rfc6962.DefaultHasher)
 	cut.AppendData([]byte("0"), []byte("1"))

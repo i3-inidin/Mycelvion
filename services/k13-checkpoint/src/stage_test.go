@@ -176,6 +176,10 @@ type signed struct {
 	Size    uint64         `json:"size"`
 	Root    wire.Hash      `json:"root"`
 	Created wire.Timestamp `json:"created"`
+
+	Token     []byte `json:"timestamp_token"`
+	Provider  string `json:"timestamp_provider"`
+	Witnessed uint64 `json:"witnessed_by"`
 }
 
 // latest reads the last checkpoint as anybody can: without a certificate and without saying why. Its size
