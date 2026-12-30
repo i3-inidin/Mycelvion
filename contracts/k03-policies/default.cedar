@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 2. Licence: AGPL-3.0-only
+// Version: 3. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -47,6 +47,11 @@ when { principal in Mycelvion::Group::"policy-admins" };
 @reason("K13 LLD 5.1: internal audit and security read the entries of their area")
 permit (principal is Mycelvion::Person, action == Mycelvion::Action::"audit.read", resource is Mycelvion::AuditScope)
 when { principal in Mycelvion::Group::"auditors" };
+
+@id("default.cost.admins-manage")
+@reason("K16 LLD 4: cost administrators see the costs of their area and set its budgets and limits")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"cost.read", Mycelvion::Action::"cost.manage"], resource is Mycelvion::CostScope)
+when { principal in Mycelvion::Group::"cost-admins" };
 
 // Halts and releases (K14 LLD 3.2 to 3.4). K14 asks for the second person of an installation halt.
 @id("default.halt.operators")

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.4.0
+  version: 0.5.0
   description: >
     Access decisions, per-hit batch decisions, explanations, catalogues and policy
     management of K03 (K03 LLD). Principal, actor and delegation are taken from the
@@ -18,7 +18,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k03.decision.v1
-  x-mycelvion-consumers: [k01, k02, k04, k05, k07, k09, k10, k11, k12, k13, k14, k17, k18, k19]
+  x-mycelvion-consumers: [k01, k02, k04, k05, k07, k09, k10, k11, k12, k13, k14, k16, k17, k18, k19]
 servers:
   - url: https://k03-decision.{namespace}.svc
     variables:
