@@ -11,7 +11,7 @@ use mycelvion_trust::halt::Scope;
 use mycelvion_wire::Timestamp;
 
 use super::{Failure, Outcome};
-use crate::domain::ports::{Standing, State};
+use crate::domain::ports::State;
 use crate::domain::sample::{Sample, TOKEN};
 use world::{World, pass};
 
@@ -99,13 +99,13 @@ async fn a_halt_covers_everything_that_the_token_names() {
 
 #[tokio::test]
 async fn only_a_token_that_k11_has_consumed_counts() {
-    for (standing, epoch, check) in [
-        (Standing::Open, 1, "not_consumed"),
-        (Standing::Revoked, 1, "revoked"),
-        (Standing::Expired, 1, "expired"),
-        (Standing::Consumed, 2, "epoch"),
+    for (state, check) in [
+        (State::Open, "not_consumed"),
+        (State::Revoked, "revoked"),
+        (State::Expired, "expired"),
+        (State::Consumed { epoch: 2 }, "epoch"),
     ] {
-        let world = World::new(|world| world.state = State { standing, epoch });
+        let world = World::new(|world| world.state = state);
         assert_eq!(stopped(&world).await, "k20.forbidden.token_invalid");
         let record = format!("token_invalid/{check} of the token []");
         assert_eq!(world.records(), [record]);

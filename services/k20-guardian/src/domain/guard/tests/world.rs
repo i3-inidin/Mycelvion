@@ -17,8 +17,7 @@ use super::super::{Guard, Knowledge, Outcome, Ports};
 use crate::api::ERRORS;
 use crate::domain::block::{Block, Reason};
 use crate::domain::ports::{
-    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Record, Standing, State,
-    Stop, Way,
+    Connection, Evidence, Halts, KeySource, Ledger, Memory, Prohibitions, Record, State, Stop, Way,
 };
 use crate::domain::receipt::Receipts;
 use crate::domain::rest::{Asked, Onward};
@@ -55,10 +54,7 @@ impl World {
             forger: None,
             missing: "nothing",
             halted: None,
-            state: State {
-                standing: Standing::Consumed,
-                epoch: 1,
-            },
+            state: State::Consumed { epoch: 1 },
             is_prohibited: false,
             used: Mutex::default(),
             steps: Arc::default(),
