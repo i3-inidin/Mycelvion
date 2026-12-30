@@ -28,8 +28,8 @@ const (
 	firstHost = 10
 	// port is where every unit of ours answers.
 	port = "8443"
-	// identityContract is the contract of whoever issues the tokens. K02 and everybody who checks its
-	// tokens know it by the address that browsers use, which is the outer edge of K01.
+	// identityContract is the contract of whoever issues the tokens. All units of K02 and everybody who
+	// checks its tokens know it by the address that browsers use, which is the outer edge of K01.
 	identityContract = "k02.identity.v1"
 )
 
@@ -191,7 +191,8 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 		provider := s.installation.Provider(name)
 		settings[addressSetting(provider)] = addressOf(provider)
 	}
-	if slices.Contains(slices.Concat(unit.Calls, unit.Provides), identityContract) {
+	issues := strings.HasPrefix(identityContract, unit.Component()+".")
+	if issues || slices.Contains(unit.Calls, identityContract) {
 		settings["ISSUER"] = "https://" + outside.PlatformHost
 	}
 	if unit.Configuration != "" {
