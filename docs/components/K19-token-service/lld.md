@@ -125,11 +125,11 @@ If K13 does not confirm, the token is used up and the answer is a halt: K11 exec
 | K18 | `k18.key.locked` | Those signed with this version of `k19.action-token` | `key_locked` |
 | K18 | `k18.restore`, step `destruction_list_applied` | All, by a new epoch (6) | `restore` |
 
-Calls to revoke and to read work during every halt and without an access token (ADR-0038, I-23). An instance that has just started answers them as soon as it has compared its ledger (6); K14 repeats its order until then. K11 and K20 follow the halt state themselves, and K11 checks the step token again when it executes, so a halt or a revocation holds before its event arrives here.
+K11 and K14 can only give their own reason. Calls to revoke and to read work during every halt and without an access token (ADR-0038, I-23). An instance that has just started answers them as soon as it has compared its ledger (6); K14 repeats its order until then. K11 and K20 follow the halt state themselves, and K11 checks the step token again when it executes, so a halt or a revocation holds before its event arrives here.
 
 ### 5.2 Effect first, proof afterwards
 
-A revocation must not wait for K13. One transaction changes the tokens, records the revocation and puts its entry and its events into the outbox; then the caller gets its answer. The outbox sends the entry `h.token.revoked` first and then the event, each until it succeeds. Health shows what is waiting.
+A revocation must not wait for K13. One transaction changes the tokens, records the revocation and puts its entry and its events into the outbox; then the caller gets its answer. The outbox sends the entry `h.token.revoked` to K13 and the event to the verifiers, each until it succeeds. The two do not wait for each other: verifiers hear of a revocation also while K13 takes nothing. The health report shows what is waiting.
 
 **Requests under way.** A request for a token that has begun must not slip through between two steps. Every revocation gets the next number of the ledger under an exclusive lock. A request notes the number at its start; at step 9 it takes the same lock shared and gets no token if a later revocation fits it. Revocations of K02 with a cut-off are compared by time instead, so they also hold for an access token that was issued before the cut-off and comes later.
 
@@ -230,4 +230,5 @@ K19 is part of the action path (guideline 6.1, OWASP ASVS level 3).
 
 | Design | Code | Reason |
 |---|---|---|
-| All operations | Every operation answers `not_built`. The rules of 1, 3.2, 4, 5.2 and 6 and the ledger (7) that applies them exist and are tested; the unit does not open the ledger yet | Built step by step: revoke, issue, use, events |
+| `issue` (3), `consume` (4) | Both answer `not_built`. The rules of 1, 3.2 and 4 and the ledger that applies them exist and are tested | Built step by step |
+| Events of K02 and K18 (5.1), deletion of old rows (7) | Not there yet. A restore is only noticed at the next start (6) | The same |

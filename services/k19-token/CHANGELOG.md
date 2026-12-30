@@ -13,3 +13,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The ledger in PostgreSQL that applies these rules to locked rows, so that they also hold with several instances.
 - Revocations in the ledger: they end open tokens and reach every request that is under way.
 - Epochs: the ledger is compared with the evidence chain, and after a loss a new epoch ends every token from before it.
+- `getTokenState`, `revoke`, `revokeBulk` and `listRevocations`, also during a halt. Entries and events about revoked tokens wait in the outbox and follow when K13 or the event transport is back.
+- No operation answers before the ledger is compared with the evidence chain.

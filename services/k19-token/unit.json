@@ -9,5 +9,6 @@
     "k13.evidence.v1",
     "k14.halt.v1"
   ],
-  "publishes": "k19.events.v1"
+  "publishes": "k19.events.v1",
+  "database": true
 }
