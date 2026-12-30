@@ -7,9 +7,10 @@ is affected, or when a contract it was generated from changed. Changes to the to
 itself affect every unit of the language concerned.
 
 Usage: tools/ci/changed_units.py --base <commit> [--all]
-Prints one line per language, ready for $GITHUB_OUTPUT: go=["libs/go-problem", ...], and one with
-the services whose container image has to be built again: images=["services/k05-assistant", ...].
-The last line says whether the whole platform has to run (ADR-0043): platform=true or platform=false
+Prints one line per language, ready for $GITHUB_OUTPUT: go=["libs/go-problem", ...], one that says
+whether the whole platform has to run (ADR-0043): platform=true or platform=false, and one with the
+services whose container image is needed: images=["services/k05-assistant", ...]. The platform needs
+the images of all services; a program that is not ours has no manifest and brings its own image.
 """
 
 import argparse
@@ -31,13 +32,11 @@ GLOBAL_TRIGGERS = {
     "tools/rust/": ("rust",),
     ".nvmrc": ("typescript",),
 }
-# The shared Dockerfiles and their scripts; a change to them affects every image.
-IMAGES = "tools/containers/"
 # A change to what connects the units, or to the trust kernel, affects the whole platform. A change
 # inside any other service affects only that service.
 PLATFORM = re.compile(
     r"contracts/|libs/|tools/(stand|containers|ci)/|\.github/workflows/units\.yml|\.go-version"
-    r"|rust-toolchain\.toml|services/[^/]+/unit\.json|services/(k02|k03|k13|k14|k18|k22)-"
+    r"|rust-toolchain\.toml|services/[^/]+/(unit\.json|files/)|services/(k02|k03|k13|k14|k18|k22)-"
 )
 LOCAL_DEPENDENCY = re.compile(
     r"""=>\s+(\.\.?/\S+)              # go.mod: replace <module> => ../../libs/x
@@ -100,14 +99,6 @@ def affected(units: dict[str, str], changed: list[str]) -> set[str]:
         marks |= dependents
 
 
-def images(units: dict[str, str], selected: set[str], changed: list[str]) -> list[str]:
-    """Return the services whose image a change affects."""
-    services = {unit for unit in units if unit.startswith("services/")}
-    if any(path.startswith(IMAGES) for path in changed):
-        return sorted(services)
-    return sorted(services & selected)
-
-
 def main() -> None:
     """Print the affected units per language and the affected images."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -122,9 +113,10 @@ def main() -> None:
     for language in sorted(set(MANIFESTS.values())):
         names = sorted(unit for unit in selected if units[unit] == language)
         print(f"{language}={json.dumps(names)}")
-    print(f"images={json.dumps(images(units, selected, changed))}")
     platform = everything or any(PLATFORM.match(path) for path in changed)
     print(f"platform={json.dumps(platform)}")
+    needed = units if platform else selected
+    print(f"images={json.dumps(sorted(unit for unit in needed if unit.startswith('services/')))}")
 
 
 if __name__ == "__main__":

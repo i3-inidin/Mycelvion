@@ -1,0 +1,8 @@
+{
+  "unit": "k18-companion",
+  "provides": [],
+  "calls": [
+    "k13.evidence.v1"
+  ],
+  "companion": true
+}

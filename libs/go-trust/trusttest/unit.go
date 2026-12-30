@@ -40,6 +40,7 @@ func (k *Kernel) Start(component unit.Component, settings map[string]string) *Un
 		"INSTALLATION": "test", "PROFILE": "development", "LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
 		"K02_ADDRESS": k.Issuer.Address, "K03_ADDRESS": k.Rules.Address, "K13_ADDRESS": k.Chain.Address,
 		"K14_ADDRESS": k.Halts.Address, "K18_ADDRESS": k.Vault.Address, "ISSUER": k.Issuer.Address,
+		"K15_COLLECTOR_ADDRESS": k.Collector.Address,
 	}
 	maps.Copy(all, settings)
 	if component.Enrol == nil {

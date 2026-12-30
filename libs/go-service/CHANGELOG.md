@@ -12,12 +12,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Operations that also run during a halt.
 - Client that calls by contract, keeps the origin of errors, repeats at most once, and follows streams of events.
 - Start, settings, health and orderly end of a unit.
-- Test installation with real identities, and a log that tests can wait for.
+- Test installation with real identities, a stand-in for the collector of K15, and a log that tests can wait for.
 - Addresses of the form `host:port`, and notices in the health report for faults that do not stop a unit.
 - Certificates of the test installation as files, for programs that are not ours.
 - Calls of an operation with a sample message, for tests that know only the contract.
 - Small units inside tests, for libraries that work within a unit; programs that are not ours in containers.
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
+- `telemetry`: every unit reports its state, its requests, its calls and its log to K15, with names from the contract `k15.telemetry.v1`.
+- `companion` tells the program who calls, by the certificate of the caller.
+
+### Changed
+
+- What net/http says about a connection is a log line with a fixed text and the cause as its error.
+- A stream that fails ends with the event `error` of its contract, evidenced and logged like a refused call, and the client passes it on as an error of the provider.
+- A halt ends running streams, and with `WhileOpen` any other long work.
 
 ### Fixed
 

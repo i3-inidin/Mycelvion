@@ -43,6 +43,8 @@ services/k18-keys/
 
 A service has no `Dockerfile` of its own. All services of one language are built with the shared one in `tools/containers/`, so that they have the same base image, the same user and nothing inside but the program; `tools/containers/build.sh` builds the images and `check.sh` checks them. A service that needs more than the shared file gives **MAY** have its own `Dockerfile` and states the reason in its README.
 
+A program that is not ours, such as a search engine, has a directory in `services/` as well, with only `unit.json`, which says how it runs, a README with its purpose, its licence and what to check before a new version, and, if the program needs any, its configuration in `files/`. `k18-companion` gives it its place in the installation ([K18 LLD](../components/K18-keys-package-operations/lld.md) 5.1).
+
 Unit tests sit where the language expects them (Rust: in the module; Python, TypeScript, Go: next to the file or in `tests/unit/`), but the choice is the same for all services of one language.
 
 ## 1.3 Inside `src/`

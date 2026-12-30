@@ -85,6 +85,7 @@ func (s *setup) ask(caller, path string, body io.Reader) (int, string, *problem.
 	if err != nil {
 		s.t.Fatal(err)
 	}
+	request.Header.Set(companion.CallerHeader, "k13")
 	transport := s.installation.Identity(caller).Transport("k09-search")
 	defer transport.CloseIdleConnections()
 	response, err := transport.RoundTrip(request)
@@ -110,7 +111,9 @@ func TestAProgramAnswersItsUsers(t *testing.T) {
 	asked := make(chan string, 1)
 	made := start(t, func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		asked <- strings.Join([]string{r.Method, r.Host, r.URL.String(), string(body)}, " ")
+		asked <- strings.Join([]string{
+			r.Header.Get(companion.CallerHeader), r.Method, r.Host, r.URL.String(), string(body),
+		}, " ")
 		w.WriteHeader(http.StatusCreated)
 		_, _ = io.WriteString(w, "indexed")
 	}, nil)
@@ -118,7 +121,7 @@ func TestAProgramAnswersItsUsers(t *testing.T) {
 	if refused != nil || status != http.StatusCreated || text != "indexed" {
 		t.Fatalf("the program answered %d %q (%v)", status, text, refused)
 	}
-	want := "PUT " + strings.TrimPrefix(made.address, "https://") + " /index/_doc?refresh=true text"
+	want := "k09-ingest PUT " + strings.TrimPrefix(made.address, "https://") + " /index/_doc?refresh=true text"
 	if got := <-asked; got != want {
 		t.Errorf("the program was asked %q, want %q", got, want)
 	}

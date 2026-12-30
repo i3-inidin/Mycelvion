@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 )
 
@@ -37,6 +38,7 @@ var passing = []string{"08", "40", "53", "57", "58"}
 type Store struct {
 	pool      *pgxpool.Pool
 	catalogue *problem.Catalogue
+	telemetry *telemetry.Reporter
 	failure   string
 }
 
@@ -55,7 +57,7 @@ func Open(ctx context.Context, base *unit.Base, migrations fs.FS, failure string
 	if err != nil {
 		return nil, fmt.Errorf("prepare database connections: %w", err)
 	}
-	opened := &Store{pool: pool, catalogue: base.Catalogue, failure: failure}
+	opened := &Store{pool: pool, catalogue: base.Catalogue, telemetry: base.Telemetry, failure: failure}
 	err = base.Await(ctx, "database", func(ctx context.Context) error { return opened.explain(opened.ping(ctx)) })
 	if err != nil {
 		pool.Close()
@@ -66,6 +68,7 @@ func Open(ctx context.Context, base *unit.Base, migrations fs.FS, failure string
 		return nil, err
 	}
 	base.Health.Add("database", func() error { return opened.ping(ctx) })
+	opened.measure()
 	base.Go("database", func(ctx context.Context) error {
 		<-ctx.Done()
 		pool.Close()
@@ -73,6 +76,20 @@ func Open(ctx context.Context, base *unit.Base, migrations fs.FS, failure string
 	})
 	return opened, nil
 }
+
+// measure reports how many connections are in use, and how many there can be: when both are the same,
+// requests wait for the database.
+func (s *Store) measure() {
+	connections := s.telemetry.Gauge("database.connections", "{connection}", telemetry.Kind)
+	s.telemetry.Before(func() {
+		state := s.pool.Stat()
+		connections.Set(float64(state.AcquiredConns()), "in_use")
+		connections.Set(float64(state.MaxConns()), "limit")
+	})
+}
+
+// Telemetry returns what the unit reports with, for the packages that work with the database.
+func (s *Store) Telemetry() *telemetry.Reporter { return s.telemetry }
 
 // configure reads the settings of the connection. Nothing comes from the variables that PostgreSQL
 // clients read by themselves.

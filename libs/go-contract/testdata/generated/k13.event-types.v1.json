@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.36.0",
+ "version": "0.37.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -71,7 +71,7 @@
   },
   {
    "type": "f.model",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k10"
    ],
@@ -345,7 +345,7 @@
   },
   {
    "type": "k10.catalogue",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k10"
    ],
@@ -355,7 +355,7 @@
   },
   {
    "type": "k16.limit",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k16"
    ],
@@ -365,12 +365,22 @@
   },
   {
    "type": "k16.budget",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k16"
    ],
    "retention": "standard",
    "fields": "type.k16.budget",
+   "persons": ""
+  },
+  {
+   "type": "k16.limit-definition",
+   "version": 1,
+   "writers": [
+    "k16"
+   ],
+   "retention": "standard",
+   "fields": "type.k16.limit-definition",
    "persons": ""
   },
   {
@@ -532,6 +542,16 @@
    "retention": "standard",
    "fields": "type.k21.incident",
    "persons": ""
+  },
+  {
+   "type": "k04.entry",
+   "version": 1,
+   "writers": [
+    "k04"
+   ],
+   "retention": "standard",
+   "fields": "type.k04.entry",
+   "persons": "persons.k04.entry"
   },
   {
    "type": "k04.admission",
@@ -1066,11 +1086,37 @@
       "maxLength": 256,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
+     "result": {
+      "type": "string",
+      "enum": [
+       "complete",
+       "broken",
+       "stopped",
+       "failed",
+       "refused"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "left_out": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
      "tokens_in": {
       "type": "number"
      },
      "tokens_out": {
       "type": "number"
+     },
+     "estimated": {
+      "type": "boolean"
      },
      "cost_cents": {
       "type": "number"
@@ -2100,8 +2146,12 @@
       "enum": [
        "added",
        "changed",
-       "withdrawn"
+       "withdrawn",
+       "measured"
       ]
+     },
+     "revision": {
+      "type": "number"
      },
      "config_hash": {
       "$ref": "#/$defs/common.Hash"
@@ -2120,6 +2170,15 @@
       ]
      },
      "limits": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
+     },
+     "undefined": {
       "type": "array",
       "maxItems": 200,
       "items": {
@@ -2157,6 +2216,64 @@
        "user",
        "agent"
       ]
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "hard",
+       "soft"
+      ]
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "amount_cents": {
+      "type": "number"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k16.limit-definition": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "created",
+       "changed",
+       "deleted"
+      ]
+     },
+     "unit": {
+      "type": "string",
+      "enum": [
+       "count",
+       "amount_cents"
+      ]
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "hour",
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "maximum": {
+      "type": "number"
      }
     },
     "additionalProperties": false
@@ -2812,6 +2929,92 @@
     },
     "additionalProperties": false
    },
+   "type.k04.entry": {
+    "type": "object",
+    "properties": {
+     "entry": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "agent",
+       "tool",
+       "skill",
+       "knowledge_space",
+       "model",
+       "app",
+       "workflow"
+      ]
+     },
+     "subject": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "area": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "registered",
+       "version_added",
+       "changed",
+       "retired"
+      ]
+     },
+     "risk_class": {
+      "type": "string",
+      "enum": [
+       "minimal",
+       "limited",
+       "high"
+      ]
+     },
+     "purpose": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "manifest_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "origin": {
+      "type": "string",
+      "enum": [
+       "human",
+       "generated",
+       "marketplace",
+       "external"
+      ]
+     },
+     "test_run": {
+      "$ref": "#/$defs/common.Id"
+     }
+    },
+    "additionalProperties": false
+   },
+   "persons.k04.entry": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "responsible": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k04.admission": {
     "type": "object",
     "properties": {
@@ -2852,7 +3055,16 @@
        "restored",
        "expired",
        "revoked",
-       "inherited"
+       "inherited",
+       "superseded"
+      ]
+     },
+     "risk_class": {
+      "type": "string",
+      "enum": [
+       "minimal",
+       "limited",
+       "high"
       ]
      },
      "limits_hash": {
@@ -2860,6 +3072,15 @@
      },
      "manifest_hash": {
       "$ref": "#/$defs/common.Hash"
+     },
+     "valid_until": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "reason_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "inherited_from": {
+      "$ref": "#/$defs/common.Id"
      },
      "incident": {
       "$ref": "#/$defs/common.Id"

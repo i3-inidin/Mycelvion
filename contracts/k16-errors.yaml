@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k16.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
   Errors of costs and limits (K16 LLD 2). Codes that every component has are in
   error-reasons.yaml.
@@ -16,4 +16,44 @@ errors:
     admin_message: >
       The reservation does not fit into one of the budgets that apply. The caller does not learn
       which one; the budgets and their state are in K16.
+    alert: none
+  - code: forbidden.reservation
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      K16 has no such reservation for this caller: only the component that made it can commit or release
+      it, and only its person can see it. Reservations are kept for 7 days after they end. If a commit
+      failed, its cost is missing in the budget and the reports; the caller's log has the amount.
+    alert: warning
+  - code: forbidden.data_request
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      K16 knows no access request with this ID, so it gives out no records. It learns of requests from
+      the events of K17; check whether K16 follows them (K16 LLD 4.3).
+    alert: warning
+  - code: conflict.state
+    status: 409
+    title: The reservation is not in a state that allows this
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      A released reservation cannot be committed, a committed one neither released nor committed with
+      other values. If a commit was refused, its cost is missing in the budget and the reports; the
+      caller has made two calls that contradict each other.
+    alert: warning
+  - code: conflict.exists
+    status: 409
+    title: There is one like it already
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The area already has a budget with the same scope, subject, period and kind, or a limit with the
+      same name. Change that one.
     alert: none

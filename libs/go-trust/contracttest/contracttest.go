@@ -1,7 +1,8 @@
 // Package contracttest checks that a unit fulfils the contracts it provides, without knowing what
 // the unit does (I-21): every operation answers as the contract says, takes only the callers the
-// contract names, leaves the reason of a refusal in the evidence chain, and stops during a halt. The
-// same test holds from the first start of a unit, when nothing is built yet, to the finished one.
+// contract names, leaves the reason of a refusal in the evidence chain, stops during a halt, and tells
+// K15 how it is without naming people. The same test holds from the first start of a unit, when
+// nothing is built yet, to the finished one.
 package contracttest
 
 import (
@@ -74,6 +75,7 @@ func Faults(t *testing.T, checked Unit) []string {
 	if err := started.Stop(); err != nil {
 		run.fault("the unit does not end in order: %v", err)
 	}
+	run.telemetry()
 	return run.faults
 }
 
@@ -105,6 +107,20 @@ func (c *checks) operations() []*contract.Operation {
 	return slices.DeleteFunc(all, func(operation *contract.Operation) bool {
 		return operation.Callers() == contract.External
 	})
+}
+
+// telemetry checks what the unit has told K15: its state and its requests, and never who asked.
+func (c *checks) telemetry() {
+	reported := c.kernel.Collector.Reported(c.Component.Workload)
+	prefix := "mycelvion." + c.Component.Number() + "."
+	for _, name := range []string{"ready", "requests.duration"} {
+		if !strings.Contains(reported, prefix+name) {
+			c.fault("the unit does not report %s to K15", prefix+name)
+		}
+	}
+	if strings.Contains(reported, person) {
+		c.fault("the unit tells K15 who has asked")
+	}
 }
 
 // workloads returns every name a caller can have, first those that may call the operation.

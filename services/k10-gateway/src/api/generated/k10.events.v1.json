@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k10-events.asyncapi.yaml by tools/contracts/generate.py",
  "contract": "k10.events.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "k05",
   "k09",
@@ -14,6 +14,11 @@
    "message": "k10.provider.state",
    "subject": "mycelvion.k10.providers",
    "schema": "event.providers.state"
+  },
+  {
+   "message": "k10.provider.changed",
+   "subject": "mycelvion.k10.providers",
+   "schema": "event.providers.changed"
   },
   {
    "message": "k10.model.changed",
@@ -127,6 +132,40 @@
     "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
     "type": "string",
     "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "event.providers.changed": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k10-events.CloudEvent"
+     },
+     {
+      "properties": {
+       "data": {
+        "type": "object",
+        "required": [
+         "provider",
+         "state",
+         "evidence"
+        ],
+        "properties": {
+         "provider": {
+          "type": "string"
+         },
+         "state": {
+          "type": "string",
+          "enum": [
+           "available",
+           "withdrawn"
+          ]
+         },
+         "evidence": {
+          "$ref": "#/$defs/common.EvidenceRef"
+         }
+        }
+       }
+      }
+     }
+    ]
    },
    "event.models.changed": {
     "allOf": [

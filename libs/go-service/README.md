@@ -11,6 +11,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
 | `config` | Reads settings from the environment and reports all faults together |
 | `companion` | Stands in front of a program that is not ours and has its identity in the installation |
+| `telemetry` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
 | `servicetest` | An installation inside a test process, with real certificates and connections |
 | `unittest` | A small unit inside a test, for libraries that work within the frame of a unit |
 | `trial` | One call of an operation with a sample message, for tests that know only the contract |
@@ -34,12 +35,15 @@ A request passes these checks in this order; the first that fails gives the code
 
 The caller learns only the class and a reference. Codes with `evidence: true` in the error catalogue go into the evidence chain through `Settings.Recorder` before the answer leaves, unless the handler has already written an entry; if that fails, the answer is `halted.evidence`. Operations that people need to see or end a halt are named in `Provided.DuringHalt`.
 
+A stream ends when its caller leaves, its deadline passes, the unit stops, or a halt covers the call: while it runs, the gate is asked every second. `WhileOpen` does the same for any other work that takes long. A stream that fails after it has begun ends with the event `error`, if its contract has one; the reason is evidenced and logged like that of a refused call. For the client it is an error of the provider, as if the call had been refused.
+
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `errors.reasons.v1` | 0.4 | the codes above |
-| Interface catalogue, sections 2 to 5 | 1.8 | implemented |
+| `k15.telemetry.v1` | 0.2 | embedded: the names and values that may leave a unit |
+| Interface catalogue, sections 2 to 5 | 1.9 | implemented |
 
 ## Run locally
 
@@ -64,11 +68,16 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 | `MYCELVION_<KNN>_K22_CREDENTIAL_FILE` | – | File with the single-use enrolment credential |
 | `MYCELVION_<KNN>_K22_BUNDLE_KEY_FILE` | – | PEM file with the key that verifies the trust bundle |
 | `MYCELVION_<KNN>_STATE_DIR` | none | Directory on a memory file system of this unit; keeps its certificate over a restart of the process |
+| `MYCELVION_<KNN>_K15_COLLECTOR_ADDRESS` | none | https address of the collector of K15; without it nobody observes the unit, and its health report says so |
+| `MYCELVION_<KNN>_TELEMETRY_INTERVAL` | `10s` | Longest time between two reports to the collector, 1 second to 5 minutes |
 
 ## Operations
 
 - `/livez`, `/readyz` and `/version` on the health listener; the program argument `-health` asks the running unit and ends with 0 or 1, for images without a shell.
 - One log line per request: operation, caller, run, trace, status, duration, code and origin. Never content.
+- An attribute whose name is not in the contract `k15.telemetry.v1` does not get into the log. The line names it in `left_out`. A new name is added to the contract first.
+- Every unit reports to K15: `requests.duration` by operation, caller and code; `calls.duration` by provider, operation and code; `ready`, `notices`, `certificate.remaining`, `process.memory` and `process.tasks`; and each request and call as a step of its run. A unit adds its own measurements through `Base.Telemetry`.
+- When the collector does not answer, the unit goes on. It keeps at most 5,000 steps and 5,000 lines, counts what it loses in `telemetry.lost`, and has a notice in its health report.
 - During the start `/readyz` names the component the unit waits for. When a part of the unit ends, the unit ends and names the part.
 - `notices` in the health report are faults that need an administrator although the unit still does its work, e.g. a missing connection to the event transport.
 
@@ -76,6 +85,6 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 
 - The caller's name comes from its certificate, never from a header.
 - Limits: 1 MB per request, 256 requests and 256 streams at a time, 64 KB of headers and 16 KB per header; a unit can lower or raise the first three. A full unit refuses at once.
-- An error answer names the field that does not fit, never its value. The cause stays in the log.
-- A companion lets in only the workloads that use its program and records everyone else. It is the only way to the program; whoever runs the program makes sure of that.
+- An error answer names the field that does not fit, never its value. The cause stays in the log, where pseudonyms of people and e-mail addresses are covered.
+- A companion lets in only the workloads that use its program and records everyone else. It tells the program the caller in the header `Mycelvion-Caller`, whatever the caller has written there. It is the only way to the program; whoever runs the program makes sure of that.
 - A client uses an answer only when it matches the provider's contract, and does not follow redirects. In a stream it checks every event and ends the stream when nothing comes for longer than the caller allows.
