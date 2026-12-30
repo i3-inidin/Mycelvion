@@ -3,7 +3,7 @@
 title: K15 names in telemetry
 x-mycelvion-contract: k15.telemetry.v1
 x-mycelvion-consumers: [all]
-version: 0.11.0
+version: 0.12.0
 description: >
   The names under which a unit may report something. A unit leaves out everything else, also in the log
   of its container, and the collector does it once more. Every name is added here first, with the question
@@ -187,6 +187,13 @@ own:
     unit: "s"
     attributes: [kind]
     holds: Time since the oldest halt in force of a scope was ordered, 0 without one
+  - name: k14.confirmations.waiting
+    form: level
+    unit: "{confirmation}"
+    attributes: [kind]
+    holds: >-
+      Halts and releases of the installation that take effect only when a second person confirms them;
+      the kind is halt or release. An instance that cannot vouch for the halts does not report any number
   - name: k16.budgets.used
     form: level
     unit: "1"

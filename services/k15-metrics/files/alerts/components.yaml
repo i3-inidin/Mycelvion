@@ -18,6 +18,13 @@ groups:
         annotations:
           summary: "Halts in force with the scope {{ $labels.kind }}: {{ $value }}"
 
+      # Two people have to agree within ten minutes, and nobody else tells the second one (K14 LLD 3.3, 3.4).
+      - alert: SecondPersonNeeded
+        expr: max by (kind) (mycelvion_k14_confirmations_waiting) > 0
+        labels: { level: page }
+        annotations:
+          summary: "The {{ $labels.kind }} of the installation waits for a second person, at most ten minutes"
+
       - alert: AreaBudgetNearlyUsed
         expr: max by (area, kind) (mycelvion_k16_budgets_used_ratio) >= 0.9
         labels: { level: warning }
