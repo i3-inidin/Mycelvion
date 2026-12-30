@@ -12,7 +12,7 @@ This is a program that is not ours: [Grafana](https://github.com/grafana/grafana
 
 | Dashboard | Question |
 |---|---|
-| `overview` | Does the platform work, and what does not? Alerts, halts, requests, errors, budgets, certificates |
+| `overview` | Does the platform work, and what does not? Alerts, halts, requests, errors, budgets, certificates, and what was unusual |
 | `unit` | How is one unit? Its state, its requests and calls with their errors, its events, its warnings in the log |
 | `run` | What has a run caused, and where did it fail first? Log lines of all units, traces and their steps |
 | `times` | How long does the platform take, compared with the targets in the designs? |

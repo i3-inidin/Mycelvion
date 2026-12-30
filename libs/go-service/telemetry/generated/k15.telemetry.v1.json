@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/k15-telemetry.yaml by tools/contracts/generate.py",
  "contract": "k15.telemetry.v1",
- "version": "0.7.0",
+ "version": "0.8.0",
  "consumers": [
   "all"
  ],
@@ -11,7 +11,7 @@
   "x-mycelvion-consumers": [
    "all"
   ],
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "The names under which a unit may report something. A unit leaves out everything else, also in the log of its container, and the collector does it once more. Every name is added here first, with the question whether it can ever hold content or a person. The value of a measurement or a step is a name or a reference of at most 128 characters without spaces. Every other text is covered: pseudonyms of people and e-mail addresses become [person]. The place says where a name may stand: all are measurements, steps and log lines; steps are steps and log lines; logs are log lines only. The store keeps a series for every combination of values that a measurement has, so a name whose values never come back, such as a run, has no place there.\n",
   "sender": [
    {
@@ -427,6 +427,23 @@
      "kind"
     ],
     "holds": "Time since the oldest halt in force was ordered, by scope"
+   },
+   {
+    "name": "k15.baseline.days",
+    "form": "level",
+    "unit": "{day}",
+    "attributes": [],
+    "holds": "Days before this one that k15-anomaly can compare with; it finds nothing with fewer than three"
+   },
+   {
+    "name": "k15.anomalies.found",
+    "form": "counter",
+    "unit": "{anomaly}",
+    "attributes": [
+     "kind",
+     "outcome"
+    ],
+    "holds": "Findings of k15-anomaly, by their dimension (agent, tool, action_type, component) and by what there was too much of (refused, failed)"
    },
    {
     "name": "k16.budgets.used",
