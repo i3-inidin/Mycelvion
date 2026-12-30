@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.13.0
+version: 0.14.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -116,7 +116,8 @@ system_purposes:
   - id: system.verification-keys
     description: Get the public keys that tokens and signatures are checked with (K02, K18)
   - id: system.revocations
-    description: Follow the list of revoked identities of K02
+    description: >
+      Follow the lists of revoked identities of K02 and of revoked action tokens of K19, and act on them
   - id: system.secret-read
     description: Read a credential the component itself holds (K18 LLD part 3)
   - id: system.feature-state

@@ -210,7 +210,7 @@
    },
    {
     "id": "system.revocations",
-    "description": "Follow the list of revoked identities of K02"
+    "description": "Follow the lists of revoked identities of K02 and of revoked action tokens of K19, and act on them\n"
    },
    {
     "id": "system.secret-read",

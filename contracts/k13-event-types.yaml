@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.40.0
+version: 0.41.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -526,13 +526,16 @@ types:
       jti: { type: id }
       result: { type: code, values: [consumed, mismatch, expired, invalid] }
   h.token.revoked:
-    version: 1
+    version: 2
     writers: [k19]
     fields:
-      jti: { type: id }
-      scope: { type: code }
-      reason: { type: code }
+      jti: { type: id, note: "for one token; several have scope and count" }
+      scope: { type: code, values: [token, installation, area, principal, agent, runtime, delegation, plan, task, action_type, tool, key] }
+      target: { type: ref, note: "missing for token, installation and principal; K02 names the person in its own entry" }
+      reason: { type: code, values: [withdrawn, halt, delegation_revoked, runtime_stopped, plan_closed, identity_revoked, key_locked, restore, replaced] }
       count: { type: number }
+      revision: { type: number, note: "number of the revocation; a higher one here than in the ledger shows that the ledger has lost data (K19 LLD 6)" }
+      epoch: { type: number, note: "the new epoch, if this revocation began one" }
   h.execution:
     version: 4
     writers: [k11]

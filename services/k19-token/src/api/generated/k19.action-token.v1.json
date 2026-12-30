@@ -1,11 +1,10 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k19-action-token.openapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k14-halt.schemas.yaml contracts/k19-action-token.openapi.yaml by tools/contracts/generate.py",
  "contract": "k19.action-token.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k11",
   "k14",
-  "k02",
   "k20"
  ],
  "operations": [
@@ -13,12 +12,15 @@
    "id": "issue",
    "method": "POST",
    "path": "/v1/tokens",
-   "summary": "",
+   "summary": "Issue the token for one attempt of a plan step",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k11"
    ],
    "parameters": [
     {
@@ -50,6 +52,9 @@
     "201": {
      "application/json": "op.issue.201"
     },
+    "400": {
+     "application/problem+json": "op.issue.400"
+    },
     "403": {
      "application/problem+json": "op.issue.403"
     },
@@ -65,12 +70,15 @@
    "id": "getTokenState",
    "method": "GET",
    "path": "/v1/tokens/{jti}",
-   "summary": "",
+   "summary": "State of a token; it answers during a halt too",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k11",
+    "k20"
    ],
    "parameters": [
     {
@@ -78,6 +86,18 @@
      "in": "path",
      "required": true,
      "schema": "op.getTokenState.parameter.jti"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getTokenState.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getTokenState.parameter.Mycelvion-Run"
     }
    ],
    "request": null,
@@ -85,8 +105,17 @@
     "200": {
      "application/json": "op.getTokenState.200"
     },
+    "400": {
+     "application/problem+json": "op.getTokenState.400"
+    },
+    "403": {
+     "application/problem+json": "op.getTokenState.403"
+    },
     "404": {
      "application/problem+json": "op.getTokenState.404"
+    },
+    "503": {
+     "application/problem+json": "op.getTokenState.503"
     }
    }
   },
@@ -94,12 +123,14 @@
    "id": "consume",
    "method": "POST",
    "path": "/v1/tokens/{jti}/consume",
-   "summary": "Atomic consumption before execution; mismatches change nothing",
+   "summary": "Use a token up, immediately before the execution",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k11"
    ],
    "parameters": [
     {
@@ -107,6 +138,12 @@
      "in": "path",
      "required": true,
      "schema": "op.consume.parameter.jti"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.consume.parameter.Mycelvion-Purpose"
     },
     {
      "name": "Mycelvion-Run",
@@ -125,6 +162,12 @@
     "200": {
      "application/json": "op.consume.200"
     },
+    "400": {
+     "application/problem+json": "op.consume.400"
+    },
+    "403": {
+     "application/problem+json": "op.consume.403"
+    },
     "409": {
      "application/problem+json": "op.consume.409"
     },
@@ -137,12 +180,15 @@
    "id": "revoke",
    "method": "POST",
    "path": "/v1/tokens/{jti}/revoke",
-   "summary": "",
+   "summary": "Revoke one token; it works during a halt too",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k11",
+    "k14"
    ],
    "parameters": [
     {
@@ -150,6 +196,12 @@
      "in": "path",
      "required": true,
      "schema": "op.revoke.parameter.jti"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.revoke.parameter.Mycelvion-Purpose"
     },
     {
      "name": "Mycelvion-Run",
@@ -167,6 +219,62 @@
    "responses": {
     "200": {
      "application/json": "op.revoke.200"
+    },
+    "400": {
+     "application/problem+json": "op.revoke.400"
+    },
+    "403": {
+     "application/problem+json": "op.revoke.403"
+    },
+    "404": {
+     "application/problem+json": "op.revoke.404"
+    },
+    "503": {
+     "application/problem+json": "op.revoke.503"
+    }
+   }
+  },
+  {
+   "id": "listRevocations",
+   "method": "GET",
+   "path": "/v1/revocations",
+   "summary": "Current epoch and the revoked tokens that have not expired yet",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k11",
+    "k20"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRevocations.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listRevocations.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listRevocations.200"
+    },
+    "400": {
+     "application/problem+json": "op.listRevocations.400"
+    },
+    "403": {
+     "application/problem+json": "op.listRevocations.403"
+    },
+    "503": {
+     "application/problem+json": "op.listRevocations.503"
     }
    }
   },
@@ -174,14 +282,22 @@
    "id": "revokeBulk",
    "method": "POST",
    "path": "/v1/revocations",
-   "summary": "Revoke all open tokens matching a scope (K14, K02)",
+   "summary": "Revoke all open tokens a halt applies to; it works during a halt too",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
+   "consumers": [
+    "k14"
+   ],
    "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.revokeBulk.parameter.Mycelvion-Purpose"
+    },
     {
      "name": "Mycelvion-Run",
      "in": "header",
@@ -198,6 +314,15 @@
    "responses": {
     "200": {
      "application/json": "op.revokeBulk.200"
+    },
+    "400": {
+     "application/problem+json": "op.revokeBulk.400"
+    },
+    "403": {
+     "application/problem+json": "op.revokeBulk.403"
+    },
+    "503": {
+     "application/problem+json": "op.revokeBulk.503"
     }
    }
   }
@@ -205,15 +330,291 @@
  "schemas": {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+   "k19-action-token.IssueRequest": {
+    "type": "object",
+    "required": [
+     "decision",
+     "question",
+     "runtime_key"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "description": "Decision K11 has signed for the declaration (k11.decision.v1), at most 60 seconds old. Action, tool, target, parameter hash, longest lifetime and the decisions behind it come from it.\n",
+      "$ref": "#/$defs/common.Signature"
+     },
+     "question": {
+      "description": "The question K11 asked K03 for this decision. K19 asks it once more with the token of this call, because a decision of K03 cannot be looked up (K03 LLD, L03-7).\n",
+      "$ref": "#/$defs/k03-decision.DecisionRequest"
+     },
+     "runtime_key": {
+      "description": "Thumbprint (RFC 7638) of the key the agent's step token was bound to; it becomes cnf of the action token. The access token of this call cannot name it, because an exchanged token is bound to the key of K11 (RFC 9449). Only K11 compares it again, before it executes.\n",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+     },
+     "retry_of": {
+      "description": "Only for attempt 2, and then required: the K13 entry t.step of the first attempt, with result failed, or unresolved on an idempotent tool (ADR-0034). K19 answers k19.conflict.outcome_unresolved while the token of the first attempt is still open.\n",
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.Signature": {
+    "description": "JWS per RFC 7515, compact or detached (empty payload).",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+$"
+   },
+   "k03-decision.DecisionRequest": {
+    "description": "A question about one resource. A member that is not listed here is refused: it could be one that restricts, and an older K03 must not overlook it.\n",
+    "type": "object",
+    "required": [
+     "action",
+     "resource"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "$ref": "#/$defs/k03-decision.Action"
+     },
+     "resource": {
+      "$ref": "#/$defs/k03-decision.Resource"
+     },
+     "data_class": {
+      "description": "Highest data class of the request's inputs; without it model.use is refused",
+      "$ref": "#/$defs/k03-decision.DataClass"
+     },
+     "amount_cents": {
+      "description": "Amount of a typed action; its currency is that of the target",
+      "type": "integer",
+      "minimum": 0
+     },
+     "second_person": {
+      "description": "The request is the approval by a second person",
+      "type": "boolean"
+     },
+     "action_type": {
+      "$ref": "#/$defs/k03-decision.ActionType"
+     },
+     "session": {
+      "$ref": "#/$defs/k03-decision.SessionFlags"
+     },
+     "channel": {
+      "$ref": "#/$defs/k03-decision.Channel"
+     },
+     "task_grant": {
+      "description": "Task grant of the agent's step (ADR-0020)",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
+   },
+   "k03-decision.Action": {
+    "description": "Cedar action id from k03.policy-schema.v1, e.g. read, model.use, mail.send",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_.-]{0,62}$"
+   },
+   "k03-decision.Resource": {
+    "type": "object",
+    "required": [
+     "type",
+     "id"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "type": {
+      "description": "Entity type of k03.policy-schema.v1; the ID of each type is in K03 LLD 4.1",
+      "type": "string",
+      "enum": [
+       "Document",
+       "KnowledgeSpace",
+       "KnowledgeScope",
+       "PersonalStore",
+       "Model",
+       "ModelCatalogue",
+       "Target",
+       "Group",
+       "Agent",
+       "ExternalAgent",
+       "RegistryEntry",
+       "Feature",
+       "Secret",
+       "HaltScope",
+       "PolicySet",
+       "AuditScope",
+       "CostScope"
+      ]
+     },
+     "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+     },
+     "attributes": {
+      "$ref": "#/$defs/k03-decision.ResourceAttributes"
+     }
+    }
+   },
+   "k03-decision.ResourceAttributes": {
+    "description": "What the caller knows about the resource from its own records, named as in the entity of k03.policy-schema.v1 (K03 LLD 4.1 lists them per type). People are given by their pseudonym, groups and areas by their ID. A missing mandatory attribute, one that the entity does not have, and a value of another kind are refused as invalid.request: K03 never decides about something it does not understand. Facts about people come from K02 and are never sent.\n",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "data_class": {
+      "$ref": "#/$defs/k03-decision.DataClass"
+     },
+     "data_classes": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/$defs/k03-decision.DataClass"
+      }
+     },
+     "owner": {
+      "description": "Pseudonym of the owner; for a Secret the workload name of its holder",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "responsible": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "readers": {
+      "$ref": "#/$defs/k03-decision.GroupList"
+     },
+     "reader_persons": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Pseudonym"
+      }
+     },
+     "writers": {
+      "$ref": "#/$defs/k03-decision.GroupList"
+     },
+     "person": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+     },
+     "kind": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+     },
+     "reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+     },
+     "location": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "risk_class": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "state": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "autonomy_ceiling": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "listed": {
+      "type": "boolean"
+     },
+     "domain": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253
+     },
+     "scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     }
+    }
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k03-decision.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
+   "k02-identity.Pseudonym": {
+    "$ref": "#/$defs/k02-access-token.Pseudonym"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "k03-decision.GroupList": {
+    "description": "Groups by the object ID of the IDM (K02 LLD 6.3)",
+    "type": "array",
+    "maxItems": 5000,
+    "items": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 256
+    }
+   },
+   "k03-decision.ActionType": {
+    "description": "For the actions package.write, package.change and package.delete: the action type of the package, e.g. hr.leave-request (ADR-0023)\n",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_.-]{0,126}$"
+   },
+   "k03-decision.SessionFlags": {
+    "description": "What an agent session has touched so far, from the header Mycelvion-Session that the session proxy sets (K06 LLD 4, I-07). The crossing passes on all three or none.\n",
+    "type": "object",
+    "required": [
+     "untrusted_input",
+     "sensitive_data",
+     "external_effect"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "untrusted_input": {
+      "type": "boolean"
+     },
+     "sensitive_data": {
+      "type": "boolean"
+     },
+     "external_effect": {
+      "type": "boolean"
+     }
+    }
+   },
+   "k03-decision.Channel": {
+    "description": "Way of the request into the installation; only if the caller knows it",
+    "type": "string",
+    "enum": [
+     "web",
+     "teams",
+     "mcp",
+     "rest",
+     "slack",
+     "background"
+    ]
+   },
    "common.Id": {
     "description": "UUIDv7 per RFC 9562.",
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
-   },
-   "k02-identity.PlanStepRef": {
-    "description": "One step of a task plan, form <plan id>/<step number>.",
-    "type": "string",
-    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/[1-9][0-9]{0,1}$"
    },
    "common.EvidenceRef": {
     "description": "Reference to an entry in the evidence chain (K13).",
@@ -238,78 +639,10 @@
     "type": "string",
     "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
    },
-   "common.Signature": {
-    "description": "JWS per RFC 7515, compact or detached (empty payload).",
-    "type": "string",
-    "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+$"
-   },
    "op.issue.request": {
-    "type": "object",
-    "required": [
-     "declaration",
-     "plan_step",
-     "params",
-     "decisions"
-    ],
-    "properties": {
-     "declaration": {
-      "$ref": "#/$defs/common.Id"
-     },
-     "plan_step": {
-      "$ref": "#/$defs/k02-identity.PlanStepRef"
-     },
-     "retry_of": {
-      "description": "Only for the one retry of the step: the K13 entry t.step of the first attempt, with result failed, or unresolved on an idempotent tool (ADR-0034). For any other unresolved write K19 answers 409 until K11 has resolved it per the tool's outcome guarantee; unknown and blocked are never retried; a second failure closes the plan. K19 checks sequence and hash against K13 (ADR-0038).",
-      "$ref": "#/$defs/common.EvidenceRef"
-     },
-     "params": {
-      "$ref": "#/$defs/common.Hash"
-     },
-     "frame": {
-      "type": "object",
-      "properties": {
-       "resources": {
-        "type": "string"
-       },
-       "max_calls": {
-        "type": "integer"
-       },
-       "max_items": {
-        "type": "integer"
-       }
-      }
-     },
-     "decisions": {
-      "type": "object",
-      "required": [
-       "k03",
-       "k16",
-       "k11"
-      ],
-      "properties": {
-       "k03": {
-        "$ref": "#/$defs/common.Id"
-       },
-       "k16": {
-        "$ref": "#/$defs/common.Id"
-       },
-       "k11": {
-        "description": "Signed rulebook decision (JWS, key k11.decision)",
-        "$ref": "#/$defs/common.Signature"
-       },
-       "approval": {
-        "$ref": "#/$defs/common.Id"
-       }
-      }
-     }
-    }
+    "$ref": "#/$defs/k19-action-token.IssueRequest"
    },
-   "common.Timestamp": {
-    "description": "RFC 3339 in UTC with milliseconds.",
-    "type": "string",
-    "format": "date-time"
-   },
-   "op.issue.201": {
+   "k19-action-token.IssuedToken": {
     "type": "object",
     "required": [
      "token",
@@ -331,6 +664,14 @@
       "$ref": "#/$defs/common.EvidenceRef"
      }
     }
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.issue.201": {
+    "$ref": "#/$defs/k19-action-token.IssuedToken"
    },
    "common.Problem": {
     "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
@@ -434,6 +775,9 @@
      }
     }
    },
+   "op.issue.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.issue.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -458,13 +802,15 @@
     "required": [
      "jti",
      "state",
-     "epoch"
+     "epoch",
+     "expires"
     ],
     "properties": {
      "jti": {
       "$ref": "#/$defs/common.Id"
      },
      "state": {
+      "description": "reserved: can be used once; consumed: used up; invalid: revoked or expired",
       "type": "string",
       "enum": [
        "reserved",
@@ -472,24 +818,60 @@
        "invalid"
       ]
      },
-     "epoch": {
-      "type": "integer"
+     "reason": {
+      "description": "Why a token is invalid; missing when its time is over",
+      "$ref": "#/$defs/k19-action-token.RevocationReason"
      },
-     "remaining_calls": {
-      "type": "integer"
+     "epoch": {
+      "$ref": "#/$defs/k19-action-token.Epoch"
      },
      "expires": {
       "$ref": "#/$defs/common.Timestamp"
      }
     }
    },
+   "k19-action-token.RevocationReason": {
+    "description": "withdrawn: by K11; halt: by K14; delegation_revoked, runtime_stopped, plan_closed, identity_revoked: events of K02; key_locked, restore: events of K18, or data lost by the ledger; replaced: the token never left K19, and a later decision for the same attempt took its place\n",
+    "type": "string",
+    "enum": [
+     "withdrawn",
+     "halt",
+     "delegation_revoked",
+     "runtime_stopped",
+     "plan_closed",
+     "identity_revoked",
+     "key_locked",
+     "restore",
+     "replaced"
+    ]
+   },
+   "k19-action-token.Epoch": {
+    "description": "Epoch of the ledger. Every later one is higher; tokens of an earlier one are invalid (K19 LLD 6)\n",
+    "type": "integer",
+    "minimum": 0
+   },
    "op.getTokenState.200": {
     "$ref": "#/$defs/k19-action-token.TokenState"
+   },
+   "op.getTokenState.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getTokenState.403": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.getTokenState.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getTokenState.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getTokenState.parameter.jti": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getTokenState.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getTokenState.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
    "op.consume.request": {
@@ -497,19 +879,22 @@
     "required": [
      "params"
     ],
+    "additionalProperties": false,
     "properties": {
      "params": {
-      "$ref": "#/$defs/common.Hash",
-      "description": "Hash K11 computed itself"
-     },
-     "items": {
-      "type": "integer",
-      "description": "For read frames, items consumed by this use"
+      "description": "Hash of the parameters K11 is about to execute, computed anew (K11 LLD 2.2)",
+      "$ref": "#/$defs/common.Hash"
      }
     }
    },
    "op.consume.200": {
     "$ref": "#/$defs/k19-action-token.TokenState"
+   },
+   "op.consume.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.consume.403": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.consume.409": {
     "$ref": "#/$defs/common.Problem"
@@ -520,6 +905,9 @@
    "op.consume.parameter.jti": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.consume.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
    "op.consume.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
@@ -528,15 +916,14 @@
     "required": [
      "reason"
     ],
+    "additionalProperties": false,
     "properties": {
      "reason": {
+      "description": "withdrawn: K11, the declaration was withdrawn or ended; halt: K14",
       "type": "string",
       "enum": [
        "withdrawn",
-       "halt",
-       "delegation_revoked",
-       "runtime_killed",
-       "key_locked"
+       "halt"
       ]
      }
     }
@@ -544,46 +931,152 @@
    "op.revoke.200": {
     "$ref": "#/$defs/k19-action-token.TokenState"
    },
+   "op.revoke.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revoke.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revoke.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revoke.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.revoke.parameter.jti": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.revoke.parameter.Mycelvion-Purpose": {
+    "type": "string"
    },
    "op.revoke.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "op.listRevocations.200": {
+    "type": "object",
+    "required": [
+     "epoch",
+     "revoked",
+     "as_of"
+    ],
+    "properties": {
+     "epoch": {
+      "$ref": "#/$defs/k19-action-token.Epoch"
+     },
+     "revoked": {
+      "description": "jti of every token that was revoked and has not expired yet",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "as_of": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.listRevocations.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRevocations.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRevocations.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listRevocations.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listRevocations.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k14-halt.Target": {
+    "description": "What exactly is halted: the area, the pseudonym of the agent, the tool, the action type, the run of the task, the jti of the token, or the key with its version. Installation and system have none.\n",
+    "type": "string",
+    "maxLength": 256,
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@[0-9]+)?$"
+   },
    "op.revokeBulk.request": {
     "type": "object",
     "required": [
-     "scope"
+     "scope",
+     "reason"
     ],
+    "additionalProperties": false,
     "properties": {
      "scope": {
+      "description": "Scope of the halt in k14.halt.v1; task is a run",
       "type": "string",
       "enum": [
        "installation",
        "area",
        "agent",
-       "runtime",
-       "delegation",
        "task",
        "action_type",
        "tool"
       ]
      },
      "target": {
-      "type": "string"
+      "description": "What the halt applies to; a tool without a version means every version",
+      "$ref": "#/$defs/k14-halt.Target"
      },
      "reason": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+       "halt"
+      ]
      }
-    }
+    },
+    "oneOf": [
+     {
+      "properties": {
+       "scope": {
+        "const": "installation"
+       },
+       "target": false
+      }
+     },
+     {
+      "properties": {
+       "scope": {
+        "enum": [
+         "area",
+         "agent",
+         "task",
+         "action_type",
+         "tool"
+        ]
+       }
+      },
+      "required": [
+       "target"
+      ]
+     }
+    ]
    },
    "op.revokeBulk.200": {
     "type": "object",
+    "required": [
+     "revoked"
+    ],
     "properties": {
      "revoked": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 0
      }
     }
+   },
+   "op.revokeBulk.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeBulk.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeBulk.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.revokeBulk.parameter.Mycelvion-Purpose": {
+    "type": "string"
    },
    "op.revokeBulk.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
