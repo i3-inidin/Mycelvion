@@ -2,8 +2,81 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k17.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.1.0
+version: 0.2.0
 description: >
-  Co-determination and data protection has no errors of its own yet. Codes that every component
-  has are in error-reasons.yaml.
-errors: []
+  Errors of data requests and legal holds (K17 LLD 3). Codes that every component has are in
+  error-reasons.yaml.
+errors:
+  - code: invalid.person
+    status: 400
+    title: This person cannot be named here
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      K02 does not know the pseudonym, has erased the person, or the person is not in the area of the
+      caller. Nothing was opened and nothing is held. Take the pseudonym from the directory of K02.
+    alert: none
+  - code: invalid.holder
+    status: 400
+    title: This component keeps no data of people
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The component is not in the holder registry (contract k17.holders.v1), or it has no part in this
+      request.
+    alert: none
+  - code: forbidden.holder
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      A component confirmed a request in which K17 did not ask it. Requests ask the holders that were in
+      the registry when they were opened; check the versions of K17 and of the component.
+    alert: warning
+  - code: forbidden.second_person
+    status: 403
+    title: Another person has to do this
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      Whoever proposed a legal hold or its release tried to confirm it. Another person with the action
+      legal-hold.manage has to do that (K17 LLD 3.1).
+    alert: none
+  - code: conflict.open
+    status: 409
+    title: There is an open request of this kind already
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      A person has one open request of each kind at most. The open one is in the list of requests.
+    alert: none
+  - code: conflict.confirmed
+    status: 409
+    title: This part was confirmed already
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      A holder sent another confirmation after a final one, or the request has ended. K17 keeps the first.
+      If the holder has found more data since, the person has to open a new request.
+    alert: warning
+  - code: conflict.state
+    status: 409
+    title: This does not fit the state
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The request or the legal hold is in another state than the action needs, e.g. there is no proof
+      package before a request is complete, and nothing to settle before a holder has left something open.
+    alert: none
+  - code: conflict.export_over
+    status: 409
+    title: The time to fetch the data is over
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      The data of an access request can be fetched for seven days after its completion. The person can open
+      a new request.
+    alert: none
