@@ -59,4 +59,4 @@ A program with this library sets `tlsauth=pq` in the `godebug` block of its `go.
 - A role signs in with certificate **and** password: certificates of the installation have an empty subject, and PostgreSQL maps only the subject to a role. The password is not bound to the TLS channel, because that binding is not defined for ML-DSA signatures (RFC 5929).
 - Settings that PostgreSQL clients read from their own variables do not decide where a unit connects.
 - An error answer never carries text of the database; it stays in the log.
-- A key of `once` belongs to the component, the person and the agent that sent it; nobody gets an answer meant for someone else. Answers are stored as they were sent, so an operation whose answer must not be kept in the clear does not use the package.
+- A key of `once` belongs to the component, the person and the agent that sent it; nobody gets an answer meant for someone else. Answers are stored as they were sent, so an operation whose answer must not be kept in the clear does not use the package. When the data of a person is erased, `once.Erase` removes what is remembered of their requests.

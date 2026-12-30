@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Post-quantum TLS connection to PostgreSQL, numbered schema steps, and transactions whose failures carry the unit's reason.
 - Outbox for evidence entries and events that belong to a change.
 - Steps of an outbox for one kind of messages, which write the next message together with the removal of the first.
-- Repeated requests: `once` answers a repeat with the answer of the first request.
+- Repeated requests: `once` answers a repeat with the answer of the first request, and forgets a person whose data is
+  erased.
 - PostgreSQL server in a container for tests.
 - Measurements: connections in use and their limit, and the age of the oldest message that waits in an outbox.

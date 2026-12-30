@@ -179,6 +179,35 @@ func TestRequestsAtTheSameTimeAreCarriedOutOnce(t *testing.T) {
 	}
 }
 
+func TestNothingIsRememberedOfAnErasedPerson(t *testing.T) {
+	orders := newDesk(t)
+	for _, somebody := range []string{person, another} {
+		if _, err := orders.ask(request(somebody, "a", "one"), orders.work); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, wanted := range []bool{true, false} {
+		err := orders.store.Write(t.Context(), func(tx pgx.Tx) error {
+			found, err := once.Erase(t.Context(), tx, person)
+			if found != wanted {
+				t.Errorf("there was something: %t instead of %t", found, wanted)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, somebody := range []string{person, another} {
+		if _, err := orders.ask(request(somebody, "a", "one"), orders.work); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if done := orders.done.Load(); done != 3 {
+		t.Errorf("carried out %d times", done)
+	}
+}
+
 func TestAKeyIsFreeAfterADay(t *testing.T) {
 	orders := newDesk(t)
 	for _, key := range []string{"a", "b"} {
