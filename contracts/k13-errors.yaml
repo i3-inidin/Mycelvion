@@ -22,11 +22,11 @@ errors:
     reaction: halt
     person_message: paused
     admin_message: >
-      The log or its index cannot be written, or K13 has just started and could not yet compare the
-      log with the last signed checkpoint. The readiness report of k13-acceptor names the cause. Check
-      the volume and the database of K13: free space, rights, connection; after a start also whether
-      k13-checkpoint and K18 answer. K13 looks again by itself and goes on as soon as it can; until
-      then K14 halts the crossings.
+      The log or its index cannot be written, or K13 has just started and could not compare the log
+      with the last signed checkpoint yet. The readiness report of k13-acceptor names the cause. Check
+      the volume and the database of K13 (space, rights, connection), after a start also whether
+      k13-checkpoint and K18 answer. K13 goes on by itself as soon as it can; until then K14 halts the
+      crossings.
     alert: page
   - code: halted.consistency
     status: 503
