@@ -86,7 +86,7 @@ $defs:
       version: { $ref: "#/$defs/SemVer" }
       manifest:
         type: object
-        description: "Per kind, see K04 LLD 2.1"
+        description: As the contract k04.manifest.v1 says for kind and origin
       change_note: { type: string, maxLength: 2000 }
       origin:
         description: >

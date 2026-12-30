@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k04-registry.openapi.yaml contracts/k04-registry.schemas.yaml by tools/contracts/generate.py",
  "contract": "k04.registry.v1",
- "version": "0.5.0",
+ "version": "0.5.1",
  "consumers": [
   "k01",
   "k02",
@@ -1548,7 +1548,7 @@
      },
      "manifest": {
       "type": "object",
-      "description": "Per kind, see K04 LLD 2.1"
+      "description": "As the contract k04.manifest.v1 says for kind and origin"
      },
      "change_note": {
       "type": "string",
