@@ -48,8 +48,8 @@ func (s *Stand) directories() []string {
 				needed = append(needed, kept(place, each))
 			}
 		}
-		if unit.Database {
-			needed = append(needed, "database/"+unit.First)
+		if unit.Keeper != "" {
+			needed = append(needed, "database/"+unit.Keeper)
 		}
 		if unit.Configuration != "" {
 			needed = append(needed, "configuration/"+unit.Workload)
@@ -70,8 +70,8 @@ func (s *Stand) documents() (map[string][]byte, error) {
 		"programs/" + databaseName + "/access.conf": []byte(access),
 	}
 	for _, unit := range s.installation.Units {
-		if unit.Database {
-			documents["database/"+unit.First+"/password"] = []byte(rand.Text())
+		if unit.Keeper != "" {
+			documents["database/"+unit.Keeper+"/password"] = []byte(rand.Text())
 		}
 		if unit.Configuration == "" {
 			continue

@@ -30,16 +30,20 @@ type Subject struct {
 type Unit struct {
 	Name     string `json:"unit"`
 	Workload string `json:"workload"`
-	// Part is set for every unit of a program but the first, First the workload of that first unit. It
-	// owns the database that all units of the program share.
+	// Part is set for every unit of a program but the first.
 	Part      string    `json:"part"`
-	First     string    `json:"-"`
 	Provides  []string  `json:"provides"`
 	Calls     []string  `json:"calls"`
 	Publishes string    `json:"publishes"`
 	Follows   []Subject `json:"follows"`
 	Watches   []Subject `json:"watches"`
-	Database  bool      `json:"database"`
+	// Database says that the unit or the first one of its program has a database, DatabaseOf names the
+	// workload of another unit that has it. Keeper follows from both: the workload of the unit whose
+	// database this one works with, or nothing.
+	Database   bool   `json:"database"`
+	DatabaseOf string `json:"database_of"`
+	Keeper     string `json:"-"`
+
 	Volumes   []Volume  `json:"volumes"`
 	Instances int       `json:"instances"`
 	Outside   string    `json:"outside"`
@@ -146,6 +150,18 @@ func read(repository fs.FS, name string) (Unit, error) {
 		unit.Program.Content, err = filesIn(repository, path.Join(service, "files"))
 	}
 	return unit, err
+}
+
+// keeper returns the workload of the unit whose database a unit works with. First has the workload of the
+// first unit of its program.
+func (u Unit) keeper(first string) string {
+	switch {
+	case u.DatabaseOf != "":
+		return u.DatabaseOf
+	case u.Database:
+		return first
+	}
+	return ""
 }
 
 // fileOf returns the name of the file that describes a part of a program, or the first unit of it.
