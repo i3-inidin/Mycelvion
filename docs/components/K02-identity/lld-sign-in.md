@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.3 (sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
+| **Version** | 30 Dec 2026, draft 0.4 (what the reconciler needs at the IDM, section 2; sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
 | **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
@@ -42,7 +42,7 @@ If the IDM cannot be asked or does not recognise K02, that is no refusal of the 
 
 | Setting | Value |
 |---|---|
-| Kind of client | Confidential, authorization code flow only, PKCE with S256 |
+| Kind of client | Confidential, authorization code flow with PKCE (S256); no other flow, except client credentials if the reconciler reads the directory |
 | Redirect address | `<address of K02>/v1/callback/<id of the connection>`, exactly this one |
 | How K02 proves itself | Signed JWT (`private_key_jwt`) with ES256; keys from `<address of K02>/v1/client-keys`. Copied keys stop working with the next rotation |
 | Subject | A claim that never changes and is never given to somebody else (part 1, 3.1) |
@@ -52,7 +52,27 @@ If the IDM cannot be asked or does not recognise K02, that is no refusal of the 
 
 The administrator gives the operator the issuer, the name of the client and the certificate of the authority behind the IDM's TLS certificate. The operator writes them into K02's configuration (part 1, 7.3).
 
-**Keycloak.** Its own claim for groups has paths, which change when somebody renames a group. Instead, each group gets an attribute with its identifier, and a mapper of the type "User Attribute" with aggregated values writes this attribute of all groups, and of the groups above them, into the claim `groups`. For Active Directory and LDAP the group mapper of the user federation fills the attribute with `objectGUID` or `entryUUID`. The tests of K02 set up a real Keycloak in this way.
+**For the reconciler** (part 1, 6.3) the same client may also read the directory of the IDM over SCIM 2.0:
+
+| Setting | Value |
+|---|---|
+| Token | Client credentials, with the same signed statement as in a sign-in; good for the directory and nothing else |
+| Rights | Read people and groups; no right to change anything |
+| A person | `id` or `externalId` is the identifier that a sign-in brings, `active` says whether they may sign in, `groups` has all groups, those above a group included |
+| A group | Its `value` in the list of a person is the identifier that a sign-in brings in the claim `groups` |
+| No longer there | A question about one person or one group by its identifier is answered with 404, or a search with an empty list |
+
+**Keycloak.** Its own claim for groups has paths, which change when somebody renames a group. Instead, each group gets an attribute with its identifier, and a mapper of the type "User Attribute" with aggregated values writes this attribute of all groups, and of the groups above them, into the claim `groups`. For Active Directory and LDAP the group mapper of the user federation fills the attribute with `objectGUID` or `entryUUID`.
+
+Keycloak has a SCIM service for the reconciler (checked with 26.8):
+
+- "SCIM API" is switched on in the settings of the realm. The address is `<issuer>/scim/v2`.
+- The client has a service account and a mapper of the type "Audience" with exactly this address. The role `view-users` of `realm-management` is given to the service account **and** is in the scope of the client, while "Full scope allowed" is off. So a token for the directory can do nothing else.
+- The service knows a group only by the ID that Keycloak has given it. So the attribute behind the claim `groups` has this ID, also for a group from Active Directory or LDAP. Only the groups that K02's configuration names need the attribute.
+- It lists people from Active Directory and LDAP once Keycloak has imported them. For them `externalId` is mapped to the attribute with `objectGUID` or `entryUUID`, and the configuration says `"subject_attribute": "externalId"`.
+- It does not say about people with an administrative role in Keycloak whether they are active. K02 compares them with nothing and reports how many there are. Whoever administers Keycloak therefore does so with another account than the one they use Mycelvion with.
+
+The tests of K02 set up a real Keycloak in this way.
 
 ## 3. The way of a sign-in
 
@@ -152,6 +172,6 @@ What the design foresees and K02 cannot do yet:
 | Difference | Why | Until |
 |---|---|---|
 | The IDM must show K02 a certificate that is signed with ML-DSA | A process built with Go 1.27 that reaches PostgreSQL with post-quantum certificates cannot accept classical ones anywhere else. For an IDM that has only a classical certificate, the operator puts a TLS proxy in front of the addresses that **K02** calls (metadata, keys, token): it has a certificate for the IDM's host name from an authority of the operator, which is then the trust anchor, and it checks the IDM's own certificate. The proxy sees what K02 and the IDM say to each other and needs the same protection as K02. Browsers do not go through it | Go 1.28, then classical certificates per connection as a registered exception |
-| Microsoft Entra ID and Google cannot be connected directly | Entra ID takes only RSA signatures or a shared secret from its clients. Google takes only a shared secret and tells neither when somebody signed in nor their groups. K18 has no RSA keys, and its contract for secrets does not know K02 | Decided, and built with K18 |
+| Microsoft Entra ID and Google cannot be connected directly, neither for the sign-in nor for the reconciler | Entra ID takes only RSA signatures or a shared secret from its clients. Google takes only a shared secret and tells neither when somebody signed in nor their groups. K18 has no RSA keys, and its contract for secrets does not know K02 | Decided, and built with K18 |
 | Nobody can see or end the sessions of somebody else, and people cannot see their own | K01 has no view for it. Until then, suspending somebody at the IDM ends all their sessions | K01 has the view, with an operation for it |
 | No SAML, no groups over an API of the IDM | One piece after the other | They are built |

@@ -20,6 +20,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The manager of a person in the facts for decisions.
 - Measurements and steps for K15, which say nothing about people.
 - `resolvePeople`: K09 finds the pseudonyms of the people whom a source names by their identifiers at the IDM.
+- Unit `reconciler`: it reads the directory of the IDM over SCIM 2.0 at regular intervals and takes the platform from whoever is not there any more, although nobody has pushed it. Configuration `listing` of a connection.
+
+### Changed
+
+- When `scim` is taken out of the configuration, the sign-ins keep those people current whom SCIM has brought.
 
 ### Fixed
 
