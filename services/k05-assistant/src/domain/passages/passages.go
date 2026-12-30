@@ -5,6 +5,7 @@ package passages
 import (
 	"cmp"
 	"slices"
+	"time"
 	"unicode/utf8"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -61,6 +62,33 @@ func (p *Passage) Citation() answers.Citation {
 		Status: p.Status, Route: p.Route, Modified: p.Modified, ValidUntil: p.ValidUntil, Evidence: p.Evidence,
 	}
 }
+
+// Described returns the text with what is known about it in a line in front, for a model that reads it on
+// a day.
+func (p *Passage) Described(today time.Time) string {
+	known := "original"
+	if p.Statement {
+		known = "statement, status " + string(p.Status)
+	}
+	if !p.Modified.IsZero() {
+		known += ", changed on " + p.Modified.Format(time.DateOnly)
+	}
+	if !p.ValidUntil.IsZero() {
+		known += ", valid until " + p.ValidUntil.Format(time.DateOnly)
+		if !p.Valid(today) {
+			known += ", which is over"
+		}
+	}
+	return "[" + known + "]\n" + p.Text
+}
+
+// Valid reports whether the validity has not ended. An original has none.
+func (p *Passage) Valid(now time.Time) bool {
+	return p.ValidUntil.IsZero() || now.Before(p.ValidUntil.Time)
+}
+
+// Is reports whether the passage is from a statement that another one names.
+func (p *Passage) Is(statement wire.ID) bool { return p.Statement && p.Original == statement }
 
 // beginning returns so many characters of a text.
 func beginning(text string, most int) string {

@@ -4,7 +4,7 @@
 
 Answers questions of people and agents from sources it has checked. Design: [HLD](../../docs/components/K05-assistant/hld.md), [LLD](../../docs/components/K05-assistant/lld.md).
 
-Built are the conversations: begin, list, read, delete, retention and legal holds. The plan of a question and the search for its evidence exist, but no operation uses them yet: the other operations answer `k05.unavailable.not_built`.
+Built are the conversations: begin, list, read, delete, retention and legal holds. The plan of a question, the search for its evidence, and the writing and checking of an answer exist, but no operation uses them yet: the other operations answer `k05.unavailable.not_built`.
 
 | Package | What it does |
 |---|---|
@@ -13,6 +13,8 @@ Built are the conversations: begin, list, read, delete, retention and legal hold
 | `src/domain/endings` | When and how the content of a conversation goes |
 | `src/domain/planning` | What a question means: the full question, search queries, task, data class, question class |
 | `src/domain/searching`, `src/domain/passages` | The evidence for a plan, from several searches |
+| `src/domain/composing` | A model writes an answer from the evidence; the draft is read while it is written |
+| `src/domain/checking` | What of a draft counts: released sources, support, contradictions, or the reason for no answer |
 | `src/domain/models` | What an order to a model says, and where in it every text has its place |
 | `src/domain/protection` | The highest of several data classes |
 | `src/domain/parallel` | Several things at the same time that are only of use together |
@@ -72,4 +74,5 @@ Health as in every unit. One log line per request, without content.
 - Questions, answers and titles are sealed with a data key for each conversation, which K18 wraps (`k05.data`). In the clear are pseudonym, area, channel, language, data classes, times and the IDs of the originals that were cited.
 - The text of sources is never stored.
 - What the assistant wants from a model is a constant of the program (`models.Instruction`). The words of the person are the last message; everything that others have written, earlier answers included, is context that K10 marks as data. The models get no tools.
+- Nothing that a model writes goes out unchecked. A claim needs passages that K09 released for this question, and a second model that sees nothing but the claim and those passages has to find it in them.
 - The content of an ended conversation goes only when K17 has said that no legal hold covers the person, and only after an entry in the evidence chain.

@@ -22,6 +22,20 @@ const (
 // strengths orders the statuses by how much they say (K05 LLD 2.4).
 var strengths = map[Status]int{Authoritative: 4, Reviewed: 3, Proven: 2, Proposal: 1}
 
+// Weaker returns the one of two statuses that says less. An empty one is none.
+func Weaker(one, other Status) Status {
+	if one == "" || other != "" && strengths[other] < strengths[one] {
+		return other
+	}
+	return one
+}
+
+// Outranks compares two statuses for sources that contradict each other: who has checked a statement does
+// not matter there, only that somebody has (K05 LLD 2.3).
+func (s Status) Outranks(other Status) bool {
+	return min(strengths[s], strengths[Reviewed]) > min(strengths[other], strengths[Reviewed])
+}
+
 // Carries reports whether something with this status can carry a claim. K09 has other statuses for what
 // somebody has withdrawn or refused.
 func (s Status) Carries() bool { return strengths[s] > 0 }
