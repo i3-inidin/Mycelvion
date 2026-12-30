@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/k17-holders.yaml by tools/contracts/generate.py",
  "contract": "k17.holders.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
@@ -10,7 +10,7 @@
   "x-mycelvion-consumers": [
    "all"
   ],
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The components that keep personal data. K17 asks each of them in every request and never says that a request is complete before all have confirmed. A component that begins to keep personal data adds itself here in the same change; without that K17 would forget it.\n",
   "holders": [
    {
@@ -33,9 +33,13 @@
    },
    {
     "component": "k05",
-    "holds": "Conversations",
-    "access": "Conversations",
-    "erasure": "The keys of the conversations are destroyed"
+    "holds": "Conversations with the assistant",
+    "access": "Conversations with their questions and answers, also ended ones that are still there",
+    "erasure": "All conversations are deleted, and with them the keys that open them",
+    "export": {
+     "contract": "k05.assistant.v1",
+     "operation": "exportConversations"
+    }
    },
    {
     "component": "k09",

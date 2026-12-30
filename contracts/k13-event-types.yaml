@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.38.0
+version: 0.39.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -123,10 +123,11 @@ types:
     version: 1
     writers: [k05]
     fields:
-      conversation: { type: id }
+      conversation: { type: id, note: "missing with erasure" }
+      conversations: { type: ref_list, note: "with erasure: those that went together" }
       change: { type: code, values: [closed, destroyed, claims_removed], note: "closed: ended for the person, but the content has to stay for now, e.g. because of a legal hold; destroyed: its data key is gone; claims_removed: what rested on a deleted original (I-09)" }
       reason: { type: code, values: [person, retention, erasure, source_deleted] }
-      questions: { type: number, note: "with closed and destroyed: how many it had" }
+      questions: { type: number, note: "with closed and destroyed: how many it had, or they had together" }
       request: { type: id, note: "with erasure: the request of K17" }
       original: { type: id, note: "with source_deleted: the object or statement of K09" }
       claims: { type: number, note: "with claims_removed: how many were taken out" }
