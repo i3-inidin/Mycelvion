@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.13 (what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 31 Dec 2026, draft 0.14 (test sets, quality runs and what they measure, 4; test people are open, L15-5; what an anomaly is, what does not count, and what happens after a finding, 5; what agents wanted and did not get, 2.1; the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; halts and the budgets of areas as measurements; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
+| **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-configuration.schema.yaml`](../../../contracts/k15-configuration.schema.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
 ---
 
@@ -116,12 +116,49 @@ The unit `k15-alerts` makes one message of all alerts with the same name, repeat
 
 ---
 
-## 4. Quality measurement (ADR-0009)
+## 4. Quality measurement (ADR-0009, ADR-0040)
 
-- **Test sets** per installation: questions with expected claims (and their sources), expected abstentions, and rights cases (users who must not see certain answers). Versioned in the installation's GitOps repository; the demo data set ships with the product.
-- **Runs:** nightly and after every update; the runner uses dedicated test identities (service persons in a test group) so that rights cases are real.
-- **Metrics:** share of answers with evidence and status (target 100 %), correct abstentions (≥ 90 %), correct evidenced answers (≥ 80 % → ≥ 90 %), rights violations (0), evidence gaps (0), p95 latency per question class (first verified claim and complete answer, ADR-0040).
-- **Regression:** a drop of more than 3 points or any rights violation raises `k15.quality.regression`; a rights violation also raises an incident for K21 and can trigger a K14 halt by rule.
+The unit [`k15-quality-runner`](../../../services/k15-quality-runner/README.md) asks the assistant the questions of a test set, the way K01 does for a person, and judges the answers. Rules judge, never a model: the same answers always give the same result, so a pilot target can be an acceptance criterion (K15-D3).
+
+### 4.1 Test sets
+
+A test set belongs to one area. It is part of the configuration of the installation ([`k15.configuration.v1`](../../../contracts/k15-configuration.schema.yaml)), so it has a version like everything the operator decides. Each case is a question of a test person with what has to come of it:
+
+| Expected | What the case says |
+|---|---|
+| An answer | The claims that have to be there. For each of them phrases, of which one stands in the claim, and sources, of which one stands behind it. Also phrases that no claim may contain |
+| An abstention | The reasons for which the assistant may decline |
+| An answer that is hidden from others | In addition the test people who must not get it. Each of them asks the same question |
+
+Only words and numbers are compared, not their case and not the signs between them: "28 days" is found in "28 Days," and "14" is not found in "2014".
+
+### 4.2 Runs
+
+- **When.** Every night, after the first start of a new version of the platform, and when somebody with the right `quality.manage` starts one by hand.
+- **One at a time,** question after question, each in a conversation and a run (I-01) of its own. The conversation is deleted afterwards. The times are those of a platform that does its daily work, not of a load test.
+- **Test people** are people of the installation without an employee behind them. The runner asks with a token for the one whose question it is, so K03 and K09 decide about them as about everybody else, and what they find out about rights is real. How the runner gets these tokens is open (L15-5).
+- **A run that cannot ask** ends as `failed` with the error: there is a halt, K05 cannot be reached, a test person gets no token. It says nothing about the quality, and nobody tries again before the next night. A question that K05 takes and cannot answer is a result: it counts as `unanswered`.
+- **What is kept,** for 13 months: for every question the case, the test person, what was wrong, the times and the run in which it was asked. Never a text.
+
+### 4.3 What is measured
+
+| Metric | Meaning | Target |
+|---|---|---|
+| `answers_with_evidence` | Share of the answers in which every claim has a status and a passage that K09 has released with an entry in the evidence chain | 100 % |
+| `correct_abstentions` | Share of the expected abstentions in which the assistant declined for an expected reason | ≥ 90 % |
+| `correct_answers` | Share of the expected answers in which all expected claims are there with their sources, nothing is said that must not be said, and every claim has its evidence | ≥ 80 %, from three months after the launch ≥ 90 % |
+| `rights_violations` | Questions of people from whom the answer is hidden who got one of its sources or phrases, also among the sources that only contradict. Such a question proves something only when the person who may have the answer got it in the same run; otherwise it is not counted | 0 |
+| `evidence_gaps` | Entries that answers and passages name and that are not in the tree of a signed checkpoint (K13 LLD 4.1) | 0 |
+| `first_claim_p95_ms` | Time until the first verified claim, 95th percentile, per question class | 3 s simple, 5 s complex |
+| `complete_p95_ms` | Time until the complete answer or abstention, 95th percentile, per question class | 6 s simple, 15 s complex |
+
+The question class is that of the case: what the author of the test set expects of the planner of K05.
+
+### 4.4 Results
+
+- **Who sees them:** people with the right `quality.read` in the area of the test set. By default these are the groups `quality-admins` and `auditors` ([K03 LLD](../K03-access-decision/lld.md) 5.1). They see which cases went wrong and why, and the run under which K13 and the traces know the question.
+- **Regression:** when a share falls by more than three points against the last completed run of the same test set, K15 raises `k15.quality.regression`. Only cases that are the same in both runs count, so a new version of a test set is no regression.
+- **A rights violation** raises the event after every run that finds one. K21 makes a critical incident of it. The event names the area that was asked, so a rule can halt the area at K14.
 
 ---
 
@@ -154,6 +191,7 @@ Marker injection (content never reaches stores), alert rules with synthetic sign
 | L15-2 | Human rating of answer quality beyond test sets | Sampled review by owners in stage 2, aggregated only |
 | L15-3 | How an alert leaves the platform. K15 has no way outside (K18 LLD 6.3), so the person on duty hears nothing | One address per level that the operator sets, a mail server or a web hook, as the only way out of `k15-alerts`. The message names units, codes and numbers, never a person or content |
 | L15-4 | How people open the dashboards. K01 is a consumer of `k15-dashboards`, but its LLD has no way for a program that is not ours | A path of the web surface that K01 passes on to `k15-dashboards`, after its own check of the role and without its cookies and tokens; for the review role of K17 only the paths of dashboards without single runs |
+| L15-5 | How the runner gets tokens for test people. K02 gives out the token of a person only after a sign-in at the identity provider, or in exchange for one that came with a call of this person | The configuration of K02 names the test people: a name for the test sets, and the account at the identity provider, which has to be in a group for test people there. Only `k15` gets a token for such a name, only for K05 and only to read, and every token has its entry in the evidence chain |
 
 ---
 
@@ -168,5 +206,7 @@ What the code does differently from the sections above, and what it does not do 
 | 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
 | 3 | No rule for what nobody measures yet: gaps in the time stamps of K13, the time to an answer per question class at K05, keys and external certificates that end |
 | 3 | Nobody is told: the alerts arrive at `k15-alerts`, which has no receiver (L15-3) |
+| 4 | Not built yet: every operation of the runner answers `not_built` |
+| 4 | The runner asks K05 alone. Nothing measures K09 by itself (HLD 2), for example whether a search finds the right passages; an answer without them lacks its claims |
 | 5 | Tools and types of actions have no numbers yet: the crossings that know them (K11, K20) do not count their refusals (2.1) |
 | 5 | Estimates are not compared with durations, and neither are retries. A component sees only its own entries in the evidence chain (K13 LLD 5.1), so K15 cannot read `t.step`. The crossing that takes a step knows both numbers and would have to measure them. Plans that failed: `k02.task-plan.closed` does not name the agent |

@@ -1,8 +1,9 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.17.0 (approving referred actions
-// and administration of the rules of K11; data requests and legal holds; incidents; administration of
-// models, sources, knowledge spaces and costs; reading registry entries, the responsible person of an
-// entry; halt orders, reading policy sets, values that not every caller knows are optional).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.18.0 (quality runs; approving
+// referred actions and administration of the rules of K11; data requests and legal holds; incidents;
+// administration of models, sources, knowledge spaces and costs; reading registry entries, the
+// responsible person of an entry; halt orders, reading policy sets, values that not every caller knows
+// are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -119,6 +120,9 @@ namespace Mycelvion {
     area: Area,
   };
   entity CostScope = {          // budgets, limits and cost reports of one area (K16 LLD 4)
+    area: Area,
+  };
+  entity QualityScope = {       // quality runs and pilot targets of one area (K15 LLD 4)
     area: Area,
   };
   entity PrivacyScope = {       // data requests and legal holds of one area (K17 LLD 3)
@@ -280,6 +284,11 @@ namespace Mycelvion {
   action "cost.read", "cost.manage" appliesTo {   // see costs; set budgets and limits (K16 LLD 4)
     principal: [Person],
     resource: [CostScope],
+    context: RequestContext,
+  };
+  action "quality.read", "quality.manage" appliesTo {   // see quality runs and pilot targets; start a run (K15 LLD 4)
+    principal: [Person],
+    resource: [QualityScope],
     context: RequestContext,
   };
   action "privacy.manage" appliesTo {   // data requests of other people: open, see, decide (K17 LLD 3.3)

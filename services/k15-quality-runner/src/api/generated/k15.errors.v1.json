@@ -1,11 +1,29 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k15-errors.yaml by tools/contracts/generate.py",
  "contract": "k15.errors.v1",
- "version": "0.1.0",
+ "version": "0.2.0",
  "consumers": [
   "all"
  ],
  "errors": [
+  {
+   "code": "conflict.running",
+   "status": 409,
+   "title": "A run is taking place",
+   "reaction": "abort",
+   "person_message": "changed_meanwhile",
+   "admin_message": "Quality runs take place one at a time, so that none of them slows down the answers of another. Wait until the one that is running has ended; the list of runs shows it.",
+   "alert": "none"
+  },
+  {
+   "code": "unavailable.interrupted",
+   "status": 503,
+   "title": "The run was interrupted",
+   "reaction": "person",
+   "person_message": "being_looked_at",
+   "admin_message": "The unit ended or lost its database during the run. The run has no result and does not go on. The next night brings a new one, or start it by hand.",
+   "alert": "none"
+  },
   {
    "code": "invalid.context",
    "status": 400,

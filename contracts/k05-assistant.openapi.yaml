@@ -5,18 +5,18 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.6.0
+  version: 0.6.1
   description: >
     Conversations, questions and answers with verified citations and status, and feedback (K05 LLD).
     Called by K01 for people (web, Teams, MCP, REST) and by agents (K06, K07) directly with a step
-    token of an assistant step (crossing k05, kind ask; ADR-0020). K17 fetches the conversations of
-    a person who asked for access to their data. Data types: k05-assistant.schemas.yaml; errors:
-    k05-errors.yaml.
+    token of an assistant step (crossing k05, kind ask; ADR-0020). K15 asks as its test people (K15
+    LLD 4). K17 fetches the conversations of a person who asked for access to their data. Data types:
+    k05-assistant.schemas.yaml; errors: k05-errors.yaml.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k05.assistant.v1
-  x-mycelvion-consumers: [k01, k06, k07]
+  x-mycelvion-consumers: [k01, k06, k07, k15]
 servers:
   - url: "https://k05-assistant.{namespace}.svc"
     variables:
@@ -35,6 +35,7 @@ paths:
     get:
       tags: [Conversations]
       operationId: listConversations
+      x-mycelvion-consumers: [k01, k06, k07]
       summary: The caller's own conversations, newest first
       description: >
         The caller's own conversations in the area of the token, by the time they were started, newest
@@ -89,6 +90,7 @@ paths:
     get:
       tags: [Conversations]
       operationId: getConversation
+      x-mycelvion-consumers: [k01, k06, k07]
       summary: One own conversation with its questions and answers
       description: >
         One own conversation with its questions and answers, without the text of sources. A
@@ -172,6 +174,7 @@ paths:
     post:
       tags: [Questions]
       operationId: askNew
+      x-mycelvion-consumers: [k01, k06, k07]
       summary: "Ask in a new conversation; the form agents use for an ask step with target k05:conversation/new"
       description: "Ask in a new conversation; the form agents use for an ask step with target k05:conversation/new."
       parameters:
@@ -200,6 +203,7 @@ paths:
     post:
       tags: [Feedback]
       operationId: giveFeedback
+      x-mycelvion-consumers: [k01, k06, k07]
       summary: Rate or correct an own answer
       description: Rate or correct an own answer. It counts once K12 has taken it.
       parameters:

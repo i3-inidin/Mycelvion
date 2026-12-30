@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.openapi.yaml contracts/k03-decision.schemas.yaml contracts/k18-features.openapi.yaml by tools/contracts/generate.py",
  "contract": "k03.decision.v1",
- "version": "0.12.0",
+ "version": "0.13.0",
  "consumers": [
   "k01",
   "k02",
@@ -15,6 +15,7 @@
   "k12",
   "k13",
   "k14",
+  "k15",
   "k16",
   "k17",
   "k18",
@@ -1029,6 +1030,7 @@
        "RuleSet",
        "AuditScope",
        "CostScope",
+       "QualityScope",
        "PrivacyScope",
        "Incident",
        "IncidentRules"

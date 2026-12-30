@@ -59,7 +59,8 @@ func TestWhatGoesItsNormalWayIsNoSignal(t *testing.T) {
 		}},
 		"an evidence chain that waits for its log": {Evidence, "k13.halted", map[string]any{"reason": "log"}},
 		"a quality regression without a violation": {Quality, "k15.quality.regression", map[string]any{
-			"run": some, "metric": "recall", "before": 0.9, "after": 0.7,
+			"run": some, "test_set": "handbook", "area": "sales", "metric": "correct_answers",
+			"before": 90, "after": 70, "rights_violation": false,
 		}},
 	} {
 		if signal := sent(t, one.from, one.kind, one.data); signal != nil {

@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.6.3
+  version: 0.6.4
   description: >
     Single interface to keys (K18 LLD, section 4). Never releases private key material.
     All operations except JWKS require mTLS with the caller's K22 certificate, Mycelvion-Purpose
@@ -278,10 +278,12 @@ paths:
     get:
       tags: [Verification keys]
       operationId: jwksForPurpose
+      x-mycelvion-consumers: [all]
       summary: Verification keys of a purpose (contract k18.verification-keys.v1)
       description: >
-        Verification keys of a purpose (contract k18.verification-keys.v1). For a purpose with rings
-        the ring has to be named: a list of all would show who has one.
+        Verification keys of a purpose (contract k18.verification-keys.v1), for whoever checks a
+        signature. For a purpose with rings the ring has to be named: a list of all would show who has
+        one.
       security: []
       parameters:
         - name: purpose

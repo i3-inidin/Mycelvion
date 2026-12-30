@@ -91,7 +91,8 @@ func everySignal() []finding {
 			"dimension": "tool", "subject": "crm", "metric": "calls", "z": 4.2, "window": "PT1H",
 		}, signals.Anomaly, rules.Medium},
 		{"k15", "k15.quality.regression", map[string]any{
-			"run": some, "metric": "rights", "before": 1, "after": 0.9, "rights_violation": true,
+			"run": some, "test_set": "handbook", "area": "sales", "metric": "rights_violations",
+			"before": 0, "after": 1, "rights_violation": true,
 		}, signals.RightsViolation, rules.Critical},
 	}
 }

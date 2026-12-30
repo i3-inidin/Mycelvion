@@ -441,6 +441,7 @@
        "RuleSet",
        "AuditScope",
        "CostScope",
+       "QualityScope",
        "PrivacyScope",
        "Incident",
        "IncidentRules"
