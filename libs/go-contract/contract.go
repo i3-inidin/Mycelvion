@@ -184,6 +184,13 @@ func (c *Contract) Events() []string {
 	return names
 }
 
+// Schema returns a schema by its name in the generated file. Checks go through operations and events;
+// only tests that make messages of their own (package sample) need the schema itself.
+func (c *Contract) Schema(name string) (*jsonschema.Schema, bool) {
+	schema, known := c.schemas[name]
+	return schema, known
+}
+
 // Match returns the operation for a request and the values of its path parameters. A path with a
 // fixed segment wins over one with a parameter in the same place.
 func (c *Contract) Match(method, path string) (*Operation, map[string]string, bool) {

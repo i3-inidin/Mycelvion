@@ -4,6 +4,8 @@
 
 Makes the contracts executable (I-21, [ADR-0042](../../docs/decisions/ADR-0042.md)): finds the operation of a request, says who may call it, and checks requests, answers, events and evidence entries against their schemas. Consumers: `go-service` and every Go unit that provides or uses a contract.
 
+The package `sample` makes small messages that match a contract, so that tests can call every operation and play every provider without anybody writing the messages. A schema it cannot fill is an error, never a message that does not match.
+
 ## Contracts
 
 The library reads what [`tools/contracts/generate.py`](../../tools/contracts/generate.py) writes from any contract. A unit lists its contracts in `contracts.txt` and embeds the generated files.
