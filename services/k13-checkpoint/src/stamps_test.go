@@ -80,8 +80,11 @@ func TestTimeStampsComeFromOutside(t *testing.T) {
 	}
 	var health struct {
 		Stamped wire.Timestamp `json:"last_timestamp"`
+		Epoch   uint64         `json:"last_timestamp_epoch"`
+		Size    uint64         `json:"last_timestamp_size"`
 	}
-	if err := unit.ask("k15", "health", client.Input{}, &health); err != nil || !health.Stamped.Equal(noon) {
+	err = unit.ask("k15", "health", client.Input{}, &health)
+	if err != nil || !health.Stamped.Equal(noon) || health.Epoch != last.Epoch || health.Size != 3+many {
 		t.Errorf("health %+v, %v", health, err)
 	}
 	until(t, "k13-checkpoint k13.timestamp", func() string {

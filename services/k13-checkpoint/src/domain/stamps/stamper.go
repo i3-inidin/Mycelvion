@@ -48,7 +48,7 @@ type Stamper struct {
 	missed error
 
 	mu    sync.Mutex
-	last  wire.Timestamp
+	last  Stamp
 	fault error
 }
 
@@ -58,8 +58,8 @@ func New(interval time.Duration, ports Ports, log *slog.Logger) *Stamper {
 	return &Stamper{interval: interval, ports: ports, log: log}
 }
 
-// Last returns the time of the last time stamp, or zero if none is known.
-func (s *Stamper) Last() wire.Timestamp {
+// Last returns the last time stamp, or an empty one if none is known.
+func (s *Stamper) Last() Stamp {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.last
@@ -205,5 +205,5 @@ func (s *Stamper) add(ctx context.Context, state State, stamp Stamp) error {
 func (s *Stamper) keep(stamp Stamp) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.last = stamp.Time
+	s.last = stamp
 }

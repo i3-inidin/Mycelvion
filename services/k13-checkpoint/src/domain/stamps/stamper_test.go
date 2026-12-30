@@ -23,11 +23,11 @@ func TestTheLastCheckpointGetsATimeStampEvery15Minutes(t *testing.T) {
 		}
 		of.expect("stamp 1", "stamp 16", "stamp 31", "stamp 46")
 		_, kept, heard := of.seen()
-		if came := kept[3].Received.Sub(of.begin); came != 45*time.Minute+soon || stamper.Last() != kept[3].Time {
-			t.Errorf("the last time stamp came after %s; the stamper says %s", came, stamper.Last())
+		if came := kept[3].Received.Sub(of.begin); came != 45*time.Minute+soon || stamper.Last().Time != kept[3].Time {
+			t.Errorf("the last time stamp came after %s; the stamper says %s", came, stamper.Last().Time)
 		}
 		event := fmt.Sprintf(`k13.timestamp.received {"epoch":1,"size":46,"provider":"authority",`+
-			`"time":%q,"added_later":false}`, stamper.Last())
+			`"time":%q,"added_later":false}`, stamper.Last().Time)
 		if len(heard) != 4 || heard[3] != event {
 			t.Errorf("heard %q", heard)
 		}
@@ -39,7 +39,7 @@ func TestACheckpointGetsOneTimeStamp(t *testing.T) {
 		stamper, end := of.start()
 		defer end()
 		time.Sleep(time.Hour)
-		if asked, _, _ := of.seen(); asked != 0 || stamper.Fault() != nil || !stamper.Last().IsZero() {
+		if asked, _, _ := of.seen(); asked != 0 || stamper.Fault() != nil || !stamper.Last().Time.IsZero() {
 			t.Errorf("asked %d times without a checkpoint, fault %v", asked, stamper.Fault())
 		}
 		of.sign(1)
