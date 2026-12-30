@@ -190,6 +190,41 @@ func TestSealedDataBelongsToItsPlace(t *testing.T) {
 	}
 }
 
+func TestAnIndexFindsATextWithoutShowingIt(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k02", kernel.Vault.Address)
+	first, err := own.NewDataKey(ctx, "k02.data", "", "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := own.OpenDataKey(ctx, first.Key, first.Wrapped, "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := own.NewDataKey(ctx, "k02.data", "", "index")
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := func(key *keys.DataKey, text, place string) string {
+		made, err := key.Index(text, place)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(made)
+	}
+	want := index(first, "ada", "user")
+	if len(want) != 32 || index(again, "ada", "user") != want {
+		t.Error("the same text is not found again")
+	}
+	for _, different := range []string{
+		index(first, "eve", "user"), index(first, "ada", "mail"), index(other, "ada", "user"),
+	} {
+		if different == want {
+			t.Error("another text, place or key gives the same index")
+		}
+	}
+}
+
 func TestDataKeyOfARing(t *testing.T) {
 	kernel, ctx := trusttest.New(t), servicetest.Run(t)
 	own := service(t, kernel, "k13", kernel.Vault.Address)
