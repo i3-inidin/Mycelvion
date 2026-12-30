@@ -1,12 +1,12 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k02.configuration:0.6"
+$id: "urn:mycelvion:contracts:k02.configuration:0.7"
 title: "K02 configuration of an installation (contract k02.configuration.v1)"
 description: >
   What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to
   the customer's IDM, the components over which people sign in, and those that may act without a
   person. One JSON document per installation, kept in version control and read when a unit starts. It
   never contains a secret.
-  Version 0.6.0. Licence AGPL-3.0-only.
+  Version 0.7.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.configuration.v1
 x-mycelvion-consumers: [k02]
 type: object
@@ -89,6 +89,12 @@ $defs:
           How the IDM pushes its people and groups (K02 LLD 6.1, contract k02.scim.v1). Without it K02
           takes nothing that is pushed from this IDM.
         $ref: "#/$defs/Push"
+      listing:
+        description: >
+          Where K02 reads at regular intervals who is still at the IDM (K02 LLD 6.3). Without it, K02
+          learns that somebody has left only if the IDM pushes it. K02 proves itself as with sign_in.
+        $ref: "#/$defs/Listing"
+    dependentRequired: { listing: [sign_in] }
     additionalProperties: false
   SignIn:
     description: >
@@ -138,9 +144,9 @@ $defs:
         $ref: "#/$defs/Claim"
       allowed_groups:
         description: >
-          Immutable identifiers of the groups whose members come in with their first sign-in (K02 LLD
-          6.2). Without them a sign-in brings nobody new, and only people whom SCIM or the reconciler
-          has brought can sign in.
+          Immutable identifiers of the groups whose members may use the platform although the IDM does
+          not push them: they come in with the listing or with their first sign-in (K02 LLD 6.2, 6.3).
+          Without them, only people whom SCIM has brought can sign in.
         type: array
         maxItems: 1000
         uniqueItems: true
@@ -175,8 +181,42 @@ $defs:
       groups:
         description: >
           Whether the IDM pushes its groups as well. If it does, only SCIM changes the groups of its
-          people. If it does not, every sign-in brings the groups of a person up to date.
+          people. If it does not, the listing brings their groups up to date or, without one, every
+          sign-in.
         type: boolean
+    additionalProperties: false
+  Listing:
+    description: >
+      The IDM's own directory over SCIM 2.0 (RFC 7644): K02 reads people and their groups there and
+      changes nothing. The IDM gives K02 a token for it when K02 proves itself with its signature (client
+      credentials, RFC 6749, 4.4).
+    type: object
+    required: [address]
+    properties:
+      address:
+        description: Base address of the directory, the one below which /Users and /Groups are.
+        type: string
+        format: uri
+        pattern: "^https://[^?#]+[^?#/]$"
+        maxLength: 1024
+      scopes:
+        description: What K02 asks for with the token; without them, what the IDM gives by itself.
+        type: array
+        minItems: 1
+        maxItems: 10
+        uniqueItems: true
+        items: { type: string, pattern: "^[a-zA-Z0-9:/._-]+$", maxLength: 255 }
+      subject_attribute:
+        description: >
+          Attribute of a person that has the identifier a sign-in brings as subject_claim; without it,
+          id. The groups of a person are known by their own id there, which has to be what a sign-in
+          brings as groups_claim.
+        enum: [id, externalId]
+      interval_minutes:
+        description: How often K02 compares the IDM with what it knows; default 15.
+        type: integer
+        minimum: 5
+        maximum: 60
     additionalProperties: false
   Claim:
     type: string
