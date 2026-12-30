@@ -9,3 +9,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Checkpoints as signed notes with two signatures: written with the keys of K18, checked with the keys the reader trusts.
 - Proofs that a tree contains an entry or the tree of an earlier checkpoint.
 - A signer for tests.
+- Time stamps by RFC 3161: the question, the check of the answer and of a kept time stamp, and an authority for tests.
