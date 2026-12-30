@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 30 Dec 2026, draft 0.5 (events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident` and `k21.rule` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k21-configuration.schema.yaml`](../../../contracts/k21-configuration.schema.yaml), [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident` and `k21.rule` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -49,7 +49,7 @@ A component reports with its own events; K21 follows them (ADR-0036). A person r
 ## 2. Processing
 
 1. **Normalise** each signal to (source, kind, agent, tool, action type, area, run, codes, evidence references, time). The ID of the event is the ID of the signal, so one that comes twice counts once.
-2. **Group** into an open incident of the same kind about the same agent; without an agent the same tool, then action type, then reference. The last signal must not be older than the grouping window (default 24 h), else a new incident opens. A closed incident takes no more signals.
+2. **Group** into an open incident of the same kind about the same agent; without an agent the same tool, then action type, then reference. An execution without a certain outcome is about its tool first, because the tool owner has to clear it up. The last signal must not be older than the grouping window (default 24 h), else a new incident opens. A closed incident takes no more signals.
 3. **Severity** from the rules that apply (2.1): the highest counts, and it never goes down.
 4. **Responsibility:** agent → owner and responsible person (K02); tool → owner and responsible person of its entry (K04); everything else → operations. If K02 or K04 cannot say, the incident opens all the same, says so, and K21 asks again.
 5. **Consequences** per rule, each once per incident and target:
@@ -68,7 +68,7 @@ A component reports with its own events; K21 follows them (ADR-0036). A person r
 
 ### 2.1 Rules
 
-A rule says which signals (kind, optionally source, number within a time) give which severity and which consequences. The rules of the product carry the defaults of section 1. An installation changes them in its configuration; a rule there with the ID of a product rule takes its place. Every rule has a state:
+A rule says which signals (kind, optionally source, number within a time) give which severity and which consequences. The rules of the product carry the defaults of section 1. An installation changes them in its configuration (`k21.configuration.v1`, one JSON document that a unit reads at its start); a rule there with the ID of a product rule takes its place, and whatever the document leaves out has the value of the product. Every rule has a state:
 
 - **active:** counts.
 - **shadow:** K21 only notes on the incident that the rule would have applied. New rules for halts and revalidation begin like this; the product brings those for unproven actions and repeated blocks in this state.
@@ -77,7 +77,7 @@ The one halt that is active from the start is that of the action type after a fa
 
 When a unit starts, it compares its rules with those in the database. A new or changed rule gets a new version, and `k21.rule` proves it before the rule counts. The review role and administrators read all rules with their state and how often they applied (`GET /v1/rules`). A person can propose a rule (`POST /v1/rules`): it watches in shadow state until the configuration contains it.
 
-A rule cannot halt what its signals never name, and nothing that K21 reported itself leads to a halt or a revalidation: such a rule is refused at the start.
+A rule cannot halt what its signals never name, and nothing that K21 itself or a person reported leads to a halt or a revalidation. A unit with such a rule in its configuration does not start and says which one it is.
 
 ### 2.2 Revalidation
 
