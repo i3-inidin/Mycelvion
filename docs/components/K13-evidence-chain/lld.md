@@ -103,7 +103,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
 | `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |
-| `k14.halt`, `k14.release` | K14 | Scope, trigger, second person |
+| `k14.halt`, `k14.release`, `k14.journal.gap` | K14 | Halt, change and its time, scope, target, effect, reason code, what allowed it, second person; the gap stands before entries that K14 had to forward late |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
 | `system.timestamp.gap` | K13 | Period without time stamp and reason |

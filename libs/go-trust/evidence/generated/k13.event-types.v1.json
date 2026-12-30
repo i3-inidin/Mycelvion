@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.34.0",
+ "version": "0.35.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -595,7 +595,7 @@
   },
   {
    "type": "k14.halt",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k14"
    ],
@@ -605,12 +605,22 @@
   },
   {
    "type": "k14.release",
-   "version": 1,
+   "version": 2,
    "writers": [
     "k14"
    ],
    "retention": "standard",
    "fields": "type.k14.release",
+   "persons": ""
+  },
+  {
+   "type": "k14.journal.gap",
+   "version": 1,
+   "writers": [
+    "k14"
+   ],
+   "retention": "standard",
+   "fields": "type.k14.journal.gap",
    "persons": ""
   },
   {
@@ -3042,16 +3052,33 @@
    "type.k14.halt": {
     "type": "object",
     "properties": {
+     "halt": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "ordered",
+       "active",
+       "returned",
+       "lapsed"
+      ]
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
      "scope": {
       "type": "string",
       "enum": [
+       "installation",
+       "area",
        "agent",
        "tool",
        "action_type",
        "task",
        "token",
        "key",
-       "installation"
+       "system"
       ]
      },
      "target": {
@@ -3059,8 +3086,48 @@
       "maxLength": 256,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
+     "effect": {
+      "type": "string",
+      "enum": [
+       "stop",
+       "read_only"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "incident",
+       "misuse",
+       "test",
+       "report",
+       "other",
+       "evidence_missing",
+       "keys_unavailable",
+       "state_lost"
+      ]
+     },
+     "reason_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
      "second_person": {
       "type": "boolean"
+     },
+     "review": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+     },
+     "authority": {
+      "type": "string",
+      "enum": [
+       "decision",
+       "cached_role",
+       "rule",
+       "watcher"
+      ]
+     },
+     "decision": {
+      "$ref": "#/$defs/common.Id"
      }
     },
     "additionalProperties": false
@@ -3069,12 +3136,52 @@
     "type": "object",
     "properties": {
      "halt": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "change": {
       "type": "string",
-      "maxLength": 256,
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      "enum": [
+       "approved",
+       "observation",
+       "ended",
+       "lapsed"
+      ]
+     },
+     "at": {
+      "$ref": "#/$defs/common.Timestamp"
      },
      "observation_until": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "second_person": {
+      "type": "boolean"
+     },
+     "automatic": {
+      "type": "boolean"
+     },
+     "justification_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "statement_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "decision": {
+      "$ref": "#/$defs/common.Id"
+     }
+    },
+    "additionalProperties": false
+   },
+   "type.k14.journal.gap": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "to": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "entries": {
+      "type": "number"
      }
     },
     "additionalProperties": false
