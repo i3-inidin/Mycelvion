@@ -22,6 +22,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/conversations"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/rating"
 )
 
 var (
@@ -43,12 +44,13 @@ type stage struct {
 	told     told
 }
 
-// told has the answers that were announced. With a fault nothing can be.
+// told has the answers that were announced, and those that were rated. With a fault nothing can be.
 type told struct {
 	fault error
 
 	mu      sync.Mutex
 	answers []wire.ID
+	ratings []rating.Rating
 }
 
 func (a *told) Delivered(_ context.Context, _ pgx.Tx, turn conversations.Turn, _ conversations.Notice) error {
@@ -59,6 +61,11 @@ func (a *told) Delivered(_ context.Context, _ pgx.Tx, turn conversations.Turn, _
 	}
 	a.answers = append(a.answers, turn.Answer.ID)
 	return nil
+}
+
+func (a *told) Rated(_ context.Context, _ pgx.Tx, given rating.Rating) error {
+	a.ratings = append(a.ratings, given)
+	return a.fault
 }
 
 // open returns a store whose conversations take three questions.

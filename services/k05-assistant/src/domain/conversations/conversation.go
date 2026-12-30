@@ -55,9 +55,11 @@ type Conversation struct {
 type Turn struct {
 	// Run is the run in which the answer was given.
 	Run wire.ID
-	// Class is the highest data class of what went into the answer.
-	Class  string
-	Answer answers.Answer
+	// Class is the highest data class of the question, its conversation and the evidence.
+	Class string
+	// Preferences are the entries of the personal memory (K12) that the answer has followed.
+	Preferences []wire.ID
+	Answer      answers.Answer
 }
 
 // Notice is what other components get to know of an answer besides its outcome: classes and numbers, never a

@@ -101,16 +101,12 @@ func (d *dialogue) Keep(ctx context.Context, turn conversations.Turn, notice con
 	if err != nil {
 		return err
 	}
-	var originals []string
-	for _, each := range turn.Answer.Originals() {
-		originals = append(originals, string(each))
-	}
 	return d.store.database.Write(ctx, func(tx pgx.Tx) error {
 		if err := d.grow(ctx, tx, title, turn.Class); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, insertTurn, string(d.conversation.ID), d.conversation.Questions, string(turn.Answer.ID),
-			string(turn.Run), turn.Class, content, originals)
+			string(turn.Run), turn.Class, content, texts(turn.Answer.Originals()), texts(turn.Preferences))
 		if err != nil {
 			return err
 		}

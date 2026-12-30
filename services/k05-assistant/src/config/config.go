@@ -11,8 +11,8 @@ const day = 24 * time.Hour
 
 // Config has the settings of the unit besides those of the libraries.
 type Config struct {
-	// KnowledgeAddress, ModelsAddress and PrivacyAddress are where K09, K10 and K17 are.
-	KnowledgeAddress, ModelsAddress, PrivacyAddress string
+	// KnowledgeAddress, ModelsAddress, MemoryAddress and PrivacyAddress are where K09, K10, K12 and K17 are.
+	KnowledgeAddress, ModelsAddress, MemoryAddress, PrivacyAddress string
 	// Questions is how many a conversation takes.
 	Questions int
 	// Answers is how many are in work at a time, Waiting how many questions may stand in line behind them.
@@ -30,6 +30,7 @@ func Read(settings *config.Reader) Config {
 	return Config{
 		KnowledgeAddress: settings.Address("K09_ADDRESS"),
 		ModelsAddress:    settings.Address("K10_ADDRESS"),
+		MemoryAddress:    settings.Address("K12_ADDRESS"),
 		PrivacyAddress:   settings.Address("K17_ADDRESS"),
 		Questions:        settings.Number("QUESTIONS", 50, 1, 200),
 		Answers:          settings.Number("ANSWERS", 32, 1, 500),

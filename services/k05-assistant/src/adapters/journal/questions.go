@@ -49,6 +49,7 @@ type answerFields struct {
 	DroppedClaims int                `json:"dropped_claims"`
 	Status        answers.Status     `json:"status,omitzero"`
 	Abstained     bool               `json:"abstained"`
+	Memory        []wire.ID          `json:"memory,omitempty"`
 }
 
 // Answered implements asking.Chain. A question that ends with an error has no answer that a hash could be of.
@@ -57,7 +58,7 @@ func (j *Journal) Answered(ctx context.Context, result *asking.Result) (wire.Evi
 	fields := answerFields{
 		Evidence: released(answer), Outcome: answer.Outcome, Abstention: answer.Abstention, Task: result.Task,
 		QuestionClass: result.QuestionClass, Claims: len(answer.Claims), DroppedClaims: result.DroppedClaims(),
-		Status: answer.Status, Abstained: answer.Outcome == answers.Abstained,
+		Status: answer.Status, Abstained: answer.Outcome == answers.Abstained, Memory: result.Preferences,
 	}
 	if result.Cause != nil {
 		fields.Reason = failures.Code(j.catalogue, result.Cause)

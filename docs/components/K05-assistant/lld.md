@@ -156,7 +156,7 @@ If several apply, the first in this order counts: `not_allowed_model`, `no_evide
 |---|---|
 | Question, answer with claims, titles, links, passage IDs, status, dates | Encrypted with the data key of the conversation; the wrapped key is in its row (`k05.data`, AES-256-GCM, guideline 7.5). Without quotes, so no text of a source is kept |
 | Title: the beginning of the first question | Encrypted in the same way |
-| Pseudonym, area, channel, language, data classes so far, times, number of questions, run and ID of each answer, IDs of the originals and statements it cites | In the clear, for searching and deleting |
+| Pseudonym, area, channel, language, data classes so far, times, number of questions, run and ID of each answer, IDs of the originals and statements it cites and of the preferences it has followed | In the clear, for searching and deleting |
 
 A conversation takes at most 50 questions (setting); then `k05.conflict.turns`. It exists from its first answer on, so a first question that fails leaves none behind; K01 can also begin one without a question.
 
@@ -193,7 +193,14 @@ An answer is made from originals, so what rests on a deleted one goes too. K05 r
 
 ## 4. Feedback and learning
 
-The user can rate an answer (`helpful`, `wrong`, `incomplete`, `outdated`) and correct it. K05 forwards feedback with the run ID and the used references to K12 (`l.feedback`), with the purpose `learn`. It asks for preferences with the purpose `personal-memory`. Corrections are user feedback (allowed learning signal, I-10), never retrieved content. The person's feedback counts only when K12 has taken it; until then K05 passes on the error. The event `k05.answer.feedback` follows and says only that an answer was rated and how.
+**Preferences.** At the beginning of every question, beside the plan, K05 asks K12 what the person has said about the form of all answers (task `answer`, level `user_general`), with the purpose `personal-memory`. Of the result it takes only entries of kind `preference`: an answer has its facts from sources.
+
+- They go to the model that writes, and to no other, as words of the person (2.2).
+- Nobody has given them a data class. A call with them has at least the class of content without a label; the turn keeps the class of the question and the evidence.
+- An answer that can be written does not wait for them. K12 has as long as the plan and the search take, and at least one second.
+- `memory` in the answer says what came of it: `applied`, `none`, or `unavailable` when nobody knows them. `f.answer` names the entries that the answer has followed. Both are missing when no model was asked to write.
+
+**Feedback.** The user can rate an answer (`helpful`, `wrong`, `incomplete`, `outdated`) and correct it, as long as its conversation is open to them. K05 forwards the feedback to K12 (`l.feedback`) with the run of the answer and the preferences it has followed, with the purpose `learn`. Corrections are user feedback (allowed learning signal, I-10), never retrieved content. The person's feedback counts only when K12 has taken it; until then K05 passes on the error. The event `k05.answer.feedback` follows and says only that an answer was rated, how, and whether it was corrected.
 
 ---
 
@@ -229,13 +236,14 @@ External agents and other people's agents do not call K05. They send an inbound 
 | Question | 8,000 characters | `k05.invalid.request` |
 | Questions of a conversation | 50 (setting, 1 to 200) | `k05.conflict.turns` |
 | Earlier turns that a model sees | The last 6, together 24,000 characters | Older ones are left out |
+| Preferences that an answer follows | The first 20, together 4,000 characters | The others are left out |
 | Answers in work at a time | 32 (setting, 1 to 500) | The question waits in line, before it is recorded and before a stream begins |
 | Questions in line | 64 (setting, 0 to 5,000) | `k05.unavailable.overloaded` at once |
 | Time for one answer | 60 s (setting, 15 to 300 s) from the end of the waiting, or the caller's deadline if that is earlier | `unavailable`, naming the part that was not done |
 
 There is one deadline for the whole answer and none for single steps: a step that is slower than its budget is measured, not cut off. Only K09 gets its budget as `deadline_ms`, because it can say in time what is missing (`partial`).
 
-**Measurements** for K15, never per person: time of the answer and of the first verified claim, time of every step, answers above their target, dropped claims by reason, abstentions by reason, questions in line, conversations that wait for their deletion. The targets of ADR-0040 are not limits; an answer that misses one is given and counted.
+**Measurements** for K15, never per person: time of the answer and of the first verified claim, time of every step, answers above their target, dropped claims by reason, abstentions by reason, answers without the person's preferences, questions in line, conversations that wait for their deletion. The targets of ADR-0040 are not limits; an answer that misses one is given and counted.
 
 ---
 
@@ -255,8 +263,10 @@ There is one deadline for the whole answer and none for single steps: a step tha
 | Database unavailable | `k05.unavailable.provider` |
 | Catalogues of K03 never received | Halt: the protection a text needs is not known |
 | Halt while an answer is in work | It ends, and the caller gets the halt; `f.answer` names it |
-| K12 unavailable or not built | The answer comes without preferences and says so (`memory: unavailable`) |
+| K12 unavailable, not built, or slower than the evidence | The answer comes without preferences and says so (`memory: unavailable`) |
 | K12 does not take feedback | The person gets the error; nothing was forwarded |
+| K12 does not know the run of a rated answer (yet) | `k05.unavailable.provider`: it knows the run from the event about the answer, which can still be on its way |
+| The event about a rating cannot be stored | The rating counts, because K12 has it; the log says what is missing |
 | K17 unavailable | Nothing is destroyed (3.2); requests wait |
 | Retrieval `partial` | Answer allowed; the answer says that some sources did not respond |
 | Consumed-`jti` store unavailable, or K02 refuses a derived token | Agent questions refused (halt); never answered with K05's own identity |
@@ -299,6 +309,5 @@ What the code does differently from this document, or does not do yet:
 
 | Section | Deviation |
 |---|---|
-| 2, 4 | The preferences of K12 are not asked for, and an answer leaves out `memory`. Feedback is not built and answers `not_built` |
 | 3.3, 3.4 | Requests about personal data and deleted originals are not built |
 | 5 | Questions of agents are not built: a token of an agent or of a service account gets `k05.unavailable.not_built` for a question, and `k05.forbidden.denied` for conversations |

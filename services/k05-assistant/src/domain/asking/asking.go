@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/conversations"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/models"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/planning"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/preferences"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/protection"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/searching"
 )
@@ -64,6 +65,7 @@ type Reports interface{ Ended(result *Result) }
 type Parts struct {
 	Models  models.Models
 	Library searching.Library
+	Memory  preferences.Memory
 	Classes protection.Classes
 	Chain   Chain
 	Reports Reports

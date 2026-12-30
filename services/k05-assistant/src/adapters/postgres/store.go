@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/conversations"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/rating"
 )
 
 //go:embed migrations/*.sql
@@ -35,10 +36,11 @@ const (
 	highest = "ffffffff-ffff-ffff-ffff-ffffffffffff"
 )
 
-// Announcer tells other components of an answer. What it writes into the transaction exists exactly when the
-// answer is kept.
+// Announcer tells other components of an answer, and that somebody has rated one. What it writes into the
+// transaction exists exactly when the answer is kept.
 type Announcer interface {
 	Delivered(ctx context.Context, tx pgx.Tx, turn conversations.Turn, notice conversations.Notice) error
+	Rated(ctx context.Context, tx pgx.Tx, given rating.Rating) error
 }
 
 // Store keeps conversations.

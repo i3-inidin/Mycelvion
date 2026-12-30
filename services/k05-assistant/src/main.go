@@ -15,6 +15,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/announcements"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/experience"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/adapters/models"
@@ -50,6 +51,7 @@ type parts struct {
 	halts    server.Gate
 	journal  *journal.Journal
 	kept     *postgres.Store
+	memory   *experience.Memory
 	finisher *endings.Finisher
 }
 
@@ -64,6 +66,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	made.endConversations(base, gate, chosen.DeletionPause)
 	handlers := api.Conversations(made.kept, made.finisher, base.Log)
 	maps.Copy(handlers, made.questions(ctx, base, gate, chosen))
+	maps.Copy(handlers, api.Ratings(made.kept, made.memory, base.Log))
 	settings := made.kernel.Guarded(gate, server.Provided{Contract: api.Assistant, Handlers: handlers})
 	// A question keeps its request while it waits and while it is answered. The line bounds both, and it is
 	// the only one that sends a question away.
@@ -95,6 +98,7 @@ func connect(ctx context.Context, base *unit.Base, chosen config.Config) (*parts
 	announcer := announcements.New(database, bus, base.Log)
 	announcer.Attach(base)
 	made.kept = postgres.New(database, kernel.Keys(false), announcer, chosen.Questions)
+	made.memory = experience.New(kernel.Client(experience.Provider(chosen.MemoryAddress)), base.Catalogue)
 	office := privacy.New(kernel.Client(privacy.Provider(chosen.PrivacyAddress)))
 	made.finisher = endings.New(made.kept, office, made.journal, chosen.Retention)
 	return made, nil
@@ -113,7 +117,7 @@ func (p *parts) questions(
 		Assistant: asking.New(asking.Parts{
 			Models:  models.New(p.kernel.Client(models.Provider(chosen.ModelsAddress))),
 			Library: knowledge.New(p.kernel.Client(knowledge.Provider(chosen.KnowledgeAddress))),
-			Classes: p.kernel.Catalogues(), Chain: p.journal,
+			Memory:  p.memory, Classes: p.kernel.Catalogues(), Chain: p.journal,
 			Reports: reports.New(base.Telemetry, base.Log, base.Catalogue),
 		}),
 	})

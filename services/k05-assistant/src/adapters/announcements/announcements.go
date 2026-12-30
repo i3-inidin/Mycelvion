@@ -1,6 +1,7 @@
-// Package announcements tells other components that a question has an answer (contract k05.events.v1): K12 for
-// its record of the run, K15 for the quality. An event has references and classes, never a text. It waits in
-// the outbox of the unit's database, so that it cannot come apart from the answer.
+// Package announcements tells other components that a question has an answer, and that somebody has rated one
+// (contract k05.events.v1): K12 for its record of the run, K15 for the quality. An event has references and
+// classes, never a text. It waits in the outbox of the unit's database, so that it cannot come apart from the
+// answer.
 package announcements
 
 import (
@@ -18,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/answers"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/conversations"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/rating"
 )
 
 const (
@@ -26,6 +28,7 @@ const (
 	// kind is that of the messages in the outbox.
 	kind      = "event"
 	delivered = "k05.answer.delivered"
+	rated     = "k05.answer.feedback"
 )
 
 // Announcements puts events into the outbox and sends them. It implements postgres.Announcer.
@@ -73,6 +76,15 @@ func (a *Announcements) Delivered(
 		Latency: notice.Latency.Milliseconds(), Task: notice.Task, QuestionClass: notice.QuestionClass,
 		Evidence: turn.Answer.Evidence,
 	})
+}
+
+// Rated implements postgres.Announcer.
+func (a *Announcements) Rated(ctx context.Context, tx pgx.Tx, given rating.Rating) error {
+	return a.put(ctx, tx, rated, struct {
+		Answer    wire.ID `json:"answer"`
+		Class     string  `json:"class"`
+		Corrected bool    `json:"corrected"`
+	}{given.Answer, given.Class, given.Correction != ""})
 }
 
 // put adds an event to a transaction. One that does not match the contract is an error here, because later

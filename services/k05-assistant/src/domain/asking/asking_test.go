@@ -28,7 +28,7 @@ func TestAQuestionGetsItsAnswer(t *testing.T) {
 	}
 	want := answers.Answer{
 		ID: answer.ID, Question: "Who?", Asked: answer.Asked, Outcome: answers.Answered, MadeByAI: true,
-		Claims: answer.Claims, Status: answers.Authoritative, Complete: answers.Complete,
+		Claims: answer.Claims, Status: answers.Authoritative, Complete: answers.Complete, Memory: answers.None,
 		Evidence: wire.EvidenceRef{Sequence: 7},
 	}
 	if !reflect.DeepEqual(*answer, want) || len(answer.Claims) != 1 {

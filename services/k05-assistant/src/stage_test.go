@@ -44,6 +44,7 @@ type stage struct {
 
 	knowledge *standin.Knowledge
 	models    *standin.Models
+	memory    *standin.Experience
 	privacy   *standin.Privacy
 }
 
@@ -59,11 +60,12 @@ func startWith(t *testing.T, settings map[string]string) *stage {
 	made := &stage{Kernel: trusttest.New(t), t: t}
 	made.knowledge = standin.StartKnowledge(t, made.Kernel)
 	made.models = standin.StartModels(t, made.Kernel)
+	made.memory = standin.StartExperience(t, made.Kernel)
 	made.privacy = standin.StartPrivacy(t, made.Kernel)
 	made.settings = storetest.Settings(t, made.Installation)
 	maps.Copy(made.settings, map[string]string{
 		"EVENTS_ADDRESS": "127.0.0.1:1", "K09_ADDRESS": made.knowledge.Address, "K10_ADDRESS": made.models.Address,
-		"K17_ADDRESS": made.privacy.Address,
+		"K12_ADDRESS": made.memory.Address, "K17_ADDRESS": made.privacy.Address,
 	})
 	maps.Copy(made.settings, settings)
 	made.run()

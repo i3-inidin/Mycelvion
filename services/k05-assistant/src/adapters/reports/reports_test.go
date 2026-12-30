@@ -43,7 +43,9 @@ func TestAnAnswerInTimeIsNotLate(t *testing.T) {
 		Duration: 6 * time.Second, FirstClaim: 3 * time.Second,
 		Steps: map[asking.Step]time.Duration{asking.Planning: time.Second},
 	})
-	for _, name := range []string{"answers.late", "answers.abstained", "answers.impossible", "claims.dropped"} {
+	for _, name := range []string{
+		"answers.late", "answers.abstained", "answers.impossible", "claims.dropped", "preferences.unread",
+	} {
 		if strings.Contains(said, name) {
 			t.Errorf("the collector gets %s", name)
 		}
@@ -55,6 +57,10 @@ func TestWhatDidNotGoWellIsCounted(t *testing.T) {
 	said := report(t, []string{
 		"k05.answers.late", "first_claim", "complete", "k05.claims.dropped", "unsupported", "k05.answers.abstained",
 		"insufficient", "k05.answers.impossible", "k05.internal.bad_response", "k05.halted.halt", "no JSON",
+		"k05.preferences.unread", "k05.unavailable.not_built",
+	}, asking.Result{
+		Answer: answers.Answer{Outcome: answers.Answered, Memory: answers.Unread},
+		Unread: servicetest.Catalogue(t, "k05").New("unavailable.not_built"),
 	}, asking.Result{
 		Answer:        answers.Answer{Outcome: answers.Abstained, Abstention: answers.Insufficient},
 		QuestionClass: planning.Simple, Duration: 7 * time.Second, FirstClaim: 4 * time.Second,

@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/conversations"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/models"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/passages"
+	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/preferences"
 	"github.com/i3-inidin/Mycelvion/services/k05-assistant/src/domain/searching"
 )
 
@@ -28,13 +29,14 @@ const (
 )
 
 // stage has the parts of an assistant and writes down what they get. A fault is for one part by its name:
-// catalogue, asked, plan, search, draft, answered or keep.
+// catalogue, asked, recall, plan, search, draft, answered or keep.
 type stage struct {
 	t      *testing.T
 	faults map[string]error
 	// holds lets a part wait until its context ends.
-	holds string
-	hits  []passages.Passage
+	holds  string
+	hits   []passages.Passage
+	wishes []preferences.Preference
 
 	orders  []models.Order
 	asked   []asking.Asked
@@ -93,6 +95,10 @@ func (s *stage) Passage(context.Context, wire.ID) (*passages.Passage, error) {
 	return nil, errors.New("nobody asks for an earlier source here")
 }
 
+func (s *stage) Preferences(ctx context.Context) ([]preferences.Preference, error) {
+	return s.wishes, s.at(ctx, "recall")
+}
+
 func (s *stage) Ask(ctx context.Context, order models.Order, into any) error {
 	if strings.Contains(string(order.Form.Schema()), "judgement") {
 		return json.Unmarshal([]byte(`{"judgement": "supported"}`), into)
@@ -136,7 +142,7 @@ func (s *stage) Claim(claim answers.Claim) error {
 // ask takes a question from its beginning to its end. The context is that of the steps.
 func (s *stage) ask(ctx context.Context) (*answers.Answer, error) {
 	s.t.Helper()
-	assistant := asking.New(asking.Parts{Models: s, Library: s, Classes: s, Chain: s, Reports: s})
+	assistant := asking.New(asking.Parts{Models: s, Library: s, Memory: s, Classes: s, Chain: s, Reports: s})
 	work, err := assistant.Begin(s.t.Context(), s, asking.Question{Text: "Who?", Run: "r1"})
 	if err != nil {
 		return nil, err

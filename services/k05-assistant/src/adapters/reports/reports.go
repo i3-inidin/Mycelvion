@@ -36,8 +36,8 @@ type Reports struct {
 	catalogue *problem.Catalogue
 	log       *slog.Logger
 
-	answers, firstClaims, steps          telemetry.Timer
-	late, dropped, abstained, impossible telemetry.Counter
+	answers, firstClaims, steps                  telemetry.Timer
+	late, dropped, abstained, impossible, unread telemetry.Counter
 }
 
 // New returns reports that go to the collector and to the log of a unit.
@@ -51,6 +51,7 @@ func New(to *telemetry.Reporter, log *slog.Logger, catalogue *problem.Catalogue)
 		dropped:     to.Counter("claims.dropped", "{claim}", telemetry.Kind),
 		abstained:   to.Counter("answers.abstained", "{answer}", telemetry.Kind),
 		impossible:  to.Counter("answers.impossible", "{answer}", telemetry.Kind, telemetry.Code),
+		unread:      to.Counter("preferences.unread", "{answer}", telemetry.Code),
 	}
 }
 
@@ -70,6 +71,12 @@ func (r *Reports) Ended(result *asking.Result) {
 	r.compare(result, class)
 	if result.Answer.Outcome == answers.Abstained {
 		r.abstained.Add(1, string(result.Answer.Abstention))
+	}
+	if result.Unread != nil {
+		code := failures.Code(r.catalogue, result.Unread)
+		r.unread.Add(1, code)
+		r.log.Warn("an answer does without the preferences of the person", "run", result.Run, "code", code,
+			"error", result.Unread)
 	}
 	if result.Cause != nil {
 		r.failed(result)

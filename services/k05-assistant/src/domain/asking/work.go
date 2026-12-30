@@ -70,7 +70,9 @@ func (w *Work) Finish(ctx context.Context) (*answers.Answer, error) {
 // keep adds the answer to its conversation.
 func (w *Work) keep(ctx context.Context) error {
 	return w.dialogue.Keep(ctx,
-		conversations.Turn{Run: w.result.Run, Class: w.result.Class, Answer: w.result.Answer},
+		conversations.Turn{
+			Run: w.result.Run, Class: w.result.Class, Preferences: w.result.Preferences, Answer: w.result.Answer,
+		},
 		conversations.Notice{
 			Task: string(w.result.Task), QuestionClass: string(w.result.QuestionClass),
 			Dropped: w.result.DroppedClaims(), Latency: time.Since(w.result.Started),
@@ -79,6 +81,8 @@ func (w *Work) keep(ctx context.Context) error {
 
 // run goes through the steps.
 func (w *Work) run(ctx context.Context) error {
+	remembered := remember(ctx, w.with.parts.Memory)
+	defer remembered.end()
 	var plan *planning.Plan
 	err := w.step(Planning, answers.Model, func() (err error) {
 		plan, err = w.with.planner.Plan(ctx, w.current, w.asked)
@@ -101,7 +105,7 @@ func (w *Work) run(ctx context.Context) error {
 		w.result.abstain(answers.NoEvidence)
 		return nil
 	}
-	err = w.step(Composition, answers.Model, func() error { return w.compose(ctx, plan, found) })
+	err = w.step(Composition, answers.Model, func() error { return w.compose(ctx, plan, found, remembered) })
 	w.result.Steps[Composition] -= w.result.Steps[Verification]
 	return err
 }
@@ -118,8 +122,10 @@ func (w *Work) step(step Step, part answers.Missing, work func() error) error {
 }
 
 // compose lets a model write the answer and takes what the checks have left of it. The data class is the
-// highest one of all that the models get to see.
-func (w *Work) compose(ctx context.Context, plan *planning.Plan, found *searching.Evidence) error {
+// highest one of the question and all evidence.
+func (w *Work) compose(
+	ctx context.Context, plan *planning.Plan, found *searching.Evidence, remembered *recall,
+) error {
 	classes := []string{plan.Protection.ID}
 	for _, passage := range found.Passages {
 		classes = append(classes, passage.Class)
@@ -130,10 +136,12 @@ func (w *Work) compose(ctx context.Context, plan *planning.Plan, found *searchin
 		return &answers.Failure{Part: answers.Knowledge, Cause: err}
 	}
 	w.result.Class = class.ID
-	verdict, err := w.with.checker.Write(ctx, &composing.Brief{
+	brief := &composing.Brief{
 		Task: plan.Task, Class: class.ID, Question: plan.Question, Language: w.asked.Language, Today: time.Now(),
 		Earlier: w.asked.Earlier, Evidence: found.Passages,
-	}, w.claim)
+	}
+	w.follow(remembered, brief, class)
+	verdict, err := w.with.checker.Write(ctx, brief, w.claim)
 	if err != nil {
 		return err
 	}

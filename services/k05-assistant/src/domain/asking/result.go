@@ -20,8 +20,12 @@ import (
 type Result struct {
 	Run    wire.ID
 	Answer answers.Answer
-	// Class is the highest data class of everything that went into the answer.
+	// Class is the highest data class of the question, its conversation and the evidence.
 	Class string
+	// Preferences are the entries of the personal memory that the answer follows, and Unread is why nobody
+	// knows them.
+	Preferences []wire.ID
+	Unread      error
 	// Task and QuestionClass are empty when there was no plan.
 	Task          models.Task
 	QuestionClass planning.Class
