@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.15.0
+  version: 0.16.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -66,6 +66,33 @@ paths:
       security: []
       summary: Verification keys for access tokens (served from k18.verification-keys.v1)
       description: "Verification keys for access tokens (served from k18.verification-keys.v1)."
+      responses:
+        "200":
+          description: JWK set (RFC 7517)
+          headers:
+            Cache-Control:
+              schema: { type: string, example: "max-age=300" }
+          content:
+            application/jwk-set+json:
+              schema:
+                type: object
+                required: [keys]
+                properties:
+                  keys:
+                    type: array
+                    items: { type: object }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/client-keys:
+    get:
+      tags: [OIDC]
+      operationId: clientKeys
+      security: []
+      summary: Keys with which K02 proves itself at the customer's IDM (private_key_jwt)
+      description: >
+        Keys with which K02 proves itself at the customer's IDM (private_key_jwt, served from
+        k18.verification-keys.v1). An IDM that reads the keys of its clients from an address
+        (jwks_uri) reads them here, so nobody has to do anything when K18 rotates them. They verify
+        no token of the platform. Without a connection for sign-in there is none.
       responses:
         "200":
           description: JWK set (RFC 7517)
