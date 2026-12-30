@@ -173,4 +173,9 @@ func TestAfterLoss(t *testing.T) {
 		state.Halts[0].Reason.Code != halts.StateLost {
 		t.Errorf("state %+v, %v", state, err)
 	}
+	var open []halts.Revocation
+	err = c.nodes["1"].Read(t.Context(), func(book *halts.Book) { open = book.Revocations() })
+	if err != nil || len(open) != 1 || open[0].Scope != halts.Installation {
+		t.Errorf("to be revoked %+v, %v", open, err)
+	}
 }

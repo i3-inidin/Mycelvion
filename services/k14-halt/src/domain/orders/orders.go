@@ -42,6 +42,8 @@ type Service struct {
 	Signer    Signer
 	// Installation is the name that stands in signed releases.
 	Installation string
+	// Revoke says that K19 belongs to the installation, so that a halt has action tokens to revoke.
+	Revoke bool
 	// Minutes is how long a released halt is observed if the person does not say it, and
 	// InstallationMinutes the same for a halt of the installation.
 	Minutes, InstallationMinutes int
@@ -86,7 +88,7 @@ func (s *Service) Order(ctx context.Context, call callctx.Call, wish Wish) (halt
 	return s.propose(ctx, halts.Command{Order: &halts.Order{
 		ID: wire.NewID(), Key: call.Caller + "/" + string(cause.Principal) + "/" + wish.Key,
 		Content: wire.SHA256(content), Scope: wish.Scope, Target: wish.Target, Effect: wish.Effect,
-		Reason: wish.Reason, ReviewRef: wish.ReviewRef, Cause: cause,
+		Reason: wish.Reason, ReviewRef: wish.ReviewRef, Revoke: s.Revoke, Cause: cause,
 	}})
 }
 

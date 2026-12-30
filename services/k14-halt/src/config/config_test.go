@@ -63,6 +63,24 @@ func TestSilence(t *testing.T) {
 	}
 }
 
+// K19 belongs to an installation only when the operator says where it is.
+func TestActionTokens(t *testing.T) {
+	settings := map[string]string{"DATA_DIR": "/data"}
+	found, err := all(development, settings)
+	if err != nil || found.ActionTokens != "" || found.Cluster.Revoke {
+		t.Errorf("settings %+v, %v", found, err)
+	}
+	settings["K19_ADDRESS"] = "https://k19:8443/"
+	found, err = all(development, settings)
+	if err != nil || found.ActionTokens != "https://k19:8443" || !found.Cluster.Revoke {
+		t.Errorf("settings %+v, %v", found, err)
+	}
+	settings["K19_ADDRESS"] = "k19:8443"
+	if _, err = all(development, settings); err == nil || !strings.Contains(err.Error(), "K19_ADDRESS") {
+		t.Errorf("an address without https is accepted: %v", err)
+	}
+}
+
 func TestSingleInstance(t *testing.T) {
 	found, err := read(development, map[string]string{"DATA_DIR": "/data"})
 	if err != nil {

@@ -95,7 +95,7 @@ func (n *Node) found() error {
 		return errors.New("the permission to form a cluster has ended")
 	}
 	_, err := n.write(halts.Command{Found: &halts.Found{
-		AfterLoss: n.settings.Form.AfterLoss, ID: wire.NewID(),
+		AfterLoss: n.settings.Form.AfterLoss, ID: wire.NewID(), Revoke: n.settings.Revoke,
 		Origin: halts.Origin{Run: wire.NewID(), Purpose: halts.Purpose},
 	}})
 	return err

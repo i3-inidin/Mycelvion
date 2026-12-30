@@ -120,9 +120,11 @@ Every component that follows the state or the events acts by itself; K14 calls o
 | Halt | What follows |
 |---|---|
 | `installation`, `area`, `agent` | K02 revokes runtimes and tokens on the event `k14.halted` |
-| `installation`, `area`, `agent`, `tool`, `action_type`, `task`, `token` | K14 has K19 revoke the open action tokens (stage 2), and tries until K19 has confirmed it |
+| `installation`, `area`, `agent`, `tool`, `action_type`, `task`, `token` | K14 has K19 revoke the open action tokens, in an installation that has a K19 (stage 2) |
 | `key` | K18 sees the halt in the state, locks the key and publishes `k18.key.locked`, which K02 and K19 follow |
 | `system` | Nothing: a component is missing, no right was misused |
+
+K14 calls K19 on its own account, in the run that caused the halt. If K19 does not take it, K14 tries again every 5 s until K19 has confirmed it or the halt is over: what was allowed after a halt must not be revoked because of it. Until then the halt shows the follow-up as open, and the health report of the leader says how many wait, since when and why. A halt that returns from its observation has its tokens revoked again.
 
 The events tell what happened once: `k14.halted` when a halt comes into force or returns from observation, `k14.released`, `k14.observation.ended`. They wait in the replicated state until the transport has stored them, in the order of the changes. No crossing relies on them.
 
@@ -156,7 +158,7 @@ The events tell what happened once: `k14.halted` when a halt comes into force or
 
 ### 3.9 What has to work during a halt
 
-A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, and K13 to take entries (L14-3).
+A halted installation must be able to come back. During a halt of any scope, also `installation` and `system`, K14 needs: K01 to show the halts and to pass on confirmations and releases, K02 to issue a person's token for K14 and K14's own for K19, K03 to decide `halt.order` and `halt.release`, K18 to sign `k14.release`, `k13.checkpoint` and K02's tokens, K13 to take entries, and K19 to revoke (L14-3).
 
 ---
 
@@ -172,7 +174,7 @@ A halted installation must be able to come back. During a halt of any scope, als
 | K03 down | Remembered roles for halting; releases need K03 |
 | K18 down | Halts work; releases wait |
 | K02 or K01 down | People cannot order any more: one minute without K02's list of revocations K14 accepts no token. Watchers and rules go on (L14-1) |
-| K19 down | Follow-ups wait and are shown at the halt; K11 and K20 follow the state and stop anyway |
+| K19 down | Follow-ups wait and are shown at the halt and in the health report; K11 and K20 follow the state and stop anyway |
 | Event transport down | State and streams do not use it; events wait; K13 is asked directly |
 
 ---
@@ -212,7 +214,7 @@ Fail-closed timing (crossings halt after 30 s without state), all scopes matched
 |---|---|---|
 | L14-1 | People reach K14 only through K01 and with a token of K02. When one of them is down, nobody can order a halt. A physical emergency button for on-premises sites would close this | A dedicated device with its own K22 certificate that can order a halt of the installation and nothing else; decide with the first customer |
 | L14-2 | `read_only` effect for crossing 2 in an installation halt | Default continue; configurable |
-| L14-3 | K03 decides about halts also during a halt (K03 LLD 3.1). The LLDs of K02 and K18 do not say yet that they keep their paths of 3.9 open; K18 checks for halts before every signature (K18 LLD 4.3) | Each names the exception and tests it |
+| L14-3 | K03 decides about halts also during a halt (K03 LLD 3.1). The LLDs of K02, K18 and K19 do not say yet that they keep their paths of 3.9 open; K18 checks for halts before every signature (K18 LLD 4.3) | Each names the exception and tests it |
 | L14-4 | K18 LLD 4.3 and K22 LLD 4 speak of a halt of a component or connector; there is no scope for it | New scope `component` with the name in the certificate, as soon as K22 can revoke by name |
 | L14-5 | Signed releases are kept with their halt for 90 days, then only their hash is left in the evidence chain | Keep the signed statements as long as the entries, as part of the audit package |
 | L14-6 | The second person learns of a waiting installation halt or release only from the list of halts | K01 shows it to everybody with the role; a message over the alert path of K15 |

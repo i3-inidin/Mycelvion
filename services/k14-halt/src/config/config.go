@@ -43,6 +43,8 @@ type Settings struct {
 	Minutes, InstallationMinutes int
 	// EvidenceSilence and KeysSilence are how long K13 and K18 may give no sign of life.
 	EvidenceSilence, KeysSilence time.Duration
+	// ActionTokens is the address of K19, or nothing in an installation without it.
+	ActionTokens string
 }
 
 // Read returns the settings of a unit in a profile. The error has what only this component checks; the
@@ -65,12 +67,17 @@ func Read(reader *config.Reader, profile string) (Settings, error) {
 	}
 	form, unclear := readForm(reader, profile)
 	cluster.Form = form
+	actionTokens := ""
+	if reader.Optional("K19_ADDRESS", "") != "" {
+		actionTokens, cluster.Revoke = reader.Address("K19_ADDRESS"), true
+	}
 	return Settings{
 		Cluster:             cluster,
 		Minutes:             reader.Number("OBSERVATION_MINUTES", 15, 1, longestMinutes),
 		InstallationMinutes: reader.Number("OBSERVATION_INSTALLATION_MINUTES", 60, 1, longestMinutes),
 		EvidenceSilence:     reader.Duration("EVIDENCE_SILENCE", evidenceSilence, shortestSilence, evidenceSilence),
 		KeysSilence:         reader.Duration("KEYS_SILENCE", keysSilence, shortestSilence, keysSilence),
+		ActionTokens:        actionTokens,
 	}, errors.Join(small, mixed, unclear)
 }
 

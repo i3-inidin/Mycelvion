@@ -35,6 +35,19 @@ func TestOrder(t *testing.T) {
 	f.fails("the same key for another order", err, halts.KeyReused)
 }
 
+// Only where K19 belongs to the installation are there action tokens to revoke.
+func TestFollowUps(t *testing.T) {
+	f := newFixture(t)
+	if halt := f.halted(anna, halts.Tool, "mail/send"); len(halt.FollowUps) != 0 {
+		t.Errorf("follow-ups without K19 %+v", halt.FollowUps)
+	}
+	f.Revoke = true
+	halt := f.halted(anna, halts.Tool, "crm/update")
+	if len(halt.FollowUps) != 1 || halt.FollowUps[0].Component != "k19" {
+		t.Errorf("follow-ups with K19 %+v", halt.FollowUps)
+	}
+}
+
 // Whoever may not order gets no halt, and K03 is asked only about people.
 func TestRefusedOrders(t *testing.T) {
 	f := newFixture(t)

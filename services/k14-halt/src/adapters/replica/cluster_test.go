@@ -90,7 +90,8 @@ func (c *cluster) start(name string, form Form) {
 	c.Helper()
 	log := slog.New(slog.NewTextHandler(c.log, nil)).With("on", name)
 	node, err := Open(Own{Identity: c.installation.Identity("k14"), Log: log}, Settings{
-		Node: name, Nodes: c.network.Nodes(name), Listen: "127.0.0.1:0", Directory: c.files(name), Form: form,
+		Node: name, Nodes: c.network.Nodes(name), Listen: "127.0.0.1:0", Directory: c.files(name),
+		Form: form, Revoke: true,
 	})
 	if err != nil {
 		c.Fatal(err)

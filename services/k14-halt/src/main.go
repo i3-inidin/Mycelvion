@@ -13,9 +13,11 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/permits"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/replica"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/revocations"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/adapters/signals"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/deliver"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/orders"
 	"github.com/i3-inidin/Mycelvion/services/k14-halt/src/domain/watch"
 )
@@ -59,16 +61,29 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	if err := watchers(base, kernel, node, settings); err != nil {
 		return nil, err
 	}
+	deliveries(base, kernel, node, settings)
 	people := &orders.Service{
 		Ledger:       node,
 		Authority:    permits.Authority{Decisions: kernel.Decisions()},
 		Signer:       permits.Signer{Keys: kernel.Keys(false).DualSigner(releasePurpose)},
 		Installation: base.Name.Installation,
+		Revoke:       settings.ActionTokens != "",
 		Minutes:      settings.Minutes, InstallationMinutes: settings.InstallationMinutes,
 	}
 	guarded := kernel.Guarded(nil, api.New(node, people).Provided())
 	guarded.InFlight, guarded.Streams = callers, callers
 	return base.Serve(guarded)
+}
+
+// deliveries lets the leader bring to others what a change of the halts means for them.
+func deliveries(base *unit.Base, kernel *trust.Kernel, node *replica.Node, settings config.Settings) {
+	if settings.ActionTokens == "" {
+		return // nobody issues action tokens in this installation
+	}
+	k19 := kernel.Client(revocations.Provider(settings.ActionTokens))
+	courier := deliver.NewRevocations(node, revocations.At(k19), base.Log)
+	base.Go("revocations", courier.Run)
+	base.Health.AddNotice("revocations", courier.Fault)
 }
 
 // watchers lets the node hear and ask K13, ask K18, and hear what K15 finds.

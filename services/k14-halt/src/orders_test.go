@@ -41,7 +41,12 @@ type installation struct {
 // newInstallation starts a single node with some settings besides the usual ones of a test.
 func newInstallation(t *testing.T, special map[string]string) *installation {
 	t.Helper()
-	kernel := trusttest.New(t)
+	return startWith(t, trusttest.New(t), special)
+}
+
+// startWith starts a single node with a trust kernel to which the test has added something.
+func startWith(t *testing.T, kernel *trusttest.Kernel, special map[string]string) *installation {
+	t.Helper()
 	kernel.Rules.Allow(func(asked trusttest.Asked) bool { return asked.Subject != cleo })
 	started := &installation{T: t, kernel: kernel, people: map[wire.Pseudonym]*client.Client{}}
 	all := settings(t)

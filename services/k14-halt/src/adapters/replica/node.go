@@ -56,6 +56,8 @@ type Settings struct {
 	// Directory is on the volume of this node.
 	Directory string
 	Form      Form
+	// Revoke says that K19 belongs to the installation (halts.Found).
+	Revoke bool
 }
 
 // Node is one node of K14.
