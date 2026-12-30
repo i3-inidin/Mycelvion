@@ -35,6 +35,11 @@ func (p *parts) note(part, step string) error {
 
 func (p *parts) LastDeletion(context.Context) (int64, error) { return 7, p.note("number", "number") }
 
+func (p *parts) Derivatives(context.Context, wire.ID) ([]knowledge.Derivative, error) {
+	made := []knowledge.Derivative{{ID: wire.NewID(), Kind: knowledge.FulltextIndex}}
+	return made, p.note("derivatives", "derivatives")
+}
+
 func (p *parts) Delete(_ context.Context, deletion knowledge.Deletion) error {
 	return p.note("records", fmt.Sprintf("effect %d by %d", deletion.Sequence, deletion.Evidence.Sequence))
 }
@@ -48,8 +53,13 @@ func (p *parts) Announce(_ context.Context, event string, _ map[string]any) erro
 }
 
 func TestTheProofComesBeforeTheEffect(t *testing.T) {
-	all := []string{"number", "proof w.deletion", "effect 8 by 40", "event k09.original.deleted"}
-	for missing, done := range map[string]int{"": 4, "number": 0, "chain": 1, "records": 2, "journal": 3} {
+	all := []string{
+		"number", "derivatives", "proof w.deletion", "effect 8 by 40", "event k09.original.deleted",
+		"event k09.derivative.invalidated",
+	}
+	for missing, done := range map[string]int{
+		"": 6, "number": 0, "derivatives": 1, "chain": 2, "records": 3, "journal": 4,
+	} {
 		given := &parts{missing: missing}
 		service := deletion.Service{Records: given, Chain: given, Journal: given}
 		object := wire.NewID()

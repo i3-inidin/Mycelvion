@@ -54,6 +54,16 @@ func (d *Database) Object(ctx context.Context, source wire.ID, name string) (fou
 	return found, err
 }
 
+// Item returns an object that is not deleted, or nil.
+func (d *Database) Item(ctx context.Context, id wire.ID) (found *knowledge.Object, err error) {
+	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		rows, _ := tx.Query(ctx, object+"id = $1", string(id))
+		found, err = one(pgx.CollectExactlyOneRow(rows, readObject))
+		return err
+	})
+	return found, err
+}
+
 // SaveObject creates an object, or changes what can change about it.
 func (d *Database) SaveObject(ctx context.Context, object knowledge.Object) error {
 	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {

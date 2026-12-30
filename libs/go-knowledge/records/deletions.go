@@ -1,4 +1,4 @@
-// Deletions, and the work that waits for objects.
+// Deletions, and what they leave.
 
 package records
 
@@ -31,13 +31,6 @@ WHERE object.deletion IS NOT NULL AND source = $1 AND name_hash = $2 AND reason 
 	forgetObject   = "UPDATE object SET name = NULL, container = '', deletion = $2 WHERE id = $1 AND deletion IS NULL"
 	forgetRights   = "DELETE FROM rights WHERE object = $1"
 	forgetRevision = "UPDATE revision SET key = '', wrapped = '', description = '' WHERE object = $1"
-	forgetWork     = "DELETE FROM job WHERE object = $1"
-
-	// Work that is added again starts anew, also when somebody works on it at the moment.
-	order = `INSERT INTO job (kind, object, revision) VALUES ($1, $2, $3)
-ON CONFLICT (kind, object, revision) DO UPDATE SET attempts = 0, due = now(), ticket = NULL, failure = '',
-  given_up = false, created = now()`
-	backlog = "SELECT count(*) FROM (SELECT FROM job WHERE NOT given_up LIMIT $1) AS waiting"
 )
 
 // errGone is returned for the deletion of an object that is deleted already.
@@ -76,7 +69,7 @@ func (d *Database) Erased(ctx context.Context, source wire.ID, name string, cont
 }
 
 // Delete deletes an object that is there. Its name, its readers and the keys of its originals are gone
-// with this change; the work Remove takes it out of the other stores.
+// with this change, and its derivatives are invalid; the work Remove takes it out of the other stores.
 func (d *Database) Delete(ctx context.Context, deletion knowledge.Deletion) error {
 	id := string(deletion.Object)
 	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
@@ -92,29 +85,13 @@ func (d *Database) Delete(ctx context.Context, deletion knowledge.Deletion) erro
 		if marked.RowsAffected() == 0 {
 			return errGone
 		}
-		for _, forget := range []string{forgetRights, forgetRevision, forgetWork} {
-			if _, err := tx.Exec(ctx, forget, id); err != nil {
+		for _, step := range []string{forgetRights, forgetRevision, invalidateMade, orderRemoval, forgetWork} {
+			if _, err := tx.Exec(ctx, step, id); err != nil {
 				return err
 			}
 		}
-		return d.Order(ctx, knowledge.Remove, deletion.Object, 0)
+		return nil
 	})
-}
-
-// Order adds work for a revision of an object; 0 stands for the whole object.
-func (d *Database) Order(ctx context.Context, work knowledge.Work, object wire.ID, revision int) error {
-	return d.write(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, order, string(work), string(object), revision)
-		return err
-	})
-}
-
-// Backlog returns how much work waits, but counts no further than the bound.
-func (d *Database) Backlog(ctx context.Context, bound int) (waiting int, err error) {
-	err = d.read(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, backlog, bound).Scan(&waiting)
-	})
-	return waiting, err
 }
 
 // readDeletion reads a row of the query deletions.
