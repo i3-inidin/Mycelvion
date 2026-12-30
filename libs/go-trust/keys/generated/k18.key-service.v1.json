@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k18-key-service.openapi.yaml contracts/k18-key-service.schemas.yaml by tools/contracts/generate.py",
  "contract": "k18.key-service.v1",
- "version": "0.6.1",
+ "version": "0.6.2",
  "consumers": [
   "k01",
   "k02",
@@ -15,6 +15,7 @@
   "k13",
   "k14",
   "k17",
+  "k18",
   "k19",
   "k20"
  ],

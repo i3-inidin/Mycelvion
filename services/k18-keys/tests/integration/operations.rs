@@ -130,6 +130,10 @@ async fn a_data_key_opens_only_as_it_was_wrapped() {
         let k05 = unit.caller("k05").await;
         let refused = k05.post("/v1/wrap", &order).await.unwrap_err();
         assert_eq!(refused, "k18.forbidden.rule");
+
+        let features = unit.caller("k18-features").await;
+        let texts = json!({"purpose": "k18.data"});
+        features.post("/v1/wrap", &texts).await.unwrap();
     });
     test.await;
 }

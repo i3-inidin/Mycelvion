@@ -91,7 +91,7 @@ Status: **draft** (described in the LLD, file exists), **planned** (derived from
 | `errors.catalogue.v1`, `errors.reasons.v1` (format of the error catalogues, reasons every component has) | all | all | JSON Schema, YAML | draft, [schema](../contracts/error-catalogue.schema.yaml), [reasons](../contracts/error-reasons.yaml) |
 | `<kNN>.errors.v1` (the codes a component returns besides the shared reasons) | each component | all | YAML catalogue | draft, `contracts/<kNN>-errors.yaml`; the file comes with the first unit of the component |
 | `k22.certificates.v1` (enrolment, renewal, trust bundle, revocation lists; subset of the Catenarch API) | K22 | all | OpenAPI | draft, [file](../contracts/k22-certificates.openapi.yaml) |
-| `k18.key-service.v1` | K18 | K01, K02, K03, K04, K05, K07, K09, K11, K12, K13, K14, K17, K19, K20 | OpenAPI | draft, [file](../contracts/k18-key-service.openapi.yaml) |
+| `k18.key-service.v1` | K18 | K01, K02, K03, K04, K05, K07, K09, K11, K12, K13, K14, K17, K18, K19, K20 | OpenAPI | draft, [file](../contracts/k18-key-service.openapi.yaml) |
 | `k18.verification-keys.v1` (JWKS) | K18 | all verifiers, K20, target systems | OpenAPI | draft, in the same file |
 | `k18.key-rules.v1` (purposes, who may use them, life of their keys) | K18 | K18, all users of keys | YAML catalogue | draft, [file](../contracts/k18-key-rules.yaml) |
 | `k18.events.v1` | K18 | K01, K02, K03, K04, K06, K09, K10, K11, K13, K14, K15, K17, K19 | AsyncAPI | draft, [file](../contracts/k18-events.asyncapi.yaml) |

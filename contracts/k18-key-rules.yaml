@@ -23,7 +23,7 @@
 # k18.secret and k18.backup get their callers together with the units of K18 that use them (part 3
 # and 6.2 of the LLD); until then nobody can use them.
 contract: k18.key-rules.v1
-version: 0.1.0
+version: 0.1.2
 rules:
   - purpose: k01.edge-tls
     algorithms: [ES256]
@@ -162,6 +162,11 @@ rules:
     sign: [k17]
     rotation_days: 365
     max_per_second: 20
+  - purpose: k17.data
+    wrap: [k17]
+    unwrap: [k17]
+    rotation_days: 365
+    max_per_second: 100
   - purpose: k18.journal
     algorithms: [EdDSA, ML-DSA-65]
     rotation_days: 90
@@ -177,6 +182,11 @@ rules:
     max_per_second: 1000
     continues: [halt]
     on_request: true
+  - purpose: k18.data
+    wrap: [k18-features]
+    unwrap: [k18-features]
+    rotation_days: 365
+    max_per_second: 100
   - purpose: k18.backup
     rotation_days: 365
     max_per_second: 100
