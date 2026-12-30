@@ -1,0 +1,114 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "urn:mycelvion:contracts:k13.audit-package:0.1"
+title: "K13 audit package (contract k13.audit-package.v1)"
+description: >
+  What K13 gives to people outside of an installation, so that they can check its evidence chain
+  without access to it (K13 LLD 5.2). A package is a ZIP archive with the file package.jsonl: one JSON
+  object on every line, and this schema describes a line. Other files in the archive are for people and
+  prove nothing.
+  The lines have an order. First comes the one with `package`. Then come the epochs in ascending order,
+  each with its checkpoints by size and after them its entries by sequence number. The one with `end`
+  is the last. Whoever checks a package needs to remember only the line before.
+  Gaps of the time stamps and restores are no lists that somebody would have to believe. They are
+  entries of the types system.timestamp.gap and system.restore with a proof like every other one, and a
+  package has those of its time whatever else was asked for.
+  Version 0.1.0. Licence AGPL-3.0-only.
+x-mycelvion-contract: k13.audit-package.v1
+x-mycelvion-consumers: [k13, k17]
+type: object
+properties:
+  package:
+    description: What the package is about
+    $ref: "#/$defs/Package"
+  checkpoint:
+    description: >
+      A signed checkpoint, as k13.checkpoints.v1 gives it, with its time stamp if it has one
+    $ref: "k13-checkpoints.openapi.yaml#/components/schemas/Checkpoint"
+  consistency:
+    description: >
+      Proof that the tree of this checkpoint contains that of the checkpoint on the line before. It is
+      absent for the first checkpoint of an epoch and for a lost one.
+    $ref: "#/$defs/Hashes"
+  lost:
+    description: >
+      The checkpoint covers entries that a restore has lost (K13 LLD 6.1), so that no proof about it can
+      be made any more. Lost ones come after the other checkpoints of their epoch, and the last one
+      before them has the size that was restored.
+    const: true
+  entry:
+    description: An entry, as k13.evidence.v1 gives it
+    allOf:
+      - $ref: "k13-evidence.schemas.yaml#/$defs/StoredEntry"
+      - required: [epoch]
+  inclusion:
+    description: >
+      Proof that the entry stands at its place in the tree of the last checkpoint of its epoch in this
+      package, lost ones aside
+    $ref: "#/$defs/Hashes"
+  withheld:
+    description: >
+      The entry has personal parts, and the approval of the package does not cover them. Its leaf covers
+      them too, so nobody can prove with this package that the rest of the entry is what was written.
+    const: true
+  end:
+    description: How many lines there were, so that a package that was cut off is noticed
+    $ref: "#/$defs/End"
+additionalProperties: false
+oneOf:
+  - required: [package]
+  - required: [checkpoint]
+  - required: [entry, inclusion]
+  - required: [end]
+dependentRequired:
+  consistency: [checkpoint]
+  lost: [checkpoint]
+  inclusion: [entry]
+  withheld: [entry]
+$defs:
+  Package:
+    type: object
+    required: [contract, id, installation, created, selection, keys]
+    properties:
+      contract: { const: k13.audit-package.v1 }
+      id:
+        description: Number of the package; the entry k13.audit-package about it has the same
+        $ref: "common.yaml#/$defs/Id"
+      installation:
+        description: Name of the installation. It is part of the name of each of its trees (K13 LLD 4.1).
+        type: string
+        pattern: "^[a-z0-9]([a-z0-9.-]{0,61}[a-z0-9])?$"
+      created:
+        description: When K13 made the package, by its own clock
+        $ref: "common.yaml#/$defs/Timestamp"
+      selection: { $ref: "#/$defs/Selection" }
+      keys:
+        description: >
+          The public keys of K18 for the purpose k13.checkpoint, in every version that signed a
+          checkpoint of the package. They show that the package fits together. Who has signed it is
+          certain only after a comparison with keys that came another way.
+        $ref: "k18-key-service.schemas.yaml#/$defs/JwkSet"
+    additionalProperties: false
+  Selection:
+    description: >
+      What was asked for (AuditPackageRequest of k13.evidence.v1). Without a member that is the whole
+      evidence chain, and every entry of every epoch is in the package. With a time alone the entries of
+      an epoch have no gap. With a run or an area nobody can see from the package whether there are more.
+    type: object
+    properties:
+      from: { $ref: "common.yaml#/$defs/Timestamp" }
+      to: { $ref: "common.yaml#/$defs/Timestamp" }
+      run: { $ref: "common.yaml#/$defs/Id" }
+      area: { $ref: "common.yaml#/$defs/Area" }
+    additionalProperties: false
+  Hashes:
+    description: Hashes of a proof (RFC 9162, 2.1.3 and 2.1.4)
+    type: array
+    maxItems: 128
+    items: { $ref: "common.yaml#/$defs/Hash" }
+  End:
+    type: object
+    required: [checkpoints, entries]
+    properties:
+      checkpoints: { type: integer, minimum: 0 }
+      entries: { type: integer, minimum: 0 }
+    additionalProperties: false
