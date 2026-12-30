@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Package `catalogue`: the data classes and sensitivity labels of K03, followed as long as the unit runs.
 - `evidence.Reader`: the entries a component has written itself, by type and time, for repeating its deletions after a restore.
 - The stand-ins answer the catalogues of K03, the people and user assertions of K02 and the search of K13.
+- Questions to K03 can name the type of an action, for packages and for approvals.
 
 ### Fixed
 
