@@ -14,7 +14,7 @@ use super::entrance::{Entrance, open};
 use super::parts::Parts;
 use super::{Failed, Health};
 use crate::telemetry::Telemetry;
-use crate::{Client, Host, Provider, Settings};
+use crate::{Accounts, Client, Host, Provider, Recorder, Settings};
 
 /// The time between two attempts while a unit waits for another one at its start.
 const PAUSE: Duration = Duration::from_secs(1);
@@ -56,6 +56,14 @@ impl Base {
     /// returns why and ends the unit: without one of its parts a component must not look healthy.
     pub fn run(&self, name: &'static str, part: impl Future<Output = Cause> + Send + 'static) {
         self.parts.start(name, part);
+    }
+
+    /// Returns the accounts for the requests of a [`Host`] that is no server of contracts, so that
+    /// evidence, measurements and log lines are the same everywhere.
+    #[must_use]
+    pub fn accounts(&self, recorder: Option<Arc<dyn Recorder>>) -> Accounts {
+        let catalogue = Arc::clone(&self.catalogue);
+        Accounts::new(catalogue, recorder, self.telemetry.clone())
     }
 
     /// Listens on an address of its own for requests that belong to no contract of the unit, such

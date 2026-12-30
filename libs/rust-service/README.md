@@ -11,6 +11,7 @@ The frame every Rust component runs in, so that the rules of [ADR-0042](../../do
 | `Health` | Tells on the loopback interface whether the unit is alive and ready |
 | `Server`, `Provided`, `listen` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `Host`, `Base::listen` | A second listener for requests that belong to no contract, such as those a proxy passes on |
+| `Visit`, `Accounts` | What a request leaves behind, whoever answers it: evidence of a refusal, measurement, step of its run, log line |
 | `Client`, `Provider`, `Input`, `Events` | Calls another component by contract: context, answer check, error chain, at most one repeat, streams |
 | `Telemetry`, `Gauge`, `Timer`, `Name` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
 | `local_installation` | Components that call each other inside one test process, and a collector that keeps what they report; only with the feature `local-installation` |
@@ -81,7 +82,7 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K18`. Du
 ## Security notes
 
 - The caller's name comes from its certificate, never from a header.
-- Behind a second listener the certificate is all that is checked. Its `Host` decides who may send what, reads the call context, checks halts and has limits of its own.
+- Behind a second listener the certificate is all that is checked. Its `Host` decides who may send what, reads the call context, checks halts, has limits of its own, and accounts for each request.
 - Limits: 1 MB per request, 256 requests at a time (`Server::with_places`), 1,024 connections, 64 KB of headers and 16 KB per header. A full unit refuses at once.
 - An error answer names the field that does not fit, never its value. The cause stays in the log.
 - Pseudonyms of people and e-mail addresses in a log line become `[person]`. Values of measurements and steps are names or references without spaces, at most 128 characters; everything else is counted as lost.
