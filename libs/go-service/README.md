@@ -10,7 +10,7 @@ The frame every Go component runs in, so that the rules of [ADR-0042](../../docs
 | `server` | Serves contracts: checks each request, runs the handler, checks the answer |
 | `client` | Calls another component by contract: context, answer check, error chain, at most one repeat |
 | `config` | Reads settings from the environment and reports all faults together |
-| `companion` | Stands in front of a program that is not ours and has its identity in the installation |
+| `companion` | Stands between a program that is not ours and the installation, in both directions, with the identity of the program |
 | `telemetry` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
 | `servicetest` | An installation inside a test process, with real certificates and connections |
 | `unittest` | A small unit inside a test, for libraries that work within the frame of a unit |
@@ -87,4 +87,5 @@ Every unit reads these settings; `<KNN>` is the component number, e.g. `K13`.
 - Limits: 1 MB per request, 256 requests and 256 streams at a time, 64 KB of headers and 16 KB per header; a unit can lower or raise the first three. A full unit refuses at once.
 - An error answer names the field that does not fit, never its value. The cause stays in the log, where pseudonyms of people and e-mail addresses are covered.
 - A companion lets in only the workloads that use its program and records everyone else. It tells the program the caller in the header `Mycelvion-Caller`, whatever the caller has written there. It is the only way to the program; whoever runs the program makes sure of that.
+- `server.ListenPlain` is the only listener without TLS. It is for the calls of a program to its companion, at an address that nobody else reaches.
 - A client uses an answer only when it matches the provider's contract, and does not follow redirects. In a stream it checks every event and ends the stream when nothing comes for longer than the caller allows.

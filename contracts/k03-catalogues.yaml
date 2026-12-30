@@ -3,7 +3,7 @@
 # entries and narrow existing ones, but not widen the defaults. Served by
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
-version: 0.10.0
+version: 0.11.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -128,6 +128,10 @@ system_purposes:
     description: Read prices and quality of the models, or record a quality result (K10 LLD 5)
   - id: system.component-state
     description: Ask a component how it is (K15)
+  - id: system.program-call
+    description: >
+      Call of a program that is not ours. Its companion sets this context, because the program knows
+      none (K18 LLD 5.1)
   - id: system.ingest
     description: >
       Take over content, rights and deletions from a source: between the connectors and K09, and to
