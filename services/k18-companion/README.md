@@ -45,6 +45,8 @@ All other settings have the prefix of the component the program belongs to, e.g.
 
 ## Operations
 
+The companion asks the program over HTTP/1.1, and for calls of gRPC (content type `application/grpc`) over HTTP/2. Such a program needs a path for its health at which it answers HTTP/1.1.
+
 Health as in every unit; the unit is ready while its program answers. A request that is not passed on leaves a line in the log with caller, provider, code and reason. A full companion refuses at once with `unavailable.overloaded`; a program or a provider that does not answer is `unavailable.provider`. The companion repeats nothing; whether a call is worth another try is for the program to say.
 
 A program asks for `http://<address of the listener>/<workload>/<path>` and gets the answer of `https://<workload>/<path>`. The measurement `requests.duration` counts what the program was asked, `calls.duration` what it asked for.

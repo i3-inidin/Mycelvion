@@ -27,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `companion` passes the calls of a program on, only to the workloads named for it, and reaches a program that answers some paths at another address. `server.ListenPlain` takes these calls.
 - `Gauge.Forget` leaves a level out of the reports while the unit does not know it.
 - `answers`: answers of other components, kept for as long as those allow and asked for once.
+- `companion` passes calls of gRPC on over HTTP/2, with the outcome that follows the answer.
 - `telemetry`: requests carry what K15 does with their error code, and every unit reports the largest error of its clock (`k15.telemetry.v1` 0.6). Times have three more limits, 3, 6 and 15 seconds. A measurement that is not what the contract says about its name is left out and counted as lost.
 
 ### Changed
