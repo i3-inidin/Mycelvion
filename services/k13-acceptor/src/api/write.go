@@ -33,11 +33,15 @@ type API struct {
 	epoch uint64
 	rules *intake.Rules
 	chain *chain.Chain
+
+	decisions Decisions
 }
 
 // New returns the answers of a unit with this name about the chain of an epoch.
-func New(own identity.Name, epoch uint64, rules *intake.Rules, entries *chain.Chain) *API {
-	return &API{own, epoch, rules, entries}
+func New(
+	own identity.Name, epoch uint64, rules *intake.Rules, entries *chain.Chain, decisions Decisions,
+) *API {
+	return &API{own, epoch, rules, entries, decisions}
 }
 
 // Provided returns the contract with the operations that are built.
