@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.6 (deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 30 Dec 2026, draft 0.7 (calls to providers 1.2; deviations 11; units and the inner contract 1.1, streams and callers 2.2, rules, limits and passages exact 3.1 to 3.6, masking exact 4, administration 5.1; speech for the phone agent, 2.1, [ADR-0029](../../decisions/ADR-0029.md); step tokens, assistant steps, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k10-model.openapi.yaml`](../../../contracts/k10-model.openapi.yaml) with [`k10-model.catalogue.yaml`](../../../contracts/k10-model.catalogue.yaml), [`k10-model.schemas.yaml`](../../../contracts/k10-model.schemas.yaml) and [`k10-model.catalogue.schemas.yaml`](../../../contracts/k10-model.catalogue.schemas.yaml); inside K10 [`k10-provider.openapi.yaml`](../../../contracts/k10-provider.openapi.yaml); [`k10-errors.yaml`](../../../contracts/k10-errors.yaml), [`k10-events.asyncapi.yaml`](../../../contracts/k10-events.asyncapi.yaml); evidence types `f.model`, `t.step`, `k10.catalogue` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -32,7 +32,7 @@ flowchart LR
 | Gateway | Internal API, streaming, context checks, evidence | Go |
 | Router | Filter and score candidates (section 3) | Go, in process |
 | Masking | Detect and pseudonymise personal data, restore in answers | In the gateway, with the Microsoft Presidio analyzer (MIT) as a program behind a companion; own recognisers per area |
-| Provider adapters | Map the internal API to provider APIs | Go; families: OpenAI-compatible (also Azure OpenAI, Mistral, vLLM, Ollama), Anthropic Messages, Google Gemini, AWS Bedrock |
+| Provider adapters | Map the internal API to provider APIs | Go; one family per form of interface (1.2) |
 | Quality runner | Runs test sets per task type against each admitted model | Go job, weekly and on new model versions |
 | Catalogue | Providers, models, capabilities, prices, locations, scores, routing rules | PostgreSQL |
 
@@ -53,6 +53,34 @@ The gateway calls the adapter over `k10.provider.v1`: one decided call to one mo
 
 **Model servers in the installation** (I-20) are programs that are not ours either. The provider entry then names the certificate of the companion in front of the server (`program`, e.g. `k10-vllm`). The adapter calls it over our TLS, needs neither credential nor list, and nobody else in the installation can reach the models.
 
+### 1.2 Calls to providers
+
+A family is one form of interface. It only writes requests and reads answers. Where a call may go, with which credential, and what a failure means is the same for all of them.
+
+| Family | For |
+|---|---|
+| `openai-compatible` | OpenAI, Azure OpenAI (its interface `v1`), vLLM, Ollama and others with `/chat/completions` and `/embeddings` |
+| `mistral` | Mistral, whose interface differs from the one before in a few names |
+| `anthropic` | Anthropic Messages |
+| `gemini` | Google Gemini |
+| `bedrock` | AWS Bedrock |
+
+- **Where to.** The host of the endpoint, with its port if that is not 443, has to be on the operator's list, or the endpoint is that of a companion (1.1). TLS 1.3; a redirect is not followed. Only the authorities count that the operator names, not those of the operating system.
+- **What goes out.** The text and the settings of the call, and nothing that says who asks: no pseudonym, no run, no trace.
+- **When an answer is complete.** Only when the provider has said so in the way of its family; a stream that just ends has failed. A proposed tool call leaves the adapter as a whole, and only if its arguments are a JSON object. A part of an answer that the family does not know is a failure and is not passed over. Thoughts that a model shows are no output and are left out. When a model refuses, its words are the answer, with the end `content_filter`.
+- **Schema.** With `json_schema` the provider has to hold the model to the schema strictly.
+- **How long.** Until the caller's deadline, and never longer than 180 seconds.
+
+| The provider | The gateway gets |
+|---|---|
+| does not take the credential (401, 403) | `unavailable.credential`; the next call asks K18 again, at most once per minute |
+| refuses the request (400, 413, 422) | `invalid.model_input` |
+| has no place or no quota for it (402, 429, 503, 529) | `unavailable.provider_busy`, with the time that the provider names |
+| does not answer in time (408, 504, or the time is over) | `unavailable.provider_timeout` |
+| anything else: cannot be reached, redirects, knows neither the model nor the path, reports a fault, breaks off, sends nonsense | `unavailable.provider_failed` |
+
+The log names status, kind and field of a refusal if they have the form of a name. It never has the text of the provider, which can repeat the question.
+
 ---
 
 ## 2. Internal API
@@ -70,7 +98,7 @@ The gateway calls the adapter over `k10.provider.v1`: one decided call to one mo
 | `/v1/admin/…` | Providers, models, routing rules (5.1) |
 | `POST /v1/models/{model}/quality` | Result of a test set, from the quality runner (5) |
 
-Every request names a **task type** (`answer`, `summarise`, `extract`, `classify`, `code`, `reasoning`, `image`, `research`, `embed`, `rerank`, `transcribe`, `speak`), the **data class** of its inputs (the highest, from K09's evidence or the caller's own classification), and optionally a **routing hint** (`best`, `cheapest`, `fixed:<model>`). Evidence passages are sent in a separate `context` array marked as untrusted, never mixed into the instructions.
+Every request names a **task type** (`answer`, `summarise`, `extract`, `classify`, `code`, `reasoning`, `image`, `research`, `embed`, `rerank`, `transcribe`, `speak`), the **data class** of its inputs (the highest, from K09's evidence or the caller's own classification), and optionally a **routing hint** (`best`, `cheapest`, `fixed:<model>`). Evidence passages are sent in a separate `context` array marked as untrusted, never mixed into the instructions. A `temperature` is a wish: only models with that capability get it, because many newer ones refuse it.
 
 ### 2.1 Speech (stage 4, ADR-0029)
 
@@ -287,4 +315,6 @@ Where the code knowingly differs from this design.
 
 | Design | Code | Why |
 |---|---|---|
-| All operations (2) | Only the catalogue is built (5.1); every other operation answers `k10.unavailable.not_built` | One piece after the other |
+| All operations (2) | Only the catalogue is built (5.1); every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
+| Five families (1.2) | `openai-compatible` and `mistral`; a call for another one is answered with `k10.unavailable.not_built` | One piece after the other |
+| Providers show classical certificates, a registered exception (1.1; guideline 7.6) | `k10-adapter` accepts only certificates with ML-DSA, and no commercial provider has one yet. In front of such a provider the operator puts a TLS proxy with a certificate for the provider's host name from an authority of the operator, which is then the trust anchor; the proxy checks the provider's own certificate. It sees questions, answers and the credential and needs the same protection as the adapter. Model servers in the installation need none of this | The check that all units pass allows no exception for a single unit yet. When it does, the adapter gives up the setting `tlsauth=pq`, counts every use in `mycelvion.k10.tls.classical_handshakes`, and this row becomes the entry of the exception. Review 30 Jun 2027 |

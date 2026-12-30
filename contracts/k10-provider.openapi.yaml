@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.1.0
+  version: 0.2.0
   description: >
     The inner interface between the gateway of K10 and k10-adapter, the only unit that calls model
     providers and holds their credentials (K10 LLD 1.1). The gateway has decided everything before:
@@ -157,7 +157,11 @@ components:
           maxItems: 128
           items: { $ref: "k10-model.schemas.yaml#/$defs/Tool" }
         max_output_tokens: { type: integer, minimum: 1 }
-        temperature: { type: number, minimum: 0, maximum: 2 }
+        temperature:
+          description: Only for a model with the capability temperature
+          type: number
+          minimum: 0
+          maximum: 2
         response_format: { $ref: "k10-model.schemas.yaml#/$defs/ResponseFormat" }
     EmbeddingCall:
       type: object
