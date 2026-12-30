@@ -1,17 +1,33 @@
 # K11 action type catalogue (contract k11.action-types.v1), K11 LLD 2.
-# Each action type is also a Cedar action in k03-policy.cedarschema (under execute or
-# approve). Installation types come from packages (k11-action-package.schema.yaml, ADR-0023). content: parameters checked by detectors and guardians. limits: quantities
-# reported to K16. Parameters are normalised once at declaration (defaults applied, unknown
-# fields rejected, NFC strings) before hashing; see K11 LLD 2.2. Licence: AGPL-3.0-only
+# Each action type is also a Cedar action in k03-policy.cedarschema (under execute or approve).
+# Installation types come from packages (k11-action-package.schema.yaml, ADR-0023).
+# content: parameters checked by detectors and guardians.
+# recipients: parameters with the addresses the action reaches; they are the keys recipient and
+#   recipient_domain of K16's limits and the recipients of the detectors.
+# amount: parameter with the amount K03 and the rules look at.
+# derived: defaults that follow from the declaration; a declared value has to be the same.
+# limits: quantities reported to K16, a number or the parameter that holds it.
+# Parameters are normalised once at declaration (defaults applied, unknown fields rejected, optional
+# members without content left out, NFC strings) before hashing; see K11 LLD 2.2. Texts that become
+# headers or names have no control characters, so that nothing can hide a second header in them.
+# Licence: AGPL-3.0-only
 contract: k11.action-types.v1
 x-mycelvion-consumers: [k03, k06, k16, k20]
-version: 0.3.0
+version: 0.4.0
+addresses:
+  # Only the plain form: no display name, quoted part, comment or address of a machine, because two
+  # programs could read those differently. Domains with other letters are in their ASCII form.
+  type: string
+  maxLength: 254
+  pattern: "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$"
 types:
   mail.send:
     mode: write
     tool_class: B
     token_lifetime_s: 120
     content: [subject, body, attachments]
+    recipients: [to, cc]
+    derived: { from: target }
     limits:
       mail.per-recipient-day: 1
       mail.per-agent-day: 1
@@ -19,10 +35,15 @@ types:
       type: object
       required: [to, subject, body]
       properties:
-        from: { type: string, description: Defaults to the principal's mailbox }
-        to: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: email } }
-        cc: { type: array, items: { type: string, format: email } }
-        subject: { type: string, maxLength: 255 }
+        from:
+          type: string
+          maxLength: 256
+          description: >
+            Mailbox the message leaves from, by the name of its target, e.g. graph:mailbox/self. It is
+            always the target of the declaration; an address would be known only to the target.
+        to: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { $ref: "#/addresses" } }
+        cc: { type: array, maxItems: 50, uniqueItems: true, items: { $ref: "#/addresses" } }
+        subject: { type: string, maxLength: 255, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
         body: { type: string, maxLength: 100000 }
         body_type: { type: string, enum: [text, html], default: text }
         attachments:
@@ -31,9 +52,13 @@ types:
           items:
             type: object
             required: [name, passage_or_object]
+            additionalProperties: false
             properties:
-              name: { type: string }
-              passage_or_object: { type: string, description: "K09 reference; content is fetched by K11, never passed by the agent" }
+              name: { type: string, pattern: "^[^\\x00-\\x1f\\x7f/\\\\]{1,255}$" }
+              passage_or_object:
+                type: string
+                maxLength: 256
+                description: "K09 reference; content is fetched by K11, never passed by the agent"
       additionalProperties: false
   file.write:
     mode: write
@@ -46,10 +71,14 @@ types:
       type: object
       required: [location, name, content]
       properties:
-        location: { type: string, description: Drive or folder reference in the target }
-        name: { type: string, maxLength: 255 }
+        location:
+          type: string
+          maxLength: 500
+          pattern: "^[^\\x00-\\x1f\\x7f]*$"
+          description: Drive or folder reference in the target
+        name: { type: string, pattern: "^[^\\x00-\\x1f\\x7f/\\\\]{1,255}$" }
         content: { type: string, maxLength: 5000000 }
-        media_type: { type: string }
+        media_type: { type: string, maxLength: 128, pattern: "^[a-z]+/[a-z0-9.+-]+$" }
         overwrite: { type: boolean, default: false }
       additionalProperties: false
   calendar.write:
@@ -57,18 +86,20 @@ types:
     tool_class: B
     token_lifetime_s: 120
     content: [subject, body]
+    recipients: [attendees]
     limits:
       calendar.events-per-agent-day: 1
     parameters:
       type: object
       required: [subject, start, end]
       properties:
-        subject: { type: string, maxLength: 255 }
+        subject: { type: string, maxLength: 255, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
         body: { type: string, maxLength: 20000 }
-        start: { type: string, format: date-time }
-        end: { type: string, format: date-time }
-        attendees: { type: array, maxItems: 100, items: { type: string, format: email } }
-        location: { type: string }
+        # Both in UTC and whole seconds, e.g. 2027-01-04T09:00:00Z.
+        start: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+        end: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+        attendees: { type: array, maxItems: 100, uniqueItems: true, items: { $ref: "#/addresses" } }
+        location: { type: string, maxLength: 255, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
       additionalProperties: false
   ticket.create:
     # The requester is always the principal; K11 sets it, the parameters cannot name another
@@ -83,9 +114,9 @@ types:
       type: object
       required: [system, title, description]
       properties:
-        system: { type: string }
-        project: { type: string }
-        title: { type: string, maxLength: 255 }
+        system: { type: string, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+        project: { type: string, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+        title: { type: string, maxLength: 255, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
         description: { type: string, maxLength: 50000 }
         priority: { type: string, enum: [low, normal, high] }
       additionalProperties: false
@@ -103,7 +134,7 @@ types:
       type: object
       required: [definition, inputs]
       properties:
-        definition: { type: string, description: "Admitted K07 definition name@version" }
+        definition: { type: string, maxLength: 128, description: "Admitted K07 definition name@version" }
         inputs: { type: object, description: Validated against the definition's inputs }
         note: { type: string, maxLength: 4000, description: Text for the people who take over }
       additionalProperties: false
@@ -112,6 +143,7 @@ types:
     tool_class: B
     token_lifetime_s: 60
     content: [reference]
+    amount: amount_cents
     limits:
       payments.daily-amount: amount_cents
       payments.daily-count: 1
@@ -119,12 +151,20 @@ types:
       type: object
       required: [invoice, amount_cents, currency, creditor]
       properties:
-        invoice: { type: string, description: Open invoice id in the ERP }
-        amount_cents: { type: integer, minimum: 1 }
+        invoice:
+          type: string
+          maxLength: 64
+          pattern: "^[A-Za-z0-9._/-]+$"
+          description: Open invoice id in the ERP
+        amount_cents: { type: integer, minimum: 1, maximum: 1000000000000 }
         currency: { type: string, pattern: "^[A-Z]{3}$" }
-        creditor: { type: string, description: "Creditor id in the ERP, never a free IBAN" }
-        reference: { type: string, maxLength: 140 }
-        execution_date: { type: string, format: date }
+        creditor:
+          type: string
+          maxLength: 64
+          pattern: "^[A-Za-z0-9._/-]+$"
+          description: "Creditor id in the ERP, never a free IBAN"
+        reference: { type: string, maxLength: 140, pattern: "^[^\\x00-\\x1f\\x7f]*$" }
+        execution_date: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
       additionalProperties: false
   payment.approve:
     mode: write
@@ -137,7 +177,7 @@ types:
       type: object
       required: [payment]
       properties:
-        payment: { type: string, description: Payment id in the ERP }
+        payment: { type: string, maxLength: 64, pattern: "^[A-Za-z0-9._/-]+$", description: Payment id in the ERP }
       additionalProperties: false
   skill.publish:
     mode: write
@@ -154,9 +194,13 @@ types:
         version: { type: string, pattern: "^\\d+\\.\\d+\\.\\d+$" }
         body: { type: string, maxLength: 200000, description: SKILL.md text (front matter and instructions) }
         scope: { type: string, enum: [personal, team, area] }
-        expires: { type: string, format: date }
+        expires: { type: string, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
         sources:
           type: array
           minItems: 1
-          items: { type: string, description: K12 entry or K13 evidence reference the procedure was learned from }
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 256
+            description: K12 entry or K13 evidence reference the procedure was learned from
       additionalProperties: false

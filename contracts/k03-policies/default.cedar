@@ -1,6 +1,6 @@
 // K03 default policy set (tier "default"), shipped with the product; a customer may
 // disable single rules per area, but not change the baseline. K03 LLD, section 5.1.
-// Version: 4. Licence: AGPL-3.0-only
+// Version: 6. Licence: AGPL-3.0-only
 
 @id("default.read.source-rights-groups")
 @reason("source rights")
@@ -54,6 +54,18 @@ when { principal in Mycelvion::Group::"secret-admins" };
 @reason("policy administrators of the area; a second one approves (baseline.policy.second-person)")
 permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"policy.read", Mycelvion::Action::"policy.manage", Mycelvion::Action::"policy.approve"], resource is Mycelvion::PolicySet)
 when { principal in Mycelvion::Group::"policy-admins" };
+
+@id("default.rule.admins-manage")
+@reason("K11 LLD 3.2: rule administrators of the area; a second one approves (baseline.policy.second-person)")
+permit (principal is Mycelvion::Person, action in [Mycelvion::Action::"rule.read", Mycelvion::Action::"rule.manage", Mycelvion::Action::"rule.approve"], resource is Mycelvion::RuleSet)
+when { principal in Mycelvion::Group::"rule-admins" };
+
+// An area that wants other people for payments than for mails disables this rule and grants
+// action.approve to its own groups, by context.action_type or context.amount_cents.
+@id("default.action.approvers")
+@reason("K11 LLD 3.4: people who decide actions that a rule refers to a person")
+permit (principal is Mycelvion::Person, action == Mycelvion::Action::"action.approve", resource is Mycelvion::Target)
+when { principal in Mycelvion::Group::"action-approvers" };
 
 @id("default.audit.auditors-read")
 @reason("K13 LLD 5.1: internal audit and security read the entries of their area")

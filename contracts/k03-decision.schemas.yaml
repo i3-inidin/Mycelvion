@@ -25,8 +25,8 @@ $defs:
         description: Entity type of k03.policy-schema.v1; the ID of each type is in K03 LLD 4.1
         type: string
         enum: [Document, KnowledgeSpace, KnowledgeScope, PersonalStore, Model, ModelCatalogue, Target, Group, Agent,
-               ExternalAgent, RegistryEntry, Feature, Secret, HaltScope, PolicySet, AuditScope,
-               CostScope, PrivacyScope, Incident, IncidentRules]
+               ExternalAgent, RegistryEntry, Feature, Secret, HaltScope, PolicySet, RuleSet,
+               AuditScope, CostScope, PrivacyScope, Incident, IncidentRules]
       id: { type: string, minLength: 1, maxLength: 256 }
       attributes: { $ref: "#/$defs/ResourceAttributes" }
   ResourceAttributes:
@@ -79,7 +79,7 @@ $defs:
   ActionType:
     description: >
       For the actions package.write, package.change and package.delete: the action type of the
-      package, e.g. hr.leave-request (ADR-0023)
+      package, e.g. hr.leave-request (ADR-0023); for action.approve the type of the action that waits
     type: string
     pattern: "^[a-z][a-z0-9_.-]{0,126}$"
   SessionFlags:
@@ -136,6 +136,11 @@ $defs:
         maxItems: 1000
         items: { $ref: "#/$defs/Resource" }
       data_class: { $ref: "#/$defs/DataClass" }
+      second_person:
+        description: >
+          The request is the approval by a second person, for every item; the caller asks only about
+          items somebody else proposed or declared
+        type: boolean
       action_type: { $ref: "#/$defs/ActionType" }
       session: { $ref: "#/$defs/SessionFlags" }
       channel: { $ref: "#/$defs/Channel" }

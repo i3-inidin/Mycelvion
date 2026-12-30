@@ -1,5 +1,5 @@
 # K11 action type package (contract k11.action-package.v1), ADR-0023, K11 LLD 2.3.
-# An installation's own action types, admitted with a K04 app entry. Version 0.1.0.
+# An installation's own action types, admitted with a K04 app entry. Version 0.2.0.
 # Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k11-action-package.schema.yaml
@@ -45,7 +45,7 @@ properties:
         mode: { type: string, enum: [write, change, delete] }
         tool_class: { type: string, enum: [A, B, C] }
         target_kind: { type: string }
-        token_lifetime_s: { type: integer, minimum: 30, maximum: 300 }
+        token_lifetime_s: { type: integer, minimum: 30, maximum: 180, description: Never longer than a step token }
         content: { type: array, items: { type: string } }
         limits:
           type: object

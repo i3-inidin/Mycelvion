@@ -1,8 +1,8 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.16.0 (data requests and legal
-// holds; incidents; administration of models, sources, knowledge spaces and costs; reading registry
-// entries, the responsible person of an entry; halt orders, reading policy sets, values that not every
-// caller knows are optional).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.17.0 (approving referred actions
+// and administration of the rules of K11; data requests and legal holds; incidents; administration of
+// models, sources, knowledge spaces and costs; reading registry entries, the responsible person of an
+// entry; halt orders, reading policy sets, values that not every caller knows are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -112,6 +112,9 @@ namespace Mycelvion {
   entity PolicySet = {
     area: Area,
   };
+  entity RuleSet = {            // the rule documents of K11 for one area, id = area (K11 LLD 3.2)
+    area: Area,
+  };
   entity AuditScope = {
     area: Area,
   };
@@ -147,7 +150,8 @@ namespace Mycelvion {
     second_person?: Bool,       // set when the request is the approval by a second person
     instructed_by?: Person,     // service account sessions: the person who instructed the agent
     requester?: ExternalParty,  // front agent sessions: the external requester (ADR-0027)
-    action_type?: String,       // for package.* actions: the package type, e.g. hr.leave-request (ADR-0023)
+    action_type?: String,       // for package.* actions: the package type, e.g. hr.leave-request (ADR-0023);
+                                // for action.approve: the type of the action that waits
     session?: SessionFlags,     // agent sessions only: set by the K06 session proxy (I-07)
   };
   type SessionFlags = {         // monotonic within one agent session (K06 LLD 4)
@@ -219,7 +223,8 @@ namespace Mycelvion {
     resource: [Target],
     context: RequestContext,
   };
-  action "payment.approve" in [Action::"approve"] appliesTo {
+  // action.approve decides a declaration that a rule of K11 referred to a person (K11 LLD 3.4)
+  action "payment.approve", "action.approve" in [Action::"approve"] appliesTo {
     principal: [Person],
     resource: [Target],
     context: RequestContext,
@@ -240,6 +245,11 @@ namespace Mycelvion {
   action "policy.read", "policy.manage", "policy.approve" appliesTo {
     principal: [Person],
     resource: [PolicySet],
+    context: RequestContext,
+  };
+  action "rule.read", "rule.manage", "rule.approve" appliesTo {   // rule documents (K11 LLD 3.2)
+    principal: [Person],
+    resource: [RuleSet],
     context: RequestContext,
   };
   action "registry.read", "registry.manage", "registry.admit" appliesTo {

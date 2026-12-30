@@ -46,9 +46,12 @@ type Resource struct {
 
 // Question is an action on one resource.
 type Question struct {
-	Action       string   `json:"action"`
-	Resource     Resource `json:"resource"`
-	DataClass    string   `json:"data_class,omitzero"`
+	Action    string   `json:"action"`
+	Resource  Resource `json:"resource"`
+	DataClass string   `json:"data_class,omitzero"`
+	// ActionType is the type behind an action that stands for many: of a package or of what waits for
+	// an approval.
+	ActionType   string   `json:"action_type,omitzero"`
 	AmountCents  int64    `json:"amount_cents,omitzero"`
 	SecondPerson bool     `json:"second_person,omitzero"`
 	TaskGrant    wire.ID  `json:"task_grant,omitzero"`
@@ -57,10 +60,12 @@ type Question struct {
 
 // BatchQuestion is one action on many resources; the other members apply to every one.
 type BatchQuestion struct {
-	Action    string     `json:"action"`
-	Items     []Resource `json:"items"`
-	DataClass string     `json:"data_class,omitzero"`
-	Session   *Session   `json:"session,omitzero"`
+	Action       string     `json:"action"`
+	Items        []Resource `json:"items"`
+	DataClass    string     `json:"data_class,omitzero"`
+	ActionType   string     `json:"action_type,omitzero"`
+	SecondPerson bool       `json:"second_person,omitzero"`
+	Session      *Session   `json:"session,omitzero"`
 }
 
 // Decision is the answer of K03 with the entry that proves it.

@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.38.0
+version: 0.40.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -471,22 +471,27 @@ types:
       change: { type: code, values: [started, ended, expired] }
       client: { type: short_text }
   h.declaration:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       declaration: { type: id }
       action: { type: code }
       tool: { type: ref }
-      target: { type: short_text }
+      target: { type: ref }
       params_hash: { type: hash }
       delegation: { type: id }
+      plan: { type: id }
+      step: { type: number }
+      attempt: { type: number }
   h.decision:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       declaration: { type: id }
       result: { type: code, values: [allow, deny, refer] }
-      step: { type: code, values: [validation, k03, k16, rulebook, approval] }
+      step: { type: code, values: [validation, k03, k16, rulebook, approval], note: "the step that ended the decision; missing on allow" }
+      reason: { type: code, note: "for validation, what was wrong, e.g. tool_not_admitted; the agent never learns it" }
+      referral: { type: id, note: "on refer, the referral a person decides; on allow, the confirmed one it used" }
       rules: { type: ref_list }
       rulebook_version: { type: short_text }
       facts_hash: { type: hash }
@@ -529,7 +534,7 @@ types:
       reason: { type: code }
       count: { type: number }
   h.execution:
-    version: 3
+    version: 4
     writers: [k11]
     fields:
       execution: { type: id }
@@ -540,16 +545,16 @@ types:
       block_reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, internal] }
       receipt_hash: { type: hash }
       content_hash: { type: hash }
-      target_ref: { type: short_text }
+      target_ref: { type: hash, note: "of the ID in the target, which can be long and can hold an address; K11 keeps the ID" }
       user_context: { type: code, values: [on_behalf_of, own_credentials] }
   h.reconciliation:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       tool: { type: ref }
       finding: { type: code, values: [matched, action_without_receipt, receipt_without_action, content_mismatch] }
       receipt: { type: id }
-      target_ref: { type: short_text }
+      target_ref: { type: hash, note: "as in h.execution" }
   k11.rule-document:
     version: 1
     writers: [k11]
