@@ -11,7 +11,7 @@ description: >
   makes their connections from the descriptions and the contracts and gives a unit nothing else:
   addresses, rights on the event transport, network rules, a database. A description names no
   runtime, no address and no secret. Programs that are not ours have a description as well.
-  Version 0.3.0.
+  Version 0.4.0.
 type: object
 required: [unit, provides, calls]
 additionalProperties: false
@@ -63,7 +63,8 @@ properties:
   configuration:
     description: >
       Contract of the document in which the installation configures the unit. The setting
-      MYCELVION_<KNN>_CONFIGURATION_FILE names the file.
+      MYCELVION_<KNN>_CONFIGURATION_FILE names the file. The document of the test installation is
+      tests/configuration.json beside this description.
     $ref: "#/$defs/Contract"
   instances:
     description: >

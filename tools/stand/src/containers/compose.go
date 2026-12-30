@@ -134,6 +134,9 @@ func (s *Stand) unit(unit installation.Unit, index int) service {
 	if unit.Database {
 		described.Volumes = append(described.Volumes, s.input("database/"+unit.Workload, "/run/database"))
 	}
+	if unit.Configuration != "" {
+		described.Volumes = append(described.Volumes, s.input("configuration/"+unit.Workload, "/run/configuration"))
+	}
 	for _, each := range unit.Volumes {
 		described.Volumes = append(described.Volumes, s.mount(kept(place, each), inside(each)))
 	}
@@ -177,6 +180,9 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 		if name == "k02.identity.v1" {
 			settings["ISSUER"] = addressOf(provider)
 		}
+	}
+	if unit.Configuration != "" {
+		settings["CONFIGURATION_FILE"] = "/run/configuration/configuration.json"
 	}
 	for _, each := range unit.Volumes {
 		settings[each.Setting] = inside(each)

@@ -2,7 +2,7 @@
 
 Runs the whole platform from the images of its units on one machine and checks how the units work together (ADR-0043). It is made for CI and needs only Docker. It decides nothing about the runtime of a real installation.
 
-The stand knows no unit. It reads `services/*/unit.json` (contract `k18.unit.v1`) and makes from the descriptions and the contracts what connects the units: addresses, rights on the event transport, databases, networks and the calls of the checks. A new service with a `unit.json` is therefore part of the next run without a change here.
+The stand knows no unit. It reads `services/*/unit.json` (contract `k18.unit.v1`) and makes from the descriptions and the contracts what connects the units: addresses, rights on the event transport, databases, networks and the calls of the checks. A unit that has a configuration gets the document `tests/configuration.json` of its service. A new service with a `unit.json` is therefore part of the next run without a change here.
 
 ## Commands
 
