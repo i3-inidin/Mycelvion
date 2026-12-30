@@ -216,7 +216,9 @@ func TestRequestForAnotherNameIsRefused(t *testing.T) {
 	}
 	trust := newIdentity(t, authority, "k09").Trust()
 	_, err = identity.New(context.Background(), name, trust,
-		func(_ context.Context, request string) (identity.Issued, error) { return authority.Issue(other, request) })
+		func(_ context.Context, request string) (identity.Issued, error) {
+			return authority.Issue(other, request)
+		})
 	if !errors.Is(err, localca.ErrRequest) {
 		t.Errorf("k09 got a certificate for k18: %v", err)
 	}

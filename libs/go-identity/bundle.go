@@ -18,10 +18,10 @@ import (
 
 // The fixed values of the bundle format that Mycelvion accepts.
 const (
-	BundleDomain       = "catenarch/trust-bundle/v1"
-	PostQuantum        = "post-quantum"
-	envelopeAlgorithm  = "ML-DSA-65"
-	manifestForm = 1
+	BundleDomain      = "catenarch/trust-bundle/v1"
+	PostQuantum       = "post-quantum"
+	envelopeAlgorithm = "ML-DSA-65"
+	manifestForm      = 1
 )
 
 // ErrBundle is wrapped by every error about a trust bundle that must not be used.

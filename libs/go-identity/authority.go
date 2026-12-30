@@ -56,7 +56,8 @@ type renewal struct {
 
 // authority calls K22 for one installation.
 type authority struct {
-	base   *url.URL
+	// prefix is the address of the installation's part of the K22 API, ending with a slash.
+	prefix string
 	client *http.Client
 }
 
@@ -67,7 +68,7 @@ func newAuthority(address, installation string, settings *tls.Config) (*authorit
 		return nil, fmt.Errorf("address of K22 %.200q must be an https URL", address)
 	}
 	return &authority{
-		base: base.JoinPath("v1", "tenants", installation),
+		prefix: strings.TrimSuffix(base.String(), "/") + "/v1/tenants/" + url.PathEscape(installation) + "/",
 		client: &http.Client{
 			Timeout: 30 * time.Second,
 			Transport: &http.Transport{
@@ -124,7 +125,7 @@ func (a *authority) call(ctx context.Context, method, path string, body, answer 
 		}
 		content = bytes.NewReader(encoded)
 	}
-	request, err := http.NewRequestWithContext(ctx, method, a.base.JoinPath(path).String(), content)
+	request, err := http.NewRequestWithContext(ctx, method, a.prefix+path, content)
 	if err != nil {
 		return fmt.Errorf("prepare request to K22: %w", err)
 	}
