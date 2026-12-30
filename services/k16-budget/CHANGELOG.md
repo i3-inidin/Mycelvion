@@ -12,7 +12,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Reservations in a database: room in every budget that applies, commit, release and expiry, without overspending when
   many calls come at the same time.
 - Operations `reserve`, `getReservation`, `commit` and `release`; events about thresholds, exhausted budgets and new
-  periods; the entry `k16.budget` when a budget is exhausted. Budgets cannot be created yet.
+  periods; the entry `k16.budget` when a budget is exhausted.
 - Settings for the time zone, the address of K02's directory and the number of people behind a figure.
 - Operation `checkLimits`: an action gets room in all limits that it names or in none, with the entry `k16.limit` before
-  the answer. Limits cannot be created yet.
+  the answer.
+- Administration of budgets and limits: list, create, change and delete, with the rights `cost.read` and `cost.manage`
+  of K03 and the entries `k16.budget` and `k16.limit-definition`; one's own budgets and what one has used of them.

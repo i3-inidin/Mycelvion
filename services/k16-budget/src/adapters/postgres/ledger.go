@@ -89,7 +89,7 @@ type Reply = func(made reservations.Reservation) *server.Answer
 func (l *Ledger) Reserve(
 	ctx context.Context, request *server.Request, wish reservations.Reservation, reply Reply,
 ) (*server.Answer, error) {
-	applying, places, err := l.applying(ctx, &wish)
+	applying, places, err := l.applying(ctx, &wish.Costs, wish.Created)
 	if err != nil {
 		return nil, err
 	}
@@ -142,11 +142,12 @@ func (l *Ledger) carryOut(
 	return answer, nil
 }
 
-// applying returns the budgets in which the cost of a wish counts, each with the place of its counter.
-// The wish keeps those groups of its person that have a budget; K02 is asked for them only when there
+// applying returns the budgets in which costs count that arise now, each with the place of its counter.
+// The costs get those groups of their person that have a budget; K02 is asked for them only when there
 // is such a budget.
-func (l *Ledger) applying(ctx context.Context, wish *reservations.Reservation) ([]budgets.Budget, []place, error) {
-	costs := &wish.Costs
+func (l *Ledger) applying(
+	ctx context.Context, costs *budgets.Attribution, now time.Time,
+) ([]budgets.Budget, []place, error) {
 	var candidates []budgets.Budget
 	err := l.database.Read(ctx, func(tx pgx.Tx) (err error) {
 		candidates, err = list(ctx, tx, budgetsFor,
@@ -168,7 +169,7 @@ func (l *Ledger) applying(ctx context.Context, wish *reservations.Reservation) (
 	for _, each := range candidates {
 		if member, applies := each.Counts(*costs); applies {
 			applying = append(applying, each)
-			places = append(places, placeOf(each, l.Calendar.At(each.Period, wish.Created), member))
+			places = append(places, placeOf(each, l.Calendar.At(each.Period, now), member))
 		}
 	}
 	return applying, places, nil

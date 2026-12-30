@@ -132,17 +132,9 @@ func (j *Journal) put(ctx context.Context, tx pgx.Tx, budget budgets.Budget, cha
 	return outbox.Put(ctx, tx, outbox.Message{ID: wire.NewID(), Kind: entryKind, Content: content})
 }
 
-// fields returns the fields of an entry about a budget. It names the budget, never the person whose
-// budget it is.
+// fields returns the checked fields of an entry about a budget.
 func fields(budget budgets.Budget, change string) (jsontext.Value, error) {
-	kind := "soft"
-	if budget.Hard {
-		kind = "hard"
-	}
-	written, err := json.Marshal(map[string]any{
-		"budget": budget.ID, "change": change, "scope": budget.Scope, "kind": kind, "period": budget.Period,
-		"amount_cents": budget.Amount,
-	}, json.Deterministic(true))
+	written, err := json.Marshal(budget.Proof(change), json.Deterministic(true))
 	if err != nil {
 		return nil, fmt.Errorf("fields of %s: %w", budgetEntry, err)
 	}

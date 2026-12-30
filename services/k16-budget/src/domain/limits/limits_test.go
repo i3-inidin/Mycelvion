@@ -85,6 +85,17 @@ func TestActionsThatCannotBeCounted(t *testing.T) {
 	}
 }
 
+// A recipient has its domain, so a key with both would count nothing else than one with the recipient.
+func TestKeysOfALimit(t *testing.T) {
+	both := by(limits.Recipient, limits.Tool, limits.RecipientDomain)
+	if err := both.Check(); !errors.Is(err, limits.ErrKey) {
+		t.Errorf("a key with recipient and domain: %v", err)
+	}
+	if err := by(limits.Agent, limits.RecipientDomain).Check(); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestVerdict(t *testing.T) {
 	share := limits.Share{Limit: by(), Quantity: 2}
 	if !share.Fits(1, 0) || share.Fits(1, 1) {

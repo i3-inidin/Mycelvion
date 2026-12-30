@@ -12,6 +12,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/adapters/journal"
@@ -36,6 +37,7 @@ func component() unit.Component {
 type parts struct {
 	kernel  *trust.Kernel
 	chain   *evidence.Writer
+	rights  *decision.Client
 	journal *journal.Journal
 	ledger  *postgres.Ledger
 }
@@ -71,7 +73,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	made := &parts{kernel: kernel, chain: kernel.Evidence()}
+	made := &parts{kernel: kernel, chain: kernel.Evidence(), rights: kernel.Decisions()}
 	made.journal = journal.New(database, made.chain, bus, base.Log)
 	facts := kernel.Client(identity.Provider(chosen.FactsAddress))
 	made.ledger = postgres.NewLedger(database, api.Catalogue, postgres.Rules{
@@ -87,6 +89,12 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	made.journal.Attach(base)
 	base.Go("expired reservations and periods", made.ledger.Run(base.Log))
 	handlers := api.Reservations(made.ledger, made.ledger.Now)
-	maps.Copy(handlers, api.Limits(made.ledger, made.chain, made.ledger.Now))
+	for _, each := range []server.Handlers{
+		api.Limits(made.ledger, made.chain, made.ledger.Now),
+		api.Budgets(made.ledger, made.rights, made.chain, made.ledger.Least),
+		api.Definitions(made.ledger, made.rights, made.chain),
+	} {
+		maps.Copy(handlers, each)
+	}
 	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Budget, Handlers: handlers}))
 }

@@ -5,16 +5,11 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
-	"strings"
 	"time"
 
-	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/budgets"
-	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/limits"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/money"
 	"github.com/i3-inidin/Mycelvion/services/k16-budget/src/domain/reservations"
 )
@@ -123,47 +118,4 @@ func (a *reservationAnswers) settled(found reservations.Reservation, err error) 
 		return nil, refusal(err)
 	}
 	return server.JSON(http.StatusOK, describe(found, a.now())), nil
-}
-
-// component returns the component that calls, e.g. k10 for each of its units.
-func component(request *server.Request) string {
-	number, _, _ := strings.Cut(request.Call.Caller, "-")
-	return number
-}
-
-// attribution returns to whom the token of a call assigns its cost.
-func attribution(request *server.Request) budgets.Attribution {
-	token := request.Call.Token
-	costs := budgets.Attribution{Area: token.Area, Principal: token.Subject}
-	if agent, acts := token.Agent(); acts {
-		costs.Agent = agent
-	}
-	return costs
-}
-
-// read reads a body. The contract calls 30.0 a whole number; here it is one that cannot be read.
-func read(request *server.Request, into any) error {
-	if err := request.Decode(into); err != nil {
-		return Catalogue.New("invalid.request",
-			problem.WithDetail("a value in the body cannot be read"), problem.WithCause(err))
-	}
-	return nil
-}
-
-// refusal returns the error of the contract for what the domain refuses. The caller learns the class
-// only; which budget it was is in the log.
-func refusal(err error) error {
-	switch {
-	case errors.Is(err, budgets.ErrNoRoom):
-		return Catalogue.New("forbidden.budget", problem.WithCause(err))
-	case errors.Is(err, reservations.ErrUnknown):
-		return Catalogue.New("forbidden.reservation", problem.WithCause(err))
-	case errors.Is(err, reservations.ErrContradiction):
-		return Catalogue.New("conflict.state", problem.WithCause(err))
-	case errors.Is(err, reservations.ErrUnfit), errors.Is(err, limits.ErrIncomplete),
-		errors.Is(err, limits.ErrTooMany):
-		return Catalogue.New("invalid.request", problem.WithDetail(err.Error()), problem.WithCause(err))
-	default:
-		return err
-	}
 }

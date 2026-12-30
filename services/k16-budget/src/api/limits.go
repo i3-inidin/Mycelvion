@@ -25,11 +25,6 @@ type Limiter interface {
 	) (*server.Answer, error)
 }
 
-// Proofs writes into the evidence chain; evidence.Writer does.
-type Proofs interface {
-	Write(ctx context.Context, entry evidence.Entry) (wire.EvidenceRef, error)
-}
-
 // Limits returns the handlers of the operations on limits. The clock is that of the ledger.
 func Limits(kept Limiter, proofs Proofs, now func() time.Time) server.Handlers {
 	answers := &limitAnswers{kept, proofs, now}

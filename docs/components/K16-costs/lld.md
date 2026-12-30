@@ -88,11 +88,16 @@ No report shows other people's individual usage (I-12, ADR-0009). Groups smaller
 - The sum of the area is always shown: whoever sets its budget has to know it, and it names nobody.
 - A cost counts in every group of its person that has a budget in the area, so rows by group can add up to more than the area.
 - A range counts in whole days, so that nobody can cut out a single call.
-- The list of budgets follows the same rule: amounts of group and agent budgets are missing as long as fewer than five people are behind them, those of user budgets always. Whether a budget of an area, group or agent is exhausted is shown.
+- The list of budgets follows the same rule: amounts of group and agent budgets are missing as long as fewer than five people are behind them, those of user budgets always. Whether a budget of an area, group or agent is exhausted is shown. With `mine`, everybody sees the budgets that apply to them and what they alone have used and reserved there, from their own records; whether such a budget is exhausted depends on all its people.
 
 ### 4.1 Administration
 
-Budgets and limits belong to an area. Whoever creates, changes or deletes one needs the K03 action `cost.manage` on the `CostScope` of the area; reading needs `cost.read`. The default policy set grants both to the group `cost-admins`; no agent can have them. Every change writes `k16.budget` or `k16.limit-definition` with the new values before it takes effect, which is the change history for the review role (K17 LLD 4). What can change is the amount, kind and thresholds of a budget and the maximum of a limit; anything else would count something different and is a new budget or limit. The usage of the running period stays.
+Budgets and limits belong to an area. Whoever creates, changes or deletes one needs the K03 action `cost.manage` on the `CostScope` of the area; reading needs `cost.read`. The default policy set grants both to the group `cost-admins`; no agent can have them. Every change writes `k16.budget` or `k16.limit-definition` with the new values before it takes effect, which is the change history for the review role (K17 LLD 4). What can change is the amount, kind and thresholds of a budget and the maximum of a limit; anything else would count something different and is a new budget or limit.
+
+- The usage of the running period stays. After a change of the amount, others hear at once which thresholds are reached now; one that no longer holds is announced again when it is reached again.
+- What was used before a budget was set does not count in it: nobody knows any more in which groups it would have counted.
+- A deleted budget or limit takes its counters with it. Usage stays recorded, and what still runs ends as usual.
+- A subject with which nothing could count, e.g. a person in a budget for an agent, is `k16.invalid.request`. Whether a person, a group or an agent exists, K16 does not know; K01 offers those that K02 and K04 have.
 
 ### 4.2 FOCUS export
 
@@ -162,6 +167,6 @@ Concurrency (no overspend with 1,000 parallel reservations against one budget), 
 
 | Design | Code | Reason |
 |---|---|---|
-| Administration, reports and data requests (4) | The operations answer `not_built` | Built next |
+| Reports and data requests (4, 4.2, 4.3) | The operations answer `not_built` | Built next |
 | Sharded counters for soft budgets above 500 calls/s (5) | Every counter is one row under a lock | A second way of counting needs a measurement that shows the first is too slow |
 | Caps of external channels (3.2a), reservations inside a larger one (L16-3) | Not built | They come with their callers, in stages 2 and 3 |

@@ -37,8 +37,8 @@ ORDER BY counter.id FOR UPDATE OF counter`
 VALUES ($1, $2, $3, $4, $5, true)
 ON CONFLICT ON CONSTRAINT counter_once DO UPDATE SET exhausted = true WHERE NOT counter.exhausted`
 
-	lockHeld = `SELECT id, owner::text, starts, used, reserved, announced, exhausted, people
-FROM counter WHERE id = ANY ($1) ORDER BY id FOR UPDATE`
+	selectHeld = "SELECT id, owner::text, starts, used, reserved, announced, exhausted, people FROM counter "
+	lockHeld   = selectHeld + "WHERE id = ANY ($1) ORDER BY id FOR UPDATE"
 
 	changeCounter = `UPDATE counter SET used = $2, reserved = $3, exhausted = $4,
   announced = coalesce($5::integer[], '{}'), people = coalesce($6::text[], '{}') WHERE id = $1`
@@ -111,9 +111,9 @@ type held struct {
 	starts time.Time
 }
 
-// lockChanged locks counters by their identifiers. One whose budget or limit was deleted is gone.
-func lockChanged(ctx context.Context, tx pgx.Tx, ids []int64) ([]held, error) {
-	rows, err := tx.Query(ctx, lockHeld, ids)
+// lockCounters locks the counters that a statement finds. Those of a deleted budget or limit are gone.
+func lockCounters(ctx context.Context, tx pgx.Tx, statement string, arguments ...any) ([]held, error) {
+	rows, err := tx.Query(ctx, statement, arguments...)
 	if err != nil {
 		return nil, err
 	}
@@ -157,22 +157,34 @@ func (l *Ledger) apply(ctx context.Context, tx pgx.Tx, by wire.Pseudonym, change
 	if len(ids) == 0 {
 		return nil
 	}
-	counters, err := lockChanged(ctx, tx, ids)
+	counters, err := lockCounters(ctx, tx, lockHeld, ids)
 	if err != nil {
 		return err
 	}
-	batch := &pgx.Batch{}
-	for _, at := range counters {
+	for index := range counters {
+		at := &counters[index]
 		at.Used += money.Amount(due[at.id].Used)
 		at.Reserved += money.Amount(due[at.id].Reserved)
-		if due[at.id].Used > 0 && at.budget != nil {
-			if at.budget.NeedsPeople() {
-				at.People = l.Least.With(at.People, by)
-			}
-			if err := l.tell(ctx, tx, &at); err != nil {
-				return err
-			}
+		if due[at.id].Used == 0 || at.budget == nil {
+			continue
 		}
+		if at.budget.NeedsPeople() {
+			at.People = l.Least.With(at.People, by)
+		}
+		if err := l.tell(ctx, tx, at); err != nil {
+			return err
+		}
+	}
+	return save(ctx, tx, counters)
+}
+
+// save writes locked counters back.
+func save(ctx context.Context, tx pgx.Tx, counters []held) error {
+	if len(counters) == 0 {
+		return nil
+	}
+	batch := &pgx.Batch{}
+	for _, at := range counters {
 		batch.Queue(changeCounter, at.id, int64(at.Used), int64(at.Reserved), at.Exhausted, at.Announced, at.People)
 	}
 	return tx.SendBatch(ctx, batch).Close()

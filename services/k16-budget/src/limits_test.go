@@ -63,20 +63,19 @@ func TestAnActionWithinItsLimits(t *testing.T) {
 		!slices.Equal(denied.Undefined, []string{"mail.week"}) {
 		t.Errorf("the second mail: %+v, %q", denied, code)
 	}
-	s.proves("k16.limit",
+	s.proves(anna, "k16.limit",
 		fmt.Sprintf(`{"limits":["mail.recipient-day"],"reservation":%q,"result":"allow"}`, allowed.Reservation.ID),
 		`{"limits":["mail.recipient-day","mail.week"],"result":"deny","undefined":["mail.week"]}`)
 }
 
-// proves compares the fields of the entries of a type, all of them about Anna.
-func (s *stage) proves(kind string, wanted ...string) {
+// proves compares the fields of the entries of a type that a person has caused.
+func (s *stage) proves(person wire.Pseudonym, kind string, wanted ...string) {
 	s.t.Helper()
 	var found []string
 	for _, entry := range s.Chain.Entries(kind) {
-		if entry.Principal != anna {
-			s.t.Errorf("an entry about %q: %s", entry.Principal, entry.Fields)
+		if entry.Principal == person {
+			found = append(found, string(entry.Fields))
 		}
-		found = append(found, string(entry.Fields))
 	}
 	if !slices.Equal(found, wanted) {
 		s.t.Errorf("entries of type %s: %q instead of %q", kind, found, wanted)
