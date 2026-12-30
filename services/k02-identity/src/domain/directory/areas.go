@@ -67,6 +67,8 @@ type Rule struct {
 	// Allowed are the groups whose members may use the platform although the IDM does not push them: they
 	// come in with a listing or with their first sign-in.
 	Allowed []string
+	// Entitled are the groups whose members have a role.
+	Entitled []string
 	// Pushed says that the IDM pushes its people over SCIM, GroupsPushed that it pushes its groups as well.
 	Pushed, GroupsPushed bool
 	// Listed says that K02 reads the people of the IDM and their groups at regular intervals.

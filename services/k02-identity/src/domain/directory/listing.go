@@ -92,7 +92,7 @@ func (d *Directory) correct(
 
 // Mapped returns the groups of an IDM that the configuration names, in alphabetical order.
 func (d *Directory) Mapped(issuer string) []string {
-	named := slices.Clone(d.rules[issuer].Allowed)
+	named := slices.Concat(d.rules[issuer].Allowed, d.rules[issuer].Entitled)
 	for place := range d.areas.groups {
 		if place[0] == issuer {
 			named = append(named, place[1])

@@ -8,16 +8,10 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"slices"
-	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
-	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/push"
-	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/signin"
-	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/tokens"
 )
 
 //go:embed generated/k02.configuration.v1.json
@@ -46,6 +40,7 @@ type Connection struct {
 	ID     string        `json:"id"`
 	Issuer string        `json:"issuer"`
 	Areas  []AreaOfGroup `json:"areas"`
+	Roles  []RoleOfGroup `json:"roles"`
 	// SignIn is nil when nobody signs in over the connection.
 	SignIn *SignIn `json:"sign_in"`
 	// SCIM is nil when the IDM pushes nothing.
@@ -103,6 +98,13 @@ type AreaOfGroup struct {
 	Area  wire.Area `json:"area"`
 }
 
+// RoleOfGroup gives the members of a group a role. Area is empty when the installation has only one.
+type RoleOfGroup struct {
+	Group string    `json:"group"`
+	Role  string    `json:"role"`
+	Area  wire.Area `json:"area"`
+}
+
 // Client is a unit of K01 over which people sign in.
 type Client struct {
 	Name      string   `json:"name"`
@@ -149,7 +151,7 @@ func Parse(text []byte) (Configuration, error) {
 			return Configuration{}, fmt.Errorf("connection %q: %w", connection.ID, err)
 		}
 	}
-	if _, err := read.DirectoryAreas(); err != nil {
+	if _, _, err := read.DirectoryPlaces(); err != nil {
 		return Configuration{}, err
 	}
 	if _, err := read.TokenServices(); err != nil {
@@ -162,94 +164,4 @@ func Parse(text []byte) (Configuration, error) {
 		return Configuration{}, err
 	}
 	return read, nil
-}
-
-// DirectoryAreas returns the rules by which people belong to areas.
-func (c Configuration) DirectoryAreas() (directory.Areas, error) {
-	var groups []directory.AreaOfGroup
-	for _, connection := range c.Connections {
-		for _, each := range connection.Areas {
-			groups = append(groups, directory.AreaOfGroup{
-				Issuer: connection.Issuer, Group: each.Group, Area: each.Area,
-			})
-		}
-	}
-	return directory.NewAreas(c.Areas, groups)
-}
-
-// DirectoryRules returns how the directory follows each IDM.
-func (c Configuration) DirectoryRules() directory.Rules {
-	rules := directory.Rules{}
-	for _, connection := range c.Connections {
-		var rule directory.Rule
-		if connection.SignIn != nil {
-			rule.Allowed = connection.SignIn.AllowedGroups
-		}
-		rule.Pushed = connection.SCIM != nil
-		rule.GroupsPushed = rule.Pushed && connection.SCIM.Groups
-		rule.Listed = connection.Listing != nil
-		rules[connection.Issuer] = rule
-	}
-	return rules
-}
-
-// PushingIDMs returns the IDMs that push their people.
-func (c Configuration) PushingIDMs() (*push.Connections, error) {
-	var listed []push.Connection
-	for _, connection := range c.Connections {
-		if connection.SCIM == nil {
-			continue
-		}
-		pushing := push.Connection{ID: connection.ID, Issuer: connection.Issuer}
-		for _, token := range connection.SCIM.Tokens {
-			last, err := time.Parse(time.DateOnly, token.ValidUntil)
-			if err != nil {
-				return nil, fmt.Errorf("connection %q: end of a token: %w", connection.ID, err)
-			}
-			pushing.Tokens = append(pushing.Tokens, push.Token{Hash: token.Hash, End: last.AddDate(0, 0, 1)})
-		}
-		listed = append(listed, pushing)
-	}
-	return push.New(listed, time.Now())
-}
-
-// SignInClients returns the units of K01 over which people sign in.
-func (c Configuration) SignInClients() (signin.Clients, error) {
-	listed := make([]signin.Client, len(c.Clients))
-	for index, each := range c.Clients {
-		listed[index] = signin.Client{
-			Name: each.Name, Redirects: each.Redirects, Scope: tokens.NewScope(each.Scopes...),
-		}
-	}
-	return signin.NewClients(listed...)
-}
-
-// SessionLimits returns how long sessions live: what the design allows, unless the operator has chosen
-// less (K02 LLD part 4, 4).
-func (c Configuration) SessionLimits() signin.Limits {
-	limits := signin.Limits{Life: 8 * time.Hour, Idle: 30 * time.Minute}
-	if c.Sessions.Hours != 0 {
-		limits.Life = time.Duration(c.Sessions.Hours) * time.Hour
-	}
-	if c.Sessions.IdleMinutes != 0 {
-		limits.Idle = time.Duration(c.Sessions.IdleMinutes) * time.Minute
-	}
-	return limits
-}
-
-// TokenServices returns the components that may act on their own account.
-func (c Configuration) TokenServices() (tokens.Services, error) {
-	listed := make([]tokens.Service, len(c.Services))
-	for index, each := range c.Services {
-		for _, area := range each.Areas {
-			if !slices.Contains(c.Areas, area) {
-				return nil, fmt.Errorf("service %q works in the area %q, which does not exist", each.Name, area)
-			}
-		}
-		if len(each.Areas) == 0 {
-			each.Areas = c.Areas
-		}
-		listed[index] = tokens.Service{Name: each.Name, Areas: each.Areas, Scope: tokens.NewScope(each.Scopes...)}
-	}
-	return tokens.NewServices(listed...)
 }

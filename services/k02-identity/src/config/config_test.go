@@ -3,17 +3,20 @@
 package config_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
 const valid = `{
   "areas": ["trade", "works"],
   "connections": [
     {"id": "staff", "issuer": "https://idm.example.org", "areas": [{"group": "g-1", "area": "works"}],
+     "roles": [{"group": "g-7", "role": "policy-admins", "area": "works"}],
      "sign_in": {"client_id": "mycelvion", "trust_anchor": "-----BEGIN CERTIFICATE-----", "subject_claim": "oid",
        "allowed_groups": ["g-1"]},
      "listing": {"address": "https://idm.example.org/scim/v2", "subject_attribute": "externalId",
@@ -71,6 +74,26 @@ func TestTheConfigurationSaysOverWhomPeopleSignIn(t *testing.T) {
 	}
 }
 
+func TestTheConfigurationSaysWhoHasARole(t *testing.T) {
+	read, err := config.Parse([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, roles, err := read.DirectoryPlaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, _ := roles.Of(&directory.Person{
+		Subject: directory.Subject{Issuer: "https://idm.example.org"}, Areas: read.Areas, Groups: []string{"g-7"},
+	})
+	if len(found) != 1 || found[0] != (directory.Role{Name: "policy-admins", Area: "works"}) {
+		t.Errorf("roles %v", found)
+	}
+	if rule := read.DirectoryRules()["https://idm.example.org"]; !slices.Equal(rule.Entitled, []string{"g-7"}) {
+		t.Errorf("groups with a role %v", rule.Entitled)
+	}
+}
+
 func TestTheConfigurationSaysWhichIDMPushes(t *testing.T) {
 	read, err := config.Parse([]byte(valid))
 	if err != nil {
@@ -110,6 +133,9 @@ func TestAFaultyConfigurationIsRefused(t *testing.T) {
 	for name, change := range map[string][2]string{
 		"unknown field":      {`"id": "staff"`, `"id": "staff", "colour": "blue"`},
 		"unknown area":       {`"area": "works"`, `"area": "nowhere"`},
+		"unknown place":      {`"policy-admins", "area": "works"`, `"policy-admins", "area": "nowhere"`},
+		"role somewhere":     {`"policy-admins", "area": "works"`, `"policy-admins"`},
+		"role with a space":  {`"policy-admins"`, `"policy admins"`},
 		"group leads twice":  {`{"group": "g-1"`, `{"group": "g-1", "area": "trade"}, {"group": "g-1"`},
 		"same name":          {`"id": "partners"`, `"id": "staff"`},
 		"same issuer":        {`https://partners.example.org`, `https://idm.example.org`},

@@ -30,11 +30,19 @@ type Revocations interface {
 	Since(ctx context.Context, since time.Time) ([]directory.CutOff, time.Time, error)
 }
 
+// Known is where the facts about a principal come from: people from the directory, their roles and the
+// services from the configuration.
+type Known struct {
+	People   People
+	Roles    directory.Roles
+	Services tokens.Services
+}
+
 // Directory returns the handlers of the directory's operations.
-func Directory(people People, services tokens.Services, revocations Revocations) server.Handlers {
+func Directory(known Known, revocations Revocations) server.Handlers {
 	return server.Handlers{
 		"getFacts": func(ctx context.Context, request *server.Request) (*server.Answer, error) {
-			found, err := facts(ctx, people, services, request)
+			found, err := known.facts(ctx, request)
 			if err != nil {
 				return nil, err
 			}
@@ -53,35 +61,43 @@ type principalFacts struct {
 	State         directory.State `json:"state"`
 	Areas         []wire.Area     `json:"areas"`
 	Groups        []string        `json:"groups"`
+	Roles         []roleInArea    `json:"roles,omitzero"`
 	Manager       wire.Pseudonym  `json:"manager,omitzero"`
 	RevokedBefore wire.Timestamp  `json:"revoked_before,omitzero"`
 	AsOf          wire.Timestamp  `json:"as_of"`
 }
 
-// facts returns what is known about the principal of a request. Services are known by the
-// configuration.
-func facts(
-	ctx context.Context, people People, services tokens.Services, request *server.Request,
-) (*principalFacts, error) {
+// roleInArea is a role of a person and an area in which it holds.
+type roleInArea struct {
+	Role string    `json:"role"`
+	Area wire.Area `json:"area"`
+}
+
+// facts returns what is known about the principal of a request.
+func (k Known) facts(ctx context.Context, request *server.Request) (*principalFacts, error) {
 	if request.Query.Has("delegation") {
 		return nil, Catalogue.New("unavailable.not_built", problem.WithDetail("facts about a delegation"))
 	}
 	principal := wire.Pseudonym(request.Path["principal"])
-	if service, listed := services[principal]; listed {
+	if service, listed := k.Services[principal]; listed {
 		return &principalFacts{
 			Principal: principal, Kind: "service", State: directory.Active, Areas: service.Areas, AsOf: wire.Now(),
 		}, nil
 	}
-	person, err := people.Get(ctx, principal)
+	person, err := k.People.Get(ctx, principal)
 	if err != nil {
 		return nil, err
 	}
 	if person == nil {
 		return nil, Catalogue.New("invalid.not_found")
 	}
+	roles, groups := k.Roles.Of(person)
 	answer := &principalFacts{
 		Principal: principal, Kind: "person", State: person.State,
-		Areas: person.Areas, Groups: person.Groups, Manager: person.Manager, AsOf: wire.At(person.AsOf),
+		Areas: person.Areas, Groups: groups, Manager: person.Manager, AsOf: wire.At(person.AsOf),
+	}
+	for _, role := range roles {
+		answer.Roles = append(answer.Roles, roleInArea{Role: role.Name, Area: role.Area})
 	}
 	if !person.RevokedBefore.IsZero() {
 		answer.RevokedBefore = wire.At(person.RevokedBefore)

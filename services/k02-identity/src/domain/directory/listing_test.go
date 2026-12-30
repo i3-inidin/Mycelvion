@@ -208,9 +208,11 @@ func TestTheGroupsThatTheConfigurationNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := directory.Rules{issuer: {Allowed: []string{"g-staff", "g-guests"}}}
+	rules := directory.Rules{issuer: {
+		Allowed: []string{"g-staff", "g-guests"}, Entitled: []string{"g-admins", "g-works"},
+	}}
 	own := directory.New(directorytest.NewPeople(), directorytest.Vault{}, areas, rules)
-	if found := own.Mapped(issuer); !slices.Equal(found, []string{"g-guests", "g-staff", "g-works"}) {
+	if found := own.Mapped(issuer); !slices.Equal(found, []string{"g-admins", "g-guests", "g-staff", "g-works"}) {
 		t.Errorf("groups %v", found)
 	}
 }

@@ -36,7 +36,10 @@ import (
 const (
 	issuer        = "https://idm.example.org"
 	configuration = `{"areas": ["trade", "works"], "connections": [{"id": "staff", "issuer": "` + issuer + `",
-  "areas": [{"group": "g-works", "area": "works"}, {"group": "g-trade", "area": "trade"}]}],
+  "areas": [{"group": "g-works", "area": "works"}, {"group": "g-trade", "area": "trade"}],
+  "roles": [{"group": "g-admins", "role": "policy-admins", "area": "works"},
+    {"group": "g-audit", "role": "auditors", "area": "trade"},
+    {"group": "g-audit", "role": "auditors", "area": "works"}]}],
   "services": [{"name": "k09-sharepoint", "scopes": ["write:knowledge", "read:knowledge"]}]}`
 	patience = 20 * time.Second
 )

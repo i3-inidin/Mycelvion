@@ -87,6 +87,7 @@ type parts struct {
 	keys        *keys.Service
 	directory   *directory.Directory
 	people      *postgres.Directory
+	roles       directory.Roles
 	revocations *postgres.Revocations
 	journal     *journal.Journal
 	tickets     *postgres.Tickets
@@ -117,20 +118,10 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	areas, err := chosen.DirectoryAreas()
+	areas, err := made.choose(chosen)
 	if err != nil {
 		return nil, err
 	}
-	if made.services, err = chosen.TokenServices(); err != nil {
-		return nil, err
-	}
-	if made.clients, err = chosen.SignInClients(); err != nil {
-		return nil, err
-	}
-	if made.pushing, err = chosen.PushingIDMs(); err != nil {
-		return nil, err
-	}
-	made.connections = chosen.Connections
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
@@ -150,6 +141,22 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	return made, nil
 }
 
+// choose keeps what the operator has decided, and returns by which rules people belong to areas.
+func (p *parts) choose(chosen config.Configuration) (areas directory.Areas, err error) {
+	if areas, p.roles, err = chosen.DirectoryPlaces(); err != nil {
+		return areas, err
+	}
+	if p.services, err = chosen.TokenServices(); err != nil {
+		return areas, err
+	}
+	if p.clients, err = chosen.SignInClients(); err != nil {
+		return areas, err
+	}
+	p.connections = chosen.Connections
+	p.pushing, err = chosen.PushingIDMs()
+	return areas, err
+}
+
 // serve answers the contract k02.identity.v1. K02 asks for no halt state: administrators must be able
 // to sign in to end a halt, and every crossing checks halts itself (K02 LLD 7.4).
 func serve(base *unit.Base, made *parts) (unit.Handler, error) {
@@ -161,7 +168,8 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		Records: journal.NewExchanges(made.chain), Signer: made.keys.Signer(tokenPurpose),
 		Keys: made.tokenKeys, Cutoffs: made.revocations,
 	})
-	handlers := api.Directory(made.people, made.services, made.revocations)
+	handlers := api.Directory(
+		api.Known{People: made.people, Roles: made.roles, Services: made.services}, made.revocations)
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))
