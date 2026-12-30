@@ -43,6 +43,21 @@ enum Form {
     Time,
 }
 
+/// Counts something, e.g. messages. The number only grows.
+#[derive(Clone)]
+pub struct Counter {
+    telemetry: Telemetry,
+    of: Instrument,
+}
+
+impl Counter {
+    /// Adds an amount for the given values: one for each attribute, in the same order.
+    pub fn add(&self, amount: u64, values: &[&str]) {
+        let change = |series: &mut Series| series.count += amount;
+        self.telemetry.record(self.of, values, change);
+    }
+}
+
 /// Holds how much there is of something, e.g. waiting messages.
 #[derive(Clone)]
 pub struct Gauge {
@@ -80,6 +95,26 @@ impl Timer {
 }
 
 impl Telemetry {
+    /// Returns the counter `mycelvion.<kNN>.<name>`. The unit names in braces what is counted, e.g.
+    /// `{message}`.
+    #[must_use]
+    pub fn counter(
+        &self,
+        name: &'static str,
+        unit: &'static str,
+        attributes: &'static [Name],
+    ) -> Counter {
+        Counter {
+            telemetry: self.clone(),
+            of: Instrument {
+                name,
+                unit,
+                form: Form::Count,
+                attributes,
+            },
+        }
+    }
+
     /// Returns the level `mycelvion.<kNN>.<name>`. The unit is one of UCUM, or names in braces what
     /// there is, e.g. `{message}`.
     #[must_use]

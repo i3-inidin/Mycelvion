@@ -19,5 +19,5 @@ pub use server::{
     Server, Visit,
 };
 pub use settings::{Faults, Settings};
-pub use telemetry::{Gauge, Name, Telemetry, Timer};
+pub use telemetry::{Counter, Gauge, Name, Telemetry, Timer};
 pub use unit::{Base, Component, Health, main, run};

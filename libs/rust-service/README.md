@@ -13,7 +13,7 @@ The frame every Rust component runs in, so that the rules of [ADR-0042](../../do
 | `Host`, `Base::listen` | A second listener for requests that belong to no contract, such as those a proxy passes on |
 | `Visit`, `Accounts` | What a request leaves behind, whoever answers it: evidence of a refusal, measurement, step of its run, log line |
 | `Client`, `Provider`, `Input`, `Events` | Calls another component by contract: context, answer check, error chain, at most one repeat, streams |
-| `Telemetry`, `Gauge`, `Timer`, `Name` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
+| `Telemetry`, `Counter`, `Gauge`, `Timer`, `Name` | Reports measurements, steps of runs and log lines to K15, with the names of the contract and never with content |
 | `local_installation` | Components that call each other inside one test process, and a collector that keeps what they report; only with the feature `local-installation` |
 
 A request passes these checks in this order; the first that fails gives the code.
