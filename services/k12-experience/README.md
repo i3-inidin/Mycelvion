@@ -10,11 +10,12 @@ Built so far: run records of the components, the feedback of a person about the 
 
 | Contract | Version | Role |
 |---|---|---|
-| `k12.experience.v1` | 0.5 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry`, `runsReport` |
+| `k12.experience.v1` | 0.6 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry`, `runsReport`, `exportRuns` |
 | `k12.events.v1` | 0.2 | published |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k09.retrieval.v1` | 0.11 | called: `listDeletions` |
 | `k09.events.v1` | 0.2 | followed: deleted originals and invalidated statements |
+| `k17.privacy.v1`, `k17.events.v1` | 0.5, 0.2 | requests of people and legal holds, through [go-privacy](../../libs/go-privacy/README.md) |
 
 ## Run locally
 
@@ -31,6 +32,7 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 | Setting | Default | Meaning |
 |---|---|---|
 | `MYCELVION_K12_K09_ADDRESS` | – | Address of K09, whose deletion log the unit reads |
+| `MYCELVION_K12_K17_ADDRESS` | – | Address of K17, which has the requests of people and the legal holds |
 | `MYCELVION_K12_REPORT_PEOPLE` | 5 | How many people have to be behind a figure in a report; at least 5, at most 1,000 |
 
 ## Operations
@@ -41,6 +43,7 @@ Health as in every unit. One log line per request, without content. Notices in t
 |---|---|
 | `hash keys` | K18 does not answer. Runs are still recorded for people whom the unit knows already |
 | `events` | The event transport does not answer, or a deletion could not be handled. It waits and is tried again |
+| `data requests` | A request of a person could not be carried out or confirmed. It waits and is tried again |
 | `deletions` | For two days the unit could not compare its records with the deletion log of K09, normally every night at 2:00 UTC |
 
 What the callers get when something is missing:
@@ -51,6 +54,7 @@ What the callers get when something is missing:
 | K03 | Nobody gets into a personal store: `k12.halted.provider`. Recording goes on |
 | K18 | The first record of an area or of a person in a year, and a correction, are refused, and personal stores stay closed: `k12.halted.keys`. A recall names every level that it could not look up. A person can still delete an entry, and all other runs are recorded |
 | K09 | Nothing for callers. Deletions wait |
+| K17 | Nothing for callers. Nothing personal is deleted, because nobody can say whether a legal hold keeps it |
 | Database | Every operation answers `k12.unavailable.provider` |
 
 ## Security notes
@@ -60,5 +64,6 @@ What the callers get when something is missing:
 - The database has keyed hashes instead of people, and what a person writes is sealed by K18. A run record has codes and references, never content.
 - **Personal store (I-13):** what a person keeps is sealed with a data key that K18 unwraps only for a request with this person's token. An administrator with the whole database cannot read it, and neither can K12 on its own. The unit keeps no unwrapped key and never logs an entry. K03 decides about every access, and its decision is the proof.
 - What K09 deletes goes from the run records as well, with the corrections people gave to these runs (I-09): with the event at once, and again with the nightly comparison.
+- **Requests of people:** K17 fetches the run records of a person who asks for access, and only for a request that it has sent. It never gets the entries of the personal store, only their number. After an erasure the run records are numbers without person, agent, run, time and references, and nothing leads back to the person.
 - A report has numbers only, and none that fewer than five people are behind (I-12). A person who has different hashes in two years counts once.
 - Only the person themself can give feedback, and only about their own run. Nobody learns whether there is a run of somebody else.

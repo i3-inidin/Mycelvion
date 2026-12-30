@@ -16,6 +16,7 @@ import (
 const (
 	Original  = "original_deleted"
 	Statement = "statement_invalidated"
+	Erasure   = "erasure"
 )
 
 const (
@@ -29,10 +30,21 @@ const (
 // Proof returns the entry about an object that goes from records. The same step has the same entry when
 // it is repeated.
 func Proof(cause string, object wire.ID, records []wire.ID) evidence.Entry {
-	step := sha256.Sum256(fmt.Append(nil, cause, object, records))
-	return evidence.Entry{Type: "l.deletion", Key: hex.EncodeToString(step[:]), Fields: map[string]any{
-		"cause": cause, "object": object, "records": len(records),
-	}}
+	return proof(map[string]any{"cause": cause, "object": object, "records": len(records)}, records)
+}
+
+// Erased returns the entry about a step of an erasure that a person has asked for. It names the request
+// and never the person.
+func Erased(request wire.ID, records []wire.ID, personal bool) evidence.Entry {
+	return proof(map[string]any{
+		"cause": Erasure, "request": request, "records": len(records), "personal_store": personal,
+	}, records)
+}
+
+// proof returns an entry whose key stands for its fields and for the records behind them.
+func proof(fields map[string]any, records []wire.ID) evidence.Entry {
+	step := sha256.Sum256(fmt.Append(nil, fields, records))
+	return evidence.Entry{Type: "l.deletion", Key: hex.EncodeToString(step[:]), Fields: fields}
 }
 
 // Comparison is how far K12 has followed the deletion log of K09.

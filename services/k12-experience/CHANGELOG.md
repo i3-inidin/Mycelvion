@@ -18,3 +18,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - What K09 has deleted goes from the run records: at once with its events, and every night with its deletion log.
 - Operation `runsReport`: how runs ended, which sources they used and what people said, for the area as a whole. No
   figure stands for fewer than five people.
+- Requests of people from K17: a person gets their run records with operation `exportRuns`, and an erasure takes the
+  personal store and everything in the run records that leads to the person.

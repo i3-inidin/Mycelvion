@@ -11,10 +11,10 @@ import (
 
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 
-// The unit keeps its contracts, whether an operation is built or not. K09 and the event transport are
-// not there, which must not stop the unit.
+// The unit keeps its contracts, whether an operation is built or not. K09, K17 and the event transport
+// are not there, which must not stop the unit.
 func TestContracts(t *testing.T) {
 	settings := storetest.Settings(t, servicetest.New(t))
-	settings["EVENTS_ADDRESS"], settings["K09_ADDRESS"] = nowhere, "https://"+nowhere
+	alone(settings)
 	contracttest.Check(t, contracttest.Unit{Component: component(), Settings: settings, NoHalts: true})
 }

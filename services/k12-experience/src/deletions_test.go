@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,8 +12,6 @@ import (
 	"testing"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
-	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
-	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
@@ -22,7 +19,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unittest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/knowledge"
-	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
 )
 
 // place is an entry of somebody else in the evidence chain.
@@ -52,13 +48,7 @@ func (l *layer) serves(s *stage, settings map[string]string) {
 
 // speaks connects K09 and the unit with a real event transport.
 func (l *layer) speaks(s *stage, settings map[string]string) {
-	carrier := eventstest.Start(s.t, s.Installation,
-		transport.Unit{Workload: "k12", Publishes: api.Events, Follows: []transport.Follow{
-			{Provider: knowledge.Events, Subject: knowledge.Originals},
-			{Provider: knowledge.Events, Subject: knowledge.Derivatives},
-		}},
-		transport.Unit{Workload: "k09-ingest", Publishes: knowledge.Events})
-	maps.Copy(settings, carrier.Settings())
+	carrier := s.carry(settings)
 	connect := func(_ context.Context, base *unit.Base) (err error) {
 		l.bus, err = events.Connect(base, knowledge.Events)
 		return err

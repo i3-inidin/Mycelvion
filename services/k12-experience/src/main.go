@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
@@ -18,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/personal"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/pseudonyms"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/requests"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/config"
 )
@@ -45,7 +47,9 @@ type parts struct {
 	keys   *keys.Service
 	box    *keys.Box
 	hashes *pseudonyms.Hashes
-	store  *postgres.Store
+	// database has the tables of store, and those of libs/go-privacy.
+	database *store.Store
+	store    *postgres.Store
 	// now is the clock, and pause the time between two looks at it; tests have others.
 	now   func() time.Time
 	pause time.Duration
@@ -74,17 +78,34 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
-	database, err := store.Open(ctx, base, steps, "")
+	database, err := store.Open(ctx, base, steps, "", privacy.Tables())
 	if err != nil {
 		return nil, err
 	}
 	made := &parts{
 		kernel: kernel, bus: bus, chain: kernel.Evidence(), keys: kernel.Keys(true),
-		store: postgres.New(database), now: time.Now, pause: pause,
+		database: database, store: postgres.New(database), now: time.Now, pause: pause,
 	}
 	made.box = made.keys.Box("k12.data")
 	made.hashes = pseudonyms.New(made.box, made.store, base.Log)
 	return made, nil
+}
+
+// follow lets the unit do what others ask of it with events: K09 with what it deletes, and K17 with the
+// requests of people.
+func follow(base *unit.Base, made *parts, settings config.Config) (*requests.Desk, error) {
+	follower := &knowledge.Follower{
+		Calls:   made.kernel.Client(knowledge.Provider(settings.Knowledge)),
+		Records: made.store, Proofs: made.chain, Log: base.Log, Now: made.now, Pause: made.pause,
+	}
+	if err := follower.Attach(base, made.bus); err != nil {
+		return nil, err
+	}
+	desk := &requests.Desk{Hashes: made.hashes, Proofs: made.chain, Seals: made.box}
+	return desk, desk.Open(base, privacy.Parts{
+		Calls:    made.kernel.Client(privacy.Provider(settings.Privacy)),
+		Database: made.database, Bus: made.bus, Own: api.Experience,
+	})
 }
 
 // serve answers the contract with the parts. An operation without a handler answers that it is not
@@ -93,11 +114,8 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	settings := config.Read(base.Settings)
 	base.Go("hash keys", made.hashes.Run)
 	base.Health.AddNotice("hash keys", made.hashes.Confirmed)
-	follower := &knowledge.Follower{
-		Calls:   made.kernel.Client(knowledge.Provider(settings.Knowledge)),
-		Records: made.store, Proofs: made.chain, Log: base.Log, Now: made.now, Pause: made.pause,
-	}
-	if err := follower.Attach(base, made.bus); err != nil {
+	desk, err := follow(base, made, settings)
+	if err != nil {
 		return nil, err
 	}
 	handlers := api.Runs(api.Recorder{
@@ -108,5 +126,6 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 		Rights: rights, Stores: personal.New(made.keys, made.store, made.now),
 	}))
 	maps.Copy(handlers, api.Reports(api.Reporter{Rights: rights, Counts: made.store, Least: settings.Least}))
+	maps.Copy(handlers, api.Exports(desk))
 	return base.Serve(made.kernel.Guarded(nil, server.Provided{Contract: api.Experience, Handlers: handlers}))
 }

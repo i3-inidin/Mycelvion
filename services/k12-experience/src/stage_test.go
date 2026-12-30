@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -14,6 +15,10 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-events/eventstest"
+	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy/privacytest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -21,6 +26,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/knowledge"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k12-experience/src/api"
 )
@@ -46,8 +52,14 @@ type stage struct {
 	clock time.Time
 }
 
-// start runs the unit at noon in the middle of a month. Nobody answers for K09 and the event transport
-// unless something prepares the stage for them.
+// alone lets nobody answer for the components around the trust kernel and for the event transport.
+func alone(settings map[string]string) {
+	settings["EVENTS_ADDRESS"] = nowhere
+	settings["K09_ADDRESS"], settings["K17_ADDRESS"] = "https://"+nowhere, "https://"+nowhere
+}
+
+// start runs the unit at noon in the middle of a month. It is alone unless something prepares the stage
+// for others.
 func start(t *testing.T, prepare ...func(s *stage, settings map[string]string)) *stage {
 	t.Helper()
 	made := &stage{Kernel: trusttest.New(t), t: t, clock: time.Date(2026, 1, 14, 12, 0, 0, 0, time.UTC)}
@@ -57,10 +69,11 @@ func start(t *testing.T, prepare ...func(s *stage, settings map[string]string)) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if made.database, err = storetest.OpenWith(t, made.Installation, settings, steps); err != nil {
+	made.database, err = storetest.OpenWith(t, made.Installation, settings, steps, privacy.Tables())
+	if err != nil {
 		t.Fatal(err)
 	}
-	settings["EVENTS_ADDRESS"], settings["K09_ADDRESS"] = nowhere, "https://"+nowhere
+	alone(settings)
 	for _, each := range prepare {
 		each(made, settings)
 	}
@@ -76,6 +89,20 @@ func start(t *testing.T, prepare ...func(s *stage, settings map[string]string)) 
 	made.unit = made.Start(own, settings)
 	made.unit.Address()
 	return made
+}
+
+// carry connects the unit with a real event transport, on which K09 and K17 can speak.
+func (s *stage) carry(settings map[string]string) *eventstest.Transport {
+	s.t.Helper()
+	carrier := eventstest.Start(s.t, s.Installation,
+		transport.Unit{Workload: "k12", Publishes: api.Events, Follows: []transport.Follow{
+			{Provider: knowledge.Events, Subject: knowledge.Originals},
+			{Provider: knowledge.Events, Subject: knowledge.Derivatives},
+			{Provider: privacy.Events, Subject: privacy.Subject},
+		}},
+		transport.Unit{Workload: "k09-ingest", Publishes: knowledge.Events}, privacytest.Publisher)
+	maps.Copy(settings, carrier.Settings())
+	return carrier
 }
 
 // now is the clock of the unit, and set changes it.

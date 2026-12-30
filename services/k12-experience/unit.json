@@ -9,6 +9,7 @@
     "k03.decision.v1",
     "k09.retrieval.v1",
     "k13.evidence.v1",
+    "k17.privacy.v1",
     "k18.key-service.v1"
   ],
   "publishes": "k12.events.v1",
@@ -20,6 +21,10 @@
     {
       "contract": "k09.events.v1",
       "subject": "mycelvion.k09.derivatives"
+    },
+    {
+      "contract": "k17.events.v1",
+      "subject": "mycelvion.k17.requests"
     }
   ],
   "database": true
