@@ -112,10 +112,11 @@ func (t *total) mostly() string {
 // average and as at least one event. There are at least two usual numbers.
 func deviation(number float64, usual []float64) (average, deviations float64) {
 	size := float64(len(usual))
+	sum, squares := 0.0, 0.0
 	for _, each := range usual {
-		average += each / size
+		sum += each
 	}
-	squares := 0.0
+	average = sum / size
 	for _, each := range usual {
 		squares += (each - average) * (each - average)
 	}
