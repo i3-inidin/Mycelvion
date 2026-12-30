@@ -30,6 +30,7 @@ SETTINGS = {
     "SYFT_GOLANG_SEARCH_REMOTE_LICENSES": "true",
     "SYFT_GOLANG_USE_PACKAGES_LIB": "false",
     "SYFT_JAVASCRIPT_SEARCH_REMOTE_LICENSES": "true",
+    "SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES": "true",
 }
 # What the bill of materials of an image must name, by the manifest of the unit inside it.
 BUILT_FROM = {"go.mod": "pkg:golang/", "Cargo.toml": "pkg:cargo/", "package.json": "pkg:npm/"}
@@ -95,8 +96,8 @@ def judged(target: str, name: str, bill: dict, report: dict, valid: list[policy.
     """Apply the rules to one target."""
     result = Result(name, packages(bill), missing_content(target, bill))
     if target == "repository" or target.startswith("services/"):
-        read = policy.exceptions().get("licence", [])
-        result.problems += policy.licence_problems(bill, policy.allowed_licences(), read)
+        entries = [each for each in policy.exceptions().get("licence", []) if target.startswith(each["target"])]
+        result.problems += policy.licence_problems(bill, policy.allowed_licences(), entries)
     for finding in policy.findings(name, report):
         if entry := next((each for each in valid if each.covers(finding)), None):
             result.accepted.append(f"{finding} until {entry.until}: {entry.reason}")

@@ -34,6 +34,8 @@ GLOBAL_TRIGGERS = {
     "rust-toolchain.toml": ("rust",),
     "tools/rust/": ("rust",),
     ".nvmrc": ("typescript",),
+    "tools/typescript/": ("typescript",),
+    ".editorconfig": ("typescript",),
 }
 # A change to what connects the units, or to the trust kernel, affects the whole platform. A change
 # inside any other service affects only that service.
@@ -115,8 +117,9 @@ def affected(units: dict[str, str], changed: list[str]) -> set[str]:
 def effort(unit: str) -> int:
     """Estimate the seconds that the checks of a unit take when the shared code is compiled."""
     base = ROOT / unit
-    # Go makes one test program of every package, Cargo one of every file in tests/.
-    programs = {path.parent for path in base.rglob("*_test.go")} | set(base.glob("tests/*.rs"))
+    # Go makes one test program of every package, Cargo and Node.js one of every file in tests/.
+    programs = {path.parent for path in base.rglob("*_test.go")}
+    programs |= {*base.glob("tests/*.rs"), *base.glob("tests/**/*.test.ts")}
     return UNIT_SECONDS + TEST_PROGRAM_SECONDS * len(programs)
 
 

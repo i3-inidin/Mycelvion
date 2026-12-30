@@ -1,9 +1,12 @@
 # What we live with for a time (guideline 6.4). The summary of every run shows these entries.
 # Licence: AGPL-3.0-only
 #
-# [[vulnerability]]  one finding ("name"), or everything found in one file of an image ("path"), in
-#                    the targets whose name begins with "target"; "until" is at most 90 days away
-# [[licence]]        a licence text the scanner does not know, by its digest, and what a person read
+# "target" is how the names of the targets begin for which an entry holds.
+# [[vulnerability]]  one finding ("name"), or everything found in one file of an image ("path");
+#                    "until" is at most 90 days away
+# [[licence]]        a licence text the scanner does not know, by its digest, and what a person read;
+#                    or, without "text", a licence that one package may have although it is not in
+#                    the list (ADR-0041)
 
 [[vulnerability]]
 target = "postgres:"
@@ -12,7 +15,20 @@ reason = "gosu gives up root when the image starts and reads nothing from outsid
 until = 2027-03-30
 
 [[licence]]
+target = ""
 package = "github.com/jackc/pgx/v5"
 text = "sha256:4b9071daf5f9975eb936c370200709bb7433862c5d4a32d21db65620133f4a8e"
 licence = "MIT"
 reason = "pgproto3/notice_response.go of 5.11.0: source code under the licence of the module, which the scanner takes for a licence because of its name"
+
+[[licence]]
+target = "repository"
+package = "minimatch"
+licence = "BlueOak-1.0.0"
+reason = "a permissive licence with a grant of patents. Only the linter of tools/typescript uses the package, so it is in no program of ours"
+
+[[licence]]
+target = "repository"
+package = "@isaacs/nonrecursive-glob-match"
+licence = "BlueOak-1.0.0"
+reason = "as for minimatch, which uses it"

@@ -27,6 +27,8 @@ env:
   GOVULNCHECK_VERSION: v1.11.0
   CARGO_DENY_VERSION: 0.22.3
   CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+  PNPM_VERSION: 12.31.0
+  PNPM_SHA256: d944b01e5fd762fef32b70e8ffcfbf52ff59d3c4d68f3c0b0122a4d24ca07c6a
 
 jobs:
   plan:
@@ -35,6 +37,7 @@ jobs:
     outputs:
       go: ${{ steps.plan.outputs.go }}
       rust: ${{ steps.plan.outputs.rust }}
+      typescript: ${{ steps.plan.outputs.typescript }}
       images: ${{ steps.plan.outputs.images }}
       platform: ${{ steps.plan.outputs.platform }}
       others: ${{ steps.others.outputs.targets }}
@@ -164,6 +167,47 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  typescript:
+    name: typescript ${{ matrix.job.name }}
+    needs: plan
+    if: needs.plan.outputs.typescript != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.typescript) }}
+    env:
+      UNITS: ${{ matrix.job.units }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install the pinned package manager
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/pnpm.tar.gz" \
+            "https://github.com/pnpm/pnpm/releases/download/v${PNPM_VERSION}/pnpm-linux-x64.tar.gz"
+          echo "${PNPM_SHA256}  $RUNNER_TEMP/pnpm.tar.gz" | sha256sum --check --strict
+          mkdir -p "$HOME/pnpm"
+          tar -xzf "$RUNNER_TEMP/pnpm.tar.gz" -C "$HOME/pnpm"
+          echo "$HOME/pnpm" >> "$GITHUB_PATH"
+      - name: Install the contract generator's dependency
+        run: python3 -m pip install --user --quiet pyyaml==6.0.3
+      - name: Run the TypeScript checks
+        run: tools/ci/check-units.sh typescript $UNITS
+      - name: Offer corrected files as a patch
+        if: failure()
+        run: tools/ci/collect-fixes.sh $UNITS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: fixes-typescript-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/fixes
+          if-no-files-found: ignore
+          retention-days: 3
+
   images:
     # One job for all images, because they share the compiled libraries. When the whole platform
     # runs, that job builds and checks them.
@@ -231,7 +275,7 @@ jobs:
   result:
     # One stable check name for branch protection, whatever units a change affects.
     name: units result
-    needs: [plan, go, rust, images, platform, others]
+    needs: [plan, go, rust, typescript, images, platform, others]
     if: always()
     runs-on: ubuntu-latest
     steps:

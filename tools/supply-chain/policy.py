@@ -8,7 +8,7 @@ exceptions.toml lets a finding through for a time and says why.
 import datetime
 import re
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -142,13 +142,15 @@ def licence_names(component: dict) -> set[str]:
     return names
 
 
-def licence_problems(bill: dict, allowed: set[str], read: Iterable[dict]) -> list[str]:
+def licence_problems(bill: dict, allowed: set[str], entries: Sequence[dict]) -> list[str]:
     """Return the packages whose licences are not all allowed.
 
-    A text that the scanner does not know has the name of its digest; read says which licence a
-    person has recognised in it.
+    A text that the scanner does not know has the name of its digest; an entry with this text says
+    which licence a person has recognised in it. An entry without a text allows one package a
+    licence that is not in the list.
     """
-    known = {(each["package"], each["text"]): each["licence"] for each in read}
+    known = {(each["package"], each["text"]): each["licence"] for each in entries if "text" in each}
+    single = {(each["package"], each["licence"]) for each in entries if "text" not in each}
     problems = set()
     for component in bill.get("components", []):
         origin = component.get("purl", "")
@@ -156,7 +158,8 @@ def licence_problems(bill: dict, allowed: set[str], read: Iterable[dict]) -> lis
             continue
         name = component["name"]
         licences = {known.get((name, licence), licence) for licence in licence_names(component)}
-        refused = sorted(licence for licence in licences if not permitted(licence, allowed))
+        others = {licence for licence in licences if (name, licence) not in single}
+        refused = sorted(licence for licence in others if not permitted(licence, allowed))
         if refused or not licences:
             problems.add(f"{name} {component.get('version', '')}: {', '.join(refused) or 'names no licence'}")
     return sorted(problems)

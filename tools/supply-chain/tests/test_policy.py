@@ -85,9 +85,9 @@ class Exceptions(unittest.TestCase):
 class Licences(unittest.TestCase):
     """Licences of dependencies."""
 
-    def problems(self, *components: dict, read: tuple[dict, ...] = ()) -> list[str]:
+    def problems(self, *components: dict, entries: tuple[dict, ...] = ()) -> list[str]:
         """Return the problems if only two licences are allowed."""
-        return policy.licence_problems({"components": list(components)}, {"MIT", "BSD-3-Clause"}, read)
+        return policy.licence_problems({"components": list(components)}, {"MIT", "BSD-3-Clause"}, entries)
 
     def test_every_licence_of_a_package_must_be_allowed(self) -> None:
         mit, other = {"license": {"id": "MIT"}}, {"license": {"id": "BUSL-1.1"}}
@@ -111,8 +111,15 @@ class Licences(unittest.TestCase):
         unknown = component("one", {"license": {"name": "sha256:ab"}})
         read = {"package": "one", "text": "sha256:ab", "licence": "MIT", "reason": "read"}
         self.assertEqual(self.problems(unknown), ["one 1.0: sha256:ab"])
-        self.assertEqual(self.problems(unknown, read=(read,)), [])
-        self.assertEqual(self.problems(unknown, read=({**read, "text": "sha256:cd"},)), ["one 1.0: sha256:ab"])
+        self.assertEqual(self.problems(unknown, entries=(read,)), [])
+        self.assertEqual(self.problems(unknown, entries=({**read, "text": "sha256:cd"},)), ["one 1.0: sha256:ab"])
+
+    def test_one_package_may_have_a_licence_that_is_not_in_the_list(self) -> None:
+        entry = {"package": "one", "licence": "BlueOak-1.0.0", "reason": "only a tool"}
+        oak, other = {"license": {"id": "BlueOak-1.0.0"}}, {"license": {"id": "BUSL-1.1"}}
+        self.assertEqual(self.problems(component("one", oak), entries=(entry,)), [])
+        self.assertEqual(self.problems(component("two", oak), entries=(entry,)), ["two 1.0: BlueOak-1.0.0"])
+        self.assertEqual(self.problems(component("one", oak, other), entries=(entry,)), ["one 1.0: BUSL-1.1"])
 
     def test_our_own_modules_and_what_other_tools_check_are_left_out(self) -> None:
         own = component("github.com/i3-inidin/Mycelvion/libs/go-wire")
@@ -124,7 +131,10 @@ class Files(unittest.TestCase):
 
     def test_the_files_can_be_read(self) -> None:
         self.assertIn("AGPL-3.0-only", policy.allowed_licences())
-        self.assertLessEqual(set(policy.exceptions()), {"licence", "vulnerability"})
+        entries = policy.exceptions()
+        self.assertLessEqual(set(entries), {"licence", "vulnerability"})
+        for entry in entries["licence"]:
+            self.assertLessEqual({"target", "package", "licence", "reason"}, set(entry))
 
 
 if __name__ == "__main__":
