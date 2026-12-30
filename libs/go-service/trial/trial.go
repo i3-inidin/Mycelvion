@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 	"github.com/i3-inidin/Mycelvion/libs/go-contract/sample"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
@@ -21,12 +22,15 @@ var errSeen = errors.New("event seen")
 
 // Call sends a sample to an operation and returns the unit's refusal. Nothing means that the unit
 // answered as the contract says, of a stream with a first event. An error means that there was no
-// answer, or one that does not match the contract. The context carries the run.
+// answer, or one that does not match the contract. The context carries the run, and a purpose that the
+// call has unless the contract asks for another.
 func Call(ctx context.Context, calls *client.Client, operation *contract.Operation) (*problem.Problem, error) {
 	request, err := sample.NewRequest(operation)
 	if err != nil {
 		return nil, err
 	}
+	ctx, cancel := purposed(ctx, operation, request)
+	defer cancel()
 	err = send(ctx, calls, operation, client.Input{
 		Path: request.Path, Query: request.Query, Header: request.Header,
 		Raw: request.Body, MediaType: request.MediaType,
@@ -39,6 +43,25 @@ func Call(ctx context.Context, calls *client.Client, operation *contract.Operati
 		return received, nil
 	}
 	return nil, err
+}
+
+// purposed returns the context for a call. Some contracts fix the purpose, e.g. for what a component
+// does on its own account; the sample then has it.
+func purposed(
+	ctx context.Context, operation *contract.Operation, request sample.Request,
+) (context.Context, context.CancelFunc) {
+	call, inRun := callctx.From(ctx)
+	fixed := request.Header.Get(callctx.HeaderPurpose)
+	if !inRun || fixed == "" {
+		return context.WithCancel(ctx)
+	}
+	header := request.Header.Clone()
+	call.Write(header)
+	if operation.CheckParameters(request.Path, request.Query, header) == nil {
+		return context.WithCancel(ctx)
+	}
+	call.Purpose = fixed
+	return callctx.With(ctx, call)
 }
 
 // send calls an operation; of a stream it takes the first event.

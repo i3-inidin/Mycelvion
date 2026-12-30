@@ -5,7 +5,6 @@ package containers
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/tls"
 	"errors"
 	"fmt"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events/transport"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
 const (
@@ -25,8 +25,6 @@ const (
 	programWait = 60 * time.Second
 	// streamSize is the size of a stream; the default would reserve too much on a CI machine.
 	streamSize = 16 << 20
-
-	access = "local all all trust\nhostssl all all all scram-sha-256 clientcert=verify-ca\n"
 )
 
 // Start brings the installation up. It returns when every unit answers, which does not mean that every
@@ -35,10 +33,14 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.prepare(); err != nil {
 		return err
 	}
+	// Keycloak takes longest, and it needs nobody.
+	if err := s.compose(ctx, "up", "--detach", outside.ProviderName); err != nil {
+		return err
+	}
 	if err := s.compose(ctx, "up", "--detach", "--wait", Authority); err != nil {
 		return err
 	}
-	if err := s.certify(ctx); err != nil {
+	if err := errors.Join(s.certify(ctx), s.invite(ctx)); err != nil {
 		return err
 	}
 	if err := s.compose(ctx, "up", "--detach", databaseName, eventsName); err != nil {
@@ -53,7 +55,7 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.compose(ctx, "up", "--detach"); err != nil {
 		return err
 	}
-	return s.await(ctx, s.installation.Units)
+	return errors.Join(s.await(ctx, s.installation.Units), s.awaitOutside(ctx))
 }
 
 // Pause ends units, as if their machines were gone, while everything else goes on.
@@ -87,7 +89,7 @@ func (s *Stand) await(ctx context.Context, units []installation.Unit) error {
 	for _, unit := range units {
 		dialer := tls.Dialer{Config: own.ClientTLS(unit.Workload)}
 		for _, place := range unit.Places() {
-			err := retry(ctx, func() error {
+			err := retry(ctx, programWait, func() error {
 				connection, err := dialer.DialContext(ctx, "tcp", s.host(place)+":"+port)
 				if err != nil {
 					return err
@@ -100,56 +102,6 @@ func (s *Stand) await(ctx context.Context, units []installation.Unit) error {
 		}
 	}
 	return nil
-}
-
-// prepare writes the directories, the passwords and the file for Compose.
-func (s *Stand) prepare() error {
-	directories := []string{
-		"authority", "enrolment", "acting", "data/" + databaseName, "data/" + eventsName,
-		"programs/" + databaseName, "programs/" + eventsName, "programs/" + administrator,
-	}
-	for _, unit := range s.installation.Units {
-		for _, place := range unit.Places() {
-			directories = append(directories, "identity/"+place, "enrolment/"+place)
-			for _, each := range unit.Volumes {
-				directories = append(directories, kept(place, each))
-			}
-		}
-		if unit.Database {
-			directories = append(directories, "database/"+unit.Workload)
-		}
-		if unit.Configuration != "" {
-			directories = append(directories, "configuration/"+unit.Workload)
-		}
-	}
-	for _, each := range directories {
-		if err := os.MkdirAll(s.path(each), 0o700); err != nil {
-			return err
-		}
-	}
-	content, err := s.composeFile()
-	if err != nil {
-		return err
-	}
-	files := map[string][]byte{
-		"compose.json":                              content,
-		"programs/" + databaseName + "/password":    []byte(rand.Text()),
-		"programs/" + databaseName + "/access.conf": []byte(access),
-	}
-	for _, unit := range s.installation.Units {
-		if unit.Database {
-			files["database/"+unit.Workload+"/password"] = []byte(rand.Text())
-		}
-		if unit.Configuration != "" {
-			files["configuration/"+unit.Workload+"/configuration.json"] = unit.Document
-		}
-	}
-	for name, text := range files {
-		if err := os.WriteFile(s.path(name), text, 0o600); err != nil {
-			return err
-		}
-	}
-	return s.writeFiles()
 }
 
 // certify gives the programs that are not ours their certificates from K22, as files they can read.
@@ -191,7 +143,7 @@ func (s *Stand) createDatabases(ctx context.Context) error {
 	settings.Password, settings.ChannelBinding = string(password), "disable"
 	settings.TLSConfig, settings.Fallbacks = own.ClientTLS(databaseName), nil
 	var connection *pgx.Conn
-	err = retry(ctx, func() error {
+	err = retry(ctx, programWait, func() error {
 		connection, err = pgx.ConnectConfig(ctx, settings)
 		return err
 	})
@@ -235,7 +187,7 @@ func (s *Stand) createStreams(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return retry(ctx, func() error {
+	return retry(ctx, programWait, func() error {
 		connection, err := transport.Dial(s.host(eventsName)+":4222", administrator, own.ClientTLS(eventsName))
 		if err != nil {
 			return fmt.Errorf("the event transport does not answer: %w", err)
@@ -252,8 +204,8 @@ func (s *Stand) createStreams(ctx context.Context) error {
 }
 
 // retry repeats a step until it succeeds or the time for a program to start is over.
-func retry(ctx context.Context, step func() error) error {
-	ctx, cancel := context.WithTimeout(ctx, programWait)
+func retry(ctx context.Context, wait time.Duration, step func() error) error {
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	for {
 		err := step()

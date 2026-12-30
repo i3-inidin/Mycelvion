@@ -16,7 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Test installation with real identities, a stand-in for the collector of K15, and a log that tests can wait for.
 - Addresses of the form `host:port`, and notices in the health report for faults that do not stop a unit.
 - Certificates of the test installation as files, for programs that are not ours.
-- Calls of an operation with a sample message, for tests that know only the contract.
+- Calls of an operation with a sample message, for tests that know only the contract. A call has the purpose that the contract fixes.
 - Small units inside tests, for libraries that work within a unit; programs that are not ours in containers.
 - `companion`: identity, callers and limits for a program that is not ours and knows no certificates with ML-DSA.
 - `eventstream`: the reader of Server-Sent Events, which only the client had so far, also for streams from outside.
