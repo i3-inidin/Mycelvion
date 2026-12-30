@@ -448,22 +448,27 @@ types:
       change: { type: code, values: [started, ended, expired] }
       client: { type: short_text }
   h.declaration:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       declaration: { type: id }
       action: { type: code }
       tool: { type: ref }
-      target: { type: short_text }
+      target: { type: ref }
       params_hash: { type: hash }
       delegation: { type: id }
+      plan: { type: id }
+      step: { type: number }
+      attempt: { type: number }
   h.decision:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       declaration: { type: id }
       result: { type: code, values: [allow, deny, refer] }
-      step: { type: code, values: [validation, k03, k16, rulebook, approval] }
+      step: { type: code, values: [validation, k03, k16, rulebook, approval], note: "the step that ended the decision; missing on allow" }
+      reason: { type: code, note: "for validation, what was wrong, e.g. tool_not_admitted; the agent never learns it" }
+      referral: { type: id, note: "on refer, the referral a person decides; on allow, the confirmed one it used" }
       rules: { type: ref_list }
       rulebook_version: { type: short_text }
       facts_hash: { type: hash }
@@ -498,15 +503,18 @@ types:
       jti: { type: id }
       result: { type: code, values: [consumed, mismatch, expired, invalid] }
   h.token.revoked:
-    version: 1
+    version: 2
     writers: [k19]
     fields:
-      jti: { type: id }
-      scope: { type: code }
-      reason: { type: code }
+      jti: { type: id, note: "for one token; several have scope and count" }
+      scope: { type: code, values: [token, installation, area, principal, agent, runtime, delegation, plan, task, action_type, tool, key] }
+      target: { type: ref, note: "missing for token, installation and principal; K02 names the person in its own entry" }
+      reason: { type: code, values: [withdrawn, halt, delegation_revoked, runtime_stopped, plan_closed, identity_revoked, key_locked, restore, replaced] }
       count: { type: number }
+      revision: { type: number, note: "number of the revocation; a higher one here than in the ledger shows that the ledger has lost data (K19 LLD 6)" }
+      epoch: { type: number, note: "the new epoch, if this revocation began one" }
   h.execution:
-    version: 3
+    version: 4
     writers: [k11]
     fields:
       execution: { type: id }
@@ -517,16 +525,16 @@ types:
       block_reason: { type: code, values: [halted, token_invalid, token_mismatch, receipt_invalid, content_mismatch, prohibited_content, limit, unsupported_request, internal] }
       receipt_hash: { type: hash }
       content_hash: { type: hash }
-      target_ref: { type: short_text }
+      target_ref: { type: hash, note: "of the ID in the target, which can be long and can hold an address; K11 keeps the ID" }
       user_context: { type: code, values: [on_behalf_of, own_credentials] }
   h.reconciliation:
-    version: 1
+    version: 2
     writers: [k11]
     fields:
       tool: { type: ref }
       finding: { type: code, values: [matched, action_without_receipt, receipt_without_action, content_mismatch] }
       receipt: { type: id }
-      target_ref: { type: short_text }
+      target_ref: { type: hash, note: "as in h.execution" }
   k11.rule-document:
     version: 1
     writers: [k11]

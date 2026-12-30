@@ -44,15 +44,20 @@ type Resource struct {
 	Attributes map[string]any `json:"attributes,omitzero"`
 }
 
-// Question is an action on one resource.
+// Question is an action on one resource. It has every member of the contract: one that is missing
+// here could be the one that restricts.
 type Question struct {
 	Action       string   `json:"action"`
 	Resource     Resource `json:"resource"`
 	DataClass    string   `json:"data_class,omitzero"`
 	AmountCents  int64    `json:"amount_cents,omitzero"`
 	SecondPerson bool     `json:"second_person,omitzero"`
-	TaskGrant    wire.ID  `json:"task_grant,omitzero"`
-	Session      *Session `json:"session,omitzero"`
+	// ActionType is the type of a package behind the actions package.write, .change and .delete.
+	ActionType string   `json:"action_type,omitzero"`
+	Session    *Session `json:"session,omitzero"`
+	// Channel is the way of the request into the installation, if the caller knows it.
+	Channel   string  `json:"channel,omitzero"`
+	TaskGrant wire.ID `json:"task_grant,omitzero"`
 }
 
 // BatchQuestion is one action on many resources; the other members apply to every one.

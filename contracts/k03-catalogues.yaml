@@ -115,7 +115,8 @@ system_purposes:
   - id: system.verification-keys
     description: Get the public keys that tokens and signatures are checked with (K02, K18)
   - id: system.revocations
-    description: Follow the list of revoked identities of K02
+    description: >
+      Follow the lists of revoked identities of K02 and of revoked action tokens of K19, and act on them
   - id: system.secret-read
     description: Read a credential the component itself holds (K18 LLD part 3)
   - id: system.feature-state
