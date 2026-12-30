@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.12 (rounds and what happens after a failure 3.1; units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 30 Dec 2026, draft 0.12 (rounds and what happens after a failure 3.1, deviations 11; units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml) with [`k13-evidence.schemas.yaml`](../../../contracts/k13-evidence.schemas.yaml), [`k13-errors.yaml`](../../../contracts/k13-errors.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
@@ -319,3 +319,15 @@ The codes and the reaction to each are in [`k13-errors.yaml`](../../../contracts
 | L13-3 | Time-stamping service: contract and costs | Provider rule decided (EU trusted list, SK ID Solutions as fallback); fix contract and quota before the pilot |
 | L13-4 | Witness at the customer as a product feature | Build only on demand |
 | L13-5 | Entries a component writes on its own account have no area, so area auditors do not see them (e.g. `w.ingest` for a source of one area) | Let the writer name the area when there is no token, checked against what it may write for; decide with the K09 write path |
+
+---
+
+## 11. Deviations
+
+Where the code knowingly differs from this design (guideline 4).
+
+| Design | Code | Why |
+|---|---|---|
+| Tessera's data is encrypted with `k13.data` (6) | Volume and database rely on the platform's encryption at rest; `k13.data` is not used | K13 must take entries while K18 cannot be reached (7), and Tessera has no place for encryption. Entries hold no personal data in plaintext (2.3) |
+| Object storage in the profile `standard` (6) | Files on a volume in every profile | Tessera 1.0 has drivers for files, MySQL, AWS (S3 with MySQL) and Google Cloud, none for S3 with PostgreSQL (L13-1) |
+| Two or more acceptors in the profile `standard` (1, 6) | One acceptor; a second one on the same volume does not start | `previous` needs one writer (3.1), and a volume has one owner. A standby with a leader election comes with the profile |
