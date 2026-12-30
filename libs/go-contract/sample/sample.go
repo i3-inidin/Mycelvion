@@ -15,7 +15,10 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
 )
 
-const formType = "application/x-www-form-urlencoded"
+const (
+	formType  = "application/x-www-form-urlencoded"
+	partsType = "multipart/form-data"
+)
 
 // Request holds the parts of a request that its provider accepts as well formed.
 type Request struct {
@@ -97,7 +100,7 @@ func message(source *contract.Contract, content map[string]string) (Message, err
 	mediaType := slices.SortedFunc(maps.Keys(content), func(one, other string) int {
 		return strings.Compare(rank(one), rank(other))
 	})[0]
-	if !isJSON(mediaType) && mediaType != formType {
+	if !isJSON(mediaType) && mediaType != formType && mediaType != partsType {
 		return Message{mediaType, []byte("sample")}, nil
 	}
 	value, err := named(source, content[mediaType])
@@ -110,9 +113,29 @@ func message(source *contract.Contract, content map[string]string) (Message, err
 			form[name] = texts(field)
 		}
 		return Message{mediaType, []byte(form.Encode())}, nil
+	} else if isObject && mediaType == partsType {
+		return joined(fields)
 	}
 	body, err := json.Marshal(value, json.Deterministic(true))
 	return Message{mediaType, body}, err
+}
+
+// joined makes a multipart body: texts are content of any kind, everything else is JSON.
+func joined(fields map[string]any) (Message, error) {
+	made := map[string]contract.Part{}
+	for name, field := range fields {
+		if text, isText := field.(string); isText {
+			made[name] = contract.Part{MediaType: "application/octet-stream", Content: []byte(text)}
+			continue
+		}
+		text, err := json.Marshal(field, json.Deterministic(true))
+		if err != nil {
+			return Message{}, err
+		}
+		made[name] = contract.Part{MediaType: "application/json", Content: text}
+	}
+	contentType, body, err := contract.Join(made)
+	return Message{contentType, body}, err
 }
 
 // rank puts JSON before the other media types.

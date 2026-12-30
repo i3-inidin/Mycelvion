@@ -1,0 +1,15 @@
+# Configuration of the store for originals: one node, whose own ways stay inside its container.
+
+metadata_dir = "/data/metadata"
+data_dir = "/data/content"
+db_engine = "sqlite"
+replication_factor = 1
+
+# Nodes talk to each other here. There is only one, so what they would share is no secret.
+rpc_bind_addr = "127.0.0.1:3901"
+rpc_public_addr = "127.0.0.1:3901"
+rpc_secret = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "0.0.0.0:3900"
