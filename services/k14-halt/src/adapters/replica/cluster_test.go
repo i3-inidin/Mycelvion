@@ -32,6 +32,7 @@ type cluster struct {
 	names        []string
 	directory    string
 	nodes        map[string]*running
+	volumes      map[string]*weary
 	log          *output
 }
 
@@ -60,7 +61,7 @@ func newCluster(t *testing.T, names ...string) *cluster {
 	t.Parallel()
 	c := &cluster{
 		T: t, installation: servicetest.New(t), network: replicatest.New(t, names...), names: names,
-		directory: t.TempDir(), nodes: map[string]*running{}, log: &output{},
+		directory: t.TempDir(), nodes: map[string]*running{}, volumes: map[string]*weary{}, log: &output{},
 	}
 	t.Cleanup(func() {
 		for name := range c.nodes {
@@ -89,10 +90,15 @@ func formed(t *testing.T, names ...string) *cluster {
 func (c *cluster) start(name string, form Form) {
 	c.Helper()
 	log := slog.New(slog.NewTextHandler(c.log, nil)).With("on", name)
-	node, err := Open(Own{Identity: c.installation.Identity("k14"), Log: log}, Settings{
-		Node: name, Nodes: c.network.Nodes(name), Listen: "127.0.0.1:0", Directory: c.files(name),
-		Form: form, Revoke: true,
-	})
+	opened, err := openFiles(c.files(name), raftLog(log))
+	if err != nil {
+		c.Fatal(err)
+	}
+	c.volumes[name] = newWeary(opened.log.store)
+	opened.log.store = c.volumes[name]
+	node, err := start(Own{Identity: c.installation.Identity("k14"), Log: log}, Settings{
+		Node: name, Nodes: c.network.Nodes(name), Listen: "127.0.0.1:0", Form: form, Revoke: true,
+	}, opened)
 	if err != nil {
 		c.Fatal(err)
 	}
