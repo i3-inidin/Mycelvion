@@ -178,7 +178,9 @@ $defs:
     type: object
     required: [reason, request]
     properties:
-      key: { $ref: "common.yaml#/$defs/KeyRef" }
+      key:
+        description: One version of the key of a ring; only for the reasons compromise and replacement
+        $ref: "common.yaml#/$defs/KeyRef"
       ring: { $ref: "#/$defs/RingId" }
       reason:
         type: string
@@ -197,6 +199,9 @@ $defs:
   DestructionCertificate:
     type: object
     required: [id, state, requested, grade]
+    description: >
+      How far a destruction is, with its proof. K18 signs the canonical JSON (RFC 8785) of all fields
+      except state, signature and evidence, together with the type k18.destruction.
     properties:
       id: { $ref: "common.yaml#/$defs/Id" }
       key: { $ref: "common.yaml#/$defs/KeyRef" }
@@ -206,7 +211,14 @@ $defs:
         type: array
         items:
           type: integer
+      reason:
+        type: string
+        enum: [data_subject_erasure, retention_end, compromise, replacement]
+      request: { $ref: "common.yaml#/$defs/Id" }
       state:
+        description: >
+          requested means that nobody can use the key any more, executed that the key store has
+          destroyed it, complete that no backup has it either
         type: string
         enum: [requested, executed, complete, failed]
       requested: { $ref: "common.yaml#/$defs/Timestamp" }

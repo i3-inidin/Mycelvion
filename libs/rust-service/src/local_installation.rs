@@ -1,9 +1,12 @@
 //! An installation inside one process, so that tests can let components call each other over real
 //! connections: one authority, components with their certificates, and providers that keep or break
-//! their contract. The module exists only behind the feature `local-installation`, and it stands in
-//! for no component.
+//! their contract. The module exists only behind the feature `local-installation`, and the only
+//! component it stands in for is the collector of K15.
+
+mod collector;
 
 use std::convert::Infallible;
+use std::future::ready;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
@@ -15,14 +18,17 @@ use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder;
+use mycelvion_callctx::Pending;
 use mycelvion_contract::{Catalogue, Cause, Unusable};
 use mycelvion_identity::local_ca::LocalAuthority;
-use mycelvion_identity::{Acceptor, Identity, Refusal};
+use mycelvion_identity::{Acceptor, Identity, Name, Refusal};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::{Client, Provider, Server, listen};
+
+pub use collector::Collector;
 
 /// The error codes that all components share.
 const REASONS: &str = include_str!("generated/errors.reasons.v1.json");
@@ -114,13 +120,20 @@ impl Installation {
         component: &str,
         answer: impl Fn(&Request<Incoming>) -> Response<Script> + Send + Sync + 'static,
     ) -> Result<String, Cause> {
+        let answer = move |_: Option<&Name>, request: Request<Incoming>| -> Pending<'static, _> {
+            Box::pin(ready(answer(&request)))
+        };
+        self.perform(component, Arc::new(answer)).await
+    }
+
+    /// Lets a component answer every request with what the function makes of it.
+    async fn perform(&self, component: &str, answer: Arc<Play>) -> Result<String, Cause> {
         let acceptor = self.identity(component).await?.acceptor(true)?;
         let (listener, address) = open().await?;
-        let answer: Arc<Play> = Arc::new(answer);
         let stop = self.stop.clone();
         tokio::spawn(stop.clone().run_until_cancelled_owned(async move {
             while let Ok((stream, _)) = listener.accept().await {
-                let work = perform(stream, acceptor.clone(), Arc::clone(&answer));
+                let work = answer_all(stream, acceptor.clone(), Arc::clone(&answer));
                 tokio::spawn(stop.clone().run_until_cancelled_owned(work));
             }
         }));
@@ -147,18 +160,19 @@ async fn open() -> Result<(TcpListener, String), Cause> {
     Ok((listener, address))
 }
 
-/// Makes the answer to a request.
-type Play = dyn Fn(&Request<Incoming>) -> Response<Script> + Send + Sync;
+/// Makes the answer to a request of a caller.
+type Play =
+    dyn Fn(Option<&Name>, Request<Incoming>) -> Pending<'static, Response<Script>> + Send + Sync;
 
 /// Answers the requests of one connection.
-async fn perform(stream: TcpStream, acceptor: Acceptor, answer: Arc<Play>) {
+async fn answer_all(stream: TcpStream, acceptor: Acceptor, answer: Arc<Play>) {
     // A caller that is refused sees it, and so does the test.
-    let Ok((stream, _)) = acceptor.accept(stream).await else {
+    let Ok((stream, caller)) = acceptor.accept(stream).await else {
         return;
     };
     let service = service_fn(|request| {
-        let answer = answer(&request);
-        async { Ok::<_, Infallible>(answer) }
+        let answer = answer(caller.as_ref(), request);
+        async { Ok::<_, Infallible>(answer.await) }
     });
     let web = Builder::new(TokioExecutor::new());
     // How the connection ends is the caller's business.

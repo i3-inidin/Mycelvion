@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use mycelvion_wire::Timestamp;
 use tokio::time::{Instant, interval_at, sleep_until};
 use zeroize::Zeroizing;
 
@@ -209,6 +210,12 @@ impl Identity {
 
     fn until_renewal(&self) -> Duration {
         self.held().until_renewal()
+    }
+
+    /// Returns the time until the current certificate ends.
+    #[must_use]
+    pub fn time_left(&self) -> Duration {
+        self.held().end().since(Timestamp::now())
     }
 
     /// Returns why the identity is not in its normal state, or `None`.

@@ -4,7 +4,7 @@
 use std::fmt;
 
 use mycelvion_wire::Malformed;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize, Serializer};
 
 /// The length of a pseudonym: `p-` or `x-` and 26 characters. So the name of a ring can be taken
 /// apart although its parts are joined with the same sign.
@@ -138,6 +138,13 @@ impl Ring {
         &self.holder
     }
 
+    /// Returns the component whose data the ring protects: its purpose belongs to it.
+    #[must_use]
+    pub fn component(&self) -> &str {
+        let component = self.purpose.split('.').next();
+        component.unwrap_or_default()
+    }
+
     /// Returns how the ring divides the keys of its holder.
     #[must_use]
     pub fn kind(&self) -> RingKind {
@@ -173,6 +180,13 @@ impl fmt::Display for Ring {
     }
 }
 
+impl Serialize for Ring {
+    /// Writes the identifier.
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Ring, RingKind};
@@ -198,6 +212,7 @@ mod tests {
             assert_eq!((ring.key(), ring.kind()), (key.clone(), kind));
             assert_eq!(ring.holder(), PERSON);
             let (purpose, name) = key.split_once('/').unwrap();
+            assert_eq!(ring.component(), &purpose[..3]);
             assert_eq!(Ring::of_key(purpose, name).unwrap(), ring);
         }
     }

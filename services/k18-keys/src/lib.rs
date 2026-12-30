@@ -9,17 +9,20 @@ pub mod domain;
 use std::sync::Arc;
 use std::time::Duration;
 
-use mycelvion_callctx::Verifier;
-use mycelvion_contract::Cause;
-use mycelvion_service::{Base, Component, Parts, Server};
+use mycelvion_callctx::{Pending, Verifier};
+use mycelvion_contract::{Cause, with_causes};
+use mycelvion_service::{Base, Component, Name, Parts, Server};
 use mycelvion_trust::Kernel;
+use tokio::sync::watch;
 use tokio::time::sleep;
 use tracing::{info, warn};
 
 use crate::adapters::database::{Access, Database, Entries};
+use crate::adapters::holds::Holds;
 use crate::adapters::test_store::TestStore;
 use crate::api::{Api, Refusals};
 use crate::config::Config;
+use crate::domain::Refusal;
 use crate::domain::facade::{Facade, Ports};
 use crate::domain::journal::Journal;
 use crate::domain::rules::Rules;
@@ -33,8 +36,14 @@ const VERSION: &str = match option_env!("MYCELVION_VERSION") {
 /// The only profile in which the key store for development may be used (K18 LLD 4.4).
 const DEVELOPMENT: &str = "development";
 
-/// The time between two signs of life of the key store.
+/// The time between two signs of life of the key store, and between two rounds of a duty.
 const PULSE: Duration = Duration::from_secs(5);
+
+/// The time until a duty that has failed is tried again.
+const AGAIN: Duration = Duration::from_secs(30);
+
+/// Something that the facade does by itself as long as the unit runs.
+type Duty = for<'a> fn(&'a Facade) -> Pending<'a, Result<(), Refusal>>;
 
 /// Describes the unit. It has the number of the component, because it answers its main contract.
 #[must_use]
@@ -52,20 +61,32 @@ async fn build(base: &mut Base) -> Result<Server, Cause> {
     let config = Config::read(&mut base.settings);
     let mut kernel = Kernel::new(base);
     let (halts, cutoffs) = (kernel.halts(false)?, kernel.revocations()?);
+    let evidence = kernel.evidence()?;
+    let holds = Holds::new(base)?;
     base.settings.check()?;
     let access = Arc::new(Access::new(config.database, Arc::clone(&base.identity)));
     let table = open(base, &access).await?;
     let (entries, writer) = Entries::new(access);
     base.run("journal", writer);
     let journal: Arc<dyn Journal> = Arc::new(entries);
+    let (sections, destructions) = (Arc::clone(&table), Arc::clone(&table));
     let ports = Ports {
         table,
         store: Arc::new(TestStore::open(config.keys)?),
         journal: Arc::clone(&journal),
+        sections,
+        destructions,
+        evidence: Arc::new(evidence),
         halts,
+        holds: Arc::new(holds),
     };
-    let facade = Arc::new(Facade::new(Rules::parse(api::RULES)?, ports));
-    look_after(base, &facade).await;
+    let rules = Rules::parse(api::RULES)?;
+    let facade = Arc::new(Facade::new(rules, config.backups, ports));
+    look_after_store(base, &facade).await;
+    look_after_evidence(base, &facade).await?;
+    take_over(base, "upkeep", &facade, |facade| {
+        Box::pin(facade.keep_house())
+    });
     let keys = Arc::clone(&facade);
     let verifier = Verifier::new(&config.issuer, base.name.number(), keys, cutoffs)?;
     let catalogue = Arc::clone(&base.catalogue);
@@ -97,9 +118,9 @@ async fn open(base: &Base, access: &Arc<Access>) -> Result<Arc<Database>, Cause>
 
 /// Lets the key store show what it can do, now and as long as the unit runs. Without any key that
 /// works the unit is not ready.
-async fn look_after(base: &Base, facade: &Arc<Facade>) {
+async fn look_after_store(base: &Base, facade: &Arc<Facade>) {
     facade.look_after_store().await;
-    base.run("key store", watch(Arc::clone(facade)));
+    base.run("key store", watch_store(Arc::clone(facade)));
     let watched = Arc::clone(facade);
     base.health.add("key store", move || watched.outage());
     let watched = Arc::clone(facade);
@@ -107,8 +128,36 @@ async fn look_after(base: &Base, facade: &Arc<Facade>) {
         .add_notice("not served", move || watched.unserved());
 }
 
+/// Lets the journal get into the evidence chain. No key is used before it is known how far K13 is.
+async fn look_after_evidence(base: &Base, facade: &Arc<Facade>) -> Result<(), Cause> {
+    let known = base.wait_for("evidence", async || {
+        let looked = facade.look_after_evidence().await;
+        looked.map_err(|refusal| api::problem(&base.catalogue, refusal).into())
+    });
+    known.await?;
+    take_over(base, "evidence", facade, |facade| {
+        Box::pin(facade.hand_over())
+    });
+    let age = base.telemetry.gauge("outbox.age", "s", &[Name::Kind]);
+    let watched = Arc::clone(facade);
+    base.telemetry.before(move || {
+        if let Some(waiting) = watched.backlog() {
+            age.set(waiting.as_secs_f64(), &["section"]);
+        }
+    });
+    Ok(())
+}
+
+/// Lets the facade do a duty as long as the unit runs. While it fails, the reason is a notice.
+fn take_over(base: &Base, name: &'static str, facade: &Arc<Facade>, duty: Duty) {
+    let (failed, failure) = watch::channel(None);
+    base.run(name, repeat(name, Arc::clone(facade), duty, failed));
+    base.health
+        .add_notice(name, move || failure.borrow().clone());
+}
+
 /// Looks after the key store again and again, and logs every change. It never ends by itself.
-async fn watch(facade: Arc<Facade>) -> Cause {
+async fn watch_store(facade: Arc<Facade>) -> Cause {
     let mut seen = Some("nothing is known".to_owned());
     loop {
         let missing = facade.outage().or_else(|| facade.unserved());
@@ -122,5 +171,27 @@ async fn watch(facade: Arc<Facade>) -> Cause {
         seen = missing;
         sleep(PULSE).await;
         facade.look_after_store().await;
+    }
+}
+
+/// Does a duty again and again, and logs every change of what fails. It never ends by itself.
+async fn repeat(
+    name: &'static str,
+    facade: Arc<Facade>,
+    duty: Duty,
+    failed: watch::Sender<Option<String>>,
+) -> Cause {
+    loop {
+        let failure = duty(&facade).await.err();
+        let failure = failure.map(|refusal| with_causes(&refusal));
+        let known = failed.send_replace(failure.clone());
+        if known != failure {
+            if let Some(error) = &failure {
+                warn!(error, "{name} does not work");
+            } else {
+                info!("{name} works again");
+            }
+        }
+        sleep(if failure.is_some() { AGAIN } else { PULSE }).await;
     }
 }

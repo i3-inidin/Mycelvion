@@ -1,9 +1,11 @@
 //! The database of the unit (K18 LLD 1): how it is reached, and what its errors mean. The server is
 //! known by a certificate of the installation, and the unit by its certificate and a password.
 
+mod destructions;
 mod journal;
 mod keys;
 mod schema;
+mod sections;
 mod secure;
 
 use std::error::Error as _;

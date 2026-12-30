@@ -14,9 +14,13 @@ use crate::domain::keys::{KeyVersion, Kind, State, reference};
 use crate::domain::rings::Ring;
 use crate::domain::rules::Operation;
 
-/// The most that the clocks of two instances differ. A new key counts as older by this time, so
-/// that every instance uses it at once.
+/// The most that the clocks of two instances differ.
 const SKEW: Duration = Duration::from_secs(30);
+
+/// Returns when a key has to take over that every instance uses at once.
+pub(super) fn at_once() -> Timestamp {
+    Timestamp::now().before(SKEW)
+}
 
 /// What a caller wants to have created.
 #[derive(Debug, Clone)]
@@ -81,23 +85,27 @@ impl Facade {
         let version = version.map_err(|error| Refusal::Defect(error.into()))?;
         record.keys.push(version.clone());
         self.write(record, Outcome::Requested).await?;
-        let created = self.add(version, kind).await?;
+        let created = self.add(version, kind, at_once()).await?;
         self.write(record, Outcome::Ok).await?;
         Ok(created)
     }
 
     /// Creates a version in the key store and adds it to the table.
-    async fn add(&self, version: KeyRef, kind: Kind) -> Result<KeyVersion, Refusal> {
+    pub(super) async fn add(
+        &self,
+        version: KeyRef,
+        kind: Kind,
+        active_from: Timestamp,
+    ) -> Result<KeyVersion, Refusal> {
         let created = self.store.create(&version, kind).await?;
-        let now = Timestamp::now();
         let version = KeyVersion {
             reference: version,
             kind,
             store: self.store.name().to_owned(),
             store_id: created.id,
             public_key: created.public_key,
-            created: now,
-            active_from: now.before(SKEW),
+            created: Timestamp::now(),
+            active_from,
             replaced_at: None,
             locked_at: None,
             destroyed_at: None,

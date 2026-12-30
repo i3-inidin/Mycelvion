@@ -12,6 +12,7 @@ use tracing::info;
 
 use super::parts::Parts;
 use super::{Failed, Health};
+use crate::telemetry::Telemetry;
 use crate::{Client, Provider, Settings};
 
 /// The time between two attempts while a unit waits for another one at its start.
@@ -31,6 +32,8 @@ pub struct Base {
     pub catalogue: Arc<Catalogue>,
     /// The health of the unit.
     pub health: Arc<Health>,
+    /// Takes the unit's own measurements. Requests and calls are measured without it.
+    pub telemetry: Telemetry,
     pub(super) parts: Parts,
     pub(super) patience: Patience,
 }
@@ -43,11 +46,8 @@ impl Base {
     /// Returns [`Refusal::Own`] when the TLS stack does not take the settings.
     pub fn client(&self, provider: Provider) -> Result<Client, Refusal> {
         let transport = self.identity.transport(provider.workload())?;
-        Ok(Client::new(
-            provider,
-            transport,
-            Arc::clone(&self.catalogue),
-        ))
+        let client = Client::new(provider, transport, Arc::clone(&self.catalogue));
+        Ok(client.reporting_to(self.telemetry.clone()))
     }
 
     /// Runs a part of the unit beside the server until the unit ends. A part that ends earlier

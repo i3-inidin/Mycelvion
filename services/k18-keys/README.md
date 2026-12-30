@@ -4,9 +4,9 @@
 
 The key service: the only way to the keys of an installation. It signs, wraps and destroys by rule and keeps a journal of every use. Design: [HLD](../../docs/components/K18-keys-package-operations/hld.md), [LLD](../../docs/components/K18-keys-package-operations/lld.md) sections 1 to 4. Its certificate carries the name `k18`.
 
-**Built:** `sign` (with one key or two), `wrap`, `unwrap`, `createKey`, `getKey`, `jwksForPurpose`, `jwksAll` and `health`. **Not built yet:** `rotateKey`, `destroy` and `getDestructionCertificate` answer `k18.unavailable.not_built`. No key rotates by itself yet, K13 does not take over the journal, a halted key is refused but not locked for good, and there is no key store for an installation in use: the unit starts only in the profile `development`.
+**Built:** all operations of the contract, the rotation of all keys, the destruction of versions that nobody needs any more, and the takeover of the journal by K13. **Not built yet:** nobody is told of a new, locked or destroyed key or of a finished section by an event, a backup is not cleared of what was destroyed after it (LLD 6.2), and there is no key store for an installation in use: the unit starts only in the profile `development`.
 
-`src/domain` decides without input and output: the key rules, who may do what (`admission`), rings, key versions, the rate limit, the hash chain of the journal, and the order of every use (`facade`). `src/adapters` connects it with the database, the halts of K14 and the key store. `src/api` is the contract over HTTP.
+`src/domain` decides without input and output: the key rules, who may do what (`admission`), rings, key versions, the rate limit, the hash chain of the journal and its sections, and the order of every use (`facade`). `src/adapters` connects it with the database, the evidence chain of K13, the halts of K14, the legal holds of K17 and the key store. `src/api` is the contract over HTTP.
 
 ## Contracts
 
@@ -16,7 +16,9 @@ The key service: the only way to the keys of an installation. It signs, wraps an
 | `k18.errors.v1` | 0.2 | the errors of the unit |
 | `k18.key-rules.v1` | 0.1 | which component may do what with which key; compiled in |
 | `k02.identity.v1` | – | called through [rust-trust](../../libs/rust-trust/README.md) for the list of revocations |
+| `k13.evidence.v1` | – | called through rust-trust; every section of the journal and every destruction is an entry there |
 | `k14.halt.v1` | – | followed through rust-trust; the facade asks before every use, because some purposes go on during a halt |
+| `k17.privacy.v1` | 0.4 | called: `checkLegalHolds` before the data of a person ends |
 
 ## Run locally
 
@@ -28,11 +30,13 @@ The unit runs in a container with the other units of an installation. It needs o
 
 ## Configuration
 
-Only the settings of every unit ([rust-service](../../libs/rust-service/README.md)) and of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K02_ADDRESS` and `K14_ADDRESS`), with the prefix `MYCELVION_K18_`, and:
+Only the settings of every unit ([rust-service](../../libs/rust-service/README.md)) and of the trust kernel ([rust-trust](../../libs/rust-trust/README.md): `K02_ADDRESS`, `K13_ADDRESS` and `K14_ADDRESS`), with the prefix `MYCELVION_K18_`, and:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `MYCELVION_K18_ISSUER` | – | Address of K02 as it stands in access tokens |
+| `MYCELVION_K18_K17_ADDRESS` | – | Address of K17, which knows the legal holds |
+| `MYCELVION_K18_BACKUP_RETENTION` | `720h` | How long the longest-lived backup of the key store or of this database is kept, from `1h` to `87600h`. It stands in every destruction certificate, so it must not be shorter than the truth |
 | `MYCELVION_K18_DATABASE_ADDRESS` | – | PostgreSQL as `host:port`; it must speak TLS 1.3 with `X25519MLKEM768` and show a certificate of the installation |
 | `MYCELVION_K18_DATABASE_SERVER` | `k18-database` | Name in that certificate |
 | `MYCELVION_K18_DATABASE_NAME` | – | Name of the database, which belongs to the unit alone |
@@ -42,15 +46,19 @@ Only the settings of every unit ([rust-service](../../libs/rust-service/README.m
 
 ## Operations
 
-- **Health** as in every unit. Without its database, or while no key of the store works, the unit is not ready; it goes on by itself when they are back. Purposes that the store does not serve are a notice. Without K14 and K02 the unit is ready, because they need it to start, but it uses only the keys whose rule goes on during a halt.
+- **Health** as in every unit. Without its database, or while no key of the store works, the unit is not ready; it goes on by itself when they are back. Purposes that the store does not serve are a notice. Without K02, K13 and K14 the unit is ready, because they need it to start. Without K14 it uses only the keys whose rule goes on during a halt.
 - **Keys:** at its start the unit creates the missing keys of the catalogue and lets the keys of every purpose work once. A purpose whose keys do not work answers `k18.halted.store` and gets another chance every 30 seconds.
+- **Upkeep:** one instance at a time rotates the keys by their age and replaces those that K14 has halted. A lock in the database says which one it is; when it ends, another one takes over within seconds. While something of it fails, `upkeep` is a notice, and the next attempt comes after 30 seconds. Every new version and every lock is in the journal with the caller `k18`.
+- **Destruction:** `destroy` locks the versions in the same moment as it accepts the request, and then lets the store destroy them, signs the certificate and writes the entry of K13. What fails on the way is repeated by `upkeep`, first after a minute; until then the certificate says `requested`. A ring that stays `requested` cannot be used and not be created again. The table `destructions` has all certificates and must be in every backup. Replaced versions whose time is over go in the same way.
 - **Refusals:** the reason of every refusal is in the journal with the run of the call, except when a component uses a purpose too often.
-- **Log:** one line for each request, without content.
+- **Log and measurements** as in every unit, without content. The unit has two fixed connections to its database, so it does not report `database.connections`.
 - **Schema:** the unit brings its database to its own version when it starts, one step after the other (`src/adapters/database/migrations`). A step that has run never changes. An older program refuses the database of a newer one.
 - **Journal:** the table `journal` has one chain for each instance that runs at the same time (`k18-1`, `k18-2` and so on). An instance that starts goes on with the first chain that nobody holds.
+- **Takeover by K13:** the instance that keeps house makes sections of all chains, each of 1,000 entries or of a minute, signs them and hands them to K13. Entries and signatures stay for 30 days; that is about 200 MB of signatures for each running instance. While something of it fails, `evidence` is a notice. The measurement `outbox.age` is the age of the oldest entry that K13 does not have.
+- **When K13 is 15 minutes behind,** only the keys that K13 needs for its checkpoints work, `health` answers `halted`, and everything else gets `k18.halted.evidence`. It goes on by itself when K13 has caught up. When the reason is an entry that does not fit its chain, somebody has changed the database. The log names the entry, and the unit does not go on by itself: find out who did it, and restore the database.
 
 ## Security notes
 
 - A call needs the certificate of a consumer of the contract. Only the verification keys can be read without one.
 - The unit shows its database both its certificate and a password, and accepts only the server with the right name. The database holds no key material.
-- A trigger keeps the program from changing the journal. Whoever has the rights of the unit can remove it; what they change then no longer fits the chain.
+- A trigger keeps the program from changing the journal. Whoever has the rights of the unit can remove it; what they change then no longer fits the chain, or the section that K13 has.

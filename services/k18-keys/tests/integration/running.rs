@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use mycelvion_contract::Cause;
 use mycelvion_identity::local_ca::LocalAuthority;
+use mycelvion_service::local_installation::Collector;
 use mycelvion_service::{Settings, run};
 use mycelvion_trust::local_kernel::LocalKernel;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -15,11 +16,16 @@ use tokio_util::sync::CancellationToken;
 
 use crate::caller::Caller;
 use crate::postgres::TestDatabase;
+use crate::privacy::Privacy;
 
 /// The unit and what is around it.
 pub struct Running {
     /// Plays the other components.
     pub kernel: LocalKernel,
+    /// Plays K17.
+    pub privacy: Privacy,
+    /// Keeps what the unit reports.
+    pub collector: Collector,
     /// The address of the unit.
     pub address: String,
     health: String,
@@ -84,6 +90,8 @@ pub async fn unit(
 pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
     let kernel = LocalKernel::start_in(database.installation()).await;
     let kernel = kernel.unwrap();
+    let privacy = Privacy::start(&kernel.installation).await;
+    let collector = kernel.installation.collect().await.unwrap();
     let (server, health) = (free().await, free().await);
     let mut values = database.settings();
     values.extend([
@@ -93,11 +101,17 @@ pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
         ("HEALTH_LISTEN", health.clone()),
         ("ISSUER", "https://k02.test".to_owned()),
         ("K02_ADDRESS", kernel.revoked.address().to_owned()),
+        ("K13_ADDRESS", kernel.chain.address().to_owned()),
         ("K14_ADDRESS", kernel.halts.address().to_owned()),
+        ("K15_COLLECTOR_ADDRESS", collector.address().to_owned()),
+        ("K17_ADDRESS", privacy.address.clone()),
+        ("TELEMETRY_INTERVAL", "1s".to_owned()),
     ]);
     let authority = Arc::clone(kernel.installation.authority());
     let running = Running {
         kernel,
+        privacy,
+        collector,
         address: format!("https://{server}"),
         health,
     };
@@ -108,4 +122,15 @@ pub async fn watch(database: &TestDatabase, look: impl AsyncFnOnce(&Running)) {
     };
     let (ended, ()) = join!(unit(authority, values, stop.clone()), looking);
     ended.unwrap();
+}
+
+/// Waits until something has got around.
+pub async fn until(mut is_so: impl AsyncFnMut() -> bool) {
+    for _ in 0..400 {
+        if is_so().await {
+            return;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+    panic!("it did not get around");
 }

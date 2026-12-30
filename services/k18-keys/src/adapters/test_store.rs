@@ -83,11 +83,7 @@ impl TestStore {
         let material = material(kind)?;
         let text = Zeroizing::new(BASE64_STANDARD.encode(&material));
         keys.insert(id.to_owned(), text);
-        let texts: BTreeMap<&str, &str> = keys
-            .iter()
-            .map(|(name, key)| (name.as_str(), key.as_str()))
-            .collect();
-        let kept = self.keep(&Zeroizing::new(canonical(&texts)?));
+        let kept = self.keep(&keys);
         if kept.is_err() {
             keys.remove(id);
         }
@@ -95,15 +91,34 @@ impl TestStore {
         public_key(kind, &material)
     }
 
+    /// Removes a key, if it is there. It is gone only when it is no longer in the file.
+    fn remove(&self, id: &str) -> Result<(), Cause> {
+        let mut keys = self.keys();
+        let Some(text) = keys.remove(id) else {
+            return Ok(());
+        };
+        let kept = self.keep(&keys);
+        if kept.is_err() {
+            keys.insert(id.to_owned(), text);
+        }
+        kept
+    }
+
     /// Replaces the file as a whole, so that a crash leaves either the old or the new one.
-    fn keep(&self, text: &[u8]) -> Result<(), std::io::Error> {
+    fn keep(&self, keys: &Keys) -> Result<(), Cause> {
+        let texts: BTreeMap<&str, &str> = keys
+            .iter()
+            .map(|(name, key)| (name.as_str(), key.as_str()))
+            .collect();
+        let text = Zeroizing::new(canonical(&texts)?);
         let draft = self.file.with_extension("draft");
         let mut options = OpenOptions::new();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
         options.mode(0o600);
-        options.open(&draft)?.write_all(text)?;
-        fs::rename(&draft, &self.file)
+        options.open(&draft)?.write_all(&text)?;
+        fs::rename(&draft, &self.file)?;
+        Ok(())
     }
 
     fn signature(&self, key: &KeyVersion, input: &Input) -> Result<Vec<u8>, Cause> {
@@ -257,6 +272,10 @@ impl KeyStore for TestStore {
             let opened = self.opened(&key.store_id, wrapped, context);
             opened.map_err(Refusal::Store)?.ok_or(DOES_NOT_OPEN)
         })
+    }
+
+    fn destroy<'a>(&'a self, key: &'a KeyVersion) -> Pending<'a, Result<(), Refusal>> {
+        Box::pin(async move { self.remove(&key.store_id).map_err(Refusal::Store) })
     }
 }
 

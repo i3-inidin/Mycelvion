@@ -1,5 +1,6 @@
-//! Who may do what with which keys (K18 LLD 4.3): the rule, the person of a ring, halts and the
-//! rate, in this order. Whether the key itself exists and can be used comes only after that.
+//! Who may do what with which keys (K18 LLD 4.3): the rule, the person of a ring, halts, the
+//! evidence and the rate, in this order. Whether the key itself exists and can be used comes only
+//! after that.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -9,6 +10,7 @@ use mycelvion_contract::Problem;
 use mycelvion_wire::{KeyRef, Timestamp};
 
 use super::Refusal;
+use super::evidence::Backlog;
 use super::keys::Kind;
 use super::rate::Rates;
 use super::rings::Ring;
@@ -83,6 +85,7 @@ pub struct Admission {
     rules: Rules,
     rates: Rates,
     halts: Arc<dyn Halts>,
+    backlog: Backlog,
 }
 
 impl Admission {
@@ -93,7 +96,14 @@ impl Admission {
             rules,
             rates: Rates::default(),
             halts,
+            backlog: Backlog::default(),
         }
+    }
+
+    /// Returns what is known about the entries that K13 has not taken over.
+    #[must_use]
+    pub fn backlog(&self) -> &Backlog {
+        &self.backlog
     }
 
     /// Returns all rules.
@@ -115,12 +125,25 @@ impl Admission {
         rule.ok_or_else(|| Refusal::Rule(denied()))
     }
 
+    /// Returns the rule of a purpose when it lets the caller do anything with the keys.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Refusal::Rule`] when it does not, or when nobody has heard of the purpose.
+    pub fn any_rule(&self, call: &Call, purpose: &str) -> Result<&Rule, Refusal> {
+        let caller = call.caller.as_deref().unwrap_or_default();
+        let rule = self.rules.of(purpose);
+        let rule = rule.filter(|rule| rule.concerns(caller));
+        let denied = || format!("{caller} has nothing to do with {purpose}");
+        rule.ok_or_else(|| Refusal::Rule(denied()))
+    }
+
     /// Checks everything else that does not depend on the state of a key.
     ///
     /// # Errors
     ///
     /// Returns [`Refusal::Rule`] when the person of the ring is not behind the call, the problem of
-    /// a halt, or [`Refusal::Rate`].
+    /// a halt, [`Refusal::Evidence`], or [`Refusal::Rate`].
     pub fn check(
         &self,
         call: &Call,
@@ -131,8 +154,13 @@ impl Admission {
         if rule.user_bound && operation.needs_person() {
             check_person(call, target)?;
         }
-        if !rule.continues(Stop::Halt) {
+        // Nothing waits for a destruction, and nobody can undo one.
+        let goes_on = |stop| operation != Operation::Destroy && rule.continues(stop);
+        if !goes_on(Stop::Halt) {
             self.halts.check(call)?;
+        }
+        if !goes_on(Stop::Evidence) {
+            self.backlog.check()?;
         }
         let caller = call.caller.as_deref().unwrap_or_default();
         let (purpose, most) = (rule.purpose.as_str(), rule.max_per_second);
@@ -144,12 +172,29 @@ impl Admission {
         }
     }
 
+    /// Checks that neither a halt nor missing evidence stands in the way of what K18 does by itself
+    /// and nobody can undo.
+    ///
+    /// # Errors
+    ///
+    /// Returns the problem of a halt, or [`Refusal::Evidence`].
+    pub fn check_stops(&self, call: &Call) -> Result<(), Refusal> {
+        self.halts.check(call)?;
+        self.backlog.check()
+    }
+
     /// Reports whether a version is halted itself. That holds for every purpose, and also while
     /// nobody hears from K14.
     #[must_use]
     pub fn is_halted(&self, version: &KeyRef) -> bool {
-        let halted = self.halts.halted_keys();
-        halted.iter().any(|name| name == version.as_str())
+        self.halted_keys().contains(version)
+    }
+
+    /// Lists the versions that are halted themselves.
+    #[must_use]
+    pub fn halted_keys(&self) -> Vec<KeyRef> {
+        let names = self.halts.halted_keys().into_iter();
+        names.filter_map(|name| KeyRef::parse(name).ok()).collect()
     }
 }
 

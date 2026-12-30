@@ -1,14 +1,19 @@
 //! The unit with the programs around it: PostgreSQL in a container with the TLS of an installation,
 //! and stand-ins for the other components. Docker must be there.
 
+mod bench;
 mod caller;
 mod container;
+mod destruction;
 mod facade;
 mod journal;
 mod keys;
 mod operations;
 mod postgres;
+mod privacy;
+mod rotation;
 mod running;
 mod schema;
+mod sections;
 mod stores;
 mod unit;

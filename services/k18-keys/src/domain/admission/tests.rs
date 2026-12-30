@@ -1,6 +1,7 @@
 //! Every check on its own, and their order.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use mycelvion_callctx::Call;
 use mycelvion_contract::{Catalogue, Problem};
@@ -38,8 +39,11 @@ impl Halts for Switch {
     }
 }
 
+/// Decides while K13 has the whole journal.
 fn admission(halts: Switch) -> Admission {
-    Admission::new(Rules::parse(RULES).unwrap(), Arc::new(halts))
+    let admission = Admission::new(Rules::parse(RULES).unwrap(), Arc::new(halts));
+    admission.backlog().note(None);
+    admission
 }
 
 /// Returns the call of a component, for a person who signed in some seconds ago.
@@ -111,6 +115,40 @@ fn a_halt_stops_only_what_does_not_end_it() {
         let found = code(&halted, &call(caller, None), Operation::Sign, purpose);
         assert_eq!(found, expected, "{caller} {purpose}");
     }
+}
+
+#[test]
+fn without_evidence_only_the_evidence_chain_goes_on() {
+    let admission = admission(Switch::default());
+    let long_ago = Timestamp::now().before(Duration::from_hours(1));
+    admission.backlog().note(Some(long_ago));
+    for (caller, purpose, expected) in [
+        ("k19", "k19.action-token", "halted.evidence"),
+        ("k02", "k02.access-token", "halted.evidence"),
+        ("k13", "k13.checkpoint", ""),
+    ] {
+        let found = code(&admission, &call(caller, None), Operation::Sign, purpose);
+        assert_eq!(found, expected, "{caller} {purpose}");
+    }
+}
+
+#[test]
+fn nothing_is_destroyed_while_something_is_wrong() {
+    let halted = admission(Switch {
+        is_halted: true,
+        ..Switch::default()
+    });
+    let behind = admission(Switch::default());
+    let long_ago = Timestamp::now().before(Duration::from_hours(1));
+    behind.backlog().note(Some(long_ago));
+    let (k13, ring) = (call("k13", None), format!("k13.person/{PERSON}/2026/short"));
+    for (admission, expected) in [(&halted, "halted.halt"), (&behind, "halted.evidence")] {
+        let found = code(admission, &k13, Operation::Destroy, &ring);
+        assert_eq!(found, expected);
+        let refused = admission.check_stops(&k13).unwrap_err();
+        assert_eq!(refused.code(), expected);
+    }
+    assert_eq!(code(&halted, &k13, Operation::Wrap, &ring), "");
 }
 
 #[test]

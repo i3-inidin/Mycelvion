@@ -8,22 +8,23 @@ mod admission;
 mod message;
 mod provided;
 mod refused;
+mod report;
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use bytes::Bytes;
 use http::Response;
 use http_body::Body;
 use http_body_util::Full;
 use mycelvion_callctx::{Call, Verifier};
-use mycelvion_contract::{
-    Callers, Catalogue, Cause, Class, Contract, Problem, Unusable, with_causes,
-};
+use mycelvion_contract::{Callers, Catalogue, Cause, Contract, Problem, Unusable, with_causes};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use tokio::time::timeout;
 use tokio_util::task::TaskTracker;
-use tracing::{error, info, warn};
+use tracing::error;
+
+use crate::telemetry::{Begin, Telemetry};
 
 pub use message::{Answer, Request};
 pub use provided::{Outcome, Provided};
@@ -74,6 +75,7 @@ pub struct Server {
     parts: Parts,
     places: Arc<Semaphore>,
     work: TaskTracker,
+    telemetry: Telemetry,
 }
 
 /// What is known about a request while it passes the checks.
@@ -106,7 +108,13 @@ impl Server {
             parts,
             places: Arc::new(Semaphore::new(PLACES)),
             work: TaskTracker::new(),
+            telemetry: Telemetry::default(),
         })
+    }
+
+    /// Measures every request from now on.
+    pub(crate) fn reporting_to(self, telemetry: Telemetry) -> Self {
+        Self { telemetry, ..self }
     }
 
     /// Limits the requests the server works on at a time. One more is refused at once.
@@ -168,12 +176,12 @@ impl Server {
         B: Body<Data = Bytes> + Send,
         B::Error: Into<Cause>,
     {
-        let started = Instant::now();
+        let begin = Begin::now();
         let mut outcome = self.pass(&mut visit, request).await;
         if let Err(problem) = outcome {
             outcome = Err(self.record(&visit, problem).await);
         }
-        report(&visit, started.elapsed(), &outcome);
+        self.report(&visit, begin, &outcome);
         outcome.map_or_else(|problem| sent(&problem), Answer::into_response)
     }
 
@@ -254,37 +262,4 @@ impl Server {
 /// Returns a problem in the form the connection sends.
 fn sent(problem: &Problem) -> Response<Full<Bytes>> {
     problem.answer().map(Full::new)
-}
-
-/// Writes the log line of a request, without its content.
-fn report(visit: &Visit, duration: Duration, outcome: &Outcome) {
-    let operation = visit.operation.as_str();
-    let caller = visit.caller.as_deref().unwrap_or_default();
-    let run = visit.call.as_ref().map_or("", |call| call.run.as_str());
-    let trace = visit.call.as_ref().map_or("", |call| call.trace.id());
-    let ms = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
-    let problem = match outcome {
-        Ok(answer) => {
-            let status = answer.status().as_u16();
-            info!(
-                operation,
-                caller, run, trace, status, ms, "request answered"
-            );
-            return;
-        }
-        Err(problem) => problem,
-    };
-    let (status, code, origin) = (problem.status().as_u16(), problem.code(), problem.origin());
-    let (origin, error) = (origin.code.as_str(), with_causes(problem));
-    if problem.class() == Class::Internal {
-        error!(
-            operation,
-            caller, run, trace, status, ms, code, origin, error, "request answered"
-        );
-    } else {
-        warn!(
-            operation,
-            caller, run, trace, status, ms, code, origin, error, "request answered"
-        );
-    }
 }

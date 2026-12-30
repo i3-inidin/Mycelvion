@@ -37,6 +37,8 @@ fn a_component_may_do_only_what_its_rule_names() {
         ("k12.user", Operation::Unwrap, "k17", false),
         ("k01.edge-tls", Operation::Rotate, "k01-front", true),
         ("k18.journal", Operation::Sign, "k18", false),
+        ("k18.data", Operation::Unwrap, "k18-features", true),
+        ("k18.data", Operation::Unwrap, "k18-package", false),
     ] {
         let rule = rules.of(purpose).unwrap();
         let found = rule.allows(operation, caller);
