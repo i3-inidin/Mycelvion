@@ -1,7 +1,7 @@
-// Package routing finds the models that may take a call (K10 LLD 3.1). It asks other components
-// through ports and does no I/O itself. A model is a candidate only if the catalogue, the rules of the
-// area, the registry (K04) and the access decision (K03) all agree; without an answer of one of them
-// there is no candidate at all.
+// Package routing finds the models that may take a call and brings them into an order (K10 LLD 3.1 and
+// 3.2). It asks other components through ports and does no I/O itself. A model is a candidate only if
+// the catalogue, the rules of the area, the registry (K04) and the access decision (K03) all agree;
+// without an answer of one of them there is no candidate at all.
 package routing
 
 import (
@@ -20,6 +20,10 @@ const (
 	byAdmission  = "admission"
 	byDataClass  = "data_class"
 	byDecision   = "denied"
+	byScore      = "unmeasured"
+	byFloor      = "floor"
+	byHealth     = "health"
+	byName       = "unknown"
 )
 
 // Call is what the choice of a model depends on.
@@ -35,6 +39,8 @@ type Call struct {
 	Features []string
 	// Input is the estimated number of tokens that go in, Output that of the longest answer.
 	Input, Output int
+	// Hint is the mode that the caller wants, or nothing.
+	Hint string
 }
 
 // Session says what an agent session has touched so far (I-07).
@@ -79,6 +85,7 @@ type Router struct {
 	Admissions Admissions
 	Rights     Rights
 	People     People
+	Health     Health
 }
 
 // Usable returns the models that may take a call, in the order of the catalogue, and those that may
@@ -90,13 +97,18 @@ func (r *Router) Usable(ctx context.Context, view *catalogue.View, call Call) ([
 	}
 	chosen := &selection{offers: standing(view)}
 	chosen.keep(func(_ int, offer Offer) string { return unfit(offer.Model, call, guide) })
-	if err := r.admit(ctx, chosen, call); err != nil {
-		return nil, nil, err
-	}
-	if err := r.decide(ctx, chosen, call); err != nil {
+	if err := r.permit(ctx, chosen, call); err != nil {
 		return nil, nil, err
 	}
 	return chosen.offers, chosen.left, nil
+}
+
+// permit leaves the models that K04 has admitted and K03 allows.
+func (r *Router) permit(ctx context.Context, chosen *selection, call Call) error {
+	if err := r.admit(ctx, chosen, call); err != nil {
+		return err
+	}
+	return r.decide(ctx, chosen, call)
 }
 
 // admit leaves the models that K04 has admitted in the area for the data class of the call. An

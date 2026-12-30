@@ -22,8 +22,8 @@ const (
 const (
 	// ofProvider begins the name of all models of a provider in a rule.
 	ofProvider = "provider:"
-	// fixed begins a mode that names one model.
-	fixed = "fixed:"
+	// Fixed begins a mode that names one model.
+	Fixed = "fixed:"
 	// compatible is the only family whose servers can work without a credential.
 	compatible = "openai-compatible"
 	local      = "local"
@@ -69,6 +69,15 @@ type Prices struct {
 	PerImage              *float64 `json:"per_image_cents,omitzero"`
 	PerAudioSecond        *float64 `json:"per_audio_second_cents,omitzero"`
 	PerThousandCharacters *float64 `json:"per_1000_characters_cents,omitzero"`
+}
+
+// Cost returns what a call with so many tokens costs, in cents of a euro.
+func (p Prices) Cost(input, output int) float64 {
+	cost := float64(input) * p.InputPerMTok
+	if p.OutputPerMTok != nil {
+		cost += float64(output) * *p.OutputPerMTok
+	}
+	return cost / 1_000_000
 }
 
 // of returns the price that a capability needs besides the one for the input, and its name.

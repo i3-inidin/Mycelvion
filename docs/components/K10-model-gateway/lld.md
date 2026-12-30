@@ -155,13 +155,13 @@ K10 checks what costs nothing first (3 and 5) and asks K04 and K03 only about th
 Among the remaining candidates:
 
 - The routing hint of the call counts, then the mode of the rules, then the default of the task type (3.4).
-- `fixed:<model>`: that model if it passed phase 1, else error (no silent substitution).
+- `fixed:<model>`: that model if it passed phase 1, else error (no silent substitution). K10 looks at no other model then.
 - `best`: highest quality score for the task type; ties by cost.
-- `cheapest`: lowest estimated cost among models whose quality score is at least the area's floor for the task type.
+- `cheapest`: lowest estimated cost.
 - Default per task type is configurable per area (e.g. `answer` → best, `classify` → cheapest).
-- `best` and `cheapest` take only models with a quality score for the task type. As long as nothing is measured, an area names its models with `fixed:` rules.
+- `best` and `cheapest` take only models with a quality score for the task type that is at least the area's floor. As long as nothing is measured, an area names its models with `fixed:` rules; for a model that is named neither score nor floor counts.
 
-Estimated cost = input tokens × input price + maximum output tokens × output price. Latency (p95 of the last hour, as the instance measured it) breaks remaining ties.
+Estimated cost = input tokens × input price + maximum output tokens × output price. Latency (the time until the answer begins, p95 of the last hour, as the instance measured it) breaks remaining ties, and last the ID of the model, so that the order never depends on chance.
 
 ### 3.3 Budget and fallback
 
@@ -173,7 +173,7 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 
 **A halt ends running calls.** K10 looks at the state of K14 every second while a model answers, ends the call to the provider and answers `k10.halted.halt`. The same happens when the caller leaves or its deadline passes. What the model wrote until then is charged and evidenced.
 
-**Circuit breaker.** One per provider and instance. It opens after 3 failures in a row, or at once for the time a busy provider names (at most 5 minutes), and stays open for 30 seconds. Then one call may try; the others see the provider as down until it has succeeded. A refused request and an answer that is merely long do not count.
+**Circuit breaker.** One per provider and instance. It opens after 3 failures in a row, or at once for the time a busy provider names (at most 5 minutes), and stays open for 30 seconds. Then one call may try; the others see the provider as down until it has succeeded. If that call ends for a reason that is not the provider's, the next one may try. An answer to a call that began before the breaker opened does not close it. A refused request and an answer that is merely long do not count.
 
 ### 3.4 Limits
 
@@ -205,7 +205,7 @@ K10 writes one `f.model` for every provider that received the call, because each
 | `failed` | No answer; the next candidate may have followed (`fallbacks` counts them) |
 | `refused` | One entry without a provider: no model may or can take the call. The problem that the caller gets refers to it |
 
-`left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`. `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
+`left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`, `unknown` (a named model that is not in the catalogue or withdrawn). `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
 
 ---
 

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
@@ -63,6 +64,9 @@ type world struct {
 	groups     []string
 	fails      string
 	asked      []string
+	// down are the providers that do not work, and latency is how long the models take.
+	down    []string
+	latency map[string]time.Duration
 }
 
 var errAway = errors.New("away")

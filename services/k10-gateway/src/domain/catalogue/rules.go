@@ -62,7 +62,7 @@ func (r Rule) fault(area wire.Area, known Names) string {
 	if r.Group != "" && r.User != "" {
 		return "is for a group or for a person, not for both"
 	}
-	if model, names := strings.CutPrefix(r.Mode, fixed); names && !slices.Contains(known.Models, model) {
+	if model, names := strings.CutPrefix(r.Mode, Fixed); names && !slices.Contains(known.Models, model) {
 		return "mode names a model that is not in the catalogue"
 	}
 	for _, subject := range slices.Concat(r.Allow, r.Deny) {

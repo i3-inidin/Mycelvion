@@ -18,6 +18,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/health"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 )
 
@@ -74,5 +75,6 @@ func connectRouter(
 	return &routing.Router{
 		Admissions: admissions, Rights: access.Models{Decisions: decisions},
 		People: identity.NewPeople(kernel.Client(identity.Provider(chosen.FactsAddress)), api.Catalogue),
+		Health: health.NewProviders(),
 	}, nil
 }
