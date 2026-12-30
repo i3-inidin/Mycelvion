@@ -35,6 +35,8 @@ type Answers struct {
 	Decider Decider
 	// Catalogues is the content of k03.catalogues.v1.
 	Catalogues jsontext.Value
+	Policies   Administration
+	Once       Once
 	Health     func() Health
 }
 
@@ -46,6 +48,9 @@ func (a *Answers) Provided() server.Provided {
 		Contract: Decision,
 		Handlers: server.Handlers{
 			"decide": a.decide, "decideBatch": a.decideBatch, "getCatalogues": a.getCatalogues, "health": a.health,
+			"listPolicySets": a.listPolicySets, "getPolicySet": a.getPolicySet,
+			"proposePolicySet": a.proposePolicySet, "approvePolicySet": a.approvePolicySet,
+			"rejectPolicySet": a.rejectPolicySet,
 		},
 		DuringHalt: []string{"decide", "decideBatch", "getCatalogues"},
 	}

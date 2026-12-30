@@ -19,5 +19,6 @@
       "contract": "k02.events.v1",
       "subject": "mycelvion.k02.revocations"
     }
-  ]
+  ],
+  "database": true
 }

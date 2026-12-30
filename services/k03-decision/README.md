@@ -4,14 +4,14 @@
 
 Decides who may do what to which resource, and records every decision before it leaves. Design: [HLD](../../docs/components/K03-access-decision/hld.md), [LLD](../../docs/components/K03-access-decision/lld.md).
 
-It answers questions about one or many resources for people, and hands out the catalogues. What it cannot do yet answers `k03.unavailable.not_built`: explanations and policy sets of areas. The shipped policy sets apply in every area.
+It answers questions about one or many resources for people, hands out the catalogues, and leads the policy sets of areas from their proposal to approval or rejection. What it cannot do yet answers `k03.unavailable.not_built`: explanations, and putting a policy set of an area into force. The shipped policy sets apply in every area.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
 | `k03.decision.v1` | 0.4 | provided |
-| `k03.events.v1` | 0.2 | published |
+| `k03.events.v1` | 0.2 | published: steps of policy sets |
 | `k03.policy-schema.v1` | 0.12 | built in, with the policy sets of `contracts/k03-policies/` |
 | `k03.catalogues.v1` | 0.8 | built in |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1` | – | called; the facts of K02 directly, the rest through [go-trust](../../libs/go-trust/README.md) |
@@ -19,17 +19,17 @@ It answers questions about one or many resources for people, and hands out the c
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation; it needs K22, K02, K13 and K14.
+The unit runs in a container with the other units of an installation; it needs K22, K02, K13, K14 and a PostgreSQL database of its own.
 
 ## Test
 
-`go test ./...` in this directory. One test starts the event transport in a container; the others run the unit with the stand-ins of go-trust. On linux/amd64 one test downloads the pinned release of the Cedar CLI and compares it with cedar-go: every case of the contract, what fits the entity model, and 2,000 made-up questions.
+`go test ./...` in this directory. The tests of the unit and of the store run a PostgreSQL server in a container, some also the event transport, so Docker must be there; what else belongs to an installation are the stand-ins of go-trust. On linux/amd64 one test downloads the pinned release of the Cedar CLI and compares it with cedar-go: every case of the contract, what fits the entity model, and 2,000 made-up questions.
 
 The directory `src/domain/policy/generated/` holds copies of the policy sets and the entity model in `contracts/`. A test names the file to copy when one has changed.
 
 ## Configuration
 
-The settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)) and of the event transport ([go-events](../../libs/go-events/README.md)), with the prefix `MYCELVION_K03_`, and:
+The settings of every unit ([go-service](../../libs/go-service/README.md)), of the trust kernel ([go-trust](../../libs/go-trust/README.md)), of the event transport ([go-events](../../libs/go-events/README.md)) and of the database ([go-store](../../libs/go-store/README.md)), with the prefix `MYCELVION_K03_`, and:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -38,7 +38,8 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 ## Operations
 
 - Health as in every unit. The contract's own `health` says `halted` when every question ends in a halt, and `degraded` when the unit decides but needs somebody, e.g. because the event transport is missing.
-- Without the event transport a change of a person takes effect after ten seconds instead of at once.
+- Without the event transport a change of a person takes effect after ten seconds instead of at once, and the events about policy sets wait in the database.
+- The unit waits for its database at the start. Later it goes on without it: decisions need only what is in memory, but policy sets can neither be read nor changed. The health report has the notice `database` then.
 - `a rule cannot be evaluated and denies` in the log is a defect of the named rule. It denies until the rule is changed.
 - One log line per request, without content. `go test -bench . ./src/domain/decision` measures a decision without the network.
 
@@ -49,4 +50,5 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - What a caller says about a resource either fits the entity model completely, or K03 refuses the question. It never overlooks an attribute.
 - Facts of K02 are used for ten seconds, counted from the question. Without current facts there is no decision.
 - A rule with an annotation K03 does not know is refused, so a misspelt `@feature` cannot switch a rule on for good.
-- The unit keeps no data. Facts about people stay in memory for some seconds.
+- Two people are behind every approved policy set, and the first of them is never the second. The rules themselves decide who may propose, read and approve.
+- The database has the policy sets of areas with the pseudonyms of those who proposed and approved them, and the answers to proposals of the last day. Facts about people stay in memory for some seconds.

@@ -329,6 +329,7 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | Receivers ignore unknown members (interface catalogue 2) | K03 refuses them | Each could be the one that restricts (2) |
 | Step 4 checks agent, delegation and plan step | Every token with an actor and every service account is denied with `agents_closed` | K02 does not offer these facts yet |
 | Step 5 asks K04 | `model.use` is denied with `admission_closed` | There is no registry yet |
-| Policy sets of areas, changes of catalogues (5.2, 6), administration as its own deployment (1) | The shipped sets and catalogues apply in every area; the operations answer `not_built` | Built next |
+| Policy sets of areas come into force: shadow, activation, rollback (5.2) | They can be proposed, read, approved and rejected; the shipped sets apply in every area | Built next |
+| Changes of catalogues (6), administration as its own deployment (1) | The shipped catalogues apply; the unit that decides also answers the operations about policy sets | L03-9; one unit is enough for the size of these operations |
 | Feature-bound rules follow the state of K18 (5.1) | They never apply | Nothing asks K18 yet; unknown is off |
 | Explanations (10) | `not_built` | L03-7 |

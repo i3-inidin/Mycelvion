@@ -22,14 +22,17 @@ import (
 // atOnce is much less than the ten seconds for which facts are used without an event.
 const atOnce = 4 * time.Second
 
+// watched is what the unit hears of K02.
+var watched = []transport.Follow{
+	{Provider: identity.Events, Subject: identity.Persons},
+	{Provider: identity.Events, Subject: identity.Revocations},
+}
+
 func TestReportedChangeTakesEffectAtOnce(t *testing.T) {
 	kernel := trusttest.New(t)
 	carrier := eventstest.Start(t, kernel.Installation,
 		transport.Unit{Workload: "k02", Publishes: identity.Events},
-		transport.Unit{Workload: "k03", Publishes: api.Events, Watches: []transport.Follow{
-			{Provider: identity.Events, Subject: identity.Persons},
-			{Provider: identity.Events, Subject: identity.Revocations},
-		}})
+		transport.Unit{Workload: "k03", Publishes: api.Events, Watches: watched})
 	stage := start(t, kernel, carrier.Settings())
 	var reports *events.Bus
 	_, err := unittest.Run(t, kernel.Installation, "k02", carrier.Settings(),

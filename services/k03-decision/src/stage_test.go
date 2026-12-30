@@ -1,5 +1,6 @@
-// The stage of the tests: the running unit with the stand-ins of the trust kernel. What K02 knows
-// about people comes from a directory of the test, because the stand-in for K02 only issues tokens.
+// The stage of the tests: the running unit with a real database and the stand-ins of the trust kernel.
+// What K02 knows about people comes from a directory of the test, because the stand-in for K02 only
+// issues tokens.
 
 package main
 
@@ -8,6 +9,7 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"net/http"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -17,6 +19,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/tokens"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
@@ -32,6 +35,8 @@ const (
 	patience = 10 * time.Second
 )
 
+func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
+
 // directory is what K02 knows about people, by the member names of its contract.
 type directory struct {
 	catalogue *problem.Catalogue
@@ -39,6 +44,25 @@ type directory struct {
 	mu      sync.Mutex
 	people  map[wire.Pseudonym]map[string]any
 	failure string
+}
+
+// newDirectory serves what K02 knows about two people and returns it with its address. Anna belongs to a
+// team and to the people who may stop agents, Bob to nothing.
+func newDirectory(t *testing.T, kernel *trusttest.Kernel) (*directory, string) {
+	t.Helper()
+	made := &directory{
+		catalogue: servicetest.Catalogue(t, "k02"),
+		people: map[wire.Pseudonym]map[string]any{
+			anna: {"state": "active", "areas": []string{"default"}, "groups": []string{"g-team", "halt-operators"}},
+			bob:  {"state": "active", "areas": []string{"default"}, "groups": []string{}},
+		},
+	}
+	return made, kernel.Serve("k02", server.Settings{
+		Catalogue: made.catalogue, Verifier: kernel.Issuer.Verifier("k02"),
+		Provided: []server.Provided{{
+			Contract: tokens.Contract, Handlers: server.Handlers{"getFacts": made.getFacts},
+		}},
+	})
 }
 
 // getFacts answers the operation of the same name.
@@ -82,23 +106,14 @@ type stage struct {
 	directory *directory
 }
 
-// start runs the unit. Anna belongs to a team and to the people who may stop agents, Bob to nothing.
-// Without other settings there is no event transport, and the unit has to do without it.
+// start runs the unit with an empty database. Without other settings there is no event transport, and
+// the unit has to do without it.
 func start(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *stage {
 	t.Helper()
-	made := &stage{Kernel: kernel, t: t, directory: &directory{
-		catalogue: servicetest.Catalogue(t, "k02"),
-		people: map[wire.Pseudonym]map[string]any{
-			anna: {"state": "active", "areas": []string{"default"}, "groups": []string{"g-team", "halt-operators"}},
-			bob:  {"state": "active", "areas": []string{"default"}, "groups": []string{}},
-		},
-	}}
-	all := map[string]string{"EVENTS_ADDRESS": "127.0.0.1:1", "FACTS_ADDRESS": kernel.Serve("k02", server.Settings{
-		Catalogue: made.directory.catalogue, Verifier: kernel.Issuer.Verifier("k02"),
-		Provided: []server.Provided{{
-			Contract: tokens.Contract, Handlers: server.Handlers{"getFacts": made.directory.getFacts},
-		}},
-	})}
+	made := &stage{Kernel: kernel, t: t}
+	all := storetest.Settings(t, kernel.Installation)
+	made.directory, all["FACTS_ADDRESS"] = newDirectory(t, kernel)
+	all["EVENTS_ADDRESS"] = "127.0.0.1:1"
 	maps.Copy(all, settings)
 	made.unit = kernel.Start(component(), all)
 	made.address = made.unit.Address()

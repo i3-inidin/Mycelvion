@@ -1,5 +1,5 @@
 // Package journal writes decisions into the evidence chain (K03 LLD 3.1, step 7; evidence types
-// f.access and k03.decision.batch).
+// f.access and k03.decision.batch), and the steps of policy sets (5.2).
 package journal
 
 import (
@@ -20,7 +20,7 @@ type Writer interface {
 	Write(ctx context.Context, entry evidence.Entry) (wire.EvidenceRef, error)
 }
 
-// Journal implements decision.Evidence.
+// Journal implements decision.Evidence and lifecycle.Evidence.
 type Journal struct {
 	Chain Writer
 }
