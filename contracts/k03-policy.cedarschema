@@ -1,6 +1,6 @@
 // K03 access decision: entity model of the policies (contract k03.policy-schema.v1).
-// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.12.0 (halt orders, reading policy sets,
-// values that not every caller knows are optional).
+// K03 LLD, section 4. Cedar schema, human-readable format. Version 0.13.0 (administration of
+// models; halt orders, reading policy sets, values that not every caller knows are optional).
 // Licence: AGPL-3.0-only
 //
 // Principal is the person, service or service account from the access token's sub (never
@@ -76,6 +76,9 @@ namespace Mycelvion {
   entity Model = {
     data_classes: Set<String>,  // data classes the model may receive (I-19)
     location: String,           // eu, eea, adequate, other, local
+  };
+  entity ModelCatalogue = {     // what K10 chooses models by, id "installation" or "area/<area>" (K10 LLD 5.1)
+    area?: Area,                // the routing rules of this area; without it providers and models
   };
   entity Target = {             // target of an action or read (mailbox, calendar, directory, system)
     area: Area,
@@ -168,6 +171,11 @@ namespace Mycelvion {
   action "model.use" appliesTo {
     principal: [Person, Service, ServiceAccount],
     resource: [Model],
+    context: RequestContext,
+  };
+  action "model.manage" appliesTo {    // providers, models and routing rules (K10 LLD 5.1)
+    principal: [Person],
+    resource: [ModelCatalogue],
     context: RequestContext,
   };
   // Typed actions (crossing 3); each action type is a member of "execute" or "approve"
