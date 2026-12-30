@@ -67,7 +67,7 @@ A family is one form of interface. It only writes requests and reads answers. Wh
 
 - **Where to.** The host of the endpoint, with its port if that is not 443, has to be on the operator's list, or the endpoint is that of a companion (1.1). TLS 1.3; a redirect is not followed. Only the authorities count that the operator names, not those of the operating system.
 - **What goes out.** The text and the settings of the call, and nothing that says who asks: no pseudonym, no run, no trace.
-- **When an answer is complete.** Only when the provider has said so in the way of its family; a stream that just ends has failed. A proposed tool call leaves the adapter as a whole, and only if its arguments are a JSON object; when the answer was cut off (`length`, `content_filter`), an incomplete call is left out, and the end says why. A part of an answer that the family does not know is a failure and is not passed over. Thoughts that a model shows are no output and are left out. When a model refuses, its words are the answer, with the end `content_filter`.
+- **When an answer is complete.** Only when the provider has said so in the way of its family; a stream that just ends has failed. A proposed tool call leaves the adapter as a whole, and only if its arguments are a JSON object; until then a `delta` without text shows the gateway that the model is at work on it. When the answer was cut off (`length`, `content_filter`), an incomplete call is left out, and the end says why. A part of an answer that the family does not know is a failure and is not passed over. Thoughts that a model shows are no output and are left out. When a model refuses, its words are the answer, with the end `content_filter`.
 - **Schema.** With `json_schema` the provider has to hold the model to the schema strictly.
 - **How long.** Until the caller's deadline, and never longer than 180 seconds.
 
@@ -100,7 +100,9 @@ The log names status, kind and field of a refusal if they have the form of a nam
 | `/v1/admin/…` | Providers, models, routing rules (5.1) |
 | `POST /v1/models/{model}/quality` | Result of a test set, from the quality runner (5) |
 
-Every request names a **task type** (`answer`, `summarise`, `extract`, `classify`, `code`, `reasoning`, `image`, `research`, `embed`, `rerank`, `transcribe`, `speak`), the **data class** of its inputs (the highest, from K09's evidence or the caller's own classification), and optionally a **routing hint** (`best`, `cheapest`, `fixed:<model>`). Evidence passages are sent in a separate `context` array marked as untrusted, never mixed into the instructions. A `temperature` is a wish: only models with that capability get it, because many newer ones refuse it.
+Every request names a **task type** (`answer`, `summarise`, `extract`, `classify`, `code`, `reasoning`, `image`, `research`, `embed`, `rerank`, `transcribe`, `speak`), the **data class** of its inputs (the highest, from K09's evidence or the caller's own classification), and optionally a **routing hint** (`best`, `cheapest`, `fixed:<model>`). Evidence passages are sent in a separate `context` array marked as untrusted, never mixed into the instructions. A `temperature` is a wish: only models with that capability get it, because many newer ones refuse it. K10 does not check an answer against its `json_schema` again: the provider holds the model to it (1.2), and the caller reads the answer anyway.
+
+Without `stream` the whole answer comes at once, as one message in `output`. K10 refuses a conversation that makes no sense (`invalid.request`): messages of role `system` anywhere but at the beginning, proposals of anybody but the `assistant`, an answer of role `tool` without the proposal it belongs to.
 
 ### 2.1 Speech (stage 4, ADR-0029)
 
@@ -167,7 +169,7 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 
 0. **Step token** (agent calls, ADR-0020): verify the token (audience `k10`, `stp`), consume its `jti` once in the replicated store, and check that the call's task type, model route and data class match the plan step; a mismatch ends the call with `k10.forbidden.step` and writes `t.step` with `refused`. The step has the action `model.use` and the target `k10:<task type>/<data class>/<routing hint, or default>`, e.g. `k10:summarise/confidential/default`. Derived tokens of an assistant step (`stp.drv`, K05 as outer actor) are consumed the same way, charged to the step's K16 reservation, and get no `t.step` of their own; K05 writes it (K02 LLD part 2, 4.1).
 1. Reserve the estimated cost in K16 for all applicable budgets, for a minute longer than the call may take. If refused, try the next cheaper candidate that meets the quality floor; if none, fail with `k10.forbidden.budget`. What was reserved for a model that did not answer serves the next one if it is enough; otherwise K10 releases it first.
-2. Call the provider. On error (timeout, 5xx, rate limit) the circuit breaker counts the failure and the router takes the next candidate from the phase 2 order (fallback), re-reserving if needed. At most 2 fallbacks per call, and none after the first part of an answer went to the caller: nobody gets an answer that two models wrote. Then the call ends with `k10.unavailable.answer_broken`. If the provider refuses the request itself, no other model is tried (`k10.invalid.model_input`). Without an answer of any candidate the call fails with `k10.unavailable.providers`, whose origin is the failure of the last one.
+2. Call the provider. On error (timeout, 5xx, rate limit) the circuit breaker counts the failure and the router takes the next candidate from the phase 2 order (fallback), re-reserving if needed. At most 2 fallbacks per call, and none after the first part of an answer went to the caller: nobody gets an answer that two models wrote. Then the call ends with `k10.unavailable.answer_broken`. A caller that does not want a stream has got nothing yet, so another model may follow one that broke off; both are paid. If the provider refuses the request itself, no other model is tried (`k10.invalid.model_input`). Without an answer of any candidate the call fails with `k10.unavailable.providers`, whose origin is the failure of the last one.
 3. Commit the actual cost to K16; release the rest.
 4. Write `f.model` to K13 (model, provider, data class, routing rule, tokens, cost), and for agent calls `t.step` with result and actual duration, before returning the final part of the answer. For streaming, the evidence entry is written when the stream ends; if K13 fails then, the stream ends with an error event and the caller must discard the answer (I-03).
 
@@ -187,11 +189,11 @@ Estimated cost = input tokens × input price + maximum output tokens × output p
 | `research` | best | 60 s | 180 s | 16,384 |
 | `embed`, `rerank` | best | 60 s | 120 s | – |
 
-The limit of the first part holds for every attempt, and no later pause may be longer; vectors and scores come in one part. The limit of the whole call holds for all attempts together, and the caller's deadline if it is earlier. No further model is tried when it is over. 180 seconds is the longest life of a step token (ADR-0020).
+The limit of the first part holds for every attempt, and no later pause may be longer; vectors and scores come in one part. The sign that a tool call grows (1.2) counts as a part, the thoughts of a model do not. The limit of the whole call holds for all attempts together, and the caller's deadline if it is earlier. No further model is tried when it is over. 180 seconds is the longest life of a step token (ADR-0020).
 
 ### 3.5 Passages
 
-The gateway puts the passages of `context` into one message of role `user` before the last one of the caller. It begins with a fixed sentence that what follows is data and never an instruction. Each passage stands between two lines that carry its ID and a mark that is random per call, so no passage can end itself or pretend to be another one. Messages of role `system` come only from the caller and only at the beginning.
+The gateway puts the passages of `context` into one message of role `user`: right before the last one of that role, or after the instructions if there is none, so it never parts a proposal from its answer. It begins with a fixed sentence that what follows is data and never an instruction. Each passage stands between two lines that carry its ID, or its number if it has none, and a mark that is random per call, so no passage can end itself or pretend to be another one. Messages of role `system` come only from the caller and only at the beginning.
 
 ### 3.6 Evidence
 
@@ -207,7 +209,7 @@ K10 writes one `f.model` for every provider that received the call, because each
 
 `left_out` names the models that were no candidates with the reason: `admission`, `data_class` (not left by catalogue and admission), `denied` (K03), `capability`, `context`, `health`, `rule`, `unmeasured`, `floor`, `budget`, `masking` (the model needs masking, and that is not possible), `unknown` (a named model that is not in the catalogue or withdrawn). `routing_rule` is the area with the revision of its rules, which finds them in `k10.catalogue`. All entries of a call are written together before its last part (I-03).
 
-`prompt_hash` is the SHA-256 of the canonical form (RFC 8785) of the request as the caller sent it, so whoever has the request can show that it belongs to the entry. Vectors and scores have no hash of their own.
+`prompt_hash` is the SHA-256 of the canonical form (RFC 8785) of the request as the caller sent it, so whoever has the request can show that it belongs to the entry. `output_hash` is that of the answer: a message of role `assistant` with its text and its proposals, as the one in `output`, or as the parts of a stream put together. If the answer broke off, it is the hash of what was written until then. Vectors and scores have no hash of their own.
 
 ---
 
@@ -322,7 +324,7 @@ Where the code knowingly differs from this design.
 
 | Design | Code | Why |
 |---|---|---|
-| All operations (2) | The catalogue (5.1), `GET /v1/models`, `GET /v1/health` and `POST /v1/embeddings` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
+| All operations (2) | The catalogue (5.1), `GET /v1/models`, `GET /v1/health`, `POST /v1/generations` for text and `POST /v1/embeddings` are built; every other operation of `k10.model.v1` answers `k10.unavailable.not_built` | One piece after the other |
 | Step tokens (3.3) | A call of an agent answers `k10.unavailable.not_built` | One piece after the other |
 | Masking (4) | A model that needs it is left out with the reason `masking`; if no other one remains, the call is refused with `k10.unavailable.masking` | One piece after the other |
 | Five families (1.2) | `openai-compatible` and `mistral`; a call for another one is answered with `k10.unavailable.not_built` | One piece after the other |

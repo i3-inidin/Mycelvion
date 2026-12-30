@@ -27,6 +27,10 @@ type world struct {
 	t *testing.T
 	// answers has the models that fail; every other one answers.
 	answers map[string]answer
+	// says has what the models say to a question before the answer is complete.
+	says map[string]func(ctx context.Context, take func(Part) error) error
+	// question is what the last model got.
+	question Question
 	// budget is the largest amount that K16 grants.
 	budget   float64
 	broken   map[string]error
@@ -40,7 +44,10 @@ func newWorld(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	made := &world{t: t, budget: 100, answers: map[string]answer{}, broken: map[string]error{}}
+	made := &world{
+		t: t, budget: 100, answers: map[string]answer{}, broken: map[string]error{},
+		says: map[string]func(context.Context, func(Part) error) error{},
+	}
 	made.Engine = &Engine{
 		Health: health.NewProviders(), Carrier: made, Budgets: made, Chain: made,
 		Problems: problem.MustLoad("k10", errors),
@@ -50,6 +57,20 @@ func newWorld(t *testing.T) *world {
 
 func (w *world) note(format string, values ...any) {
 	w.protocol = append(w.protocol, fmt.Sprintf(format, values...))
+}
+
+// Generate implements Carrier.
+func (w *world) Generate(
+	ctx context.Context, offer routing.Offer, question Question, take func(Part) error,
+) (End, error) {
+	w.note("call %s", offer.Model.ID)
+	w.question = question
+	if says := w.says[offer.Model.ID]; says != nil {
+		if err := says(ctx, take); err != nil {
+			return End{}, err
+		}
+	}
+	return End{FinishReason: "stop", Tokens: &Tokens{Input: 1_000, Output: 10}}, nil
 }
 
 // Embed implements Carrier.

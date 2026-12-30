@@ -27,6 +27,9 @@ type Vectors struct {
 // Carrier hands a call to the unit that calls the providers. Its errors are problems of K10, and their
 // codes say what failed (K10 LLD 1.2).
 type Carrier interface {
+	// Generate hands on every part of an answer as it comes and returns how the answer ended. An
+	// error of the function that takes the parts ends the call.
+	Generate(ctx context.Context, offer routing.Offer, question Question, take func(Part) error) (End, error)
 	Embed(ctx context.Context, offer routing.Offer, texts []string) (Vectors, error)
 }
 

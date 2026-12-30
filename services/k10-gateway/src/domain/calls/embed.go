@@ -12,15 +12,11 @@ import (
 func (e *Engine) Embed(ctx context.Context, plan *Plan, texts []string) ([][]float32, *Done, error) {
 	var vectors [][]float32
 	done, err := e.carryOut(ctx, plan, func(
-		ctx context.Context, candidate routing.Candidate, heard func(),
+		ctx context.Context, candidate routing.Candidate, _ func(),
 	) (used, error) {
 		answer, err := e.Carrier.Embed(ctx, candidate.Offer, texts)
-		if err != nil {
-			return used{}, err
-		}
-		heard()
 		vectors = answer.Vectors
-		return used{tokens: answer.Tokens}, nil
+		return used{tokens: answer.Tokens}, err
 	})
 	if err != nil {
 		return nil, nil, err

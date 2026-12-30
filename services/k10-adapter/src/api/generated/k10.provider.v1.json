@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.schemas.yaml contracts/k10-provider.openapi.yaml by tools/contracts/generate.py",
  "contract": "k10.provider.v1",
- "version": "0.2.0",
+ "version": "0.2.1",
  "consumers": [
   "k10"
  ],

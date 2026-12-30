@@ -63,8 +63,7 @@ func (e *Engine) Plan(
 	return plan, nil
 }
 
-// work lets a model do the call. It calls heard with every part of the answer that comes; an answer
-// that comes as a whole is one part.
+// work lets a model do the call. It calls heard with every part of the answer that comes before its end.
 type work func(ctx context.Context, candidate routing.Candidate, heard func()) (used, error)
 
 // used is what a model has used for a call, as far as anybody knows.
@@ -75,6 +74,8 @@ type used struct {
 	written int
 	// sent says that a part of the answer has gone to the caller.
 	sent bool
+	// output is the hash of the answer so far; vectors have none.
+	output wire.Hash
 }
 
 // carryOut tries the candidates in their order until one has given a complete answer or no other may

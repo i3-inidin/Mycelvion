@@ -57,6 +57,10 @@ func (r *run) try(
 		}
 	}
 	used, err := work(bounded, candidate, heard)
+	if err == nil {
+		// A complete answer can be empty, or come as a whole.
+		heard()
+	}
 	entry := r.entry()
 	entry.Model, entry.Provider, entry.Result = candidate.Model.ID, candidate.Provider.ID, complete
 	if err == nil {
@@ -67,7 +71,7 @@ func (r *run) try(
 	if begun {
 		usage := r.charge(ctx, candidate, used)
 		entry.TokensIn, entry.TokensOut, entry.Estimated = usage.Input, usage.Output, usage.Estimated
-		entry.Cents = &usage.Cents
+		entry.Cents, entry.Output = &usage.Cents, used.output
 		if err == nil {
 			r.done = &Done{Model: entry.Model, Provider: entry.Provider, Usage: usage, Fallbacks: entry.Fallbacks}
 		}

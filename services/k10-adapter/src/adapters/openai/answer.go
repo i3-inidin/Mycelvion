@@ -84,8 +84,10 @@ func (f *Family) ReadText(stream io.Reader, send func(calls.Part) error) (calls.
 		if string(event.Data) == done {
 			return read.end(send)
 		}
+		written := read.size
 		text, err := read.take(event.Data)
-		if err == nil && text != "" {
+		if err == nil && (text != "" || read.size > written) {
+			// A tool call leaves as a whole; until then a part without text shows that it grows.
 			err = send(calls.Part{Text: text})
 		}
 		if err != nil {

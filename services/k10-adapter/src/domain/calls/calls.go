@@ -79,7 +79,8 @@ type Embedding struct {
 	Inputs []string `json:"inputs"`
 }
 
-// Part is the next piece of an answer: some text or one complete tool call.
+// Part is the next piece of an answer: some text or one complete tool call. A part with neither shows
+// that the model is at work on a tool call.
 type Part struct {
 	Text     string
 	ToolCall *ToolCall

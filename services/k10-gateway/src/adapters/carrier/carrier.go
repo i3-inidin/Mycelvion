@@ -6,6 +6,8 @@ import (
 	"cmp"
 	"context"
 	_ "embed"
+	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -24,7 +26,13 @@ const (
 	// timeout is longer than the longest call that the gateway allows: its own limits say what a
 	// provider did not do in time (K10 LLD 3.4), and this one says only that the adapter hangs.
 	timeout = 185 * time.Second
+	// silence is how long the adapter may say nothing during an answer: it shows every 5 seconds that
+	// it is still there, whatever the provider does.
+	silence = 15 * time.Second
 )
+
+// errDone ends a stream after its last event.
+var errDone = errors.New("the answer is complete")
 
 var (
 	//go:embed generated/k10.provider.v1.json
@@ -70,6 +78,45 @@ func to(offer routing.Offer) target {
 		Program: offer.Provider.Program, CredentialRef: offer.Provider.CredentialRef,
 		Model: cmp.Or(offer.Model.ProviderModel, offer.Model.ID),
 	}
+}
+
+// Generate implements calls.Carrier.
+func (c *Carrier) Generate(
+	ctx context.Context, offer routing.Offer, question calls.Question, take func(calls.Part) error,
+) (calls.End, error) {
+	const operation = "generateAt"
+	ctx, cancel := onOwnAccount(ctx)
+	defer cancel()
+	body := struct {
+		Target target `json:"target"`
+		calls.Question
+	}{to(offer), question}
+	var end calls.End
+	err := c.calls.Watch(ctx, operation, client.Input{Body: body}, silence, func(name string, data []byte) error {
+		switch name {
+		case "delta":
+			var next struct {
+				Text string `json:"text"`
+			}
+			if err := json.Unmarshal(data, &next); err != nil {
+				return err
+			}
+			return take(calls.Part{Text: next.Text})
+		case "tool_call":
+			var next calls.ToolCall
+			if err := json.Unmarshal(data, &next); err != nil {
+				return err
+			}
+			return take(calls.Part{ToolCall: &next})
+		case "done":
+			return cmp.Or(json.Unmarshal(data, &end), errDone)
+		}
+		return nil
+	})
+	if errors.Is(err, errDone) {
+		return end, nil
+	}
+	return calls.End{}, c.failure(operation, err)
 }
 
 // Embed implements calls.Carrier.

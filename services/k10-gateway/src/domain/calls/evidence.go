@@ -45,6 +45,7 @@ type Entry struct {
 	Masked    bool      `json:"masked,omitzero"`
 	Fallbacks int       `json:"fallbacks,omitzero"`
 	Prompt    wire.Hash `json:"prompt_hash"`
+	Output    wire.Hash `json:"output_hash,omitzero"`
 }
 
 // names returns the models that were left out with their reasons. When there are too many for the
