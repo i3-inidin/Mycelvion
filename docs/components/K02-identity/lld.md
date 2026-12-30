@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.12 (way of a sign-in built up to the code, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 30 Dec 2026, draft 0.13 (sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
@@ -173,7 +173,7 @@ JWT per RFC 9068 (`typ: at+jwt`), signed ML-DSA-65 (RFC 9964, `alg: ML-DSA-65`) 
 
 | Token holder | Lifetime | Refresh |
 |---|---|---|
-| Person via K01 (internal) | 5 min | K01 exchanges again with its session; session up to 8 h, idle 30 min (configurable) |
+| Person via K01 (internal) | 5 min, not beyond the session | K01 exchanges again with its session ([part 4](lld-sign-in.md), 4); session up to 8 h, idle 30 min (configurable) |
 | Agent runtime (step token) | The step's estimate, at most 30 s for reads and 180 s for model calls, writes and assistant steps; never beyond the plan's deadline, the task grant or the delegation; **single use** | None; the next step needs its own token |
 | Intermediary (MCP, tool) | ≤ 5 min and ≤ remaining lifetime of the input token | None |
 | Service (component) for background jobs | 5 min | Via client credentials with mTLS (RFC 8705), only for components that the configuration lists (7.3) |
@@ -205,7 +205,7 @@ sequenceDiagram
   K02-->>K01: access token (aud k01) + id_token (pseudonym only)
 ```
 
-What K02 checks at the IDM is in [part 4](lld-sign-in.md), 1, each step between the browser, K01 and K02 in 3. K01 then exchanges its own token for audience-specific tokens (`aud=k05`, …) via token exchange (5.4). K02 keeps the person's IDM session token in its session store in memory for the session only (5.6) and stores no refresh token (ADR-0020). Steps that change a delegation or sign a standing order need a sign-in at most 5 minutes old (`max_age=300`, `prompt=login`), with MFA where the IDM reports it (`acr`, `amr`).
+What K02 checks at the IDM is in [part 4](lld-sign-in.md), 1, each step between the browser, K01 and K02 in 3. The id_token stands for the session (part 4, 4): K01 exchanges it for audience-specific tokens (`aud=k05`, …) until the session ends. K02 keeps the person's IDM session token in its session store in memory for the session only (5.6) and stores no refresh token (ADR-0020). Steps that change a delegation or sign a standing order need a sign-in at most 5 minutes old (`max_age=300`, `prompt=login`), with MFA where the IDM reports it (`acr`, `amr`).
 
 ### 5.2 Teams
 
@@ -264,11 +264,13 @@ A component that only goes on with the work of a person is no intermediary: it h
 | `proof` | No proof of possession for this request, or one that was used before | `invalid_dpop_proof` |
 | `not_built` | Something that K02 does not do yet (section 12) | `unsupported_grant_type` |
 | `not_listed` | A token of its own for a component that the configuration does not list | `unauthorized_client` |
+| `code` | The code of a sign-in was used before, has expired, or belongs to another request | `invalid_grant` |
+| `session` | The session of the person has ended | `invalid_grant` |
 | `subject_token` | The token is not from K02, is not made out to the caller, or has expired | `invalid_grant` |
 | `revoked` | Something the token names was cut off (6.4) | `invalid_grant` |
 | `agent` | An agent is in the actor chain | `invalid_grant` |
 | `inactive` | The person is not active, or the component is no longer listed | `invalid_grant` |
-| `area` | The subject does not belong to the area any more, or the caller asks for another one | `invalid_grant` |
+| `area` | The subject does not belong to the area (any more), or the caller asks for another one than that of the token | `invalid_grant` |
 | `scope` | The caller asks for more than the token or the configuration allows | `invalid_scope` |
 
 A request that breaks the contract gives `invalid_request`. Scopes are compared entry by entry as they are written: an entry that only the meaning of a wider one covers is refused. Each instance remembers the proofs it has seen. Repeating one at another instance brings nothing: the request needs the certificate of the same component, and the new token would be bound to a key that the sender does not have.
@@ -427,7 +429,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 
 | Difference to the design | Why | Until |
 |---|---|---|
-| Only people, their areas, the cut-off list, tokens of components and the first part of the sign-in are built; every other operation answers `501 k02.unavailable.not_built` | One piece after the other | The stage of the operation (ADR-0032) |
-| `token` refuses codes, tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with the sign-in, with intermediaries and with agents | They are built |
+| Only people, their areas, the cut-off list, tokens of components, the sign-in and sessions are built; every other operation answers `501 k02.unavailable.not_built` | One piece after the other | The stage of the operation (ADR-0032) |
+| `token` refuses tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with Teams, with intermediaries and with agents | They are built |
 | Only the unit `k02` exists | SCIM and the reconciler come later | They are built |
 | Classical algorithms towards the IDM, and what an IDM must offer until Go 1.28 | [Part 4](lld-sign-in.md), section "Deviations" | See there |

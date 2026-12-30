@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: 0.17.0
+  version: 0.18.0
   description: >
     Token service and directory of K02 (K02 LLD). Contains the OIDC provider endpoints
     (contract k02.access-token.v1, token claims in k02-access-token.schema.yaml) and the
@@ -51,14 +51,17 @@ paths:
       tags: [OIDC]
       operationId: discovery
       security: []
-      summary: OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)
-      description: "OpenID Connect discovery (OpenID Connect Discovery 1.0, RFC 8414)."
+      summary: What a client of K02 has to know (OpenID Connect Discovery 1.0, RFC 8414)
+      description: >
+        All addresses begin with the issuer, which is the public address of K02. The components of the
+        platform do not need them: they call the operations of this contract at the address they know
+        K02 by.
       responses:
         "200":
           description: Provider metadata
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: "k02-identity.schemas.yaml#/$defs/ProviderMetadata" }
   /v1/jwks:
     get:
       tags: [OIDC]
@@ -209,9 +212,11 @@ paths:
         Every request carries a DPoP proof (RFC 9449); the new token is bound to the key of this
         proof. The caller is the component in the certificate. On its own account it gets a token
         only if the configuration lists it. In an exchange the subject token must be made out to it,
-        the token of an agent is refused, and rights, area and lifetime never grow. Errors follow RFC
-        6749 section 5.2, also for a request that breaks this contract. They never name the failed
-        check; the reason is in K13 (entry k02.token.exchange).
+        the token of an agent is refused, and rights, area and lifetime never grow. A code begins the
+        session of a person at a unit of K01; the id_token stands for this session, and with it the
+        unit gets every further token (K02 LLD part 4, section 4). A code that comes a second time
+        ends the session. Errors follow RFC 6749 section 5.2, also for a request that breaks this
+        contract. They never name the failed check; the reason is in K13 (entry k02.token.exchange).
       parameters:
         - name: DPoP
           in: header
@@ -247,6 +252,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "k02-identity.schemas.yaml#/$defs/OAuthError" }
+  /v1/sessions/{session}:
+    parameters:
+      - { name: session, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    delete:
+      tags: [OIDC]
+      operationId: endSession
+      security:
+        - mtls: []
+      x-mycelvion-consumers: [k01]
+      summary: End the session of a person who signs out
+      description: >
+        From now on the id_token with this sid gives no access token any more. K01 forgets the tokens
+        it already has; they run out within 5 minutes. A session that has ended already is no error,
+        that of another unit is one. The person stays signed in at the IDM.
+      parameters:
+        - $ref: "#/components/parameters/Purpose"
+        - $ref: "#/components/parameters/Run"
+      responses:
+        "204":
+          description: The session has ended
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Halted" }
   /v1/revocations:
     get:
       tags: [Revocation]

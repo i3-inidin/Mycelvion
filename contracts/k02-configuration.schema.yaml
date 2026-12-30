@@ -1,12 +1,12 @@
 $schema: "https://json-schema.org/draft/2020-12/schema"
-$id: "urn:mycelvion:contracts:k02.configuration:0.4"
+$id: "urn:mycelvion:contracts:k02.configuration:0.5"
 title: "K02 configuration of an installation (contract k02.configuration.v1)"
 description: >
   What the operator decides for K02 (K02 LLD 7.3): the areas of the installation, the connections to
   the customer's IDM, the components over which people sign in, and those that may act without a
   person. One JSON document per installation, kept in version control and read when a unit starts. It
   never contains a secret.
-  Version 0.4.0. Licence AGPL-3.0-only.
+  Version 0.5.0. Licence AGPL-3.0-only.
 x-mycelvion-contract: k02.configuration.v1
 x-mycelvion-consumers: [k02]
 type: object
@@ -33,6 +33,23 @@ properties:
     type: array
     maxItems: 10
     items: { $ref: "#/$defs/Client" }
+  sessions:
+    description: >
+      How long somebody stays signed in at K01 (K02 LLD part 4, section 4). An organisation can only
+      choose less than the design allows.
+    type: object
+    properties:
+      idle_minutes:
+        description: A session ends when K01 needs no token for the person for this long; default 30.
+        type: integer
+        minimum: 5
+        maximum: 30
+      hours:
+        description: Every session ends after this time; default 8.
+        type: integer
+        minimum: 1
+        maximum: 8
+    additionalProperties: false
   services:
     description: >
       Components that may act on their own account, for background work that no person is behind. A

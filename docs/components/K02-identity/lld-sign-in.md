@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.2 (way of a sign-in built up to the code, section 3; connection to an IDM over OpenID Connect built) |
+| **Version** | 30 Dec 2026, draft 0.3 (sessions, section 4; connection to an IDM over OpenID Connect, way of a sign-in and sessions are built) |
 | **Part 1** | [lld.md](lld.md), above all 5.1 (overview of a sign-in), 6.2 (just-in-time provisioning) and 7.3 (configuration) |
 | **Decisions** | [ADR-0004](../../decisions/ADR-0004.md) (identity from the customer's IDM), [ADR-0018](../../decisions/ADR-0018.md) (post-quantum), [ADR-0020](../../decisions/ADR-0020.md) (trust model), [ADR-0041](../../decisions/ADR-0041.md) (libraries) |
-| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
+| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-id-token.schema.yaml`](../../../contracts/k02-id-token.schema.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml) |
 
 The customer's IDM alone says who somebody is. K02 asks it, checks the answer and keeps no password, no second factor and no account of its own.
 
@@ -109,7 +109,36 @@ After `login_required` K01 starts again with `prompt=login`. If K13, K18, the da
 
 **Paths for browsers.** Browsers cannot verify certificates with ML-DSA, and K02 has no outer edge of its own. K01's edge passes `/v1/authorize` and `/v1/callback/` on to K02, for the IDM also `/v1/client-keys`. The setting `ISSUER` of K02 is the address of this edge.
 
-## 4. Deviations
+## 4. Sessions
+
+A session is the time in which K01 gets access tokens for somebody who has signed in, without asking them again.
+
+**Begin.** K01 redeems the code at `/v1/token` within 60 s. K02 accepts it only from the unit that asked for the sign-in, with the same redirect address, the PKCE verifier and a proof of the key that the request named. K01 gets an access token for itself and an **id_token**.
+
+**The id_token stands for the session** (contract `k02.id-token.v1`). It has the pseudonym of the person, their areas, when and how they signed in, and the id of the session, but no name. K01 hands it in at `/v1/token` as `subject_token` and gets an access token for the component it is about to call. This is how "K01 exchanges again with its session" (part 1, 4.2) works:
+
+- K02 takes an id_token only from the unit it is made out to, which the certificate proves. So every instance of this unit can go on with a session, and a stolen id_token is worth nothing.
+- An id_token is no access token: its type is `JWT`, and no component accepts it. K01 keeps it sealed in its own session store and never gives it to a browser.
+- K02 looks up the session, the state of the person, their areas and their cut-off every time. The new token has the time of the sign-in, so a cut-off (part 1, 6.4) ends it like every other one.
+- Somebody with several areas works in one of them at a time, and K01 names it. Without a name it is the first one in alphabetical order.
+
+**End.** A session ends with the first of these:
+
+| When | How |
+|---|---|
+| The person signs out | K01 calls `endSession` and forgets its tokens |
+| K01 has needed no token for 30 min | K02 counts from the last token |
+| 8 h after its begin | However much it is used |
+| The person is suspended, has left, or was cut off | K01 gets no token any more; after a cut-off the person signs in again |
+| Its code comes a second time | Two have had the code, and nobody can tell who of them began the session (RFC 6749, 4.1.2) |
+
+The operator can choose less than 30 min and 8 h, never more (part 1, 7.3). An access token that K01 already has runs out within 5 min. It is bound to a key that only K01 has, and K01 drops it.
+
+**What K02 does not limit.** Somebody can have several sessions at once, one per browser; each ends by itself. Refresh tokens do not exist, neither from the IDM nor from K02 (ADR-0020).
+
+**Sessions at the IDM** are the IDM's own affair. Signing out of Mycelvion does not sign anybody out there, and the next sign-in may need no password; K01 sends `prompt=login` when it must. When somebody signs out at the IDM, a session here goes on until its end. When they lose their access there, SCIM or the reconciler says so (part 1, 6), and their sessions are over.
+
+## 5. Deviations
 
 Classical algorithms towards an external party (guideline 7.6):
 
@@ -124,5 +153,5 @@ What the design foresees and K02 cannot do yet:
 |---|---|---|
 | The IDM must show K02 a certificate that is signed with ML-DSA | A process built with Go 1.27 that reaches PostgreSQL with post-quantum certificates cannot accept classical ones anywhere else. For an IDM that has only a classical certificate, the operator puts a TLS proxy in front of the addresses that **K02** calls (metadata, keys, token): it has a certificate for the IDM's host name from an authority of the operator, which is then the trust anchor, and it checks the IDM's own certificate. The proxy sees what K02 and the IDM say to each other and needs the same protection as K02. Browsers do not go through it | Go 1.28, then classical certificates per connection as a registered exception |
 | Microsoft Entra ID and Google cannot be connected directly | Entra ID takes only RSA signatures or a shared secret from its clients. Google takes only a shared secret and tells neither when somebody signed in nor their groups. K18 has no RSA keys, and its contract for secrets does not know K02 | Decided, and built with K18 |
-| K01 cannot redeem a code yet | One piece after the other | Sessions are built |
+| Nobody can see or end the sessions of somebody else, and people cannot see their own | K01 has no view for it. Until then, suspending somebody at the IDM ends all their sessions | K01 has the view, with an operation for it |
 | No SAML, no groups over an API of the IDM | One piece after the other | They are built |
