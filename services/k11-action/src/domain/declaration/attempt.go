@@ -36,6 +36,12 @@ const (
 	Unknown    Result = "unknown"
 )
 
+// The reasons that K11 gives for a result (t.step).
+const (
+	// NotExecuted means that nothing was sent.
+	NotExecuted = "not_executed"
+)
+
 // Seen is an attempt that K11 knows.
 type Seen struct {
 	Attempt Attempt

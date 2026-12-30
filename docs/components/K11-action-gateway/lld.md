@@ -287,6 +287,18 @@ The outcome signals feed K12 (L2) as `target_reconciliation`.
 
 The shared reasons (ADR-0042) and those of [`k11-errors.yaml`](../../../contracts/k11-errors.yaml), which say what to check first. A denial, a block and a lost answer are states, not errors: whoever asked gets the declaration or the execution with its state.
 
+### 6.2 What K11 keeps
+
+K11 has a database of its own. People and agents are in it as pseudonyms, and what they have written is encrypted with `k11.data` (K18).
+
+| What | In the clear | Encrypted |
+|---|---|---|
+| Attempt of a plan step | Its step token by ID, when that ends, how the attempt has ended | – |
+| Declaration | What was declared with the hash of the parameters, the decision, the reservation of K16 | The action token, so that the same request gets the same answer |
+| Referral | What a confirmation is bound to, the rules that ask for it | Parameters and facts, for the person who decides |
+
+K11 locks the attempts of a plan step while the rules of 3.1 and 3.5 decide about them, so two instances never give the same attempt away. Events wait in the same database and are sent after their change (`k11.referral.changed`, `k11.content.rejected`).
+
 ---
 
 ## 7. Security
@@ -318,7 +330,7 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle, and the order of the decision (3.1) | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle, the order of the decision (3.1) and the database for it (6.2) | Built part by part, the rules before what uses them |
 | Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration is refused with `not_built` | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |

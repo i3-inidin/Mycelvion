@@ -15,6 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - The combination of the rules in force into one decision, and five rules of the product: about account numbers, open invoices, recipients outside, large payments and repeated attempts. No operation uses them yet.
 - The rules for the attempts of a plan step and for referrals: an attempt gets one action token at most, a second one follows only a first one that did nothing or whose tool does the same request only once, and a confirmation is about exactly one action. No operation uses them yet.
 - The decision about a declaration in its fixed order: validation, K03, K16, rulebook, person, K19. The first one that says no ends it, and whoever cannot answer leaves it open and nothing allowed. No operation uses it yet.
+- The database for attempts, declarations and referrals, with the events `k11.referral.changed` and `k11.content.rejected`. The unit does not open it yet.
 
 ### Changed
 

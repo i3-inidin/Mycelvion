@@ -14,8 +14,10 @@ require (
 	github.com/i3-inidin/Mycelvion/libs/go-events v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-problem v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-service v0.0.0
+	github.com/i3-inidin/Mycelvion/libs/go-store v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-trust v0.0.0
 	github.com/i3-inidin/Mycelvion/libs/go-wire v0.0.0
+	github.com/jackc/pgx/v5 v5.11.0
 	github.com/open-policy-agent/opa v1.23.3
 	golang.org/x/text v0.45.0
 )
@@ -29,6 +31,9 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-identity v0.0.0 // indirect
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq v0.0.0 // indirect
+	github.com/jackc/pgpassfile v1.0.0 // indirect
+	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/puddle/v2 v2.2.2 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/lestrrat-go/blackmagic v1.0.4 // indirect
 	github.com/lestrrat-go/dsig v1.4.0 // indirect
@@ -50,6 +55,7 @@ require (
 	github.com/yashtewari/glob-intersection v0.2.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 )
 
@@ -61,6 +67,7 @@ replace (
 	github.com/i3-inidin/Mycelvion/libs/go-jose-pq => ../../libs/go-jose-pq
 	github.com/i3-inidin/Mycelvion/libs/go-problem => ../../libs/go-problem
 	github.com/i3-inidin/Mycelvion/libs/go-service => ../../libs/go-service
+	github.com/i3-inidin/Mycelvion/libs/go-store => ../../libs/go-store
 	github.com/i3-inidin/Mycelvion/libs/go-trust => ../../libs/go-trust
 	github.com/i3-inidin/Mycelvion/libs/go-wire => ../../libs/go-wire
 )
