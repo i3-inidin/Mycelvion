@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k11-errors.yaml by tools/contracts/generate.py",
  "contract": "k11.errors.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
@@ -43,6 +43,16 @@
    "person_message": "not_allowed",
    "admin_message": "The action token is not valid for this call: signature, time, epoch, agent, runtime key, step or parameters differ. The token was not consumed. The log names the check that failed.",
    "alert": "warning"
+  },
+  {
+   "code": "forbidden.tool_host",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "being_looked_at",
+   "admin_message": "The endpoint of the tool is on a host that the operator has not allowed for the adapter. Nothing was sent. Add the host to its setting and to the network's list, or correct the manifest in K04.",
+   "alert": "page"
   },
   {
    "code": "conflict.step_used",
@@ -124,8 +134,17 @@
    "retryable": true,
    "reaction": "abort",
    "person_message": "try_again_later",
-   "admin_message": "The adapter of the tool or its target does not answer, so K11 has sent nothing and consumed no token. Check the unit k11-adapter-<tool>, its credential in K18 and the way to the target.",
+   "admin_message": "The adapter of the tool or its target does not answer, so K11 has sent nothing and consumed no token. Check the unit k11-adapter-<protocol> and the way from there to the target or its guardian.",
    "alert": "warning"
+  },
+  {
+   "code": "unavailable.credential",
+   "status": 503,
+   "title": "Not available at the moment",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The target does not take the credential of the adapter, or K18 has none under the name of the tool (secret/k11-adapter-<protocol>/<tool>). Nothing was sent. Store the right one in K18.",
+   "alert": "page"
   },
   {
    "code": "invalid.context",
