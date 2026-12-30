@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/mldsa"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"sync"
@@ -85,6 +86,18 @@ func (t *Trust) refreshBundle(ctx context.Context) error {
 	}
 	t.bundle, t.loaded = bundle, t.now()
 	return nil
+}
+
+// Anchors returns the current trust anchors in PEM form, for programs that are not ours and read
+// them from a file, e.g. a database.
+func (t *Trust) Anchors() []byte {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var text []byte
+	for _, anchor := range t.bundle.Anchors {
+		text = append(text, pem.EncodeToMemory(&pem.Block{Type: certificateBlock, Bytes: anchor.Raw})...)
+	}
+	return text
 }
 
 // Check verifies the chain a peer presented for one use (client or server) and that its certificate

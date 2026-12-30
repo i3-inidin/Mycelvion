@@ -1,0 +1,57 @@
+# Errors of K06 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k06.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of the agent runtime (K06 LLD 8). Codes that every component has are in
+  error-reasons.yaml.
+errors:
+  - code: forbidden.not_admitted
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The version of the agent is not admitted for the area. See its admission in K04.
+    alert: none
+  - code: forbidden.rule_of_two
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The call would bring untrusted input, sensitive data and an external effect together in one
+      session, or one of them that the agent's admission does not allow (I-07). The agent gets the
+      refusal and may continue without the call.
+    alert: warning
+  - code: forbidden.delegation
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      There is no valid delegation, standing order or task grant behind the session. The person
+      renews it in K01.
+    alert: none
+  - code: forbidden.plan
+    status: 403
+    title: Not allowed
+    reaction: abort
+    evidence: true
+    person_message: not_allowed
+    admin_message: >
+      The call is not part of the signed plan of the session or has no step token. A repeated case
+      points to an agent that was led astray.
+    alert: warning
+  - code: conflict.limit
+    status: 409
+    title: Too many sessions at the same time
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The limit of parallel sessions is reached (K06 LLD 2.1, K04 admission).
+    alert: none

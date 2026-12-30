@@ -265,9 +265,10 @@ charts/mycelvion/
   charts/                     sub-charts per component (k01 … k21) and per data store
   key-rules.yaml              key rules (4.3), signed
   feature-catalogue.yaml      switchable features and hard limits (part 2), signed
-  network.yaml                allowed connections (6.3)
+  network.yaml                allowed connections (6.3), made from the descriptions of the units
 ```
 
+- Each unit describes in its `unit.json` ([`k18.unit.v1`](../../../contracts/k18-unit.schema.yaml), ADR-0043) which contracts it provides and calls, which events it publishes and follows, whether it has a database and what it reaches outside. Allowed connections, event rights and addresses are made from these descriptions and the contracts; nobody writes them a second time.
 - An installation is created from `values.yaml` + a profile + a site + the customer's values.
 - Data stores run via operators (e.g. CloudNativePG for PostgreSQL). Which data store each component uses is set by the LLDs of K09, K12 and K13. K18 requires: containers, encryption with `<component>.data`, backup per 6.2.
 - **Event transport (ADR-0036):** NATS with JetStream as a sub-chart; one server in `small`, three nodes with stream replication 3 in `standard`. mTLS only with K22 certificates (TLS 1.3, `X25519MLKEM768`); each SPIFFE ID maps to a NATS user that may publish only under `mycelvion.<kNN>.>` and subscribe only to the subjects its contracts consume. The readiness check verifies the mapping and that an unknown certificate is refused.

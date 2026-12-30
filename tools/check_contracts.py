@@ -7,8 +7,11 @@ Checks (each failure is printed as "path: message"):
 3. Every "$ref" with a file part points to an existing file, and its JSON pointer resolves.
 4. Every relative link in Markdown files resolves to an existing file or directory.
 5. Every error catalogue matches contracts/error-catalogue.schema.yaml and names each code once.
-6. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
+6. No pattern in a contract looks ahead, looks behind or refers back; not every language can check
+   such a pattern.
+7. Every component directory has hld.md and lld.md and is listed in docs/components/README.md;
    every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
+8. Every service has a unit.json that matches contracts/k18-unit.schema.yaml and names its directory.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
 """
@@ -25,6 +28,8 @@ from jsonschema.exceptions import SchemaError
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP = {".git", "node_modules"}
+# Lookahead, lookbehind and references to a group; RE2 (Go, Rust) has none of them.
+UNPORTABLE = re.compile(r"\(\?<?[=!]|\\[1-9]")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 errors: list[str] = []
 
@@ -59,16 +64,16 @@ def resolve_pointer(document: object, pointer: str) -> bool:
     return True
 
 
-def refs(node: object) -> list[str]:
-    """Collect every "$ref" value in a parsed document."""
+def texts(node: object, key: str) -> list[str]:
+    """Collect every text a parsed document has under a key, e.g. "$ref"."""
     found: list[str] = []
     stack = [node]
     while stack:
         item = stack.pop()
         if isinstance(item, dict):
-            ref = item.get("$ref")
-            if isinstance(ref, str):
-                found.append(ref)
+            text = item.get(key)
+            if isinstance(text, str):
+                found.append(text)
             stack.extend(item.values())
         elif isinstance(item, list):
             stack.extend(item)
@@ -105,8 +110,11 @@ def check_contracts() -> None:
                 Draft202012Validator.check_schema(document)
             except SchemaError as exc:
                 fail(path, f"invalid JSON Schema: {exc.message}")
-        for ref in refs(document):
+        for ref in texts(document, "$ref"):
             check_ref(path.resolve(), document, ref, cache)
+        for pattern in texts(document, "pattern"):
+            if UNPORTABLE.search(pattern):
+                fail(path, f"pattern {pattern} cannot be checked in every language")
 
 
 def check_error_catalogues() -> None:
@@ -160,12 +168,28 @@ def check_indexes() -> None:
         fail(decisions / "README.md", f"{name} listed but missing")
 
 
+def check_units() -> None:
+    """Run check 8 on the description of every service (ADR-0043)."""
+    validator = Draft202012Validator(load(ROOT / "contracts/k18-unit.schema.yaml"))
+    for directory in sorted(path for path in (ROOT / "services").iterdir() if path.is_dir()):
+        path = directory / "unit.json"
+        if not path.is_file():
+            fail(path, "is missing")
+            continue
+        document = load(path)
+        for problem in validator.iter_errors(document):
+            fail(path, f"{problem.json_path}: {problem.message}")
+        if document.get("unit") != directory.name:
+            fail(path, f"describes another unit: {document.get('unit')}")
+
+
 def main() -> int:
     """Run all checks and report the result."""
     check_contracts()
     check_error_catalogues()
     check_links()
     check_indexes()
+    check_units()
     for line in errors:
         print(line)
     print(f"{len(errors)} problem(s)" if errors else "contracts and documents: ok")

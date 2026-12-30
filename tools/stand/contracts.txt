@@ -1,0 +1,2 @@
+contracts/k18-unit.schema.yaml -> src/installation/generated/k18.unit.v1.json
+contracts/error-reasons.yaml -> src/checks/generated/errors.reasons.v1.json

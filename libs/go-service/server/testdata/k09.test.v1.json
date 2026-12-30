@@ -8,7 +8,7 @@
   {"id": "writeNote", "method": "POST", "path": "/v1/notes", "security": [["mtls"]],
    "parameters": [{"name": "Idempotency-Key", "in": "header", "required": false, "schema": "text"}],
    "request": {"required": true, "content": {"application/json": "note"}},
-   "responses": {"201": {"application/json": "note"}}},
+   "responses": {"201": {"application/json": "note"}, "400": {"application/json": "note"}}},
   {"id": "readNote", "method": "GET", "path": "/v1/notes/{note}", "security": [["mtls"], ["accessToken", "mtls"]],
    "parameters": [{"name": "note", "in": "path", "required": true, "schema": "text"}], "request": null,
    "responses": {"200": {"application/json": "note"}}},

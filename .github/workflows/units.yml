@@ -28,6 +28,8 @@ jobs:
     outputs:
       go: ${{ steps.plan.outputs.go }}
       rust: ${{ steps.plan.outputs.rust }}
+      images: ${{ steps.plan.outputs.images }}
+      platform: ${{ steps.plan.outputs.platform }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,10 +123,63 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  images:
+    # One job for all images, because they share the compiled libraries. When the whole platform
+    # runs, that job builds and checks them.
+    name: images
+    needs: plan
+    if: needs.plan.outputs.images != '[]' && needs.plan.outputs.platform != 'true'
+    runs-on: ubuntu-latest
+    env:
+      UNITS: ${{ join(fromJSON(needs.plan.outputs.images), ' ') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the images of the changed services
+        run: tools/containers/build.sh $UNITS
+      - name: Check the images
+        run: tools/containers/check.sh $UNITS
+
+  platform:
+    # Runs all units together from their images (ADR-0043) when something changed that connects them.
+    name: platform
+    needs: plan
+    if: needs.plan.outputs.platform == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .go-version
+          cache-dependency-path: |
+            tools/stand/go.mod
+            tools/stand/go.sum
+      - name: Build the stand
+        working-directory: tools/stand
+        run: go build -o "$RUNNER_TEMP/stand" ./src
+      - name: Show the connections of all units
+        run: '"$RUNNER_TEMP/stand" edges'
+      - name: Build the images of all services
+        run: find services -mindepth 1 -maxdepth 1 -type d | sort | xargs tools/containers/build.sh
+      - name: Check the images
+        run: find services -mindepth 1 -maxdepth 1 -type d | sort | xargs tools/containers/check.sh
+      - name: Start the platform
+        run: '"$RUNNER_TEMP/stand" -tag "$IMAGE_TAG" start'
+      - name: Check that nothing works without the trust kernel
+        run: '"$RUNNER_TEMP/stand" check closed'
+      - name: Report the state of all containers
+        if: always()
+        run: '"$RUNNER_TEMP/stand" report'
+      - name: Stop the platform
+        if: always()
+        run: '"$RUNNER_TEMP/stand" stop'
+
   result:
     # One stable check name for branch protection, whatever units a change affects.
     name: units result
-    needs: [plan, go, rust]
+    needs: [plan, go, rust, images, platform]
     if: always()
     runs-on: ubuntu-latest
     steps:

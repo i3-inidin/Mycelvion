@@ -28,6 +28,7 @@ Every service has the same skeleton, adapted only to the idioms of its language 
 services/k18-keys/
   README.md          fixed headings, see chapter 4
   CHANGELOG.md       Keep a Changelog format
+  unit.json          what the unit provides and needs (contract k18.unit.v1, ADR-0043)
   <manifest>         Cargo.toml, pyproject.toml, package.json or go.mod, with a lock file
   src/
     api/             adapters for the contracts this service provides (HTTP, gRPC, events)
@@ -38,8 +39,9 @@ services/k18-keys/
   tests/
     contract/        does the code fulfil the declared contract version?
     integration/     with real stores in containers
-  Dockerfile
 ```
+
+A service has no `Dockerfile` of its own. All services of one language are built with the shared one in `tools/containers/`, so that they have the same base image, the same user and nothing inside but the program; `tools/containers/build.sh` builds the images and `check.sh` checks them. A service that needs more than the shared file gives **MAY** have its own `Dockerfile` and states the reason in its README.
 
 Unit tests sit where the language expects them (Rust: in the module; Python, TypeScript, Go: next to the file or in `tests/unit/`), but the choice is the same for all services of one language.
 

@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k13-evidence.openapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k13-evidence.openapi.yaml contracts/k13-evidence.schemas.yaml by tools/contracts/generate.py",
  "contract": "k13.evidence.v1",
- "version": "0.2.1",
+ "version": "0.3.0",
  "consumers": [
   "k01",
   "k02",
@@ -15,6 +15,7 @@
   "k10",
   "k11",
   "k12",
+  "k13",
   "k14",
   "k15",
   "k16",
@@ -33,11 +34,32 @@
    "summary": "Search entries by run, type, time or area (without personal parts)",
    "security": [
     [
+     "mtls"
+    ],
+    [
      "accessToken",
      "mtls"
     ]
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.searchEntries.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.searchEntries.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "epoch",
+     "in": "query",
+     "required": false,
+     "schema": "op.searchEntries.parameter.epoch"
+    },
     {
      "name": "run",
      "in": "query",
@@ -86,8 +108,14 @@
     "200": {
      "application/json": "op.searchEntries.200"
     },
+    "400": {
+     "application/problem+json": "op.searchEntries.400"
+    },
     "403": {
      "application/problem+json": "op.searchEntries.403"
+    },
+    "503": {
+     "application/problem+json": "op.searchEntries.503"
     }
    }
   },
@@ -193,6 +221,9 @@
     "403": {
      "application/problem+json": "op.writeBatch.403"
     },
+    "409": {
+     "application/problem+json": "op.writeBatch.409"
+    },
     "503": {
      "application/problem+json": "op.writeBatch.503"
     }
@@ -205,16 +236,37 @@
    "summary": "",
    "security": [
     [
+     "mtls"
+    ],
+    [
      "accessToken",
      "mtls"
     ]
    ],
    "parameters": [
     {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getEntry.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getEntry.parameter.Mycelvion-Run"
+    },
+    {
      "name": "sequence",
      "in": "path",
      "required": true,
      "schema": "op.getEntry.parameter.sequence"
+    },
+    {
+     "name": "epoch",
+     "in": "query",
+     "required": false,
+     "schema": "op.getEntry.parameter.epoch"
     }
    ],
    "request": null,
@@ -222,11 +274,54 @@
     "200": {
      "application/json": "op.getEntry.200"
     },
+    "400": {
+     "application/problem+json": "op.getEntry.400"
+    },
     "403": {
      "application/problem+json": "op.getEntry.403"
     },
     "404": {
      "application/problem+json": "op.getEntry.404"
+    },
+    "503": {
+     "application/problem+json": "op.getEntry.503"
+    }
+   }
+  },
+  {
+   "id": "treeHead",
+   "method": "GET",
+   "path": "/v1/tree",
+   "summary": "Size and root of the current tree, unsigned",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k13"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.treeHead.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.treeHead.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.treeHead.200"
+    },
+    "503": {
+     "application/problem+json": "op.treeHead.503"
     }
    }
   },
@@ -241,6 +336,12 @@
    "responses": {
     "200": {
      "application/json": "op.latestCheckpoint.200"
+    },
+    "404": {
+     "application/problem+json": "op.latestCheckpoint.404"
+    },
+    "503": {
+     "application/problem+json": "op.latestCheckpoint.503"
     }
    }
   },
@@ -256,6 +357,12 @@
      "in": "path",
      "required": true,
      "schema": "op.getCheckpoint.parameter.size"
+    },
+    {
+     "name": "epoch",
+     "in": "query",
+     "required": false,
+     "schema": "op.getCheckpoint.parameter.epoch"
     }
    ],
    "request": null,
@@ -263,8 +370,14 @@
     "200": {
      "application/json": "op.getCheckpoint.200"
     },
+    "400": {
+     "application/problem+json": "op.getCheckpoint.400"
+    },
     "404": {
      "application/problem+json": "op.getCheckpoint.404"
+    },
+    "503": {
+     "application/problem+json": "op.getCheckpoint.503"
     }
    }
   },
@@ -273,13 +386,14 @@
    "method": "GET",
    "path": "/v1/proofs/inclusion",
    "summary": "",
-   "security": [
-    [
-     "accessToken",
-     "mtls"
-    ]
-   ],
+   "security": [],
    "parameters": [
+    {
+     "name": "epoch",
+     "in": "query",
+     "required": false,
+     "schema": "op.inclusionProof.parameter.epoch"
+    },
     {
      "name": "sequence",
      "in": "query",
@@ -297,6 +411,15 @@
    "responses": {
     "200": {
      "application/json": "op.inclusionProof.200"
+    },
+    "400": {
+     "application/problem+json": "op.inclusionProof.400"
+    },
+    "404": {
+     "application/problem+json": "op.inclusionProof.404"
+    },
+    "503": {
+     "application/problem+json": "op.inclusionProof.503"
     }
    }
   },
@@ -307,6 +430,12 @@
    "summary": "",
    "security": [],
    "parameters": [
+    {
+     "name": "epoch",
+     "in": "query",
+     "required": false,
+     "schema": "op.consistencyProof.parameter.epoch"
+    },
     {
      "name": "from",
      "in": "query",
@@ -324,6 +453,15 @@
    "responses": {
     "200": {
      "application/json": "op.consistencyProof.200"
+    },
+    "400": {
+     "application/problem+json": "op.consistencyProof.400"
+    },
+    "404": {
+     "application/problem+json": "op.consistencyProof.404"
+    },
+    "503": {
+     "application/problem+json": "op.consistencyProof.503"
     }
    }
   },
@@ -360,8 +498,14 @@
    },
    "responses": {
     "202": {},
+    "400": {
+     "application/problem+json": "op.createAuditPackage.400"
+    },
     "403": {
      "application/problem+json": "op.createAuditPackage.403"
+    },
+    "503": {
+     "application/problem+json": "op.createAuditPackage.503"
     }
    }
   },
@@ -392,6 +536,12 @@
     },
     "403": {
      "application/problem+json": "op.getAuditPackage.403"
+    },
+    "404": {
+     "application/problem+json": "op.getAuditPackage.404"
+    },
+    "503": {
+     "application/problem+json": "op.getAuditPackage.503"
     }
    }
   },
@@ -430,12 +580,17 @@
      "previous"
     ],
     "properties": {
+     "epoch": {
+      "description": "Epoch of the tree the sequence number belongs to",
+      "type": "integer",
+      "minimum": 1
+     },
      "sequence": {
       "type": "integer",
       "minimum": 0
      },
      "leaf": {
-      "$ref": "#/$defs/common.Hash"
+      "$ref": "#/$defs/k13-evidence.Leaf"
      },
      "type": {
       "type": "string"
@@ -459,10 +614,10 @@
       "type": "string"
      },
      "principal": {
-      "type": "string"
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
      },
      "actor": {
-      "type": "string"
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
      },
      "fields": {
       "type": "object"
@@ -475,9 +630,14 @@
       }
      },
      "previous": {
+      "description": "Leaf of the entry before; for the first entry of an epoch the hash of the empty tree",
       "$ref": "#/$defs/common.Hash"
      }
     }
+   },
+   "k13-evidence.Leaf": {
+    "description": "Leaf hash per RFC 9162, section 2.1.1: SHA-256 over a zero byte and the canonical form of the entry (RFC 8785). Sequence, epoch and leaf are not part of that form.\n",
+    "$ref": "#/$defs/common.Hash"
    },
    "common.Hash": {
     "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
@@ -498,6 +658,11 @@
     "description": "UUIDv7 per RFC 9562.",
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
    "k13-evidence.PersonalPart": {
     "type": "object",
@@ -542,6 +707,7 @@
       }
      },
      "next_after": {
+      "description": "Value of `after` for the next page; absent when there is none",
       "type": "integer"
      }
     }
@@ -666,8 +832,24 @@
      }
     }
    },
+   "op.searchEntries.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.searchEntries.403": {
     "$ref": "#/$defs/common.Problem"
+   },
+   "op.searchEntries.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.searchEntries.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.searchEntries.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.searchEntries.parameter.epoch": {
+    "type": "integer",
+    "minimum": 1
    },
    "op.searchEntries.parameter.run": {
     "$ref": "#/$defs/common.Id"
@@ -712,18 +894,18 @@
      },
      "principal": {
       "description": "Pseudonym of the person or service account behind the entry. K13 takes it from the forwarded access token; a value given here must match it. Without a token only K02 and K14 may name one: K02 issues the tokens, and K14 works while K02 does not.\n",
-      "type": "string"
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
      },
      "actor": {
       "description": "Pseudonym of the agent that acts, by the same rule",
-      "type": "string"
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
      },
      "fields": {
       "description": "Only the fields allowed for this type in catalogue k13.event-types.v1",
       "type": "object"
      },
      "persons": {
-      "description": "Personal data in plaintext; K13 encrypts it per person before writing",
+      "description": "Personal data in plaintext, each person at most once; K13 encrypts it per person before writing\n",
       "type": "array",
       "items": {
        "type": "object",
@@ -733,7 +915,7 @@
        ],
        "properties": {
         "pseudonym": {
-         "type": "string"
+         "$ref": "#/$defs/k02-access-token.Pseudonym"
         },
         "fields": {
          "type": "object"
@@ -760,7 +942,7 @@
       "minimum": 0
      },
      "leaf": {
-      "$ref": "#/$defs/common.Hash"
+      "$ref": "#/$defs/k13-evidence.Leaf"
      },
      "time": {
       "$ref": "#/$defs/common.Timestamp"
@@ -841,6 +1023,9 @@
    "op.writeBatch.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.writeBatch.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.writeBatch.503": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -853,15 +1038,64 @@
    "op.getEntry.200": {
     "$ref": "#/$defs/k13-evidence.StoredEntry"
    },
+   "op.getEntry.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getEntry.403": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getEntry.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getEntry.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getEntry.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getEntry.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
    "op.getEntry.parameter.sequence": {
     "type": "integer",
     "minimum": 0
+   },
+   "op.getEntry.parameter.epoch": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "k13-evidence.TreeHead": {
+    "type": "object",
+    "required": [
+     "epoch",
+     "size",
+     "root"
+    ],
+    "properties": {
+     "epoch": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "size": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "root": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    }
+   },
+   "op.treeHead.200": {
+    "$ref": "#/$defs/k13-evidence.TreeHead"
+   },
+   "op.treeHead.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.treeHead.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.treeHead.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
    },
    "k13-evidence.Checkpoint": {
     "type": "object",
@@ -874,6 +1108,11 @@
      "note": {
       "description": "Signed note per C2SP tlog-checkpoint, unchanged",
       "type": "string"
+     },
+     "epoch": {
+      "description": "Epoch of the tree",
+      "type": "integer",
+      "minimum": 1
      },
      "size": {
       "type": "integer",
@@ -899,13 +1138,29 @@
    "op.latestCheckpoint.200": {
     "$ref": "#/$defs/k13-evidence.Checkpoint"
    },
+   "op.latestCheckpoint.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.latestCheckpoint.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getCheckpoint.200": {
     "$ref": "#/$defs/k13-evidence.Checkpoint"
+   },
+   "op.getCheckpoint.400": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.getCheckpoint.404": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getCheckpoint.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getCheckpoint.parameter.size": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "op.getCheckpoint.parameter.epoch": {
     "type": "integer",
     "minimum": 1
    },
@@ -938,6 +1193,19 @@
    "op.inclusionProof.200": {
     "$ref": "#/$defs/k13-evidence.Proof"
    },
+   "op.inclusionProof.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.inclusionProof.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.inclusionProof.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.inclusionProof.parameter.epoch": {
+    "type": "integer",
+    "minimum": 1
+   },
    "op.inclusionProof.parameter.sequence": {
     "type": "integer",
     "minimum": 0
@@ -948,6 +1216,19 @@
    },
    "op.consistencyProof.200": {
     "$ref": "#/$defs/k13-evidence.Proof"
+   },
+   "op.consistencyProof.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.consistencyProof.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.consistencyProof.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.consistencyProof.parameter.epoch": {
+    "type": "integer",
+    "minimum": 1
    },
    "op.consistencyProof.parameter.from": {
     "type": "integer",
@@ -987,7 +1268,13 @@
    "op.createAuditPackage.request": {
     "$ref": "#/$defs/k13-evidence.AuditPackageRequest"
    },
+   "op.createAuditPackage.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.createAuditPackage.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createAuditPackage.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createAuditPackage.parameter.Mycelvion-Purpose": {
@@ -1016,6 +1303,12 @@
    "op.getAuditPackage.403": {
     "$ref": "#/$defs/common.Problem"
    },
+   "op.getAuditPackage.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getAuditPackage.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getAuditPackage.parameter.id": {
     "$ref": "#/$defs/common.Id"
    },
@@ -1023,8 +1316,7 @@
     "type": "object",
     "required": [
      "acceptor",
-     "log",
-     "last_checkpoint"
+     "log"
     ],
     "properties": {
      "acceptor": {
@@ -1035,6 +1327,7 @@
       ]
      },
      "log": {
+      "description": "Degraded means that entries can be read but none can be written",
       "type": "string",
       "enum": [
        "ready",
@@ -1042,10 +1335,16 @@
       ]
      },
      "last_checkpoint": {
+      "description": "Time of the latest signed checkpoint; absent as long as none is known",
       "$ref": "#/$defs/common.Timestamp"
      },
      "last_timestamp": {
+      "description": "Time of the latest qualified time stamp; absent as long as none is known",
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "epoch": {
+      "type": "integer",
+      "minimum": 1
      },
      "size": {
       "type": "integer"

@@ -216,9 +216,27 @@ func TestEverythingATokenNamesCanBeRevoked(t *testing.T) {
 		"something the token has not": {"delegation", string(wire.NewID()), ago(-1), false},
 	} {
 		s.verifier.Cutoffs = cutoffs{list: map[string]time.Time{each.kind + "/" + each.id: each.cutoff}}
-		if _, err := s.verifier.Verify(s.request(t, token)); errors.Is(err, ErrToken) != each.refused {
+		_, err := s.verifier.Verify(s.request(t, token))
+		if errors.Is(err, ErrToken) != each.refused || errors.Is(err, ErrRevoked) != each.refused {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestATokenCanComeWithoutARequest(t *testing.T) {
+	s := newSetup(t)
+	text := s.token(t, s.claimsNow(), tokenType, s.k02)
+	token, err := s.verifier.VerifyText(t.Context(), text)
+	if err != nil || token.Subject != person || token.Signed() != text {
+		t.Fatalf("token %+v, %v", token, err)
+	}
+	s.verifier.Cutoffs = cutoffs{list: map[string]time.Time{"principal/" + person: time.Now()}}
+	if token, err := s.verifier.VerifyText(t.Context(), text); !errors.Is(err, ErrRevoked) || token == nil {
+		t.Errorf("a revoked token gives %v, %v", token, err)
+	}
+	s.verifier.Audience = "k10"
+	if _, err := s.verifier.VerifyText(t.Context(), text); !errors.Is(err, ErrToken) || errors.Is(err, ErrRevoked) {
+		t.Errorf("a token for another component gives %v", err)
 	}
 }
 

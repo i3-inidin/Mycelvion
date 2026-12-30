@@ -29,6 +29,9 @@ const (
 // ErrToken is wrapped by every reason to refuse a token or its proof.
 var ErrToken = errors.New("access token refused")
 
+// ErrRevoked is wrapped, besides ErrToken, when something the token names was revoked.
+var ErrRevoked = errors.New("revoked")
+
 // ErrUnverifiable is wrapped when a token can be neither accepted nor refused, because the keys or
 // the cut-off list are not available. The component halts then (ADR-0014).
 var ErrUnverifiable = errors.New("access token cannot be verified")
@@ -165,6 +168,18 @@ func (v *Verifier) Verify(request *http.Request) (*Token, error) {
 	return token, v.checkCutoffs(request.Context(), token)
 }
 
+// VerifyText returns the token in a text that comes without a proof of its own, such as the subject
+// token of an exchange at K02. Who presents it, and whether they may, is for the caller to check.
+// A revoked token comes back together with ErrRevoked, so that the refusal can name whose it was.
+func (v *Verifier) VerifyText(ctx context.Context, text string) (*Token, error) {
+	token, err := v.verifyToken(ctx, text)
+	if err != nil {
+		return nil, err
+	}
+	token.signed = text
+	return token, v.checkCutoffs(ctx, token)
+}
+
 // verifyToken checks signature, form, issuer, audience and times.
 func (v *Verifier) verifyToken(ctx context.Context, text string) (*Token, error) {
 	keys, err := v.Keys(ctx)
@@ -257,7 +272,7 @@ func (v *Verifier) checkCutoffs(ctx context.Context, token *Token) error {
 			return fmt.Errorf("%w: %w", ErrUnverifiable, err)
 		}
 		if !cutoff.IsZero() && time.Unix(each.since, 0).Before(cutoff) {
-			return fmt.Errorf("the token's %s was revoked: %w", each.kind, ErrToken)
+			return fmt.Errorf("the token's %s: %w: %w", each.kind, ErrRevoked, ErrToken)
 		}
 	}
 	return nil

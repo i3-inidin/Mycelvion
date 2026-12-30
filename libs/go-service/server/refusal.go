@@ -1,5 +1,6 @@
-// Refusals in the evidence chain: the caller learns only the class of an error, so its reason must be
-// recorded before the answer leaves (interface catalogue 5).
+// Refusals: the caller learns only the class of an error, so its reason must be recorded in the
+// evidence chain before the answer leaves (interface catalogue 5). Then it gets the form its
+// operation has for errors.
 
 package server
 
@@ -27,6 +28,11 @@ type Recorder interface {
 	Refused(ctx context.Context, refusal Refusal) (wire.EvidenceRef, error)
 }
 
+// Form turns an error into the answer that the standard of an operation wants, such as OAuth. It
+// returns nil for an error that is sent as a problem. The answer may say less than the problem, but
+// never more.
+type Form func(failure *problem.Problem) *Answer
+
 // recordRefusal records the reason of a failure when its code asks for it and no entry of the
 // handler holds it yet. If the entry cannot be written, the component halts instead of refusing
 // without a trace (I-03).
@@ -52,4 +58,22 @@ func (s *Server) recordRefusal(ctx context.Context, record *Record, failure *pro
 	}
 	failure.Evidence = &evidence
 	return failure
+}
+
+// inOwnForm returns an error in the form of its operation, or nil when it is sent as a problem. A
+// form that breaks the contract is a defect of the component; the caller gets the problem then.
+func (s *Server) inOwnForm(record Record, failure *problem.Problem) *Answer {
+	if record.form == nil {
+		return nil
+	}
+	answer := record.form(failure)
+	if answer == nil {
+		return nil
+	}
+	if err := answer.prepare(record.operation); err != nil {
+		s.settings.Log.Error("error in a form outside the contract", "operation", record.Operation,
+			"run", record.Run, "error", err)
+		return nil
+	}
+	return answer
 }

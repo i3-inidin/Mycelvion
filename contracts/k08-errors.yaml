@@ -1,0 +1,44 @@
+# Errors of K08 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k08.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of the agent builder and the tests (K08 LLD 8). Codes that every component has are in
+  error-reasons.yaml.
+errors:
+  - code: invalid.manifest
+    status: 400
+    title: The definition is not valid
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The definition does not match the schema of K04; the field path is in the detail. The author
+      corrects it.
+    alert: none
+  - code: invalid.case
+    status: 400
+    title: The test case is not valid
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      The case does not match k08.test-case.v1, or one of its expressions does not compile; the
+      place is in the detail.
+    alert: none
+  - code: conflict.not_passed
+    status: 409
+    title: The tests have not been passed
+    reaction: abort
+    person_message: check_input
+    admin_message: >
+      This exact state has no test run that passed, so it cannot be published. The author runs the
+      tests again.
+    alert: none
+  - code: conflict.run_active
+    status: 409
+    title: A test run is active already
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      Another run for the same subject has not ended yet. See the open run in K08.
+    alert: none

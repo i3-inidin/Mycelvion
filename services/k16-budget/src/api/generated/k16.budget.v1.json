@@ -1,0 +1,993 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k16-budget.openapi.yaml contracts/k16-budget.schemas.yaml by tools/contracts/generate.py",
+ "contract": "k16.budget.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "k01",
+  "k06",
+  "k10",
+  "k11",
+  "k15",
+  "k19"
+ ],
+ "operations": [
+  {
+   "id": "reserve",
+   "method": "POST",
+   "path": "/v1/reservations",
+   "summary": "Reserve an estimated amount against all applicable budgets",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.reserve.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.reserve.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.reserve.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.reserve.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.reserve.201"
+    },
+    "403": {
+     "application/problem+json": "op.reserve.403"
+    },
+    "503": {
+     "application/problem+json": "op.reserve.503"
+    }
+   }
+  },
+  {
+   "id": "commit",
+   "method": "POST",
+   "path": "/v1/reservations/{reservation}/commit",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "reservation",
+     "in": "path",
+     "required": true,
+     "schema": "op.commit.parameter.reservation"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.commit.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.commit.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.commit.200"
+    },
+    "409": {
+     "application/problem+json": "op.commit.409"
+    }
+   }
+  },
+  {
+   "id": "release",
+   "method": "POST",
+   "path": "/v1/reservations/{reservation}/release",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "reservation",
+     "in": "path",
+     "required": true,
+     "schema": "op.release.parameter.reservation"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.release.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.release.200"
+    },
+    "409": {
+     "application/problem+json": "op.release.409"
+    }
+   }
+  },
+  {
+   "id": "checkLimits",
+   "method": "POST",
+   "path": "/v1/limits/check",
+   "summary": "Check and reserve quantities against named limits (K11, before the rulebook)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkLimits.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkLimits.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.checkLimits.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.checkLimits.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.checkLimits.200"
+    },
+    "503": {
+     "application/problem+json": "op.checkLimits.503"
+    }
+   }
+  },
+  {
+   "id": "listBudgets",
+   "method": "GET",
+   "path": "/v1/budgets",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listBudgets.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listBudgets.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "mine",
+     "in": "query",
+     "required": false,
+     "schema": "op.listBudgets.parameter.mine"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listBudgets.200"
+    }
+   }
+  },
+  {
+   "id": "createBudget",
+   "method": "POST",
+   "path": "/v1/budgets",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.createBudget.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.createBudget.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.createBudget.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.createBudget.request"
+    }
+   },
+   "responses": {
+    "201": {},
+    "400": {
+     "application/problem+json": "op.createBudget.400"
+    },
+    "403": {
+     "application/problem+json": "op.createBudget.403"
+    }
+   }
+  },
+  {
+   "id": "listLimits",
+   "method": "GET",
+   "path": "/v1/limits",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listLimits.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listLimits.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listLimits.200"
+    }
+   }
+  },
+  {
+   "id": "createLimit",
+   "method": "POST",
+   "path": "/v1/limits",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.createLimit.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.createLimit.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.createLimit.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.createLimit.request"
+    }
+   },
+   "responses": {
+    "201": {},
+    "400": {
+     "application/problem+json": "op.createLimit.400"
+    },
+    "403": {
+     "application/problem+json": "op.createLimit.403"
+    }
+   }
+  },
+  {
+   "id": "usageReport",
+   "method": "GET",
+   "path": "/v1/reports/usage",
+   "summary": "Aggregated usage; groups below the minimum size are merged into other",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.usageReport.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.usageReport.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "from",
+     "in": "query",
+     "required": true,
+     "schema": "op.usageReport.parameter.from"
+    },
+    {
+     "name": "to",
+     "in": "query",
+     "required": true,
+     "schema": "op.usageReport.parameter.to"
+    },
+    {
+     "name": "by",
+     "in": "query",
+     "required": true,
+     "schema": "op.usageReport.parameter.by"
+    },
+    {
+     "name": "format",
+     "in": "query",
+     "required": false,
+     "schema": "op.usageReport.parameter.format"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.usageReport.200",
+     "text/csv": "op.usageReport.200.2"
+    },
+    "403": {
+     "application/problem+json": "op.usageReport.403"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "op.reserve.request": {
+    "type": "object",
+    "required": [
+     "amount_cents",
+     "task"
+    ],
+    "properties": {
+     "amount_cents": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "task": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "lease_seconds": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 900,
+      "default": 300
+     }
+    }
+   },
+   "k16-budget.Reservation": {
+    "type": "object",
+    "required": [
+     "id",
+     "state",
+     "expires"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "open",
+       "committed",
+       "released",
+       "expired"
+      ]
+     },
+     "amount_cents": {
+      "type": "integer"
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "op.reserve.201": {
+    "$ref": "#/$defs/k16-budget.Reservation"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.reserve.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reserve.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reserve.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.reserve.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.reserve.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.commit.request": {
+    "type": "object",
+    "required": [
+     "amount_cents"
+    ],
+    "properties": {
+     "amount_cents": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "quantities": {
+      "description": "For limits, the actual quantities per limit name",
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      }
+     },
+     "usage": {
+      "type": "object",
+      "properties": {
+       "input_tokens": {
+        "type": "integer"
+       },
+       "output_tokens": {
+        "type": "integer"
+       }
+      }
+     }
+    }
+   },
+   "op.commit.200": {
+    "$ref": "#/$defs/k16-budget.Reservation"
+   },
+   "op.commit.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.commit.parameter.reservation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.commit.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.release.200": {
+    "$ref": "#/$defs/k16-budget.Reservation"
+   },
+   "op.release.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.release.parameter.reservation": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.release.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.checkLimits.request": {
+    "type": "object",
+    "required": [
+     "quantities"
+    ],
+    "properties": {
+     "quantities": {
+      "description": "Limit name to quantity, e.g. payments.daily-amount → 1200000",
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "keys": {
+      "description": "Values for limit keys, e.g. recipient domain",
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "op.checkLimits.200": {
+    "type": "object",
+    "required": [
+     "result",
+     "evidence"
+    ],
+    "properties": {
+     "result": {
+      "type": "string",
+      "enum": [
+       "allow",
+       "deny"
+      ]
+     },
+     "reservation": {
+      "$ref": "#/$defs/k16-budget.Reservation"
+     },
+     "limits": {
+      "description": "Names of limits that denied (for the crossing's evidence only)",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.checkLimits.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.checkLimits.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.checkLimits.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.checkLimits.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k16-budget.Budget": {
+    "type": "object",
+    "required": [
+     "scope",
+     "subject",
+     "amount_cents",
+     "period",
+     "kind"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "scope": {
+      "type": "string",
+      "enum": [
+       "area",
+       "group",
+       "user",
+       "agent"
+      ]
+     },
+     "subject": {
+      "type": "string",
+      "description": "Area id, group id, pseudonym or agent pseudonym; for per-member group defaults use scope user with subject group:<id>"
+     },
+     "amount_cents": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "currency": {
+      "type": "string",
+      "default": "EUR"
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "hard",
+       "soft"
+      ]
+     },
+     "thresholds": {
+      "type": "array",
+      "items": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     "used_cents": {
+      "type": "integer",
+      "readOnly": true
+     },
+     "reserved_cents": {
+      "type": "integer",
+      "readOnly": true
+     }
+    }
+   },
+   "op.listBudgets.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k16-budget.Budget"
+    }
+   },
+   "op.listBudgets.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listBudgets.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listBudgets.parameter.mine": {
+    "type": "boolean"
+   },
+   "op.createBudget.request": {
+    "$ref": "#/$defs/k16-budget.Budget"
+   },
+   "op.createBudget.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createBudget.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createBudget.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.createBudget.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.createBudget.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "k16-budget.Limit": {
+    "type": "object",
+    "required": [
+     "area",
+     "name",
+     "unit",
+     "maximum",
+     "period",
+     "key"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]{1,62}$"
+     },
+     "unit": {
+      "type": "string",
+      "enum": [
+       "count",
+       "amount_cents"
+      ]
+     },
+     "maximum": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "period": {
+      "type": "string",
+      "enum": [
+       "hour",
+       "day",
+       "week",
+       "month"
+      ]
+     },
+     "key": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "agent",
+        "principal",
+        "recipient",
+        "recipient_domain",
+        "target",
+        "tool"
+       ]
+      }
+     }
+    }
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "op.listLimits.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k16-budget.Limit"
+    }
+   },
+   "op.listLimits.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listLimits.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.createLimit.request": {
+    "$ref": "#/$defs/k16-budget.Limit"
+   },
+   "op.createLimit.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createLimit.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createLimit.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.createLimit.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.createLimit.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.usageReport.200": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "key": {
+       "type": "string"
+      },
+      "cost_cents": {
+       "type": "integer"
+      },
+      "calls": {
+       "type": "integer"
+      },
+      "input_tokens": {
+       "type": "integer"
+      },
+      "output_tokens": {
+       "type": "integer"
+      }
+     }
+    }
+   },
+   "op.usageReport.200.2": {
+    "type": "string"
+   },
+   "op.usageReport.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.usageReport.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.usageReport.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.usageReport.parameter.from": {
+    "$ref": "#/$defs/common.Timestamp"
+   },
+   "op.usageReport.parameter.to": {
+    "$ref": "#/$defs/common.Timestamp"
+   },
+   "op.usageReport.parameter.by": {
+    "type": "string",
+    "enum": [
+     "area",
+     "group",
+     "task",
+     "model",
+     "agent"
+    ]
+   },
+   "op.usageReport.parameter.format": {
+    "type": "string",
+    "enum": [
+     "json",
+     "focus-csv"
+    ],
+    "default": "json"
+   }
+  }
+ }
+}

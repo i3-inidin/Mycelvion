@@ -1,0 +1,1665 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k09-retrieval.openapi.yaml by tools/contracts/generate.py",
+ "contract": "k09.retrieval.v1",
+ "version": "0.10.0",
+ "consumers": [
+  "k01",
+  "k05",
+  "k06",
+  "k12",
+  "k17"
+ ],
+ "operations": [
+  {
+   "id": "retrieve",
+   "method": "POST",
+   "path": "/v1/retrievals",
+   "summary": "Search index and live sources; returns checked evidence",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.retrieve.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.retrieve.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.retrieve.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.retrieve.200"
+    },
+    "400": {
+     "application/problem+json": "op.retrieve.400"
+    },
+    "403": {
+     "application/problem+json": "op.retrieve.403"
+    },
+    "503": {
+     "application/problem+json": "op.retrieve.503"
+    }
+   }
+  },
+  {
+   "id": "getPassage",
+   "method": "GET",
+   "path": "/v1/passages/{passage}",
+   "summary": "One passage again, under the same checks (for citations)",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "passage",
+     "in": "path",
+     "required": true,
+     "schema": "op.getPassage.parameter.passage"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getPassage.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getPassage.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.getPassage.200"
+    },
+    "404": {
+     "application/problem+json": "op.getPassage.404"
+    },
+    "503": {
+     "application/problem+json": "op.getPassage.503"
+    }
+   }
+  },
+  {
+   "id": "getOriginal",
+   "method": "GET",
+   "path": "/v1/objects/{object}/revisions/{revision}/content",
+   "summary": "The original of a revision, if the purpose allows it",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "object",
+     "in": "path",
+     "required": true,
+     "schema": "op.getOriginal.parameter.object"
+    },
+    {
+     "name": "revision",
+     "in": "path",
+     "required": true,
+     "schema": "op.getOriginal.parameter.revision"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getOriginal.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getOriginal.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/octet-stream": "op.getOriginal.200"
+    },
+    "404": {
+     "application/problem+json": "op.getOriginal.404"
+    },
+    "503": {
+     "application/problem+json": "op.getOriginal.503"
+    }
+   }
+  },
+  {
+   "id": "listStatements",
+   "method": "GET",
+   "path": "/v1/statements",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listStatements.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listStatements.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "status",
+     "in": "query",
+     "required": false,
+     "schema": "op.listStatements.parameter.status"
+    },
+    {
+     "name": "about",
+     "in": "query",
+     "required": false,
+     "schema": "op.listStatements.parameter.about"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listStatements.200"
+    }
+   }
+  },
+  {
+   "id": "createStatement",
+   "method": "POST",
+   "path": "/v1/statements",
+   "summary": "Create a statement; by people directly, by agents only as origin generated and status proposal",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.createStatement.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.createStatement.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.createStatement.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.createStatement.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.createStatement.201"
+    },
+    "400": {
+     "application/problem+json": "op.createStatement.400"
+    },
+    "403": {
+     "application/problem+json": "op.createStatement.403"
+    },
+    "503": {
+     "application/problem+json": "op.createStatement.503"
+    }
+   }
+  },
+  {
+   "id": "reviewStatement",
+   "method": "POST",
+   "path": "/v1/statements/{statement}/reviews",
+   "summary": "Second review by a person (not the author); raises status to reviewed or authoritative",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "statement",
+     "in": "path",
+     "required": true,
+     "schema": "op.reviewStatement.parameter.statement"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.reviewStatement.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.reviewStatement.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.reviewStatement.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.reviewStatement.200"
+    },
+    "403": {
+     "application/problem+json": "op.reviewStatement.403"
+    },
+    "409": {
+     "application/problem+json": "op.reviewStatement.409"
+    },
+    "503": {
+     "application/problem+json": "op.reviewStatement.503"
+    }
+   }
+  },
+  {
+   "id": "listSources",
+   "method": "GET",
+   "path": "/v1/sources",
+   "summary": "",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listSources.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listSources.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listSources.200"
+    }
+   }
+  },
+  {
+   "id": "configureSource",
+   "method": "POST",
+   "path": "/v1/sources",
+   "summary": "Configure a source with its rights mode and mappings",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.configureSource.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.configureSource.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.configureSource.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.configureSource.request"
+    }
+   },
+   "responses": {
+    "201": {
+     "application/json": "op.configureSource.201"
+    },
+    "400": {
+     "application/problem+json": "op.configureSource.400"
+    },
+    "403": {
+     "application/problem+json": "op.configureSource.403"
+    },
+    "503": {
+     "application/problem+json": "op.configureSource.503"
+    }
+   }
+  },
+  {
+   "id": "erase",
+   "method": "POST",
+   "path": "/v1/erasures",
+   "summary": "Erase objects for K17 (purpose audit); propagates to all derivatives",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.erase.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.erase.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.erase.parameter.Idempotency-Key"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.erase.request"
+    }
+   },
+   "responses": {
+    "202": {
+     "application/json": "op.erase.202"
+    },
+    "403": {
+     "application/problem+json": "op.erase.403"
+    },
+    "503": {
+     "application/problem+json": "op.erase.503"
+    }
+   }
+  },
+  {
+   "id": "lookupContact",
+   "method": "POST",
+   "path": "/v1/contact-lookup",
+   "summary": "Delivery handle for the contact on file of a customer reference (ADR-0027, K09 LLD 3.6); K01 only",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.lookupContact.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.lookupContact.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.lookupContact.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.lookupContact.200"
+    },
+    "404": {},
+    "403": {
+     "application/problem+json": "op.lookupContact.403"
+    }
+   }
+  },
+  {
+   "id": "lookupCredentials",
+   "method": "POST",
+   "path": "/v1/credential-lookup",
+   "summary": "Public credentials and domain kept in the CRM for a customer reference (ADR-0031, CRM store); k01-front only",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.lookupCredentials.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.lookupCredentials.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.lookupCredentials.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.lookupCredentials.200"
+    },
+    "403": {
+     "application/problem+json": "op.lookupCredentials.403"
+    }
+   }
+  },
+  {
+   "id": "redeemContact",
+   "method": "POST",
+   "path": "/v1/contact-lookup/redeem",
+   "summary": "Address behind a contact handle, once, for sending one one-time code (ADR-0030); k01-front only",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.redeemContact.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.redeemContact.parameter.Mycelvion-Run"
+    }
+   ],
+   "request": {
+    "required": true,
+    "content": {
+     "application/json": "op.redeemContact.request"
+    }
+   },
+   "responses": {
+    "200": {
+     "application/json": "op.redeemContact.200"
+    },
+    "403": {
+     "application/problem+json": "op.redeemContact.403"
+    },
+    "410": {}
+   }
+  },
+  {
+   "id": "health",
+   "method": "GET",
+   "path": "/v1/health",
+   "summary": "",
+   "security": [],
+   "parameters": [],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.health.200"
+    }
+   }
+  }
+ ],
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "k09-retrieval.RetrievalRequest": {
+    "type": "object",
+    "required": [
+     "query"
+    ],
+    "properties": {
+     "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000
+     },
+     "top_k": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "index",
+       "live"
+      ],
+      "default": "auto"
+     },
+     "spaces": {
+      "description": "Restrict to knowledge spaces (must be within the token's scope)",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "statements_only": {
+      "type": "boolean",
+      "default": false
+     },
+     "min_status": {
+      "$ref": "#/$defs/k09-retrieval.StatementStatus"
+     },
+     "languages": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z]{2}$"
+      }
+     },
+     "deadline_ms": {
+      "type": "integer",
+      "minimum": 200,
+      "maximum": 10000,
+      "default": 2000
+     }
+    }
+   },
+   "k09-retrieval.StatementStatus": {
+    "type": "string",
+    "enum": [
+     "proposal",
+     "proven",
+     "reviewed",
+     "authoritative",
+     "invalid",
+     "rejected"
+    ]
+   },
+   "op.retrieve.request": {
+    "$ref": "#/$defs/k09-retrieval.RetrievalRequest"
+   },
+   "k09-retrieval.RetrievalResult": {
+    "type": "object",
+    "required": [
+     "snapshot",
+     "completeness",
+     "evidence"
+    ],
+    "properties": {
+     "snapshot": {
+      "type": "object",
+      "required": [
+       "index_generation",
+       "deletion_watermark",
+       "policy_version"
+      ],
+      "properties": {
+       "index_generation": {
+        "type": "integer"
+       },
+       "deletion_watermark": {
+        "type": "integer"
+       },
+       "policy_version": {
+        "type": "string"
+       }
+      }
+     },
+     "completeness": {
+      "type": "string",
+      "enum": [
+       "complete",
+       "partial",
+       "unavailable"
+      ]
+     },
+     "missing_source_types": {
+      "description": "Only with partial; source standards that did not answer, without counts",
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "hybrid",
+       "fulltext"
+      ]
+     },
+     "evidence": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k09-retrieval.Evidence"
+      }
+     }
+    }
+   },
+   "k09-retrieval.Evidence": {
+    "type": "object",
+    "required": [
+     "passage",
+     "text",
+     "anchor",
+     "source",
+     "route",
+     "data_class",
+     "evidence"
+    ],
+    "properties": {
+     "passage": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "text": {
+      "type": "string"
+     },
+     "anchor": {
+      "$ref": "#/$defs/k09-retrieval.Anchor"
+     },
+     "title": {
+      "type": "string"
+     },
+     "source": {
+      "type": "object",
+      "required": [
+       "standard"
+      ],
+      "properties": {
+       "standard": {
+        "type": "string",
+        "enum": [
+         "graph",
+         "webdav",
+         "imap",
+         "git",
+         "s3",
+         "odata",
+         "rest",
+         "mcp"
+        ]
+       },
+       "link": {
+        "type": "string",
+        "format": "uri",
+        "description": "Link to the item in the source, if it has one"
+       },
+       "trust": {
+        "type": "string",
+        "enum": [
+         "internal",
+         "external"
+        ],
+        "description": "External when the source's trust is external or the item has an external author (ADR-0037); external content counts as untrusted input in agent sessions (K06, I-07)"
+       }
+      }
+     },
+     "route": {
+      "type": "string",
+      "enum": [
+       "index",
+       "live"
+      ]
+     },
+     "data_class": {
+      "type": "string"
+     },
+     "rights_version": {
+      "type": "integer"
+     },
+     "rights_check": {
+      "type": "string",
+      "enum": [
+       "index",
+       "live_check",
+       "live_search"
+      ],
+      "description": "How the person's right to read was established: indexed rights within the data class's maximum age, a live check in the person's context, or a live search (ADR-0035)"
+     },
+     "statement": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "status": {
+        "$ref": "#/$defs/k09-retrieval.StatementStatus"
+       }
+      }
+     },
+     "score": {
+      "type": "number"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k09-retrieval.Anchor": {
+    "type": "object",
+    "required": [
+     "object",
+     "revision"
+    ],
+    "properties": {
+     "object": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "revision": {
+      "type": "integer"
+     },
+     "start": {
+      "type": "integer",
+      "description": "Character offset in the extracted text"
+     },
+     "end": {
+      "type": "integer"
+     },
+     "page": {
+      "type": "integer"
+     },
+     "path": {
+      "type": "string",
+      "description": "Element path (e.g. sheet, slide, heading), if any"
+     }
+    }
+   },
+   "common.EvidenceRef": {
+    "description": "Reference to an entry in the evidence chain (K13).",
+    "type": "object",
+    "required": [
+     "sequence",
+     "hash"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "hash": {
+      "$ref": "#/$defs/common.Hash"
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "op.retrieve.200": {
+    "$ref": "#/$defs/k09-retrieval.RetrievalResult"
+   },
+   "common.Problem": {
+    "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
+    "type": "object",
+    "required": [
+     "type",
+     "title",
+     "status",
+     "code",
+     "retryable"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "format": "uri-reference"
+     },
+     "title": {
+      "type": "string"
+     },
+     "status": {
+      "type": "integer"
+     },
+     "detail": {
+      "type": "string",
+      "description": "General information only; the exact reason is in the evidence chain."
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "class": {
+      "type": "string",
+      "enum": [
+       "forbidden",
+       "halted",
+       "invalid",
+       "unavailable",
+       "conflict",
+       "internal"
+      ]
+     },
+     "retryable": {
+      "type": "boolean"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "origin": {
+      "$ref": "#/$defs/common.ProblemOrigin"
+     },
+     "hops": {
+      "description": "The way back from the origin, nearest to the origin first (ADR-0042). Only inside the installation; K01 removes origin and hops before an answer leaves it.\n",
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+       "$ref": "#/$defs/common.ProblemHop"
+      }
+     }
+    }
+   },
+   "common.ProblemCode": {
+    "description": "Stable error code <component>.<class>.<reason>; listed in the component's error catalogue.",
+    "type": "string",
+    "pattern": "^k[0-9]{2}\\.(forbidden|halted|invalid|unavailable|conflict|internal)\\.[a-z0-9_]+$"
+   },
+   "common.ProblemOrigin": {
+    "description": "The first cause of an error that was passed on (ADR-0042).",
+    "type": "object",
+    "required": [
+     "code"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     },
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "common.ProblemHop": {
+    "description": "One component that failed on the way back, as its caller saw it.",
+    "type": "object",
+    "required": [
+     "component",
+     "operation",
+     "code"
+    ],
+    "properties": {
+     "component": {
+      "description": "Workload name of the provider from its certificate, e.g. k13 or k09-connector-graph.",
+      "type": "string",
+      "pattern": "^k[0-9]{2}(-[a-z0-9]+)*$"
+     },
+     "operation": {
+      "description": "The operationId that was called.",
+      "type": "string",
+      "maxLength": 64
+     },
+     "code": {
+      "$ref": "#/$defs/common.ProblemCode"
+     }
+    }
+   },
+   "op.retrieve.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.retrieve.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.retrieve.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.retrieve.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.retrieve.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getPassage.200": {
+    "$ref": "#/$defs/k09-retrieval.Evidence"
+   },
+   "op.getPassage.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPassage.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPassage.parameter.passage": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getPassage.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getPassage.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getOriginal.200": {
+    "type": "string",
+    "contentMediaType": "application/octet-stream"
+   },
+   "op.getOriginal.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getOriginal.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getOriginal.parameter.object": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.getOriginal.parameter.revision": {
+    "type": "integer",
+    "minimum": 1
+   },
+   "op.getOriginal.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getOriginal.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k09-retrieval.Statement": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k09-retrieval.StatementNew"
+     },
+     {
+      "type": "object",
+      "required": [
+       "id",
+       "area",
+       "status",
+       "origin",
+       "created"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "area": {
+        "$ref": "#/$defs/common.Area"
+       },
+       "status": {
+        "$ref": "#/$defs/k09-retrieval.StatementStatus"
+       },
+       "origin": {
+        "type": "string",
+        "enum": [
+         "generated",
+         "human"
+        ]
+       },
+       "second_review": {
+        "type": "object",
+        "properties": {
+         "by": {
+          "type": "string"
+         },
+         "at": {
+          "$ref": "#/$defs/common.Timestamp"
+         }
+        }
+       },
+       "created": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "evidence": {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      }
+     }
+    ]
+   },
+   "k09-retrieval.StatementNew": {
+    "type": "object",
+    "required": [
+     "text",
+     "sources"
+    ],
+    "properties": {
+     "text": {
+      "type": "string",
+      "maxLength": 4000
+     },
+     "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2}$"
+     },
+     "sources": {
+      "description": "Supporting passages (mandatory)",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     },
+     "owners": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "valid_from": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "valid_until": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "relations": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "kind",
+        "statement"
+       ],
+       "properties": {
+        "kind": {
+         "type": "string",
+         "enum": [
+          "supports",
+          "contradicts",
+          "replaces",
+          "related"
+         ]
+        },
+        "statement": {
+         "$ref": "#/$defs/common.Id"
+        }
+       }
+      }
+     },
+     "scope": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "common.Timestamp": {
+    "description": "RFC 3339 in UTC with milliseconds.",
+    "type": "string",
+    "format": "date-time"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "op.listStatements.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k09-retrieval.Statement"
+    }
+   },
+   "op.listStatements.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listStatements.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listStatements.parameter.status": {
+    "$ref": "#/$defs/k09-retrieval.StatementStatus"
+   },
+   "op.listStatements.parameter.about": {
+    "type": "string",
+    "maxLength": 500
+   },
+   "op.createStatement.request": {
+    "$ref": "#/$defs/k09-retrieval.StatementNew"
+   },
+   "op.createStatement.201": {
+    "$ref": "#/$defs/k09-retrieval.Statement"
+   },
+   "op.createStatement.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createStatement.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createStatement.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createStatement.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.createStatement.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.createStatement.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.reviewStatement.request": {
+    "type": "object",
+    "required": [
+     "status",
+     "justification"
+    ],
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "reviewed",
+       "authoritative",
+       "rejected"
+      ]
+     },
+     "justification": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "op.reviewStatement.200": {
+    "$ref": "#/$defs/k09-retrieval.Statement"
+   },
+   "op.reviewStatement.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewStatement.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewStatement.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.reviewStatement.parameter.statement": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.reviewStatement.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.reviewStatement.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k09-retrieval.Source": {
+    "allOf": [
+     {
+      "$ref": "#/$defs/k09-retrieval.SourceNew"
+     },
+     {
+      "type": "object",
+      "required": [
+       "id",
+       "state"
+      ],
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "state": {
+        "type": "string",
+        "enum": [
+         "configured",
+         "syncing",
+         "ready",
+         "degraded",
+         "stopped"
+        ]
+       },
+       "last_sync": {
+        "$ref": "#/$defs/common.Timestamp"
+       },
+       "evidence": {
+        "$ref": "#/$defs/common.EvidenceRef"
+       }
+      }
+     }
+    ]
+   },
+   "k09-retrieval.SourceNew": {
+    "type": "object",
+    "required": [
+     "name",
+     "standard",
+     "rights_mode",
+     "area"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "standard": {
+      "type": "string",
+      "enum": [
+       "graph",
+       "webdav",
+       "imap",
+       "git",
+       "s3",
+       "odata",
+       "rest",
+       "mcp"
+      ]
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "rights_mode": {
+      "type": "string",
+      "enum": [
+       "taken_over",
+       "mapped",
+       "live_only",
+       "row_owner"
+      ]
+     },
+     "row_owner": {
+      "description": "For rights_mode row_owner (ADR-0023); the record field and the IdP attribute it matches",
+      "type": "object",
+      "required": [
+       "field",
+       "idp_attribute"
+      ],
+      "properties": {
+       "field": {
+        "type": "string"
+       },
+       "idp_attribute": {
+        "type": "string"
+       },
+       "special_fields": {
+        "description": "Fields with data class personal-special, never indexed",
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "live": {
+      "type": "boolean",
+      "default": true
+     },
+     "mapping": {
+      "description": "For rights_mode mapped; container (site, bucket, prefix, repository, entity set) to group ids",
+      "type": "object",
+      "additionalProperties": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "data_class_default": {
+      "type": "string"
+     },
+     "writers": {
+      "type": "string",
+      "enum": [
+       "curated",
+       "organisation",
+       "external"
+      ],
+      "default": "external",
+      "description": "Who can write into the source: a named group of editors (curated), any account of the organisation (organisation), or also people outside it, such as mail, ticket portals, guest or anonymous sharing (external). Mailboxes and containers with guest or anonymous sharing are always external (ADR-0037)"
+     },
+     "trust": {
+      "type": "string",
+      "enum": [
+       "internal",
+       "external"
+      ],
+      "default": "external",
+      "description": "Derived from writers for the rule of two in K06 (I-07): internal only when writers is curated or organisation. A configuration asking for internal with writers external is refused with 400 (ADR-0037)"
+     },
+     "max_rights_age": {
+      "type": "string",
+      "format": "duration",
+      "description": "May only be shorter than the data class limit in k03.catalogues.v1 (ADR-0035)"
+     },
+     "config_ref": {
+      "description": "Reference to the connector configuration in GitOps; secrets in K18",
+      "type": "string"
+     }
+    }
+   },
+   "op.listSources.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k09-retrieval.Source"
+    }
+   },
+   "op.listSources.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listSources.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.configureSource.request": {
+    "$ref": "#/$defs/k09-retrieval.SourceNew"
+   },
+   "op.configureSource.201": {
+    "$ref": "#/$defs/k09-retrieval.Source"
+   },
+   "op.configureSource.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.configureSource.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.configureSource.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.configureSource.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.configureSource.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.configureSource.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.erase.request": {
+    "type": "object",
+    "required": [
+     "objects",
+     "request"
+    ],
+    "properties": {
+     "request": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "objects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/common.Id"
+      }
+     }
+    }
+   },
+   "op.erase.202": {
+    "type": "object",
+    "properties": {
+     "evidence": {
+      "$ref": "#/$defs/common.EvidenceRef"
+     }
+    }
+   },
+   "op.erase.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.erase.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.erase.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.erase.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.erase.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
+   },
+   "op.lookupContact.request": {
+    "type": "object",
+    "required": [
+     "reference",
+     "channel"
+    ],
+    "properties": {
+     "reference": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "channel": {
+      "type": "string",
+      "enum": [
+       "email",
+       "sms"
+      ]
+     }
+    }
+   },
+   "op.lookupContact.200": {
+    "type": "object",
+    "required": [
+     "handle",
+     "masked",
+     "contact_hash"
+    ],
+    "properties": {
+     "handle": {
+      "type": "string",
+      "description": "Opaque, valid 10 minutes, usable once by K01"
+     },
+     "masked": {
+      "type": "string",
+      "description": "e.g. j***@e***.com"
+     },
+     "contact_hash": {
+      "type": "string",
+      "description": "Keyed hash of the contact on file; a change revokes platform credential bindings of the reference (ADR-0031, 4)"
+     }
+    }
+   },
+   "op.lookupContact.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.lookupContact.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.lookupContact.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.lookupCredentials.request": {
+    "type": "object",
+    "description": "Exactly one of reference (agent keys, enrolment, revocation) or credential_id (passkey sign-in with a discoverable credential, G-50). A lookup by credential_id also returns the reference the credential is bound to.\n",
+    "properties": {
+     "reference": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "credential_id": {
+      "type": "string",
+      "maxLength": 1024,
+      "description": "passkey credential id, base64url"
+     }
+    },
+    "oneOf": [
+     {
+      "required": [
+       "reference"
+      ]
+     },
+     {
+      "required": [
+       "credential_id"
+      ]
+     }
+    ],
+    "additionalProperties": false
+   },
+   "op.lookupCredentials.200": {
+    "type": "object",
+    "required": [
+     "credentials"
+    ],
+    "properties": {
+     "reference": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Only for a lookup by credential_id: the reference the credential is bound to"
+     },
+     "domain": {
+      "type": "string",
+      "description": "Customer domain for domain-bound agent keys, if kept"
+     },
+     "credentials": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "type",
+        "expires"
+       ],
+       "properties": {
+        "id": {
+         "type": "string"
+        },
+        "type": {
+         "type": "string",
+         "enum": [
+          "passkey",
+          "agent-key"
+         ]
+        },
+        "jwk": {
+         "type": "object",
+         "description": "agent-key"
+        },
+        "credential_id": {
+         "type": "string",
+         "description": "passkey, base64url"
+        },
+        "cose_key": {
+         "type": "string",
+         "description": "passkey public key, base64url COSE"
+        },
+        "expires": {
+         "type": "string",
+         "format": "date-time"
+        }
+       }
+      }
+     }
+    }
+   },
+   "op.lookupCredentials.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.lookupCredentials.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.lookupCredentials.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.redeemContact.request": {
+    "type": "object",
+    "required": [
+     "handle"
+    ],
+    "properties": {
+     "handle": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   },
+   "op.redeemContact.200": {
+    "type": "object",
+    "required": [
+     "channel",
+     "address"
+    ],
+    "properties": {
+     "channel": {
+      "type": "string",
+      "enum": [
+       "email",
+       "sms"
+      ]
+     },
+     "address": {
+      "type": "string",
+      "description": "E-mail address or E.164 number"
+     }
+    }
+   },
+   "op.redeemContact.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.redeemContact.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.redeemContact.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.health.200": {
+    "type": "object",
+    "required": [
+     "retrieval",
+     "index_generation"
+    ],
+    "properties": {
+     "retrieval": {
+      "type": "string",
+      "enum": [
+       "ready",
+       "halted",
+       "degraded"
+      ]
+     },
+     "index_generation": {
+      "type": "integer"
+     },
+     "deletion_watermark": {
+      "type": "integer"
+     }
+    }
+   }
+  }
+ }
+}

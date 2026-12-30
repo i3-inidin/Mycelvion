@@ -2,7 +2,7 @@
 # platform operations (K13, K14, K17, K18, system). Part 1 and the type rules are in
 # k13-event-types.yaml; both files together form the catalogue and share its version.
 contract: k13.event-types.v1
-version: 0.34.0
+version: 0.35.0
 licence: AGPL-3.0-only
 types:
   k13.timestamp:
@@ -20,19 +20,48 @@ types:
       from: { type: timestamp }
       to: { type: timestamp }
       includes_personal_parts: { type: boolean }
+  # One entry for every change of a halt and of its release (K14 LLD 3.7). The principal is who caused
+  # the change. Entries can arrive late, because K14 also works without K13; "at" says when the change
+  # took effect. What people write stays in K14, here is only its hash.
   k14.halt:
-    version: 1
+    version: 2
     writers: [k14]
     fields:
-      scope: { type: code, values: [agent, tool, action_type, task, token, key, installation] }
+      halt: { type: id }
+      change: { type: code, values: [ordered, active, returned, lapsed], note: "ordered waits for a second person" }
+      at: { type: timestamp }
+      scope: { type: code, values: [installation, area, agent, tool, action_type, task, token, key, system] }
       target: { type: ref }
-      second_person: { type: boolean }
+      effect: { type: code, values: [stop, read_only] }
+      reason:
+        type: code
+        values: [incident, misuse, test, report, other, evidence_missing, keys_unavailable, state_lost]
+      reason_hash: { type: hash }
+      second_person: { type: boolean, note: "the principal is the second person" }
+      review: { type: ref, note: "documented review instead of a second person" }
+      authority: { type: code, values: [decision, cached_role, rule, watcher], note: "watcher is K14 itself" }
+      decision: { type: id, note: "decision of K03; for a cached role the one it was taken from" }
   k14.release:
+    version: 2
+    writers: [k14]
+    fields:
+      halt: { type: id }
+      change: { type: code, values: [approved, observation, ended, lapsed], note: "approved waits for a second person" }
+      at: { type: timestamp }
+      observation_until: { type: timestamp }
+      second_person: { type: boolean, note: "the principal is the second person" }
+      automatic: { type: boolean, note: "a system halt whose signal has returned" }
+      justification_hash: { type: hash }
+      statement_hash: { type: hash, note: "over the signed release statement" }
+      decision: { type: id }
+  # Stands before entries that K14 could not forward in time.
+  k14.journal.gap:
     version: 1
     writers: [k14]
     fields:
-      halt: { type: ref }
-      observation_until: { type: timestamp }
+      from: { type: timestamp, note: "time of the oldest entry that had to wait" }
+      to: { type: timestamp, note: "when K13 took entries again" }
+      entries: { type: number }
   k17.access-request:
     version: 1
     writers: [k17]

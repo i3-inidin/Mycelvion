@@ -1,0 +1,9 @@
+# Errors of K15 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k15.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Observability has no errors of its own yet. Codes that every component has are in
+  error-reasons.yaml.
+errors: []

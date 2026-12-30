@@ -1,0 +1,168 @@
+// Package checks calls the units of a running stand as other components do, and reports everything
+// that is not as the design says. It knows no component: what a unit has to answer follows from the
+// contracts and from the state of the trust kernel.
+package checks
+
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/trial"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
+	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+)
+
+//go:embed generated/errors.reasons.v1.json
+var reasons string
+
+// Names returns every name a caller can have in a contract. The stand gives certificates to those
+// that have no unit yet, so that the checks can call as them.
+func Names() []string {
+	names := []string{"k01-front", "k01-voice", "k09-connector-files", "k11-adapter-files"}
+	for number := range 21 {
+		names = append(names, fmt.Sprintf("k%02d", number+1))
+	}
+	return names
+}
+
+// judge looks at the answer of a unit and says what is wrong with it. Allowed says whether the
+// contract names the caller; there is no refusal when the unit did what was asked.
+type judge func(allowed bool, refusal *problem.Problem) error
+
+// round is one call of every operation as every caller.
+type round struct {
+	stand  *containers.Stand
+	units  *installation.Installation
+	tokens client.Tokens
+	judge  judge
+
+	mu     sync.Mutex
+	calls  int
+	faults []error
+}
+
+// peer is a caller with its connections to one unit.
+type peer struct {
+	transport *http.Transport
+	catalogue *problem.Catalogue
+}
+
+// run calls the given units, all at the same time, and returns all faults together.
+func (r *round) run(ctx context.Context, units []installation.Unit) error {
+	var group sync.WaitGroup
+	for _, unit := range units {
+		group.Go(func() { r.unit(ctx, unit) })
+	}
+	group.Wait()
+	fmt.Printf("%d calls to %d units, %d faults\n", r.calls, len(units), len(r.faults))
+	if r.calls == 0 {
+		return errors.New("nothing was called")
+	}
+	return errors.Join(r.faults...)
+}
+
+// done counts a call and keeps its fault, if there is one.
+func (r *round) done(unit installation.Unit, what string, fault error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.calls++
+	if fault != nil {
+		r.faults = append(r.faults, fmt.Errorf("%s, %s: %w", unit.Name, what, fault))
+	}
+}
+
+// unit calls all operations of one unit as every component that may call them and as one that may
+// not.
+func (r *round) unit(ctx context.Context, unit installation.Unit) {
+	peers := map[string]*peer{}
+	defer func() {
+		for _, each := range peers {
+			each.transport.CloseIdleConnections()
+		}
+	}()
+	for _, name := range unit.Provides {
+		for _, operation := range r.units.Contract(name).Operations() {
+			if operation.Callers() == contract.External {
+				// Callers from outside prove themselves in ways that only K01 knows.
+				continue
+			}
+			for _, caller := range r.callers(unit, operation) {
+				var err error
+				if peers[caller] == nil {
+					peers[caller], err = r.peer(ctx, unit, caller)
+				}
+				if err == nil {
+					err = r.call(ctx, unit, operation, caller, peers[caller])
+				}
+				r.done(unit, operation.ID+" as "+caller, err)
+			}
+		}
+	}
+}
+
+// allows reports whether a caller may use an operation.
+func allows(operation *contract.Operation, caller string) bool {
+	return operation.Callers() == contract.Anonymous || operation.AllowsCaller(caller)
+}
+
+// callers returns every name that may call an operation, and one that may not.
+func (r *round) callers(unit installation.Unit, operation *contract.Operation) []string {
+	names := Names()
+	for _, each := range r.units.Units {
+		names = append(names, each.Workload)
+	}
+	slices.Sort(names)
+	var chosen []string
+	stranger := false
+	for _, name := range slices.Compact(names) {
+		switch {
+		case name == unit.Workload || name == containers.Authority:
+		case allows(operation, name):
+			chosen = append(chosen, name)
+		case !stranger:
+			chosen, stranger = append(chosen, name), true
+		}
+	}
+	return chosen
+}
+
+// peer lets the stand act as a caller of a unit.
+func (r *round) peer(ctx context.Context, unit installation.Unit, caller string) (*peer, error) {
+	own, err := r.stand.Identity(ctx, caller)
+	if err != nil {
+		return nil, err
+	}
+	component, _, _ := strings.Cut(caller, "-")
+	text := strings.Replace(reasons, `"errors.reasons.v1"`, `"`+component+`.errors.v1"`, 1)
+	catalogue, err := problem.Load(component, []byte(text))
+	if err != nil {
+		return nil, err
+	}
+	return &peer{transport: own.Transport(unit.Workload), catalogue: catalogue}, nil
+}
+
+// call calls one operation and judges the answer.
+func (r *round) call(
+	ctx context.Context, unit installation.Unit, operation *contract.Operation, caller string, as *peer,
+) error {
+	calls := client.New(client.Provider{
+		Workload: unit.Workload, Address: r.stand.Address(unit.Workload), Contract: operation.Contract(),
+	}, as.transport, as.catalogue, r.tokens)
+	ctx, cancel := callctx.With(ctx, callctx.NewCall("operations"))
+	defer cancel()
+	refusal, err := trial.Call(ctx, calls, operation)
+	if err != nil {
+		return err
+	}
+	return r.judge(allows(operation, caller), refusal)
+}

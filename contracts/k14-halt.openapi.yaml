@@ -5,10 +5,12 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.3.0"
-  description: "Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings\
-    \ use the state stream or poll; without a fresh state for 30 seconds they halt (fail-closed). Halting\
-    \ is not denying.\n"
+  version: "0.4.0"
+  description: >
+    Halt orders, releases and the halt state that every crossing follows (K14 LLD). Crossings use the
+    state stream or poll; without a current state for 30 seconds they halt (fail-closed). Halting is
+    not denying. The state is for components and names no people; halts with their authors, texts and
+    releases are for people, through K01.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -48,8 +50,8 @@ paths:
         - mtls: []
         - mtls: []
           accessToken: []
-      summary: All active halts with a state version
-      description: "All active halts with a state version."
+      summary: All halts in force with a state version
+      description: "All halts in force with a state version."
       parameters:
       - name: If-None-Match
         in: header
@@ -66,9 +68,11 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/State"
+                $ref: "k14-halt.schemas.yaml#/$defs/State"
         "304":
           description: Unchanged
+        "503":
+          $ref: "#/components/responses/Halted"
   /v1/state/stream:
     get:
       tags:
@@ -82,7 +86,7 @@ paths:
       description: >
         Server-Sent Events. The first event and every change is an event "state"; every 5 seconds an
         event "keepalive" carries the version of that state. A node of K14 that has lost the
-        majority ends its streams instead of keeping them alive.
+        majority sends neither and ends its streams, so everything it sends is current.
       responses:
         "200":
           description: Stream of state and keepalive events
@@ -95,13 +99,22 @@ paths:
                   $ref: "#/components/schemas/State"
                 keepalive:
                   $ref: "#/components/schemas/KeepAlive"
+        "503":
+          $ref: "#/components/responses/Halted"
   /v1/halts:
     get:
       tags:
       - Orders
       operationId: listHalts
-      description: "List halts. Returns: halts."
+      x-mycelvion-consumers:
+      - k01
+      summary: Halts, the newest first
+      description: >
+        Halts, the newest first, with those that ended in the last 90 days. K14 also asks K03 which halts
+        the person may order, so that they can still do it while K03 is away (K14 LLD 3.2).
       parameters:
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
       - name: state
         in: query
         required: false
@@ -112,6 +125,15 @@ paths:
           - active
           - observation
           - released
+          - lapsed
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 100
       responses:
         "200":
           description: Halts
@@ -120,17 +142,31 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Halt"
+                  $ref: "k14-halt.schemas.yaml#/$defs/Halt"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
     post:
       tags:
       - Orders
       operationId: orderHalt
+      x-mycelvion-consumers:
+      - k01
+      - k21
       security:
         - mtls: []
         - mtls: []
           accessToken: []
-      description: "Order halt. Returns: active (or pending a second person for installation scope)."
+      summary: Order a halt
+      description: >
+        Order a halt. It is in force when the answer arrives, except a halt of the installation without a
+        documented review: that one waits ten minutes for a second person, who confirms it or orders the
+        same. The answer to a repeat with the same key is the halt as it is now.
       parameters:
+      - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       - $ref: "#/components/parameters/Idempotency"
       requestBody:
@@ -138,27 +174,60 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/HaltOrder"
+              $ref: "k14-halt.schemas.yaml#/$defs/HaltOrder"
       responses:
         "201":
           description: Active (or pending a second person for installation scope)
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Halt"
+                $ref: "k14-halt.schemas.yaml#/$defs/Halt"
         "400":
           $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
+  "/v1/halts/{halt}":
+    get:
+      tags:
+      - Orders
+      operationId: getHalt
+      x-mycelvion-consumers:
+      - k01
+      summary: One halt with its signed release
+      description: "One halt with its signed release."
+      parameters:
+      - $ref: "#/components/parameters/Halt"
+      - $ref: "#/components/parameters/Purpose"
+      - $ref: "#/components/parameters/Run"
+      responses:
+        "200":
+          description: The halt
+          content:
+            application/json:
+              schema:
+                $ref: "k14-halt.schemas.yaml#/$defs/Halt"
+        "400":
+          $ref: "#/components/responses/Invalid"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Halted"
   "/v1/halts/{halt}/confirmations":
     post:
       tags:
       - Orders
       operationId: confirmHalt
+      x-mycelvion-consumers:
+      - k01
       summary: Second person confirms an installation halt
       description: "Second person confirms an installation halt."
       parameters:
       - $ref: "#/components/parameters/Halt"
+      - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       responses:
         "200":
@@ -166,20 +235,30 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Halt"
+                $ref: "k14-halt.schemas.yaml#/$defs/Halt"
+        "400":
+          $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Halted"
   "/v1/halts/{halt}/release":
     post:
       tags:
       - Orders
       operationId: releaseHalt
+      x-mycelvion-consumers:
+      - k01
       summary: Start the observation phase; installation scope needs two people
-      description: "Start the observation phase; installation scope needs two people."
+      description: >
+        Start the observation phase. A halt of the installation stays active until a second person has
+        released it too, within ten minutes; the longer of the two observation times counts. K18 signs
+        the release, so it waits as long as K18 is away. System halts only end by themselves.
       parameters:
       - $ref: "#/components/parameters/Halt"
+      - $ref: "#/components/parameters/Purpose"
       - $ref: "#/components/parameters/Run"
       requestBody:
         required: true
@@ -191,19 +270,25 @@ paths:
               - justification
               properties:
                 justification:
+                  description: Why the halt can end; stays in K14, only its hash is signed and proved
                   type: string
+                  minLength: 10
                   maxLength: 1000
                 observation_minutes:
+                  description: Without it, the time the operator has set for the scope
                   type: integer
-                  minimum: 0
+                  minimum: 1
                   maximum: 1440
+              additionalProperties: false
       responses:
         "200":
-          description: In observation (or pending a second person)
+          description: In observation (or still active until a second person releases it too)
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Halt"
+                $ref: "k14-halt.schemas.yaml#/$defs/Halt"
+        "400":
+          $ref: "#/components/responses/Invalid"
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
@@ -221,6 +306,12 @@ components:
       bearerFormat: JWT
       description: "Access token from K02 (audience = this component), DPoP-bound. Not needed for the halt state and stream, nor for halt orders by rule (K21), so K14 works while K02 is unavailable (ADR-0038)."
   parameters:
+    Purpose:
+      name: Mycelvion-Purpose
+      in: header
+      required: true
+      schema:
+        type: string
     Run:
       name: Mycelvion-Run
       in: header
@@ -233,6 +324,7 @@ components:
       required: true
       schema:
         type: string
+        minLength: 1
         maxLength: 128
     Halt:
       name: halt
@@ -260,116 +352,16 @@ components:
           schema:
             $ref: "common.yaml#/$defs/Problem"
     Halted:
-      description: "Halted, or a dependency (K13, K03, K14) unavailable; the caller must halt, not retry\
-        \ blindly"
+      description: "This node of K14 has no majority, or K02, K03 or K18 is needed and unavailable; the\
+        \ caller must halt, not retry blindly"
       content:
         application/problem+json:
           schema:
             $ref: "common.yaml#/$defs/Problem"
   schemas:
-    HaltOrder:
-      type: object
-      required:
-      - scope
-      - reason
-      - effect
-      properties:
-        scope:
-          type: string
-          enum:
-          - installation
-          - area
-          - agent
-          - tool
-          - action_type
-          - task
-          - token
-          - key
-          - system
-        target:
-          type: string
-        effect:
-          type: string
-          enum:
-          - stop
-          - read_only
-        reason:
-          type: object
-          required:
-          - code
-          properties:
-            code:
-              type: string
-              enum:
-              - incident
-              - misuse
-              - test
-              - evidence_missing
-              - keys_unavailable
-              - report
-              - other
-            text:
-              type: string
-              maxLength: 500
-        review_ref:
-          type: string
-          description: Documented review instead of a second person (installation scope)
-    Halt:
-      allOf:
-      - $ref: "#/components/schemas/HaltOrder"
-      - type: object
-        required:
-        - id
-        - state
-        - created
-        properties:
-          id:
-            $ref: "common.yaml#/$defs/Id"
-          state:
-            type: string
-            enum:
-            - pending
-            - active
-            - observation
-            - released
-          authors:
-            type: array
-            items:
-              type: string
-          created:
-            $ref: "common.yaml#/$defs/Timestamp"
-          observation_until:
-            $ref: "common.yaml#/$defs/Timestamp"
-          released:
-            $ref: "common.yaml#/$defs/Timestamp"
-    KeepAlive:
-      type: object
-      required:
-      - version
-      - issued
-      properties:
-        version:
-          type: integer
-          description: Version of the state that is still current
-        issued:
-          $ref: "common.yaml#/$defs/Timestamp"
+    # The bundler of the linter follows references to other files only in places it knows, and an
+    # extension such as x-mycelvion-events is none.
     State:
-      type: object
-      required:
-      - version
-      - issued
-      - halts
-      properties:
-        version:
-          type: integer
-        issued:
-          $ref: "common.yaml#/$defs/Timestamp"
-        evidence_chain:
-          type: string
-          enum:
-          - ok
-          - missing
-        halts:
-          type: array
-          items:
-            $ref: "#/components/schemas/Halt"
+      $ref: "k14-halt.schemas.yaml#/$defs/State"
+    KeepAlive:
+      $ref: "k14-halt.schemas.yaml#/$defs/KeepAlive"

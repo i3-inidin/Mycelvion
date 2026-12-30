@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.10 (`system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
+| **Version** | 30 Dec 2026, draft 0.11 (units and their names 1.1, leaf and `previous` defined exactly 2.1, reading without a token 5.1, error codes 7; `system.refused`, field types exact, who may name a principal without a token; personal rings per retention class, 2.3; writers need no K02 token in the contract either, `t.step` version 3 with `blocked`, `k18.secret`, ADR-0038; stage 2 type names aligned with `k13.event-types.v1`, `t.step` writer rule; `t.step` version 2, ADR-0034; guardians no longer write `t.step`, ADR-0033; restore with evidence epochs 6.1, verifier and audit package, ADR-0032; operator feature switches `k18.feature`, ADR-0028; person as reader of own runs 5.1, retention respects legal holds) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
+| **Contracts** | [`k13-evidence.openapi.yaml`](../../../contracts/k13-evidence.openapi.yaml) with [`k13-evidence.schemas.yaml`](../../../contracts/k13-evidence.schemas.yaml), [`k13-errors.yaml`](../../../contracts/k13-errors.yaml), [`evidence.proto`](../../../contracts/proto/mycelvion/k13/v1/evidence.proto), [`k13-events.asyncapi.yaml`](../../../contracts/k13-events.asyncapi.yaml), [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) and [`k13-event-types.operations.yaml`](../../../contracts/k13-event-types.operations.yaml) |
 
 ---
 
@@ -34,6 +34,17 @@ flowchart LR
 | Verifier | Independent verification of packages and log | Go, published as a separate program |
 
 **Language (ADR-0001):** Go, because Tessera and the tools for C2SP formats are available in Go. The hot path (acceptor) needs nothing that Go makes hard.
+
+### 1.1 Units and their names
+
+| Unit | Name in its certificate | Answers |
+|---|---|---|
+| `k13-acceptor` | `k13` | Everything of `k13.evidence.v1` that no other unit answers: writing, reading, proofs, the tree head, health |
+| `k13-checkpoint` | `k13-checkpoint` | The checkpoints (`/v1/checkpoints`) |
+| `k13-package` | `k13-package` | The audit packages (`/v1/audit-packages`) |
+| `k13-verifier` | none | Nothing; it runs outside the installation (5.3) |
+
+The unit that answers the main contract carries the component's number as its name, so that every writer checks for one name only (K22 LLD 3). The other units call the acceptor like any other component. Each has its own store: `k13-checkpoint` keeps the checkpoints it has signed apart from the log and its index, because whoever can change the log must not be able to change what the next tree is compared with.
 
 ---
 
@@ -65,13 +76,14 @@ flowchart LR
 | `type`, `version` | Event type from the `k13.event-types.v1` catalogue; determines the allowed `fields` |
 | `time` | Time of acceptance by K13 (not the caller's; the caller's time may appear as a field) |
 | `source` | Component from the mTLS certificate (issued by K22), never from the request. Writers need no K02 token (I-23); when a person or agent is behind the entry, their pseudonyms come from the forwarded token. Without a token only K02 and K14 may name a principal in the entry: K02 issues the tokens, and K14 works while K02 does not |
-| `area`, `run`, `purpose` | From the mandatory context |
+| `run`, `purpose` | From the mandatory context |
+| `area` | From the forwarded token; an entry without a token has none (L13-5) |
 | `principal`, `actor` | Pseudonyms from K02 (`sub`, `act`); never real names |
 | `fields` | Only the fields allowed for the type: references, hashes, results, rule and version information |
 | `personal_parts` | Encrypted data with a personal reference, separate per person concerned (2.3) |
-| `previous` | Hash of the previous entry; allows simple verification in a stream in addition to the Merkle tree |
+| `previous` | Leaf of the previous entry; allows simple verification in a stream in addition to the Merkle tree. The first entry of an epoch has the hash of the empty tree (SHA-256 of nothing) |
 
-The leaf in the Merkle tree is the hash over the canonical form of the entry (JSON per RFC 8785). Encrypted personal parts are included; after a key is destroyed, the hash stays the same.
+The leaf in the Merkle tree is the hash over the canonical form of the entry (JSON per RFC 8785), as RFC 9162, 2.1.1, defines it: SHA-256 over a zero byte and that form. Encrypted personal parts are included; after a key is destroyed, the hash stays the same. Sequence number, epoch and leaf are not part of the form: they follow from the entry's place and content. The canonical form has at most 65,535 bytes, the limit of a log entry in C2SP `tlog-tiles`.
 
 ### 2.2 Event types
 
@@ -103,7 +115,7 @@ Initial types (from HLD 3.1 to 3.4 and the K18 LLD):
 | `k18.journal.section`, `k18.key.*`, `k18.update`, `k18.restore`, `k18.remote-access` | K18 | As in contract `k18.events.v1` |
 | `k18.feature` | K18 | Operator feature switch: feature, areas, change (added, prepared, refused, second person waiting, activated, deactivated), state version, hashes of the warning shown and of the reason, jurisdictions considered; the acting person as a personal part (ADR-0028) |
 | `k18.secret` | K18 | Secret owner, name, version, change (created, rotated, read, refused, overlap ended, destroyed), reading workload; never the value (ADR-0038) |
-| `k14.halt`, `k14.release` | K14 | Scope, trigger, second person |
+| `k14.halt`, `k14.release`, `k14.journal.gap` | K14 | Halt, change and its time, scope, target, effect, reason code, what allowed it, second person; the gap stands before entries that K14 had to forward late |
 | `k17.access-request`, `k17.erasure` | K17 | Request, scope, destruction certificates |
 | `k22.certificate`, `k22.trust-bundle` | K22 | Certificate issued, renewed, refused, revoked or expired; bundle version and manifest hash |
 | `system.timestamp.gap` | K13 | Period without time stamp and reason |
@@ -181,12 +193,12 @@ On the customer's request, a witness outside our administration countersigns eve
 
 | Reader | What | Check |
 |---|---|---|
-| Components | Their own entries of a run (e.g. K11 for "unresolved") | mTLS, purpose |
+| Components | Their own entries of a run (e.g. K11 for "unresolved") | mTLS, purpose. Without a token a component sees only entries of which it is the source, and a search must name the run |
 | Internal audit, security | All entries of their areas without personal parts | K03, action `audit.read` on the area's `AuditScope` |
 | Employee representatives | Summaries and entries without personal parts | K03, role from K17 |
 | K17 | Personal parts for access requests and erasure | K03, request from K17 |
 | The person, through K01 | Entries of runs where they are principal ("my agents' activity", K01 LLD 3), with their own personal parts only | Person's token, purpose `personal-memory`; no administrator role reads through this path |
-| External verifiers | Checkpoints, tiles, audit packages | no rights needed for tiles without content; packages only with approval |
+| External verifiers | Checkpoints, proofs, tiles, audit packages | no rights needed for what holds only hashes; packages only with approval |
 
 The tiles contain only hashes. The entries themselves are stored separately and readable only through the API.
 
@@ -251,13 +263,16 @@ What happened in the lost range cannot be shown from the evidence chain. Effects
 
 ## 7. Failure cases
 
+The codes and the reaction to each are in [`k13-errors.yaml`](../../../contracts/k13-errors.yaml) and, for what every component has, in [`error-reasons.yaml`](../../../contracts/error-reasons.yaml).
+
 | Case | Behaviour |
 |---|---|
 | Unknown type or field | `k13.invalid.field` (400); the component counts as faulty, report to K15 |
+| Component that may not write the type, or that names a principal it has no token of | `k13.forbidden.denied` (403), with `system.refused` |
 | Mandatory context missing | `k13.invalid.context` (400) |
 | Log not writable | `k13.halted.log` (503); heartbeat to K14 reports `halted` |
 | K18 unreachable | Keep accepting entries without personal parts; with personal parts `k13.halted.keys` (503) |
-| Consistency proof fails | Immediate halt, report to K14 and K21, no further checkpoints |
+| Consistency proof fails, or an entry does not match its leaf | Immediate halt (`k13.halted.consistency`, 503), report to K14 and K21, no further checkpoints |
 | Time-stamping service unreachable | Keep working, add stamps later, `system.timestamp.gap` |
 | Restore lost entries | System halt until two people confirm a new epoch (6.1) |
 | Duplicate submission with different content | `k13.conflict.idempotency` (409) |
@@ -300,3 +315,4 @@ What happened in the lost range cannot be shown from the evidence chain. Effects
 | L13-2 | Retention class per event type | Every type `standard` (3 years) by default; the installation assigns types to `short` or `long` and sets the periods per legal situation; check with the first customer |
 | L13-3 | Time-stamping service: contract and costs | Provider rule decided (EU trusted list, SK ID Solutions as fallback); fix contract and quota before the pilot |
 | L13-4 | Witness at the customer as a product feature | Build only on demand |
+| L13-5 | Entries a component writes on its own account have no area, so area auditors do not see them (e.g. `w.ingest` for a source of one area) | Let the writer name the area when there is no token, checked against what it may write for; decide with the K09 write path |

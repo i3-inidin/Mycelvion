@@ -29,6 +29,13 @@ func TestBundleWithTheInstalledKeyIsAccepted(t *testing.T) {
 	}
 }
 
+func TestAnchorsCanBeGivenToOtherPrograms(t *testing.T) {
+	component := newIdentity(t, newAuthority(t, "acme"), "k13")
+	if !x509.NewCertPool().AppendCertsFromPEM(component.Trust().Anchors()) {
+		t.Errorf("no certificate in %q", component.Trust().Anchors())
+	}
+}
+
 func TestChangedBundlesAreRefused(t *testing.T) {
 	authority, other := newAuthority(t, "acme"), newAuthority(t, "acme")
 	signed, err := authority.Bundle(context.Background())

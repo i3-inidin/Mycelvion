@@ -1,0 +1,3 @@
+contracts/k12-experience.openapi.yaml -> src/api/generated/k12.experience.v1.json
+contracts/k12-events.asyncapi.yaml -> src/api/generated/k12.events.v1.json
+contracts/k12-errors.yaml -> src/api/generated/k12.errors.v1.json

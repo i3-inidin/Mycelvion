@@ -1,0 +1,47 @@
+# Errors of K14 besides the shared reasons (ADR-0042). Format: error-catalogue.schema.yaml.
+# Licence AGPL-3.0-only.
+x-mycelvion-contract: k14.errors.v1
+x-mycelvion-consumers: [all]
+version: 0.1.0
+description: >
+  Errors of the kill switch (K14 LLD 4). Codes that every component has are in error-reasons.yaml.
+errors:
+  - code: halted.no_majority
+    status: 503
+    title: Halted
+    retryable: true
+    reaction: halt
+    person_message: paused
+    admin_message: >
+      This node of K14 has no confirmation from the majority of the nodes, so it can neither vouch for
+      the halt state nor take an order. Check how many nodes run and the network between them. Without
+      a majority every crossing halts itself after 30 seconds.
+    alert: page
+  - code: conflict.halt_state
+    status: 409
+    title: The halt is in another state
+    reaction: abort
+    person_message: changed_meanwhile
+    admin_message: >
+      Only a pending halt can be confirmed and only an active one released. The halt has changed in the
+      meantime, or it is a system halt, which ends by itself as soon as its signal is back.
+    alert: none
+  - code: conflict.same_person
+    status: 409
+    title: A second person is needed
+    reaction: abort
+    person_message: not_allowed
+    admin_message: >
+      A halt of the installation and its release need two different people. The first one cannot
+      confirm themselves.
+    alert: none
+  - code: conflict.halt_limit
+    status: 409
+    title: Too many halts
+    reaction: abort
+    person_message: being_looked_at
+    admin_message: >
+      2,000 halts are in force, the most that every component can follow. Release those that are over,
+      or halt a wider scope: the area, the tool or the installation. A halt of the installation is
+      always possible.
+    alert: page
