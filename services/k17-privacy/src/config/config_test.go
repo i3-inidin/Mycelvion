@@ -1,0 +1,35 @@
+// Tests of the settings.
+
+package config_test
+
+import (
+	"testing"
+
+	settings "github.com/i3-inidin/Mycelvion/libs/go-service/config"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/config"
+)
+
+// read reads the given settings, by their names without the prefix.
+func read(values map[string]string) (config.Config, error) {
+	reader := settings.New("k17", func(name string) (string, bool) {
+		value, found := values[name[len("MYCELVION_K17_"):]]
+		return value, found
+	})
+	made := config.Read(reader)
+	return made, reader.Err()
+}
+
+func TestWhereK02AnswersQuestionsAboutPeople(t *testing.T) {
+	both := map[string]string{"K02_ADDRESS": "https://k02", "FACTS_ADDRESS": "https://directory"}
+	if made, err := read(both); err != nil || made.FactsAddress != "https://directory" {
+		t.Errorf("an own unit for the directory: %+v, %v", made, err)
+	}
+	delete(both, "FACTS_ADDRESS")
+	if made, err := read(both); err != nil || made.FactsAddress != "https://k02" {
+		t.Errorf("one unit for everything: %+v, %v", made, err)
+	}
+	both["FACTS_ADDRESS"] = "directory"
+	if _, err := read(both); err == nil {
+		t.Error("an address without https is accepted")
+	}
+}
