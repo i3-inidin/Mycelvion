@@ -107,6 +107,8 @@ K04 asks K03 about the entry with its kind, risk class, owner and responsible pe
 
 `GET /v1/check?kind=…&subject=…&version=…&area=…` returns `admitted`, the state, the limits, the hash of the manifest and a `max_age` of at most 60 s, less when the admission ends sooner. Callers may cache up to `max_age`; events invalidate earlier. Without a version the answer is about the admission in force. What is not registered, or never was proposed for the area, is answered with state `none`, not with an error: it is not admitted.
 
+The answer also names the origin of the version. K21 asks before an agent has to pass its tests again, and once more when no block was reported: an agent that is not admitted does not run, and one of origin `external` has no tests, so K04 blocks neither of them (3.2).
+
 Components ask on their own account with the purpose `system.admissions`, because the answer is the same whoever is behind the call. An instance that does not know the state of the platform (no current revocations of K02, no database) answers `halted` instead of guessing; the callers use what they have cached for at most 60 s and then halt (K03 LLD 9).
 
 ### 3.2 Revalidation (stage 2)

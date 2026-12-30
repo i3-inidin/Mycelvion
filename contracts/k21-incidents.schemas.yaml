@@ -45,7 +45,8 @@ $defs:
     description: >
       requested: asked for, not confirmed yet. done: in force; a notification is handed to K01 then, and
       whether somebody took it up says the state of the incident. failed: could not be carried out, which
-      is an incident of its own. ended: the halt was released, or the revalidation is over.
+      is an incident of its own unless there was nothing to block (k21.invalid.no_tests,
+      k21.conflict.not_admitted). ended: the halt was released, or the revalidation is over.
     type: string
     enum: [requested, done, failed, ended]
   IncidentState:

@@ -2,7 +2,7 @@
 # Licence AGPL-3.0-only.
 x-mycelvion-contract: k21.errors.v1
 x-mycelvion-consumers: [all]
-version: 0.3.0
+version: 0.4.0
 description: >
   Errors of reporting and incidents (K21 LLD 2). Codes that every component has are in
   error-reasons.yaml. The codes of a consequence that failed are noted on the incident as well.
@@ -26,6 +26,17 @@ errors:
       registration.
     evidence: true
     alert: page
+  - code: invalid.no_tests
+    status: 400
+    title: The agent has no tests here
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      The agent runs outside the platform, for example as the AI client of a person. K08 has no tests for
+      it, so K04 does not block it, and it may still run. Suspend its admission at K04 or halt it at K14 if
+      it must not.
+    evidence: true
+    alert: none
   - code: invalid.rule
     status: 400
     title: The rule cannot work
@@ -54,6 +65,17 @@ errors:
     admin_message: >
       The incident is closed, acknowledged already or in revalidation. Load the current state and decide
       again.
+    alert: none
+  - code: conflict.not_admitted
+    status: 409
+    title: The agent is not admitted
+    reaction: person
+    person_message: being_looked_at
+    admin_message: >
+      The admission of the agent is suspended or over, or it never had one. So the agent does not run, K04
+      leaves it as it is, and nothing was tested. Look at this incident before you admit the agent again;
+      after that somebody can ask for the revalidation once more.
+    evidence: true
     alert: none
   - code: conflict.rule_exists
     status: 409

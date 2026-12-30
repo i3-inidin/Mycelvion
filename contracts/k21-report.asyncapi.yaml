@@ -8,7 +8,7 @@ info:
   tags:
     - name: k21
       description: "K21 Reporting system"
-  version: 0.2.1
+  version: 0.2.2
   description: >
     What happens to incidents (K21 LLD 2), as CloudEvents 1.0. Each event is published after its entry
     in the evidence chain exists (outbox) and carries the entry's reference. Signals do not come over
@@ -100,8 +100,9 @@ components:
                         description: >
                           With requested, K01 or K04 is asked for it by this event. K04 answers with
                           k04.admission.changed, the state revalidation and the ID of the incident, also
-                          when the agent is blocked already. Halts are ordered at K14 by a call, and only
-                          their outcome is told here.
+                          when another incident blocks the agent already. K21 does not ask for an agent
+                          that is not admitted or has no tests, as the check of K04 says. Halts are ordered
+                          at K14 by a call, and only their outcome is told here.
                         allOf: [{ $ref: "k21-incidents.schemas.yaml#/$defs/ConsequenceState" }]
                       id:
                         description: Of the consequence

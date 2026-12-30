@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k21-incidents.openapi.yaml contracts/k21-incidents.schemas.yaml by tools/contracts/generate.py",
  "contract": "k21.incidents.v1",
- "version": "0.4.0",
+ "version": "0.4.1",
  "consumers": [
   "k01",
   "k08",
@@ -705,7 +705,7 @@
     ]
    },
    "k21-incidents.ConsequenceState": {
-    "description": "requested: asked for, not confirmed yet. done: in force; a notification is handed to K01 then, and whether somebody took it up says the state of the incident. failed: could not be carried out, which is an incident of its own. ended: the halt was released, or the revalidation is over.\n",
+    "description": "requested: asked for, not confirmed yet. done: in force; a notification is handed to K01 then, and whether somebody took it up says the state of the incident. failed: could not be carried out, which is an incident of its own unless there was nothing to block (k21.invalid.no_tests, k21.conflict.not_admitted). ended: the halt was released, or the revalidation is over.\n",
     "type": "string",
     "enum": [
      "requested",
