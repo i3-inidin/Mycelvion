@@ -13,3 +13,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Operations `recordRun` and `addFeedback`, each proven in the evidence chain before it is kept.
 - Personal store: a person lists, adds, changes and deletes what the assistant shall remember. Every entry is sealed
   with a key that only the token of the person opens.
+- Operation `recall`: what a person has said applies to a run, the entries for the customer first. The answer names
+  every level that could not be looked up, so that a store that stays closed never looks like an empty one.

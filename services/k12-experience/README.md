@@ -4,13 +4,13 @@
 
 Records what runs have shown and gives back what helps with a task. Design: [HLD](../../docs/components/K12-learning-loop/hld.md), [LLD](../../docs/components/K12-learning-loop/lld.md).
 
-Built so far: run records of the components, the feedback of a person about the result of their own run, and the personal store, in which a person keeps what the assistant shall remember for them. Every other operation answers `k12.unavailable.not_built`.
+Built so far: run records of the components, the feedback of a person about the result of their own run, and the personal store, in which a person keeps what the assistant shall remember for them and from which the assistant recalls it. Every other operation answers `k12.unavailable.not_built`.
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k12.experience.v1` | 0.5 | provided: `recordRun`, `addFeedback`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry` |
+| `k12.experience.v1` | 0.5 | provided: `recordRun`, `addFeedback`, `recall`, `listMyMemory`, `addInstruction`, `changeMyEntry`, `deleteMyEntry` |
 | `k12.events.v1` | 0.2 | published |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
@@ -20,7 +20,7 @@ The unit runs in a container with the other units of an installation. It needs K
 
 ## Test
 
-`go test ./...` in this directory, with Docker: the tests start PostgreSQL in a container. K02, K03, K13 and K18 are stand-ins. One test checks every operation of the contracts. The speed that LLD 5 promises is measured as well, but only without the race detector (`-race`), which makes everything several times slower; CI always uses it. Measured once on a CI runner, with all stand-ins on the same machine: 345 runs a second (promised: 200).
+`go test ./...` in this directory, with Docker: the tests start PostgreSQL in a container. K02, K03, K13 and K18 are stand-ins. One test checks every operation of the contracts. The speed that LLD 5 promises is measured as well, but only without the race detector (`-race`), which makes everything several times slower; CI always uses it. Measured once on a CI runner, with all stand-ins on the same machine: 345 runs a second (promised: 200); 95 of 100 recalls from a full store took 12 ms (promised: 100 ms).
 
 ## Configuration
 
@@ -40,7 +40,7 @@ What the callers get when something is missing:
 |---|---|
 | K13 | Nothing is recorded: `k12.halted.evidence` |
 | K03 | Nobody gets into a personal store: `k12.halted.provider`. Recording goes on |
-| K18 | The first record of an area or of a person in a year, and a correction, are refused, and personal stores stay closed: `k12.halted.keys`. A person can still delete an entry, and all other runs are recorded |
+| K18 | The first record of an area or of a person in a year, and a correction, are refused, and personal stores stay closed: `k12.halted.keys`. A recall names every level that it could not look up. A person can still delete an entry, and all other runs are recorded |
 | Database | Every operation answers `k12.unavailable.provider` |
 
 ## Security notes

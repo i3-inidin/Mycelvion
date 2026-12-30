@@ -34,10 +34,10 @@ type Memory struct {
 	Stores Stores
 }
 
-// Personal returns the handlers for the personal store.
+// Personal returns the handlers for the personal store, and the one that recalls from it.
 func Personal(memory Memory) server.Handlers {
 	return server.Handlers{
-		"listMyMemory": memory.list, "addInstruction": memory.add,
+		"recall": memory.recall, "listMyMemory": memory.list, "addInstruction": memory.add,
 		"changeMyEntry": memory.change, "deleteMyEntry": memory.remove,
 	}
 }
