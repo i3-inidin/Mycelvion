@@ -230,6 +230,10 @@ func TestConnectionsThatNoContractAllowsAreFaults(t *testing.T) {
 				"watches": [{"contract": "k05.events.v1", "subject": "mycelvion.k05.answers"}]}`,
 			"k06 is not a consumer of k05.events.v1",
 		},
+		"checks of files that nobody has": {
+			"k05-cache", strings.Replace(cache, `"memory"`, `"checks": [["/bin/check"]], "memory"`, 1),
+			"k05-cache/unit.json",
+		},
 		"field that nobody knows": {
 			"k06-controller", `{"unit": "k06-controller", "workload": "k06", "provides": ["k14.halt.v1"], "calls": [],
 				"replicas": 3}`, "k06-controller/unit.json",

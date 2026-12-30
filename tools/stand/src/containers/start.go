@@ -35,6 +35,9 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.prepare(); err != nil {
 		return err
 	}
+	if err := s.checkFiles(ctx); err != nil {
+		return err
+	}
 	if err := s.compose(ctx, "up", "--detach", "--wait", Authority); err != nil {
 		return err
 	}

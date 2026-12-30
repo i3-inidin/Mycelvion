@@ -168,11 +168,11 @@ func (s *Stand) enrol(ctx context.Context, workload, state string) (*identity.Id
 
 // compose runs Docker Compose with the file of the stand.
 func (s *Stand) compose(ctx context.Context, arguments ...string) error {
-	arguments = append([]string{"compose", "--progress", "plain", "--file", s.path("compose.json")}, arguments...)
-	command := exec.CommandContext(ctx, "docker", arguments...) //nolint:gosec // only our own arguments
+	given := append([]string{"compose", "--progress", "plain", "--file", s.path("compose.json")}, arguments...)
+	command := exec.CommandContext(ctx, "docker", given...) //nolint:gosec // only our own arguments
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {
-		return fmt.Errorf("docker %s: %w", strings.Join(arguments[:2], " "), err)
+		return fmt.Errorf("docker compose %s: %w", arguments[0], err)
 	}
 	return nil
 }
