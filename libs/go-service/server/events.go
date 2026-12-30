@@ -24,6 +24,43 @@ const (
 	gateInterval = time.Second
 )
 
+// place is the place of one request among the streams that a unit has at a time.
+type place struct {
+	streams chan struct{}
+	full    func() *problem.Problem
+	taken   bool
+}
+
+// TakeStream takes the place of the stream that a handler is going to return. A handler calls it before
+// it does what cannot be undone: otherwise the place is taken at its end, and then there may be none.
+func (r *Request) TakeStream() error {
+	if failure := r.place.take(); failure != nil {
+		return failure
+	}
+	return nil
+}
+
+// take takes the place, once.
+func (p *place) take() *problem.Problem {
+	if p.taken {
+		return nil
+	}
+	select {
+	case p.streams <- struct{}{}:
+		p.taken = true
+		return nil
+	default:
+		return p.full()
+	}
+}
+
+// giveBack frees the place of a request that has got no stream.
+func (p *place) giveBack() {
+	if p.taken {
+		<-p.streams
+	}
+}
+
 // Events writes to one stream. Several goroutines may use it at a time.
 type Events struct {
 	ctx       context.Context
@@ -125,7 +162,7 @@ func watch(ctx context.Context, gate Gate, call callctx.Call, end context.Cancel
 // stoppingKey is the key of the context that ends as soon as the unit is told to stop.
 type stoppingKey struct{}
 
-// stream runs the stream of an answer, for which process took a place. It returns the problem with
+// stream runs the stream of an answer, which has a place. It returns the problem with
 // which the stream ended, if there is one, and what could not be sent. A caller that has left gets
 // nothing any more, so what the stream says then is no failure.
 func (s *Server) stream(

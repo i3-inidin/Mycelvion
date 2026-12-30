@@ -199,7 +199,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.report(record, failure)
 }
 
-// process takes a request through all checks to its handler. Exactly one result is set.
+// process takes a request through all checks to its handler. Exactly one result is set. The answer has
+// a place among the streams if it is one.
 func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Problem) {
 	provided, operation, path := s.route(r)
 	if operation == nil {
@@ -227,22 +228,33 @@ func (s *Server) process(r *http.Request, record *Record) (*Answer, *problem.Pro
 	if !built {
 		return nil, s.settings.Catalogue.New("unavailable.not_built")
 	}
+	// Streams have their own limit, so that they cannot take the places of ordinary requests.
+	request.place = &place{streams: s.streams, full: func() *problem.Problem {
+		return s.settings.Catalogue.New("unavailable.overloaded")
+	}}
 	ctx, cancel := callctx.With(r.Context(), call)
 	defer cancel()
+	answer, failure := s.answer(ctx, handler, request)
+	if failure != nil || answer.Stream == nil {
+		request.place.giveBack()
+		return answer, failure
+	}
+	answer.call, answer.gate = call, s.gate(provided, operation)
+	return answer, nil
+}
+
+// answer runs a handler and checks what it returns.
+func (s *Server) answer(ctx context.Context, handler Handler, request *Request) (*Answer, *problem.Problem) {
 	answer, err := s.run(ctx, handler, request)
 	if err != nil {
 		return nil, s.failure(ctx, err)
 	}
-	if err := answer.prepare(operation); err != nil {
+	if err := answer.prepare(request.Operation); err != nil {
 		return nil, s.settings.Catalogue.New("internal.unexpected", problem.WithCause(err))
 	}
 	if answer.Stream != nil {
-		// Streams have their own limit, so that they cannot take the places of ordinary requests.
-		select {
-		case s.streams <- struct{}{}:
-			answer.call, answer.gate = call, s.gate(provided, operation)
-		default:
-			return nil, s.settings.Catalogue.New("unavailable.overloaded")
+		if failure := request.place.take(); failure != nil {
+			return nil, failure
 		}
 	}
 	return answer, nil

@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/catalogue"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/steps"
 )
 
 // Tokens are the tokens of a call.
@@ -27,6 +29,9 @@ type Vectors struct {
 // Carrier hands a call to the unit that calls the providers. Its errors are problems of K10, and their
 // codes say what failed (K10 LLD 1.2).
 type Carrier interface {
+	// Generate hands on every part of an answer as it comes and returns how the answer ended. An
+	// error of the function that takes the parts ends the call.
+	Generate(ctx context.Context, offer routing.Offer, question Question, take func(Part) error) (End, error)
 	Embed(ctx context.Context, offer routing.Offer, texts []string) (Vectors, error)
 }
 
@@ -57,9 +62,15 @@ type Budgets interface {
 	Release(ctx context.Context, id wire.ID)
 }
 
-// Chain writes what became of a call into the evidence chain: all entries or none.
+// Chain writes what became of a call into the evidence chain: all entries or none. The entry about the
+// step of an agent, if there is one, comes last.
 type Chain interface {
-	Prove(ctx context.Context, entries []Entry) ([]wire.EvidenceRef, error)
+	Prove(ctx context.Context, entries []Entry, step *steps.Entry) ([]wire.EvidenceRef, error)
+}
+
+// Catalogue has the providers and models of the installation, with the rules of an area.
+type Catalogue interface {
+	Read(ctx context.Context, area wire.Area) (*catalogue.View, error)
 }
 
 // Usage is what an answer has used, as the caller gets it.

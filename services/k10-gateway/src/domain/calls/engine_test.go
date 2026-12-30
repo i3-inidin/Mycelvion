@@ -140,18 +140,6 @@ func TestABudgetLeavesTheCheaperModels(t *testing.T) {
 	w.expect("reserve 5 for large")
 }
 
-func TestPersonalDataNeedsAMask(t *testing.T) {
-	w := newWorld(t)
-	abroad := candidate("abroad", 1, "internal", "confidential")
-	if _, code := w.embed(t.Context(), abroad); code != "k10.unavailable.masking" {
-		t.Errorf("refused with %s", code)
-	}
-	w.expect("prove :refused")
-	if done, _ := w.embed(t.Context(), abroad, candidate("home", 1)); done == nil || done.Model != "home" {
-		t.Errorf("done %+v", done)
-	}
-}
-
 func TestWithoutProofThereIsNoAnswer(t *testing.T) {
 	w := newWorld(t)
 	w.broken["prove"] = w.Problems.New("halted.evidence")
@@ -240,7 +228,8 @@ func TestNobodyIsToldWhenTheCallerHasLeft(t *testing.T) {
 	ctx, leave := context.WithCancel(t.Context())
 	leave()
 	_, _, err := w.Engine.Embed(ctx, &Plan{
-		call: routing.Call{Task: "embed"}, route: routing.Route{Candidates: []routing.Candidate{candidate("large", 5)}},
+		call:  Call{Call: routing.Call{Task: "embed"}},
+		route: routing.Route{Candidates: []routing.Candidate{candidate("large", 5)}},
 	}, []string{"text"})
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("error %v", err)

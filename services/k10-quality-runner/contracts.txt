@@ -1,0 +1,2 @@
+contracts/k10-model.openapi.yaml -> src/adapters/gateway/generated/k10.model.v1.json
+contracts/k10-errors.yaml -> src/api/generated/k10.errors.v1.json

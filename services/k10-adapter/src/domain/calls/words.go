@@ -19,13 +19,17 @@ var wordForm = regexp.MustCompile(`^[A-Za-z0-9_.\[\]-]{1,64}$`)
 
 // Reason returns what the error answer of a provider says in the form of names: the kind of the error
 // and the field it is about, such as " (invalid_request_error, messages)". The texts of a provider are
-// left out, because they can repeat the question; nothing usable gives an empty string.
-func Reason(answer []byte) string {
-	var document any
-	if err := json.Unmarshal(answer, &document); err != nil {
-		return ""
+// left out, because they can repeat the question; nothing usable gives an empty string. Some providers put
+// names beside the answer, such as into a header; those come first.
+func Reason(answer []byte, beside ...string) string {
+	var words []string
+	for _, each := range beside {
+		words = append(words, wordsOf(each)...)
 	}
-	words := wordsIn(document)
+	var document any
+	if err := json.Unmarshal(answer, &document); err == nil {
+		words = append(words, wordsIn(document)...)
+	}
 	if len(words) == 0 {
 		return ""
 	}
