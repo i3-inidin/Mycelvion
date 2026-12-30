@@ -122,7 +122,7 @@ func logged(ctx context.Context, stand *containers.Stand) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	line := url.Values{"query": {`{service_name=~".+"} | run="logs-kept"`}}
+	line := url.Values{"query": {`{service_name=~".+"} | run="` + brokenRun + `"`}}
 	found, err := ask(ctx, stand, collector, logStore, "/loki/api/v1/query_range?"+line.Encode())
 	return senders + found, err
 }

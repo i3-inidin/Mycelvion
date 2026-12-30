@@ -22,7 +22,8 @@ const (
 	firstReports = 90 * time.Second
 	// smuggled marks what a report brings along although it must not.
 	smuggled = "smuggled"
-	// brokenTrace is the trace of the broken unit.
+	// brokenRun and brokenTrace are the run and the trace that the broken unit reports about.
+	brokenRun   = "run-kept"
 	brokenTrace = "5b8efff798038103d269b633813fc60c"
 )
 
@@ -39,13 +40,13 @@ var broken = map[string]string{
 		"spans": [{"traceId": "` + brokenTrace + `", "spanId": "eee19b7ec3c1b174",
 			"name": "check", "kind": 2, "startTimeUnixNano": "NOW", "endTimeUnixNano": "NOW", "attributes": [
 				{"key": "operation", "value": {"stringValue": "a smuggled text"}},
-				{"key": "run", "value": {"stringValue": "traces-kept"}}, ` + forbidden + `],
+				{"key": "run", "value": {"stringValue": "` + brokenRun + `"}}, ` + forbidden + `],
 			"events": [{"name": "check", "timeUnixNano": "NOW", "attributes": [
 				{"key": "question", "value": {"stringValue": "smuggled"}}]}]}]}]}]}`,
 	"logs": `{"resourceLogs": [{"resource": ` + sender + `, "scopeLogs": [{"scope": ` + scope + `,
 		"logRecords": [{"timeUnixNano": "NOW", "body": {"stringValue": "check for smuggled@example.org"},
 			"attributes": [
-				{"key": "run", "value": {"stringValue": "logs-kept"}},
+				{"key": "run", "value": {"stringValue": "` + brokenRun + `"}},
 				{"key": "error", "value": {"stringValue": "refused p-smuggled000000000000000001"}},
 				` + forbidden + `]}]}]}]}`,
 }
@@ -62,8 +63,8 @@ const (
 // of the collector for everything it has taken away.
 var arrived = map[string][]string{
 	"metrics": {"metrics-kept", `"dropped":"4"`},
-	"traces":  {"traces-kept", `"dropped","value":{"intValue":"4"}`},
-	"logs":    {"logs-kept", `"dropped":"3"`},
+	"traces":  {brokenRun, `"dropped","value":{"intValue":"4"}`},
+	"logs":    {brokenRun, `"dropped":"3"`},
 }
 
 // alarming names the alerts that must arrive now: the one that is always there, one because the broken
@@ -72,7 +73,7 @@ var arrived = map[string][]string{
 var alarming = []string{"AlertsWork", "TelemetryDropped", "SeriousError"}
 
 // observed checks what K15 has after a while: reports of every unit, the alerts that follow from them, and
-// nothing of what a broken unit has smuggled in.
+// nothing of what a broken unit has smuggled in. Then the dashboards have to show it.
 func observed(ctx context.Context, stand *containers.Stand, units *installation.Installation) error {
 	for kind, report := range broken {
 		report = strings.ReplaceAll(report, "NOW", strconv.FormatInt(time.Now().UnixNano(), 10))
@@ -88,8 +89,13 @@ func observed(ctx context.Context, stand *containers.Stand, units *installation.
 			}
 		}
 		err = errors.Join(err, working(ctx, stand), look(ctx, stand, units))
+		var empty []string
+		if err == nil {
+			empty, err = shown(ctx, stand, units)
+		}
 		if err == nil || time.Now().After(end) {
-			fmt.Printf("telemetry of %d units, alerts: %v, faults: %v\n", len(units.Units), alerts, err)
+			fmt.Printf("telemetry of %d units, alerts: %v, panels with nothing to show: %q, faults: %v\n",
+				len(units.Units), alerts, empty, err)
 			return err
 		}
 		select {

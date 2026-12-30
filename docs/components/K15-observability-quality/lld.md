@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.9 (`k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
+| **Version** | 30 Dec 2026, draft 0.10 (the dashboards of `k15-dashboards`, 1.2, and how people reach them, L15-4; `k15-alerts` holds the alerts, 1.1 and 3; how an alert leaves the platform is open, L15-3; rules of the alerts, 3; level of an error and error of the clock, 2.1; the collector marks what it takes away, 2; the programs of K15 and their ways, 1.1; runs are no dimension of measurements; deviations, 8; names in telemetry as a contract, sender from its certificate; how a unit reports, names for log lines) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k15-telemetry.yaml`](../../../contracts/k15-telemetry.yaml), [`k15-quality.openapi.yaml`](../../../contracts/k15-quality.openapi.yaml), [`k15-events.asyncapi.yaml`](../../../contracts/k15-events.asyncapi.yaml) |
 
@@ -28,12 +28,20 @@ The programs that are not ours run as units behind companions ([K18 LLD](../K18-
 | Unit | Program in the smallest profile | Asked by |
 |---|---|---|
 | [`k15-collector`](../../../services/k15-collector/README.md) | OpenTelemetry Collector | every unit |
-| [`k15-metrics`](../../../services/k15-metrics/README.md) | Prometheus | `k15-collector` |
+| [`k15-metrics`](../../../services/k15-metrics/README.md) | Prometheus | `k15-collector`, `k15-dashboards` |
 | [`k15-alerts`](../../../services/k15-alerts/README.md) | Alertmanager | `k15-metrics` |
-| [`k15-logs`](../../../services/k15-logs/README.md) | Grafana Loki, one process | `k15-collector` |
-| [`k15-traces`](../../../services/k15-traces/README.md) | Grafana Tempo, one process | `k15-collector` |
+| [`k15-logs`](../../../services/k15-logs/README.md) | Grafana Loki, one process | `k15-collector`, `k15-dashboards` |
+| [`k15-traces`](../../../services/k15-traces/README.md) | Grafana Tempo, one process | `k15-collector`, `k15-dashboards` |
+| [`k15-dashboards`](../../../services/k15-dashboards/README.md) | Grafana | K01 (L15-4) |
 
 The collector brings every report to its store and keeps nothing itself. It has no queue and tries nothing twice: the unit gets the answer of the store. When the store is away or busy, the unit keeps its report and sends it again (2.1); what a store refuses is lost, and the unit counts it. So there is one place where telemetry waits, and one that counts what is lost.
+
+### 1.2 Dashboards
+
+A dashboard is a file of `k15-dashboards`, and the program changes and keeps nothing. Each answers one question: does the platform work (`overview`), how is one unit (`unit`), what has a run caused in all components (`run`), and how long does the platform take compared with the targets of the designs (`times`).
+
+- **People.** A panel can use only what the contract `k15.telemetry.v1` says is measured, and there is no person in it; CI checks it. A count of people comes from its component, for at least five of them (K15-D4), and gets its dashboard with the measurement.
+- **Access.** Whoever gets to the program is a viewer without a name and sees all of it. K01 decides who gets there. The review role of K17 sees only counts of at least five people, and a run is the doing of one, so this role must not get to `run` and to questions of its own.
 
 ---
 
@@ -131,6 +139,7 @@ Marker injection (content never reaches stores), alert rules with synthetic sign
 | L15-1 | Who receives alerts at site A/B/C | Defined per operating model in the service agreement |
 | L15-2 | Human rating of answer quality beyond test sets | Sampled review by owners in stage 2, aggregated only |
 | L15-3 | How an alert leaves the platform. K15 has no way outside (K18 LLD 6.3), so the person on duty hears nothing | One address per level that the operator sets, a mail server or a web hook, as the only way out of `k15-alerts`. The message names units, codes and numbers, never a person or content |
+| L15-4 | How people open the dashboards. K01 is a consumer of `k15-dashboards`, but its LLD has no way for a program that is not ours | A path of the web surface that K01 passes on to `k15-dashboards`, after its own check of the role and without its cookies and tokens; for the review role of K17 only the paths of dashboards without single runs |
 
 ---
 
@@ -140,6 +149,7 @@ What the code does differently from the sections above, and what it does not do 
 
 | Section | Deviation |
 |---|---|
+| 1 | No dashboard for the pilot targets and for the costs yet: nobody measures them. Nobody can open the dashboards, because K01 has no way to them (L15-4) |
 | 2 | Prometheus cannot thin out old measurements. It keeps every sample for 13 months, about 5 MB for a series |
 | 2, 3 | `TelemetryDropped` sees what the collector takes from measurements. Nothing asks the stores for lines and steps yet how much was dropped there |
 | 3 | No rule for what nobody measures yet: gaps in the time stamps of K13, the time to an answer per question class at K05, keys and external certificates that end |

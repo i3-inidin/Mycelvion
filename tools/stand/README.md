@@ -10,7 +10,7 @@ The stand knows no unit. It reads `services/*/unit.json` (contract `k18.unit.v1`
 |---|---|
 | `stand edges` | Shows who calls and follows whom. It fails when a description names a connection that the contracts do not allow |
 | `stand -tag <tag> start` | Lets every program that is not ours check its files, starts K22's development stand-in, gives the database and the event transport their certificates, creates databases and streams, and starts all units |
-| `stand check closed` | Calls every operation of every unit as every component that may call it and as one that may not, and every program as a component that does not use it, while the trust kernel is missing. Every answer must be a halt. The way that a program has to others must be shut to everyone else. Then it asks the stores of K15 whether they have something from every unit, and nothing of what a broken unit might send, and whether all rules of the alerts work and the right ones fire |
+| `stand check closed` | Calls every operation of every unit as every component that may call it and as one that may not, and every program as a component that does not use it, while the trust kernel is missing. Every answer must be a halt. The way that a program has to others must be shut to everyone else. Then it asks the stores of K15 whether they have something from every unit, and nothing of what a broken unit might send, whether all rules of the alerts work and the right ones fire, and whether the dashboards get an answer to every question of every panel |
 | `stand report` | Shows the state, the memory and the last messages of all containers |
 | `stand stop` | Ends everything and deletes what was stored |
 

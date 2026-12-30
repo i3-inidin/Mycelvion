@@ -13,7 +13,8 @@ Checks (each failure is printed as "path: message"):
    every ADR file is listed in docs/decisions/README.md and every listed ADR exists.
 8. Every service has a unit.json that matches contracts/k18-unit.schema.yaml and names its directory.
 9. The collector of K15 keeps exactly the names of contracts/k15-telemetry.yaml.
-10. The alert rules of K15 use only measurements and labels of that contract, and each has its tests.
+10. The alert rules and the dashboards of K15 use only measurements and labels of that contract, and
+   every alert has its tests.
 
 Usage: tools/check_contracts.py   Exit code 1 if any check fails. Licence: AGPL-3.0-only
 """
@@ -25,7 +26,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 import yaml
-from contracts import alert_rules
+from contracts import alert_rules, dashboards
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
@@ -226,6 +227,7 @@ def main() -> int:
     check_units()
     check_collector()
     alert_rules.check(ROOT, fail)
+    dashboards.check(ROOT, fail)
     for line in errors:
         print(line)
     print(f"{len(errors)} problem(s)" if errors else "contracts and documents: ok")

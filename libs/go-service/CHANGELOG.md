@@ -35,3 +35,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Fixed
 
 - A connection that is set up while a unit ends no longer holds it for 20 seconds.
+- `server.ListenPlain` answers the beginning of an HTTP/2 connection itself. A companion recorded it as a refused call.

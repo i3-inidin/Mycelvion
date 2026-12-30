@@ -15,9 +15,9 @@ import yaml
 UNIT = "services/k15-metrics"
 # A measurement in a rule: of every component (mycelvion_k.._ready), of one, or made by a rule (mycelvion:...).
 USED = re.compile(r"\bmycelvion(?:_k(?:\.\.|\d\d)_\w+|:[\w:]+)")
-LABELS = re.compile(r"(\w+)\s*(?:=~|!~|!=|=)\s*\"|\b(?:by|on|ignoring|without)\s*\(([^)]*)\)")
-# What Prometheus adds: the sender, its start, the range of a timer.
-KNOWN = {"__name__", "service_name", "instance", "job", "le", "dropped"}
+LABELS = re.compile(r"(\w+)\s*(?:=~|!~|!=|=)\s*[\"']|\b(?:by|on|ignoring|without)\s*\(([^)]*)\)")
+# What Prometheus adds: the sender, its start, the range of a timer, and what it says about alerts.
+KNOWN = {"__name__", "service_name", "instance", "job", "le", "dropped", "alertname", "alertstate", "level"}
 SUFFIXES = {"timer": ("_bucket", "_count", "_sum"), "counter": ("_total",), "level": ("",)}
 UNITS = {"s": "_seconds", "By": "_bytes"}
 LEVELS = {"none", "warning", "page"}
@@ -45,16 +45,20 @@ def unknown(expression: str, contract: dict, made: set[str]) -> list[str]:
     return found
 
 
+def rules(root: Path) -> list[tuple[Path, dict]]:
+    """Return all rules, each with the file it is in."""
+    paths = sorted((root / UNIT / "files/alerts").glob("*.yaml"))
+    return [(path, rule) for path in paths
+            for group in yaml.safe_load(path.read_text(encoding="utf-8"))["groups"] for rule in group["rules"]]
+
+
 def check(root: Path, fail: Callable[[Path, str], None]) -> None:
     """Check all rules and that each alert is once quiet and once firing in the tests."""
     contract = yaml.safe_load((root / "contracts/k15-telemetry.yaml").read_text(encoding="utf-8"))
-    paths = sorted((root / UNIT / "files/alerts").glob("*.yaml"))
-    rules = [(path, rule) for path in paths
-             for group in yaml.safe_load(path.read_text(encoding="utf-8"))["groups"] for rule in group["rules"]]
-    made = {rule["record"] for _, rule in rules if "record" in rule}
+    made = {rule["record"] for _, rule in rules(root) if "record" in rule}
     explained = (root / UNIT / "README.md").read_text(encoding="utf-8")
     quiet, firing = tested(root, fail)
-    for path, rule in rules:
+    for path, rule in rules(root):
         name = rule.get("alert") or rule["record"]
         for each in unknown(rule["expr"], contract, made):
             fail(path, f"{name}: nobody reports {each}")
