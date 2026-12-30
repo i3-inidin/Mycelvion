@@ -14,3 +14,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Access decisions of K03.
 - `trust.Connect`, which makes these connections from the settings of a unit.
 - Stand-ins for K02, K03 and K18, and a way to run a unit against all of them.
+- `Kernel.Guarded`: the settings of a server whose callers, halts and refusals the trust kernel decides.
+- Package `contracttest`: a check of every contract a unit provides, for the tests of each component.

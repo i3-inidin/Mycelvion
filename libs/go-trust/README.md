@@ -13,6 +13,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | `tokens` | Gets tokens for calls from K02, and has the verification keys and the cut-off list for those of callers |
 | `decision` | Asks K03 whether the person behind a call may do something |
 | `trusttest` | Stand-ins for K02, K03, K13, K14 and K18 in tests, and units that run against them |
+| `contracttest` | Checks that a unit fulfils every contract it provides, whether its operations are built or not |
 
 ## Contracts
 
@@ -60,4 +61,4 @@ Not a program.
 - The token of a person goes only where a contract takes one. K18 gets it only for the person's own rings.
 - The key that tokens are bound to is made at the start and never leaves the memory of the unit.
 - A denial of K03 is recorded by K03; the refusal carries that entry and gets no second one.
-- `trusttest` is only for tests; no service imports it outside of test files.
+- `trusttest` and `contracttest` are only for tests; no service imports them outside of test files.

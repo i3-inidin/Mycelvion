@@ -11,6 +11,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
@@ -104,6 +105,13 @@ func (k *Kernel) Verifier() *callctx.Verifier {
 func (k *Kernel) Decisions() *decision.Client {
 	calls := k.Client(decision.Provider(k.base.Settings.Address("K03_ADDRESS")))
 	return decision.NewClient(calls, k.base.Catalogue)
+}
+
+// Guarded returns the settings of a server above the trust kernel: K02 vouches for callers, K14
+// decides whether a call may start, and the reason of every refusal goes to K13. The gate is what
+// Halts returns, or nil for a component whose design names no halts.
+func (k *Kernel) Guarded(gate server.Gate, provided ...server.Provided) server.Settings {
+	return server.Settings{Provided: provided, Verifier: k.Verifier(), Gate: gate, Recorder: k.Evidence()}
 }
 
 // identity returns the client of K02, which needs no token.
