@@ -16,6 +16,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Stand-ins for K02, K03 and K18, and a way to run a unit against all of them.
 - `Kernel.Guarded`: the settings of a server whose callers, halts and refusals the trust kernel decides.
 - Package `contracttest`: a check of every contract a unit provides, for the tests of each component.
+- `keys.Service.CreateKey` for the purposes of K18 whose key exists only on request of the component.
+
+### Changed
+
+- `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
 
 ### Fixed
 

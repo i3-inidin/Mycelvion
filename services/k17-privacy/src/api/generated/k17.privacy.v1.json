@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k17-privacy.openapi.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k01",
   "k02",
@@ -341,10 +341,9 @@
    "id": "checkLegalHolds",
    "method": "GET",
    "path": "/v1/legal-holds",
-   "summary": "Active holds covering a person; called by K18 before a destruction and by K13 before retention ends",
+   "summary": "Active holds covering a person; a holder asks before it deletes, K18 before a destruction",
    "security": [
     [
-     "accessToken",
      "mtls"
     ]
    ],
