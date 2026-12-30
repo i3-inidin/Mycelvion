@@ -14,9 +14,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
-	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
 )
 
@@ -58,16 +56,8 @@ func TestANewPersonIsProvenThenAnnounced(t *testing.T) {
 func TestTheDatabaseDoesNotSayWhoSomebodyIs(t *testing.T) {
 	stage := start(t)
 	stage.observe(ada(true))
-	steps, err := postgres.Migrations()
-	if err != nil {
-		t.Fatal(err)
-	}
-	other, err := storetest.OpenWith(t, stage.Installation, stage.database, steps)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var content string
-	err = other.Read(t.Context(), func(tx pgx.Tx) error {
+	err := stage.inside().Read(t.Context(), func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), "SELECT string_agg(row_to_json(t)::text, '') FROM person t").Scan(&content)
 	})
 	if err != nil || !strings.Contains(content, issuer) {

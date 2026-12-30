@@ -24,21 +24,20 @@ const (
 
 // openIDMs opens every connection of the configuration over which people sign in, in their order. An
 // IDM that does not answer keeps nothing else from working, so it is a notice in the health report.
-func openIDMs(base *unit.Base, made *parts, connections []config.Connection) ([]*idm.Connection, error) {
-	var opened []*idm.Connection
-	for _, each := range connections {
+func openIDMs(base *unit.Base, made *parts) error {
+	for _, each := range made.connections {
 		if each.SignIn == nil {
 			continue
 		}
 		connection, err := idm.Open(settingsOf(each, made.address), made.keys.ExternalSigner(clientPurpose), base.Log)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		opened = append(opened, connection)
+		made.idms = append(made.idms, connection)
 		base.Health.AddNotice("sign-in over "+each.ID, connection.State)
 		base.Go("sign-in over "+each.ID, connection.Run)
 	}
-	return opened, nil
+	return nil
 }
 
 // settingsOf returns what the operator has decided for a connection, with the defaults of the contract.

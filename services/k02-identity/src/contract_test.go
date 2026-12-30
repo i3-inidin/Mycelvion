@@ -21,6 +21,7 @@ type facts struct {
 	State     string         `json:"state"`
 	Areas     []wire.Area    `json:"areas"`
 	Groups    []string       `json:"groups"`
+	Manager   wire.Pseudonym `json:"manager"`
 	Before    wire.Timestamp `json:"revoked_before"`
 }
 

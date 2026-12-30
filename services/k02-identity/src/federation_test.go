@@ -5,6 +5,7 @@ package main
 import (
 	"crypto/rand"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -20,17 +21,24 @@ import (
 // connected returns a configuration in which people sign in at an IDM over K01.
 func connected(t *testing.T, issuer, anchor string) string {
 	t.Helper()
+	return connectedWith(t, issuer, anchor, nil)
+}
+
+// connectedWith does the same, with more about the connection.
+func connectedWith(t *testing.T, issuer, anchor string, more map[string]any) string {
+	t.Helper()
+	connection := map[string]any{
+		"id": "staff", "issuer": issuer,
+		"areas": []map[string]string{
+			{"group": "g-works", "area": "works"}, {"group": "g-trade", "area": "trade"},
+		},
+		"sign_in": map[string]any{
+			"client_id": "mycelvion", "trust_anchor": anchor, "allowed_groups": []string{"g-staff"},
+		},
+	}
+	maps.Copy(connection, more)
 	text, err := json.Marshal(map[string]any{
-		"areas": []string{"trade", "works"},
-		"connections": []any{map[string]any{
-			"id": "staff", "issuer": issuer,
-			"areas": []map[string]string{
-				{"group": "g-works", "area": "works"}, {"group": "g-trade", "area": "trade"},
-			},
-			"sign_in": map[string]any{
-				"client_id": "mycelvion", "trust_anchor": anchor, "allowed_groups": []string{"g-staff"},
-			},
-		}},
+		"areas": []string{"trade", "works"}, "connections": []any{connection},
 		"clients": []any{map[string]any{
 			"name": "k01", "redirects": []string{home}, "scopes": []string{"read:knowledge", "read:model"},
 		}},

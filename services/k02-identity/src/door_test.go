@@ -37,18 +37,26 @@ type door struct {
 	verifier string
 }
 
-// newDoor runs the unit with an IDM.
-func newDoor(t *testing.T, there *idmtest.IDM) *door {
+// newDoor runs the unit with an IDM. More is what the configuration says about the connection besides
+// the sign-in.
+func newDoor(t *testing.T, there *idmtest.IDM, more map[string]any) *door {
 	t.Helper()
-	made := &door{stage: startWith(t, connected(t, there.Address, there.Anchor)), idm: there}
+	made := &door{stage: startWith(t, connectedWith(t, there.Address, there.Anchor, more)), idm: there}
 	made.own, made.verifier = made.key(), rand.Text()+rand.Text()
 	return made
 }
 
+// openDoor returns a door at which somebody has signed in at the IDM.
 func openDoor(t *testing.T) *door {
 	t.Helper()
+	return openDoorWith(t, nil)
+}
+
+// openDoorWith does the same, with more about the connection.
+func openDoorWith(t *testing.T, more map[string]any) *door {
+	t.Helper()
 	there := idmtest.New(t)
-	made := newDoor(t, there)
+	made := newDoor(t, there, more)
 	made.wait("the connection to the IDM", func() bool { return made.idms[0].State() == nil })
 	keys, err := made.clientKeys(servicetest.Run(t))
 	if err != nil {
@@ -150,7 +158,7 @@ func (s *stage) outside() map[string]http.RoundTripper {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	return map[string]http.RoundTripper{outside.Host: edge{s.stranger(), inside.Host}}
+	return map[string]http.RoundTripper{outside.Host: edge{s.stranger("k02"), inside.Host}}
 }
 
 // signIn takes a browser all the way and returns what K01 reads when it comes back.

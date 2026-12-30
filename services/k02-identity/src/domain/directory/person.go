@@ -27,9 +27,11 @@ const (
 
 var (
 	// ErrUnusable is wrapped by the reason why something the IDM says cannot be used.
-	ErrUnusable = errors.New("the IDM's answer about a person cannot be used")
+	ErrUnusable = errors.New("what the IDM says cannot be used")
 	// ErrUnknown says that the directory has no such person.
 	ErrUnknown = errors.New("no such person")
+	// ErrKnown says that the IDM has created somebody whom it had created already.
+	ErrKnown = errors.New("the person is known already")
 	// ErrInactive says that a person may not use the platform, whatever a sign-in at the IDM says.
 	ErrInactive = errors.New("the person is suspended or has left")
 	// ErrNotAllowed says that somebody is in none of the groups that let people in with a sign-in.
@@ -72,10 +74,11 @@ type Names struct {
 	Email   string `json:"email,omitzero"`
 }
 
-// SealedNames are the names of one person under a data key that is only for this person.
+// SealedNames are the names of one person under a data key that is only for this person. Index finds
+// the person by their user name and says nothing else about it.
 type SealedNames struct {
-	Key           wire.KeyRef
-	Wrapped, Data []byte
+	Key                  wire.KeyRef
+	Wrapped, Data, Index []byte
 }
 
 // Person is what the directory knows about a person.
@@ -89,11 +92,19 @@ type Person struct {
 	// Groups are the IDM's immutable identifiers, in their order.
 	Groups []string
 	Names  *SealedNames
+	// Manager is the person's manager at the same IDM (ADR-0026), or empty.
+	Manager wire.Pseudonym
 	// RevokedBefore makes tokens invalid that go back to an earlier sign-in; zero means none.
 	RevokedBefore time.Time
 	// Version counts the changes; AsOf is the time of the database at which all this was true.
-	Version int64
-	AsOf    time.Time
+	Version          int64
+	Created, Updated time.Time
+	AsOf             time.Time
+}
+
+// Left reports whether the person is not at the IDM any more.
+func (p *Person) Left() bool {
+	return p.State == Deprovisioned || p.State == Erased
 }
 
 // Observation is what an IDM says about a person at one moment.
@@ -106,10 +117,28 @@ type Observation struct {
 	Groups []string
 }
 
+// check returns why a subject cannot be used.
+func (s Subject) check() error {
+	if s.Issuer == "" || !usable(s.ID, maxSubject) {
+		return fmt.Errorf("subject: %w", ErrUnusable)
+	}
+	return nil
+}
+
+// check returns why names cannot be used.
+func (n Names) check() error {
+	for _, name := range []string{n.Display, n.User, n.Email} {
+		if len(name) > maxName || !utf8.ValidString(name) {
+			return fmt.Errorf("name: %w", ErrUnusable)
+		}
+	}
+	return nil
+}
+
 // check returns why an observation cannot be used. The text names the part and never its value.
 func (o Observation) check() error {
-	if o.Subject.Issuer == "" || !usable(o.Subject.ID, maxSubject) {
-		return fmt.Errorf("subject: %w", ErrUnusable)
+	if err := o.Subject.check(); err != nil {
+		return err
 	}
 	if len(o.Groups) > maxGroups {
 		return fmt.Errorf("%d groups: %w", len(o.Groups), ErrUnusable)
@@ -119,12 +148,7 @@ func (o Observation) check() error {
 			return fmt.Errorf("identifier of a group: %w", ErrUnusable)
 		}
 	}
-	for _, name := range []string{o.Names.Display, o.Names.User, o.Names.Email} {
-		if len(name) > maxName || !utf8.ValidString(name) {
-			return fmt.Errorf("name: %w", ErrUnusable)
-		}
-	}
-	return nil
+	return o.Names.check()
 }
 
 // usable reports whether a text can be an identifier.

@@ -18,10 +18,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
-	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/idm/idmtest"
-	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/api"
 )
 
@@ -170,14 +168,7 @@ func TestAfterTheSignOutNothingGoesOn(t *testing.T) {
 
 func TestASessionEndsByItself(t *testing.T) {
 	door, ctx := openDoor(t), servicetest.Run(t)
-	steps, err := postgres.Migrations()
-	if err != nil {
-		t.Fatal(err)
-	}
-	database, err := storetest.OpenWith(t, door.Installation, door.database, steps)
-	if err != nil {
-		t.Fatal(err)
-	}
+	database := door.inside()
 	for name, change := range map[string]struct {
 		statement string
 		failure   string
@@ -258,7 +249,7 @@ func TestK02SaysWhatAClientHasToKnow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := stage.stranger().RoundTrip(request)
+	response, err := stage.stranger("k02").RoundTrip(request)
 	if err != nil {
 		t.Fatal(err)
 	}

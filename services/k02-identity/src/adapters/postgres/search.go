@@ -1,0 +1,86 @@
+// How the IDM finds its people here (K02 LLD 6.1).
+
+package postgres
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k02-identity/src/domain/directory"
+)
+
+// The people of an issuer who have not left.
+const (
+	present       = "WHERE issuer = $1 AND state IN ('active', 'suspended')"
+	countPeople   = "SELECT count(*) FROM person " + present
+	listPeople    = person + present + " ORDER BY pseudonym OFFSET $2 LIMIT $3"
+	peopleByIndex = person + present + " AND user_index = $2 ORDER BY pseudonym"
+)
+
+// userIndex is the name of the only search index.
+const userIndex = "user_name"
+
+// Indexed implements directory.People.
+func (d *Directory) Indexed(ctx context.Context, issuer string, index []byte) (found []directory.Person, err error) {
+	err = d.store.Read(ctx, func(tx pgx.Tx) (err error) {
+		found, err = people(ctx, tx, peopleByIndex, issuer, index)
+		return err
+	})
+	return found, err
+}
+
+// List implements directory.People.
+func (d *Directory) List(
+	ctx context.Context, issuer string, page directory.Page,
+) (found []directory.Person, total int, err error) {
+	err = d.store.Read(ctx, func(tx pgx.Tx) (err error) {
+		if err := tx.QueryRow(ctx, countPeople, issuer).Scan(&total); err != nil {
+			return err
+		}
+		found, err = people(ctx, tx, listPeople, issuer, page.Skip, page.Limit)
+		return err
+	})
+	return found, total, err
+}
+
+// people returns everybody whom a query finds.
+func people(ctx context.Context, tx pgx.Tx, query string, arguments ...any) ([]directory.Person, error) {
+	rows, err := tx.Query(ctx, query, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (directory.Person, error) { return scanPerson(row) })
+}
+
+// IndexKey keeps the wrapped key of the search index. It implements names.IndexKey.
+type IndexKey struct{ store *store.Store }
+
+// NewIndexKey returns the key in a database.
+func NewIndexKey(database *store.Store) *IndexKey {
+	return &IndexKey{store: database}
+}
+
+// Load implements names.IndexKey.
+func (k *IndexKey) Load(ctx context.Context) (key wire.KeyRef, wrapped []byte, err error) {
+	err = k.store.Read(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, "SELECT key, wrapped FROM index_key WHERE name = $1", userIndex).Scan(&key, &wrapped)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil, nil
+	}
+	return key, wrapped, err
+}
+
+// Store implements names.IndexKey.
+func (k *IndexKey) Store(ctx context.Context, key wire.KeyRef, wrapped []byte) error {
+	return k.store.Write(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx,
+			"INSERT INTO index_key (name, key, wrapped) VALUES ($1, $2, $3) ON CONFLICT (name) DO NOTHING",
+			userIndex, string(key), wrapped)
+		return err
+	})
+}

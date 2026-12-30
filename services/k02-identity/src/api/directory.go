@@ -53,6 +53,7 @@ type principalFacts struct {
 	State         directory.State `json:"state"`
 	Areas         []wire.Area     `json:"areas"`
 	Groups        []string        `json:"groups"`
+	Manager       wire.Pseudonym  `json:"manager,omitzero"`
 	RevokedBefore wire.Timestamp  `json:"revoked_before,omitzero"`
 	AsOf          wire.Timestamp  `json:"as_of"`
 }
@@ -80,7 +81,7 @@ func facts(
 	}
 	answer := &principalFacts{
 		Principal: principal, Kind: "person", State: person.State,
-		Areas: person.Areas, Groups: person.Groups, AsOf: wire.At(person.AsOf),
+		Areas: person.Areas, Groups: person.Groups, Manager: person.Manager, AsOf: wire.At(person.AsOf),
 	}
 	if !person.RevokedBefore.IsZero() {
 		answer.RevokedBefore = wire.At(person.RevokedBefore)
