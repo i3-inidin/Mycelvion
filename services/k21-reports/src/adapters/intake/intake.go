@@ -82,6 +82,9 @@ type Taker interface {
 	Halted(ctx context.Context, halt wire.ID, inForce bool) error
 	// Admitted takes that an agent has to pass its tests again, or that this is over.
 	Admitted(ctx context.Context, said desk.Admission) error
+	// Lasts takes until when an admission lasts, and Withdrawn that it has ended before.
+	Lasts(ctx context.Context, term desk.Term) error
+	Withdrawn(ctx context.Context, admission, entry wire.ID) error
 	// Passed takes that an agent has passed its tests.
 	Passed(ctx context.Context, incident, entry wire.ID, passed time.Time) error
 	// Met takes that something has been done that had to be done.

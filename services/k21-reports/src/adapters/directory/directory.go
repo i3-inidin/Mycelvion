@@ -1,5 +1,5 @@
 // Package directory asks who answers for an agent or a tool (K21 LLD 2, step 4): K02 knows it for agents,
-// K04 for tools. K02 also knows which entry of the registry an agent has.
+// K04 for tools and for every entry of the registry. K02 also knows which entry an agent has.
 package directory
 
 import (
@@ -104,6 +104,20 @@ func (d *Directory) Entry(ctx context.Context, agent wire.Pseudonym) (wire.ID, e
 		return "", nil
 	}
 	return entry, nil
+}
+
+// Keepers implements desk.Directory.
+func (d *Directory) Keepers(ctx context.Context, entry wire.ID) (incidents.Answerable, error) {
+	call, _ := callctx.From(ctx)
+	call.Token, call.Purpose = nil, registryPurpose
+	ctx, cancel := callctx.With(ctx, call)
+	defer cancel()
+	var found answering
+	input := client.Input{Path: map[string]string{"entry": string(entry)}}
+	if _, err := d.entries.Call(ctx, "getEntry", input, &found); err != nil {
+		return incidents.Answerable{}, err
+	}
+	return summary([]answering{found}), nil
 }
 
 // agent asks K02 about an agent. It returns nil for one that K02 does not know.

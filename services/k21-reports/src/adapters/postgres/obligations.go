@@ -18,19 +18,26 @@ import (
 // The statements about obligations.
 const (
 	dropLater     = "DELETE FROM obligation WHERE kind = $1 AND reference = $2 AND state = 'open' AND due > $3"
-	oweObligation = `INSERT INTO obligation (id, kind, reference, incident, state, due)
-VALUES ($1, $2, $3, $4, 'open', $5) ON CONFLICT (kind, reference) WHERE state = 'open' DO NOTHING`
+	oweObligation = `INSERT INTO obligation (id, kind, reference, incident, content, state, due)
+VALUES ($1, $2, $3, nullif($4, ''), $5, 'open', $6) ON CONFLICT (kind, reference) WHERE state = 'open' DO NOTHING`
 	meetObligation = "UPDATE obligation SET state = 'met' WHERE kind = $1 AND reference = $2 AND state = 'open'"
 	missObligation = "UPDATE obligation SET state = 'missed' WHERE id = $1 AND state = 'open'"
 
-	obligationParts = `SELECT o.id, o.kind, o.reference, o.state, o.due, i.content
-FROM obligation o JOIN incident i ON i.id = o.incident`
+	obligationParts = `SELECT o.id, o.kind, o.reference, o.state, o.due, coalesce(i.content, o.content)
+FROM obligation o LEFT JOIN incident i ON i.id = o.incident`
 	oneObligation   = obligationParts + " WHERE o.id = $1"
-	listObligations = obligationParts + ` WHERE o.state = $1 AND coalesce(i.content ->> 'area', $2) = $2
+	listObligations = obligationParts + ` WHERE o.state = $1
+  AND coalesce(i.content ->> 'area', o.content ->> 'area', $2) = $2
   AND (o.due, o.id) > ($3::timestamptz, $4::text) ORDER BY o.due, o.id LIMIT $5`
 
 	openAbout = "SELECT id FROM incident WHERE content ->> 'agent' = $1 AND state <> 'closed' ORDER BY id"
 )
+
+// whose is what an obligation says itself when it follows from no incident, in the form of an incident.
+type whose struct {
+	Area   wire.Area        `json:"area,omitzero"`
+	Owners []wire.Pseudonym `json:"owners"`
+}
 
 // Owe implements desk.Debts. An obligation with an earlier day takes the place of the one before. The work
 // planned for that one stays and will find nothing: to move it could wait for an instance that waits for
@@ -40,7 +47,15 @@ func (l *ledger) Owe(ctx context.Context, owed obligations.Obligation) error {
 	if _, err := l.tx.Exec(ctx, dropLater, kind, owed.Reference, due); err != nil {
 		return err
 	}
-	made, err := l.tx.Exec(ctx, oweObligation, string(owed.ID), kind, owed.Reference, string(owed.Incident), due)
+	var content []byte
+	if owed.Incident == "" {
+		var err error
+		if content, err = json.Marshal(whose{owed.Area, owed.Owners}); err != nil {
+			return err
+		}
+	}
+	made, err := l.tx.Exec(ctx, oweObligation, string(owed.ID), kind, owed.Reference, string(owed.Incident),
+		content, due)
 	if err != nil || made.RowsAffected() == 0 {
 		return err
 	}
@@ -80,7 +95,7 @@ func (r *Records) Obligations(ctx context.Context, page desk.Page) ([]obligation
 	return found, err
 }
 
-// obligationOf reads an obligation with what its incident says.
+// obligationOf reads an obligation with what its incident says, or what it says itself.
 func obligationOf(row pgx.CollectableRow) (obligations.Obligation, error) {
 	var found obligations.Obligation
 	var due time.Time

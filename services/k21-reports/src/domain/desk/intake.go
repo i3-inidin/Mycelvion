@@ -26,6 +26,7 @@ type Step struct {
 // Ledger is what K21 keeps, inside of the change for one signal.
 type Ledger interface {
 	Debts
+	Terms
 	// Lock keeps out every other signal of a group until the change has ended.
 	Lock(ctx context.Context, group string) error
 	// Known reports whether a signal has been taken before.
@@ -70,6 +71,8 @@ type Directory interface {
 	WhoAnswers(ctx context.Context, part signals.Part, name string) (incidents.Answerable, error)
 	// Entry returns the entry of an agent in the registry; it is empty when the agent has none.
 	Entry(ctx context.Context, agent wire.Pseudonym) (wire.ID, error)
+	// Keepers returns those who answer for an entry of the registry.
+	Keepers(ctx context.Context, entry wire.ID) (incidents.Answerable, error)
 }
 
 // Times says how long K21 waits for something.
@@ -78,6 +81,8 @@ type Times struct {
 	Grouping time.Duration
 	// Block is the time in which K04 has to block an agent.
 	Block time.Duration
+	// Renewal is the time before the last day of an admission in which somebody has to renew it.
+	Renewal time.Duration
 	obligations.Deadlines
 }
 

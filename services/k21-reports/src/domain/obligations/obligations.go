@@ -20,6 +20,7 @@ const (
 	AcknowledgeIncident Kind = "acknowledge_incident"
 	ResolveExecution    Kind = "resolve_execution"
 	ReassignAgent       Kind = "reassign_agent"
+	RenewAdmission      Kind = "renew_admission"
 	ConfirmRevalidation Kind = "confirm_revalidation"
 )
 
@@ -43,7 +44,7 @@ type Obligation struct {
 	Tool      string         `json:"tool,omitzero"`
 	Area      wire.Area      `json:"area,omitzero"`
 	Incident  wire.ID        `json:"incident,omitzero"`
-	// Owners are those of the incident.
+	// Owners are those of the incident, or of the entry in the registry.
 	Owners []wire.Pseudonym `json:"owners"`
 	State  State            `json:"state"`
 	Due    wire.Timestamp   `json:"due"`
@@ -92,6 +93,15 @@ func (d Deadlines) Follow(
 // Confirm returns the obligation to let an agent run again that has passed its tests.
 func (d Deadlines) Confirm(incident incidents.Incident, entry wire.ID, passed time.Time) Obligation {
 	return about(incident, ConfirmRevalidation, string(entry), passed.Add(d.ConfirmRevalidation))
+}
+
+// Renew returns the obligation of the people of an entry to renew its admission. It follows from no
+// incident.
+func Renew(entry wire.ID, people incidents.Answerable, ends time.Time) Obligation {
+	return Obligation{
+		ID: wire.NewID(), Kind: RenewAdmission, Reference: string(entry), Area: people.Area,
+		Owners: people.People, State: Open, Due: wire.At(ends),
+	}
 }
 
 // Late returns the signal that nobody has done something in time.

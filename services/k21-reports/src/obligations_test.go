@@ -115,6 +115,29 @@ func TestAnAgentGetsOtherPeople(t *testing.T) {
 	}
 }
 
+func TestAnAdmissionHasToBeRenewed(t *testing.T) {
+	stage, traffic := startWithEvents(t)
+	told := admission("admitted", "")
+	told["valid_until"] = inDays(10)
+	traffic.tell("k04", "k04.admission.changed", told)
+	var owed obligations.Obligation
+	stage.wait("the reminder", func() bool {
+		owed = stage.owed(owner, "")[obligations.RenewAdmission]
+		return owed.Reference == registered
+	})
+	if owed.Area != "works" || owed.Incident != "" || !slices.Equal(owed.Owners, []wire.Pseudonym{owner, deputy}) {
+		t.Errorf("owed %+v", owed)
+	}
+	if found := stage.owed(outsider, ""); len(found) != 0 {
+		t.Errorf("somebody of another area sees %+v", found)
+	}
+	told["admission"], told["valid_until"] = wire.NewID(), inDays(180)
+	traffic.tell("k04", "k04.admission.changed", told)
+	stage.wait("the renewal", func() bool {
+		return stage.owed(owner, obligations.Met)[obligations.RenewAdmission].ID == owed.ID
+	})
+}
+
 func TestSomebodyLetsAnAgentRunAgain(t *testing.T) {
 	stage, traffic := startWithEvents(t)
 	traffic.tell("k20", "k20.blocked", blocked("mail.send"))

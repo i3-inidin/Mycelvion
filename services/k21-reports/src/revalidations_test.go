@@ -5,6 +5,7 @@ package main
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/incidents"
@@ -12,11 +13,14 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k21-reports/src/domain/signals"
 )
 
+// inDays returns a day from now on, as K04 writes it.
+func inDays(count int) string { return time.Now().AddDate(0, 0, count).Format(time.DateOnly) }
+
 // admission is what K04 tells about the admission of the agent.
 func admission(state string, incident wire.ID) map[string]any {
 	made := map[string]any{
 		"admission": some, "entry": registered, "kind": "agent", "subject": registered, "version": "1.0.0",
-		"area": "works", "state": state, "valid_until": "2027-01-14", "evidence": proof,
+		"area": "works", "state": state, "valid_until": inDays(180), "evidence": proof,
 	}
 	if incident != "" {
 		made["incident"] = incident

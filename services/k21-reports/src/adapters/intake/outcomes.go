@@ -5,6 +5,7 @@ package intake
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -19,10 +20,12 @@ type outcome struct {
 	Halt     wire.ID `json:"halt"`
 	Returned bool    `json:"returned"`
 
-	Kind     string  `json:"kind"`
-	Entry    wire.ID `json:"entry"`
-	State    string  `json:"state"`
-	Incident wire.ID `json:"incident"`
+	Kind       string  `json:"kind"`
+	Admission  wire.ID `json:"admission"`
+	Entry      wire.ID `json:"entry"`
+	State      string  `json:"state"`
+	ValidUntil string  `json:"valid_until"`
+	Incident   wire.ID `json:"incident"`
 
 	Execution  string         `json:"execution"`
 	ResolvedAs string         `json:"resolved_as"`
@@ -61,9 +64,31 @@ var outcomes = map[string]func(ctx context.Context, taker Taker, said outcome) e
 	},
 }
 
-// admission gives a taker what K04 tells about the admission of an agent. One that is only proposed,
-// rejected or suspended says nothing about a revalidation.
+// admission gives a taker what K04 tells about an admission: until when it lasts, and for an agent also
+// whether it has to pass its tests again. One that has expired ends nothing here: nobody has renewed it in
+// time.
 func admission(ctx context.Context, taker Taker, said outcome) error {
+	switch said.State {
+	case "admitted":
+		last, err := time.Parse(time.DateOnly, said.ValidUntil)
+		if err != nil {
+			return fmt.Errorf("last day of an admission: %w", err)
+		}
+		term := desk.Term{Admission: said.Admission, Entry: said.Entry, Ends: last.AddDate(0, 0, 1)}
+		if err := taker.Lasts(ctx, term); err != nil {
+			return err
+		}
+	case "revoked", "superseded":
+		if err := taker.Withdrawn(ctx, said.Admission, said.Entry); err != nil {
+			return err
+		}
+	}
+	return revalidation(ctx, taker, said)
+}
+
+// revalidation gives a taker what K04 tells about an agent that has to pass its tests again. An admission
+// that is only proposed, rejected or suspended says nothing about that.
+func revalidation(ctx context.Context, taker Taker, said outcome) error {
 	over := slices.Contains([]string{"admitted", "expired", "revoked", "superseded"}, said.State)
 	blocked := said.State == "revalidation"
 	if said.Kind != "agent" || !over && !blocked {

@@ -14,7 +14,7 @@ import (
 type Duty string
 
 // All are the duties of K21.
-var All = []Duty{AskWho, OrderHalt, AskBlock, CheckBlock, Remind}
+var All = []Duty{AskWho, OrderHalt, AskBlock, CheckBlock, AskRenewal, Remind}
 
 // AskWho asks again who answers for an incident, because K02 or K04 could not say it when it opened.
 const AskWho Duty = "owners"
@@ -23,7 +23,7 @@ const AskWho Duty = "owners"
 type Work struct {
 	Duty Duty
 	// About is the ID of what it is about: for AskWho that of an incident, for Remind that of an obligation,
-	// for all others that of a consequence.
+	// for AskRenewal that of an admission, for all others that of a consequence.
 	About wire.ID
 	// Attempts counts those before this one.
 	Attempts int
@@ -66,6 +66,8 @@ func (d *Duties) Do(ctx context.Context, ledger Ledger, work Work) (Result, erro
 		return d.askBlock(ctx, ledger, work)
 	case CheckBlock:
 		return d.checkBlock(ctx, ledger, work)
+	case AskRenewal:
+		return d.askRenewal(ctx, ledger, work)
 	case Remind:
 		return d.remind(ctx, ledger, work)
 	default:

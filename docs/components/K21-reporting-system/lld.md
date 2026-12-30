@@ -99,12 +99,12 @@ Something that has to be done until a day. If it is not, K21 raises the signal `
 | `acknowledge_incident` | critical 1 h, high 8 h, medium 72 h after opening; low never | The incident is acknowledged or closed |
 | `resolve_execution` | 24 h after the execution became unresolved | K11 reports the outcome |
 | `reassign_agent` | End of the grace period (K02) | K02 reports the reassignment |
-| `renew_admission` | Last day of an admission; told 30 days before (K04 LLD 3) | K04 reports an admission that lasts longer, or that it has ended |
+| `renew_admission` | Last day of an admission; told 30 days before (K04 LLD 3) | K04 reports an admission that lasts longer, or that it was withdrawn or replaced |
 | `confirm_revalidation` | 72 h after the pass | K04 reports the admission as admitted or withdrawn |
 
 An incident of the kinds `obligation_missed` and `consequence_failed` creates no further obligation. The times are part of the configuration. When the severity of an incident rises, the earlier day counts. What was missed stays `missed`, also when somebody does it later.
 
-An obligation belongs to the people of the incident it follows from. When K02 reports that an agent has other people, K21 asks who they are for every open incident of the agent, and tells them.
+An obligation belongs to the people of the incident it follows from. `renew_admission` follows from none: when the time of the reminder has come, K21 asks K04 who answers for the entry then. An admission that has expired was not renewed in time, so its obligation is missed. When K02 reports that an agent has other people, K21 asks who they are for every open incident of the agent, and tells them.
 
 ### 2.4 Who sees and does what
 
@@ -123,6 +123,7 @@ Everybody who is signed in may report. The answer does not say whether the agent
 | `consequence` | id, incident, consequence, rule with version, scope, target, entry in the registry, state (`requested`, `done`, `failed`, `ended`), attempts, next attempt, error code, halt |
 | `rule` | id, version, content, state (`shadow`, `active`, `retired`), origin, since |
 | `obligation` | id, kind, reference, agent, tool, area, owners, incident, due, state (`open`, `met`, `missed`) |
+| `admission` | entry in the registry, admission, end of its last day; for the obligation to renew it |
 
 No field holds a person as the subject of an incident; principals appear only inside linked evidence references. The reporter and the text of a direct report are personal data of the reporter, a note is one of its author (K17 LLD 2): an erasure removes both, and the incident stays. K21 keeps the author of a note only for that and shows the name to nobody; who handled an incident is in the evidence chain.
 
@@ -167,5 +168,4 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 
 | Design | Code | Reason |
 |---|---|---|
-| `renew_admission` (2.3) | There is no such obligation; `renew_admission_days` has no effect | Not built yet. It follows from no incident, so K04 has to be asked for the people of the entry |
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |

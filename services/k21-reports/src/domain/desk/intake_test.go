@@ -34,6 +34,7 @@ type memory struct {
 	steps   []Step
 	planned []Work
 	owed    []obligations.Obligation
+	terms   map[wire.ID]Term
 }
 
 func (m *memory) Within(_ context.Context, work func(ledger Ledger) error) error {

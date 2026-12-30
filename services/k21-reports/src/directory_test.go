@@ -47,7 +47,9 @@ func startRegister(t *testing.T, kernel *trusttest.Kernel) (*register, map[strin
 		"K04_ADDRESS": kernel.Serve("k04", server.Settings{
 			Catalogue: made.registry, Verifier: kernel.Issuer.Verifier("k04"),
 			Provided: []server.Provided{{
-				Contract: directory.Registry, Handlers: server.Handlers{"listEntries": made.listEntries},
+				Contract: directory.Registry, Handlers: server.Handlers{
+					"listEntries": made.listEntries, "getEntry": made.getEntry,
+				},
 			}},
 		}),
 	}
@@ -106,6 +108,16 @@ func (r *register) listEntries(_ context.Context, request *server.Request) (*ser
 	if name == "mail" {
 		found = append(found, entry(name, "active", outsider, outsider))
 	}
+	return server.JSON(http.StatusOK, found), nil
+}
+
+// getEntry answers the operation of the same name.
+func (r *register) getEntry(_ context.Context, request *server.Request) (*server.Answer, error) {
+	if err := r.away(r.registry); err != nil {
+		return nil, err
+	}
+	found := entry("crm", "active", owner, deputy)
+	found["id"] = request.Path["entry"]
 	return server.JSON(http.StatusOK, found), nil
 }
 
