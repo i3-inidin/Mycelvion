@@ -15,17 +15,16 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 )
 
@@ -36,9 +35,9 @@ type standin struct {
 }
 
 // settingsOf returns the settings of a stand-in that uses a folder.
-func settingsOf(folder, address, health, profile string) *config.Reader {
+func settingsOf(folder, profile string) *config.Reader {
 	values := map[string]string{
-		"INSTALLATION": "test", "PROFILE": profile, "LISTEN": address, "HEALTH_LISTEN": health,
+		"INSTALLATION": "test", "PROFILE": profile, "LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
 		"AUTHORITY_DIR": filepath.Join(folder, "authority"), "CREDENTIAL_DIR": filepath.Join(folder, "credentials"),
 		"COMPONENTS": "k13, k14,k18",
 	}
@@ -48,46 +47,20 @@ func settingsOf(folder, address, health, profile string) *config.Reader {
 	})
 }
 
-// freeAddress returns a loopback address nobody listens on.
-func freeAddress(t *testing.T) string {
-	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = listener.Close() }()
-	return listener.Addr().String()
-}
-
 // start runs a stand-in on the state in a folder until the returned function is called.
 func start(t *testing.T, folder string) (*standin, func()) {
 	t.Helper()
-	address, health := freeAddress(t), freeAddress(t)
+	log := servicetest.NewLog()
 	ctx, cancel := context.WithCancel(context.Background())
 	ended := make(chan error, 1)
-	go func() {
-		ended <- unit.Run(ctx, component(), settingsOf(folder, address, health, "development"),
-			slog.New(slog.DiscardHandler))
-	}()
+	go func() { ended <- unit.Run(ctx, component(), settingsOf(folder, "development"), slog.New(log)) }()
 	stop := func() {
 		cancel()
 		if err := <-ended; err != nil {
 			t.Errorf("stand-in: %v", err)
 		}
 	}
-	for range 100 {
-		response, err := http.DefaultClient.Get("http://" + health + "/readyz")
-		if err == nil {
-			_ = response.Body.Close()
-		}
-		if err == nil && response.StatusCode == http.StatusOK {
-			return &standin{t: t, address: "https://" + address, folder: folder}, stop
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	stop()
-	t.Fatal("the stand-in did not become ready")
-	return nil, nil
+	return &standin{t: t, address: "https://" + log.Attribute(t, "ready", "address"), folder: folder}, stop
 }
 
 // enrolment returns what the stand-in handed out for a component.
@@ -284,7 +257,7 @@ func TestRestartKeepsAuthorityAndIdentities(t *testing.T) {
 
 func TestStandinRefusesEveryOtherProfile(t *testing.T) {
 	for _, profile := range []string{"standard", "small", "Development", ""} {
-		settings := settingsOf(t.TempDir(), freeAddress(t), freeAddress(t), profile)
+		settings := settingsOf(t.TempDir(), profile)
 		if err := unit.Run(t.Context(), component(), settings, slog.New(slog.DiscardHandler)); err == nil {
 			t.Errorf("the stand-in starts with profile %q", profile)
 		}

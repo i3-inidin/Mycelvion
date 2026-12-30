@@ -7,7 +7,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"log/slog"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -25,37 +24,46 @@ const testContract = `{"contract": "k09.test.v1", "version": "0.1.0", "consumers
  {"id": "ping", "method": "GET", "path": "/v1/ping", "security": [], "parameters": [], "request": null,
   "responses": {"204": {}}}]}`
 
-// running is a unit under test with its two addresses.
+// running is a unit under test. It listens on free ports and names them in its log.
 type running struct {
-	address, health string
-	settings        *config.Reader
-	stop            context.CancelFunc
-	ended           chan error
+	log   *servicetest.Log
+	stop  context.CancelFunc
+	ended chan error
 }
 
-// freeAddress returns a loopback address nobody listens on.
-func freeAddress(t *testing.T) string {
+// address returns the address of the contract listener.
+func (r *running) address(t *testing.T) string {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = listener.Close() }()
-	return listener.Addr().String()
+	return r.log.Attribute(t, "ready", "address")
 }
 
-// launch runs a component with its own addresses.
+// health returns the address of the health listener.
+func (r *running) health(t *testing.T) string {
+	t.Helper()
+	return r.log.Attribute(t, "answering health checks", "address")
+}
+
+// probe asks for the health in the way a container image does.
+func (r *running) probe(t *testing.T) error {
+	t.Helper()
+	return probe(t.Context(), Component{}, reader(map[string]string{"HEALTH_LISTEN": r.health(t)}), nil)
+}
+
+// reader returns settings of k09 with the given values.
+func reader(values map[string]string) *config.Reader {
+	return config.New("k09", func(name string) (string, bool) {
+		value, found := values[strings.TrimPrefix(name, "MYCELVION_K09_")]
+		return value, found
+	})
+}
+
+// launch runs a component on free ports.
 func launch(t *testing.T, component Component) *running {
 	t.Helper()
-	started := &running{address: freeAddress(t), health: freeAddress(t), ended: make(chan error, 1)}
-	values := map[string]string{
-		"MYCELVION_K09_INSTALLATION": "test", "MYCELVION_K09_PROFILE": "development",
-		"MYCELVION_K09_LISTEN": started.address, "MYCELVION_K09_HEALTH_LISTEN": started.health,
-		"MYCELVION_K09_START_WAIT": "20s",
-	}
-	started.settings = config.New("k09", func(name string) (string, bool) {
-		value, found := values[name]
-		return value, found
+	started := &running{log: servicetest.NewLog(), ended: make(chan error, 1)}
+	settings := reader(map[string]string{
+		"INSTALLATION": "test", "PROFILE": "development", "START_WAIT": "20s",
+		"LISTEN": "127.0.0.1:0", "HEALTH_LISTEN": "127.0.0.1:0",
 	})
 	component.Workload, component.Version, component.Catalogue = "k09", "1.2.3", servicetest.Catalogue(t, "k09")
 	if component.Build == nil {
@@ -74,7 +82,7 @@ func launch(t *testing.T, component Component) *running {
 	ctx, stop := context.WithCancel(context.Background())
 	started.stop = stop
 	go func() {
-		started.ended <- Run(ctx, component, started.settings, slog.New(slog.DiscardHandler))
+		started.ended <- Run(ctx, component, settings, slog.New(started.log))
 	}()
 	t.Cleanup(stop)
 	return started
@@ -95,7 +103,7 @@ func (r *running) report(t *testing.T, holds func(Report) bool) Report {
 	t.Helper()
 	var last Report
 	for range 100 {
-		response, err := http.DefaultClient.Get("http://" + r.health + "/readyz")
+		response, err := http.DefaultClient.Get("http://" + r.health(t) + "/readyz")
 		if err == nil {
 			err = json.UnmarshalRead(response.Body, &last)
 			_ = response.Body.Close()
@@ -118,12 +126,12 @@ func TestUnitServesAndEndsInOrder(t *testing.T) {
 	if report.Component != "k09" || report.Version != "1.2.3" {
 		t.Errorf("report %+v", report)
 	}
-	if err := probe(t.Context(), Component{}, started.settings, nil); err != nil {
+	if err := started.probe(t); err != nil {
 		t.Errorf("health check of a healthy unit: %v", err)
 	}
 	transport := installation.Identity("k05").Transport("k09")
 	defer transport.CloseIdleConnections()
-	response, err := (&http.Client{Transport: transport}).Get("https://" + started.address + "/v1/ping")
+	response, err := (&http.Client{Transport: transport}).Get("https://" + started.address(t) + "/v1/ping")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +143,7 @@ func TestUnitServesAndEndsInOrder(t *testing.T) {
 	if err := <-started.ended; err != nil {
 		t.Errorf("ordered end gave %v", err)
 	}
-	if err := probe(t.Context(), Component{}, started.settings, nil); err == nil {
+	if err := started.probe(t); err == nil {
 		t.Error("health check of an ended unit succeeds")
 	}
 }
@@ -155,7 +163,7 @@ func TestUnitWaitsForAMissingComponentAndSaysSo(t *testing.T) {
 	started.report(t, func(report Report) bool {
 		return !report.Ready && strings.Contains(strings.Join(report.Reasons, " "), "starting k22")
 	})
-	if err := probe(t.Context(), Component{}, started.settings, nil); err == nil {
+	if err := started.probe(t); err == nil {
 		t.Error("health check of a waiting unit succeeds")
 	}
 	close(available)

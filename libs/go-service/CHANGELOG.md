@@ -11,4 +11,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Operations that also run during a halt.
 - Client that calls by contract, keeps the origin of errors, repeats at most once, and follows streams of events.
 - Start, settings, health and orderly end of a unit.
-- Test installation with real identities.
+- Test installation with real identities, and a log that tests can wait for.

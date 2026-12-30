@@ -139,6 +139,7 @@ func (b *Base) serveHealth(address string) error {
 	if err != nil {
 		return fmt.Errorf("open health listener: %w", err)
 	}
+	b.Log.Info("answering health checks", "address", listener.Addr().String())
 	web := &http.Server{Handler: b.Health, ReadTimeout: healthTimeout, WriteTimeout: healthTimeout}
 	b.Go("health listener", func(ctx context.Context) error {
 		end := context.AfterFunc(ctx, func() { _ = web.Close() })
