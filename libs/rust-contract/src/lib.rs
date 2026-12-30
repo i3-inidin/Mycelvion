@@ -11,7 +11,7 @@ mod described;
 mod evidence;
 mod messages;
 mod operation;
-mod percent;
+pub mod percent;
 mod problem;
 
 pub use answer::NotAProblem;

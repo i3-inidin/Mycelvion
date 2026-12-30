@@ -10,3 +10,4 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Contracts that describe one JSON document.
 - Types of the evidence chain with their writers and fields.
 - Error catalogues, and problems with their origin and the way back.
+- Percent-encoding of values in paths, also for those who read other paths than those of a contract.
