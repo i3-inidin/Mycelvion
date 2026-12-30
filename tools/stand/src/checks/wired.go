@@ -76,7 +76,7 @@ func (a *answered) judge(operation *contract.Operation, allowed bool, refusal *p
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		a.unbuilt[operation.Contract().Component()+" "+operation.ID] = true
-	case allowed && broken(refusal):
+	case allowed && disturbed(refusal):
 		return fmt.Errorf("the unit answers with %s: %w", refusal.Code, refusal)
 	}
 	if operation != nil && operation.Contract().Name == keyContract {
@@ -85,8 +85,8 @@ func (a *answered) judge(operation *contract.Operation, allowed bool, refusal *p
 	return recorded(refusal)
 }
 
-// broken reports whether a refusal says that something between the components does not work.
-func broken(refusal *problem.Problem) bool {
+// disturbed reports whether a refusal says that something between the components does not work.
+func disturbed(refusal *problem.Problem) bool {
 	switch refusal.Class {
 	case problem.Halted, problem.Unavailable, problem.Internal:
 		return true
