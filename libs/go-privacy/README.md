@@ -25,7 +25,7 @@ What every component that keeps data of people does the same way towards K17 ([K
 
 4. The operation from which K17 gets the data of a person, under `GET /v1/data-requests/{request}/…` in the contract of the component. `Holder.Person` says in its handler whose data it is, and refuses every other call.
 5. Before it deletes data of a person at the end of retention: `privacy.NewHolds(workload, calls)` and `Holds.Keep`.
-6. A test that runs `privacytest.Check` against the unit.
+6. A test that runs `privacytest.Check` against the unit. A component that cannot look for everything about a person says so there (`LeavesOpen`): each of its erasures then has to end as `partial` with a note.
 
 K01 also gives `Parts.Ended`: the library calls it for the end of every request of somebody, so that K01 can tell the person. No other component does.
 
@@ -39,9 +39,10 @@ A duty runs in one transaction with what the library notes about the request, so
 | `NothingHeld()` | There is nothing about the person |
 | `HandsOver()` | Only for access: there is data, and K17 can fetch it now |
 | `LeavesOpen(note, proof, objects…)` | The controller decides about the rest. The note is a fixed text without content or names |
+| `….Noting(note)` | Any of these answers with a note about what the component leaves out, e.g. where it could not look |
 | `GoesOn(then, proof)` | There is more to do, now or later; the proofs of all steps are confirmed together |
 
-K17 asks for an erasure a second time when K02 has erased the person only after the component had confirmed. The duty runs once more then and erases what has come since; the confirmation has the proofs of both times. Every asking has a number, which the library names to K17, so that a late confirmation never counts for a new asking.
+K17 asks for an erasure a second time when K02 has erased the person only after the component had confirmed. The duty runs once more then and erases what has come since; the confirmation has the proofs of both times, each once. Every asking has a number, which the library names to K17, so that a late confirmation never counts for a new asking.
 
 A step has 25 seconds. An error leaves the request as it was; the same step comes again after five seconds.
 

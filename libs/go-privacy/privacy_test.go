@@ -55,11 +55,18 @@ func play(t *testing.T, simulation *privacytest.Simulation) *stage {
 }
 
 func TestAHolderCarriesOutWhatK17Asks(t *testing.T) {
-	made := start(t)
-	privacytest.Check(t, made.kernel.Installation, made.kernel.Collector, made.k17, privacytest.Component{
-		Workload: "k16", Address: made.unit.Address(), Contract: privacytest.Budget,
-		Report: made.unit.Report, Give: made.Give, Has: made.Has,
-	})
+	for name, open := range map[string]string{
+		"which finds everything":      "",
+		"which cannot look for a part": "nobody has looked for the person in letters",
+	} {
+		t.Run(name, func(t *testing.T) {
+			made := play(t, &privacytest.Simulation{Open: open})
+			privacytest.Check(t, made.kernel.Installation, made.kernel.Collector, made.k17, privacytest.Component{
+				Workload: "k16", Address: made.unit.Address(), Contract: privacytest.Budget,
+				Report: made.unit.Report, Give: made.Give, Has: made.Has, LeavesOpen: open != "",
+			})
+		})
+	}
 }
 
 // A request that the controller refuses before the component could act is dropped.
