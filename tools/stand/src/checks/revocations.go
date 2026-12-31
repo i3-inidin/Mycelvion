@@ -22,9 +22,9 @@ const (
 	// polling is how often a component reads the list of revocations (K02 LLD 6.4).
 	polling = 10 * time.Second
 	// comparing is the shortest interval between two comparisons with the identity provider, which the
-	// configuration of the stand has, and noticing how late one may begin (K02 LLD 6.3 and 6.4).
+	// configuration of the stand has, and pausing how late one may begin (K02 LLD 6.3 and 6.4).
 	comparing = 5 * time.Minute
-	noticing  = 5 * time.Second
+	pausing   = 5 * time.Second
 	// tokenLife is how long a token of a person is good (K02 LLD 4.2), and clocks how far two clocks may be
 	// apart when a component looks at its end (4.3).
 	tokenLife = 5 * time.Minute
@@ -100,8 +100,8 @@ func departures(office *outside.Administrator) [][]departure {
 	disabled := departure{
 		name: "disabled at the identity provider, which does not push", person: "model-admins-4",
 		limits: map[string]limit{
-			asking:   {comparing + noticing + polling, "K02 LLD 6.4"},
-			changing: {comparing + noticing, "K02 LLD 6.4"},
+			asking:   {comparing + pausing + polling, "K02 LLD 6.4"},
+			changing: {comparing + pausing, "K02 LLD 6.4"},
 		},
 		prepare: func(_ context.Context, who *person) (func(context.Context) error, error) {
 			return func(ctx context.Context) error { return office.Disable(ctx, who.name) }, nil
