@@ -57,7 +57,7 @@ func start(t *testing.T, change func(*server.Settings)) *component {
 		}},
 		Verifier: &callctx.Verifier{
 			Issuer: "https://k02.test", Audience: "k09",
-			Keys: func(context.Context) (jose.KeySet, error) { return jose.NewKeySet() },
+			Keys: jose.KeySet{}.Check,
 		},
 		Observe:   func(record server.Record) { started.records <- record },
 		BodyLimit: 200,

@@ -41,6 +41,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `catalogue.Catalogue.Covered`: whether a scope follows a pattern of K03, and the types of the resources it is about.
 - The stand-ins also take the tokens of the real K02 when that is the unit under test.
 - `keys.Service.KeySetSince`: a key set that is new enough to tell whether a signature by an unknown key counts.
+- `keys.Service.Published`: the one way to check the signature of another component. `Vault.Lock` and `Vault.Renew` make an emergency rotation in tests.
 - A refusal of the token endpoint names the evidence entry of K02, and a halt its origin. The stand-in for K02 answers in the same way.
 - `evidence.Reader` gives the source of an entry and stops with `ErrWriter` at one of an exact type that somebody else has written; `Chain.Forge` for tests of it.
 
@@ -56,6 +57,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- After an emergency rotation a component signs with the new key at once. Before, it named the locked one for up to a minute, and people read that the platform was paused or broken.
+- A signature by a key that the component does not have yet is checked with newer keys before it is refused: access tokens, and everything that is checked with `keys.Service.Published`. K18 or K02 is asked once in a second at most, whatever names strangers invent, and nobody with a known key waits for that.
+- A key set without a key to sign with is read again, and as long as there is none the component halts. Before, it called the answer of K18 unusable, for up to a minute.
 - While K18 drops every call, only one attempt in seven seconds waits five seconds for it. Before, every caller did, one after the other, because the pause between two attempts began with the attempt.
 - The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
 - A component finds its own entries also during the call of a person.

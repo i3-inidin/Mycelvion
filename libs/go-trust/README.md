@@ -52,8 +52,11 @@ Not a program.
 - A unit is ready only with a current halt state and a current list of revocations. Its health names K14, K02 and K03 as the components it waits for. K13, K14, K18 and K22 are ready without the list, because K02 needs them first.
 - The follower logs every new version of the halt state, and once when it loses the stream. A list of revocations or catalogues that cannot be read is logged once.
 - A unit that uses the catalogues of K03 is ready once it has read them. It asks every minute; those it has read stay in use while K03 does not answer.
-- Verification keys are read again after a minute and used for at most five. While K18 does not answer, one call waits for it, and the next attempt comes two seconds after the last one has ended.
-- A signature by an unknown key is not wrong yet: after an emergency rotation K18 signs at once with a key that the set in memory does not have. `keys.Service.KeySetSince` gives a set that is new enough to tell. So far only K03 asks for it, about its policy sets.
+- Verification keys are read again after a minute and used for at most five. While K18 does not answer, one call waits for it, and the next attempt comes two seconds after the last one has ended. The others go on with the keys they have.
+- **A signature by an unknown key is not wrong yet:** after an emergency rotation K18 signs at once with a key that the set in memory does not have (K18 LLD 4.7). So check signatures of other components with `keys.Service.Published`; access tokens are checked like this anyway. It reads the keys once more before it refuses, and without an answer the error is `jose.ErrNoKeys`: halt then, and do not refuse.
+- **Invented keys are no lever.** All calls together cause one such look in a second at most for each purpose; whoever comes in between waits for it, for up to a second longer than K18 needs. A version that is older than one in the set was locked and is refused without a look.
+- **Signing changes over by itself.** When K18 says that the key which a component names is halted or locked, `jose.SignCompact` and `jose.SignSet` sign once more with the key that is active now. While K18 has none, the component halts with `halted.keys`.
+- `keys.Service.KeySetSince` is for many signatures that are checked together, as K03 does with its policy sets, and for K02, which passes the keys on.
 
 ## Epochs of the evidence chain
 
