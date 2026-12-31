@@ -93,7 +93,7 @@
    "title": "Not available",
    "reaction": "abort",
    "person_message": "being_looked_at",
-   "admin_message": "Trying again does not help: K02 does not take a request of K01, e.g. because its configuration does not know K01 or has another redirect address, or K02 cannot use the answer of the IDM. The log line of the same run says which. In the first case compare the client s-k01 in the configuration of K02 with the address of the outer edge. In the second one the entry k02.sign-in has the reason; check the connection to this IDM (K02 LLD part 4, 1 and 3).",
+   "admin_message": "Trying again does not help. Either K02 refuses the requests of K01, e.g. because its configuration does not know K01 or has another redirect address: compare the client s-k01 there with the address of the outer edge. Or K02 cannot use the answer of the IDM: see its entry k02.sign-in and the connection to this IDM (K02 LLD part 4, 1 and 3). The log line of the same run says which.",
    "alert": "warning"
   },
   {
