@@ -9,7 +9,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 )
 
-func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
+// TestMain gives the unit a web application, as the image has it.
+func TestMain(m *testing.M) { os.Exit(withApplication(func() int { return storetest.Main(m) })) }
 
 // The unit keeps the contracts of its inner door. Those of the outer one are not for components; the tests
 // with a browser have them.

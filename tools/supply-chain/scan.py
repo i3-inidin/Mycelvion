@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import policy
+from targets import served_by
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS = {
@@ -117,13 +118,19 @@ def packages(bill: dict) -> int:
 
 
 def missing_content(target: str, bill: dict) -> list[str]:
-    """Return a problem if an image of ours does not say what its program is built from."""
-    kinds = [kind for manifest, kind in BUILT_FROM.items() if (ROOT / target / manifest).is_file()]
-    if not target.startswith("services/") or any(
-        component.get("purl", "").startswith(tuple(kinds)) for component in bill.get("components", [])
-    ):
+    """Return a problem for each unit in an image of ours that does not say what it is built from."""
+    if not target.startswith("services/"):
         return []
-    return [f"the bill of materials names nothing of {' or '.join(kinds)}, so nobody can look for its faults"]
+    names = [component.get("purl", "") for component in bill.get("components", [])]
+    problems = []
+    for unit in (target, *served_by(target)):
+        kinds = tuple(kind for manifest, kind in BUILT_FROM.items() if (ROOT / unit / manifest).is_file())
+        if not any(name.startswith(kinds) for name in names):
+            problems.append(
+                f"the bill of materials names nothing of {' or '.join(kinds)} for {unit}, "
+                "so nobody can look for its faults"
+            )
+    return problems
 
 
 def needs_nothing(path: str) -> bool:

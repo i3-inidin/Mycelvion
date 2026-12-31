@@ -209,13 +209,3 @@ func TestAStrangerLearnsOnlyHowToGoOn(t *testing.T) {
 		t.Errorf("strangers have filled the evidence chain with %d entries", len(written))
 	}
 }
-
-func TestTheApplicationIsNotThereYet(t *testing.T) {
-	response, text := enter(t, nil).open(http.MethodGet, "/")
-	if response.StatusCode != http.StatusNotImplemented || !strings.Contains(text, `<p lang="en">This part of`) {
-		t.Errorf("status %d, %s", response.StatusCode, text)
-	}
-	if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "frame-ancestors 'none'") {
-		t.Errorf("the page may be used by others: %q", policy)
-	}
-}
