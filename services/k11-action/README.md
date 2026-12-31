@@ -40,12 +40,12 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 | `k11.rulebook.v1` | 0.3 | provided and embedded; what a module may call and what it sees |
 | `k11.decision.v1` | 0.1 | signed; what K19 believes about an action |
 | `k11.receipt.v1` | 0.3 | signed; what K11 sends, for guardians and tools |
-| `k11.tool.v1` | 0.2 | called inside K11, as soon as actions are carried out |
+| `k11.tool.v1` | 0.3 | called inside K11, as soon as actions are carried out |
 | `k19.action-token-claims.v1` | – | read; what an action token says |
 | `k02.identity.v1`, `k03.decision.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 | `k04.registry.v1`, `k16.budget.v1`, `k19.action-token.v1` | – | called |
 | `k04.events.v1` | – | watched |
-| `k20.events.v1` | 0.5 | followed; the blocks of guardians |
+| `k20.events.v1` | 0.6 | followed; the blocks of guardians |
 
 ## Run locally
 
