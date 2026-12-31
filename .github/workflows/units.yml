@@ -30,6 +30,9 @@ env:
   CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
   PNPM_VERSION: 12.31.0
   PNPM_SHA256: d944b01e5fd762fef32b70e8ffcfbf52ff59d3c4d68f3c0b0122a4d24ca07c6a
+  # The version that belongs to the version of playwright-core in the units.
+  CHROME_VERSION: 161.0.8219.4
+  CHROME_SHA256: 5a72bbd73f9031eaca95a604d8e0c2a88286bf35109f2036928ca28c0152a430
 
 jobs:
   plan:
@@ -203,6 +206,14 @@ jobs:
           mkdir -p "$HOME/pnpm"
           tar -xzf "$RUNNER_TEMP/pnpm.tar.gz" -C "$HOME/pnpm"
           echo "$HOME/pnpm" >> "$GITHUB_PATH"
+      - name: Install the pinned browser if a unit has tests in one
+        run: |
+          grep -q '"playwright-core"' $(printf '%s/package.json ' $UNITS) || exit 0
+          curl -sSfL -o "$RUNNER_TEMP/browser.zip" \
+            "https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/linux64/chrome-headless-shell-linux64.zip"
+          echo "${CHROME_SHA256}  $RUNNER_TEMP/browser.zip" | sha256sum --check --strict
+          unzip -q "$RUNNER_TEMP/browser.zip" -d "$HOME/browser"
+          echo "TEST_BROWSER=$HOME/browser/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_ENV"
       - name: Install the contract generator's dependency
         run: python3 -m pip install --user --quiet pyyaml==6.0.3
       - name: Run the TypeScript checks

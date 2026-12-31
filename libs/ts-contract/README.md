@@ -7,7 +7,7 @@ Makes the contracts executable for TypeScript (I-21), as [`go-contract`](../go-c
 | Part | What it does |
 |---|---|
 | `Contract` | Reads the JSON of a contract, finds its operations and checks values against its schemas |
-| `Client` | Calls the operations: `call` returns one answer, `stream` the events of an answer as they come |
+| `Client` | Calls the operations: `call` returns one answer, `stream` the events of an answer as they come. `address` is for the pages that a browser opens by itself |
 | `Failure` | Why an operation has no result: `refused` with the problem of the provider, `unreachable`, or `bad_answer`; always with the run that the provider has named |
 
 It uses only what both a browser and Node.js have, and [`ts-problem`](../ts-problem/README.md) for the errors.

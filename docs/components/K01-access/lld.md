@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.10 (the web frontend is a unit of its own, 1; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
+| **Version** | 31 Dec 2026, draft 0.11 (what the application does, 2.1; the web frontend is a unit of its own, 1; part 4: callers from outside, sign-in and sessions; one audience for all channels; A2A in stage 3, 2.5 and 2.6; external entry, part 2; organisational agents and group requests 2.6, delivery queue; personal assistant instance 2.7) |
 | **HLD** | [hld.md](hld.md) |
 | **Part 2** | [lld-external.md](lld-external.md): outward-facing agents, identity levels E0 to E2, external agents (ADR-0027) |
 | **Part 3** | [lld-voice.md](lld-voice.md): phone agent through a connected telephony provider (ADR-0029, stage 4) |
@@ -50,6 +50,16 @@ All Go parts are one program, the unit `k01-access`. The web frontend is a unit 
 5. Sign-out deletes the session and its tokens and tells K02, which drops the person's session token from its session store; interactive plans of that person can then no longer use On-Behalf-Of (K02 LLD 5.6).
 
 The app uses `k01.web.v1` for its session and `k01.api.v1` for everything a person's program can do as well.
+
+**The application** (`k01-web`):
+
+- **Entry.** It asks for its session first. Without one it leads the person to the sign-in by itself, but only once: if they come back without a session, for example because their browser refuses cookies, they get a page that says so. Whoever has signed out gets a page too, which reminds them of the session at their IDM.
+- **Errors.** The code of an error leads to its text in K01's catalogue (`person_message`, ADR-0042). The application adds two texts of its own: no answer came, or this page and K01 do not understand each other, which loading the page again solves. With the text comes the run as the reference for support, and nothing else that K01 said. An error never looks like an empty result, and the application sends nothing a second time by itself.
+- **Its own faults.** After one it stops and says so, because nobody knows what the page still shows rightly.
+- **Languages.** German and English, after the setting of the browser; everybody else gets English.
+- **Accessibility.** WCAG 2.2, level AA.
+- **Browsers.** The current and the previous major version of Chrome, Edge, Firefox and Safari.
+- **Licence.** Every page has the version, the address of the source code (AGPL-3.0, section 13) and the licences of everything in the script.
 
 **Administration views** (role-dependent): areas and mappings, policies, registry and admissions, budgets, legal holds, and **Features** for members of `feature-admins` (operator feature switches, ADR-0028, K18 LLD part 2, 4.3): the activation warning as a full page, the phrase field without prefill or paste, the confirm button disabled until every field is filled.
 
