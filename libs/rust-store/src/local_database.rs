@@ -202,6 +202,37 @@ impl LocalDatabase {
         ])
     }
 
+    /// Makes a copy of the database as it is now, which ends all connections. There is one copy;
+    /// it can be put back again and again.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the server does not do it.
+    pub async fn back_up(&self) -> Result<(), Cause> {
+        let name = &self.name;
+        self.lock_out().await?;
+        let copy = format!("CREATE DATABASE {name}_copy TEMPLATE {name}");
+        self.server.administer(&[copy]).await?;
+        self.let_in().await
+    }
+
+    /// Puts the copy in the place of the database, which ends all connections. What was written
+    /// since [`back_up`](Self::back_up) is lost.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the server does not do it.
+    pub async fn put_back(&self) -> Result<(), Cause> {
+        let name = &self.name;
+        self.lock_out().await?;
+        let statements = [
+            format!("DROP DATABASE {name}"),
+            format!("CREATE DATABASE {name} OWNER {name} TEMPLATE {name}_copy"),
+        ];
+        self.server.administer(&statements).await?;
+        self.let_in().await
+    }
+
     /// Ends all connections and lets nobody in, as during an outage of the server.
     ///
     /// # Errors
