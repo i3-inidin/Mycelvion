@@ -4,6 +4,7 @@ package postgres_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"reflect"
 	"testing"
@@ -74,9 +75,11 @@ func TestAChangeIsKeptWithWhoMadeItAndWhy(t *testing.T) {
 
 func TestTheNewestChangeIsTheState(t *testing.T) {
 	kept, _ := open(t)
-	proof := wire.EvidenceRef{Hash: wire.SHA256([]byte("an entry"))}
+	var last wire.Hash
 	for index, kind := range []switches.Kind{switches.Activated, switches.Deactivated, switches.Activated} {
-		proof.Sequence++
+		// The place is the same for all, as it can be in different epochs of the chain.
+		proof := wire.EvidenceRef{Sequence: 1, Hash: wire.SHA256(fmt.Appendf(nil, "entry %d", index))}
+		last = proof.Hash
 		change(t, kept, func(book switches.Book) error {
 			return book.Keep(t.Context(), switches.Change{
 				Entry: switches.Entry{
@@ -96,8 +99,9 @@ func TestTheNewestChangeIsTheState(t *testing.T) {
 	}
 	change(t, kept, func(book switches.Book) error {
 		areas, err := book.AreasWith(t.Context(), voice)
-		if known, _ := book.Has(t.Context(), 1); len(areas) != 1 || !known {
-			t.Errorf("on in %v, known %t", areas, known)
+		known, _ := book.Has(t.Context(), last)
+		if other, _ := book.Has(t.Context(), wire.SHA256([]byte("another"))); len(areas) != 1 || !known || other {
+			t.Errorf("on in %v, known %t, another one %t", areas, known, other)
 		}
 		return err
 	})
