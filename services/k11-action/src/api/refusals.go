@@ -35,6 +35,9 @@ func refusal(err error) error {
 	if fault, found := errors.AsType[*actiontype.Fault](err); found {
 		return invalid("invalid.parameters", fault)
 	}
+	if errors.Is(err, rulebook.ErrTooLong) {
+		return Catalogue.New("unavailable.rule_time", problem.WithDetail(err.Error()), problem.WithCause(err))
+	}
 	for _, each := range refusals {
 		if !errors.Is(err, each.cause) {
 			continue

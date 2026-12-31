@@ -112,15 +112,18 @@ evaluate:
   post:
     tags: [Rulebook]
     operationId: evaluateDeclaration
-    x-mycelvion-consumers: [k01, k02, k06, k08]
+    x-mycelvion-consumers: [k01, k02, k06, k07, k08]
     summary: "Dry run: what the rulebook would say; no state, no token, no execution"
     description: >
       Runs schema, detectors and rulebook on an action, optionally with a proposed version of a rule
-      document. For test runs (K06 in test mode, with the token of the test), for K08 and for the check of
-      a task plan before K02 signs it (ADR-0020), both on their own account and with the people of the plan
-      in the body, and for people who propose rules (rule.read). Without parameters only type, tool and
-      target are checked and complete is false; the full check runs when the action is declared. Writes no
-      evidence: K08 evidences the test run as a whole, K02 the plan.
+      document. For test runs (K06 in test mode, with the token of the test), for K08, for the check of
+      a task plan before K02 signs it (ADR-0020) and for the preview that a person decides about in a
+      workflow (K07 LLD 3.1), and for people who propose rules (rule.read). Only K02, K07 and K08 ask on
+      their own account (purpose system.action-check), with the people it is for in the body; every
+      other component needs a token. Without parameters only type, tool and target are checked and
+      complete is false. Asks neither K03 nor K16 and promises nothing: the full check runs when the
+      action is declared (K11 LLD 3.6). Writes no evidence: K08 evidences the test run as a whole, K02
+      the plan, K07 the decision.
     security:
       - { mtls: [] }
       - { mtls: [], accessToken: [] }

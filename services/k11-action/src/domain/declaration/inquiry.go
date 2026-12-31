@@ -4,6 +4,7 @@ package declaration
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"strings"
@@ -30,6 +31,7 @@ type inquiry struct {
 	*Desk
 
 	call        callctx.Call
+	acting      Actor
 	declaration Declaration
 	// kind is nil when K11 does not know the action.
 	kind       *actiontype.Type
@@ -42,6 +44,8 @@ type inquiry struct {
 	// referrals are those about exactly this action.
 	referrals []referral.Referral
 	verdict   rulebook.Verdict
+	// missing is what the rules cannot see in a dry run.
+	missing []rulebook.Member
 }
 
 // begin checks what the declaration says by itself. What is wrong here is an error, and the attempt
@@ -55,7 +59,7 @@ func (d *Desk) begin(ctx context.Context, wish Wish) (*inquiry, error) {
 		return nil, fmt.Errorf("%w: entries of the memory", ErrNotBuilt)
 	}
 	now := d.Now()
-	begun := &inquiry{Desk: d, call: wish.Call, class: wish.DataClass, declaration: Declaration{
+	begun := &inquiry{Desk: d, call: wish.Call, acting: ActorOf(token), class: wish.DataClass, declaration: Declaration{
 		ID:        wire.NewID(),
 		Attempt:   Attempt{Plan: token.Step.Plan, Step: token.Step.Number, Number: token.Step.Attempt},
 		StepToken: token.ID, StepEnds: time.Unix(token.Expires, 0), RetryOf: wish.RetryOf,
@@ -66,27 +70,30 @@ func (d *Desk) begin(ctx context.Context, wish Wish) (*inquiry, error) {
 		Action: wish.Action, Tool: wish.Tool, Target: wish.Target, State: Open,
 	}}
 	begun.question.Session = wish.Session
-	kind, known := d.Types.Type(wish.Action)
-	if !known {
-		return begun, nil
-	}
-	normal, err := kind.Normalise(wish.Parameters, wish.Target)
-	switch {
-	case err != nil:
+	if err := begun.understand(wish.Parameters); err != nil {
 		return nil, err
-	case kind.Name == startsWorkflow:
-		return nil, fmt.Errorf("%w: the inputs of a workflow", ErrNotBuilt)
-	case normal.Attachments() > 0:
-		return nil, fmt.Errorf("%w: attachments", ErrNotBuilt)
 	}
-	begun.kind, begun.parameters = kind, normal
-	begun.declaration.Params = normal.Hash()
 	return begun, nil
 }
 
-// Requester names who makes a request, so that nobody gets the answer to a key of somebody else.
-func Requester(call callctx.Call) string {
-	return strings.Join([]string{call.Caller, string(call.Token.Subject), string(call.Token.Acting())}, " ")
+// understand finds the type of the action and the normal form of its parameters. An action that K11 does not
+// know has neither.
+func (q *inquiry) understand(parameters jsontext.Value) error {
+	kind, known := q.Types.Type(q.declaration.Action)
+	if !known {
+		return nil
+	}
+	normal, err := kind.Normalise(parameters, q.declaration.Target)
+	switch {
+	case err != nil:
+		return err
+	case kind.Name == startsWorkflow:
+		return fmt.Errorf("%w: the inputs of a workflow", ErrNotBuilt)
+	case normal.Attachments() > 0:
+		return fmt.Errorf("%w: attachments", ErrNotBuilt)
+	}
+	q.kind, q.parameters, q.declaration.Params = kind, normal, normal.Hash()
+	return nil
 }
 
 // checkStep compares the declaration with the plan step its token is for.
@@ -169,7 +176,7 @@ func (q *inquiry) flaw(ctx context.Context) (Reason, error) {
 		return "", err
 	}
 	tool, _ := q.Installation.Tool(id)
-	return Unusable(admission, tool, declared.Action, q.call.Token), nil
+	return Unusable(admission, tool, declared.Action, q.acting), nil
 }
 
 // classify looks the purpose up and finds the data class of the action: that of what went into it or
@@ -239,16 +246,13 @@ func (q *inquiry) obeys(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	confirmed, covered := q.confirmed()
-	q.facts = q.Detector.Facts(detect.Content{Recipients: q.parameters.Recipients(), Texts: q.parameters.Texts()})
-	q.verdict, err = book.Decide(ctx, q.input(earlier), covered)
-	if err != nil {
+	if err := q.judge(ctx, book, earlier, covered); err != nil {
 		return false, err
 	}
 	if err := q.verdict.Unanswered(); err != nil {
 		q.Log.ErrorContext(ctx, "rules without an answer deny an action", "run", q.declaration.Run, "error", err)
 	}
 	decided := &q.declaration.Decision
-	decided.Rules, decided.Rulebook = q.verdict.Rules, book.Version
 	if slices.ContainsFunc(covered, func(rule string) bool { return slices.Contains(q.verdict.Rules, rule) }) {
 		decided.Referral = confirmed
 	}
@@ -256,19 +260,31 @@ func (q *inquiry) obeys(ctx context.Context) (bool, error) {
 	return q.verdict.Result != rulebook.Deny, err
 }
 
+// judge searches the content and asks the rules of a book.
+func (q *inquiry) judge(
+	ctx context.Context, book *rulebook.Book, earlier []rulebook.Past, confirmed []string,
+) (err error) {
+	q.facts = q.Detector.Facts(detect.Content{Recipients: q.parameters.Recipients(), Texts: q.parameters.Texts()})
+	q.verdict, err = book.Decide(ctx, q.input(earlier), confirmed)
+	if err != nil {
+		return err
+	}
+	q.declaration.Decision.Rules, q.declaration.Decision.Rulebook = q.verdict.Rules, book.Version
+	return nil
+}
+
 // input is what the rules see.
 func (q *inquiry) input(earlier []rulebook.Past) rulebook.Input {
 	declared := q.declaration
-	agent, _ := q.call.Token.Agent()
 	return rulebook.Input{
 		Action: rulebook.Action{
 			Type: declared.Action, Mode: q.kind.Mode, Target: declared.Target,
 			Parameters: q.parameters.JSON(), Facts: q.facts,
 		},
 		Time: wire.At(q.Now()), Tool: declared.Tool, Area: declared.Area, Purpose: declared.Purpose,
-		DataClass: q.class, Principal: declared.Principal, Agent: agent, Autonomy: q.call.Token.Autonomy,
+		DataClass: q.class, Principal: declared.Principal, Agent: q.acting.Agent, Autonomy: string(q.acting.Autonomy),
 		Access:  rulebook.Access{PolicyVersion: q.access.PolicyVersion, Rules: q.access.Rules},
-		History: earlier,
+		History: earlier, Missing: q.missing,
 	}
 }
 

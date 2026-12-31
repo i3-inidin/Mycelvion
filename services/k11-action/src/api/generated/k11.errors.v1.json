@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k11-errors.yaml by tools/contracts/generate.py",
  "contract": "k11.errors.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "all"
  ],
@@ -126,6 +126,16 @@
    "person_message": "paused",
    "admin_message": "An active rule document cannot be loaded or its signatures are not valid, so K11 decides nothing in the areas it applies to. The log names the document. Roll back to a version that is intact, or restore the store; K11 does not go back to other rules by itself.",
    "alert": "page"
+  },
+  {
+   "code": "unavailable.rule_time",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "In a dry run a rule had not enough time for its answer, so there is no preview; the detail names the rule. Under load the same dry run can succeed later. If it happens again and again, the module is too expensive, and every declaration is denied for it. Whoever answers for the rule has to simplify it.",
+   "alert": "warning"
   },
   {
    "code": "unavailable.target",
