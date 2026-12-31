@@ -16,7 +16,7 @@ It answers questions about one or many resources, also which models may get cont
 | `k03.catalogues.v1` | 0.22 | built in |
 | `k13.event-types.v1` | 0.47 | the entries `f.access`, `k03.decision.batch` and `k03.policy-set`; decisions are read back from the first |
 | `k02.identity.v1`, `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called; the facts of K02 about principals, agents, delegations and steps of plans directly, the rest through [go-trust](../../libs/go-trust/README.md) |
-| `k02.events.v1` | 0.3 | watched: people and revocations, also of agents, their instances and delegations |
+| `k02.events.v1` | 0.4 | watched: people and revocations, also of agents, their instances and delegations |
 | `k04.registry.v1` | 0.10 | called: is an agent or a model admitted in an area, and with which limits |
 | `k04.events.v1` | 0.2 | watched: changed admissions |
 | `k18.features.v1`, `k18.events.v1` | – | called and watched through [go-features](../../libs/go-features/README.md): the operator features that rules belong to |

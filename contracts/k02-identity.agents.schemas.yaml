@@ -8,36 +8,81 @@ description: >
 x-mycelvion-contract: k02.identity.v1
 $defs:
   AgentState:
+    description: A draft can do nothing. Only an active agent gets a runtime; retired is the end.
     type: string
     enum: [draft, active, suspended, retired]
+  ServiceAccountState:
+    description: Only an active account can be used. Rejected and retired are the end.
+    type: string
+    enum: [requested, active, suspended, retired, rejected]
+  Name:
+    description: Unique among the agents, or the service accounts, of an area that are not retired
+    type: string
+    minLength: 1
+    maxLength: 64
+  Revision:
+    description: >
+      Counts the changes of the entry. A change names the revision it is based on in the header If-Match,
+      so nobody undoes the change of somebody else unnoticed.
+    type: integer
+    minimum: 1
+  Scopes:
+    description: The resource of every scope follows a pattern of k03.catalogues.v1
+    type: array
+    minItems: 1
+    maxItems: 50
+    uniqueItems: true
+    items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
+  RuntimeKey:
+    description: >
+      Public key of a runtime as JWK (RFC 9964). The sandbox has made the pair; the private key never
+      leaves its memory.
+    type: object
+    required: [kty, alg, pub]
+    properties:
+      kty: { const: AKP }
+      alg: { const: ML-DSA-65 }
+      pub: { type: string, pattern: "^[A-Za-z0-9_-]{2603}$" }
+    additionalProperties: false
   RuntimeStart:
     type: object
     required: [deployment, public_key]
     properties:
       deployment: { $ref: "common.yaml#/$defs/Id" }
-      public_key:
-        description: Ephemeral public JWK, kty AKP with alg ML-DSA-65 (RFC 9964); the private key never leaves the runtime
-        type: object
-      run: { $ref: "common.yaml#/$defs/Id" }
+      public_key: { $ref: "#/$defs/RuntimeKey" }
+    additionalProperties: false
   Runtime:
     type: object
-    required: [id, deployment, agent, jkt, started, expires, state]
+    required: [id, deployment, agent, area, manifest_hash, jkt, started, expires, state, evidence]
     properties:
       id: { $ref: "common.yaml#/$defs/Id" }
       deployment: { $ref: "common.yaml#/$defs/Id" }
       agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-      jkt: { type: string }
+      area: { $ref: "common.yaml#/$defs/Area" }
+      manifest_hash:
+        description: The admitted version this runtime runs, for as long as it runs
+        allOf: [{ $ref: "common.yaml#/$defs/Hash" }]
+      jkt: { type: string, description: Thumbprint of the runtime's key (RFC 7638) }
       started: { $ref: "common.yaml#/$defs/Timestamp" }
-      expires: { $ref: "common.yaml#/$defs/Timestamp" }
-      state: { type: string, enum: [running, stopped, killed] }
-      evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+      expires:
+        description: Start plus the shorter of the running times that the agent and its admission allow
+        allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+      state: { type: string, enum: [running, stopped, killed, expired] }
+      ended: { $ref: "common.yaml#/$defs/Timestamp" }
+      evidence:
+        description: Entry of the last change of state
+        allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
   AgentDefinitionNew:
     type: object
     required: [name, owner, responsible, area, autonomy_ceiling, max_runtime, allowed_scopes]
     properties:
-      name: { type: string, maxLength: 64 }
-      owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-      responsible: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      name: { $ref: "#/$defs/Name" }
+      owner:
+        description: Decides about the agent; can be the responsible person as well
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+      responsible:
+        description: Oversees the agent at work (EU AI Act, Art. 14 and 26)
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
       area: { $ref: "common.yaml#/$defs/Area" }
       service_account:
         description: For an organisational agent (ADR-0025); the agent then acts only under this account
@@ -47,113 +92,204 @@ $defs:
         description: ISO 8601 duration, at most PT24H
         type: string
         format: duration
-      allowed_scopes:
-        type: array
-        minItems: 1
-        items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
+      allowed_scopes: { $ref: "#/$defs/Scopes" }
       admission_ref:
-        description: Entry in the K04 registry
-        type: string
+        description: The entry of the agent in the registry (K04); needed before the agent becomes active
+        allOf: [{ $ref: "common.yaml#/$defs/Id" }]
   AgentDefinitionChange:
+    description: What is missing stays as it is
     type: object
+    minProperties: 1
     properties:
+      name: { $ref: "#/$defs/Name" }
       owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       responsible: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      service_account:
+        description: Only as long as the agent is a draft
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
       autonomy_ceiling: { $ref: "k02-identity.schemas.yaml#/$defs/Autonomy" }
       max_runtime: { type: string, format: duration }
-      allowed_scopes:
-        type: array
-        items: { $ref: "k02-identity.schemas.yaml#/$defs/Scope" }
-      state: { $ref: "#/$defs/AgentState" }
+      allowed_scopes: { $ref: "#/$defs/Scopes" }
+      admission_ref: { $ref: "common.yaml#/$defs/Id" }
+      state: { type: string, enum: [active, suspended, retired] }
+    additionalProperties: false
   AgentDefinition:
     allOf:
       - $ref: "#/$defs/AgentDefinitionNew"
       - type: object
-        required: [pseudonym, state, version]
+        required: [pseudonym, state, qualification_review_due, revision, evidence]
         properties:
           pseudonym: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           state: { $ref: "#/$defs/AgentState" }
           qualification_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
-          oversight_review_due: { $ref: "common.yaml#/$defs/Timestamp" }
+          oversight_review_due:
+            description: Missing until the agent becomes active for the first time
+            allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
           revoked_before: { $ref: "common.yaml#/$defs/Timestamp" }
           orphaned_since:
-            description: Set while the owner or responsible person is inactive (K02 LLD 6.5)
+            description: >
+              Since when the owner or the responsible person is not active in the area any more (K02 LLD
+              part 5, 1)
             allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
-          version: { type: string, description: ETag value }
+          grace_ends:
+            description: When the agent stops unless somebody takes over; with orphaned_since
+            allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+          reassignment:
+            description: The proposal that waits for a second administrator
+            allOf: [{ $ref: "#/$defs/Reassignment" }]
+          revision: { $ref: "#/$defs/Revision" }
+          evidence:
+            description: Entry of the last change
+            allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
+  Users:
+    description: >
+      Who may use and instruct the agent of the account: groups of the IDM and people, like a restricted
+      distribution list
+    type: object
+    properties:
+      groups:
+        description: Immutable identifiers of the groups at the IDM, never their names
+        type: array
+        maxItems: 200
+        uniqueItems: true
+        items: { type: string, minLength: 1, maxLength: 256 }
+      persons:
+        type: array
+        maxItems: 1000
+        uniqueItems: true
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+    additionalProperties: false
   ServiceAccountNew:
     description: >
-      Request for a service account of an organisational agent (ADR-0025, K02 LLD part 3).
-      Requested by the owner; active after two area administrators approved it.
+      Request for the service account of an organisational agent (ADR-0025, K02 LLD part 3). It becomes
+      active when two administrators of the area have approved it.
     type: object
     required: [name, area, owner, deputy, purpose, users, rights_ref, review_interval]
     properties:
-      name: { type: string, maxLength: 64 }
+      name: { $ref: "#/$defs/Name" }
       area: { $ref: "common.yaml#/$defs/Area" }
-      owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-      deputy: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-      purpose: { type: string, description: Purpose id from k03.catalogues.v1 }
-      users:
-        description: Who may use and instruct the agent; IDM groups and persons (like a restricted distribution list)
-        type: object
-        properties:
-          groups: { type: array, items: { type: string, description: IDM group object id } }
-          persons: { type: array, items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
+      owner:
+        description: The accountable lead, who requests the account
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+      deputy:
+        description: Never the owner as well
+        allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+      purpose: { type: string, maxLength: 64, description: Purpose of k03.catalogues.v1 }
+      users: { $ref: "#/$defs/Users" }
       rights_ref:
-        description: Area policy set version that grants the account its function rights (K03)
+        description: >
+          The version of a set of rules at K03 that gives the account its rights, as <set>@<version>; it
+          needs an approval of its own there and is in force before the account becomes active
         type: string
-      review_interval: { type: string, format: duration, description: At most P180D }
+        pattern: "^[a-z0-9][a-z0-9.-]{1,62}@[1-9][0-9]{0,8}$"
+      review_interval: { type: string, format: duration, description: ISO 8601 duration, at most P180D }
       external:
         description: For an agent that talks to people outside the organisation (ADR-0027)
         type: boolean
         default: false
+  ServiceAccountChange:
+    description: What is missing stays as it is; the user list is replaced as a whole
+    type: object
+    minProperties: 1
+    properties:
+      users: { $ref: "#/$defs/Users" }
+      state: { type: string, enum: [active, suspended, retired] }
+      owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      deputy: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      rights_ref: { type: string, pattern: "^[a-z0-9][a-z0-9.-]{1,62}@[1-9][0-9]{0,8}$" }
+    additionalProperties: false
   ServiceAccount:
     allOf:
       - $ref: "#/$defs/ServiceAccountNew"
       - type: object
-        required: [pseudonym, state, version]
+        required: [pseudonym, state, approved_by, agents, revision, evidence]
         properties:
           pseudonym: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-          state: { type: string, enum: [requested, active, suspended, retired, rejected] }
-          approved_by: { type: array, maxItems: 2, items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
-          agents: { type: array, items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }, description: Organisational agent definitions bound to the account }
-          review_due: { $ref: "common.yaml#/$defs/Timestamp" }
-          version: { type: string, description: ETag value }
+          state: { $ref: "#/$defs/ServiceAccountState" }
+          approved_by:
+            description: The administrators who have approved the account as it is, or so far
+            type: array
+            maxItems: 2
+            items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          pending:
+            description: What somebody asked for and two administrators have not approved yet
+            type: object
+            required: [requested_by, requested, approved_by]
+            properties:
+              owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+              deputy: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+              rights_ref: { type: string }
+              requested_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+              requested: { $ref: "common.yaml#/$defs/Timestamp" }
+              approved_by:
+                type: array
+                maxItems: 2
+                items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          agents:
+            description: The organisational agents of the account
+            type: array
+            items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          review_due:
+            description: Missing until the account becomes active
+            allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+          revision: { $ref: "#/$defs/Revision" }
+          evidence:
+            description: Entry of the last change
+            allOf: [{ $ref: "common.yaml#/$defs/EvidenceRef" }]
   ReassignmentNew:
     description: >
-      New owner and/or responsible person of an agent definition, proposed by an area
-      administrator when the current one left or is suspended (K02 LLD 6.5).
+      Another owner, another responsible person, or both, for an agent whose people have left or cannot act
+      (K02 LLD part 5, 1)
     type: object
     required: [reason]
+    anyOf:
+      - required: [owner]
+      - required: [responsible]
     properties:
       owner: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
       responsible: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-      reason: { type: string, maxLength: 500 }
+      reason: { type: string, minLength: 3, maxLength: 500 }
   Reassignment:
     allOf:
       - $ref: "#/$defs/ReassignmentNew"
       - type: object
-        required: [id, agent, proposed_by, state, proposed]
+        required: [id, agent, proposed_by, state, proposed, expires, evidence]
         properties:
           id: { $ref: "common.yaml#/$defs/Id" }
           agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           proposed_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-          confirmed_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+          decided_by: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           state: { type: string, enum: [proposed, confirmed, rejected, expired] }
           proposed: { $ref: "common.yaml#/$defs/Timestamp" }
+          expires: { $ref: "common.yaml#/$defs/Timestamp" }
+          evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
   ReviewNew:
     type: object
     required: [kind, result]
     properties:
       kind: { type: string, enum: [qualification, oversight] }
-      result: { type: string, enum: [passed, conditions, failed] }
-      next_due: { $ref: "common.yaml#/$defs/Timestamp" }
+      result:
+        description: conditions - passed, but the next review is due earlier; failed - the agent is suspended
+        type: string
+        enum: [passed, conditions, failed]
+      next_due:
+        description: >
+          Not later than the area's interval. Mandatory with conditions; without it, passed counts from
+          today for the whole interval. Nothing is due after a failed review but another one.
+        allOf: [{ $ref: "common.yaml#/$defs/Timestamp" }]
+    if:
+      properties: { result: { const: conditions } }
+      required: [result]
+    then:
+      required: [next_due]
   Review:
     allOf:
       - $ref: "#/$defs/ReviewNew"
       - type: object
-        required: [id, reviewer, time, evidence]
+        required: [id, agent, reviewer, time, evidence]
         properties:
           id: { $ref: "common.yaml#/$defs/Id" }
+          agent: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           reviewer: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
           time: { $ref: "common.yaml#/$defs/Timestamp" }
           evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }

@@ -162,7 +162,8 @@ func TestAPersonStaysTheSameFromComponentToComponent(t *testing.T) {
 		t.Errorf("token %+v", token)
 	}
 	calls := stage.Client("k05", tokens.Provider(stage.unit.Address()), source)
-	_, err = calls.Call(ctx, "listAgents", client.Input{}, nil)
+	plan := client.Input{Path: map[string]string{"plan": string(wire.NewID())}}
+	_, err = calls.Call(ctx, "getTaskPlan", plan, nil)
 	if received, answered := client.Received(err); !answered || received.Code != "k02.unavailable.not_built" {
 		t.Errorf("K02 does not take its own token: %v", err)
 	}

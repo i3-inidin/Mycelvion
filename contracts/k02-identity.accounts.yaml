@@ -5,23 +5,40 @@ service-accounts:
   get:
     tags: [Service accounts]
     operationId: listServiceAccounts
-    description: "List service accounts. Returns: service accounts the caller owns, deputises, uses or administers."
+    x-mycelvion-consumers: [k01]
+    summary: Service accounts of the area of the token that the caller may see
+    description: >
+      Owner, deputy and the people on the user list see an account, and whoever K03 lets read the
+      service accounts of the area (identity.read).
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - { name: state, in: query, required: false, schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccountState" } }
+      - name: after
+        in: query
+        required: false
+        description: Continue after this account, the last one of the page before
+        schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Limit"
     responses:
       "200":
-        description: Service accounts the caller owns, deputises, uses or administers
+        description: Service accounts; fewer than the limit means that these are the last ones
         content:
           application/json:
             schema:
               type: array
               items: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccount" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
   post:
     tags: [Service accounts]
     operationId: requestServiceAccount
+    x-mycelvion-consumers: [k01]
     summary: The accountable lead requests an account for an organisational agent (ADR-0025)
-    description: "The accountable lead requests an account for an organisational agent (ADR-0025)."
+    description: >
+      The caller is the owner. The account does nothing until two administrators of the area have
+      approved it.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -30,54 +47,85 @@ service-accounts:
       required: true
       content:
         application/json:
-          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccountNew" }
+          schema:
+            allOf: [{ $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccountNew" }]
+            unevaluatedProperties: false
     responses:
       "201":
-        description: Requested; active after two area administrators approve
+        description: Requested
         content:
           application/json:
             schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccount" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 service-accounts-account:
   parameters:
-    - { name: account, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Account"
+  get:
+    tags: [Service accounts]
+    operationId: getServiceAccount
+    x-mycelvion-consumers: [k01]
+    summary: One service account, with the change that waits for approval
+    description: For the same people as the list; an account the caller may not see is not found.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    responses:
+      "200":
+        description: Service account
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccount" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
   patch:
     tags: [Service accounts]
     operationId: changeServiceAccount
-    summary: Owner or deputy changes the user list; owner, deputy or rights need a new approval
-    description: "Owner or deputy changes the user list; owner, deputy or rights need a new approval."
+    x-mycelvion-consumers: [k01]
+    summary: Change the user list or the state, or ask for a new owner, deputy or rights
+    description: >
+      Owner and deputy change the user list and the state at once. Another owner, another deputy or
+      other rights wait for the approval of two administrators; the answer shows them under pending, and
+      a new request takes the place of one that still waits. An administrator (K03, identity.manage) can
+      ask for the same, which counts as the first of the two approvals, and can suspend or retire the
+      account. Retired is the end.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Idempotency"
-      - { name: If-Match, in: header, required: true, schema: { type: string } }
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/IfMatch"
     requestBody:
       required: true
       content:
         application/merge-patch+json:
-          schema:
-            type: object
-            properties:
-              users: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccountNew/properties/users" }
-              deputy: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
-              rights_ref: { type: string }
-              state: { type: string, enum: [suspended, retired] }
+          schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccountChange" }
     responses:
       "200":
-        description: Changed, or pending approval for owner, deputy and rights changes
+        description: Changed, or waiting for approval
         content:
           application/json:
             schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccount" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
 service-accounts-account-approvals:
   parameters:
-    - { name: account, in: path, required: true, schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" } }
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Account"
   post:
     tags: [Service accounts]
     operationId: approveServiceAccount
-    summary: An area administrator approves or rejects; two different ones, never the owner or deputy
-    description: "An area administrator approves or rejects; two different ones, never the owner or deputy."
+    x-mycelvion-consumers: [k01]
+    summary: An administrator approves or rejects the account, or the change that waits
+    description: >
+      Two different administrators of the area (K03, identity.approve), never the owner or the deputy,
+      whether the present or the new one. One rejection is enough. The second approval is refused with
+      conflict.state as long as the rules of rights_ref are not in force in the area.
     parameters:
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
       - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
@@ -88,13 +136,53 @@ service-accounts-account-approvals:
           schema:
             type: object
             required: [decision, justification]
+            additionalProperties: false
             properties:
               decision: { type: string, enum: [approve, reject] }
               justification: { type: string, minLength: 3, maxLength: 2000 }
     responses:
       "200":
-        description: Recorded; active after the second approval
+        description: Recorded; in force after the second approval
         content:
           application/json:
             schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccount" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
       "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }
+service-accounts-account-confirmations:
+  parameters:
+    - $ref: "k02-identity.openapi.yaml#/components/parameters/Account"
+  post:
+    tags: [Service accounts]
+    operationId: confirmServiceAccount
+    x-mycelvion-consumers: [k01]
+    summary: Periodic review by the owner - account, users and rights are still right
+    description: >
+      The owner has signed in at the IDM at most 5 minutes ago. Without the review the account is
+      suspended when it is due and its agents stop; a later one lets it work again.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [kind]
+            additionalProperties: false
+            properties:
+              kind: { const: review }
+    responses:
+      "200":
+        description: Confirmed; new review date
+        content:
+          application/json:
+            schema: { $ref: "k02-identity.agents.schemas.yaml#/$defs/ServiceAccount" }
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "409": { $ref: "k02-identity.openapi.yaml#/components/responses/Conflict" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

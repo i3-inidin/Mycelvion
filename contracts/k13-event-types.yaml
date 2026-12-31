@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.49.0
+version: 0.50.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -248,7 +248,7 @@ types:
     fields:
       grant: { type: code, values: [authorization_code, token_exchange, client_credentials] }
       result: { type: code, values: [issued, refused] }
-      reason: { type: code, note: "number of the failed check in K02 LLD 5.3, never shown to the caller" }
+      reason: { type: code, note: "number of the failed check in K02 LLD part 5, 3, never shown to the caller" }
       audience: { type: code }
       scope_hash: { type: hash }
       delegation: { type: id }
@@ -266,28 +266,55 @@ types:
       change: { type: code, values: [provisioned, changed, suspended, deprovisioned, erased] }
       source: { type: code, values: [scim, jit, reconcile, admin, k17] }
   k02.agent:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
-      change: { type: code, values: [created, changed, activated, suspended, retired, review, orphaned, reassignment_proposed, reassigned] }
+      agent: { type: short_text }
+      service_account: { type: short_text, note: "of an organisational agent" }
+      change: { type: code, values: [created, changed, activated, suspended, retired, review, orphaned, restored, grace_ended, reassignment_proposed, reassignment_rejected, reassignment_expired, reassigned] }
       review_kind: { type: code, values: [qualification, oversight] }
       review_result: { type: code, values: [passed, conditions, failed] }
       autonomy_ceiling: { type: code, values: [assist, supervised, unattended] }
-  k02.service-account:
+      admission: { type: id, note: "entry at K04" }
+      scope_hash: { type: hash, note: "allowed scopes after the change" }
+      reason: { type: code, note: "why K02 itself changed the state" }
+    persons:
+      owner: { type: short_text, personal: true }
+      responsible: { type: short_text, personal: true }
+  k02.deployment:
     version: 1
     writers: [k02]
     fields:
+      deployment: { type: id }
+      agent: { type: short_text }
+      change: { type: code, values: [created, listed, unlisted, version_set, withdrawn] }
+      environment: { type: code, values: [test, production] }
+      personal: { type: boolean }
+      manifest_hash: { type: hash, note: "only when the deployment stays with one version" }
+      reason: { type: code, note: "why K02 itself withdrew it" }
+    persons:
+      person: { type: short_text, personal: true, note: "whose personal instance it is" }
+  k02.service-account:
+    version: 2
+    writers: [k02]
+    fields:
       account: { type: short_text }
-      change: { type: code, values: [requested, approved, rejected, activated, users_changed, owner_changed, deputy_changed, rights_changed, reviewed, suspended, retired] }
+      change: { type: code, values: [requested, change_requested, approved, rejected, activated, users_changed, owner_changed, deputy_changed, rights_changed, reviewed, suspended, retired] }
       rights_ref: { type: ref }
       approvals: { type: number }
+      users_hash: { type: hash, note: "user list after the change" }
+      reason: { type: code, note: "why K02 itself changed the state" }
+    persons:
+      owner: { type: short_text, personal: true }
+      deputy: { type: short_text, personal: true }
   k02.delegation:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       delegation: { type: id }
       change: { type: code, values: [created, confirmed, revoked, expired, closed] }
       agent: { type: short_text }
+      service_account: { type: short_text, note: "whose delegation it is, for an organisational agent" }
       scope_hash: { type: hash }
       mode: { type: code, values: [once, interactive, standing] }
       sign_in_hash: { type: hash, note: "hash of the fresh IDM sign-in assertion (ADR-0020)" }
@@ -295,12 +322,15 @@ types:
       expires: { type: timestamp }
       reason: { type: code }
   k02.runtime:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       runtime: { type: id }
       deployment: { type: id }
-      change: { type: code, values: [started, stopped, killed, expired] }
+      agent: { type: short_text }
+      change: { type: code, values: [started, refused, stopped, killed, expired] }
+      manifest_hash: { type: hash, note: "version the runtime runs" }
+      reason: { type: code, note: "check that refused it, or why K02 itself killed it" }
   k02.user-assertion:
     version: 1
     writers: [k02]
@@ -311,16 +341,20 @@ types:
       step: { type: number }
       reason: { type: code, values: [no_live_session, step_not_open, not_interactive] }
   k02.task-grant:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       grant: { type: id }
       delegation: { type: id }
-      mandate: { type: code, values: [user_request, standing_order, workflow_step] }
-      mandate_ref: { type: id, note: "run, standing order or workflow run" }
+      runtime: { type: id }
+      mandate: { type: code, values: [user_request, standing_order, workflow_step, agent_request] }
+      mandate_ref: { type: id, note: "run, standing order, workflow run or inbound request" }
+      purpose: { type: code, note: "what the agent works for" }
       change: { type: code, values: [issued, refused, closed, expired] }
       reason: { type: code }
       scope_hash: { type: hash }
+    persons:
+      instructor: { type: short_text, personal: true, note: "who instructs the agent of a service account" }
   k02.standing-order:
     version: 1
     writers: [k02]
@@ -352,12 +386,12 @@ types:
       order: { type: id, note: "inbound standing order, if covered" }
       disclosed: { type: ref_list, note: "data classes and source references released with the answer" }
   t.plan:
-    version: 1
+    version: 2
     writers: [k02]
     fields:
       plan: { type: id }
       grant: { type: id }
-      mandate: { type: code, values: [user_request, standing_order, workflow_step] }
+      mandate: { type: code, values: [user_request, standing_order, workflow_step, agent_request] }
       change: { type: code, values: [signed, refused, closed, failed, expired] }
       steps: { type: number }
       plan_hash: { type: hash }

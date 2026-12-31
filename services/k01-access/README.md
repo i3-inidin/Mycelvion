@@ -20,7 +20,7 @@ What is not there yet: access tokens of people's own programs, and the other ope
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.8 | provided at both doors: outside for people, inside for K06. Built are the operations on conversations, `ask`, `giveFeedback`, `search` and `cite`; every other one answers `k01.unavailable.not_built` |
+| `k01.api.v1` | 0.9 | provided at both doors: outside for people, inside for K06. Built are the operations on conversations, `ask`, `giveFeedback`, `search` and `cite`; every other one answers `k01.unavailable.not_built` |
 | `k01.web.v1` | 0.2 | provided at the outer door |
 | `k02.identity.v1` | 0.22 | called: `pushAuthorization`, `token`, `endSession`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
