@@ -69,6 +69,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Fixed
 
+- The stand-in for K13 fails with the codes of K13, such as `halted.log`, and not only with those that every component has.
 - The stand-in for K02 gave a token for a step of a task plan five minutes, which every verifier refuses.
 - The stand-in for K18 has a key that exists only on request not before its component has asked for it.
 - When the stand-in for K02 halts, it answers no question about people either.
