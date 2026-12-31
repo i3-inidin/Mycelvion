@@ -14,12 +14,8 @@ import (
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
-const (
-	// proofHeader carries the proof that a request comes from the application (contract k01.web.v1).
-	proofHeader = "Mycelvion-CSRF"
-	// maxAnswer bounds what the check reads of one answer.
-	maxAnswer = 4 << 20
-)
+// proofHeader carries the proof that a request comes from the application (contract k01.web.v1).
+const proofHeader = "Mycelvion-CSRF"
 
 // visitor is a person with a browser in which the application is open.
 type visitor struct {
