@@ -8,10 +8,10 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 )
 
-const repository = "../../../.."
+const repository = "../.."
 
 // contracts are files of the repository that the tests need.
 var contracts = []string{
@@ -25,6 +25,12 @@ var contracts = []string{
 // load reads an installation with the given descriptions and the real contracts. A name with a slash is
 // that of another file of a service.
 func load(t *testing.T, units map[string]string) (*installation.Installation, error) {
+	t.Helper()
+	return installation.Load(directory(t, units))
+}
+
+// directory returns the files of an installation with these descriptions.
+func directory(t *testing.T, units map[string]string) fs.FS {
 	t.Helper()
 	files := fstest.MapFS{}
 	for _, name := range contracts {
@@ -40,7 +46,7 @@ func load(t *testing.T, units map[string]string) (*installation.Installation, er
 		}
 		files["services/"+name] = &fstest.MapFile{Data: []byte(text)}
 	}
-	return installation.Load(files)
+	return files
 }
 
 // Two units provide the same contract only if both say that they are one of several. Whoever calls it knows
@@ -72,6 +78,9 @@ func TestTheUnitsOfTheRepositoryFitTheirContracts(t *testing.T) {
 	loaded, err := installation.Load(os.DirFS(repository))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if err := loaded.Configure(os.DirFS(repository)); err != nil {
+		t.Error(err)
 	}
 	if edges := loaded.Edges(); !strings.Contains(edges, "k05-assistant (k05) provides k05.assistant.v1\n") {
 		t.Errorf("the assistant is missing in\n%s", edges)
@@ -252,7 +261,6 @@ func TestUnitsOfOneProgramShareWhatTheFirstOneHas(t *testing.T) {
 		},
 		"another configuration than its first unit": {
 			"k05-assistant": first, "k05-assistant/unit.memory.json": configured,
-			"k05-assistant/tests/configuration.json": "{}",
 		},
 		"belongs into unit.memory.json": {"k05-assistant": first, "k05-assistant/unit.other.json": further},
 		"belongs into unit.json":        {"k05-assistant/unit.memory.json": first},
@@ -375,16 +383,19 @@ func TestADocumentConfiguresAUnitOnlyWhenItFitsTheContract(t *testing.T) {
 	files := map[string]string{
 		"k05-assistant": configured, "k05-assistant/src/config/generated/k05.configuration.v1.json": form,
 	}
-	if _, err := load(t, files); err == nil || !strings.Contains(err.Error(), place) {
+	loaded, err := load(t, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loaded.Configure(directory(t, files)); err == nil || !strings.Contains(err.Error(), place) {
 		t.Errorf("without a document: %v", err)
 	}
 	files[place] = `{"area": "works"}`
-	if _, err := load(t, files); err == nil || !strings.Contains(err.Error(), "configuration.json of k05-assistant") {
+	if err := loaded.Configure(directory(t, files)); err == nil || !strings.Contains(err.Error(), place) {
 		t.Errorf("with a document of another form: %v", err)
 	}
 	files[place] = `{"areas": ["works"]}`
-	loaded, err := load(t, files)
-	if err != nil {
+	if err := loaded.Configure(directory(t, files)); err != nil {
 		t.Fatal(err)
 	}
 	if text := string(loaded.Units[0].Document); text != files[place] {

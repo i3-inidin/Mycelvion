@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/checks"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/containers"
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 	"github.com/i3-inidin/Mycelvion/tools/stand/src/outside"
 )
 
@@ -75,6 +75,9 @@ func run(ctx context.Context, arguments []string) error {
 		return outside.Supplier(ctx, place)
 	}
 	units, err := installation.Load(os.DirFS(*repository))
+	if err == nil {
+		err = units.Configure(os.DirFS(*repository))
+	}
 	if err != nil {
 		return fmt.Errorf("the descriptions of the units do not fit: %w", err)
 	}

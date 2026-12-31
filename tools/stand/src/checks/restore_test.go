@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
+	"github.com/i3-inidin/Mycelvion/libs/go-installation"
 )
 
 func TestTheTrustKernelStartsBeforeTheOthers(t *testing.T) {
