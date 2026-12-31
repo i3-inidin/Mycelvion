@@ -7,7 +7,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | Package | What it does |
 |---|---|
 | `trust` | Connects a unit with the parts below, from its settings |
-| `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `go-service`, and finds the entries the component has written itself |
+| `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `go-service`, and finds the entries the component has written itself: in a run, by type and time, or what has been added since the last one |
 | `halt` | Follows K14's state and decides from memory whether a call may start |
 | `keys` | Signs with the keys of a purpose, gives verification keys, seals data with keys that K18 wraps and makes sealed data findable |
 | `tokens` | Gets tokens for calls from K02, lets K01 ask for tokens in the name of people who sign in, and has the verification keys and the cut-off list for those of callers |
@@ -20,14 +20,15 @@ What every Go component needs from the trust kernel, so that failing closed exis
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.6 | called |
-| `k13.event-types.v1` | 0.47 | entries are checked with it before they are sent |
+| `k13.evidence.v1` | 0.9 | called |
+| `k13.event-types.v1` | 0.50 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.5 | called |
 | `k18.key-service.v1` | 0.6 | called |
-| `k02.identity.v1` | 0.22 | called |
-| `k03.decision.v1` | 0.11 | called |
-| `k03.catalogues.v1` | 0.18 | read from K03; the shipped file is what the stand-in for K03 answers |
-| `errors.reasons.v1` | 0.4 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
+| `k02.identity.v1` | 0.24 | called |
+| `k03.decision.v1` | 0.17 | called |
+| `k03.catalogues.v1` | 0.22 | read from K03; the shipped file is what the stand-in for K03 answers |
+| `k18.errors.v1` | 0.2 | what the stand-in for K18 returns |
+| `errors.reasons.v1` | 0.5 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `halted.provider`, `forbidden.denied` |
 
 ## Run locally
 
@@ -48,7 +49,7 @@ Not a program.
 
 ## Operations
 
-- A unit is ready only with a current halt state and a current list of revocations. K13, K14, K18 and K22 are ready without the list, because K02 needs them first.
+- A unit is ready only with a current halt state and a current list of revocations. Its health names K14, K02 and K03 as the components it waits for. K13, K14, K18 and K22 are ready without the list, because K02 needs them first.
 - The follower logs every new version of the halt state, and once when it loses the stream. A list of revocations or catalogues that cannot be read is logged once.
 - A unit that uses the catalogues of K03 is ready once it has read them. It asks every minute; those it has read stay in use while K03 does not answer.
 - Verification keys are read again after a minute and used for at most five.

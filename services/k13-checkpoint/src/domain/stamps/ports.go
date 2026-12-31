@@ -19,7 +19,8 @@ var (
 )
 
 // Stamp is a time stamp over the note of a checkpoint. The checkpoints before it in the same epoch are part
-// of that one, so it is evidence for them too.
+// of that one, so it is evidence for them too. The first one of an epoch is also evidence for what came back of
+// the epoch before, because the first entry says what that is (K13 LLD 6.1).
 type Stamp struct {
 	Epoch uint64
 	Size  uint64
@@ -57,8 +58,7 @@ type State struct {
 	Checkpoint checkpoints.Signed
 	// Stamp is the last time stamp; its size is zero if there is none.
 	Stamp Stamp
-	// Since is when the first checkpoint without a time stamp was signed, in the epoch of the last one. It
-	// is zero if all have one.
+	// Since is when the first checkpoint after the last time stamp was signed. It is zero if there is none.
 	Since wire.Timestamp
 	// Gap is the one that has not ended yet, or nil.
 	Gap *Gap
@@ -75,7 +75,8 @@ type Entry struct {
 type Register interface {
 	// State returns how far the time stamps have come.
 	State(ctx context.Context) (State, error)
-	// Covering returns the first time stamp over a tree or a later one of its epoch, or ErrNotFound.
+	// Covering returns the first time stamp over a tree or over a later one of its epoch that provably contains
+	// it, or ErrNotFound.
 	Covering(ctx context.Context, of checkpoints.Tree) (Stamp, error)
 	// Add adds a time stamp and ends the gap, if there is one. It returns false, and changes nothing, if
 	// that checkpoint has one already.

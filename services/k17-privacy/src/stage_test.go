@@ -64,6 +64,9 @@ type stage struct {
 	carrier   *eventstest.Transport
 	unit      *trusttest.Unit
 	directory *directory
+	knowledge *knowledge
+	shelves   *shelves
+	notary    *notary
 	heard     *heard
 	database  *store.Store
 
@@ -84,7 +87,8 @@ func start(t *testing.T) *stage {
 		}
 		return false
 	})
-	made.directory = startDirectory(t, made.Kernel)
+	made.directory, made.knowledge = startDirectory(t, made.Kernel), startKnowledge(t, made.Kernel)
+	made.notary, made.shelves = startNotary(t, made.Kernel), startShelves(t, made.Kernel)
 	made.carrier = eventstest.Start(t, made.Installation, transport.Unit{Workload: "k17", Publishes: api.Events},
 		transport.Unit{Workload: "k01", Follows: followed}, transport.Unit{Workload: "k16", Follows: followed[:1]})
 	settings := storetest.Settings(t, made.Installation)
@@ -95,7 +99,11 @@ func start(t *testing.T) *stage {
 	if made.database, err = storetest.OpenWith(t, made.Installation, settings, steps); err != nil {
 		t.Fatal(err)
 	}
-	settings["FACTS_ADDRESS"] = made.directory.address
+	settings["FACTS_ADDRESS"], settings["K09_ADDRESS"] = made.directory.address, made.knowledge.address
+	settings["K13_CHECKPOINT_ADDRESS"] = made.notary.address
+	for holder, address := range made.shelves.addresses {
+		settings[strings.ToUpper(holder)+"_ADDRESS"] = address
+	}
 	settings["TELEMETRY_INTERVAL"] = "1s"
 	maps.Copy(settings, made.carrier.Settings())
 	own := component()
@@ -161,6 +169,12 @@ func (s *stage) send(calls *client.Client, purpose, operation string, input clie
 	ctx, cancel := callctx.With(s.t.Context(), callctx.NewCall(purpose))
 	defer cancel()
 	_, err := calls.Call(ctx, operation, input, answer)
+	return s.refused(err)
+}
+
+// refused returns the code with which the unit refuses a call, or an empty text if it does not.
+func (s *stage) refused(err error) string {
+	s.t.Helper()
 	if received, answered := client.Received(err); answered {
 		return strings.TrimPrefix(received.Code, "k17.")
 	}

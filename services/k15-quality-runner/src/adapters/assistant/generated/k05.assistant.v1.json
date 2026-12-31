@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k05-assistant.openapi.yaml contracts/k05-assistant.schemas.yaml contracts/k09-retrieval.schemas.yaml by tools/contracts/generate.py",
  "contract": "k05.assistant.v1",
- "version": "0.6.1",
+ "version": "0.8.1",
  "consumers": [
   "k01",
   "k06",
@@ -456,13 +456,39 @@
    "id": "health",
    "method": "GET",
    "path": "/v1/health",
-   "summary": "",
-   "security": [],
-   "parameters": [],
+   "summary": "How the instance that answers is, only for K15",
+   "security": [
+    [
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k15"
+   ],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.health.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.health.parameter.Mycelvion-Run"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.health.200"
+    },
+    "403": {
+     "application/problem+json": "op.health.403"
+    },
+    "503": {
+     "application/problem+json": "op.health.503"
     }
    }
   }
@@ -774,8 +800,10 @@
       "description": "Only with claims"
      },
      "abstention": {
+      "description": "The reasons of K05 LLD 2.5. no_question: the person asks nothing, for example because they only say what is to be remembered\n",
       "type": "string",
       "enum": [
+       "no_question",
        "no_evidence",
        "insufficient",
        "contradictory",
@@ -830,6 +858,15 @@
        "none",
        "unavailable"
       ]
+     },
+     "remembered": {
+      "description": "What the person wants to be remembered from now on, as they say in the question. Whoever shows the answer shows this too, because nobody else tells the person whether it was stored.\n",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+       "$ref": "#/$defs/k05-assistant.Remembered"
+      }
      },
      "removed_claims": {
       "description": "Only in a conversation: number of claims that were taken out later, because an original or a statement they rest on was deleted (I-09)\n",
@@ -928,6 +965,36 @@
      "proven",
      "proposal"
     ]
+   },
+   "k05-assistant.Remembered": {
+    "description": "Something that the person wants to be remembered, and what came of it (K05 LLD 4)",
+    "type": "object",
+    "required": [
+     "state"
+    ],
+    "properties": {
+     "text": {
+      "description": "The words of the person, quoted from the question; missing with unclear",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+     },
+     "state": {
+      "description": "stored: the person's own memory (K12) has it, and it applies from now on; full: the memory takes no more entries until the person deletes some; failed: K12 has not confirmed that it has it; not_here: it came through a channel in which programs can write for the person (mcp, rest), so nothing was stored; unclear: the person wants something to be remembered, but K05 cannot tell their exact words, so nothing was stored\n",
+      "type": "string",
+      "enum": [
+       "stored",
+       "full",
+       "failed",
+       "not_here",
+       "unclear"
+      ]
+     },
+     "entry": {
+      "description": "Only with stored; the entry, which the person can change and delete (K12)",
+      "$ref": "#/$defs/common.Id"
+     }
+    }
    },
    "op.getConversation.200": {
     "$ref": "#/$defs/k05-assistant.ConversationWithTurns"
@@ -1150,8 +1217,7 @@
      "correction": {
       "type": "string",
       "maxLength": 4000,
-      "description": "What would have been right",
-      "in the words of the person": null
+      "description": "What would have been right, in the person's words"
      }
     }
    },
@@ -1225,6 +1291,9 @@
    },
    "op.health.200": {
     "type": "object",
+    "required": [
+     "state"
+    ],
     "properties": {
      "state": {
       "type": "string",
@@ -1235,6 +1304,18 @@
       ]
      }
     }
+   },
+   "op.health.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.health.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.health.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.health.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
    }
   }
  }

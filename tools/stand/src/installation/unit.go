@@ -61,6 +61,8 @@ type Unit struct {
 	Companion bool `json:"companion"`
 	// Standalone says that people start the program themselves, outside of the installation.
 	Standalone bool `json:"standalone"`
+	// ServedBy names the unit that gives out the files of this one, which runs nowhere here.
+	ServedBy string `json:"served_by"`
 }
 
 // Volume is a directory of a unit that outlives its container.
@@ -90,6 +92,14 @@ type Program struct {
 	Files   string            `json:"files"`
 	Content map[string][]byte `json:"-"`
 	Checks  [][]string        `json:"checks"`
+	// Prepares is what makes the tables of the program before it starts.
+	Prepares *Preparation `json:"prepares"`
+}
+
+// Preparation is an image and its commands that bring the database of a program to its version.
+type Preparation struct {
+	Image    string     `json:"image"`
+	Commands [][]string `json:"commands"`
 }
 
 // Component returns the number of the component the unit belongs to, e.g. k13.

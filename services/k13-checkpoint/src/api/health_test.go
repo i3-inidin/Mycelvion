@@ -39,7 +39,7 @@ func health(t *testing.T, state stamps.State) string {
 	if err := stamper.Run(ended); err != nil {
 		t.Fatal(err)
 	}
-	unit := api.New(api.Parts{Signer: checkpoints.New("test", checkpoints.Ports{}, log), Stamper: stamper})
+	unit := api.New(api.Parts{Signer: checkpoints.New("test", checkpoints.Ports{}, nil, log), Stamper: stamper})
 	answer, err := unit.Provided().Handlers["health"](t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)

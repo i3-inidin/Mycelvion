@@ -1,6 +1,6 @@
-// Reading beside the writer (K13 LLD 5.1). Readers see only what is confirmed, also during a halt. One
-// that finds something wrong tells the writer, which takes nothing more until it is right again
-// (section 7).
+// Reading beside the writer (K13 LLD 5.1). Every question is about one epoch. Readers see only what is
+// confirmed, also during a halt. One that finds something wrong tells the writer, which takes nothing more
+// until it is right again (section 7).
 
 package chain
 
@@ -23,51 +23,53 @@ var ErrNotFound = errors.New("the chain does not have it")
 
 // Query selects entries. An empty field does not restrict them.
 type Query struct {
-	Source string
-	Run    wire.ID
-	Type   string
-	Area   wire.Area
+	// Component is the source of the unit whose name is the number of a component. It selects what all units of
+	// the component have written, e.g. k09 and k09-ingest.
+	Component string
+	Run       wire.ID
+	Type      string
+	Area      wire.Area
 	// From and To bound the time of acceptance; an entry accepted at To is not selected.
 	From, To wire.Timestamp
 	// First is the lowest sequence number, Limit the highest number of entries.
 	First, Limit uint64
 }
 
-// Entry returns an entry.
-func (c *Chain) Entry(ctx context.Context, sequence uint64) (Placed, error) {
-	size, err := c.confirmed()
+// Entry returns an entry of an epoch.
+func (c *Chain) Entry(ctx context.Context, number, sequence uint64) (Placed, error) {
+	in, err := c.find(number)
 	if err != nil {
 		return Placed{}, err
 	}
-	if sequence >= size {
+	if sequence >= in.size {
 		return Placed{}, ErrNotFound
 	}
-	found, err := c.read(ctx, Section{sequence, 1})
+	found, err := in.read(ctx, Section{sequence, 1})
 	if err != nil {
 		return Placed{}, c.trouble(err)
 	}
 	return found[0], nil
 }
 
-// Search returns the entries that a query selects, in their order, and whether there are more.
-func (c *Chain) Search(ctx context.Context, query Query) (found []Placed, more bool, err error) {
-	size, err := c.confirmed()
-	if err != nil || query.First >= size {
+// Search returns the entries of an epoch that a query selects, in their order, and whether there are more.
+func (c *Chain) Search(ctx context.Context, number uint64, query Query) (found []Placed, more bool, err error) {
+	in, err := c.find(number)
+	if err != nil || query.First >= in.size {
 		return nil, false, err
 	}
 	limit := query.Limit
 	query.Limit++ // the one too many shows that there are more
-	sequences, err := c.index.Search(ctx, size, query)
+	sequences, err := in.index.Search(ctx, in.size, query)
 	if err != nil {
 		return nil, false, c.trouble(err)
 	}
 	if uint64(len(sequences)) > limit {
 		sequences, more = sequences[:limit], true
 	}
-	found, whole, err := c.page(ctx, sequences)
+	found, whole, err := in.page(ctx, sequences)
 	if err == nil {
 		// The index has answered with its rows, so a changed one could show an entry to the wrong reader.
-		err = c.agree(ctx, found)
+		err = in.agree(ctx, found)
 	}
 	if err != nil {
 		return nil, false, c.trouble(err)
@@ -76,10 +78,10 @@ func (c *Chain) Search(ctx context.Context, query Query) (found []Placed, more b
 }
 
 // page reads entries until a page is full, and reports whether it has all of them.
-func (c *Chain) page(ctx context.Context, sequences []uint64) (found []Placed, whole bool, err error) {
+func (e epoch) page(ctx context.Context, sequences []uint64) (found []Placed, whole bool, err error) {
 	volume := 0
 	for _, part := range sections(sequences) {
-		placed, err := c.read(ctx, part)
+		placed, err := e.read(ctx, part)
 		if err != nil {
 			return nil, false, err
 		}
@@ -108,54 +110,43 @@ func sections(sequences []uint64) []Section {
 	return found
 }
 
-// Tree returns the size and the root of the tree over all confirmed entries.
+// Tree returns the size and the root of the tree over all confirmed entries of the epoch that takes entries.
 func (c *Chain) Tree(ctx context.Context) (uint64, wire.Hash, error) {
-	size, err := c.confirmed()
+	in, err := c.find(c.number)
 	if err != nil {
 		return 0, "", err
 	}
-	root, err := c.tree.Root(ctx, size)
+	root, err := in.record.Root(ctx, in.size)
 	if err != nil {
-		return 0, "", c.trouble(doubted(err, Spot{ofRoot, size, 0}))
+		return 0, "", c.trouble(doubted(err, Spot{in.number, ofRoot, in.size, 0}))
 	}
-	return size, root, nil
+	return in.size, root, nil
 }
 
-// Inclusion returns the proof that an entry is in the tree when it had a size.
-func (c *Chain) Inclusion(ctx context.Context, sequence, of uint64) ([]wire.Hash, error) {
-	return c.proof(ctx, Spot{ofInclusion, sequence, of}, sequence < of)
+// Inclusion returns the proof that an entry of an epoch is in its tree when that had a size.
+func (c *Chain) Inclusion(ctx context.Context, number, sequence, of uint64) ([]wire.Hash, error) {
+	return c.proof(ctx, Spot{number, ofInclusion, sequence, of}, sequence < of)
 }
 
-// Consistency returns the proof that the tree of one size contains that of a smaller one.
-func (c *Chain) Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error) {
-	return c.proof(ctx, Spot{ofConsistency, from, to}, 0 < from && from <= to)
+// Consistency returns the proof that the tree of an epoch at one size contains that at a smaller one.
+func (c *Chain) Consistency(ctx context.Context, number, from, to uint64) ([]wire.Hash, error) {
+	return c.proof(ctx, Spot{number, ofConsistency, from, to}, 0 < from && from <= to)
 }
 
 // proof returns the proof that a spot is about, if its numbers fit and there was a tree of that size.
 func (c *Chain) proof(ctx context.Context, at Spot, fits bool) ([]wire.Hash, error) {
-	size, err := c.confirmed()
+	in, err := c.find(at.Epoch)
 	if err != nil {
 		return nil, err
 	}
-	if !fits || at.Second > size {
+	if !fits || at.Second > in.size {
 		return nil, ErrNotFound
 	}
-	hashes, err := c.prove(ctx, at)
+	hashes, err := in.prove(ctx, at)
 	if err != nil {
 		return nil, c.trouble(err)
 	}
 	return hashes, nil
-}
-
-// confirmed returns the number of confirmed entries. Before the writer has compared index and log for
-// the first time nobody knows it.
-func (c *Chain) confirmed() (uint64, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	if c.head.Leaf == "" {
-		return 0, c.halt
-	}
-	return c.head.Size, nil
 }
 
 // trouble returns the error of a reader and tells the writer what it has to look at.

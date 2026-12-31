@@ -31,8 +31,6 @@ import (
 
 const (
 	workload = "k13"
-	// epoch is the epoch of the log. Starting another one is not built yet (K13 LLD 6.1).
-	epoch = 1
 	// bodyLimit leaves room for 500 entries of 8 KB; the LLD expects about 1 KB each.
 	bodyLimit = 4 << 20
 )
@@ -67,24 +65,28 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	entries, err := index.Open(ctx, base, epoch)
+	entries, err := index.Open(ctx, base)
 	if err != nil {
 		return nil, err
 	}
-	log, err := openLog(ctx, base, settings.LogDirectory)
+	volume, log, err := openLog(ctx, base, settings.LogDirectory)
 	if err != nil {
 		return nil, err
 	}
-	evidence := chain.New(epoch, chain.Ports{
-		Index: entries, Tree: log, Keys: vault.New(keys),
+	evidence := chain.New(log.Epoch(), chain.Ports{
+		Index: entries.Epoch(log.Epoch()), Tree: log, Archive: archive{entries, volume}, Keys: vault.New(keys),
 		Checkpoints: signed.New(base.Name.Installation, checkpoints, keys),
 	}, base.Log)
-	base.Go("chain", func(ctx context.Context) error { return errors.Join(evidence.Run(ctx), log.Close()) })
+	base.Go("chain", func(ctx context.Context) error {
+		err := evidence.Run(ctx)
+		log.Close()
+		return errors.Join(err, volume.Close())
+	})
 	base.Go("patrol", evidence.Patrol)
 	base.Health.Add("chain", evidence.Ready)
 	base.Health.AddNotice("patrol", evidence.Fault)
 	base.Go("heartbeat", heartbeat.New(evidence, sender(bus), base.Log).Run)
-	answers := api.New(base.Name, epoch, intake.NewRules(api.Types), evidence, decisions)
+	answers := api.New(base.Name, intake.NewRules(api.Types), evidence, decisions)
 	return base.Serve(server.Settings{
 		Provided: []server.Provided{answers.Provided()}, Verifier: verifier, Recorder: answers, BodyLimit: bodyLimit,
 	})
@@ -101,20 +103,39 @@ func sender(bus *events.Bus) heartbeat.Publish {
 	}
 }
 
-// openLog opens the log. While the process before this one still has it, the unit waits; every other
-// fault ends the start, because it does not pass by itself.
-func openLog(ctx context.Context, base *unit.Base, directory string) (*tree.Tree, error) {
-	var opened *tree.Tree
+// openLog opens the volume and the log of the last epoch in it. While the process before this one still has
+// the volume, the unit waits; every other fault ends the start, because it does not pass by itself.
+func openLog(ctx context.Context, base *unit.Base, directory string) (*tree.Volume, *tree.Tree, error) {
+	var volume *tree.Volume
 	err := base.Await(ctx, "log", func(context.Context) error {
-		found, err := tree.Open(directory, epoch)
+		mounted, err := tree.Mount(directory)
 		if errors.Is(err, tree.ErrInUse) {
 			return base.Catalogue.New("halted.log", problem.WithCause(err))
 		}
-		opened = found
+		volume = mounted
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("open the log: %w", err)
+		return nil, nil, fmt.Errorf("open the log: %w", err)
 	}
-	return opened, nil
+	log, err := volume.Latest(ctx)
+	if err != nil {
+		return nil, nil, errors.Join(fmt.Errorf("open the log: %w", err), volume.Close())
+	}
+	return volume, log, nil
+}
+
+// archive has what is left of the epochs that have ended: rows in the database and files on the volume.
+type archive struct {
+	entries *index.Database
+	volume  *tree.Volume
+}
+
+// Ended implements chain.Archive.
+func (a archive) Ended(number, size uint64, root wire.Hash) (chain.Index, chain.Record, error) {
+	log, err := a.volume.Ended(number, size, root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return a.entries.Epoch(number), log, nil
 }

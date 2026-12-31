@@ -23,11 +23,11 @@ func TestInstancesFollowTheRulesInForce(t *testing.T) {
 		first, second := store.join(t), store.join(t)
 		first.has("sales")
 		first.has("works", works)
-		before, err := first.book.InForce("works")
+		before, err := first.Book.InForce("works")
 		if err != nil {
 			t.Fatal(err)
 		}
-		name := first.book.Version()
+		name := first.Book.Version()
 		for number := range 2 {
 			next := approved(t, "sales", number+1)
 			store.enforce(next)
@@ -40,12 +40,12 @@ func TestInstancesFollowTheRulesInForce(t *testing.T) {
 					t.Errorf("the others hear of generation %d, not of %d", said, plan.Generation)
 				}
 			}
-			if first.book.Version() != second.book.Version() || first.book.Version() == name {
-				t.Errorf("the rules have the names %s and %s", first.book.Version(), second.book.Version())
+			if first.Book.Version() != second.Book.Version() || first.Book.Version() == name {
+				t.Errorf("the rules have the names %s and %s", first.Book.Version(), second.Book.Version())
 			}
-			name = first.book.Version()
+			name = first.Book.Version()
 		}
-		if after, err := first.book.InForce("works"); err != nil || after != before {
+		if after, err := first.Book.InForce("works"); err != nil || after != before {
 			t.Errorf("the rules of an unchanged area were read again: %v", err)
 		}
 	})
@@ -66,7 +66,7 @@ func TestAnInstanceStopsBeforeTheOthersForgetIt(t *testing.T) {
 		member.has("sales")
 		time.Sleep(time.Millisecond)
 		member.halts("sales")
-		if silent := time.Since(met); silent >= Silence || member.book.Current() == nil {
+		if silent := time.Since(met); silent >= Silence || member.Book.Current() == nil {
 			t.Errorf("it stops after %s", silent)
 		}
 		store.fail(nil)
@@ -202,8 +202,8 @@ func TestAWrongSignatureHaltsOnlyItsArea(t *testing.T) {
 		pass(beat)
 		member.halts("sales")
 		member.has("works")
-		if member.book.Failures() == nil || member.book.Current() != nil {
-			t.Errorf("health: %v, %v", member.book.Failures(), member.book.Current())
+		if member.Book.Failures() == nil || member.Book.Current() != nil {
+			t.Errorf("health: %v, %v", member.Book.Failures(), member.Book.Current())
 		}
 		if plan, standings := store.state(); standings[member.ID()].Generation == plan.Generation {
 			t.Error("the others think that it has the rules in force")
@@ -216,7 +216,7 @@ func TestAWrongSignatureHaltsOnlyItsArea(t *testing.T) {
 		store.enforce(next)
 		pass(beat)
 		member.has("sales", next)
-		if err := member.book.Failures(); err != nil {
+		if err := member.Book.Failures(); err != nil {
 			t.Error(err)
 		}
 	})

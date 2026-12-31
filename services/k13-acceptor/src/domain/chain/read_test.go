@@ -28,13 +28,13 @@ func TestReadersSeeOnlyWhatIsConfirmed(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		over := newState(1)
 		unknown := chain.New(1, over.ports(), slog.New(slog.DiscardHandler))
-		if _, err := unknown.Entry(t.Context(), 0); reasonOf(t, err) != chain.Log {
+		if _, err := unknown.Entry(t.Context(), 1, 0); reasonOf(t, err) != chain.Log {
 			t.Errorf("before index and log were compared: %v", err)
 		}
 		running, stop := start(t, over)
 		defer stop()
 		places := write(t, running, draft("1", "a"), draft("2", "b"))
-		found, err := running.Entry(t.Context(), 1)
+		found, err := running.Entry(t.Context(), 1, 1)
 		if err != nil || found.Leaf != places[1].Leaf || found.Entry.Previous != places[0].Leaf {
 			t.Errorf("entry %+v, %v", found, err)
 		}
@@ -43,12 +43,12 @@ func TestReadersSeeOnlyWhatIsConfirmed(t *testing.T) {
 			t.Errorf("%d entries with root %s, %v", size, root, err)
 		}
 		for name, ask := range map[string]func() error{
-			"entry":       func() error { _, err := running.Entry(t.Context(), 2); return err },
-			"later tree":  func() error { _, err := running.Inclusion(t.Context(), 0, 3); return err },
-			"not in tree": func() error { _, err := running.Inclusion(t.Context(), 1, 1); return err },
-			"shrinking":   func() error { _, err := running.Consistency(t.Context(), 2, 1); return err },
-			"from zero":   func() error { _, err := running.Consistency(t.Context(), 0, 1); return err },
-			"growing":     func() error { _, err := running.Consistency(t.Context(), 1, 3); return err },
+			"entry":       func() error { _, err := running.Entry(t.Context(), 1, 2); return err },
+			"later tree":  func() error { _, err := running.Inclusion(t.Context(), 1, 0, 3); return err },
+			"not in tree": func() error { _, err := running.Inclusion(t.Context(), 1, 1, 1); return err },
+			"shrinking":   func() error { _, err := running.Consistency(t.Context(), 1, 2, 1); return err },
+			"from zero":   func() error { _, err := running.Consistency(t.Context(), 1, 0, 1); return err },
+			"growing":     func() error { _, err := running.Consistency(t.Context(), 1, 1, 3); return err },
 		} {
 			if err := ask(); !errors.Is(err, chain.ErrNotFound) {
 				t.Errorf("%s: %v", name, err)
@@ -68,13 +68,13 @@ func TestReadersGoOnDuringAHalt(t *testing.T) {
 		if reason := halted(t, running); reason != chain.Log {
 			t.Errorf("reason %s", reason)
 		}
-		if _, err := running.Entry(t.Context(), 0); err != nil {
+		if _, err := running.Entry(t.Context(), 1, 0); err != nil {
 			t.Error(err)
 		}
-		if _, err := running.Inclusion(t.Context(), 0, 1); err != nil {
+		if _, err := running.Inclusion(t.Context(), 1, 0, 1); err != nil {
 			t.Error(err)
 		}
-		if _, _, err := running.Search(t.Context(), chain.Query{Limit: 1}); reasonOf(t, err) != chain.Log {
+		if _, _, err := running.Search(t.Context(), 1, chain.Query{Limit: 1}); reasonOf(t, err) != chain.Log {
 			t.Errorf("a search without the index: %v", err)
 		}
 	})
@@ -104,7 +104,7 @@ func TestASearchComesInPages(t *testing.T) {
 				for more := true; more; pages++ {
 					var found []chain.Placed
 					var err error
-					if found, more, err = running.Search(t.Context(), query); err != nil {
+					if found, more, err = running.Search(t.Context(), 1, query); err != nil {
 						t.Fatal(err)
 					}
 					for _, each := range found {
@@ -131,7 +131,7 @@ func TestWhatAReaderFindsHaltsTheChain(t *testing.T) {
 		read   func(*testing.T, *chain.Chain) error
 	}{
 		"entry": {entryChanged, func(t *testing.T, c *chain.Chain) error {
-			_, err := c.Entry(t.Context(), 0)
+			_, err := c.Entry(t.Context(), 1, 0)
 			return err
 		}},
 		"root": {entryChanged, func(t *testing.T, c *chain.Chain) error {
@@ -139,15 +139,15 @@ func TestWhatAReaderFindsHaltsTheChain(t *testing.T) {
 			return err
 		}},
 		"inclusion": {entryChanged, func(t *testing.T, c *chain.Chain) error {
-			_, err := c.Inclusion(t.Context(), 0, 1)
+			_, err := c.Inclusion(t.Context(), 1, 0, 1)
 			return err
 		}},
 		"consistency": {entryChanged, func(t *testing.T, c *chain.Chain) error {
-			_, err := c.Consistency(t.Context(), 1, 2)
+			_, err := c.Consistency(t.Context(), 1, 1, 2)
 			return err
 		}},
 		"index": {func(s *state) { s.leaves[1] = entry.Empty }, func(t *testing.T, c *chain.Chain) error {
-			_, _, err := c.Search(t.Context(), chain.Query{Limit: 10})
+			_, _, err := c.Search(t.Context(), 1, chain.Query{Limit: 10})
 			return err
 		}},
 	} {
@@ -181,7 +181,7 @@ func TestWhatAReaderFindsHaltsTheChain(t *testing.T) {
 func TestAnIndexThatLostEntriesIsFilledAgain(t *testing.T) {
 	for name, notice := range map[string]func(*testing.T, *chain.Chain) error{
 		"by a reader": func(t *testing.T, c *chain.Chain) error {
-			_, _, err := c.Search(t.Context(), chain.Query{Limit: 10})
+			_, _, err := c.Search(t.Context(), 1, chain.Query{Limit: 10})
 			return err
 		},
 		"by the writer": func(t *testing.T, c *chain.Chain) error {
@@ -200,7 +200,7 @@ func TestAnIndexThatLostEntriesIsFilledAgain(t *testing.T) {
 					t.Errorf("reason %s", reason)
 				}
 				time.Sleep(2 * time.Second)
-				found, _, err := running.Search(t.Context(), chain.Query{Limit: 10})
+				found, _, err := running.Search(t.Context(), 1, chain.Query{Limit: 10})
 				if err != nil || len(found) != 3 {
 					t.Errorf("%d entries, %v", len(found), err)
 				}

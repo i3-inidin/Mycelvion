@@ -21,14 +21,19 @@ const failure = "halted.log"
 //go:embed migrations/*.sql
 var files embed.FS
 
+// Database has the indexes of all epochs.
+type Database struct {
+	store *store.Store
+}
+
 // Index is the index of one epoch.
 type Index struct {
 	store *store.Store
-	epoch int
+	epoch uint64
 }
 
 // Open connects to the database of the unit and brings its tables to the version of the program.
-func Open(ctx context.Context, base *unit.Base, epoch int) (*Index, error) {
+func Open(ctx context.Context, base *unit.Base) (*Database, error) {
 	migrations, err := fs.Sub(files, "migrations")
 	if err != nil {
 		return nil, fmt.Errorf("read migrations: %w", err)
@@ -37,11 +42,16 @@ func Open(ctx context.Context, base *unit.Base, epoch int) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Index{opened, epoch}, nil
+	return &Database{opened}, nil
 }
 
-// Find returns the sequence numbers of those keys that were used before.
-func (i *Index) Find(ctx context.Context, keys []chain.Key) (map[chain.Key]uint64, error) {
+// Epoch returns the index of an epoch.
+func (d *Database) Epoch(number uint64) *Index {
+	return &Index{d.store, number}
+}
+
+// Find returns the sequence numbers of those keys that were used by the first entries, up to a size.
+func (i *Index) Find(ctx context.Context, size uint64, keys []chain.Key) (map[chain.Key]uint64, error) {
 	sources, names := make([]string, len(keys)), make([]string, len(keys))
 	for index, key := range keys {
 		sources[index], names[index] = key.Source, key.Key
@@ -51,7 +61,7 @@ func (i *Index) Find(ctx context.Context, keys []chain.Key) (map[chain.Key]uint6
 		rows, err := tx.Query(ctx, `SELECT DISTINCT e.source, e.idempotency_key, e.sequence
 			FROM unnest($1::text[], $2::text[]) AS asked (source, name)
 			JOIN entries e ON e.source = asked.source AND e.idempotency_key = asked.name
-			WHERE e.epoch = $3`, sources, names, i.epoch)
+			WHERE e.epoch = $3 AND e.sequence < $4`, sources, names, i.epoch, size)
 		if err != nil {
 			return err
 		}
@@ -70,8 +80,8 @@ func (i *Index) Find(ctx context.Context, keys []chain.Key) (map[chain.Key]uint6
 }
 
 // Reserve records entries with their content, all or none, before they go to the log, and drops the
-// content of all entries before them. It leaves no gap: a database that was replaced by an older state
-// while the unit runs has to be filled from the log first.
+// content of all entries before them in the epoch. It leaves no gap: a database that was replaced by an
+// older state while the unit runs has to be filled from the log first.
 func (i *Index) Reserve(ctx context.Context, placed []chain.Placed) error {
 	columns, err := columnsOf(placed)
 	if err != nil {
@@ -82,7 +92,7 @@ func (i *Index) Reserve(ctx context.Context, placed []chain.Placed) error {
 			return err
 		}
 		batch := &pgx.Batch{}
-		batch.Queue("DELETE FROM pending WHERE (epoch, sequence) < ($1, $2)", i.epoch, placed[0].Sequence)
+		batch.Queue("DELETE FROM pending WHERE epoch = $1 AND sequence < $2", i.epoch, placed[0].Sequence)
 		columns.queue(batch, i.epoch)
 		batch.Queue(`INSERT INTO pending (epoch, sequence, content)
 			SELECT $1, * FROM unnest($2::bigint[], $3::bytea[])`, i.epoch, columns.sequences, columns.contents)
@@ -186,7 +196,7 @@ func columnsOf(placed []chain.Placed) (*columns, error) {
 }
 
 // queue adds the statement that inserts the rows.
-func (c *columns) queue(batch *pgx.Batch, epoch int) {
+func (c *columns) queue(batch *pgx.Batch, epoch uint64) {
 	batch.Queue(`INSERT INTO entries
 			(epoch, sequence, leaf, accepted, type, source, area, run, principal, idempotency_key)
 		SELECT $1, sequence, leaf, accepted, type, source, area, run::uuid, principal, name

@@ -3,6 +3,7 @@
 package keys_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +71,9 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 	if _, err := own.OpenDataKey(ctx, key.Key, key.Wrapped, "1"); err == nil {
 		t.Error("the data key still opens")
 	}
+	if first.State != keys.Executed || !strings.Contains(first.Text, string(first.ID)) {
+		t.Errorf("certificate %+v", first)
+	}
 	if again, err := own.DestroyRing(ctx, ring, order); err != nil || again != first {
 		t.Errorf("a repeat gives certificate %v instead of %v, %v", again, first, err)
 	}
@@ -77,5 +81,33 @@ func TestADestroyedRingOpensNothing(t *testing.T) {
 	_, err = own.DestroyRing(ctx, ring, order)
 	if received, answered := client.Received(err); !answered || !received.HasReason("invalid.not_found") {
 		t.Errorf("a ring that is gone gives %v", err)
+	}
+}
+
+// A legal hold that K18 knows of keeps a ring. Without one the certificate says how far the destruction is.
+func TestADestructionIsRefusedOrTakesItsTime(t *testing.T) {
+	kernel, ctx := trusttest.New(t), servicetest.Run(t)
+	own := service(t, kernel, "k13", kernel.Vault.Address)
+	ring := keys.Ring{Purpose: "k13.person", Holder: holder, Year: 2026, Retention: "short"}
+	if err := own.CreateRing(ctx, ring); err != nil {
+		t.Fatal(err)
+	}
+	order := keys.Destruction{Reason: "retention_end", Request: wire.NewID(), Checked: time.Now()}
+	kernel.Vault.Hold(ring, true)
+	_, err := own.DestroyRing(ctx, ring, order)
+	if received, answered := client.Received(err); !answered || !received.HasReason("conflict.legal_hold") {
+		t.Errorf("a ring that a legal hold keeps gives %v", err)
+	}
+	kernel.Vault.Hold(ring, false)
+	kernel.Vault.Delay(true)
+	made, err := own.DestroyRing(ctx, ring, order)
+	if err != nil || made.State != keys.Requested || !made.Executed.IsZero() {
+		t.Errorf("before the key store has answered: %+v, %v", made, err)
+	}
+	kernel.Vault.Delay(false)
+	done, err := own.DestroyRing(ctx, ring, order)
+	if err != nil || done.ID != made.ID || done.State != keys.Executed ||
+		!done.BackupFreeFrom.After(done.Executed.Time) {
+		t.Errorf("afterwards: %+v, %v", done, err)
 	}
 }

@@ -42,14 +42,13 @@ func explain(past Past) *Explanation {
 
 // outcome returns how one step ended. A denial is recorded as well, so there was evidence every time.
 func (p *Past) outcome(step decision.Step) Outcome {
-	isDelegated := p.Actor != "" || p.Principal.IsServiceAccount()
 	switch {
-	case step == decision.StepEvidence:
-		return Passed
-	case !step.Applies(p.Action, isDelegated), !p.Allowed && step > p.Step:
-		return Skipped
 	case !p.Allowed && step == p.Step:
 		return Failed
+	case step == decision.StepEvidence:
+		return Passed
+	case !step.Applies(p.Action, decision.ByAgent(p.Principal, p.Actor)), !p.Allowed && step > p.Step:
+		return Skipped
 	}
 	return Passed
 }

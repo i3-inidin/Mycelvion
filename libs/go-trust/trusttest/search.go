@@ -22,6 +22,9 @@ func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*serv
 	if request.Call.Token != nil || !isBounded {
 		return nil, c.catalogue.New("forbidden.denied")
 	}
+	if asked := query.Get("epoch"); asked != "" && asked != epoch {
+		return nil, c.catalogue.New("invalid.not_found")
+	}
 	after := -1
 	if text := query.Get("after"); text != "" {
 		var err error
@@ -45,7 +48,7 @@ func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*serv
 		}
 		found = append(found, c.stored(place))
 	}
-	answer["entries"] = found
+	answer["entries"], answer["epoch"] = found, 1
 	return server.JSON(http.StatusOK, answer), nil
 }
 
@@ -60,24 +63,6 @@ func (c *Chain) isWanted(place int, request *server.Request) bool {
 	}
 	return (query.Get("run") == "" || query.Get("run") == string(entry.Run)) &&
 		(query.Get("type") == "" || query.Get("type") == entry.Type)
-}
-
-// stored returns the entry at a place as K13 shows it.
-func (c *Chain) stored(place int) map[string]any {
-	entry := c.entries[place]
-	shown := map[string]any{
-		"sequence": place, "leaf": leaf(place), "previous": leaf(place - 1), "type": entry.Type,
-		"version": entry.Version, "time": c.times[place], "source": entry.Source, "run": entry.Run,
-		"purpose": entry.Purpose, "fields": entry.Fields,
-	}
-	for name, value := range map[string]string{
-		"area": string(entry.Area), "principal": string(entry.Principal), "actor": string(entry.Actor),
-	} {
-		if value != "" {
-			shown[name] = value
-		}
-	}
-	return shown
 }
 
 // component returns the number in the name of a workload, e.g. k09 for k09-ingest.

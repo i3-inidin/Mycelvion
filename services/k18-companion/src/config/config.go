@@ -22,6 +22,8 @@ type Settings struct {
 	// the companion for them. Both are empty when the program calls nobody.
 	Reaches  map[string]*url.URL
 	Outbound string
+	// Database is where the program asks the companion for its database, empty when it has none.
+	Database string
 	// InFlight bounds the requests at a time, BodyLimit the bytes of one, and Time how long one takes.
 	InFlight  int
 	BodyLimit int64
@@ -52,6 +54,9 @@ func Read(reader *config.Reader) Settings {
 	}
 	if len(settings.Reaches) > 0 {
 		settings.Outbound = reader.Endpoint("PROGRAM_OUTBOUND_LISTEN")
+	}
+	if reader.Optional("DATABASE_ADDRESS", "") != "" {
+		settings.Database = reader.Endpoint("PROGRAM_DATABASE_LISTEN")
 	}
 	return settings
 }

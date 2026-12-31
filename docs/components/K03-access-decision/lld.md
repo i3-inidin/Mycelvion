@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.23 (quality runs 4, 4.1, 5.1; operator features in the rules of an area 5.1, 5.2, 8, 9; when an activation is answered 5.3; IDs and areas of rule sets and scopes 4.1; decisions that were made before 10.1; data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
+| **Version** | 31 Dec 2026, draft 0.29 (quality runs 4, 4.1, 5.1; administration of agents and service accounts 4, 4.1, 5.1; review role and pilot mode 4, 5.1; tasks of a workflow for a group 4, 5.1; the store and the evidence chain 5.4, 8 to 11; rules of a service account 5.2; agents: request 2, steps 3.1, scopes 3.2, autonomy 3.3, reasons 3.4, what K02 and K04 say about them 3.5, steps of a plan 3.6, listed agents and the space of a document 4.1; operator features in the rules of an area 5.1, 5.2, 8, 9; when an activation is answered 5.3; IDs and areas of rule sets and scopes 4.1; decisions that were made before 10.1; data requests, legal holds and incidents 4, 4.1, 5.1; approval of referred actions and administration of the rules of K11 4, 5.1; admission of models 3.1, 3.4, 8; shadow mode 5.2; administration of models 4.1, 5.1, of sources, knowledge spaces and costs 4, 4.1; reading registry entries, the responsible person of an entry 4; how the instances agree on the rules in force 5.3, 8, 9; names, limits and proof of policy sets 5.2; deviations of the code 13, size of a question 7; typed resource attributes 4.1, path 2.1, reasons 3.4, halt orders, reading and rejecting policy sets, purposes of components 6, errors 9; rights freshness per data class in the catalogue, ADR-0035; operator feature switches, ADR-0028; requester claim and external agents, run 02; external requesters, ADR-0027; team absences, ADR-0026; action type packages, ADR-0023; cross-area organisation-wide reads, ADR-0024) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k03-decision.openapi.yaml`](../../../contracts/k03-decision.openapi.yaml) with [`k03-decision.schemas.yaml`](../../../contracts/k03-decision.schemas.yaml), [`k03-errors.yaml`](../../../contracts/k03-errors.yaml), [`decision.proto`](../../../contracts/proto/mycelvion/k03/v1/decision.proto), [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedarschema), [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml), [`k03-events.asyncapi.yaml`](../../../contracts/k03-events.asyncapi.yaml); policy sets and test cases in [`contracts/k03-policies/`](../../../contracts/k03-policies/); evidence types `f.access`, `k03.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -29,7 +29,7 @@ flowchart LR
 |---|---|---|
 | Decision service | Fixed order of checks (3.1), REST and gRPC, batches | Go |
 | Evaluator | Evaluates the combined policy set against request, entities and context | `cedar-go` 1.x (Apache-2.0), in process |
-| Facts cache | Principals, groups, agents, delegations from K02; admissions from K04; invalidated by events | In memory per instance, facts of K02 ≤ 10 s, admissions ≤ 60 s |
+| Facts cache | Principals, groups, agents, delegations and steps of plans from K02; admissions from K04; invalidated by events | In memory per instance, facts of K02 ≤ 10 s, admissions ≤ 60 s |
 | Policy administration | Propose, validate, test, approve, shadow, activate, roll back | Go; same binary, own deployment |
 | Store | Policy set versions, catalogues, approvals | PostgreSQL (CloudNativePG), own database |
 
@@ -45,8 +45,10 @@ The **subject** of a decision always comes from the verified access token (audie
 
 | Element | Source |
 |---|---|
-| Principal | Token `sub` → Cedar `Person` or `Service` |
-| Agent, intermediary | Token `act` → context `agent`, `intermediary` |
+| Principal | Token `sub` → K02 facts → Cedar `Person`, `Service` or `ServiceAccount` |
+| Agent | The agent in the token's `act` → K02 facts, K04 admission → context `agent` |
+| Intermediary | The outermost `act`, if it is a component, e.g. the assistant → context `intermediary`. Alone it changes no step, only rules can look at it |
+| Instructing person | Token `ins` (service accounts only) → K02 facts → context `instructed_by` |
 | Delegation | Token `del` → K02 facts → context `delegation` |
 | Area | Token `area` → context `area` |
 | External requester | Token `req` → K02 `ExternalParty` facts (level, channel, reference, domain) → context `requester` (ADR-0027); a token with `req` whose subject is not a service account marked `external` is refused |
@@ -87,9 +89,9 @@ Every decision runs these steps in this order. The first failing step ends the d
 |---|---|---|---|
 | 1 | Context | Token valid (signature, `aud=k03`, DPoP, revocation list), purpose in catalogue, area set, action known | deny (`invalid` for malformed requests, `forbidden.identity` for an invalid token) |
 | 2 | Halt | K14 state for installation, area, agent, action type, tool; not for `halt.order` and `halt.release`, because ending a halt needs this decision | halt (503) |
-| 3 | Principal | K02 facts: principal `active`, token `iat` ≥ `revoked_before` | deny |
-| 4 | Delegation | Only if `act` names an agent: agent `active`, responsible person active, reviews not overdue, delegation active and not past review, **delegation scope covers action and resource** (3.2), **task grant and signed plan step required** (the token's `stp` names an open step whose action and target equal the request), effective autonomy | deny |
-| 5 | Admission | Only for agents and models: K04 admits the agent deployment for this action type, tool or model, and the model itself in the area of the token for the data class of the question | deny |
+| 3 | Principal | K02 facts: principal `active`, token `iat` ≥ `revoked_before`; a requester from outside only with a service account marked `external` | deny |
+| 4 | Delegation | Only if `act` names an agent or the principal is a service account, which acts through its agent only. In this order: agent and running instance, delegation (3.5), **scopes cover action and resource** (3.2), **open step of a signed plan** (3.6), effective autonomy (3.3) | deny |
+| 5 | Admission | Only for agents and models: K04 admits the agent in the version that runs, for the data class, the model and the action type of the question (3.5), and the model itself, both in the area of the token | deny |
 | 6 | Policies | Cedar evaluation of baseline, default and area policy sets with principal = **person** and the agent in the context | deny if a `forbid` matches or no `permit` matches |
 | 7 | Evidence | K13 accepts `f.access` or `k03.decision.batch` | halt (503) |
 
@@ -102,35 +104,73 @@ A delegation scope (K02) has the form `<mode>:<resource>` with the modes `read`,
 - the request's mode matches exactly; modes are Cedar parent actions, and every action type of `k11.action-types.v1` declares one (stage 1: all typed actions are under `write`; change and delete types come with the stage 2 catalogue); `read` never covers `disclose`, and `write` never covers `change` or `delete`, and
 - the resource pattern matches one of the closed list below.
 
+`personal.read` and `model.use` count as `read`, `personal.write` as `write` and `agent.request` as `disclose`. All other actions have no mode, e.g. approvals, administration and halts: no scope covers them, so no agent can do them for anybody, whatever a policy set says.
+
+**Two lists have to cover a request:** the scopes of the delegation, as K02 knows them now, and those of the token, which K02 narrows to what the step needs (K02 LLD part 2, 4.1).
+
 | Pattern | Covers |
 |---|---|
 | `knowledge` | every `Document` and `KnowledgeSpace` in the area |
-| `space/<id>` | one knowledge space |
+| `space/<id>` | one knowledge space, and every `Document` whose source belongs to it (`space`, 4.1) |
 | `model` | every `Model` |
 | `personal/self` | the principal's own personal store |
 | `target/<kind>` | every target of that kind in the area, also other people's |
 | `mailbox/self`, `calendar/self`, `files/self` | the principal's own mailbox, calendar or files (`Target` of that kind with `owner` = principal) |
 | `calendar/free-busy`, `directory`, `places` | the organisation-wide reads of free/busy times, the address book and rooms (`Target` kinds `calendar.free-busy`, `directory`, `places`) |
 | `ticket/self` | ticket systems of the area (`Target` kind `ticket`); K11 always sets the principal as requester |
-| `<kind>/self`, `<kind>/team`, `<kind>/requester` | registered by an admitted action type package for its own kinds (ADR-0023): own records, the team's records (ADR-0026 facts), and `disclose` only about the requester |
+| `<kind>/self`, `<kind>/team`, `<kind>/requester` | registered by an admitted action type package for its own kinds (ADR-0023): own records; the records of the people whose manager is the principal according to K02 (ADR-0026); `disclose` only about the requester. K03 does not know whom an answer is about: K01 withholds what is about others (K02 LLD part 2, 4.2) |
+
+`agent.request` goes with every scope of the mode `disclose`. The scopes say what the request may tell the other agent, and K01 compares them with its content.
 
 Patterns are a closed list, published in the `scope_patterns` section of [`k03-catalogues.yaml`](../../../contracts/k03-catalogues.yaml); a new pattern is a minor change of that catalogue. Free wildcards (`*:*`) are refused when a delegation is created (K02 validates against this list via `GET /v1/catalogues`).
 
 ### 3.3 Autonomy
 
-The effective autonomy is min(delegation autonomy, agent ceiling). It enters the context as `assist`, `supervised` or `unattended` (or `person` without an agent). The baseline forbids `execute` actions at `assist`. Whether `supervised` requires an approval per action is a rulebook question (K11); K03 only decides whether the action may happen at all.
+The effective autonomy is the lowest of four: that of the delegation, that of the token, the ceiling of the agent at K02 and that of its admission at K04. A word K03 does not know counts as the lowest. The result enters the context as `assist`, `supervised` or `unattended` (or `person` without an agent). The baseline forbids `execute` actions at `assist`. Whether `supervised` requires an approval per action is a rulebook question (K11); K03 only decides whether the action may happen at all.
 
 ### 3.4 Reasons
 
-A denial names its step and one code of this closed list, in the answer and in `f.access`. The codes that end in `_closed` belong to section 13. The codes are for the evidence and the log of the crossing; people and agents never see them.
+A denial names its step and one code of this closed list, in the answer and in `f.access`. The codes are for the evidence and the log of the crossing; people and agents never see them.
 
 | Step | Codes |
 |---|---|
 | 1 | `purpose_unknown` (also every `system.*` purpose), `action_unknown`, `action_not_applicable` |
 | 3 | `principal_unknown`, `principal_inactive`, `principal_revoked`, `requester_not_front` |
-| 4 | `agents_closed` (as long as no agents are admitted), `agent_unknown`, `agent_inactive`, `agent_other_area`, `responsible_inactive`, `review_overdue`, `delegation_unknown`, `delegation_inactive`, `delegation_mismatch`, `scope_not_covered`, `step_missing`, `step_mismatch` |
-| 5 | `agent_not_admitted`, `model_not_admitted` (not in this area, not for this data class, or no data class given) |
+| 4 | `agent_unknown` (also a service account without an agent), `agent_inactive` (suspended or retired, its instance does not run, or its tokens were cut off), `agent_other_area`, `responsible_inactive`, `review_overdue` (of the agent or of the delegation), `delegation_unknown`, `delegation_inactive`, `delegation_mismatch` (3.5), `requester_unknown`, `scope_not_covered` (3.2), `step_missing`, `step_mismatch` (3.6) |
+| 5 | `agent_not_admitted` (3.5), `model_not_admitted` (not in this area, not for this data class, or no data class given) |
 | 6 | `rule_forbids` with the rules that forbid, `no_permit`, `rule_error` with the rule that could not be evaluated |
+
+### 3.5 What K03 asks about an agent
+
+K03 asks K02 (`/v1/facts`) two questions at the same time. A part of an answer that does not belong to whom it is asked about is missing (K02 LLD 3.5), and that is a denial, not a failure.
+
+| Question | Answer |
+|---|---|
+| About the agent, with the instance of the token (`act.rt`) | State, area, autonomy ceiling, what blocks it, its service account, its entry in the registry; the instance with the hash of its manifest and, if it is a personal one, its person |
+| About the principal, with delegation, step and requester of the token | The delegation with agent, area, scopes, mode, autonomy and state; whether the step is open, and what was signed for it; the external party |
+
+- **K02 decides** whether something blocks an agent (nobody answers for it, a review is overdue) and whether a step is open. K03 takes the answer and calculates with no deadline of K02.
+- **Who belongs together** (`delegation_mismatch`): the delegation is for this agent in this area; a personal instance acts for its person only; an organisational agent acts for its service account only, and a service account through its own agent only.
+- **K04 has admitted one version.** The hash of the manifest of the admission in force must be that of the running instance. Data classes, models and action types of the question must be among the limits of the admission. As soon as another version is admitted, instances of the old one are denied (L03-13).
+- **Limits that others compare:** the tools of an admission are for K11, its contacts for K01, and the limits of steps, time and sessions for K06.
+- **Service accounts:** the person who instructs the agent must be in the user group of the account. That is a rule of the baseline (`baseline.service-account.instructor`), and for a front agent the instructing person is the owner of the account.
+
+### 3.6 Steps of a plan
+
+An agent acts by a signed task plan (ADR-0020). The token names the plan and the step, and K02 says what was signed. The action must belong to the kind of the step:
+
+| Kind of step | Actions |
+|---|---|
+| `read` | `read`, `personal.read` |
+| `deliver` | `read` |
+| `model_call` | `model.use` |
+| `ask` (the agent asks the assistant) | `read`, `personal.read`, `model.use` |
+| `disclose` | `disclose`, `agent.request` |
+| `write` | exactly the action type of the step, on exactly its target |
+
+- **Other targets** are compared by the component that consumes the token of the step (K02 LLD part 2, 5): K09, K10 and K01 know what the target means, K03 sees only the resources that come of it.
+- **In a step `ask`** the assistant chooses the model itself. So `model.use` needs no scope there, and the model need not be one of those of the agent. It must be admitted for the data class like every other.
+- **Before a plan is signed** K02 asks K03 about each of its steps (7). No step exists then, so a question of K02 is not compared with one. Everything else is checked as it will be later.
 
 ---
 
@@ -142,22 +182,22 @@ The Cedar schema [`k03-policy.cedarschema`](../../../contracts/k03-policy.cedars
 |---|---|
 | Principals | `Person` (member of `Group`s), `Service`, `ServiceAccount` (organisational agents, with `owner`, `deputy`, `users`; the instructing person is `context.instructed_by`, ADR-0025) |
 | Context entities | `Agent`, `ExternalAgent` (allow-listed outside agent, resource of `agent.request`), `Purpose`, `Area`, `ExternalParty` (the external requester of a front agent session, with `level` and `reference`, ADR-0027) |
-| Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `ModelCatalogue`, `Target` (with `kind` and optional `owner`; kinds `mailbox`, `calendar`, `files`, `calendar.free-busy`, `directory`, `places`, `ticket` or a system kind), `Agent` and `ExternalAgent` (for `agent.request`), `Group` (for `notify.broadcast`), `RegistryEntry`, `Feature`, `Secret`, `KnowledgeScope`, `HaltScope`, `PolicySet`, `RuleSet`, `AuditScope`, `CostScope`, `QualityScope`, `PrivacyScope`, `Incident`, `IncidentRules` |
-| Actions | the access modes `read`, `write`, `change`, `delete`, `disclose` (ADR-0022), `agent.request`, `notify.broadcast` (K07 campaigns, on a `Group`), `personal.read`, `personal.write`, `model.use`, `model.manage` (K10 LLD 5.1), the typed action types of K11 as members of their mode and of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `action.approve` (a person decides an action that a rule referred, K11 LLD 3.4), `rule.read`, `rule.manage`, `rule.approve` (rule documents, K11 LLD 3.2), `policy.read`, `policy.manage`, `policy.approve`, `audit.read`, `registry.read`, `registry.manage`, `registry.admit`, `feature.manage` (operator feature switches on `Feature::"<feature>@<area>"`, ADR-0028), `secret.manage` (ADR-0038), `knowledge.manage` (sources and knowledge spaces, K09 LLD 2), `cost.read`, `cost.manage` (K16 LLD 4), `quality.read`, `quality.manage` (K15 LLD 4), `privacy.manage` (data requests of others, K17 LLD 3.3), `legal-hold.read`, `legal-hold.manage` (K17 LLD 3.1),`incident.read`, `incident.manage` (K21 LLD 2), `halt.order`, `halt.release` (K14 LLD 3) |
+| Resources | `Document`, `KnowledgeSpace`, `PersonalStore`, `Model`, `ModelCatalogue`, `Target` (with `kind` and optional `owner`; kinds `mailbox`, `calendar`, `files`, `calendar.free-busy`, `directory`, `places`, `ticket` or a system kind), `Agent` and `ExternalAgent` (for `agent.request`), `Group` (for `notify.broadcast` and `task.complete`), `RegistryEntry`, `Feature`, `Secret`, `KnowledgeScope`, `HaltScope`, `PolicySet`, `RuleSet`, `AuditScope`, `CostScope`, `IdentityScope`, `QualityScope`, `PrivacyScope`, `Incident`, `IncidentRules` |
+| Actions | the access modes `read`, `write`, `change`, `delete`, `disclose` (ADR-0022), `agent.request`, `notify.broadcast` (K07 campaigns, on a `Group`), `task.complete` (a task that a workflow has for the members of a group, on a `Group`, K07 LLD 3), `personal.read`, `personal.write`, `model.use`, `model.manage` (K10 LLD 5.1), the typed action types of K11 as members of their mode and of `execute` or `approve` (stage 1: `mail.send`, `file.write`, `calendar.write`, `ticket.create`, `payment.create`, `payment.approve`), `action.approve` (a person decides an action that a rule referred, K11 LLD 3.4), `rule.read`, `rule.manage`, `rule.approve` (rule documents, K11 LLD 3.2), `policy.read`, `policy.manage`, `policy.approve`, `audit.read`, `registry.read`, `registry.manage`, `registry.admit`, `feature.manage` (operator feature switches on `Feature::"<feature>@<area>"`, ADR-0028), `secret.manage` (ADR-0038), `knowledge.manage` (sources and knowledge spaces, K09 LLD 2), `cost.read`, `cost.manage` (K16 LLD 4), `identity.read`, `identity.manage`, `identity.approve` (agents, delegations and service accounts of others, K02 LLD part 5, 4), `quality.read`, `quality.manage` (K15 LLD 4), `privacy.read` (how data is processed, K17 LLD 4), `privacy.manage` (data requests of others, K17 LLD 3.3), `pilot.manage` (K17 LLD 5), `legal-hold.read`, `legal-hold.manage` (K17 LLD 3.1), `incident.read`, `incident.manage` (K21 LLD 2), `halt.order`, `halt.release` (K14 LLD 3) |
 
 **Organisation-wide rights** (ADR-0022) are rights of people that the customer's IDM and target systems give everyone, such as reading the address book or other people's free/busy times. They are `permit` rules of the default tier (`default.org.*`: address book, free/busy, rooms, opening a ticket as requester), which an area administrator can disable. **Own resources** work the same way: `default.own.write`, `default.own.change` and `default.own.delete` let a person create, change and delete in their own mailbox, calendar and files, and so an agent under a delegation for `calendar/self` and the like. An agent uses them only when the person's delegation names the scope (e.g. `read:calendar/free-busy`); the crossing reads with its own credential, narrowed to that purpose.
 
 **Agents are not principals.** Policies cannot grant anything to an agent; they can only forbid things when an agent is in the context (e.g. `context has agent && context.autonomy == "unattended"`).
 
-**Relationships (K03-D4):** group membership comes from K02 (SCIM and reconciler, transitively resolved, so `principal in Group::"…"` also covers nested groups; groups are identified by the IDM's object id, K02 LLD 6.3); document readers come from K09's index (source rights taken over in W1) and are passed with each hit. No separate relationship store in stage 1. If customers need relationships that neither the IDM nor the sources hold (e.g. "manager of", "member of project X"), OpenFGA is the candidate (L03-1).
+**Relationships (K03-D4):** group membership comes from K02 (SCIM and reconciler, transitively resolved, so `principal in Group::"…"` also covers nested groups; groups are identified by the IDM's object id, K02 LLD 6.3; a role such as `policy-admins` counts as a group in the areas where the person has it, K02 LLD 3.4); document readers come from K09's index (source rights taken over in W1) and are passed with each hit. No separate relationship store in stage 1. If customers need relationships that neither the IDM nor the sources hold (e.g. "manager of", "member of project X"), OpenFGA is the candidate (L03-1).
 
 ### 4.1 Resources in a question
 
-The caller sends the attributes of the entity by their name in the schema. People are named by their pseudonym, groups and areas by their ID. K03 adds only facts about people (K02), also about others a rule looks at, e.g. the owner's manager. Where the ID repeats an attribute (`PersonalStore`, `Feature`, `Secret`, `AuditScope`, `CostScope`, `PrivacyScope`, `RuleSet`; `HaltScope`, `KnowledgeScope` and `ModelCatalogue` when they name an area), both must agree, because the evidence names only the ID.
+The caller sends the attributes of the entity by their name in the schema. People are named by their pseudonym, groups and areas by their ID. K03 adds only facts about people (K02), also about others a rule looks at, e.g. the owner's manager. Where the ID repeats an attribute (`PersonalStore`, `Feature`, `Secret`, `AuditScope`, `CostScope`, `IdentityScope`, `PrivacyScope`, `RuleSet`; `HaltScope`, `KnowledgeScope` and `ModelCatalogue` when they name an area), both must agree, because the evidence names only the ID.
 
 | Type | ID | Mandatory attributes | Optional | Asked by |
 |---|---|---|---|---|
-| `Document` | K09 object ID | `area`, `data_class`, `source`, `readers`, `reader_persons` | `owner` | K09 |
+| `Document` | K09 object ID | `area`, `data_class`, `source`, `readers`, `reader_persons` | `owner`, `space` (of its source, if that belongs to one) | K09 |
 | `KnowledgeSpace` | Space ID | `area`, `data_class`, `writers` | | K09, K12 |
 | `KnowledgeScope` | `source/<id>` or `space/<id>`; `area/<area>` for the reports about the use of knowledge | `area` | | K09, K12 |
 | `PersonalStore` | Pseudonym of the person | `owner` | | K12 |
@@ -165,7 +205,7 @@ The caller sends the attributes of the entity by their name in the schema. Peopl
 | `ModelCatalogue` | `installation` (providers and models) or `area/<area>` (its routing rules) | | `area` | K10 |
 | `Target` | ID of the target in the crossing | `area`, `data_class`, `kind` | `owner`, `reference` | K02, K09, K11 |
 | `Group` | IDM object ID | `area` | | K07 |
-| `Agent` | Pseudonym | `area`, `state`, `autonomy_ceiling`, `risk_class`, `listed` | `person` | K01, K02, K04 |
+| `Agent` | Pseudonym | `area`, `state`, `autonomy_ceiling`, `risk_class` | `person`, `listed` (without it nobody may ask the agent for something) | K01, K02, K04 |
 | `ExternalAgent` | ID of the allow-list entry | `area`, `domain`, `state` | | K01, K02, K04 |
 | `RegistryEntry` | Entry ID | `area`, `kind`, `risk_class`, `owner` | `responsible` | K01, K04 |
 | `Feature` | `<feature>@<area>` | `area` | | K18 |
@@ -175,6 +215,7 @@ The caller sends the attributes of the entity by their name in the schema. Peopl
 | `RuleSet` | Area ID | `area` | | K11 |
 | `AuditScope` | Area ID | `area` | | K13, K17 |
 | `CostScope` | Area ID | `area` | | K16 |
+| `IdentityScope` | Area ID | `area` | | K02 |
 | `QualityScope` | Area ID | `area` | | K15 |
 | `PrivacyScope` | Area ID | `area` | | K17 |
 | `Incident` | ID of the incident or obligation | `area`, `owners` | | K21 |
@@ -192,8 +233,8 @@ New product action types are added with K11's action catalogue (stage 2); each n
 
 | Tier | Content | Who changes it | Can be weakened? |
 |---|---|---|---|
-| **Baseline** | Only `forbid` rules: external requester levels (ADR-0027), areas (I-15, with the one organisation-wide exception of ADR-0024 for `directory`, `calendar.free-busy` and `agent.request`), inactive principals and agents, agent without delegation (I-16), purpose and data class (I-04, I-19), personal store (I-13), approval only by people (I-06), no `execute` at `assist`, four-eyes for the approval of policies, rule documents and referred actions, no administration (policies, rules, features, secrets, models, knowledge), access to costs, quality runs or incidents, halt or release by agents | INIDIN, signed with the product release | No; Cedar's `forbid` wins over every `permit` |
-| **Default** | `permit` rules for source rights, own personal store, model use, space writers, own mailbox, calendar and files (read, write, change, delete, disclose), organisation-wide reads and tickets (`default.org.*`), decisions about actions that a rule refers to a person (group `action-approvers`), and administration by the groups the operator fills in its IDM: `policy-admins`, `rule-admins`, `auditors`, `halt-operators`, `halt-installation`, `feature-admins`, `secret-admins`, `knowledge-admins`, `cost-admins`, `quality-admins`, `privacy-officers`, `legal-hold-officers`,`incident-admins`, `registry-admins`, `model-admins` | INIDIN, shipped | A customer can disable single rules per area (`disabled_defaults` of an area set) |
+| **Baseline** | Only `forbid` rules: external requester levels (ADR-0027), areas (I-15, with the one organisation-wide exception of ADR-0024 for `directory`, `calendar.free-busy` and `agent.request`), inactive principals and agents, agent without delegation (I-16), purpose and data class (I-04, I-19), personal store (I-13), approvals and tasks of workflows only by people (I-06), no `execute` at `assist`, four-eyes for the approval of policies, rule documents, referred actions, service accounts and new owners of agents, no administration (policies, rules, features, secrets, models, knowledge, agents, data protection, pilot mode), access to costs, quality runs or incidents, halt or release by agents | INIDIN, signed with the product release | No; Cedar's `forbid` wins over every `permit` |
+| **Default** | `permit` rules for source rights, own personal store, model use, space writers, own mailbox, calendar and files (read, write, change, delete, disclose), organisation-wide reads and tickets (`default.org.*`), decisions about actions that a rule refers to a person (group `action-approvers`), tasks of a workflow for a group by its members, and administration by the groups the operator fills in its IDM: `policy-admins`, `rule-admins`, `auditors`, `halt-operators`, `halt-installation`, `feature-admins`, `secret-admins`, `knowledge-admins`, `cost-admins`, `area-admins`, `quality-admins`, `privacy-officers`, `legal-hold-officers`, `reviewers` (they only read the configuration, K17 LLD 4), `incident-admins`, `registry-admins`, `model-admins` | INIDIN, shipped | A customer can disable single rules per area (`disabled_defaults` of an area set) |
 | **Area** | Customer rules per area: roles (e.g. `payment.approve`, O-02), additional forbids | Area administrators, with a second person | Only by a new version |
 
 Files: [`baseline.cedar`](../../../contracts/k03-policies/baseline.cedar), [`default.cedar`](../../../contracts/k03-policies/default.cedar), and an example area set [`example-area-finance.cedar`](../../../contracts/k03-policies/example-area-finance.cedar) that shows how the role `payment.approve` from the Actarius rulebook moves to K03 (O-02). Every policy carries `@id` and `@reason`; the ID is what appears in decisions and evidence. An annotation K03 does not know is refused: a misspelt `@feature` would otherwise be a rule that applies although its feature is off. The ID of a policy in an area set begins with the name of the set and a dot, so no two sets collide and nobody passes a rule off as one of the baseline. An area set applies only in its area, whatever its rules say: K03 combines the policies per area.
@@ -230,7 +271,9 @@ stateDiagram-v2
 4. **Activate:** the checks of step 1 run again, because other sets of the area may have changed. When every running instance has loaded the new combination (5.3), K03 signs the version (K18, key `k03.policy`), writes `k03.policy-set` to K13, and only then switches. A version can only replace the active version it was based on (`k03.conflict.version`). The combined **policy version** of an area is `<baseline>.<default>.<hash over the rules in force there>`; every decision names it. The hash covers the sets and the rules that are left out, so the version also changes when a feature is switched that a rule belongs to. K03 signs the canonical JSON (RFC 8785) of set, area, version and hash, and every instance checks that signature before it uses the rules.
 5. **Rollback:** a version that was in force before comes back by the same step with mode `rollback`, under the same conditions and with a new signature.
 
-**Rights and proof.** K03 asks itself (3.1) whether somebody may read, propose, approve or reject, so these questions are in the evidence like any other. Whether a version exists is only said to somebody who has the right in its area. Every step is in the evidence chain before it is stored. If the store fails in between, the chain has a step that did not take place, never the reverse.
+**Rights and proof.** K03 asks itself (3.1) whether somebody may read, propose, approve or reject, so these questions are in the evidence like any other. Whether a version exists is only said to somebody who has the right in its area. Every step is in the evidence chain before it is stored. If the store fails in between, the chain has a step that did not take place, never the reverse. That matters only for a switch, so an entry of its own says how each one has ended (5.4).
+
+**Rules of a service account.** The rights of a service account come from the version of an area policy set that it names (K02 LLD part 3). Before K02 makes the account active, it asks on its own account whether this version is in force, and in which area (`policySetState`). It learns neither the rules nor who proposed and approved them.
 
 Policy sets are also kept in the installation's GitOps repository (ADR-0017); the API and Git are reconciled, with Git as the record and the API as the approval path.
 
@@ -249,10 +292,32 @@ Each instance decides from memory, so all of them have to change the rules toget
 | has prepared a version and then loses contact | halt after 5 s, because the rules can change without its knowledge |
 | knows that the rules have changed, but cannot load them | halt at once |
 | finds a wrong signature or rules it cannot read in one area | halt this area, also its administration, and go on in the others. The event waits |
-| starts | load and check all areas before it joins; it does not start without one of them |
+| finds that the store contradicts the evidence chain in one area | halt this area as well (5.4). All instances find the same, so nothing waits |
+| starts | load and check all areas before it joins; it does not start without the rules of one of them. An area that contradicts the evidence chain does not hinder it |
 | ends | leave, so nobody waits for it |
 
 After a switch an instance therefore decides by the old rules for normally less than a second and never longer than 5 s. If an instance says nothing in this time, the answer to the activation leaves nevertheless, because that instance has stopped deciding, and only the event waits. So whoever has the answer can rely on the new rules, whichever instance decides next. Somebody has to restore the store when an area halts: K03 does not go back to other rules by itself.
+
+### 5.4 The store and the evidence chain
+
+The signature of a version stays valid when a newer one replaces it, and approvals are only words in the database. So whoever can write there could put an older version back, or approve one alone; and after a restore the store is an older copy. Therefore the store only keeps the texts. **Which version of a set is in force, and that two people stand behind it, says the evidence chain.** K03 reads its entries `k03.policy-set` back on its own account (purpose `system.policy-sets`).
+
+- **Steps of people.** `proposed`, `approved` and `rejected` name person, area and the hash of the rules. A version counts as approved when somebody other than its proposer has approved the same hash, and nobody has rejected it since.
+- **Switches.** `active` and `rollback` stand in the chain before the rules change, and the change can still fail. Afterwards K03 writes `in_force`: which version holds now, and to which switch this belongs (`switch_ref`). All instances write the same entry with the same key, in the run of the switch and without a person, so it is there once. Until then, normally for less than a second, both versions count as possible.
+
+An instance compares both when it starts, before it takes over rules of another generation, and once a minute. It takes the entries that have been added, then the versions in force, then the entries again. A switch locks the plan (5.3) before it writes its entry, and whoever reads the versions waits for this lock. So if the second look finds no new switch, the versions show how every switch in the chain has ended, and no clock matters. Otherwise the instance looks again.
+
+| Result | Behaviour |
+|---|---|
+| Both agree | The rules count. A switch without `in_force` gets it |
+| Another version is in force, a set is missing or belongs to another area, or a version has other rules or no approval | The area halts on every instance (`k03.halted.consistency`), also its administration, and also while the right rules are still in memory: nobody knows what else was changed. The other areas go on, instances can start, and events leave |
+| K13 does not answer | An instance with rules of an older generation halts, and none starts. Otherwise the rules from the last comparison go on, and the health report says that nobody compares |
+
+- Before a version comes into force, comes back or goes into shadow mode, the chain must know it as approved. The database alone is not enough.
+- A number that stands in the chain is not given again, even if the store has lost its version.
+- K02 does not learn the state of a version whose area halts (`policySetState`).
+
+K03 does not repair the store. Somebody has to find out what happened, and restore it to what the chain says; at most a minute later the area goes on (threat T-15 in the [threat model for administrators](../../operations/threat-model-administrators.md)).
 
 ---
 
@@ -287,10 +352,10 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 |---|---|
 | Instances | ≥ 3 (small profile 2), stateless, HPA on CPU and p99 latency |
 | Latency target | Single decision p99 ≤ 5 ms without K13 write, ≤ 15 ms with; batch of 200 items p99 ≤ 20 ms |
-| Facts | Loaded on demand from `k02.identity.v1` `/v1/facts`, cached ≤ 10 s, invalidated by `k02.events.v1` revocations at once |
+| Facts | About principals, agents, delegations and steps: loaded on demand from `k02.identity.v1` `/v1/facts`, cached ≤ 10 s, invalidated by `k02.events.v1` revocations at once |
 | Admissions | Loaded on demand from `k04.registry.v1` `/v1/check`, cached as long as K04 says, ≤ 60 s, invalidated by `k04.admission.changed` at once. A model without a name that K04 could have registered is not admitted |
 | Evidence | Written through K13's gRPC write path; batches of decisions from the same instance are grouped with `WriteBatch` within 5 ms |
-| Policies | In memory in every instance. All have loaded a new version before it comes into force, and the event leaves when all decide with it (5.3). An instance that is behind, or cannot know whether it is, answers `503` |
+| Policies | In memory in every instance. All have loaded a new version before it comes into force, and the event leaves when all decide with it (5.3). An instance that is behind, or cannot know whether it is, answers `503`. Compared with the evidence chain at the start, with every change and once a minute (5.4) |
 | Operator features | The state from `k18.features.v1` is asked for every 20 s and after every event `k18.feature` that switches something on; an answer counts for 60 s. What an event switches off is off at once ([go-features](../../../libs/go-features/README.md)) |
 | Configuration | GitOps; profile values only |
 
@@ -300,16 +365,17 @@ With **interactive live retrieval** (On-Behalf-Of), the source has already check
 
 | Failure | Behaviour |
 |---|---|
-| K02 unreachable | Cached facts used up to 10 s; then halt for new principals and delegations |
+| K02 unreachable | Cached facts used up to 10 s; then halt for new principals, agents, delegations and steps |
 | K04 unreachable | Cached admissions up to 60 s; then halt for agent and model decisions; person-only reads continue |
 | K14 unreachable for 30 s | Halt (K14 contract) |
-| K13 unreachable | Halt (I-03) |
+| K13 unreachable | Halt (I-03). An instance that starts waits |
+| The policy store contradicts the evidence chain in an area | This area halts (`halted.consistency`), the others go on (5.4) |
 | Policy store unreachable | Running instances decide by the rules in memory for 4.5 minutes and then halt (`halted.policy_version`), because others could have changed them (5.3). Policy sets can neither be read nor changed |
 | K18 unreachable | Decisions go on; no activation; an instance that starts waits, if an area has rules of its own. After 60 s without the state of the operator features all of them are off |
 | Instances on different policy versions | Only while they take over new rules: normally less than a second, never longer than 5 s (5.3) |
 | Invalid policy reaches activation | Impossible by schema validation and tests; if the evaluator still errors at runtime, the request is denied (`rule_error`) and K15 alerts. Cedar itself would skip the rule and might allow |
 
-Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.policy_set`, `conflict.version`, `conflict.state`, `conflict.second_person`, `halted.policy_version`. The others are the shared reasons, e.g. `halted.provider` for K02 and K04, `halted.evidence` for K13, `unavailable.provider` for the policy store. A denial is no error.
+Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.policy_set`, `conflict.version`, `conflict.state`, `conflict.second_person`, `halted.policy_version`, `halted.consistency`. The others are the shared reasons, e.g. `halted.provider` for K02 and K04, `halted.evidence` for K13, `unavailable.provider` for the policy store. A denial is no error.
 
 ---
 
@@ -318,7 +384,8 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 - **No reason to the caller:** decisions carry rule IDs for the crossing's evidence, but crossings never pass them to users or agents. Explanations only via `audit.read` or to the person concerned through K17 (10.1).
 - **Subject from the token only:** a crossing cannot decide on behalf of a principal it does not hold a token for.
 - **Baseline cannot be weakened**, and every policy change needs two people and is evidenced before it takes effect.
-- **Agents cannot administer:** baseline forbids `policy.*`, `audit.read`, `feature.manage`, `secret.manage`, `model.manage`, `knowledge.manage`, `cost.*`, `privacy.manage`, `legal-hold.*`, `incident.*`, `registry.*`, `halt.order` and `halt.release` with an agent in the context.
+- **The database does not decide:** K03 uses only rules that the evidence chain knows as those in force, with two people behind them (5.4).
+- **Agents cannot administer:** baseline forbids `policy.*`, `audit.read`, `feature.manage`, `secret.manage`, `model.manage`, `knowledge.manage`, `cost.*`, `privacy.*`, `pilot.manage`, `legal-hold.*`, `incident.*`, `registry.*`, `halt.order` and `halt.release` with an agent in the context.
 - **Least callers:** decisions are open to the crossings and services that need them, catalogues to every component, explanations to K01 and K17, changes of policy sets only to K01 (`x-mycelvion-consumers` per operation).
 - **Denials reveal nothing:** same response time class for deny and allow (no early exit visible in latency beyond the step that failed; measured in tests).
 
@@ -341,11 +408,11 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 
 | Level | Content |
 |---|---|
-| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 135 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two, own calendar and another person's, autonomy `assist`, tickets, rooms, external requesters, administration, models, sources, costs, data requests, legal holds, incidents, halts); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
+| Policy | [`contracts/k03-policies/tests/`](../../../contracts/k03-policies/tests/): schema validation plus 136 cases (source rights, purpose and data class, inactive person, cross-area, agent with and without delegation, personal store, model by data class, approval by role, approval by agent, registry four-eyes, rule of two, own calendar and another person's, autonomy `assist`, tickets, rooms, external requesters, administration, models, sources, costs, data requests, legal holds, incidents, halts); runs with `cedar-policy-cli` 4.x via `run.sh`; every proposed set adds its own |
 | Differential | `cedar-go` and the Rust reference: the same cases with the same determining rules, the same verdict on policies that do and do not fit the schema, and thousands of made-up questions; any difference fails the build |
-| Unit | Order of steps, scope patterns (3.2), autonomy minimum; version switch and loss of contact in simulated time (5.3); a shadow version that is slow, broken or too much work changes no answer |
+| Unit | Order of steps, every reason of steps 3 to 5, scope patterns with modes and resources (3.2), kinds of steps (3.6), autonomy minimum; version switch and loss of contact in simulated time (5.3); every way in which the store can contradict the evidence chain, switches that fail or happen during a comparison (5.4); a shadow version that is slow, broken or too much work changes no answer |
 | Contract | OpenAPI and gRPC against the implementation |
-| Integration | K02 facts and revocation events, K09 batches, K13 evidence, K14 halt; two instances that change the rules together |
+| Integration | K02 facts and revocation events, also of an agent, its delegation and its step; K09 batches, K13 evidence, K14 halt; two instances that change the rules together; a database that somebody changes while the unit runs |
 | Load | Latency targets in 8 with 1,000-item batches |
 | Negative | Each step 1–7 failing individually; halt vs deny; stale facts after revocation |
 
@@ -362,11 +429,15 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | L03-5 | Label mapping for sources other than Microsoft Purview (Google Drive labels, others) | Add per connector in the K09 LLD |
 | L03-6 | Action catalogue for stage 2 | Grows with K11; each action type becomes a Cedar action under its mode (`write`, `change`, `delete`) or `approve` |
 | L03-7 | ~~The entries of K03 do not name the decision~~ | Solved 30 Dec 2026: `f.access` and `k03.decision.batch` have `decision_id`, the batch also `step` and `reason` |
-| L03-8 | ~~How a role such as `policy-admins` comes out of a group of the IDM, and in which area it holds~~ With several areas K03 does not use the answer yet | The configuration of K02 gives groups their roles, per area (K02 LLD 3.4). With one area they stand among the groups in the facts, and nothing changes here. With several, the member `roles` of the facts says where each one holds, and K03 adds those of the area of the question; until then somebody with two areas has only the roles that hold in both |
+| L03-8 | ~~How a role such as `policy-admins` comes out of a group of the IDM, and in which area it holds~~ | Solved 31 Dec 2026: the configuration of K02 gives groups their roles, per area (K02 LLD 3.4), and K03 counts a role only in a question about its area (4) |
 | L03-9 | Changing catalogues in a running installation (6) has no operation in the contract | Add it with the policy administration of catalogues; until then the shipped catalogue applies |
 | L03-10 | K08 may block an activation after a regression in shadow (K08 LLD 6.1), but no operation takes its verdict | K08 reports to the approvers; decide with K08 whether K03 waits for it |
-| L03-11 | K02 has operations for area administrators (approving service accounts, reassigning agents, revoking another person's plan; K02 LLD 6.5 and part 3), but the schema has no action for them | An action per duty on the account or agent, and a default rule for a group `area-admins`, with the K02 operations |
-| L03-12 | The signature covers the content of a version, not that it is the one in force, and it exists only from the activation on. Somebody who can write to the database could take a set out of force or change a version between approval and activation. Both contradict the entries of the evidence chain, which have the hash of the rules, but nobody compares them | K03 compares its store with the entries `k03.policy-set` at the start and regularly, if K13 lets a component read its own entries; add the row to the threat model for administrators |
+| L03-11 | ~~K02 has operations for area administrators, but the schema has no action for them~~ | `identity.read`, `identity.manage` and `identity.approve` on the area, with a default rule for the group `area-admins` (K02 LLD part 5, 4) |
+| L03-12 | ~~Nobody compares the policy store with the evidence chain, so somebody who can write to the database could put an older version back or approve one alone~~ | Solved 31 Dec 2026: K03 compares them, and the area halts when they differ (5.4) |
+| L03-13 | When another version of an agent is admitted, K03 denies the instances that still run with the old one (3.5), but K06 lets them go on: it ends sessions only when an admission is suspended or in revalidation (K06 LLD 6) | K06 ends them after the current step in this case as well, so nobody runs into the denial |
+| L03-14 | ~~A delegation for `space/<id>` covers documents only if K09 names the space of their source (4.1), and K09 does not do that yet~~ | Solved 31 Dec 2026: K09 names it with every document whose source belongs to a space (K09 LLD 4.1) |
+| L03-15 | An area that contradicts the evidence chain halts together with its administration (5.4). If no copy of the database has the rules of the chain any more, nobody can bring the area back through K03 | In such an area the shipped rules decide about `policy.*`, so that two people can propose, approve and activate again, with every step in the evidence chain. Or somebody hands in the lost text, which counts when it has the hash in the chain |
+| L03-16 | After a loss K13 begins a new epoch, in which the earlier steps of policy sets do not stand (K13 LLD 6.1). K03 then finds nobody behind its rules, and every area with a set of its own halts, also for the people who have to confirm the epoch | K13 lets a component read its entries of the earlier epochs as well, and K03 takes them in their order. Needed before K13 can begin an epoch |
 
 ---
 
@@ -377,6 +448,5 @@ Own errors ([`k03-errors.yaml`](../../../contracts/k03-errors.yaml)): `invalid.p
 | Decisions and evidence over gRPC (1, 7, 8) | REST for both; `decision.proto` stays the target | gRPC and Protobuf are not on the list of ADR-0041. To be decided with measured latency before K09 is built |
 | Evidence of several decisions grouped within 5 ms (8) | One call to K13 per decision | Same |
 | Receivers ignore unknown members (interface catalogue 2) | K03 refuses them | Each could be the one that restricts (2) |
-| Step 4 checks agent, delegation and plan step | Every token with an actor and every service account is denied with `agents_closed` | K02 does not offer these facts yet |
 | Changes of catalogues (6), administration as its own deployment (1) | The shipped catalogues apply; the unit that decides also answers the operations about policy sets | L03-9; one unit is enough for the size of these operations |
 | An explanation names the decisions of K16 and K11 in the same run (`related`, ADR-0017) | The member is absent | K03 can read only its own entries; K13 does not show entries to people yet |

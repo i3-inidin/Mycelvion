@@ -5,7 +5,7 @@
   "calls": [],
   "programs": ["k15-alerts"],
   "program": {
-    "image": "prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9",
+    "image": "prom/prometheus:v3.13.7-distroless@sha256:48b64edc324c1b4120066d9ebb27d9378568418efc2da198dfd121654756078c",
     "user": "65534:65534",
     "port": 9090,
     "health": "/-/ready",

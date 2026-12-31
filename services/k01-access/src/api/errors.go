@@ -85,13 +85,13 @@ func explained(failure *problem.Problem) shown {
 }
 
 // asProblem is the form of most errors: a problem without its origin and its hops. Only a caller whose
-// request is wrong learns what is wrong with it.
+// request is wrong, or does not fit how things are, learns what is in the way.
 func asProblem(failure *problem.Problem) *server.Answer {
 	left := problem.Problem{
 		Type: failure.Type, Title: failure.Title, Status: failure.Status, Code: failure.Code,
 		Class: failure.Class, Retryable: failure.Retryable,
 	}
-	if failure.Class == problem.Invalid {
+	if failure.Class == problem.Invalid || failure.Class == problem.Conflict {
 		left.Detail = failure.Detail
 	}
 	answer := server.JSON(failure.Status, left)

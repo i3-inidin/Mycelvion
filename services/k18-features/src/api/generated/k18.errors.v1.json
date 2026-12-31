@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k18-errors.yaml by tools/contracts/generate.py",
  "contract": "k18.errors.v1",
- "version": "0.2.0",
+ "version": "0.2.1",
  "consumers": [
   "all"
  ],
@@ -80,7 +80,7 @@
    "reaction": "person",
    "evidence": true,
    "person_message": "not_allowed",
-   "admin_message": "Switching a feature on needs a sign-in at the IDM that is at most five minutes old. The person signs in again and repeats the step.",
+   "admin_message": "Switching a feature on and changing a credential need a sign-in at the IDM that is at most five minutes old. The person signs in again and repeats the step.",
    "alert": "none"
   },
   {
@@ -219,6 +219,16 @@
    "person_message": "try_again_later",
    "admin_message": "A component this one depends on could not be reached or answered with an error. The origin and the way back are in the error itself.",
    "alert": "warning"
+  },
+  {
+   "code": "unavailable.starting",
+   "status": 503,
+   "title": "Not available at the moment",
+   "retryable": true,
+   "reaction": "abort",
+   "person_message": "try_again_later",
+   "admin_message": "The component has started a moment ago and does not work yet. If that lasts, its health says what it waits for.",
+   "alert": "none"
   },
   {
    "code": "unavailable.overloaded",

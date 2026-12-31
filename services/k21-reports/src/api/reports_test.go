@@ -17,18 +17,24 @@ func TestOnlyPeopleReport(t *testing.T) {
 		"a service account":     {Subject: service},
 	} {
 		request := &server.Request{Call: callctx.Call{Token: &token}, Body: []byte("{}")}
-		_, err := New(nil, nil, nil, nil).reportBehaviour(t.Context(), request)
+		_, err := New(nil, nil, nil, nil, nil).reportBehaviour(t.Context(), request)
 		if refused, known := problem.As(err); !known || !refused.HasReason("forbidden.denied") {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 }
 
-func TestK08GetsNothingWhileK02IsAway(t *testing.T) {
+func TestComponentsGetNothingWhileK02IsAway(t *testing.T) {
 	away := func(context.Context) error { return Catalogue.New("halted.provider") }
-	request := &server.Request{Call: callctx.Call{Caller: builder}}
-	_, err := New(nil, nil, nil, away).getIncident(t.Context(), request)
-	if refused, known := problem.As(err); !known || !refused.HasReason("halted.provider") {
-		t.Errorf("answer %v", err)
+	answers := New(nil, nil, nil, nil, away)
+	for name, ask := range map[string]server.Handler{
+		"K08": answers.getIncident,
+		"K17": answers.exportIncidents,
+	} {
+		request := &server.Request{Call: callctx.Call{Caller: builder}}
+		_, err := ask(t.Context(), request)
+		if refused, known := problem.As(err); !known || !refused.HasReason("halted.provider") {
+			t.Errorf("%s: answer %v", name, err)
+		}
 	}
 }

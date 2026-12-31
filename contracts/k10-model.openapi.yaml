@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.5.3"
+  version: "0.5.4"
   description: "Provider-neutral generation, embeddings, reranking and speech, and catalogue administration (K10\
     \ LLD). Every call is filtered by data class (K03 model.use), admission (K04) and budget (K16) before\
     \ any model is chosen, and evidenced (f.model) before the answer is final. Prompts and answers are\
@@ -15,7 +15,7 @@ info:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
   x-mycelvion-contract: k10.model.v1
-  x-mycelvion-consumers: [k01, k05, k06, k08, k09, k10-quality-runner, k12, k15, k16]
+  x-mycelvion-consumers: [k01, k05, k06, k08, k09, k10-quality-runner, k12, k15, k16, k17]
 servers:
 - url: "https://k10-model.{namespace}.svc"
   variables:

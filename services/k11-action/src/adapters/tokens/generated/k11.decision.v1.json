@@ -1,0 +1,213 @@
+{
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k11-decision.schema.yaml by tools/contracts/generate.py",
+ "contract": "k11.decision.v1",
+ "version": "",
+ "consumers": [
+  "k19"
+ ],
+ "schema": "document",
+ "schemas": {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+   "common.Id": {
+    "description": "UUIDv7 per RFC 9562.",
+    "type": "string",
+    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k02-access-token.Pseudonym": {
+    "description": "p- person, a- agent definition, s- service identity, sa- service account (ADR-0025).",
+    "type": "string",
+    "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
+   },
+   "common.Area": {
+    "description": "ID of an area within the installation (I-15).",
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+   },
+   "k02-access-token.stp": {
+    "description": "Step binding; mandatory when an agent is in the actor chain. The receiving crossing consumes the jti once and checks that the request matches the step's action and target. For an assistant step (crossing k05) K05 obtains derived step tokens for its own calls to K09 and K10; they carry the same pln, n and att plus drv, and K05 as the outer actor. A token for k03, k13, k16, k18 or k19 also carries the step it is about: the component that was called for the step exchanges its token for one for the components that decide about it or prove it. They do not consume it, because it permits nothing but a question or an entry (K02 LLD part 2, 4.4).\n",
+    "type": "object",
+    "required": [
+     "pln",
+     "n",
+     "att"
+    ],
+    "properties": {
+     "pln": {
+      "description": "Task plan id",
+      "$ref": "#/$defs/common.Id"
+     },
+     "n": {
+      "description": "Step number",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+     },
+     "att": {
+      "description": "Attempt; 2 only for the one retry, which cites the failure entry in K13",
+      "type": "integer",
+      "enum": [
+       1,
+       2
+      ]
+     },
+     "tgt": {
+      "description": "The step's target",
+      "type": "string",
+      "maxLength": 256
+     },
+     "drv": {
+      "description": "Number of a derived step token for an assistant step (1 to 16); absent on the agent's own step token. Each derived token is single use; the receiving crossing writes no t.step for it.\n",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16
+     }
+    },
+    "additionalProperties": false
+   },
+   "common.Hash": {
+    "description": "Hash prefixed with its algorithm, e.g. sha256:<hex>.",
+    "type": "string",
+    "pattern": "^(sha256|sha384|sha512|sha3-256):[0-9a-f]+$"
+   },
+   "document": {
+    "title": "K11 signed decision (contract k11.decision.v1)",
+    "description": "Claims of the decision K11 signs when a declaration has passed every step before the token (K11 LLD 3.1 and 3.3): a JWS in compact form with typ mycelvion-decision+jwt, ML-DSA-65, K18 purpose k11.decision. K11 hands it in when it asks K19 for the token. K19 takes from it what the token says about the action, compares the rest with the access token, and asks K03 and K16 itself (K19 LLD 1 and 3). K11 signs no refusal and no referral, so a signature always means allow. Version 0.1.1. Licence AGPL-3.0-only.\n",
+    "x-mycelvion-contract": "k11.decision.v1",
+    "x-mycelvion-consumers": [
+     "k19"
+    ],
+    "type": "object",
+    "required": [
+     "jti",
+     "iat",
+     "exp",
+     "result",
+     "declaration",
+     "sub",
+     "area",
+     "purpose",
+     "stp",
+     "action",
+     "tool",
+     "target",
+     "mode",
+     "params",
+     "lifetime_s",
+     "k03",
+     "k16",
+     "policy",
+     "rulebook",
+     "rules"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "jti": {
+      "$ref": "#/$defs/common.Id",
+      "description": "ID of the decision; decisions.k11 of the token"
+     },
+     "iat": {
+      "type": "integer"
+     },
+     "exp": {
+      "type": "integer",
+      "description": "iat + 60; K19 refuses an older decision"
+     },
+     "result": {
+      "const": "allow"
+     },
+     "declaration": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "sub": {
+      "$ref": "#/$defs/k02-access-token.Pseudonym",
+      "description": "Principal of the declaration"
+     },
+     "act": {
+      "description": "Who declared for the principal; an agent, or the component that runs a workflow step",
+      "$ref": "#/$defs/k02-access-token.Pseudonym"
+     },
+     "del": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Delegation the agent acts under"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "purpose": {
+      "type": "string",
+      "maxLength": 64
+     },
+     "stp": {
+      "description": "Attempt of the plan step the declaration belongs to, as in the access token",
+      "$ref": "#/$defs/k02-access-token.stp"
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{0,62}$"
+     },
+     "tool": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Tool with version, e.g. mail-gateway@1.4.0"
+     },
+     "target": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "Target of the plan step, e.g. smtp:mailbox/invoices"
+     },
+     "mode": {
+      "description": "Access mode of the action type (ADR-0022); the token of K19 says write for all of them",
+      "type": "string",
+      "enum": [
+       "write",
+       "change",
+       "delete"
+      ]
+     },
+     "params": {
+      "$ref": "#/$defs/common.Hash",
+      "description": "Hash of the normalised parameters (K11 LLD 2.2)"
+     },
+     "lifetime_s": {
+      "description": "Longest lifetime of a token for this action type, in seconds; K19 may only shorten it",
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 180
+     },
+     "k03": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Decision of K03 this one rests on"
+     },
+     "k16": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Reservation of K16 this one rests on"
+     },
+     "approval": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Referral a person confirmed, if a rule demanded one"
+     },
+     "policy": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Policy version K03 decided with"
+     },
+     "rulebook": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Version of the rulebook that was applied"
+     },
+     "rules": {
+      "description": "Rules that had a say, as <id>@<version>; empty when none spoke",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 80
+      }
+     }
+    }
+   }
+  }
+ }
+}

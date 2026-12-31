@@ -1,5 +1,5 @@
-// What callers from outside find at the outer door (K01 LLD part 4): the contracts of K01 itself, a few
-// operations of K02, and the place of the web application.
+// What callers from outside find at the outer door (K01 LLD part 4): the contracts of K01 itself, what
+// browsers and the customer's IDM need of K02, and the place of the web application.
 
 package api
 
@@ -29,8 +29,10 @@ var protection = http.Header{
 
 // Services are what the outer door works with.
 type Services struct {
-	// Identity calls K02, for what is passed on.
-	Identity *client.Client
+	// Identity and Directory call the two units of K02 for what browsers and the customer's IDM want there.
+	Identity, Directory *client.Client
+	// Components calls the components that answer people, each by its number.
+	Components map[string]*client.Client
 	// SignIns lets people sign in, Sessions keeps them signed in, and Limits bounds what they ask for.
 	SignIns  *signin.Service
 	Sessions *session.Service
@@ -42,16 +44,17 @@ func Outside(services Services) []server.Provided {
 	forms := reduced(Web)
 	forms["signIn"], forms["signedIn"] = asPage, asPage
 	admitted := &admission{sessions: services.Sessions, limits: services.Limits}
-	signIn, way := &signInWay{services.SignIns}, &sessionWay{services.Sessions}
+	signIn, own := &signInWay{services.SignIns}, &sessionWay{services.Sessions}
 	return []server.Provided{
 		{Contract: Web, Outside: admitted.to(Web), Forms: forms, DuringHalt: alone, Handlers: server.Handlers{
 			"signIn": signIn.begin, "signedIn": signIn.finish,
-			"getSession": way.show, "chooseArea": way.choose, "signOut": way.leave,
+			"getSession": own.show, "chooseArea": own.choose, "signOut": own.leave,
 		}},
-		{Contract: API, Outside: admitted.to(API), Forms: reduced(API)},
+		{Contract: API, Outside: admitted.to(API), Forms: reduced(API), Handlers: answered(services.Components)},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": asProblem,
 		}},
+		provisioned(services.Directory),
 	}
 }
 

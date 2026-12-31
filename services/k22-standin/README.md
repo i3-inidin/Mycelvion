@@ -42,4 +42,4 @@ Health as in every unit. One log line per request: operation, caller, status, re
 - A credential is bound to one component name, valid once and for a week; only its digest is kept.
 - Renewal needs a current certificate that is not revoked, and a key that was never certified before.
 - Only `k14` can revoke certificates.
-- Differences to Catenarch: one authority without an intermediate, one revocation list, no approvals, no audit ledger.
+- Differences to Catenarch: one authority without an intermediate, one revocation list, no approvals, no audit ledger. It says like every unit of ours whether it can do its work (`k18.unit-health.v1`); Catenarch does not, so nobody may count on it.

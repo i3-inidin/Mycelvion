@@ -21,10 +21,27 @@ type Destruction struct {
 	Checked time.Time
 }
 
+// How far a destruction is. K18 goes on with it by itself; a repeat shows how far it is by then.
+const (
+	// Requested means that nobody can use the ring any more.
+	Requested = "requested"
+	// Executed means that the key store has destroyed it, and Complete that no backup has it either.
+	Executed = "executed"
+	Complete = "complete"
+	// Failed means that the key store cannot destroy it.
+	Failed = "failed"
+)
+
 // Certificate is the proof of K18 for a destruction.
 type Certificate struct {
 	ID    wire.ID `json:"id"`
 	State string  `json:"state"`
+	// Executed is when the key store had destroyed the ring, and BackupFreeFrom from when on no backup has
+	// it either. Both are zero before.
+	Executed       wire.Timestamp `json:"executed"`
+	BackupFreeFrom wire.Timestamp `json:"backup_free_from"`
+	// Text is the certificate as K18 has sent it, for those who verify its signature later.
+	Text string `json:"-"`
 }
 
 // DestroyRing destroys a ring. K18 refuses with a conflict as long as a legal hold covers its person.
@@ -41,8 +58,10 @@ func (s *Service) DestroyRing(ctx context.Context, ring Ring, order Destruction)
 	ctx, cancel := account(ctx, ring.Purpose)
 	defer cancel()
 	var made Certificate
-	if _, err := s.calls.Call(ctx, "destroy", client.Input{Body: body}, &made); err != nil {
+	output, err := s.calls.Call(ctx, "destroy", client.Input{Body: body}, &made)
+	if err != nil {
 		return Certificate{}, err
 	}
+	made.Text = string(output.Body)
 	return made, nil
 }

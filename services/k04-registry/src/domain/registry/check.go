@@ -33,6 +33,7 @@ type Check struct {
 	Entry     wire.ID        `json:"entry,omitzero"`
 	Admission wire.ID        `json:"admission,omitzero"`
 	Number    *Number        `json:"version,omitzero"`
+	Origin    Origin         `json:"origin,omitzero"`
 	Hash      wire.Hash      `json:"manifest_hash,omitzero"`
 	Risk      Risk           `json:"risk_class,omitzero"`
 	Limits    *limits.Limits `json:"limits,omitzero"`

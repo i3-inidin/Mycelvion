@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
@@ -46,9 +47,12 @@ const (
 	outsider  wire.Pseudonym = "p-ffffffffffffffffffffffffff"
 )
 
-// areas says in which area somebody works.
-var areas = map[wire.Pseudonym]wire.Area{
-	owner: "works", deputy: "works", admin: "works", auditor: "works", colleague: "works", outsider: "trade",
+// areaOf says in which area somebody works.
+func areaOf(person wire.Pseudonym) wire.Area {
+	if person == outsider {
+		return "trade"
+	}
+	return "works"
 }
 
 func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
@@ -69,7 +73,7 @@ type stage struct {
 	clients map[string]*client.Client
 }
 
-// start runs the unit without an event transport.
+// start runs the unit without an event transport and without K17.
 func start(t *testing.T) *stage {
 	t.Helper()
 	kernel := trusttest.New(t)
@@ -82,7 +86,8 @@ func begin(t *testing.T, kernel *trusttest.Kernel, settings map[string]string) *
 	kernel.Rules.Allow(decide)
 	register, all := startRegister(t, kernel)
 	brakes, address := startBrakes(t, kernel)
-	all["EVENTS_ADDRESS"], all["CONFIGURATION_FILE"] = "127.0.0.1:1", configuration
+	all["EVENTS_ADDRESS"], all["K17_ADDRESS"] = "127.0.0.1:1", "https://127.0.0.1:1"
+	all["CONFIGURATION_FILE"] = configuration
 	maps.Copy(all, address)
 	maps.Copy(all, settings)
 	made := &stage{
@@ -107,7 +112,8 @@ func written(t *testing.T, text string) string {
 // handles all of its area and the rules, and auditors read.
 func decide(asked trusttest.Asked) bool {
 	incident, reads := asked.Resource.Type == "Incident", asked.Action == string(desk.Read)
-	if asked.Acting != "" || incident && fmt.Sprint(asked.Resource.Attributes["area"]) != string(areas[asked.Subject]) {
+	area := string(areaOf(asked.Subject))
+	if asked.Acting != "" || incident && fmt.Sprint(asked.Resource.Attributes["area"]) != area {
 		return false
 	}
 	owners, _ := asked.Resource.Attributes["owners"].([]any)
@@ -135,7 +141,7 @@ func (s *stage) do(wanted request, into any) string {
 	if wanted.by == "" {
 		call.Purpose, caller = "system.incidents", wanted.component
 	} else {
-		call.Token = &callctx.Token{Subject: wanted.by, Area: areas[wanted.by]}
+		call.Token = &callctx.Token{Subject: wanted.by, Area: areaOf(wanted.by)}
 	}
 	ctx, cancel := callctx.With(s.t.Context(), call)
 	defer cancel()
@@ -168,7 +174,7 @@ func (s *stage) client(caller string, by wire.Pseudonym) *client.Client {
 	if s.clients[name] == nil {
 		var session client.Tokens
 		if by != "" {
-			session = s.Issuer.Session(callctx.Token{Subject: by, Area: areas[by]})
+			session = s.Issuer.Session(callctx.Token{Subject: by, Area: areaOf(by)})
 		}
 		s.clients[name] = s.Client(caller, client.Provider{
 			Workload: "k21", Address: s.address, Contract: api.Incidents,
@@ -214,7 +220,8 @@ func (s *stage) own() *store.Store {
 		if err != nil {
 			s.t.Fatal(err)
 		}
-		if s.database, err = storetest.OpenWith(s.t, s.Installation, s.settings, steps); err != nil {
+		s.database, err = storetest.OpenWith(s.t, s.Installation, s.settings, steps, privacy.Tables())
+		if err != nil {
 			s.t.Fatal(err)
 		}
 	}
@@ -222,10 +229,10 @@ func (s *stage) own() *store.Store {
 }
 
 // count returns a number from the database of the unit.
-func (s *stage) count(query string) (found int64) {
+func (s *stage) count(query string, arguments ...any) (found int64) {
 	s.t.Helper()
 	err := s.own().Read(s.t.Context(), func(tx pgx.Tx) error {
-		return tx.QueryRow(s.t.Context(), query).Scan(&found)
+		return tx.QueryRow(s.t.Context(), query, arguments...).Scan(&found)
 	})
 	if err != nil {
 		s.t.Fatal(err)

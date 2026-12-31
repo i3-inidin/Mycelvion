@@ -2,7 +2,7 @@
 # in front, e.g. k13.invalid.context. Format: error-catalogue.schema.yaml. Licence AGPL-3.0-only.
 x-mycelvion-contract: errors.reasons.v1
 x-mycelvion-consumers: [all]
-version: 0.4.0
+version: 0.5.0
 description: Reasons shared by every component; the component's own reasons are in its <kNN>-errors.yaml.
 errors:
   - code: invalid.context
@@ -116,6 +116,16 @@ errors:
       A component this one depends on could not be reached or answered with an error. The origin and
       the way back are in the error itself.
     alert: warning
+  - code: unavailable.starting
+    status: 503
+    title: Not available at the moment
+    retryable: true
+    reaction: abort
+    person_message: try_again_later
+    admin_message: >
+      The component has started a moment ago and does not work yet. If that lasts, its health says what
+      it waits for.
+    alert: none
   - code: unavailable.overloaded
     status: 429
     title: Busy

@@ -1,0 +1,369 @@
+openapi: "3.1.0"
+info:
+  title: K06 session proxy
+  contact:
+    name: INIDIN OÜ
+    url: https://github.com/i3-inidin/Mycelvion
+    email: dev@i3-innovation.com
+  version: "0.1.0"
+  description: >
+    The only way of an agent in its sandbox to the platform (K06 LLD part 2). The unit k06-proxy provides
+    it, and only the agent program of K06 calls it. A sandbox has no certificate. It knows the proxy by
+    the certificate of k06-proxy and proves itself in every call with the key that it has made for its
+    session (header DPoP, RFC 9449); without such a proof nobody gets anything here. Purpose, run and
+    deadline are those that K06 keeps for the session; nothing the sandbox says about them counts.
+
+
+    Operations with a step token pass a call on to a crossing. Token and proof are made out for the
+    crossing; the proxy checks both, compares the call with the signed plan, the limits and the rule of
+    two (I-07), and passes it on. The crossing consumes the token.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  x-mycelvion-contract: k06.session.v1
+  x-mycelvion-consumers: [k06]
+servers:
+- url: "https://k06-proxy.{namespace}.svc"
+  variables:
+    namespace:
+      default: mycelvion
+# The callers have no certificate, and ADR-0038 has no form for that. As the token endpoint of K02, every
+# operation demands a proof in the header DPoP and checks it itself.
+security: []
+tags:
+- name: Session
+- name: Plans
+- name: Calls
+paths:
+  "/v1/sessions/{session}/opening":
+    parameters:
+    - { name: session, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+    post:
+      tags: [Session]
+      operationId: openSession
+      summary: The sandbox hands in its ticket and its public key and gets its brief
+      description: >
+        The first call of a sandbox. The key of the proof becomes the key of the session; its public part
+        is in the proof. The ticket counts once; the same key may repeat the call when the answer was
+        lost. The answer comes when K02 knows the runtime and its task grant, after 25 seconds at the
+        latest.
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      - $ref: "#/components/parameters/Ticket"
+      responses:
+        "200":
+          description: Brief
+          content:
+            application/json:
+              schema: { $ref: "k06-session.schemas.yaml#/$defs/Brief" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/news:
+    get:
+      tags: [Session]
+      operationId: getNews
+      summary: What has happened outside since the last call
+      description: >
+        Messages of the person, decisions about declared actions and what is left of the limits. With wait
+        the answer comes as soon as there is something new. The program asks before every plan, and all
+        the time while it waits for somebody; a sandbox that is silent for 30 seconds counts as dead.
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      - name: after
+        in: query
+        description: The number next of the last answer; without it from the beginning
+        schema: { type: integer, minimum: 0, default: 0 }
+      - name: wait
+        in: query
+        description: Seconds to wait for something new
+        schema: { type: integer, minimum: 0, maximum: 25, default: 0 }
+      responses:
+        "200":
+          description: News; empty lists when there are none
+          content:
+            application/json:
+              schema: { $ref: "k06-session.schemas.yaml#/$defs/News" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/questions:
+    post:
+      tags: [Session]
+      operationId: askPerson
+      summary: Ask the person and wait
+      description: >
+        Ask the person and wait: the session is waiting from now on. The answer comes with the news. Only in
+        a session that works with a person or, in a front session, with whoever asks.
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k06-session.schemas.yaml#/$defs/Question" }
+      responses:
+        "202":
+          description: Shown to the person
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/signals:
+    put:
+      tags: [Session]
+      operationId: signal
+      summary: Tell K01 what a front session needs
+      description: >
+        Tell K01 that the question needs a proof of who asks, or that a person has to take over (ADR-0029,
+        7). Only in a front session. It is no action, and whoever asks never sees it.
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k06-runtime.schemas.yaml#/$defs/Signals" }
+      responses:
+        "204":
+          description: Kept with the session
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/ending:
+    post:
+      tags: [Session]
+      operationId: finish
+      summary: End the session, with the answer if there is one
+      description: >
+        End the session. The hash of the answer goes into the evidence chain first; only then can anybody
+        read the answer. If the chain does not take it, there is no answer and the session has failed
+        (K06 LLD 2).
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k06-session.schemas.yaml#/$defs/Ending" }
+      responses:
+        "204":
+          description: Ended; the sandbox is deleted now
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/plans:
+    post:
+      tags: [Plans]
+      operationId: filePlan
+      summary: File the plan of the next steps
+      description: >
+        File the plan of the next steps. The proof is made for fileTaskPlan of K02. The proxy checks the
+        steps against the limits, the definition of the agent and the rule of two, adds grant, purpose and
+        deadline, and passes the plan on to K02, which checks and signs it (K02 LLD part 2, 4).
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k06-session.schemas.yaml#/$defs/PlanNew" }
+      responses:
+        "201":
+          description: Signed
+          content:
+            application/json:
+              schema: { $ref: "k06-session.schemas.yaml#/$defs/Plan" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/step-tokens:
+    post:
+      tags: [Plans]
+      operationId: getStepToken
+      summary: The token for a step of a signed plan
+      description: >
+        The token for a step of a signed plan, for one use within seconds. The proof is made for the token
+        endpoint of K02. For a step that has failed once it is the token of the second and last attempt;
+        the proxy adds the evidence of the failure (ADR-0034). A step that was refused or has failed twice
+        gets none.
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k06-session.schemas.yaml#/$defs/StepTokenNew" }
+      responses:
+        "201":
+          description: Token, bound to the key of the session
+          content:
+            application/json:
+              schema: { $ref: "k06-session.schemas.yaml#/$defs/StepToken" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/generations:
+    post:
+      tags: [Calls]
+      operationId: generate
+      summary: A step of kind model_call, at K10
+      description: >
+        A step of kind model_call, at generate of K10. The data class is at least the highest that the
+        session has read; the answer comes in one piece. Tool calls in it are proposals of the model.
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      - $ref: "#/components/parameters/StepToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k10-model.schemas.yaml#/$defs/GenerationRequest" }
+      responses:
+        "200":
+          description: Answer of the model
+          content:
+            application/json:
+              schema: { $ref: "k10-model.schemas.yaml#/$defs/GenerationResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/retrievals:
+    post:
+      tags: [Calls]
+      operationId: retrieve
+      summary: A step of kind read, at K09
+      description: >
+        A step of kind read, at retrieve of K09. Passages that would set a mark that the profile of the
+        agent does not allow, or whose data class is above that of the step, are left out and counted
+        (K06 LLD 4).
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      - $ref: "#/components/parameters/StepToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k09-retrieval.schemas.yaml#/$defs/RetrievalRequest" }
+      responses:
+        "200":
+          description: What K09 has found, as far as the session may have it
+          content:
+            application/json:
+              schema: { $ref: "k06-session.schemas.yaml#/$defs/Retrieved" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/declarations:
+    post:
+      tags: [Calls]
+      operationId: declare
+      summary: A step of kind write, declared to K11
+      description: >
+        A step of kind write, at declare of K11. From now on the session has an external effect, whatever K11
+        decides. After a referral the session waits; the decision comes with the news, and the program
+        declares again. The step token stays usable for the execution.
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      - $ref: "#/components/parameters/StepToken"
+      - $ref: "#/components/parameters/Idempotency"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k11-action.schemas.yaml#/$defs/Declaration" }
+      responses:
+        "200":
+          description: Decision; on allow with the action token
+          content:
+            application/json:
+              schema: { $ref: "k11-action.schemas.yaml#/$defs/DeclarationResult" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+  /v1/executions:
+    post:
+      tags: [Calls]
+      operationId: execute
+      summary: Execute an allowed declaration at K11
+      description: "Execute an allowed declaration, at execute of K11. It uses up the step token and the action token."
+      parameters:
+      - $ref: "#/components/parameters/Proof"
+      - $ref: "#/components/parameters/StepToken"
+      - $ref: "#/components/parameters/Idempotency"
+      - name: Mycelvion-Action-Token
+        in: header
+        required: true
+        schema: { $ref: "common.yaml#/$defs/Signature" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "k06-session.schemas.yaml#/$defs/ExecutionNew" }
+      responses:
+        "200":
+          description: "Executed, not executed, blocked by a guardian, or unresolved"
+          content:
+            application/json:
+              schema: { $ref: "k11-action.schemas.yaml#/$defs/Execution" }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Halted" }
+components:
+  parameters:
+    Proof:
+      name: DPoP
+      in: header
+      required: true
+      description: >
+        Proof of possession of the key of the session (RFC 9449), ML-DSA-65, at most 60 seconds old and good
+        for one call. It names method and address of the operation at which the call ends: for filePlan and
+        getStepToken that of K02, for the calls that of the crossing, otherwise that of the proxy.
+      schema: { type: string, minLength: 1, maxLength: 16384 }
+    Ticket:
+      name: Mycelvion-Ticket
+      in: header
+      required: true
+      description: One-time ticket that the sandbox got at the claim; K06 keeps its hash
+      schema: { type: string, minLength: 43, maxLength: 43 }
+    StepToken:
+      name: Mycelvion-Step-Token
+      in: header
+      required: true
+      description: Step token of K02 for this call, made out for the crossing and bound to the key of the session
+      schema: { $ref: "common.yaml#/$defs/Signature" }
+    Idempotency:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, maxLength: 128 }
+  responses:
+    Invalid:
+      description: Not as the contract or the crossing wants it; the detail says what
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Forbidden:
+      description: "Refused, by K06 or by the component behind it; the reason is in the evidence chain"
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Conflict:
+      description: "The session has ended, waits for somebody, is in another call, or has used up its limits"
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }
+    Halted:
+      description: "Halted, or the component behind it did not answer"
+      content:
+        application/problem+json:
+          schema: { $ref: "common.yaml#/$defs/Problem" }

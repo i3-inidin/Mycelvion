@@ -58,6 +58,7 @@ func last(texts []string) string {
 }
 
 func TestAPersonHasConversations(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	first, second := stage.begin(anna), stage.begin(anna)
 	stage.begin(ben)
@@ -80,6 +81,7 @@ func TestAPersonHasConversations(t *testing.T) {
 }
 
 func TestADeletedConversationIsGoneWithItsKey(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	id := stage.begin(anna)
 	if status, code := stage.call(anna, "deleteConversation", about(id), nil); status != http.StatusNoContent {
@@ -98,6 +100,7 @@ func TestADeletedConversationIsGoneWithItsKey(t *testing.T) {
 }
 
 func TestALegalHoldKeepsTheContentButNotForThePerson(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.privacy.Hold(anna, "k09", "k05")
 	stage.privacy.Hold(ben, "k09")
@@ -124,6 +127,7 @@ func TestALegalHoldKeepsTheContentButNotForThePerson(t *testing.T) {
 }
 
 func TestWithoutK17TheContentWaits(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.privacy.Fail("unavailable.not_built")
 	id := stage.begin(anna)
@@ -141,6 +145,7 @@ func TestWithoutK17TheContentWaits(t *testing.T) {
 }
 
 func TestWithoutEvidenceNothingIsDestroyed(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	id := stage.begin(anna)
 	stage.Chain.Fail("halted.provider")
@@ -156,6 +161,7 @@ func TestWithoutEvidenceNothingIsDestroyed(t *testing.T) {
 }
 
 func TestARestoredDatabaseGivesNothingBack(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.privacy.Hold(ben, "k05")
 	gone, held, kept := stage.begin(anna), stage.begin(ben), stage.begin(anna)

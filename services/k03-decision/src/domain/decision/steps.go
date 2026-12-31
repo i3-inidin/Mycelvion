@@ -2,6 +2,8 @@
 
 package decision
 
+import "github.com/i3-inidin/Mycelvion/libs/go-wire"
+
 // Step is a step of the fixed order.
 type Step int
 
@@ -32,19 +34,22 @@ func (s Step) String() string {
 	return names[s]
 }
 
-// Applies reports whether a step looks at a question about an action. A question is delegated when
-// somebody acts for the principal, or when the principal is a service account: behind that is always an
-// agent.
-func (s Step) Applies(action string, isDelegated bool) bool {
+// ByAgent reports whether an agent acts for a principal. Behind a service account there is always one, so
+// its absence is something to find out.
+func ByAgent(principal, acting wire.Pseudonym) bool {
+	return acting.IsAgent() || principal.IsServiceAccount()
+}
+
+// Applies reports whether a step looks at a question about an action.
+func (s Step) Applies(action string, byAgent bool) bool {
 	switch s {
 	case StepHalt:
 		// Ordering a halt and ending one need no state: without this exception nobody could end a halt.
 		return action != "halt.order" && action != "halt.release"
 	case StepDelegation:
-		return isDelegated
+		return byAgent
 	case StepAdmission:
-		// Agents, which need an admission too, do not get past step 4 yet.
-		return action == modelUse
+		return byAgent || action == modelUse
 	}
 	return true
 }

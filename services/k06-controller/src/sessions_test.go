@@ -10,7 +10,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-features/featurestest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
-	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/trial"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -27,12 +26,20 @@ const (
 
 // start tries to start a session in an area as a workload and returns the code of the refusal. The unit
 // looks at the certificate and at the area, so it does not matter that the token names no front agent.
+// Without an area the workload calls on its own account.
 func start(t *testing.T, kernel *trusttest.Kernel, address, workload string, area wire.Area) string {
 	t.Helper()
 	operation, _ := api.Runtime.Operation("startSession")
-	session := kernel.Issuer.Session(callctx.Token{Subject: "p-01h2xcejqtf2nbrexx3vqjhp41", Area: area})
-	calls := kernel.Client(workload, client.Provider{Workload: "k06", Address: address, Contract: api.Runtime}, session)
-	refused, err := trial.Call(servicetest.Run(t), calls, operation)
+	claims := callctx.Token{Subject: "p-01h2xcejqtf2nbrexx3vqjhp41", Area: area}
+	calls := kernel.Client(workload, client.Provider{Workload: "k06", Address: address, Contract: api.Runtime},
+		kernel.Issuer.Session(claims))
+	call := callctx.NewCall("act-on-behalf")
+	if area != "" {
+		call.Token = &claims
+	}
+	ctx, cancel := callctx.With(t.Context(), call)
+	defer cancel()
+	refused, err := trial.Call(ctx, calls, operation)
 	if err != nil || refused == nil {
 		t.Fatalf("a session of %s starts: %v", workload, err)
 	}
@@ -59,5 +66,8 @@ func TestFrontAgentsNeedTheirFeature(t *testing.T) {
 	}
 	if code := start(t, kernel, address, "k01", "sales"); code != passed {
 		t.Errorf("the agent of an employee: %s", code)
+	}
+	if code := start(t, kernel, address, "k01-front", ""); code != passed {
+		t.Errorf("a front agent whose area nobody has read: %s", code)
 	}
 }

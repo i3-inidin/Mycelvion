@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.6 (agents that K04 does not block 2.2; events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.7 (data of people 2.5; agents that K04 does not block 2.2; events and kinds of all signals 1, rules and configuration 2.1, revalidation 2.2, obligations 2.3, access 2.4, failures 5; unknown outcomes, ADR-0034; voice line signals, ADR-0029; plan failures, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k21-configuration.schema.yaml`](../../../contracts/k21-configuration.schema.yaml), [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident` and `k21.rule` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k21-configuration.schema.yaml`](../../../contracts/k21-configuration.schema.yaml), [`k21-incidents.openapi.yaml`](../../../contracts/k21-incidents.openapi.yaml) with [`k21-incidents.schemas.yaml`](../../../contracts/k21-incidents.schemas.yaml), [`k21-report.asyncapi.yaml`](../../../contracts/k21-report.asyncapi.yaml), [`k21-errors.yaml`](../../../contracts/k21-errors.yaml); evidence types `k21.incident`, `k21.rule` and `k21.erasure` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -114,6 +114,27 @@ K03 decides about every incident and obligation (`incident.read`, `incident.mana
 
 Everybody who is signed in may report. The answer does not say whether the agent or tool exists. Nobody is shown who reported something.
 
+### 2.5 Data of people
+
+An incident is about an agent or a tool. All the same K21 keeps the words of people, and incidents name those who answer for them, by their pseudonym. So K21 is a holder of personal data (K17 LLD 2, `k17.holders.v1`):
+
+| What | Handed over (GDPR Art. 15) | After an erasure (Art. 17) |
+|---|---|---|
+| Reports of the person | The report with its words, the run it names and its incident | It counts on, without its words and without the person |
+| Notes of the person on incidents | The note with its incident | Gone |
+| Incidents for which the person answers, and such obligations if they follow from no incident | What it is about and its state, but not who else answers for it | The person is taken out. If nobody is left, the incident is a matter of operations |
+
+K21 carries out what K17 asks as every holder does ([`libs/go-privacy`](../../../libs/go-privacy/README.md)):
+
+- **Access.** K17 fetches the records with `exportIncidents`, 200 at a time, the oldest first.
+- **Erasure.** It goes in steps of up to 200 reports, incidents and obligations. The entry `k21.erasure` names them and the request, not the person, and nothing of a step counts without it. An incident that somebody changes at this moment comes with a later step. The erasure is done when nothing names the person any more: no record, no message that waits to be sent, and no answer that K21 remembers for a repeat of the person's own requests.
+- **Rectification and objection.** K21 corrects nothing by itself and leaves the decision to the data protection officer (`partial`): reports and notes stay as they were written, and who answers for an agent or a tool comes from K02 and K04.
+
+The run that a report names stays, because it leads to what the agent did. Two things K21 cannot do:
+
+- It does not find somebody whom others name in a report or a note, because it knows no names. K01 should ask people to name nobody there.
+- An answer that it remembers for a repeat of somebody else's request can list the person among those who answer for the incident. It goes after 24 hours, together with the next change that anybody makes.
+
 ---
 
 ## 3. Data model
@@ -127,13 +148,13 @@ Everybody who is signed in may report. The answer does not say whether the agent
 | `obligation` | id, kind, reference, agent, tool, area, owners, incident, due, state (`open`, `met`, `missed`) |
 | `admission` | entry in the registry, admission, end of its last day; for the obligation to renew it |
 
-No field holds a person as the subject of an incident; principals appear only inside linked evidence references. The reporter and the text of a direct report are personal data of the reporter, a note is one of its author (K17 LLD 2): an erasure removes both, and the incident stays. K21 keeps the author of a note only for that and shows the name to nobody; who handled an incident is in the evidence chain.
+No field holds a person as the subject of an incident; principals appear only inside linked evidence references. K21 keeps the reporter of a direct report and the author of a note only for requests of these people about their own data (2.5) and shows them to nobody; who handled an incident is in the evidence chain.
 
 ---
 
 ## 4. Operations and tests
 
-Single deployment with 2 instances and PostgreSQL. Both do the same: the event transport gives each event to one of them, and the database locks the group of a signal and a consequence that is being carried out, so no leader is needed. Tests: grouping and escalation, each consequence end to end (K14 halt, K04 revalidation block, notification), shadow rules, no person dimension in any API response, every failure of section 5.
+Single deployment with 2 instances and PostgreSQL. Both do the same: the event transport gives each event to one of them, and the database locks the group of a signal and a consequence that is being carried out, so no leader is needed. Tests: grouping and escalation, each consequence end to end (K14 halt, K04 revalidation block, notification), shadow rules, no person dimension in any API response, what every holder of personal data has to do, every failure of section 5.
 
 ---
 
@@ -144,7 +165,8 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | A changed rule cannot be proven | The rules of before go on counting (2.1); a request to add a rule halts |
 | Database of K21 away | Requests halt. Events are not confirmed, so the transport gives them again; nothing is lost |
 | Event transport away | Signals wait there. What K21 publishes waits in its outbox |
-| K13 away | Incidents still open and halts are still ordered: they protect, and the entries wait in the outbox. Requests of people halt (`halted.evidence`); nothing of them takes effect without proof |
+| K13 away | Incidents still open and halts are still ordered: they protect, and the entries wait in the outbox. Requests of people halt (`halted.evidence`); nothing of them takes effect without proof. An erasure waits |
+| K17 away | An erasure waits, because nobody can say whether a legal hold keeps the data, and the health report says so. Nothing else needs K17 |
 | K14 away | Section 2: incident at the first failure, the order is repeated with the same key |
 | The whole installation is halted | K21 goes on: it checks no halts itself (K14 LLD 3.1), so it takes signals and reports. K03 decides nothing then, so nobody sees or changes an incident (L21-6) |
 | K02 or K04 away | The incident opens without its owners, only operations sees it, and K21 asks again |
@@ -163,6 +185,8 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | L21-4 | A rights violation in the quality tests (K15 LLD 4) names the test run, not an agent or tool, so no rule can halt anything for it | K15 names what was tested |
 | L21-5 | Review day of a legal hold (K17 LLD 3.1) and a suspected compromise of the CA (K22 LLD) should reach K21, but no contract carries them | Event of K17; operations reports the second one by hand |
 | L21-6 | During a halt of the installation, and while the state of K14 is unknown, K03 halts every decision except those about halts (K03 LLD, evaluation). So nobody can read then what has happened | K03 decides about `incident.read` and `incident.manage` then as well |
+| L21-7 | Closed incidents, reports and notes, and the people whom they name, have no end of retention | A time that the configuration sets; before the end K21 asks K17 for legal holds |
+| L21-8 | After a restore the database has again what was erased since the backup, and nobody tells K21 whose data that was: the entry `k21.erasure` does not name the person | The same way for all holders: K17 names to a holder the erasures that it has confirmed since a time, and `libs/go-privacy` repeats them before the unit answers |
 
 ---
 
@@ -171,4 +195,5 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | Design | Code | Reason |
 |---|---|---|
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |
-| K21 sees in the check of K04 that an agent runs outside the platform (2.2) | K04 does not name the origin yet. Until it does, the revalidation of such an agent fails after 5 minutes with an incident of its own | The contract comes first (I-21); the code of K04 follows |
+| The entry `k21.erasure` says what an erasure has taken (2.5) | It is in the chain before the transaction ends too. When the database fails in between, nothing was taken yet, and the next attempt writes another entry | As above |
+| A restore replays erasures (K17 HLD 6) | Not built: what was erased since the backup is there again | L21-8 |

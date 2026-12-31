@@ -36,6 +36,8 @@ type Question struct {
 	Spaces []string
 	// Run is the run in which the question came.
 	Run wire.ID
+	// Direct says that nobody asks for the person, as far as the request shows it.
+	Direct bool
 }
 
 // Listener hears of an answer while it is being made. An error ends the work.
@@ -54,7 +56,8 @@ type Asked struct {
 
 // Chain is the evidence chain. Without an entry there is neither work nor an answer (I-03).
 type Chain interface {
-	Asked(ctx context.Context, asked Asked) error
+	// Asked returns the entry that the end of the question names.
+	Asked(ctx context.Context, asked Asked) (wire.EvidenceRef, error)
 	Answered(ctx context.Context, result *Result) (wire.EvidenceRef, error)
 }
 
@@ -109,14 +112,16 @@ func (a *Assistant) Begin(
 	if err != nil {
 		return nil, err
 	}
-	if err := a.parts.Chain.Asked(ctx, Asked{question.Text, conversation.Channel, class.ID}); err != nil {
+	entry, err := a.parts.Chain.Asked(ctx, Asked{question.Text, conversation.Channel, class.ID})
+	if err != nil {
 		return nil, err
 	}
 	answer := answers.Answer{ID: wire.NewID(), Question: question.Text, Asked: wire.At(started), MadeByAI: true}
 	return &Work{
 		with: a, dialogue: dialogue, question: question, asked: asked, current: current,
 		result: Result{
-			Run: question.Run, Answer: answer, Class: class.ID, Started: started, Steps: map[Step]time.Duration{},
+			Run: question.Run, Asked: entry, Answer: answer, Class: class.ID, Started: started,
+			Steps: map[Step]time.Duration{},
 		},
 	}, nil
 }

@@ -21,6 +21,9 @@ var (
 	ErrNotFound = errors.New("there is no such checkpoint")
 )
 
+// Nothing is the root of a tree without entries.
+var Nothing = wire.SHA256(nil)
+
 // Tree is the tree of an epoch at a size.
 type Tree struct {
 	Epoch uint64
@@ -43,14 +46,50 @@ type Signed struct {
 type Log interface {
 	// Tree returns the tree as it is now.
 	Tree(ctx context.Context) (Tree, error)
-	// Consistency returns a proof that the tree of one size contains that of a smaller one.
-	Consistency(ctx context.Context, from, to uint64) ([]wire.Hash, error)
+	// Consistency returns a proof that the tree of an epoch at one size contains that at a smaller one.
+	Consistency(ctx context.Context, epoch, from, to uint64) ([]wire.Hash, error)
+	// First returns the first entry of a tree.
+	First(ctx context.Context, of Tree) (First, error)
+}
+
+// First is the first entry of a tree. It counts only with its proof.
+type First struct {
+	// Content is the canonical form of the entry, over which its leaf is computed.
+	Content []byte
+	// Proof says that the entry stands at the beginning of the tree.
+	Proof []wire.Hash
+}
+
+// Which says which checkpoints are looked at. The zero value means all.
+type Which struct {
+	// Epoch is the only one that counts, and Within the size of the largest tree; zero means any.
+	Epoch, Within uint64
+	// Stamped leaves out those that have no time stamp of their own.
+	Stamped bool
+}
+
+// Closed is an epoch that has ended because a restore had lost entries of it (K13 LLD 6.1).
+type Closed struct {
+	// Restored is the tree that is left of it. If nothing came back, its size is zero and its root Nothing.
+	Restored Tree
+	// Signed is the size of the last tree that was signed before. The entries between the two are lost.
+	Signed uint64
+}
+
+// Crossing is what the register gets when an epoch has begun after a closed one.
+type Crossing struct {
+	Closed
+	// After is the last tree in the register, with which the new epoch was compared.
+	After Tree
+	// Checkpoints are those that come with the change: that of what is left of the closed epoch, and the
+	// first one of the new epoch. One that is there already is left out.
+	Checkpoints []Signed
 }
 
 // Register keeps what was signed, apart from the log.
 type Register interface {
-	// Latest returns the last checkpoint, or ErrNotFound.
-	Latest(ctx context.Context) (Signed, error)
+	// Last returns the last checkpoint of those that are looked at, or ErrNotFound.
+	Last(ctx context.Context, of Which) (Signed, error)
 	// Find returns the checkpoint of a tree size, or ErrNotFound. Epoch zero means that of the last one.
 	Find(ctx context.Context, epoch, size uint64) (Signed, error)
 	// Add adds a checkpoint if the last one is still the one it was compared with, and returns
@@ -60,6 +99,11 @@ type Register interface {
 	// stamp. One that is there already stays as it is. If that one is about another tree, the error is
 	// ErrContradiction.
 	Keep(ctx context.Context, known Known) error
+	// Cross adds what comes with a new epoch, all or nothing, and returns ErrOvertaken like Add. If the epoch
+	// before has ended in another way already, the error is ErrContradiction.
+	Cross(ctx context.Context, crossing Crossing) error
+	// Closed returns how an epoch has ended, or ErrNotFound.
+	Closed(ctx context.Context, epoch uint64) (Closed, error)
 }
 
 // Keys are the keys for checkpoints in K18.

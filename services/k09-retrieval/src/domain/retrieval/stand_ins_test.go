@@ -215,7 +215,7 @@ func (s *standIns) Revision(_ context.Context, object wire.ID, number int) (*kno
 	return nil, nil
 }
 
-func (s *standIns) LastDeletion(context.Context) (int64, error) { return s.deletions, nil }
+func (s *standIns) Watermark(context.Context) (int64, error) { return s.deletions, nil }
 
 func (s *standIns) Search(
 	ctx context.Context, _ knowledge.Partition, wanted knowledge.Question,

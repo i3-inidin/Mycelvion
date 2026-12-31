@@ -1,6 +1,7 @@
 // Package holders is the registry of the components that keep personal data (contract k17.holders.v1,
-// K17 LLD 2). K17 asks each of them in every request of a person, and the library of the holders does
-// not start in a component that is missing here.
+// K17 LLD 2). K17 asks each of the holders in every request of a person, and the library of the holders
+// does not start in a component that is missing here. The registry also says which components have data
+// of people and are not asked, and why.
 package holders
 
 import (
@@ -11,6 +12,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 //go:embed generated/k17.holders.v1.json
@@ -57,13 +60,31 @@ type Holder struct {
 	First bool `json:"first"`
 }
 
+// Unasked is a component that has data of people and that no request asks. The texts are for people.
+type Unasked struct {
+	Component string `json:"component"`
+	Holds     string `json:"holds"`
+	Reason    string `json:"reason"`
+	// EndsAfter is how long the data is there at most after its use, when it goes by itself.
+	EndsAfter wire.Duration `json:"ends_after"`
+}
+
+// catalogue is the content of the contract.
+type catalogue struct {
+	Holders  []Holder  `json:"holders"`
+	NotAsked []Unasked `json:"not_asked"`
+}
+
 // All returns every holder.
-func All() []Holder { return slices.Clone(registry) }
+func All() []Holder { return slices.Clone(registry.Holders) }
+
+// NotAsked returns the components that have data of people and that no request asks.
+func NotAsked() []Unasked { return slices.Clone(registry.NotAsked) }
 
 // Find returns the holder to which a workload belongs, e.g. k09 for the workload k09-index.
 func Find(workload string) (Holder, bool) {
 	component, _, _ := strings.Cut(workload, "-")
-	for _, each := range registry {
+	for _, each := range registry.Holders {
 		if each.Component == component {
 			return each, true
 		}
@@ -72,7 +93,7 @@ func Find(workload string) (Holder, bool) {
 }
 
 // mustRead reads the registry in the program; a broken one is a build error.
-func mustRead(text []byte) []Holder {
+func mustRead(text []byte) catalogue {
 	found, err := read(text)
 	if err != nil {
 		panic(err)
@@ -81,30 +102,50 @@ func mustRead(text []byte) []Holder {
 }
 
 // read reads a registry and checks it, because a holder that K17 cannot read would be forgotten.
-func read(text []byte) ([]Holder, error) {
+func read(text []byte) (catalogue, error) {
 	var document struct {
-		Content struct {
-			Holders []Holder `json:"holders"`
-		} `json:"content"`
+		Content catalogue `json:"content"`
 	}
 	if err := json.Unmarshal(text, &document); err != nil {
-		return nil, fmt.Errorf("registry of holders: %w", err)
+		return catalogue{}, fmt.Errorf("registry of holders: %w", err)
 	}
-	found := document.Content.Holders
-	if len(found) == 0 {
-		return nil, errors.New("registry of holders: it is empty")
+	found := document.Content
+	if len(found.Holders) == 0 {
+		return catalogue{}, errors.New("registry of holders: it is empty")
+	}
+	type entry struct {
+		component string
+		defect    error
+	}
+	var entries []entry
+	for _, each := range found.Holders {
+		entries = append(entries, entry{each.Component, each.check()})
+	}
+	for _, each := range found.NotAsked {
+		entries = append(entries, entry{each.Component, each.check()})
 	}
 	known := map[string]bool{}
-	for _, each := range found {
-		if err := each.check(); err != nil {
-			return nil, fmt.Errorf("registry of holders, entry %q: %w", each.Component, err)
+	for _, each := range entries {
+		if each.defect != nil {
+			return catalogue{}, fmt.Errorf("registry of holders, entry %q: %w", each.component, each.defect)
 		}
-		if known[each.Component] {
-			return nil, fmt.Errorf("registry of holders: %s is there twice", each.Component)
+		if known[each.component] {
+			return catalogue{}, fmt.Errorf("registry of holders: %s is there twice", each.component)
 		}
-		known[each.Component] = true
+		known[each.component] = true
 	}
 	return found, nil
+}
+
+// check returns what is wrong with an entry of a component that is not asked.
+func (u Unasked) check() error {
+	switch {
+	case !componentPattern.MatchString(u.Component):
+		return errors.New("it is no component")
+	case u.Holds == "" || u.Reason == "":
+		return errors.New("a text is missing")
+	}
+	return nil
 }
 
 // check returns what is wrong with an entry.

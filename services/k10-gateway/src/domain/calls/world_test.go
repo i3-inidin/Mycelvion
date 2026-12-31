@@ -57,8 +57,8 @@ func newWorld(t *testing.T) *world {
 		says: map[string]func(context.Context, func(Part) error) error{},
 	}
 	made.Engine = &Engine{
-		Health: health.NewProviders(), Finder: made, Carrier: made, Budgets: made, Chain: made,
-		Problems: problem.MustLoad("k10", errors),
+		Health: health.NewProviders(), Carrier: made, Budgets: made, Chain: made,
+		Masking: masking.Guard{Program: made}, Problems: problem.MustLoad("k10", errors),
 	}
 	return made
 }
@@ -103,6 +103,12 @@ func (w *world) Embed(ctx context.Context, offer routing.Offer, texts []string) 
 		return Vectors{}, fails(ctx)
 	}
 	return Vectors{Vectors: [][]float32{{1}}, Tokens: &Tokens{Input: 1_000}}, nil
+}
+
+// Rerank implements Carrier.
+func (w *world) Rerank(_ context.Context, offer routing.Offer, wanted Reranking) (Scores, error) {
+	w.note("call %s", offer.Model.ID)
+	return Scores{Scores: make([]float64, len(wanted.Documents))}, nil
 }
 
 // Reserve, Commit and Release implement Budgets.

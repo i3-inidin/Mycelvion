@@ -42,8 +42,10 @@ type world struct {
 	report *Report
 	// on are the operator features that are on in every area.
 	on []string
+	// lost are the last versions of sets of which only the evidence chain knows.
+	lost map[string]Version
 	// The failures of each dependency.
-	noStore, noEvidence, noDecision, noInstances, noConfirmation, noSignature error
+	noStore, noEvidence, noProof, noDecision, noRules, noInstances, noConfirmation, noSignature error
 }
 
 // newWorld returns an administration without any policy set of an area.
@@ -60,7 +62,7 @@ func newWorld(t *testing.T) *world {
 	made := &world{t: t}
 	made.admin = &Administration{
 		Shipped: product, Checker: checker, Decider: made, Rules: made, Switches: made, Store: made, Evidence: made,
-		Instances: made, Signer: made,
+		Proofs: made, Instances: made, Signer: made,
 	}
 	return made
 }
@@ -73,7 +75,7 @@ func (w *world) On(wire.Area) []string {
 // InForce implements decision.Rules.
 func (w *world) InForce(area wire.Area) (*policy.Combination, error) {
 	versions, err := w.Active(w.t.Context(), area)
-	if err != nil {
+	if err = errors.Join(err, w.noRules); err != nil {
 		return nil, err
 	}
 	sets, err := w.admin.Checker.With(versions)
@@ -127,7 +129,7 @@ func (w *world) Change(
 	}
 	w.steps = append(w.steps, step)
 	for index, version := range w.versions {
-		if step.Switches() && version.Set == set && version.State == Active {
+		if step.Change.Switches() && version.Set == set && version.State == Active {
 			w.versions[index].State = Superseded
 		}
 	}
@@ -154,6 +156,16 @@ func (w *world) of(set string) []Version {
 func (w *world) RecordStep(context.Context, Step) (wire.EvidenceRef, error) {
 	w.order = append(w.order, "prove")
 	return wire.EvidenceRef{Sequence: 7, Hash: wire.SHA256([]byte("entry"))}, w.noEvidence
+}
+
+// Approved implements Proofs.
+func (w *world) Approved(_ context.Context, version Version) error {
+	return errors.Join(w.noProof, version.Intact())
+}
+
+// Last implements Proofs.
+func (w *world) Last(_ context.Context, set string) (wire.Area, int, error) {
+	return w.lost[set].Area, w.lost[set].Number, w.noProof
 }
 
 // Prepare implements Instances.

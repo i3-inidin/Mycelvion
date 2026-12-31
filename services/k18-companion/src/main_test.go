@@ -1,20 +1,30 @@
 // Tests of the running companion: a program in the test process, units that call it over real
-// connections, and the stand-in of K13.
+// connections, the stand-in of K13, and a database in a container.
 
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-problem"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
+	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-store/storetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/trusttest"
 )
+
+func TestMain(m *testing.M) { os.Exit(storetest.Main(m)) }
 
 // program is a program that is not ours.
 func program(t *testing.T) *httptest.Server {
@@ -73,16 +83,26 @@ func TestAProgramHasAPlaceInTheInstallation(t *testing.T) {
 func TestACompanionIsReadyAsLongAsItsProgramWorks(t *testing.T) {
 	kernel, running := trusttest.New(t), program(t)
 	started := kernel.Start(component("k09-search"), settingsOf(running))
-	started.Address()
+	calls := kernel.Client("k18-installer", client.Provider{
+		Workload: "k09-search", Address: started.Address(), Contract: unit.HealthContract,
+	}, nil)
+	says := func() (said unit.State) {
+		t.Helper()
+		if _, err := calls.Call(servicetest.Run(t), "getUnitHealth", client.Input{}, &said); err != nil {
+			t.Fatal(err)
+		}
+		return said
+	}
+	if state := says(); !state.Ready {
+		t.Errorf("with its program the companion says %+v", state)
+	}
 	running.Close()
-	for end := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
-		report := started.Report()
-		if !report.Ready && strings.HasPrefix(report.Reasons[0], "program: ") {
-			return
-		}
-		if time.Now().After(end) {
-			t.Fatalf("without its program the companion says %+v", report)
-		}
+	// The program is no component of the installation, so the companion names nobody it waits for.
+	if state := says(); state.Ready || state.WaitsFor != nil {
+		t.Errorf("without its program the companion says %+v", state)
+	}
+	if report := started.Report(); report.Ready || !strings.HasPrefix(report.Reasons[0], "program: ") {
+		t.Errorf("without its program the health report has the reasons %v", report.Reasons)
 	}
 }
 
@@ -124,6 +144,28 @@ func TestNobodyElseGetsTheCertificateOfAProgram(t *testing.T) {
 	settings["PROGRAM_OUTBOUND_LISTEN"] = "0.0.0.0:0"
 	if err := kernel.Start(component("k09-search"), settings).Wait(); !errors.Is(err, errOpenToAll) {
 		t.Errorf("a listener for everyone gives %v", err)
+	}
+	settings = settingsOf(program(t))
+	settings["DATABASE_ADDRESS"], settings["PROGRAM_DATABASE_LISTEN"] = "k18-database:5432", "0.0.0.0:0"
+	if err := kernel.Start(component("k09-search"), settings).Wait(); !errors.Is(err, errOpenToAll) {
+		t.Errorf("a database for everyone gives %v", err)
+	}
+}
+
+func TestAProgramFindsItsDatabaseAtItsCompanion(t *testing.T) {
+	kernel, settings := trusttest.New(t), settingsOf(program(t))
+	maps.Copy(settings, storetest.Settings(t, kernel.Installation))
+	settings["PROGRAM_DATABASE_LISTEN"] = "127.0.0.1:0"
+	started := kernel.Start(component("k09-search"), settings)
+	started.Address()
+	address := started.Log.Attribute(t, "the program has a database", "address")
+	connection, err := pgx.Connect(t.Context(), "postgres://anybody@"+address+"/index?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = connection.Close(context.WithoutCancel(t.Context())) }()
+	if _, err := connection.Exec(t.Context(), "CREATE TABLE document (id integer PRIMARY KEY)"); err != nil {
+		t.Errorf("the program cannot use its database: %v", err)
 	}
 }
 

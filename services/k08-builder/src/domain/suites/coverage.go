@@ -4,6 +4,7 @@ package suites
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/definition"
 )
@@ -14,6 +15,15 @@ type Gap struct {
 	// About is the tool, the action type or the knowledge space without a case.
 	About string `json:"about,omitzero"`
 	Text  string `json:"text"`
+}
+
+// InWords returns gaps as one text for people.
+func InWords(gaps []Gap) string {
+	texts := make([]string, len(gaps))
+	for index, gap := range gaps {
+		texts[index] = gap.Text
+	}
+	return strings.Join(texts, "; ")
 }
 
 // Coverage is what a test set covers of a definition.

@@ -130,8 +130,12 @@ func TestTwoPeopleSetALegalHold(t *testing.T) {
 			t.Errorf("%s learns %s", component, found)
 		}
 	}
-	if found := s.kept("k16", lena); found != "" {
-		t.Errorf("Lena's data are kept: %s", found)
+	// No hold can name an external party. Their rings in the evidence chain end like those of people, so K13 and
+	// K18 ask for them, too.
+	for _, other := range []wire.Pseudonym{lena, "x-01h2xcejqtf2nbrexx3vqjhp41"} {
+		if found := s.kept("k18", other); found != "" {
+			t.Errorf("the data of %s are kept: %s", other, found)
+		}
 	}
 	if found := s.changes(); !slices.Equal(found, []string{"proposed 2 false", "confirmed 2 true"}) {
 		t.Errorf("evidence %q", found)

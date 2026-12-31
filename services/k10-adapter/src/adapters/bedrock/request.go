@@ -4,7 +4,6 @@ package bedrock
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -17,10 +16,9 @@ const callIDLength = 40
 // callID is the form of the names of tool calls.
 var callID = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,64}$`)
 
-var errNoVectors = errors.New("the interface has no vectors")
-
-// Family is the interface. The credential is an API key of Bedrock.
-type Family struct{}
+// Family is the interface. The credential is an API key of Bedrock. For vectors every model has a form of
+// its own at this provider.
+type Family struct{ calls.OnlyText }
 
 // question is the body of a call for text. The model is in the path.
 type question struct {
@@ -160,6 +158,3 @@ func blocksOf(from calls.Message) []block {
 	}
 	return blocks
 }
-
-// Embed implements calls.Family. Every model for vectors has a form of its own at this provider.
-func (Family) Embed(calls.Embedding) (calls.Request, error) { return calls.Request{}, errNoVectors }

@@ -50,7 +50,7 @@ func (a *Answers) Provided() server.Provided {
 		Handlers: server.Handlers{
 			"decide": a.decide, "decideBatch": a.decideBatch, "getCatalogues": a.getCatalogues, "health": a.health,
 			"listDecisions": a.listDecisions, "explainDecision": a.explainDecision,
-			"listPolicySets": a.listPolicySets, "getPolicySet": a.getPolicySet,
+			"listPolicySets": a.listPolicySets, "getPolicySet": a.getPolicySet, "policySetState": a.policySetState,
 			"proposePolicySet": a.proposePolicySet, "approvePolicySet": a.approvePolicySet,
 			"rejectPolicySet": a.rejectPolicySet, "activatePolicySet": a.activatePolicySet,
 			"shadowReport": a.shadowReport,

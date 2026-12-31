@@ -101,6 +101,7 @@ func TestFailedActivationChangesNothing(t *testing.T) {
 	}{
 		"rights":    {func(world *world) { world.noDecision = broken }, ""},
 		"store":     {func(world *world) { world.noStore = broken }, ""},
+		"approval":  {func(world *world) { world.noProof = broken }, ""},
 		"instances": {func(world *world) { world.noInstances = broken }, "prepare"},
 		"signature": {func(world *world) { world.noSignature = broken }, "prepare, sign, release sales 1"},
 		"another instance": {func(world *world) { world.noConfirmation = broken },
@@ -135,7 +136,7 @@ func TestActivationRepeatsTheChecks(t *testing.T) {
 	}
 	world.versions[1].State = Superseded
 	world.versions[0].Policies += "\n// changed in the store"
-	if _, err := world.activate("sales", 1, ToActivate); err == nil || len(world.order) != 0 {
+	if _, err := world.activate("sales", 1, ToActivate); !errors.Is(err, ErrUnproven) || len(world.order) != 0 {
 		t.Errorf("a set that is not the one that was approved: %v", err)
 	}
 	if len(world.steps) != 0 {

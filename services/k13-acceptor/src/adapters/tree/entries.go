@@ -67,9 +67,9 @@ func (t *Tree) add(first uint64, contents [][]byte) error {
 }
 
 // Read returns entries of the log, each checked against the root of the tree.
-func (t *Tree) Read(ctx context.Context, part chain.Section) ([][]byte, error) {
+func (l *Log) Read(ctx context.Context, part chain.Section) ([][]byte, error) {
 	var contents [][]byte
-	err := t.look(ctx, func(ctx context.Context, all *view) error {
+	err := l.look(ctx, func(ctx context.Context, all *view) error {
 		if all.now.size < part.First+part.Count {
 			return fmt.Errorf("the log has %d", all.now.size)
 		}

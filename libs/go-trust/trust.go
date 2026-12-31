@@ -10,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-callctx"
 	"github.com/i3-inidin/Mycelvion/libs/go-jose-pq"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/client"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -69,11 +70,22 @@ func (k *Kernel) Evidence() *evidence.Writer {
 // Halts follows the halt state as long as the unit runs; without a current state the unit is not
 // ready. Actions says that the component takes part in actions (K11, K19, K20).
 func (k *Kernel) Halts(actions bool) *halt.Follower {
-	calls := k.plain(halt.Provider(k.base.Settings.Address("K14_ADDRESS")))
-	follower := halt.NewFollower(calls, k.base.Catalogue, actions, k.base.Log)
+	provider := halt.Provider(k.base.Settings.Address("K14_ADDRESS"))
+	follower := halt.NewFollower(k.plain(provider), k.base.Catalogue, actions, k.base.Log)
 	k.base.Go("halt state", follower.Run)
-	k.base.Health.Add("halt state", follower.Current)
+	k.needs("halt state", provider, follower.Current)
 	return follower
+}
+
+// needs registers a condition for readiness that a provider has to fulfil.
+func (k *Kernel) needs(name string, provider client.Provider, current func() error) {
+	k.base.Health.Add(name, func() error {
+		if err := current(); err != nil {
+			return k.base.Catalogue.New(provider.Failure,
+				problem.WithProvider(provider.Workload), problem.WithCause(err))
+		}
+		return nil
+	})
 }
 
 // Keys returns the access to the component's keys. K18 needs the token of a person only for that
@@ -94,7 +106,7 @@ func (k *Kernel) Verifier() *callctx.Verifier {
 	k.base.Go("revocations", revocations.Run)
 	number, _, _ := strings.Cut(k.base.Name.Component, "-")
 	if !slices.Contains(beforeIdentity, number) {
-		k.base.Health.Add("revocations", revocations.Current)
+		k.needs("revocations", tokens.Provider(k.k02Address), revocations.Current)
 	}
 	return &callctx.Verifier{
 		Issuer: k.base.Settings.Address("ISSUER"), Audience: number,
@@ -111,10 +123,10 @@ func (k *Kernel) Decisions() *decision.Client {
 // Catalogues follows the catalogues of K03 as long as the unit runs; without any the unit is not
 // ready.
 func (k *Kernel) Catalogues() *catalogue.Follower {
-	calls := k.plain(decision.Provider(k.base.Settings.Address("K03_ADDRESS")))
-	follower := catalogue.NewFollower(calls, k.base.Catalogue, k.base.Log)
+	provider := decision.Provider(k.base.Settings.Address("K03_ADDRESS"))
+	follower := catalogue.NewFollower(k.plain(provider), k.base.Catalogue, k.base.Log)
 	k.base.Go("catalogues", follower.Run)
-	k.base.Health.Add("catalogues", follower.Current)
+	k.needs("catalogues", provider, follower.Current)
 	return follower
 }
 

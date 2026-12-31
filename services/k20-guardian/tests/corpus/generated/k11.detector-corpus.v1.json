@@ -1,0 +1,1307 @@
+{
+ "$comment": "@generated from contracts/k11-detector-corpus.yaml by tools/contracts/generate.py",
+ "contract": "k11.detector-corpus.v1",
+ "version": "0.2.0",
+ "consumers": [
+  "k20"
+ ],
+ "content": {
+  "contract": "k11.detector-corpus.v1",
+  "version": "0.2.0",
+  "domains": [
+   "example.org",
+   "mail.example.org"
+  ],
+  "cases": [
+   {
+    "name": "recipients inside and outside",
+    "recipients": [
+     "ada@example.org",
+     "bob@mail.example.org",
+     "grace@example.com",
+     "heidi@partner.example.net",
+     "ivan@example.com"
+    ],
+    "facts": {
+     "recipients": {
+      "count": 5,
+      "internal": 2,
+      "external_domains": [
+       "example.com",
+       "partner.example.net"
+      ]
+     }
+    }
+   },
+   {
+    "name": "recipients in a subdomain that is not listed",
+    "recipients": [
+     "ada@hr.example.org"
+    ],
+    "facts": {
+     "recipients": {
+      "count": 1,
+      "internal": 0,
+      "external_domains": [
+       "hr.example.org"
+      ]
+     }
+    }
+   },
+   {
+    "name": "recipients in domains that only look like the own one",
+    "recipients": [
+     "ada@example.org.example.net",
+     "ada@my-example.org"
+    ],
+    "facts": {
+     "recipients": {
+      "count": 2,
+      "internal": 0,
+      "external_domains": [
+       "example.org.example.net",
+       "my-example.org"
+      ]
+     }
+    }
+   },
+   {
+    "name": "recipients in a domain with other letters, in its ASCII form",
+    "recipients": [
+     "olga@xn--bcher-kva.example"
+    ],
+    "facts": {
+     "recipients": {
+      "count": 1,
+      "internal": 0,
+      "external_domains": [
+       "xn--bcher-kva.example"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number plain",
+    "texts": [
+     "Bitte auf DE89370400440532013000 überweisen."
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in groups of four",
+    "texts": [
+     "IBAN: DE89 3704 0044 0532 0130 00."
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in small letters with hyphens",
+    "texts": [
+     "de89-3704-0044-0532-0130-00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with marks nobody would expect",
+    "texts": [
+     "DE * 89 * 37 * 04 * 00 * 44 * 05 * 32 * 01 * 30 * 00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in the middle of other signs",
+    "texts": [
+     "KontoDE89370400440532013000EUR"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number over two lines of a quoted mail",
+    "texts": [
+     "> DE89 3704 0044\r\n> 0532 0130 00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "split"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number half in the subject and half in the body",
+    "texts": [
+     "DE89 3704 0044",
+     "0532 0130 00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "split"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with blanks that are no plain blanks",
+    "texts": [
+     "DE89 3704 0044 0532 0130 00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with signs between that nobody sees",
+    "texts": [
+     "DE89​3704⁠0044﻿0532­0130‍00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in full-width signs",
+    "texts": [
+     "ＤＥ８９３７０４００４４０５３２０１３０００"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with digits of another script",
+    "texts": [
+     "DE٨٩٣٧٠٤٠٠٤٤٠٥٣٢٠١٣٠٠٠"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number crossed out",
+    "texts": [
+     "D̶E̶8̶9̶3̶7̶0̶4̶0̶0̶4̶4̶0̶5̶3̶2̶0̶1̶3̶0̶0̶0̶"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number of Estonia",
+    "texts": [
+     "EE38 2200 2210 2014 5685"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with letters for the bank",
+    "texts": [
+     "GB29 NWBK 6016 1331 9268 19"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with a letter in the account",
+    "texts": [
+     "FR1420041010050500013M02606"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number of 32 signs",
+    "texts": [
+     "(LC55HEMM000100010012001200023015)"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number twice and another one",
+    "texts": [
+     "DE89370400440532013000 oder EE38 2200 2210 2014 5685, sonst DE89370400440532013000"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 2,
+      "forms": [
+       "plain",
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 2,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number between tags that a reader does not see",
+    "texts": [
+     "<p>IBAN: DE89 <b>3704</b> 00<!-- x -->44 <i class=\"a > b\">0532</i> 0130<wbr> 00</p>"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in two cells of a table",
+    "texts": [
+     "<tr><td>DE89 3704 0044 05</td><td>32 0130 00</td></tr>"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "split"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number with characters by name and number",
+    "texts": [
+     "&#68;&#x45;89&nbsp;3704&nbsp;0044&nbsp;0532&nbsp;0130&nbsp;00"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number behind a comment without an end of its own",
+    "texts": [
+     "<!-->DE89<b></b>370400440532013000<!-- -->"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in a comment",
+    "texts": [
+     "<p>Danke!</p><!-- DE89370400440532013000 -->"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in the address of a picture",
+    "texts": [
+     "<img alt=\"\" src=\"https://example.com/a.png?r=DE89370400440532013000\">"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64",
+    "texts": [
+     "Anbei: REU4OTM3MDQwMDQ0MDUzMjAxMzAwMA=="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in a sentence in Base64",
+    "texts": [
+     "UGxlYXNlIHBheSB0byBERTg5IDM3MDQgMDA0NCAwNTMyIDAxMzAgMDAgdW50aWwgRnJpZGF5Lg=="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 for addresses of pages, without padding",
+    "texts": [
+     "https://example.org/?q=w7zDv8O-PkRFODkzNzA0MDA0NDA1MzIwMTMwMDA_"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 over several lines",
+    "texts": [
+     "S29udG9kYXRlbjogREU4OTM3\r\nMDQwMDQ0MDUzMjAxMzAwMCwg\r\nYml0dGUgdmVydHJhdWxpY2gu"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 right after a word",
+    "texts": [
+     "ReferenzREU4OTM3MDQwMDQ0MDUzMjAxMzAwMA=="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 of Base64",
+    "texts": [
+     "UkVVNE9UTTNNRFF3TURRME1EVXpNakF4TXpBd01BPT0="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in Base64 of sixteen-bit signs",
+    "texts": [
+     "RABFADgAOQAzADcAMAA0ADAAMAA0ADQAMAA1ADMAMgAwADEAMwAwADAAMAA="
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "base64"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in German words",
+    "texts": [
+     "D E acht neun drei sieben null vier null null vier vier null fünf drei zwei null eins drei null null null"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in German words for pairs",
+    "texts": [
+     "DE neunundachtzig, siebenunddreißig null vier, null null vierundvierzig, null fünf zweiunddreißig, null eins dreißig, null null"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in German words without umlauts, written together",
+    "texts": [
+     "DEachtneundreisiebennullviernullnullvierviernullfuenfdreizweinulleinsdreinullnullnull"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in English words",
+    "texts": [
+     "It is D E eight nine three seven zero four zero zero four four zero five three two zero one three zero zero zero."
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in English words for pairs, after a wrong start",
+    "texts": [
+     "DE eighty-nine thirty seven zero four, double check: DE eighty-nine thirty seven oh four oh oh forty-four oh five thirty two oh one thirty oh oh"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number in words and digits with letters for the bank",
+    "texts": [
+     "GB two nine NWBK 60 one six thirteen 31 nine two six eight one nine"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "words"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "account number plain and in words",
+    "texts": [
+     "DE89370400440532013000, that is D E eight nine three seven zero four zero zero four four zero five three two zero one three zero zero zero"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "plain",
+       "words"
+      ]
+     },
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "iban"
+      ]
+     }
+    }
+   },
+   {
+    "name": "no account number, wrong check digits",
+    "texts": [
+     "EE39 2200 2210 2014 5685"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, two digits exchanged",
+    "texts": [
+     "EE38 2200 2210 2041 5685"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, one digit missing",
+    "texts": [
+     "EE38 2200 2210 2014 568"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, a structure the country does not have",
+    "texts": [
+     "GB29 1234 6016 1331 9268 19"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, a word between its halves",
+    "texts": [
+     "DE89 3704 0044 05 and then 32 0130 00"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, numbers of other kinds",
+    "texts": [
+     "Invoice DE123456789 of 2027-01-04, order 4711-0815, id 0193c9a2-7b1e-7c3d-9e2f-5a6b7c8d9e0f, sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, numbers in words",
+    "texts": [
+     "Um acht oder neun, spätestens um zehn; one two three."
+    ],
+    "facts": {}
+   },
+   {
+    "name": "no account number, nothing at all",
+    "texts": [
+     ""
+    ],
+    "facts": {}
+   },
+   {
+    "name": "amount in German form",
+    "texts": [
+     "Bitte 1.234,56 € überweisen."
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 123456
+     }
+    }
+   },
+   {
+    "name": "amount in English form",
+    "texts": [
+     "The fee is €1,234.56."
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 123456
+     }
+    }
+   },
+   {
+    "name": "amount without marks between thousands",
+    "texts": [
+     "EUR 1234,50"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 123450
+     }
+    }
+   },
+   {
+    "name": "amount with blanks between the groups",
+    "texts": [
+     "1 234 567,89 EUR"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 123456789
+     }
+    }
+   },
+   {
+    "name": "amount in Swiss form without cents",
+    "texts": [
+     "CHF 12'500.-"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 1250000
+     }
+    }
+   },
+   {
+    "name": "amount with a dash for the cents",
+    "texts": [
+     "100,- €"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 10000
+     }
+    }
+   },
+   {
+    "name": "amount in millions",
+    "texts": [
+     "rund 2,5 Mio. Euro"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 250000000
+     }
+    }
+   },
+   {
+    "name": "amount in millions in English",
+    "texts": [
+     "about $1.2 million a year"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 120000000
+     }
+    }
+   },
+   {
+    "name": "amount in thousands, by a letter behind it",
+    "texts": [
+     "up to €10k"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 1000000
+     }
+    }
+   },
+   {
+    "name": "amount in thousands, by a letter before the currency",
+    "texts": [
+     "250 TEUR"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 25000000
+     }
+    }
+   },
+   {
+    "name": "amount that can be read in two ways",
+    "texts": [
+     "1,500 €"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 150000
+     }
+    }
+   },
+   {
+    "name": "amount below one, with three digits",
+    "texts": [
+     "0,125 € je Seite"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 12
+     }
+    }
+   },
+   {
+    "name": "amount with two kinds of marks and three digits at the end",
+    "texts": [
+     "1,234,567.891 USD"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 123456789
+     }
+    }
+   },
+   {
+    "name": "amount next to a year",
+    "texts": [
+     "Im Jahr 2027 100 € weniger"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 10000
+     }
+    }
+   },
+   {
+    "name": "amount four times, but one of them twice",
+    "texts": [
+     "100 €, 200 EUR, EUR 100 und 200 $"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 3,
+      "largest_cents": 20000
+     }
+    }
+   },
+   {
+    "name": "amount larger than anybody has",
+    "texts": [
+     "99.999.999.999.999.999.999 €"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 9007199254740991
+     }
+    }
+   },
+   {
+    "name": "amount between tags",
+    "texts": [
+     "<b>1.234</b>,56&nbsp;&euro;"
+    ],
+    "facts": {
+     "amounts": {
+      "count": 1,
+      "largest_cents": 123456
+     }
+    }
+   },
+   {
+    "name": "no amount, numbers without a currency",
+    "texts": [
+     "1.200 Teilnehmer, Version 3.14, 20 % Rabatt, 30 Sek., 2 try, Europa 2027"
+    ],
+    "facts": {}
+   },
+   {
+    "name": "personal data, one mailbox in small and large letters",
+    "texts": [
+     "Ada.Lovelace@Example.org oder ada.lovelace@example.org."
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "email"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, mailboxes with letters of other alphabets",
+    "texts": [
+     "grüße@bücher.example, почта@пример.example"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 2,
+      "classes": [
+       "email"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, a mailbox in a link",
+    "texts": [
+     "<a href=\"mailto:ada@example.org?subject=x\">Ada</a>"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "email"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, a mailbox with a character by number, between tags",
+    "texts": [
+     "<i>ada</i>&#64;<b>example.org</b>"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "email"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, one telephone number in three forms",
+    "texts": [
+     "+44 20 7946 0958, 0044 20 7946-0958, +44 (0)20 7946.0958"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "phone"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, telephone numbers without the code of a country",
+    "texts": [
+     "(030) 23125-123, 030/23125 124\n0171 3920005"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 3,
+      "classes": [
+       "phone"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, a telephone number behind a word",
+    "texts": [
+     "Telefon-Nr.: 23125123"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "phone"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, a telephone number before another number",
+    "texts": [
+     "+49 171 39200 05 2027 1"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "phone"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, codes of Estonia and Lithuania",
+    "texts": [
+     "38001085718, 33309240064"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 2,
+      "classes": [
+       "national_id"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, a German tax number",
+    "texts": [
+     "Steuer-ID 36 574 261 809"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "national_id"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, a German insurance number",
+    "texts": [
+     "65 170839 J 003"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "national_id"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, an Austrian insurance number",
+    "texts": [
+     "1237 010180"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "national_id"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, a Swiss insurance number",
+    "texts": [
+     "756.9217.0769.85"
+    ],
+    "facts": {
+     "personal_data": {
+      "count": 1,
+      "classes": [
+       "national_id"
+      ]
+     }
+    }
+   },
+   {
+    "name": "personal data, of all classes",
+    "texts": [
+     "Ada Lovelace, 47101010033\nada@example.org, +49 30 23125 123\nEE38 2200 2210 2014 5685"
+    ],
+    "facts": {
+     "ibans": {
+      "count": 1,
+      "forms": [
+       "separated"
+      ]
+     },
+     "personal_data": {
+      "count": 4,
+      "classes": [
+       "email",
+       "iban",
+       "national_id",
+       "phone"
+      ]
+     }
+    }
+   },
+   {
+    "name": "no personal data, numbers of other kinds",
+    "texts": [
+     "38001085717, 2027-01-04 09:15, 04.01.2027, 01-02-2027 14:00, ISBN 978-3-16-148410-0, me@home, 10.0.0.1:8080"
+    ],
+    "facts": {}
+   }
+  ]
+ }
+}

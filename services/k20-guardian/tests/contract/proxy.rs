@@ -13,7 +13,7 @@ use mycelvion_wire::Timestamp;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
-use super::running::{Around, CONFIGURATION, Told, Unit};
+use super::running::{Around, Told, Unit};
 
 /// The ID of the token.
 const TOKEN: &str = "019413b1-8a40-7000-8000-000000000001";
@@ -102,12 +102,13 @@ fn stopped(told: Told, code: &str) -> Value {
 #[tokio::test]
 async fn a_payment_in_order_gets_as_far_as_the_guardian_is_built() {
     let around = Around::start().await;
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         let told = pay(&around, &unit).await;
         let body = stopped(told, "k20.unavailable.not_built");
         assert_eq!(body["token"], TOKEN);
         assert_eq!(around.kernel.chain.entries("h.guardian"), []);
+        assert_eq!(around.tool.arrived().len(), 0, "a check is missing");
     });
     ended.await.unwrap();
 }
@@ -115,7 +116,7 @@ async fn a_payment_in_order_gets_as_far_as_the_guardian_is_built() {
 #[tokio::test]
 async fn only_the_senders_of_the_document_may_send() {
     let around = Around::start().await;
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         let call = Call::start("system.tool-call");
         let told = unit.stranger.send(payment(&around, &call)).await;
@@ -134,7 +135,7 @@ async fn only_the_senders_of_the_document_may_send() {
 async fn a_token_that_k11_has_not_consumed_is_blocked_with_an_entry() {
     let around = Around::start().await;
     around.ledger.says(Err("invalid.not_found"));
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         let body = stopped(pay(&around, &unit).await, "k20.forbidden.token_invalid");
         assert_eq!(body["token"], TOKEN);
@@ -150,7 +151,7 @@ async fn a_token_that_k11_has_not_consumed_is_blocked_with_an_entry() {
 #[tokio::test]
 async fn k19_says_how_a_token_has_ended() {
     let around = Around::start().await;
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         for (state, check) in [
             (json!({"state": "reserved"}), "not_consumed"),
@@ -169,7 +170,7 @@ async fn k19_says_how_a_token_has_ended() {
 #[tokio::test]
 async fn a_halt_stops_the_payment() {
     let around = Around::start().await;
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         around.kernel.halts.set(&[(Scope::Tool, "erp-payments")]);
         let told = pay_until_halted(&around, &unit);
@@ -187,14 +188,14 @@ async fn a_halt_stops_the_payment() {
 async fn nothing_goes_on_without_halts_keys_or_k19() {
     let around = Around::start().await;
     around.kernel.halts.silence();
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         stopped(pay(&around, &unit).await, "k20.halted.halt_state");
     });
     ended.await.unwrap();
 
     let around = Around::start().await;
     around.keys.fail(Some("halted.provider"));
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         stopped(pay(&around, &unit).await, "k20.halted.keys");
     });
@@ -202,7 +203,7 @@ async fn nothing_goes_on_without_halts_keys_or_k19() {
 
     let around = Around::start().await;
     around.ledger.says(Err("halted.evidence"));
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         let body = stopped(pay(&around, &unit).await, "k20.halted.provider");
         assert_eq!(body["token"], TOKEN);
@@ -214,7 +215,7 @@ async fn nothing_goes_on_without_halts_keys_or_k19() {
 async fn a_block_that_k13_does_not_take_is_a_halt() {
     let around = Around::start().await;
     around.ledger.says(Err("invalid.not_found"));
-    let ended = around.watch(CONFIGURATION, async |unit: Unit| {
+    let ended = around.watch(&around.configuration, async |unit: Unit| {
         unit.is_ready().await;
         around.kernel.chain.fail(Some("halted.provider"));
         stopped(pay(&around, &unit).await, "k20.halted.evidence");

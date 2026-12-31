@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k06-events.asyncapi.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k04-registry.schemas.yaml contracts/k06-events.asyncapi.yaml contracts/k06-runtime.schemas.yaml contracts/k11-action.schemas.yaml by tools/contracts/generate.py",
  "contract": "k06.events.v1",
- "version": "0.3.0",
+ "version": "0.4.0",
  "consumers": [
   "k01",
   "k07",
@@ -81,6 +81,16 @@
     "type": "string",
     "format": "date-time"
    },
+   "k06-runtime.Agent": {
+    "description": "Pseudonym of the definition of an agent (K02)",
+    "type": "string",
+    "pattern": "^a-[0-9a-z]{26}$"
+   },
+   "k04-registry.SemVer": {
+    "description": "Version of what is registered, <major>.<minor>.<patch>",
+    "type": "string",
+    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
    "event.sessions.started": {
     "allOf": [
      {
@@ -104,18 +114,17 @@
           "$ref": "#/$defs/common.Id"
          },
          "agent": {
-          "type": "string"
+          "$ref": "#/$defs/k06-runtime.Agent"
          },
          "version": {
-          "type": "string"
+          "$ref": "#/$defs/k04-registry.SemVer"
          },
          "mode": {
           "type": "string",
           "enum": [
            "interactive",
            "trigger",
-           "workflow",
-           "test"
+           "workflow"
           ]
          },
          "trigger": {
@@ -126,6 +135,16 @@
       }
      }
     ]
+   },
+   "k04-registry.Subject": {
+    "description": "Name under which the platform uses what is registered: for an agent the ID of its entry, which K02 keeps as admission_ref; for a model the ID in the catalogue of K10; for a tool the ID in K11; for a knowledge space the ID in K09; for a workflow the name of its definition; for a skill its name; for an app the name of the system.\n",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+   },
+   "k11-action.ActionType": {
+    "description": "Action type from k11.action-types.v1 or from an admitted package",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{1,15}\\.[a-z][a-z0-9-]{1,31}$"
    },
    "common.EvidenceRef": {
     "description": "Reference to an entry in the evidence chain (K13).",
@@ -161,6 +180,7 @@
         "type": "object",
         "required": [
          "session",
+         "run",
          "agent",
          "flags",
          "refused"
@@ -169,8 +189,11 @@
          "session": {
           "$ref": "#/$defs/common.Id"
          },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
          "agent": {
-          "type": "string"
+          "$ref": "#/$defs/k06-runtime.Agent"
          },
          "flags": {
           "type": "object",
@@ -194,8 +217,12 @@
            "external_effect"
           ]
          },
-         "target": {
-          "type": "string"
+         "tool": {
+          "description": "The tool that would have acted, by the name that K04 has registered, without its version",
+          "$ref": "#/$defs/k04-registry.Subject"
+         },
+         "action": {
+          "$ref": "#/$defs/k11-action.ActionType"
          },
          "evidence": {
           "$ref": "#/$defs/common.EvidenceRef"
@@ -204,6 +231,21 @@
        }
       }
      }
+    ]
+   },
+   "k06-runtime.EndReason": {
+    "description": "done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the session ended (delegation, order, admission); feature_off, when the feature of the agent was switched off; left, when the sign-in of the person it worked with has ended\n",
+    "type": "string",
+    "enum": [
+     "done",
+     "failed",
+     "stopped",
+     "killed",
+     "limit",
+     "timeout",
+     "revoked",
+     "feature_off",
+     "left"
     ]
    },
    "event.sessions.ended": {
@@ -217,27 +259,23 @@
         "type": "object",
         "required": [
          "session",
+         "run",
          "agent",
-         "reason"
+         "reason",
+         "steps"
         ],
         "properties": {
          "session": {
           "$ref": "#/$defs/common.Id"
          },
+         "run": {
+          "$ref": "#/$defs/common.Id"
+         },
          "agent": {
-          "type": "string"
+          "$ref": "#/$defs/k06-runtime.Agent"
          },
          "reason": {
-          "type": "string",
-          "enum": [
-           "done",
-           "failed",
-           "stopped",
-           "killed",
-           "limit",
-           "timeout",
-           "revoked"
-          ]
+          "$ref": "#/$defs/k06-runtime.EndReason"
          },
          "steps": {
           "type": "integer"
@@ -267,18 +305,32 @@
           "$ref": "#/$defs/common.Id"
          },
          "agent": {
-          "type": "string"
+          "$ref": "#/$defs/k06-runtime.Agent"
          },
          "session": {
           "$ref": "#/$defs/common.Id"
          },
          "source_event": {
-          "type": "string"
+          "$ref": "#/$defs/common.Id"
          }
         }
        }
       }
      }
+    ]
+   },
+   "k06-runtime.PauseReason": {
+    "type": "string",
+    "enum": [
+     "person",
+     "delegation",
+     "admission",
+     "halt",
+     "owner",
+     "expired",
+     "sign_in_required",
+     "loop",
+     "feature_off"
     ]
    },
    "event.triggers.paused": {
@@ -299,20 +351,11 @@
           "$ref": "#/$defs/common.Id"
          },
          "agent": {
-          "type": "string",
-          "description": "Agent that the trigger starts; K21 tells its responsible person of a loop"
+          "description": "Agent that the trigger starts; K21 tells its responsible person of a loop",
+          "$ref": "#/$defs/k06-runtime.Agent"
          },
          "reason": {
-          "type": "string",
-          "enum": [
-           "delegation",
-           "admission",
-           "halt",
-           "owner",
-           "expired",
-           "sign_in_required",
-           "loop"
-          ]
+          "$ref": "#/$defs/k06-runtime.PauseReason"
          }
         }
        }

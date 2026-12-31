@@ -1,18 +1,20 @@
-# K01 sessions of the web application (contract k01.web.v1), K01 LLD part 4.
+# K01 pages and sessions of the web application (contract k01.web.v1), K01 LLD part 4.
 openapi: "3.1.0"
 info:
-  title: K01 sessions of the web application
+  title: K01 pages and sessions of the web application
   contact:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.2.0"
+  version: "0.3.0"
   description: >
-    How somebody signs in to the web application and out again, and what the application may know about
-    the session (K01 LLD part 4, 2 and 3). The session is a random value in a cookie that no script can
-    read; the tokens stay with K01. The cookie opens k01.api.v1 as well. The browser itself opens the two
-    paths of the sign-in, so they answer with redirects and pages; everything else answers with JSON.
-    Every answer names its run in the header Mycelvion-Run, which is the reference for support.
+    The files of the web application, how somebody signs in to it and out again, and what it may know
+    about the session (K01 LLD part 4, 2 and 3). The files are the same for everybody; whoever opens the
+    application without a session sees nothing but the way to sign in. The session is a random value in
+    a cookie that no script can read; the tokens stay with K01. The cookie opens k01.api.v1 as well. The
+    browser itself opens the application, its files and the two paths of the sign-in, so these answer
+    with pages, also when something fails; everything else answers with JSON. Every answer names its run
+    in the header Mycelvion-Run, which is the reference for support.
   license:
     name: AGPL-3.0-only
     identifier: AGPL-3.0-only
@@ -27,9 +29,71 @@ security:
   - session: []
     csrf: []
 tags:
+  - name: Application
   - name: Sign-in
   - name: Session
 paths:
+  /:
+    get:
+      tags: [Application]
+      operationId: openApplication
+      security: []
+      x-mycelvion-public: true
+      summary: Open the web application
+      description: >
+        The page with which the application begins in the browser. It names the files of the application
+        and says nothing else. What the person sees afterwards comes from the other operations of this
+        contract and from k01.api.v1, over the session.
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /conversations/{conversation}:
+    get:
+      tags: [Application]
+      operationId: openConversation
+      security: []
+      x-mycelvion-public: true
+      summary: Open the web application with a conversation
+      description: >
+        The same page as at /. Only the application asks for the conversation, so nobody learns from this
+        answer whether there is one.
+      parameters:
+        - { name: conversation, in: path, required: true, schema: { $ref: "common.yaml#/$defs/Id" } }
+      responses:
+        "200": { $ref: "#/components/responses/Application" }
+        "400": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
+  /assets/{file}:
+    get:
+      tags: [Application]
+      operationId: getAsset
+      security: []
+      x-mycelvion-public: true
+      summary: A file of the web application
+      description: >
+        A script, a style sheet, a picture, or the licences of what the application is made of. A file
+        with another content has another name, so a browser can keep every file for as long as it wants.
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema: { type: string, maxLength: 100, pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$" }
+      responses:
+        "200":
+          description: The file
+          headers:
+            Cache-Control: { schema: { type: string } }
+          content:
+            text/javascript: { schema: { type: string } }
+            text/css: { schema: { type: string } }
+            image/svg+xml: { schema: { type: string } }
+            text/plain: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/Page" }
+        "404": { $ref: "#/components/responses/Page" }
+        "500": { $ref: "#/components/responses/Page" }
+        "503": { $ref: "#/components/responses/Page" }
   /sign-in:
     get:
       tags: [Sign-in]
@@ -162,6 +226,13 @@ components:
         Proof that the web application itself sends a request that changes something: the value csrf of
         the session, which no page of another origin can read.
   responses:
+    Application:
+      description: The page of the application; a browser asks for it anew every time
+      headers:
+        Cache-Control: { schema: { type: string } }
+      content:
+        text/html:
+          schema: { type: string }
     Page:
       description: A page for the person with the reference for support, without the reason
       content:

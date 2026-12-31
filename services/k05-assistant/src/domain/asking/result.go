@@ -19,7 +19,9 @@ import (
 // Result is how a question ended, with what the evidence chain, other components and the administrators
 // need to know of it.
 type Result struct {
-	Run    wire.ID
+	Run wire.ID
+	// Asked is the entry of the question in the evidence chain.
+	Asked  wire.EvidenceRef
 	Answer answers.Answer
 	// Class is the highest data class of the question, its conversation and the evidence.
 	Class string
@@ -27,6 +29,8 @@ type Result struct {
 	// knows them.
 	Preferences []wire.ID
 	Unread      error
+	// Unstored is why the memory has not taken what the person wants to be remembered.
+	Unstored []error
 	// Task and QuestionClass are empty when there was no plan.
 	Task          models.Task
 	QuestionClass planning.Class

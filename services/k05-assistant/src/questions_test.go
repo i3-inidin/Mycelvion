@@ -100,6 +100,7 @@ func (s *stage) written(kind string, person wire.Pseudonym) map[string]any {
 }
 
 func TestAQuestionIsAnsweredFromWhatIsThere(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	document := standin.Original("Take the train.")
 	stage.knowledge.Release(document)
@@ -157,7 +158,7 @@ func (s *stage) sameAsKept(id wire.ID, answer answers.Answer) {
 	want := map[string]any{
 		"answer_hash": string(wire.SHA256(text)), "outcome": "answered", "task": "answer", "question_class": "simple",
 		"claims": 1.0, "dropped_claims": 0.0, "status": "authoritative", "abstained": false,
-		"evidence": []any{answer.Claims[0].Citations[0].Evidence.Form()},
+		"evidence": []any{answer.Claims[0].Citations[0].Evidence.Form()}, "question": s.lastQuestion(),
 	}
 	if entry := s.fields("f.answer"); !reflect.DeepEqual(entry, want) {
 		s.t.Errorf("f.answer has %v, not %v", entry, want)
@@ -168,6 +169,7 @@ func (s *stage) sameAsKept(id wire.ID, answer answers.Answer) {
 }
 
 func TestAStreamHasStepsClaimsAndTheAnswer(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Release(standin.Original("Take the train."), standin.Original("Book early."))
 	stage.models.Set(standin.Draft, func(order standin.Order) standin.Reply {
@@ -198,6 +200,7 @@ func TestAStreamHasStepsClaimsAndTheAnswer(t *testing.T) {
 }
 
 func TestAQuestionUnderstandsItsConversation(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	document := standin.Original("Take the train.")
 	stage.knowledge.Release(document)
@@ -205,7 +208,7 @@ func TestAQuestionUnderstandsItsConversation(t *testing.T) {
 	stage.models.Set(standin.Plan, func(standin.Order) standin.Reply {
 		return standin.JSON(map[string]any{
 			"question": "How do I travel, in short?", "queries": []string{"travel"}, "task": "answer",
-			"data_class": "internal", "earlier_sources": true,
+			"data_class": "internal", "earlier_sources": true, "remember": []string{},
 		})
 	})
 	stage.knowledge.Find(func(standin.Search) standin.Hits { return standin.Hits{} })
@@ -229,6 +232,7 @@ func TestAQuestionUnderstandsItsConversation(t *testing.T) {
 }
 
 func TestWhatSourcesDidNotSay(t *testing.T) {
+	t.Parallel()
 	stage := start(t)
 	stage.knowledge.Find(func(standin.Search) standin.Hits {
 		passages := []standin.Passage{standin.Original("Take the train.")}

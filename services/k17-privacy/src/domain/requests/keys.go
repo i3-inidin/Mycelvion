@@ -1,0 +1,208 @@
+// The keys of the person that K18 destroys at the end of an erasure (K17 LLD 3.4).
+
+package requests
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+)
+
+// KeyService is the component that destroys keys. It is no holder, but a request waits for it too.
+const KeyService = "k18"
+
+// firstYear is the year in which the platform began. The evidence chain has no ring of an earlier one.
+const firstYear = 2026
+
+// classes are the retention classes of the evidence chain (K13 LLD 2.3). An installation can change how
+// long they last, so K17 asks for every year.
+var classes = []string{"short", "standard", "long"}
+
+// Rings are the keys of one purpose that belong to the person, as the registry of the holders has them.
+type Rings struct {
+	Purpose string
+	// ByYear says that there is a ring for every year and retention class of the evidence chain.
+	ByYear bool
+}
+
+// Ring is one key of the person. Year and Class are only set for the evidence chain.
+type Ring struct {
+	Purpose string
+	Year    int
+	Class   string
+}
+
+// KeyState is how far the destruction of a ring is.
+type KeyState string
+
+// The states of the contract. All between the first and the last two are those of the certificate.
+const (
+	KeyWaiting   KeyState = "waiting"
+	KeyRequested KeyState = "requested"
+	KeyExecuted  KeyState = "executed"
+	KeyComplete  KeyState = "complete"
+	KeyFailed    KeyState = "failed"
+	KeyMissing   KeyState = "nothing_held"
+	KeyHeld      KeyState = "refused_legal_hold"
+)
+
+// Key is an order to K18 to destroy a ring.
+type Key struct {
+	Ring
+	// Process is the name of the order at K18. A repeat with the same one destroys nothing more and
+	// returns the same certificate.
+	Process wire.ID
+	State   KeyState
+	// Asked is when K18 has answered the last time.
+	Asked       time.Time
+	Certificate Certificate
+}
+
+// Certificate is the proof of K18 that a ring is destroyed.
+type Certificate struct {
+	ID wire.ID `json:"id"`
+	// Executed is when the key store had destroyed the ring, and BackupFreeFrom from when on no backup has
+	// it either.
+	Executed       wire.Timestamp `json:"executed,omitzero"`
+	BackupFreeFrom wire.Timestamp `json:"backup_free_from,omitzero"`
+	// Text is the certificate as K18 has sent it.
+	Text string `json:"text"`
+}
+
+// all returns the rings of the purpose that there can be by now.
+func (r Rings) all(now time.Time) []Ring {
+	if !r.ByYear {
+		return []Ring{{Purpose: r.Purpose}}
+	}
+	var found []Ring
+	for year := firstYear; year <= now.Year(); year++ {
+		for _, class := range classes {
+			found = append(found, Ring{r.Purpose, year, class})
+		}
+	}
+	return found
+}
+
+// Answer records what K18 has said about the order.
+func (k *Key) Answer(state KeyState, certificate Certificate, now time.Time) {
+	k.State, k.Certificate, k.Asked = state, certificate, now
+}
+
+// StateAt returns the state at a time. K18 has said from when on no backup has the ring, so nobody has to
+// ask it again.
+func (k *Key) StateAt(now time.Time) KeyState {
+	free := k.Certificate.BackupFreeFrom
+	if k.State == KeyExecuted && !free.IsZero() && !now.Before(free.Time) {
+		return KeyComplete
+	}
+	return k.State
+}
+
+// gone says whether the ring is destroyed or was never there.
+func (k *Key) gone() bool {
+	return k.State == KeyExecuted || k.State == KeyComplete || k.State == KeyMissing
+}
+
+// open says whether the order can still destroy a ring that somebody makes now.
+func (k *Key) open() bool { return k.State == KeyWaiting || k.State == KeyHeld }
+
+// kept says whether a legal hold keeps the data of the component that has the ring: one of K17, or one
+// that only the component knows.
+func (r *Request) kept(key *Key, held []string) bool {
+	component, _, _ := strings.Cut(key.Purpose, ".")
+	part := r.Part(component)
+	return slices.Contains(held, component) || part != nil && part.State == PartRefused
+}
+
+// addKeys adds an order for every ring that the person can have by now and that has none.
+func (r *Request) addKeys(holders []Holder, now time.Time) {
+	for _, holder := range holders {
+		for _, rings := range holder.Rings {
+			for _, ring := range rings.all(now) {
+				if !slices.ContainsFunc(r.Keys, func(each Key) bool { return each.Ring == ring }) {
+					r.Keys = append(r.Keys, Key{Ring: ring, Process: r.ID, State: KeyWaiting})
+				}
+			}
+		}
+	}
+}
+
+// renew orders a second destruction of every ring that K18 has destroyed or not found, because something
+// could come under the pseudonym since then.
+func (r *Request) renew() {
+	for _, key := range slices.Clone(r.Keys) {
+		if !slices.ContainsFunc(r.Keys, func(each Key) bool { return each.Ring == key.Ring && each.open() }) {
+			r.Keys = append(r.Keys, Key{Ring: key.Ring, Process: wire.NewID(), State: KeyWaiting})
+		}
+	}
+}
+
+// Orders returns what K18 gets to destroy now. Held are the holders whose data a legal hold keeps: their
+// rings wait for its end. Nothing is destroyed before every holder has confirmed, because an entry about
+// the person that comes later would make a new ring.
+func (r *Request) Orders(holders []Holder, held []string, now time.Time) []*Key {
+	if r.Kind != Erasure || !r.confirmed() {
+		return nil
+	}
+	r.addKeys(holders, now)
+	var due []*Key
+	for index := range r.Keys {
+		key := &r.Keys[index]
+		switch {
+		case key.gone() || key.State == KeyHeld:
+		case key.State == KeyWaiting && r.kept(key, held):
+			key.State = KeyHeld
+		default:
+			due = append(due, key)
+		}
+	}
+	return due
+}
+
+// releaseKeys lets the rings go that no legal hold keeps any more. It says whether there are any. A ring
+// that K18 has refused, for a hold that K17 does not know, waits for an hour.
+func (r *Request) releaseKeys(held []string, now time.Time) bool {
+	released := false
+	for index := range r.Keys {
+		key := &r.Keys[index]
+		if key.State == KeyHeld && !r.kept(key, held) && !now.Before(key.Asked.Add(apart)) {
+			key.State, released = KeyWaiting, true
+		}
+	}
+	return released
+}
+
+// confirmed says whether every holder has done its part, as far as no legal hold keeps data.
+func (r *Request) confirmed() bool {
+	return !slices.ContainsFunc(r.Parts, func(each Part) bool {
+		return each.State == PartWaiting || each.State == PartPartial
+	})
+}
+
+// keepsKeys says whether a legal hold keeps a ring.
+func (r *Request) keepsKeys() bool {
+	return slices.ContainsFunc(r.Keys, func(each Key) bool { return each.State == KeyHeld })
+}
+
+// left says whether there are rings that K18 still has to destroy and that no legal hold keeps.
+func (r *Request) left() bool {
+	return slices.ContainsFunc(r.Keys, func(each Key) bool { return !each.gone() && each.State != KeyHeld })
+}
+
+// Destroyed says whether an erasure has left nothing: every holder has erased, and no ring of the person
+// is there any more.
+func (r *Request) Destroyed() bool { return r.Kind == Erasure && r.State() == Closing && !r.left() }
+
+// Certificates returns the certificates of the rings that K18 has destroyed for K17. Those that a holder
+// had destroyed itself are in its confirmation.
+func (r *Request) Certificates() []wire.ID {
+	found := []wire.ID{}
+	for _, each := range r.Keys {
+		if each.Certificate.ID != "" {
+			found = append(found, each.Certificate.ID)
+		}
+	}
+	return found
+}
