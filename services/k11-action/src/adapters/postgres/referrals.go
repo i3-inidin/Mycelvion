@@ -22,8 +22,9 @@ import (
 const (
 	insertReferral = `INSERT INTO referral (id, area, bound, state, created, expires, record, content)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+	selectReferral = "SELECT id::text, state, created, expires, record FROM referral "
 	// referralsAbout finds the referrals about an action that wait or can still be used.
-	referralsAbout = `SELECT id::text, state, created, expires, record FROM referral
+	referralsAbout = selectReferral + `
 WHERE bound = $1 AND state IN ('pending', 'confirmed') AND NOT used AND expires > $2
 ORDER BY created DESC, id DESC LIMIT 20`
 	// joinReferral lets nobody decide a referral until the declaration is stored that joins it.
@@ -127,17 +128,22 @@ func (r *Records) Referrals(ctx context.Context, about referral.Bound) ([]referr
 	}
 	var found []referral.Referral
 	err = r.database.Read(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, referralsAbout, hash, r.Now())
-		if err != nil {
-			return err
-		}
-		found, err = pgx.CollectRows(rows, readReferral)
+		found, err = findReferrals(ctx, tx, referralsAbout, hash, r.Now())
 		return err
 	})
 	return found, err
 }
 
-// readReferral reads a row of referralsAbout.
+// findReferrals returns the referrals that a statement finds.
+func findReferrals(ctx context.Context, tx pgx.Tx, statement string, arguments ...any) ([]referral.Referral, error) {
+	rows, err := tx.Query(ctx, statement, arguments...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, readReferral)
+}
+
+// readReferral reads a row of selectReferral.
 func readReferral(row pgx.CollectableRow) (referral.Referral, error) {
 	var found referral.Referral
 	var rest question

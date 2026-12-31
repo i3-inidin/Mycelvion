@@ -182,6 +182,7 @@ When every step has passed, K11 signs what it decided with `k11.decision` (K18, 
 3. The approver sees the declaration (normalised parameters, detector facts, the rule in words) in K01 and confirms or rejects with a justification. The approval is bound to the parameter hash, action type, tool, target, area, purpose, principal, agent and the rules that referred. One confirmation has to cover every rule that refers, because a token names one approval; so a new referral asks for all of them again. While one waits, the same declaration joins it, and nobody is asked twice.
 4. The agent must **declare again**; the new declaration runs steps 1–6. The confirmation covers a referring rule only if every bound value equals the new declaration's; if anything changed, or another rule refers, there is a new referral.
 5. A confirmation is usable until its `expires` time: default 15 minutes, configurable per rule document up to 24 hours. After that it is `expired` and a new referral is needed. It is used for at most one token.
+6. Whoever has declared can take the declaration back (`withdrawDeclaration`) until it is executed. K11 has K19 revoke the action token first and releases the reservation last, so after the answer nobody can execute it any more. A referral, or a confirmation, that no other declaration waits for ends with it. The attempt of the step goes on, but it gets no second action token.
 
 ### 3.5 When an attempt of a step ends
 
@@ -192,6 +193,8 @@ When every step has passed, K11 signs what it decided with `k11.decision` (K18, 
 | Executed | By the outcome (4) | One retry after `failed`, or after `unresolved` on an `idempotent` tool |
 | Denied | `refused`, reason `not_executed` | No second attempt: the answer would be the same. Something else needs a new plan |
 | The step token expired without an execution, e.g. while a person was deciding | `failed`, reason `token_expired` | The second attempt can use the confirmation. After the end of the task grant the agent needs a new mandate; the confirmation is bound to values, not to a step, so it still counts |
+
+Every two seconds K11 looks for attempts and referrals whose time is over. It ends them first and writes the entry afterwards, so an entry can be late, but it never contradicts what K11 did. A second attempt can begin when the entry of the first one is there, because it has to cite it.
 
 ---
 
@@ -297,7 +300,9 @@ K11 has a database of its own. People and agents are in it as pseudonyms, and wh
 | Declaration | What was declared with the hash of the parameters, the decision, the reservation of K16 | The action token, so that the same request gets the same answer |
 | Referral | What a confirmation is bound to, the rules that ask for it | Parameters and facts, for the person who decides |
 
-K11 locks the attempts of a plan step while the rules of 3.1 and 3.5 decide about them, so two instances never give the same attempt away. Events wait in the same database and are sent after their change (`k11.referral.changed`, `k11.content.rejected`).
+K11 locks the attempts of a plan step while the rules of 3.1 and 3.5 decide about them, so two instances never give the same attempt away. Events wait in the same database and are sent after their change (`k11.referral.changed`, `k11.content.rejected`), and so do the entries about what ends without a call (3.5).
+
+Everything stays for 30 days, so that people and workflows can look at what came of an action. Then K11 deletes it, except an attempt whose outcome nobody knows yet. The evidence chain keeps what has happened.
 
 ---
 
@@ -330,7 +335,7 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle, the order of the decision (3.1) and the database for it (6.2) | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle, the order of the decision (3.1), what ends without one (3.4, 3.5) and the database for both (6.2) | Built part by part, the rules before what uses them |
 | Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration is refused with `not_built` | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |

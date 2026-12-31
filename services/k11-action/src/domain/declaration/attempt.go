@@ -40,6 +40,8 @@ const (
 const (
 	// NotExecuted means that nothing was sent.
 	NotExecuted = "not_executed"
+	// TokenExpired means that nothing was sent before the step token ended.
+	TokenExpired = "token_expired"
 )
 
 // Seen is an attempt that K11 knows.

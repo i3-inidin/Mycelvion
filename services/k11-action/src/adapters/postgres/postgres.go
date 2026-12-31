@@ -41,6 +41,10 @@ type Journal interface {
 	Changed(ctx context.Context, tx pgx.Tx, about referral.Referral) error
 	// Refused says that a rule has denied a declaration.
 	Refused(ctx context.Context, tx pgx.Tx, denied declaration.Declaration) error
+	// Undecided proves that a referral has ended without a decision.
+	Undecided(ctx context.Context, tx pgx.Tx, about referral.Referral) error
+	// Ended proves how the attempt of a declaration has ended, and lets NoteEnd keep the entry.
+	Ended(ctx context.Context, tx pgx.Tx, last declaration.Declaration, ended declaration.End) error
 }
 
 // Records keeps declarations, attempts and referrals. It implements declaration.Records.
@@ -130,8 +134,7 @@ func (r *Records) End(ctx context.Context, decided declaration.Declaration, open
 		content = &sealed
 	}
 	return r.database.Write(ctx, func(tx pgx.Tx) error {
-		at := decided.Attempt
-		if _, err := tx.Exec(ctx, lockAttempt, string(at.Plan), at.Step, at.Number); err != nil {
+		if err := lockUsable(ctx, tx, decided.Attempt); err != nil {
 			return err
 		}
 		if err := r.apply(ctx, tx, decided, opened, content); err != nil {

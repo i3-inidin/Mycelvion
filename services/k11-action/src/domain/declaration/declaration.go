@@ -189,10 +189,14 @@ func (d Declaration) beingDecided(now time.Time) bool {
 	return d.State == Open && now.Before(d.Until)
 }
 
-// At returns the declaration as it is at a time: an unused token does not last.
+// At returns the declaration as it is at a time: an unused token does not last, and what nobody has decided
+// ends with its attempt.
 func (d Declaration) At(now time.Time) Declaration {
-	if d.State == Allowed && !now.Before(d.Token.Expires) {
+	switch {
+	case d.State == Allowed && !now.Before(d.Token.Expires):
 		d.State, d.Token.Text = Expired, ""
+	case d.State == Open && !d.beingDecided(now) && !now.Before(d.StepEnds):
+		d.State = Expired
 	}
 	return d
 }
