@@ -89,10 +89,10 @@ types:
     fields:
       request: { type: id }
       kind: { type: code, values: [access, erasure, rectification, objection] }
-      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected] }
+      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected, repeated], note: "repeated: a holder has erased again what came back with a backup" }
       due: { type: timestamp }
-      holder: { type: code, note: "for confirmed and settled" }
-      result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed" }
+      holder: { type: code, note: "for confirmed, settled and repeated" }
+      result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed and repeated" }
       missing: { type: ref_list, note: "for delayed, holders without a confirmation" }
       reason_hash: { type: hash, note: "for settled and rejected; what the person said stays in K17" }
       proof_hash: { type: hash, note: "for completed, hash of the manifest of the proof package" }
