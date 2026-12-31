@@ -73,6 +73,9 @@ type Settings struct {
 	Log *slog.Logger
 	// Observe gets a record of every request for metrics; it may be nil.
 	Observe func(Record)
+	// Unknown is the reason of the refusal when no contract has the operation; empty means
+	// invalid.not_found. A unit has another one as long as its component is not there yet.
+	Unknown string
 	// BodyLimit, InFlight and Streams bound the size of a request, the requests at a time and the
 	// open streams; zero means the standard value.
 	BodyLimit int64
@@ -127,6 +130,9 @@ func New(settings Settings) (*Server, error) {
 				return nil, fmt.Errorf("%s takes access tokens, but there is no verifier", operation.ID)
 			}
 		}
+	}
+	if settings.Unknown == "" {
+		settings.Unknown = "invalid.not_found"
 	}
 	if settings.BodyLimit == 0 {
 		settings.BodyLimit = standardBody
@@ -213,7 +219,7 @@ func (s *Server) process(
 ) (*Answer, *problem.Problem) {
 	provided, operation, path := s.route(r)
 	if operation == nil {
-		return nil, s.settings.Catalogue.New("invalid.not_found")
+		return nil, s.settings.Catalogue.New(s.settings.Unknown)
 	}
 	record.Operation, record.operation, record.form = operation.ID, operation, provided.Forms[operation.ID]
 	call, failure := s.admit(r, provided, operation)

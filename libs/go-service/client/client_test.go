@@ -126,6 +126,9 @@ func TestProviderErrorsKeepTheirOrigin(t *testing.T) {
 			if known.Origin.Code != "k09."+each.provider || len(known.Hops) != 1 || known.Hops[0].Operation != "read" {
 				t.Errorf("origin %+v, hops %+v", known.Origin, known.Hops)
 			}
+			if known.Provider != "k09" {
+				t.Errorf("the component that failed is %q", known.Provider)
+			}
 			if received, found := client.Received(err); !found || received.Code != "k09."+each.provider {
 				t.Error("the provider's own answer is not available")
 			}
@@ -232,19 +235,23 @@ func TestCallsThatCannotBeMadeAreErrors(t *testing.T) {
 		Workload: "k09", Address: "https://127.0.0.1:1", Contract: contract.MustLoad([]byte(testContract)),
 	}, nil)
 	cases := []struct {
-		name, operation, code string
-		ctx                   context.Context
+		name, operation, code, failed string
+		ctx                           context.Context
 	}{
-		{"nobody answers", "read", "k05.unavailable.provider", servicetest.Run(t)},
-		{"unknown operation", "readAll", "k05.internal.unexpected", servicetest.Run(t)},
-		{"no run", "read", "k05.internal.unexpected", t.Context()},
-		{"no source of tokens", "delete", "k05.internal.unexpected", servicetest.Run(t)},
+		{"nobody answers", "read", "k05.unavailable.provider", "k09", servicetest.Run(t)},
+		{"unknown operation", "readAll", "k05.internal.unexpected", "", servicetest.Run(t)},
+		{"no run", "read", "k05.internal.unexpected", "", t.Context()},
+		{"no source of tokens", "delete", "k05.internal.unexpected", "", servicetest.Run(t)},
 	}
 	for _, each := range cases {
 		t.Run(each.name, func(t *testing.T) {
 			_, err := calls.Call(each.ctx, each.operation, client.Input{}, nil)
-			if code, _ := codeOf(t, err); code != each.code {
-				t.Errorf("code %q, expected %q", code, each.code)
+			code, known := codeOf(t, err)
+			if code != each.code {
+				t.Fatalf("code %q, expected %q", code, each.code)
+			}
+			if known.Provider != each.failed {
+				t.Errorf("the component that failed is %q, expected %q", known.Provider, each.failed)
 			}
 		})
 	}

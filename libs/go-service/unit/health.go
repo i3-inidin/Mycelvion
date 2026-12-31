@@ -1,5 +1,6 @@
-// Health of a unit on the loopback interface: is it alive, is it ready, and which version is it.
-// Nothing here is reachable from outside the unit, so it needs no certificate.
+// Health of a unit: is it ready, since when, and why not. On the loopback interface everybody can ask
+// for it, and also whether the unit is alive and which version it is: nothing there is reachable from
+// outside the unit, so it needs no certificate. What other components learn is in entrance.go.
 
 package unit
 
@@ -17,13 +18,17 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-problem"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/config"
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 )
 
 const (
 	healthAddress = "127.0.0.1:8081"
 	healthTimeout = 3 * time.Second
-	// readyPause lies between two looks at whether a unit is ready.
+	// healthPause is the time between two looks at the conditions when nobody asks.
+	healthPause = 10 * time.Second
+	// readyPause lies between two looks of somebody who waits until the unit is ready.
 	readyPause = 100 * time.Millisecond
 )
 
@@ -33,10 +38,20 @@ type Health struct {
 	workload string
 	version  string
 	starting bool
+	// waiting names what the start waits for, and lacking is why; both are empty when it does not wait.
 	waiting  string
+	lacking  error
 	provided []Version
 	checks   []check
 	notices  []check
+	// next is the look at the conditions that begins as soon as the one before it has ended; everybody who
+	// asks until then gets its answer.
+	next    func() Report
+	looking sync.Mutex
+	// ready is what the last look has found, and since is when it has found something else than the one
+	// before. Only looks use them.
+	ready bool
+	since time.Time
 }
 
 // check is one named condition; it returns nil or the reason why it does not hold.
@@ -51,22 +66,43 @@ type Version struct {
 	Version  string `json:"version"`
 }
 
-// Report is the answer to a readiness check.
+// State is what a unit tells other components about its health (contract k18.unit-health.v1).
+type State struct {
+	Ready bool `json:"ready"`
+	// Since is when the unit has noticed that it is ready, or that it is not any more.
+	Since wire.Timestamp `json:"since"`
+	// WaitsFor are the components without which the unit is not ready. A unit that is not ready and names
+	// nobody has a reason of its own.
+	WaitsFor []Missing `json:"waits_for,omitempty"`
+}
+
+// Missing is a component that a unit waits for.
+type Missing struct {
+	// Component is the name in its certificate, e.g. k13 or k18-database.
+	Component string `json:"component"`
+	// Code is what the unit answers its own callers because of that.
+	Code string `json:"code"`
+}
+
+// Report is the answer to a readiness check on the machine of the unit.
 type Report struct {
-	Component string   `json:"component"`
-	Version   string   `json:"version"`
-	Ready     bool     `json:"ready"`
-	Reasons   []string `json:"reasons,omitempty"`
+	Component string `json:"component"`
+	Version   string `json:"version"`
+	State
+	Reasons []string `json:"reasons,omitempty"`
 	// Notices are faults that need an administrator although the unit still does its work.
 	Notices []string `json:"notices,omitempty"`
 }
 
 // newHealth creates the health of a unit that is starting.
 func newHealth(component Component) *Health {
-	return &Health{workload: component.Workload, version: component.Version, starting: true}
+	return &Health{
+		workload: component.Workload, version: component.Version, starting: true, since: time.Now(),
+	}
 }
 
-// Add registers a condition for readiness.
+// Add registers a condition for readiness. When the reason is the failure of another component, the error
+// holds a problem that names it (problem.WithProvider).
 func (h *Health) Add(name string, run func() error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -91,26 +127,78 @@ func (h *Health) started(provided []*contract.Contract) {
 	}
 }
 
-// waitsFor records the component the start is waiting for; empty means none.
-func (h *Health) waitsFor(name string) {
+// waitsFor records what the start is waiting for and why; an empty name means nothing.
+func (h *Health) waitsFor(name string, lacking error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.waiting = name
+	h.waiting, h.lacking = name, lacking
 }
 
-// Report checks all conditions.
+// Report checks all conditions. A condition can take seconds when the component that it asks is away, so
+// all who ask meanwhile share one more look instead of making one each.
 func (h *Health) Report() Report {
 	h.mu.Lock()
-	checks, notices, starting, waiting := slices.Clone(h.checks), slices.Clone(h.notices), h.starting, h.waiting
+	if h.next == nil {
+		h.next = sync.OnceValue(h.look)
+	}
+	look := h.next
 	h.mu.Unlock()
+	return look()
+}
+
+// look checks all conditions, when nobody else does.
+func (h *Health) look() Report {
+	h.looking.Lock()
+	defer h.looking.Unlock()
+	h.mu.Lock()
+	h.next = nil
+	checks, notices, starting := slices.Clone(h.checks), slices.Clone(h.notices), h.starting
 	report := Report{Component: h.workload, Version: h.version}
 	if starting {
-		report.Reasons = append(report.Reasons, strings.TrimSpace("starting "+waiting))
+		report.Reasons = append(report.Reasons, strings.TrimSpace("starting "+h.waiting))
+		report.miss(h.lacking)
 	}
-	report.Reasons = append(report.Reasons, failing(checks)...)
-	report.Notices = failing(notices)
+	h.mu.Unlock()
+	for _, each := range checks {
+		if err := each.run(); err != nil {
+			report.Reasons = append(report.Reasons, each.name+": "+err.Error())
+			report.miss(err)
+		}
+	}
+	for _, each := range notices {
+		if err := each.run(); err != nil {
+			report.Notices = append(report.Notices, each.name+": "+err.Error())
+		}
+	}
 	report.Ready = len(report.Reasons) == 0
+	if report.Ready != h.ready {
+		h.ready, h.since = report.Ready, time.Now()
+	}
+	report.Since = wire.At(h.since)
 	return report
+}
+
+// miss adds the components whose failure an error tells.
+func (r *Report) miss(err error) {
+	for _, lacking := range problem.Lacking(err) {
+		missing := Missing{Component: lacking.Provider, Code: lacking.Code}
+		if !slices.Contains(r.WaitsFor, missing) {
+			r.WaitsFor = append(r.WaitsFor, missing)
+		}
+	}
+}
+
+// watch looks at the conditions until the unit ends, so that it knows since when it is ready or not,
+// even if nobody asks.
+func (h *Health) watch(ctx context.Context) error {
+	for {
+		h.Report()
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(healthPause):
+		}
+	}
 }
 
 // Ready waits until the unit is ready for the first time. A part that works on its own begins then: before
@@ -124,17 +212,6 @@ func (b *Base) Ready(ctx context.Context) error {
 		}
 	}
 	return nil
-}
-
-// failing returns the reasons of all conditions that do not hold.
-func failing(checks []check) []string {
-	var reasons []string
-	for _, each := range checks {
-		if err := each.run(); err != nil {
-			reasons = append(reasons, each.name+": "+err.Error())
-		}
-	}
-	return reasons
 }
 
 // ServeHTTP answers /livez, /readyz and /version.

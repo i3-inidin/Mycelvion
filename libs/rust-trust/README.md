@@ -24,7 +24,7 @@ Not here, because no Rust component needs it: decisions of K03, signatures and d
 | `k14.halt.v1` | 0.5 | called |
 | `k02.identity.v1` | 0.23 | called |
 | `k18.key-service.v1` | 0.6 | called |
-| `errors.reasons.v1` | 0.4 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `internal.unexpected` |
+| `errors.reasons.v1` | 0.5 | errors `halted.evidence`, `halted.halt`, `halted.halt_state`, `halted.keys`, `internal.unexpected` |
 
 ## Run locally
 

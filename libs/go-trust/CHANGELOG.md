@@ -37,6 +37,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
+- The conditions of readiness name the component that is missing (K02, K03, K14).
 - `keys.Service.CreateRing` names no area any more: a ring belongs to a person (K18 LLD 2).
 - Questions to K03 can name the type of an action, for packages and for approvals.
 - Questions to K03 name the action type of a package and the channel.

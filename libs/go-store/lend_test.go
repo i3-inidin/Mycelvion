@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -144,9 +145,11 @@ func TestAProgramIsRefusedInTheWordsOfPostgreSQL(t *testing.T) {
 
 func TestAnOutageOfTheDatabaseReachesTheProgram(t *testing.T) {
 	made := lend(t, nil)
+	database := []unit.Missing{{Component: "k18-database", Code: "k09.unavailable.provider"}}
 	storetest.Outage(t, func() {
 		made.refused("calendar", "08006")
-		if report := made.health.Report(); report.Ready || !strings.HasPrefix(report.Reasons[0], "database: ") {
+		report := made.health.Report()
+		if !slices.Equal(report.WaitsFor, database) || !strings.HasPrefix(report.Reasons[0], "database: ") {
 			t.Errorf("without a database the unit says %+v", report)
 		}
 	})
