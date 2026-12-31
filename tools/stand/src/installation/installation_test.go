@@ -187,6 +187,9 @@ func TestAProgramCallsOnlyWhatItsDescriptionNames(t *testing.T) {
 			t.Errorf("%s reaches %q, not %q", unit.Name, reached, want)
 		}
 	}
+	if alone := loaded.Independent(); len(alone) != 1 || alone[0].Workload != "k05-cache" {
+		t.Errorf("nobody else is needed by %+v", alone)
+	}
 	if edges := loaded.Edges(); !strings.Contains(edges, "calls k14.halt.v1 at k14\n  uses k05-cache\n") {
 		t.Errorf("the calls of the program are missing in\n%s", edges)
 	}
@@ -214,6 +217,9 @@ func TestAProgramCanHaveADatabaseAndMakesItsTables(t *testing.T) {
 		if unit.Keeper != "k05-cache" || prepares == nil || prepares.Image != image || len(prepares.Commands) != 1 {
 			t.Errorf("the program is %+v, prepared by %+v", unit, prepares)
 		}
+	}
+	if alone := loaded.Independent(); len(alone) != 0 {
+		t.Errorf("a program with a database needs nobody: %+v", alone)
 	}
 	units["k05-cache"] = preparing
 	if _, err := load(t, units); err == nil || !strings.Contains(err.Error(), "k05-cache/unit.json") {

@@ -4,15 +4,12 @@
 package containers
 
 import (
-	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,8 +23,6 @@ import (
 const (
 	// programWait bounds how long a program that is not ours may take until it answers.
 	programWait = 60 * time.Second
-	// readyWait bounds how long it may take until every unit has heard from all others that it needs.
-	readyWait = 2 * time.Minute
 	// streamSize is the size of a stream; the default would reserve too much on a CI machine.
 	streamSize = 16 << 20
 )
@@ -38,8 +33,7 @@ func (s *Stand) Start(ctx context.Context) error {
 	if err := s.prepare(); err != nil {
 		return err
 	}
-	// Keycloak takes longest, and it needs nobody.
-	if err := s.compose(ctx, "up", "--detach", outside.ProviderName); err != nil {
+	if err := s.startFirst(ctx); err != nil {
 		return err
 	}
 	if err := s.checkFiles(ctx); err != nil {
@@ -67,6 +61,17 @@ func (s *Stand) Start(ctx context.Context) error {
 		return err
 	}
 	return errors.Join(s.await(ctx, s.installation.Units), s.awaitOutside(ctx))
+}
+
+// startFirst starts what needs nobody else, while the rest is still being prepared: Keycloak, and the
+// programs whose descriptions name no other unit. All at once, some seventy containers share the machine, and
+// the slowest program then needs minutes instead of seconds.
+func (s *Stand) startFirst(ctx context.Context) error {
+	first := []string{"up", "--detach", outside.ProviderName}
+	for _, program := range s.installation.Independent() {
+		first = append(first, program.Workload+"-program")
+	}
+	return s.compose(ctx, first...)
 }
 
 // Pause ends units, as if their machines were gone, while everything else goes on.
@@ -111,42 +116,6 @@ func (s *Stand) await(ctx context.Context, units []installation.Unit) error {
 				return fmt.Errorf("%s does not answer: %w", place, err)
 			}
 		}
-	}
-	return nil
-}
-
-// Ready waits until every unit says that it can do its work. Those that cannot are in the error, with
-// their reasons.
-func (s *Stand) Ready(ctx context.Context) error {
-	waiting := places(s.installation.Units)
-	return retry(ctx, readyWait, func() error {
-		reasons := make([]error, len(waiting))
-		var group sync.WaitGroup
-		for index, place := range waiting {
-			group.Go(func() {
-				if reason := s.ready(ctx, place); reason != nil {
-					reasons[index] = fmt.Errorf("%s: %w", place, reason)
-				}
-			})
-		}
-		group.Wait()
-		var missing []string
-		for index, reason := range reasons {
-			if reason != nil {
-				missing = append(missing, waiting[index])
-			}
-		}
-		waiting = missing
-		return errors.Join(reasons...)
-	})
-}
-
-// ready asks a unit in its container, because it tells nobody else.
-func (s *Stand) ready(ctx context.Context, place string) error {
-	given := []string{"compose", "--file", s.path("compose.json"), "exec", "--no-TTY", place, "/unit", "-health"}
-	said, err := exec.CommandContext(ctx, "docker", given...).CombinedOutput() //nolint:gosec // only our own arguments
-	if err != nil {
-		return errors.New(cmp.Or(strings.TrimSpace(string(said)), err.Error()))
 	}
 	return nil
 }
