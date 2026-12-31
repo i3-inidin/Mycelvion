@@ -26,7 +26,7 @@ const CLAIMS: &[u8] = include_bytes!("generated/k19.action-token-claims.v1.json"
 const KIND: &str = "mycelvion-action+jwt";
 
 /// How far the clocks of two components may be apart, in seconds (K02 LLD 4.3).
-const SKEW: i64 = 30;
+pub const SKEW: i64 = 30;
 
 /// The longest life of a token, in seconds (K19 LLD 1).
 const LONGEST: i64 = 180;

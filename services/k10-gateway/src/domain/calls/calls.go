@@ -26,6 +26,20 @@ type Vectors struct {
 	Tokens *Tokens
 }
 
+// Reranking is a query with the documents that can answer it.
+type Reranking struct {
+	Query     string   `json:"query"`
+	Documents []string `json:"documents"`
+}
+
+// Scores is what a model answers that reads a query with each document: one score for each document, in
+// their order.
+type Scores struct {
+	Scores []float64
+	// Tokens are missing when the provider gave no numbers.
+	Tokens *Tokens
+}
+
 // Carrier hands a call to the unit that calls the providers. Its errors are problems of K10, and their
 // codes say what failed (K10 LLD 1.2).
 type Carrier interface {
@@ -33,6 +47,7 @@ type Carrier interface {
 	// error of the function that takes the parts ends the call.
 	Generate(ctx context.Context, offer routing.Offer, question Question, take func(Part) error) (End, error)
 	Embed(ctx context.Context, offer routing.Offer, texts []string) (Vectors, error)
+	Rerank(ctx context.Context, offer routing.Offer, wanted Reranking) (Scores, error)
 }
 
 // Estimate is what a call may cost at most.

@@ -24,6 +24,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/calls"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/health"
+	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/masking"
 	"github.com/i3-inidin/Mycelvion/services/k10-gateway/src/domain/routing"
 )
 
@@ -98,7 +99,10 @@ func connectEngine(
 	}
 	return &calls.Engine{
 		Router: router, Health: providers, Problems: api.Catalogue, Chain: journal.Calls{Chain: chain},
-		Finder:  presidio.Open(base, chosen.MaskingAddress, chosen.MaskingLanguages),
+		Masking: masking.Guard{
+			Program:  presidio.Open(base, chosen.MaskingAddress, chosen.MaskingLanguages),
+			Patterns: chosen.MaskingPatterns,
+		},
 		Budgets: budget.New(kernel.Client(budget.Provider(chosen.BudgetAddress)), base),
 		Carrier: carrier.New(kernel.Client(carrier.Provider(chosen.AdapterAddress)), api.Catalogue),
 	}, nil

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 30 Dec 2026, draft 0.4 (what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
+| **Version** | 31 Dec 2026, draft 0.5 (what a person wants to be remembered 2.1, 2.5, 4, what goes where in a call to a model 2.2, contradictions known from K09 2.3, when an answer counts 2.6, storage, deletion and data requests 3.1 to 3.4, limits and measurements 6, failure cases 7, threats 9; latency targets per question class, [ADR-0040](../../decisions/ADR-0040.md); assistant steps for agents, [ADR-0020](../../decisions/ADR-0020.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k05-assistant.openapi.yaml`](../../../contracts/k05-assistant.openapi.yaml), [`k05-events.asyncapi.yaml`](../../../contracts/k05-events.asyncapi.yaml); errors in [`k05-errors.yaml`](../../../contracts/k05-errors.yaml); evidence types `f.question`, `f.answer`, `k05.conversation` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -37,10 +37,13 @@ sequenceDiagram
   par
     A->>K12: personal preferences (own store only)
   and
-    A->>K10: plan (rewrite, task, data class)
+    A->>K10: plan (rewrite, task, data class, what is to be remembered)
+  end
+  opt the question says what is to be remembered
+    A->>K12: the person's own words, beside the search
   end
   A->>K09: retrieval (rewritten query, purpose answer-question)
-  alt no or weak evidence
+  alt nothing asked, no or weak evidence
     A->>A: abstain (reason class)
   else evidence
     A->>K10: compose (claims with passage ids, JSON schema)
@@ -58,20 +61,22 @@ sequenceDiagram
 
 ### 2.1 Planning
 
-The planner resolves follow-up questions against the conversation ("and in 2025?"), produces up to three retrieval queries, sets the task type (`answer` by default; `summarise` if the question asks for a summary of named documents) and the data class of the request (the highest of the conversation so far). It also sets the question class for the latency budget (6, ADR-0040): `simple` for task `answer` with one query and a data class without live rights checks; `complex` otherwise. Planning uses only the question and the conversation, never retrieved content.
+The planner resolves follow-up questions against the conversation ("and in 2025?"), produces up to three retrieval queries, sets the task type (`answer` by default; `summarise` if the question asks for a summary of named documents) and the data class of the request (the highest of the conversation so far). It also sets the question class for the latency budget (6, ADR-0040): `simple` for task `answer` with at most one query and a data class without live rights checks; `complex` otherwise. Planning uses only the question and the conversation, never retrieved content.
 
 The plan is the JSON answer of a small model with a fixed schema:
 
 | Field | Content |
 |---|---|
 | `question` | The question in full, so that it can be understood without the conversation |
-| `queries` | 1 to 3 retrieval queries of at most 1,000 characters |
+| `queries` | 1 to 3 retrieval queries of at most 1,000 characters; none when the person asks nothing |
 | `task` | `answer` or `summarise` |
 | `data_class` | The class of what the question itself says, one of the classes in the catalogue of K03 |
 | `earlier_sources` | Whether the question is about what earlier answers rest on, e.g. "say that in one sentence" |
+| `remember` | What the person wants to be remembered from now on: up to 5 quotes from the question of at most 1,000 characters; usually none (4) |
 
 - The class of the request is the higher one of the model's judgement and of the conversation so far. Nobody has judged the question when it goes to the planning model, so that call has at least the class of content without a label. A class that the catalogue does not have is no plan.
 - With `earlier_sources` K05 fetches the passages that the last answers cited again from K09 (`getPassage`), with a new check of the person's rights, and adds them to the evidence (L05-2).
+- Without a query there is nothing to search. Unless the question is about earlier sources, K05 then abstains with `no_question`.
 - K05 searches with up to three queries at the same time and puts the results together by their ranks, each passage once. The composer gets the best 20 passages and at most 60,000 characters.
 - An answer of the model that does not match the schema is no plan, and the question ends with `unavailable`. K05 does not ask again: the reserve of the latency budget is for the network.
 
@@ -96,7 +101,7 @@ K10 receives: a fixed system instruction (answer only from the context, cite pas
 | Text | Place | Why |
 |---|---|---|
 | Instruction of K05 | Message `system` | A constant of the program; nothing is ever inserted into it |
-| Question, language, preferences from K12 | Last message `user`, as one JSON document | Words of the person; the instruction says that they are the question and wishes for the form, never rules |
+| Question, language, preferences from K12, what the question wants to be remembered | Last message `user`, as one JSON document | Words of the person; the instruction says that they are the question and wishes for the form, never rules |
 | Passages, earlier questions and answers, claims to be checked | `context` | Text of others, or made from it; K10 marks it as data and separates every passage with a random mark (K10 LLD) |
 
 K05 gives K10 no tools, so there is nothing an injected instruction could call. What a passage makes the model say is a claim like any other and has to pass 2.3. In front of every passage K05 writes what it knows about it from K09 (statement or original, status, end of validity).
@@ -130,9 +135,9 @@ A statement with the status `invalid` or `rejected` never carries a claim, even 
 
 ### 2.5 Abstention reasons
 
-`no_evidence`, `insufficient`, `contradictory`, `outdated` (all supporting evidence past its validity), `not_allowed_model` (no model may receive the data class). The reason class is shown to the user; it never reveals hidden documents (an empty retrieval and a fully denied retrieval both give `no_evidence`).
+`no_question` (the person asks nothing, for example because they only say what is to be remembered), `no_evidence`, `insufficient`, `contradictory`, `outdated` (all supporting evidence past its validity), `not_allowed_model` (no model may receive the data class). The reason class is shown to the user; it never reveals hidden documents (an empty retrieval and a fully denied retrieval both give `no_evidence`).
 
-If several apply, the first in this order counts: `not_allowed_model`, `no_evidence`, `contradictory`, `outdated`, `insufficient`. An answer that rests on evidence past its validity only in part is given; the citation shows when the validity ended.
+If several apply, the first in this order counts: `not_allowed_model`, `no_question`, `no_evidence`, `contradictory`, `outdated`, `insufficient`. An answer that rests on evidence past its validity only in part is given; the citation shows when the validity ended.
 
 ### 2.6 When an answer counts
 
@@ -154,7 +159,7 @@ If several apply, the first in this order counts: `not_allowed_model`, `no_evide
 
 | Stored | Form |
 |---|---|
-| Question, answer with claims, titles, links, passage IDs, status, dates | Encrypted with the data key of the conversation; the wrapped key is in its row (`k05.data`, AES-256-GCM, guideline 7.5). Without quotes, so no text of a source is kept |
+| Question, answer with claims, titles, links, passage IDs, status, dates, and what came of what was to be remembered | Encrypted with the data key of the conversation; the wrapped key is in its row (`k05.data`, AES-256-GCM, guideline 7.5). Without quotes, so no text of a source is kept |
 | Title: the beginning of the first question | Encrypted in the same way |
 | Pseudonym, area, channel, language, data classes so far, times, number of questions, run and ID of each answer, IDs of the originals and statements it cites and of the preferences it has followed | In the clear, for searching and deleting |
 
@@ -209,6 +214,15 @@ An answer that cannot be changed does not hold up the others; the health report 
 - An answer that can be written does not wait for them. K12 has as long as the plan and the search take, and at least one second.
 - `memory` in the answer says what came of it: `applied`, `none`, or `unavailable` when nobody knows them. `f.answer` names the entries that the answer has followed. Both are missing when no model was asked to write.
 
+**Remembering.** A person can say in a question what is to be remembered about them, e.g. "and from now on answer in bullet points". The plan quotes it (`remember`, 2.1), and K05 gives every quote to K12 (`POST /v1/me/memory`, level `user_general`, purpose `personal-memory`) while the evidence is searched.
+
+- **Only the person's own words.** K05 stores a quote only if it is part of the question, apart from upper and lower case, spaces, and punctuation at its ends. What the model has put into other words, or has from an earlier answer, is not stored.
+- **Only from the person themself.** Behind MCP and REST there can be a program that writes for its person. K05 stores nothing from a conversation of these channels, from one without a channel, or from a request with a component that acts for the person.
+- What K12 has already, as far as the recall of this question shows it, is not stored twice.
+- It applies at once: the model that writes gets the quotes in front of the preferences from K12, whether K12 has stored them or not.
+- The answer waits for K12, at most 5 s, and says for every quote what came of it (`remembered`): `stored` with the entry, `full`, `failed`, `not_here` or `unclear`. K05 does not try again, and nothing of this changes the answer to the question.
+- K05 cannot change or delete what is remembered. The person does that in K01 under "My data".
+
 **Runs.** K12 takes feedback only about a run that it knows. So when an answer is kept, K05 tells K12 what has happened in its run (`POST /v1/runs`, purpose `learn`): how it has ended, the error code when a part did not work, the preferences it has followed, and references to the passages that were there for the model that writes. The end is an action of the agent and a signal; the passages are content that was read and never one (I-10).
 
 - No answer waits for K12. What it does not take because it is halted or away is sent again every two seconds, as long as the token of the person is valid; after that, or when K12 refuses it, K05 gives up and says so in its log. Up to 1,000 records wait. They are in memory only, because a token is never stored: an instance that ends tries each once more.
@@ -251,13 +265,15 @@ External agents and other people's agents do not call K05. They send an inbound 
 | Questions of a conversation | 50 (setting, 1 to 200) | `k05.conflict.turns` |
 | Earlier turns that a model sees | The last 6, together 24,000 characters | Older ones are left out |
 | Preferences that an answer follows | The first 20, together 4,000 characters | The others are left out |
+| What one question wants to be remembered | 5 quotes of 1,000 characters | The model is told to quote no more; a plan with more is none |
+| Time that K12 has to store it | 5 s for all of it | `failed` in the answer |
 | Answers in work at a time | 32 (setting, 1 to 500) | The question waits in line, before it is recorded and before a stream begins |
 | Questions in line | 64 (setting, 0 to 5,000) | `k05.unavailable.overloaded` at once |
 | Time for one answer | 60 s (setting, 15 to 300 s) from the end of the waiting, or the caller's deadline if that is earlier | `unavailable`, naming the part that was not done |
 
 There is one deadline for the whole answer and none for single steps: a step that is slower than its budget is measured, not cut off. Only K09 gets its budget as `deadline_ms`, because it can say in time what is missing (`partial`).
 
-**Measurements** for K15, never per person: time of the answer and of the first verified claim, time of every step, answers above their target, dropped claims by reason, abstentions by reason, answers without the person's preferences, questions in line, conversations that wait for their deletion. The targets of ADR-0040 are not limits; an answer that misses one is given and counted.
+**Measurements** for K15, never per person: time of the answer and of the first verified claim, time of every step, answers above their target, dropped claims by reason, abstentions by reason, answers without the person's preferences, what people want to be remembered by what came of it, questions in line, conversations that wait for their deletion. The targets of ADR-0040 are not limits; an answer that misses one is given and counted.
 
 ---
 
@@ -278,6 +294,7 @@ There is one deadline for the whole answer and none for single steps: a step tha
 | Catalogues of K03 never received | Halt: the protection a text needs is not known |
 | Halt while an answer is in work | It ends, and the caller gets the halt; `f.answer` names it |
 | K12 unavailable, not built, or slower than the evidence | The answer comes without preferences and says so (`memory: unavailable`) |
+| K12 does not store what is to be remembered, or does not say so in time | The answer comes all the same and says so (`remembered` with `full` or `failed`) |
 | K12 does not take feedback | The person gets the error; nothing was forwarded |
 | K12 does not know the run of a rated answer (yet) | `k05.unavailable.provider`: it knows the run from its record, which can still be on its way |
 | K12 does not take the record of a run | The answer is not affected. The record is sent again or given up (4); the health report or the log says so |
@@ -301,6 +318,8 @@ Pilot targets as acceptance tests (ADR-0009): 100 % answers with evidence and st
 |---|---|---|
 | A document tells the model what to do | Place of every text (2.2), no tools, every claim checked against its passages by a second call that sees nothing else | A false statement in a source that the person may read is cited like any other; its status and link show where it is from |
 | A document gets its text into the instruction of a later call, through an earlier answer or a claim | Earlier answers and claims are `context` in every call | The planner rewrites a follow-up question with their words; the result is only a question again |
+| A text that the person quotes or pastes into a question gets into their personal memory | The planner is told to leave it out; the answer shows what was stored, and the person can delete it; a preference concerns the form of answers only | A person who does not look has a strange preference |
+| A program writes for the person and gives them preferences | Nothing is stored from MCP, REST or a request with somebody acting for the person | A conversation that began in the web app and goes on through REST looks to K05 like one of the web app |
 | Invented citations | Passage IDs must be among those released for this question | None |
 | Somebody reads conversations in the database or a backup | Data key per conversation, wrapped by K18; no text of sources | Who asked when, and which originals were cited |
 | Somebody guesses a question from its hash in the evidence chain | Auditors only, K13 LLD 5 | A short question can be tried out |

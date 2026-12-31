@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.delegations.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.openapi.yaml contracts/k02-identity.plans.schemas.yaml contracts/k02-identity.plans.yaml contracts/k02-identity.schemas.yaml by tools/contracts/generate.py",
  "contract": "k02.identity.v1",
- "version": "0.22.0",
+ "version": "0.23.0",
  "consumers": [
   "k01",
   "k03",
@@ -2004,6 +2004,24 @@
      "schema": "op.getFacts.parameter.delegation"
     },
     {
+     "name": "step",
+     "in": "query",
+     "required": false,
+     "schema": "op.getFacts.parameter.step"
+    },
+    {
+     "name": "runtime",
+     "in": "query",
+     "required": false,
+     "schema": "op.getFacts.parameter.runtime"
+    },
+    {
+     "name": "requester",
+     "in": "query",
+     "required": false,
+     "schema": "op.getFacts.parameter.requester"
+    },
+    {
      "name": "Mycelvion-Purpose",
      "in": "header",
      "required": true,
@@ -3585,6 +3603,11 @@
       "type": "string",
       "format": "duration",
       "description": "At most P180D"
+     },
+     "external": {
+      "description": "For an agent that talks to people outside the organisation (ADR-0027)",
+      "type": "boolean",
+      "default": false
      }
     }
    },
@@ -5189,6 +5212,7 @@
     "$ref": "#/$defs/common.Id"
    },
    "k02-identity.Facts": {
+    "description": "Whatever was asked for and does not belong to the principal is missing, as if it did not exist\n",
     "type": "object",
     "required": [
      "principal",
@@ -5203,22 +5227,26 @@
       "$ref": "#/$defs/k02-identity.Pseudonym"
      },
      "kind": {
+      "description": "A service is a component of the platform, a service account that of an agent (ADR-0025)",
       "type": "string",
       "enum": [
        "person",
        "agent",
-       "service"
+       "service",
+       "service_account"
       ]
      },
      "state": {
       "type": "string",
       "enum": [
+       "requested",
        "active",
        "suspended",
        "deprovisioned",
        "erased",
        "draft",
-       "retired"
+       "retired",
+       "rejected"
       ]
      },
      "areas": {
@@ -5228,7 +5256,7 @@
       }
      },
      "groups": {
-      "description": "Group ids (no display names), and the names of those roles that hold in every area of the person\n",
+      "description": "Group ids (no display names), the groups K02 keeps for the users of service accounts, and the names of those roles that hold in every area of the person\n",
       "type": "array",
       "items": {
        "type": "string"
@@ -5264,12 +5292,57 @@
      "revoked_before": {
       "$ref": "#/$defs/common.Timestamp"
      },
+     "agent": {
+      "$ref": "#/$defs/k02-identity.AgentFacts"
+     },
+     "account": {
+      "$ref": "#/$defs/k02-identity.AccountFacts"
+     },
+     "runtime": {
+      "$ref": "#/$defs/k02-identity.RuntimeFacts"
+     },
      "delegation": {
-      "description": "Only if requested; the delegation's current state",
-      "$ref": "#/$defs/k02-identity.Delegation"
+      "$ref": "#/$defs/k02-identity.DelegationFacts"
+     },
+     "step": {
+      "$ref": "#/$defs/k02-identity.StepFacts"
+     },
+     "requester": {
+      "description": "Only if asked for; the outside requester of a conversation with this service account",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.ExternalParty"
+       }
+      ]
      },
      "as_of": {
       "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "if": {
+     "properties": {
+      "kind": {
+       "const": "agent"
+      }
+     }
+    },
+    "then": {
+     "required": [
+      "agent"
+     ]
+    },
+    "else": {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "service_account"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "account"
+      ]
      }
     }
    },
@@ -5277,6 +5350,237 @@
     "description": "Name of a role as the rules of K03 name it, such as policy-admins (K03 LLD 5.1)",
     "type": "string",
     "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
+   "k02-identity.AgentFacts": {
+    "description": "The definition of an agent; agents only",
+    "type": "object",
+    "required": [
+     "autonomy_ceiling",
+     "blocked"
+    ],
+    "properties": {
+     "autonomy_ceiling": {
+      "$ref": "#/$defs/k02-identity.Autonomy"
+     },
+     "blocked": {
+      "description": "Why the agent may not act although its state is active (K02 LLD 5.3, check 4): nobody answers for it any more, or one of its reviews is overdue. Empty if nothing is in its way.\n",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "enum": [
+        "responsible_inactive",
+        "review_overdue"
+       ]
+      }
+     },
+     "admission_ref": {
+      "description": "Its entry in the K04 registry; missing as long as it has none",
+      "type": "string"
+     },
+     "service_account": {
+      "description": "The account under which an organisational agent acts, and only under it (ADR-0025)",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
+     }
+    }
+   },
+   "k02-identity.AccountFacts": {
+    "description": "The service account of an organisational agent; service accounts only",
+    "type": "object",
+    "required": [
+     "owner",
+     "users",
+     "external"
+    ],
+    "properties": {
+     "owner": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "deputy": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "users": {
+      "description": "Id of the group of those who may use and instruct the agent; it is among their groups",
+      "type": "string"
+     },
+     "external": {
+      "type": "boolean",
+      "description": "The agent talks to people outside the organisation (ADR-0027)"
+     }
+    }
+   },
+   "k02-identity.RuntimeFacts": {
+    "description": "Only if asked for, on the facts of its agent, and only as long as it runs",
+    "type": "object",
+    "required": [
+     "id",
+     "manifest_hash",
+     "environment"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "manifest_hash": {
+      "description": "Hash of the manifest it runs with; K04 says whether this version is admitted",
+      "allOf": [
+       {
+        "$ref": "#/$defs/common.Hash"
+       }
+      ]
+     },
+     "environment": {
+      "type": "string",
+      "enum": [
+       "test",
+       "production"
+      ]
+     },
+     "person": {
+      "description": "The person for whom a personal instance acts, and for nobody else (K01 LLD 2.7)",
+      "allOf": [
+       {
+        "$ref": "#/$defs/k02-identity.Pseudonym"
+       }
+      ]
+     }
+    }
+   },
+   "k02-identity.DelegationFacts": {
+    "description": "Only if asked for; a delegation to an agent by which it acts for the principal",
+    "type": "object",
+    "required": [
+     "id",
+     "agent",
+     "area",
+     "scopes",
+     "mode",
+     "autonomy",
+     "state"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "agent": {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     "area": {
+      "$ref": "#/$defs/common.Area"
+     },
+     "scopes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/$defs/k02-identity.Scope"
+      }
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "once",
+       "interactive",
+       "standing"
+      ]
+     },
+     "autonomy": {
+      "$ref": "#/$defs/k02-identity.Autonomy"
+     },
+     "state": {
+      "description": "At the time as_of; pending before the delegation begins. Only active permits anything.",
+      "type": "string",
+      "enum": [
+       "pending",
+       "active",
+       "review_overdue",
+       "expired",
+       "revoked",
+       "closed"
+      ]
+     }
+    }
+   },
+   "k02-identity.StepFacts": {
+    "description": "Only if asked for together with its delegation; a step of a plan that was signed under it",
+    "type": "object",
+    "required": [
+     "open",
+     "planned"
+    ],
+    "properties": {
+     "open": {
+      "description": "The plan is neither closed nor past its deadline, a token for the step was issued, and how the step ended is not known\n",
+      "type": "boolean"
+     },
+     "planned": {
+      "$ref": "#/$defs/k02-identity.PlanStep"
+     }
+    }
+   },
+   "k02-identity.ExternalParty": {
+    "description": "External requester of one conversation with a front agent (ADR-0027). Kept for the conversation only; never a principal, never an account.\n",
+    "type": "object",
+    "required": [
+     "pseudonym",
+     "channel",
+     "level",
+     "expires"
+    ],
+    "properties": {
+     "pseudonym": {
+      "type": "string",
+      "pattern": "^x-[0-9a-z]{26}$"
+     },
+     "channel": {
+      "type": "string",
+      "enum": [
+       "web-chat",
+       "mail",
+       "form",
+       "voice",
+       "agent"
+      ]
+     },
+     "level": {
+      "type": "string",
+      "enum": [
+       "E0",
+       "E1",
+       "E2"
+      ]
+     },
+     "method": {
+      "type": "string",
+      "enum": [
+       "code",
+       "magic-link",
+       "passkey",
+       "app",
+       "agent-key",
+       "partner"
+      ],
+      "description": "How the level was reached (ADR-0031); absent at E0"
+     },
+     "reference": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Customer reference bound at E1 or E2"
+     },
+     "domain": {
+      "type": "string",
+      "description": "Verified domain of a signing external agent"
+     },
+     "partner": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
    },
    "op.getFacts.200": {
     "$ref": "#/$defs/k02-identity.Facts"
@@ -5298,6 +5602,20 @@
    },
    "op.getFacts.parameter.delegation": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.getFacts.parameter.step": {
+    "$ref": "#/$defs/k02-identity.PlanStepRef"
+   },
+   "op.getFacts.parameter.runtime": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k02-identity.Requester": {
+    "description": "Pseudonym of an outside requester (ExternalParty)",
+    "type": "string",
+    "pattern": "^x-[0-9a-z]{26}$"
+   },
+   "op.getFacts.parameter.requester": {
+    "$ref": "#/$defs/k02-identity.Requester"
    },
    "op.getFacts.parameter.Mycelvion-Purpose": {
     "type": "string"

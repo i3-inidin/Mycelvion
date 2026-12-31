@@ -36,6 +36,8 @@ type Question struct {
 	Spaces []string
 	// Run is the run in which the question came.
 	Run wire.ID
+	// Direct says that nobody asks for the person, as far as the request shows it.
+	Direct bool
 }
 
 // Listener hears of an answer while it is being made. An error ends the work.

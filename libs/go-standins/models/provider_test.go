@@ -67,7 +67,13 @@ func TestTheSameQuestionGetsTheSameAnswer(t *testing.T) {
 		`"usage":{"prompt_tokens":3,"total_tokens":3}}`; vectors != expected {
 		t.Errorf("vectors %s", vectors)
 	}
-	if got := len(provider.Questions()); got != 4 {
+	scores := ask(provider, "/v1/rerank", "first", `{"model":"any","query":"a b","documents":["b","b a c",""]}`).
+		Body.String()
+	if expected := `{"results":[{"index":1,"relevance_score":1},{"index":0,"relevance_score":0.5},` +
+		`{"index":2,"relevance_score":0}],"usage":{"prompt_tokens":10,"total_tokens":10}}`; scores != expected {
+		t.Errorf("scores %s", scores)
+	}
+	if got := len(provider.Questions()); got != 5 {
 		t.Errorf("%d questions", got)
 	}
 }

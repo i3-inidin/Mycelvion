@@ -173,10 +173,20 @@ $defs:
         type: string
         maxLength: 500
   DestroyedKey:
+    description: >
+      An order to K18 to destroy a ring of the person. A ring is there twice when something could come under
+      the pseudonym after its first destruction (K17 LLD 3.4).
     type: object
     required: [purpose, state]
     properties:
       purpose: { type: string, description: "Purpose of the ring in the key catalogue of K18, e.g. k12.user" }
+      year:
+        description: Only for k13.person, the year of the entries in the evidence chain
+        type: integer
+      retention:
+        description: Only for k13.person, the retention class of these entries
+        type: string
+        enum: [short, standard, long]
       state:
         description: >
           waiting: K18 has not answered yet. requested, executed, complete and failed are the states of the

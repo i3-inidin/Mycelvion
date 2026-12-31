@@ -68,6 +68,24 @@ func TestPersonalDataStaysInTheInstallation(t *testing.T) {
 	}
 }
 
+// The operator says what the program cannot know, and in which area it counts.
+func TestAnAreaHidesItsOwnNumbers(t *testing.T) {
+	stage := start(t)
+	stage.stock()
+	stage.outlet.repeat()
+	const text = "Customer C-204711 asks about the case R-1234."
+	answer, code := stage.ask(question("internal", object{
+		"routing": "fixed:large", "messages": []object{{"role": "user", "content": text}},
+	}))
+	if code != "" || !answer.Masked || answer.Output[0].Content != "You "+text {
+		t.Fatalf("%q, answer %+v", code, answer)
+	}
+	got := stage.outlet.got()[0].Messages
+	if last := got[len(got)-1].Content; last != "Customer <ID_1> asks about the case R-1234." {
+		t.Errorf("the model got %q", last)
+	}
+}
+
 func TestVectorsHaveNoPersonalData(t *testing.T) {
 	stage := start(t)
 	stage.stock()

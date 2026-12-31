@@ -1,6 +1,6 @@
-// Package experience asks K12 how a person likes answers to be written, and tells it what the person thinks of an
-// answer (contract k12.experience.v1). Every call carries the token of the person: nobody else can open their
-// memory (I-13).
+// Package experience asks K12 how a person likes answers to be written, and tells it what the person wants to be
+// remembered and thinks of an answer (contract k12.experience.v1). Every call carries the token of the person:
+// nobody else can open their memory (I-13).
 package experience
 
 import (
@@ -85,6 +85,22 @@ func (m *Memory) Preferences(ctx context.Context) ([]preferences.Preference, err
 		}
 	}
 	return found, nil
+}
+
+// Remember implements preferences.Memory. K12 stores every instruction as a preference.
+func (m *Memory) Remember(ctx context.Context, key, text string) (wire.ID, error) {
+	ctx, cancel := within(ctx, remembering)
+	defer cancel()
+	var entry struct {
+		ID wire.ID `json:"id"`
+	}
+	_, err := m.calls.Call(ctx, "addInstruction", client.Input{
+		Header: http.Header{"Idempotency-Key": {key}}, Body: map[string]string{"text": text, "level": general},
+	}, &entry)
+	if received, answered := client.Received(err); answered && received.HasReason("conflict.full") {
+		return "", preferences.ErrFull
+	}
+	return entry.ID, err
 }
 
 // absent is what K12 says about a level that it could not look up.

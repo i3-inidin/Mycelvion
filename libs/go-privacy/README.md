@@ -7,12 +7,12 @@ What every component that keeps data of people does the same way towards K17 ([K
 | Package | What it does |
 |---|---|
 | `privacy` | Follows the requests, carries them out with the duties of the component, confirms them |
-| `holders` | The registry of the components that keep data of people |
+| `holders` | The registry of the components that keep data of people, and of those that no request asks, with the reason |
 | `privacytest` | Stand-in for K17, the cases that every holder passes, and a simulated holder as an example |
 
 ### What a component brings
 
-1. An entry in `contracts/k17-holders.yaml`, and `mycelvion.k17.requests` of `k17.events.v1` under `follows` in its `unit.json`.
+1. An entry under `holders` in `contracts/k17-holders.yaml`, and `mycelvion.k17.requests` of `k17.events.v1` under `follows` in its `unit.json`.
 2. The tables of the library beside its own: `store.Open(ctx, base, migrations, "", privacy.Tables())`.
 3. Its duties, one for each kind of request, and in its `Build`:
 
@@ -47,7 +47,7 @@ A step has 25 seconds. An error leaves the request as it was; the same step come
 
 | Contract | Version | Role |
 |---|---|---|
-| `k17.privacy.v1` | 0.6 | `confirm` and `checkLegalHolds` called |
+| `k17.privacy.v1` | 0.7 | `confirm` and `checkLegalHolds` called |
 | `k17.events.v1` | 0.3 | `k17.request.opened`, `resumed`, `completed` and `rejected` followed |
 | `k17.holders.v1` | 0.2 | registry, part of the program |
 | `k15.telemetry.v1` | 0.16 | `data-requests.waiting`, `data-requests.confirmed` |

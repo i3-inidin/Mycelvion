@@ -27,6 +27,8 @@ type Result struct {
 	// knows them.
 	Preferences []wire.ID
 	Unread      error
+	// Unstored is why the memory has not taken what the person wants to be remembered.
+	Unstored []error
 	// Task and QuestionClass are empty when there was no plan.
 	Task          models.Task
 	QuestionClass planning.Class

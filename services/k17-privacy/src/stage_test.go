@@ -64,6 +64,7 @@ type stage struct {
 	carrier   *eventstest.Transport
 	unit      *trusttest.Unit
 	directory *directory
+	knowledge *knowledge
 	heard     *heard
 	database  *store.Store
 
@@ -84,7 +85,7 @@ func start(t *testing.T) *stage {
 		}
 		return false
 	})
-	made.directory = startDirectory(t, made.Kernel)
+	made.directory, made.knowledge = startDirectory(t, made.Kernel), startKnowledge(t, made.Kernel)
 	made.carrier = eventstest.Start(t, made.Installation, transport.Unit{Workload: "k17", Publishes: api.Events},
 		transport.Unit{Workload: "k01", Follows: followed}, transport.Unit{Workload: "k16", Follows: followed[:1]})
 	settings := storetest.Settings(t, made.Installation)
@@ -95,7 +96,7 @@ func start(t *testing.T) *stage {
 	if made.database, err = storetest.OpenWith(t, made.Installation, settings, steps); err != nil {
 		t.Fatal(err)
 	}
-	settings["FACTS_ADDRESS"] = made.directory.address
+	settings["FACTS_ADDRESS"], settings["K09_ADDRESS"] = made.directory.address, made.knowledge.address
 	settings["TELEMETRY_INTERVAL"] = "1s"
 	maps.Copy(settings, made.carrier.Settings())
 	own := component()

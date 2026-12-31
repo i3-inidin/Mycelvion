@@ -56,7 +56,7 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	people, admissions, err := know(base, kernel, bus)
+	known, err := know(base, kernel, bus)
 	if err != nil {
 		return nil, err
 	}
@@ -74,9 +74,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	}
 	engine, follower := product.engine, kernel.Halts(false)
 	written := journal.Journal{Chain: kernel.Evidence()}
-	engine.Facts, engine.Admissions, engine.Halts = people, admissions, halts.State{Follower: follower}
-	engine.Evidence, engine.Alarm = written, alarm(base.Log)
-	engine.Comparer = decision.NewComparer(product.shadows, people)
+	engine.Facts, engine.Agents, engine.Admissions = known.people, known.agents, known.admissions
+	engine.Halts, engine.Evidence, engine.Alarm = halts.State{Follower: follower}, written, alarm(base.Log)
+	engine.Comparer = decision.NewComparer(product.shadows, known.people)
 	base.Go("comparisons with versions in shadow mode", engine.Comparer.Run)
 	product.administration.Evidence = written
 	answers := api.Answers{
@@ -84,7 +84,8 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		Reviews: &review.Reviews{Chain: journal.Past{Written: kernel.Written()}, Decider: engine},
 		Health: func() api.Health {
 			return api.Health{
-				State: state(base.Health.Report()), PolicyVersion: product.book.Version(), FactsAge: people.Age(),
+				State: state(base.Health.Report()), PolicyVersion: product.book.Version(),
+				FactsAge: max(known.people.Age(), known.agents.Age()),
 			}
 		},
 	}
@@ -93,13 +94,24 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	return base.Serve(guarded)
 }
 
+// knowledge is what the unit remembers for a short time of K02 and K04.
+type knowledge struct {
+	people     *facts.Cache
+	agents     *facts.Agents
+	admissions *facts.Admissions
+}
+
 // know connects the facts of K02 and the admissions of K04 with the events that make them outdated.
-func know(base *unit.Base, kernel *trust.Kernel, bus *events.Bus) (*facts.Cache, *facts.Admissions, error) {
+func know(base *unit.Base, kernel *trust.Kernel, bus *events.Bus) (knowledge, error) {
 	settings := config.Read(base.Settings)
 	directory := identity.NewFacts(kernel.Client(identity.Provider(settings.FactsAddress)), base.Catalogue)
-	people := facts.NewCache(directory.About)
-	admissions := facts.NewAdmissions(registry.New(kernel.Client(registry.Provider(settings.RegistryAddress))).Check)
-	return people, admissions, errors.Join(identity.Watch(bus, people), registry.Watch(bus, admissions))
+	admitted := registry.New(kernel.Client(registry.Provider(settings.RegistryAddress)))
+	known := knowledge{
+		people: facts.NewCache(directory.About), agents: facts.NewAgents(directory),
+		admissions: facts.NewAdmissions(admitted.Check),
+	}
+	return known, errors.Join(
+		identity.Watch(bus, known.people, known.agents), registry.Watch(bus, known.admissions))
 }
 
 // release is what the product release brings: an engine, the rules in force, which are the shipped ones

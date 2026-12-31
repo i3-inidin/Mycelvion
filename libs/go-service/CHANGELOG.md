@@ -36,18 +36,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - A unit can tell a caller from outside with a code of its own what they have to do, such as signing in.
 - An answer names the run in the header `Mycelvion-Run` when the caller has not named one. Errors in a form of their own know the run too.
 - A handler can go on with an earlier run, such as that of a sign-in; its answers and errors name it.
+- A part of a unit can wait until the unit is ready for the first time.
 
 ### Changed
 
 - The longest time between two reports to K15 is one minute, no longer five: its alerts look at the last minutes.
 - `telemetry` sends a message again only after the answers for which the protocol says so. Any other error means that a store of K15 has refused it: the message is lost and counted.
 - What net/http says about a connection is a log line with a fixed text and the cause as its error.
-- A stream that fails ends with the event `error` of its contract, evidenced and logged like a refused call, and the client passes it on as an error of the provider.
+- A stream that fails ends with the event `error` of its contract, evidenced and logged like a refused call, and the client passes it on as an error of the provider. When the operation has a form of its own for problems, the event has it too.
 - A halt ends running streams, and with `WhileOpen` any other long work.
 
 ### Fixed
 
 - A connection that is set up while a unit ends no longer holds it for 20 seconds.
+- Over HTTP/1.1 an answer can take longer than the 30 seconds in which a request has to come in.
 - A caller that leaves while the handler works is no error of the component: there is neither an entry of a refusal nor an alarm.
 - An answer without a body no longer leaves the warning `answer not sent` in the log.
 - `server.ListenPlain` answers the beginning of an HTTP/2 connection itself. A companion recorded it as a refused call.

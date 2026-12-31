@@ -17,7 +17,7 @@ import (
 // Callers says who may call an operation (ADR-0038).
 type Callers string
 
-// The caller classes. External is every other declaration; only K01 has it, at its outer edge.
+// The caller classes. External is every other declaration: callers without a certificate of K22.
 const (
 	Anonymous         Callers = "anonymous"
 	Component         Callers = "component"

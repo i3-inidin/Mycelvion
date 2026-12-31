@@ -103,6 +103,8 @@ An agent names a tool, as K04 has admitted it (`<tool>@<version>`), and a target
 
 A target that is not listed does not exist for K11. The same configuration says over which adapter and through which guardian a tool is reached, and which domains belong to the organisation (which recipients are internal). Protocol, endpoint, tool class and outcome guarantee come from the manifest of the admitted version at K04.
 
+K11 uses an admission for as long as K04 says, at most 60 seconds, and forgets it as soon as an event of K04 names the tool. It reads the manifest of a version once and uses it only if it has the hash K04 has admitted.
+
 ---
 
 ## 3. H2: decision
@@ -116,7 +118,7 @@ A target that is not listed does not exist for K11. The same configuration says 
 5. **Approval** on `refer` (3.4).
 6. **K19** issue on `allow`.
 
-The declaration is stored and in K13 before the first question, and the decision before it takes effect. No transaction stays open during a call to another component. The declaration records the step that ended it.
+The declaration is stored and in K13 before the first question, and the decision before it takes effect. No transaction stays open during a call to another component. The declaration records the step that ended it and what said no there: the rules of K03, the limits of K16 or the rules of the rulebook. The evidence chain names a tool as `<tool>:<version>`, because in its entries `@` stands only before a number or a hash.
 
 **One at a time.** While a declaration of an attempt is being decided, no other one of that attempt begins (`409 k11.conflict.declaration_state`), so an attempt never gets two action tokens. An instance that dies blocks it for 30 seconds at most. The same request with the same `Idempotency-Key` gets the stored answer; when the first try had none, it is decided anew.
 
@@ -130,6 +132,7 @@ The declaration is stored and in K13 before the first question, and the decision
 | Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; purpose; data class; feature off | `deny` at `validation` | ends |
 | K03, K16 or the rulebook says no | `deny` at that step | ends |
 | K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
+| K19 has given the attempt its token already, e.g. because its answer got lost, or less than 10 seconds are left for the action | `409 k11.conflict.step_used` | gets no token any more; it ends with its step token (3.5), and the second attempt can follow |
 
 ### 3.2 Rulebook
 
@@ -335,7 +338,7 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle, the order of the decision (3.1), what ends without one (3.4, 3.5) and the database for both (6.2) | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle, the order of the decision (3.1) with the questions to K04, K16 and K19 and the signed decision (3.3), what ends without one (3.4, 3.5) and the database for both (6.2) | Built part by part, the rules before what uses them |
 | Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration is refused with `not_built` | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |
