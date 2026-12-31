@@ -103,12 +103,13 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	inside := kernel.Guarded(kernel.Halts(false), api.Inside(requests, made.messages)...)
+	halts := kernel.Halts(false)
+	inside := kernel.Guarded(halts, api.Inside(requests, made.messages)...)
 	services, err := made.services(inside.Verifier)
 	if err != nil {
 		return nil, err
 	}
-	services.Application = pages
+	services.Application, services.Halts = pages, halts
 	outside := inside
 	outside.Log, outside.Provided, outside.UnknownForm = outer.Log(), api.Outside(services), api.Nothing
 	answering, err := base.Serve(outside)
@@ -189,7 +190,7 @@ func (p *parts) services(verifier *callctx.Verifier) (api.Services, error) {
 	if err != nil {
 		return api.Services{}, err
 	}
-	sessions := session.New(p.signedIn, provider, p.entries)
+	sessions := session.New(p.signedIn, provider, p.entries, p.base.Log)
 	sweeps(p.base, "sweep", time.Minute, sessions.Expire, limits.Forget)
 	return api.Services{
 		Identity:   p.kernel.Client(api.IdentityProvider(k02)),

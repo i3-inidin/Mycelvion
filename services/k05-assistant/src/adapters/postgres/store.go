@@ -132,12 +132,16 @@ func (s *Store) Read(
 	if err != nil {
 		return conversations.Conversation{}, nil, err
 	}
-	turns, err := s.content(ctx, &found, sealed)
+	turns, err := s.content(ctx, &found, sealed, (*lock).openTurns)
 	return found.conversation, turns, err
 }
 
-// content opens what is said in a conversation: its title and the turns. Without a question there is neither.
-func (s *Store) content(ctx context.Context, found *row, sealed []sealedTurn) ([]conversations.Turn, error) {
+// content opens what is said in a conversation: its title, and the turns in the way of open. Without a question
+// there is neither.
+func (s *Store) content(
+	ctx context.Context, found *row, sealed []sealedTurn,
+	open func(with *lock, sealed []sealedTurn) ([]conversations.Turn, error),
+) ([]conversations.Turn, error) {
 	if len(sealed) == 0 {
 		return nil, nil
 	}
@@ -145,7 +149,7 @@ func (s *Store) content(ctx context.Context, found *row, sealed []sealedTurn) ([
 	if err != nil {
 		return nil, err
 	}
-	return with.openTurns(sealed)
+	return open(with, sealed)
 }
 
 // unlock opens the key of a conversation and reads its title.

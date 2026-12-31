@@ -217,6 +217,7 @@ export class K01 {
       signed_in: at(0),
       unused_until: at(30),
       ends: at(480),
+      now: at(0),
       csrf: PROOF,
     };
   }

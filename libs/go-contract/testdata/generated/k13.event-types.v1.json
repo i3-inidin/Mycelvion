@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.58.0",
+ "version": "0.59.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -1330,7 +1330,9 @@
       "enum": [
        "closed",
        "destroyed",
-       "claims_removed"
+       "claims_removed",
+       "claims_withheld",
+       "claims_given_back"
       ]
      },
      "reason": {
@@ -1339,7 +1341,8 @@
        "person",
        "retention",
        "erasure",
-       "source_deleted"
+       "source_deleted",
+       "statement_ended"
       ]
      },
      "questions": {
@@ -1350,6 +1353,15 @@
      },
      "original": {
       "$ref": "#/$defs/common.Id"
+     },
+     "originals": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "type": "string",
+       "maxLength": 256,
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
+      }
      },
      "claims": {
       "type": "number"
