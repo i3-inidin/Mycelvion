@@ -41,7 +41,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 |---|---|---|
 | `k05.assistant.v1` | 0.9 | provided |
 | `k05.events.v1` | 0.4 | published, except `k05.step.refused`, which comes with the questions of agents |
-| `k09.retrieval.v1` | 0.19 | called: evidence, deletions, what can still be cited |
+| `k09.retrieval.v1` | 0.21 | called: evidence, deletions, what can still be cited |
 | `k09.events.v1` | 0.4 | followed: statements that have ended with an original, and every change of a statement |
 | `k10.model.v1` | 0.6 | called: plans, answers, checks |
 | `k12.experience.v1` | 0.7 | called: preferences, what is to be remembered, records of runs, feedback |

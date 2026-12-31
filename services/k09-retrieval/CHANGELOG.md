@@ -23,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Whether objects and statements can still be cited, for holders of answers and entries that rest on them.
 - The list of statements: the newest first, or those with some words. Neither its pages nor its time tell that something is left out.
 - K17 learns whose data an erasure takes (`listAffected`), and every deletion that it orders names the entry about its decision.
+- Administrators see how the indexes of their area are, what work is left for them and what was given up and why, and order that again.
 
 ### Changed
 
