@@ -41,7 +41,7 @@ Built are the conversations (begin, list, read, delete, retention, legal holds),
 | Contract | Version | Role |
 |---|---|---|
 | `k05.assistant.v1` | 0.7 | provided |
-| `k05.events.v1` | 0.2 | published |
+| `k05.events.v1` | 0.3 | published |
 | `k09.retrieval.v1` | 0.12 | called: evidence, deletions |
 | `k09.events.v1` | 0.2 | followed: statements that are not valid any more |
 | `k10.model.v1` | 0.4 | called: plans, answers, checks |
