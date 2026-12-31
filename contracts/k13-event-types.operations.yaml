@@ -89,7 +89,7 @@ types:
     fields:
       request: { type: id }
       kind: { type: code, values: [access, erasure, rectification, objection] }
-      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected, repeated], note: "repeated: a holder has erased again what came back with a backup" }
+      change: { type: code, values: [opened, confirmed, settled, delayed, resumed, completed, rejected, repeated], note: "repeated: what has become of data that came back with a backup after a holder had erased it" }
       due: { type: timestamp }
       holder: { type: code, note: "for confirmed, settled and repeated" }
       result: { type: code, values: [done, nothing_held, partial, refused_legal_hold], note: "for confirmed and repeated" }

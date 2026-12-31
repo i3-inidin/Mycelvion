@@ -126,8 +126,9 @@ paths:
         nothing_held are final until K17 asks again (k17.request.resumed); partial and refused_legal_hold
         can be followed by another result. The same confirmation again is no error. Another one after a
         final result or for an earlier round is k17.conflict.confirmed, one of a component that was not
-        asked k17.forbidden.holder. With repeated a holder says that it has carried out again what it had
-        confirmed; that changes no result, and K17 takes it after the end of the request too.
+        asked k17.forbidden.holder. With repeated a holder says what has become of data that came back with a
+        backup after it had confirmed the erasure; that changes no result, and K17 takes it after the end of
+        the request too.
       security:
         - mtls: []
       parameters:
@@ -256,8 +257,9 @@ paths:
         For a holder whose database may have come back from a backup: it carries out again what its database
         does not know any more (K17 LLD 3.6). The certificate names the holder, which learns only of
         erasures that it has confirmed itself, never what others have done. The purpose is
-        system.data-requests. What a legal hold has kept, or what K17 still waits for, is not in the list: for
-        that K17 sends its event again.
+        system.data-requests. What a legal hold has kept is not in the list, because K17 sends its event for
+        that again. What the controller has refused is not either: the person goes on, and nothing of theirs
+        may be erased any more.
       security:
         - mtls: []
       parameters:
