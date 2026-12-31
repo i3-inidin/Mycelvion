@@ -14,8 +14,11 @@ use crate::domain::block::Block;
 use crate::domain::ports::Stop;
 use crate::domain::sample::{Sample, Sent, TOKEN};
 
+/// What somebody has changed in a request.
+type Change = fn(&mut Sent);
+
 /// A route that nobody knows, and a header that nobody knows.
-const CHANGES: [(&str, fn(&mut Sent)); 2] = [
+const CHANGES: [(&str, Change); 2] = [
     ("route", |sent| sent.uri = Uri::from_static("/payments")),
     ("header", |sent| {
         let value = HeaderValue::from_static("1");
