@@ -1,7 +1,8 @@
 // Package catalogue keeps the catalogues of K03 at hand (K03 LLD 6; contract k03.catalogues.v1): the
 // data classes with the age their indexed rights may have (ADR-0035), the data classes that belong to
-// the sensitivity labels of a source, and the purposes. An installation can have more of them than the
-// product ships, so a component follows them and has no copy of its own.
+// the sensitivity labels of a source, the purposes, and what the scope of a delegation can be about. An
+// installation can have more of them than the product ships, so a component follows them and has no copy
+// of its own.
 package catalogue
 
 import (
@@ -57,6 +58,7 @@ type Catalogue struct {
 	classes    map[string]Class
 	labels     map[string]map[string]string
 	unlabelled string
+	patterns   []pattern
 }
 
 // Read decodes the catalogues as K03 sends them. A label or default that leads to an unknown class is
@@ -67,13 +69,14 @@ func Read(text []byte) (*Catalogue, error) {
 		Purposes []Purpose                 `json:"purposes"`
 		Classes  []Class                   `json:"data_classes"`
 		Labels   map[string]jsontext.Value `json:"label_mapping"`
+		Patterns []pattern                 `json:"scope_patterns"`
 	}
 	if err := json.Unmarshal(text, &content); err != nil {
 		return nil, fmt.Errorf("catalogues of k03: %w", err)
 	}
 	read := &Catalogue{
 		Version: content.Version, purposes: map[string]Purpose{}, classes: map[string]Class{},
-		labels: map[string]map[string]string{},
+		labels: map[string]map[string]string{}, patterns: content.Patterns,
 	}
 	for _, purpose := range content.Purposes {
 		read.purposes[purpose.ID] = purpose
