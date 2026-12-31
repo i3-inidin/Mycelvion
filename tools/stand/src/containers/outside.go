@@ -72,6 +72,7 @@ func (s *Stand) provider() service {
 		Environment: map[string]string{
 			"KC_HOSTNAME": "https://" + outside.ProviderHost, "KC_PROXY_HEADERS": "xforwarded",
 		},
+		Settings: []string{s.path("outside", outside.AdministratorFile)},
 		Volumes:  []volume{s.input("outside/"+outside.RealmFiles, "/opt/keycloak/data/import")},
 		Networks: map[string]attachment{outside.ProviderName: {}},
 		Dropped:  []string{"ALL"}, Security: []string{"no-new-privileges:true"}, Memory: "1536m", Processes: 2048,
@@ -98,6 +99,15 @@ func (s *Stand) Way() (*http.Transport, error) {
 		}
 	}
 	return outside.Way(s.path("outside"), places)
+}
+
+// Administrator returns the customer's administrator, who changes the accounts of people.
+func (s *Stand) Administrator() (*outside.Administrator, error) {
+	way, err := s.Way()
+	if err != nil {
+		return nil, err
+	}
+	return outside.NewAdministrator(s.path("outside"), way)
 }
 
 // People returns the passwords of the customer's people by their names.

@@ -21,7 +21,7 @@ import (
 
 const (
 	// Metadata is where the identity provider describes itself.
-	Metadata = "https://" + ProviderHost + "/realms/" + realmName + "/.well-known/openid-configuration"
+	Metadata = issuer + "/.well-known/openid-configuration"
 
 	// maxRedirects is where a browser stops following, maxPage how much of a page it reads.
 	maxRedirects = 10

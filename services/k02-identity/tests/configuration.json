@@ -8,6 +8,19 @@
         "client_id": "mycelvion",
         "trust_anchor": "-----BEGIN CERTIFICATE-----\nof the outside world of the stand\n-----END CERTIFICATE-----\n",
         "allowed_groups": ["staff"]
+      },
+      "scim": {
+        "tokens": [
+          {
+            "hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+            "valid_until": "2000-01-01"
+          }
+        ],
+        "groups": false
+      },
+      "listing": {
+        "address": "https://idm.example.org/realms/customer/scim/v2",
+        "interval_minutes": 5
       }
     }
   ],

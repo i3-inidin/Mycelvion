@@ -67,7 +67,7 @@ The administrator gives the operator the issuer, the name of the client and the 
 Keycloak has a SCIM service for the reconciler (checked with 26.8):
 
 - "SCIM API" is switched on in the settings of the realm. The address is `<issuer>/scim/v2`.
-- The client has a service account and a mapper of the type "Audience" with exactly this address. The role `view-users` of `realm-management` is given to the service account **and** is in the scope of the client, while "Full scope allowed" is off. So a token for the directory can do nothing else.
+- The client has a service account and a mapper of the type "Audience" with exactly this address. The role `view-users` of `realm-management` is given to the service account **and** is in the scope of the client, while "Full scope allowed" is off. So a token for the directory can do nothing else. The client does not get the scope `kc-admin-api`, which Keycloak has asked for since 26.8.2 at its interface for administrators: K02 does not use that interface.
 - The service knows a group only by the ID that Keycloak has given it. So the attribute behind the claim `groups` has this ID, also for a group from Active Directory or LDAP. Only the groups that K02's configuration names need the attribute.
 - It lists people from Active Directory and LDAP once Keycloak has imported them. For them `externalId` is mapped to the attribute with `objectGUID` or `entryUUID`, and the configuration says `"subject_attribute": "externalId"`.
 - It does not say about people with an administrative role in Keycloak whether they are active. K02 compares them with nothing and reports how many there are. Whoever administers Keycloak therefore does so with another account than the one they use Mycelvion with.
