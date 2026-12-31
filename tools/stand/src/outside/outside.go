@@ -88,7 +88,7 @@ func Create(directory string, groups []string) error {
 	}
 	files := map[string][]byte{
 		anchorFile: authority.anchor(), peopleFile: list, secretsFile: kept,
-		AdministratorFile:                own.environment(),
+		AdministratorFile:                  own.environment(),
 		CustomerFiles + "/" + anchorFile:   authority.anchor(),
 		CustomerFiles + "/" + identityFile: provider,
 		SupplierFiles + "/" + identityFile: supplier,
