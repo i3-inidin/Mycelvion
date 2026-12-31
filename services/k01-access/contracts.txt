@@ -1,4 +1,5 @@
 contracts/k01-api.openapi.yaml -> src/api/generated/k01.api.v1.json
+contracts/k01-internal.openapi.yaml -> src/api/generated/k01.internal.v1.json
 contracts/k01-web.openapi.yaml -> src/api/generated/k01.web.v1.json
 contracts/k01-errors.yaml -> src/api/generated/k01.errors.v1.json
 contracts/k02-scim.openapi.yaml -> src/api/generated/k02.scim.v1.json
