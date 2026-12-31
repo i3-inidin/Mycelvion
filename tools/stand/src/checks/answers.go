@@ -8,7 +8,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,6 +36,9 @@ const (
 	guessed = "What does breakfast in the " + subject + " cost?"
 	unknown = "What does the parking garage cost?"
 
+	// sent and modelled are what the evidence chain has about a call to a model: before the model gets it, and
+	// when the model has answered.
+	sent     = "f.model sent"
 	modelled = "f.model complete"
 	// thinking is how long an answer may take (K05 LLD 6).
 	thinking = time.Minute
@@ -116,8 +121,8 @@ func (c callers) understood(ctx context.Context, who *person) error {
 func (c callers) told(ctx context.Context, who *user, reads bool) error {
 	return who.asks(ctx, about, func(given reply, run wire.ID) error {
 		fmt.Printf("%s gets: %s, %d claims, status %s\n", who.name, given.Outcome, len(given.Claims), given.Status)
-		_, err := c.evidenced(ctx, run, "f.question web", modelled, "f.retrieval.evidence allowed", modelled,
-			"f.answer answered")
+		_, err := c.evidenced(ctx, run, "f.question web", sent, modelled, "f.retrieval.evidence allowed",
+			sent, modelled, "f.answer answered")
 		return errors.Join(given.right(reads), err)
 	})
 }
@@ -133,7 +138,34 @@ func (c callers) evidenced(ctx context.Context, run wire.ID, expected ...string)
 			calls++
 		}
 	}
-	return calls, compared(run, entries, expected)
+	return calls, errors.Join(compared(run, entries, expected), ended(entries))
+}
+
+// ended checks that every call to a model has its two entries: the one before it, and one end that refers to
+// that (I-03).
+func ended(entries []entry) error {
+	open := map[string]bool{}
+	for _, each := range entries {
+		if each.String() == sent {
+			open[strconv.FormatInt(each.Sequence, 10)] = true
+			continue
+		}
+		call, isEnd := each.Fields["refers_to"].(string)
+		if !isEnd || each.Type != "f.model" {
+			continue
+		}
+		before, _, _ := strings.Cut(call, "@")
+		if !open[before] {
+			return fmt.Errorf("the entry %d is the end of the call %s, which has no entry before it or two ends",
+				each.Sequence, call)
+		}
+		delete(open, before)
+	}
+	if len(open) > 0 {
+		return fmt.Errorf("the evidence chain does not say how the calls to models %v ended",
+			slices.Sorted(maps.Keys(open)))
+	}
+	return nil
 }
 
 // right checks an answer to the question that has one. Reads says whether the person may read the statement.
@@ -185,7 +217,7 @@ func (c callers) untold(ctx context.Context, who *user) error {
 	var calls [2]int
 	for index, question := range []string{unknown, guessed} {
 		err := who.asks(ctx, question, func(given reply, run wire.ID) (err error) {
-			calls[index], err = c.evidenced(ctx, run, "f.question web", modelled, "f.answer abstained")
+			calls[index], err = c.evidenced(ctx, run, "f.question web", sent, modelled, "f.answer abstained")
 			if given.Outcome != "abstained" || given.Abstention != "insufficient" || len(given.Claims) > 0 {
 				err = errors.Join(fmt.Errorf("the answer is %+v", given), err)
 			}

@@ -77,7 +77,7 @@
   },
   {
    "type": "f.model",
-   "version": 2,
+   "version": 3,
    "writers": [
     "k10"
    ],
@@ -1267,6 +1267,7 @@
      "result": {
       "type": "string",
       "enum": [
+       "sent",
        "complete",
        "broken",
        "stopped",
@@ -1277,6 +1278,11 @@
      "reason": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "refers_to": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
      "left_out": {
       "type": "array",
@@ -1310,6 +1316,9 @@
       "type": "number"
      },
      "prompt_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "sent_hash": {
       "$ref": "#/$defs/common.Hash"
      },
      "output_hash": {
@@ -1593,6 +1602,11 @@
      },
      "request": {
       "$ref": "#/$defs/common.Id"
+     },
+     "decision": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/#+~=%-]*(@([0-9]+|sha256:[0-9a-f]{64}))?$"
      },
      "reason": {
       "type": "string",
@@ -4272,6 +4286,12 @@
       }
      },
      "reason_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "objects_count": {
+      "type": "number"
+     },
+     "objects_hash": {
       "$ref": "#/$defs/common.Hash"
      },
      "proof_hash": {

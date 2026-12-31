@@ -384,6 +384,18 @@ $defs:
         type: array
         items: { $ref: "common.yaml#/$defs/Id" }
       evidence: { $ref: "common.yaml#/$defs/EvidenceRef" }
+  Affected:
+    type: object
+    required: [object, persons]
+    properties:
+      object: { $ref: "common.yaml#/$defs/Id" }
+      persons:
+        description: >
+          The owner, and authors, owners and reviewers of the statements whose text goes with the object;
+          empty if it belongs to nobody. Whoever may only read the object is not among them
+        type: array
+        uniqueItems: true
+        items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
   Reference:
     type: object
     required: [id, state]

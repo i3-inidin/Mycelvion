@@ -39,6 +39,9 @@ func (s *Server) failure(ctx context.Context, err error) *problem.Problem {
 	if ctx.Err() != nil && errors.Is(err, context.DeadlineExceeded) {
 		return s.settings.Catalogue.New("unavailable.deadline", problem.WithCause(err))
 	}
+	if _, known := problem.As(err); !known && errors.Is(err, errBody) {
+		return s.settings.Catalogue.New("invalid.request", problem.WithDetail(err.Error()), problem.WithCause(err))
+	}
 	return s.settings.Catalogue.From(err)
 }
 

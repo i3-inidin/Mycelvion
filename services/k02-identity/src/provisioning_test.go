@@ -207,6 +207,35 @@ func TestAPushEndsWhatAPersonHas(t *testing.T) {
 	}
 }
 
+func TestASuspensionTakesEffectWhileTheKeyOfTheNamesIsHalted(t *testing.T) {
+	pusher, ctx := openPusher(t), servicetest.Run(t)
+	ada := pusher.bring(adaText)
+	_, first := pusher.session(ctx)
+	pusher.Vault.HaltWrapping("k02.data")
+	const suspend = `{"op": "Replace", "path": "active", "value": "False"}`
+	for attempt := range 2 { // the IDM pushes again
+		if status := pusher.change(ada, suspend); status != http.StatusServiceUnavailable {
+			t.Errorf("attempt %d: %d", attempt, status)
+		}
+	}
+	if _, failure := pusher.goOn(ctx, first.Identity); failure != "invalid_grant" {
+		t.Errorf("the session of a suspended person: %q", failure)
+	}
+	if cut, err := pusher.revocations.RevokedBefore(ctx, "principal", string(ada)); err != nil || cut.IsZero() {
+		t.Errorf("cut off before %s, %v", cut, err)
+	}
+	pusher.Vault.Release()
+	if status := pusher.change(ada, suspend); status != http.StatusOK {
+		t.Errorf("after the halt: %d", status)
+	}
+	// The first change is the sign-in, which brings the groups; the second one is the suspension.
+	pusher.expect("k02.person.provisioned", "k02.person.changed", "k02.person.changed", "k02.revocation")
+	if entries := pusher.Chain.Entries("k02.person"); len(entries) != 3 ||
+		string(entries[2].Fields) != `{"change":"suspended","source":"scim"}` {
+		t.Errorf("recorded %+v", entries)
+	}
+}
+
 func TestNoChangeGoesOnWithoutItsEntryForLong(t *testing.T) {
 	pusher := openPusher(t)
 	pusher.Chain.Fail("halted.provider")

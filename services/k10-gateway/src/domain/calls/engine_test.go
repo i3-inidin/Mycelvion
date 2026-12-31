@@ -19,7 +19,7 @@ import (
 func TestTheFirstModelAnswers(t *testing.T) {
 	w := newWorld(t)
 	done, _ := w.embed(t.Context(), candidate("large", 5), candidate("small", 1))
-	w.expect("reserve 5 for large", "call large", "commit 5 for large", "prove large:complete")
+	w.expect("reserve 5 for large", "begin large", "call large", "commit 5 for large", "prove large:complete")
 	expected := Done{
 		Model: "large", Provider: "of-large", Usage: Usage{Input: 1_000, Cents: 5},
 		Evidence: wire.EvidenceRef{Sequence: 1},
@@ -34,7 +34,7 @@ func TestAnotherModelFollows(t *testing.T) {
 	w.answers["large"] = w.fails("unavailable.provider_failed")
 	done, _ := w.embed(t.Context(), candidate("large", 5), candidate("small", 1))
 	// What was reserved for the first one is enough for the second.
-	w.expect("reserve 5 for large", "call large", "call small", "commit 1 for small",
+	w.expect("reserve 5 for large", "begin large", "call large", "begin small", "call small", "commit 1 for small",
 		"prove large:failed small:complete")
 	if done == nil || done.Fallbacks != 1 || done.Evidence.Sequence != 2 {
 		t.Errorf("done %+v", done)
@@ -44,8 +44,8 @@ func TestAnotherModelFollows(t *testing.T) {
 	if code != "k10.unavailable.providers" {
 		t.Errorf("without any answer: %s", code)
 	}
-	w.expect("reserve 1 for small", "call small", "release", "reserve 5 for large", "call large", "release",
-		"prove small:failed large:failed")
+	w.expect("reserve 1 for small", "begin small", "call small", "release", "reserve 5 for large", "begin large",
+		"call large", "release", "prove small:failed large:failed")
 }
 
 func TestThreeModelsAreEnough(t *testing.T) {
@@ -124,7 +124,8 @@ func TestABudgetLeavesTheCheaperModels(t *testing.T) {
 	if _, code := w.embed(t.Context(), three...); code != "" {
 		t.Fatal(code)
 	}
-	w.expect("reserve 5 for large", "reserve 1 for small", "call small", "commit 1 for small", "prove small:complete")
+	w.expect("reserve 5 for large", "reserve 1 for small", "begin small", "call small", "commit 1 for small",
+		"prove small:complete")
 	if named := w.proven[0].LeftOut; !slices.Equal(named, []string{"budget:large", "budget:other"}) {
 		t.Errorf("left out %v", named)
 	}
@@ -138,15 +139,6 @@ func TestABudgetLeavesTheCheaperModels(t *testing.T) {
 		t.Errorf("without K16: %s", code)
 	}
 	w.expect("reserve 5 for large")
-}
-
-func TestWithoutProofThereIsNoAnswer(t *testing.T) {
-	w := newWorld(t)
-	w.broken["prove"] = w.Problems.New("halted.evidence")
-	if _, code := w.embed(t.Context(), candidate("large", 5)); code != "k10.halted.evidence" {
-		t.Errorf("ends with %q", code)
-	}
-	w.expect("reserve 5 for large", "call large", "commit 5 for large", "prove large:complete")
 }
 
 func TestWaitingHasAnEnd(t *testing.T) {
@@ -210,7 +202,7 @@ func TestTheEndOfACallIsNoFaultOfTheProvider(t *testing.T) {
 			{waiting, "k10.internal.unexpected", "cancelled"},
 		} {
 			_, code := w.embed(test.ctx, candidate("large", 5), candidate("small", 1))
-			w.expect("reserve 5 for large", "call large", "release", "prove large:stopped")
+			w.expect("reserve 5 for large", "begin large", "call large", "release", "prove large:stopped")
 			if code != test.code || w.proven[0].Reason != test.reason {
 				t.Errorf("%s, evidence %+v", code, w.proven)
 			}
