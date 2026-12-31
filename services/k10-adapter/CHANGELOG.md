@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ### Changed
 
-- Credentials come from the unit `k18-secrets` (`MYCELVION_K10_K18_SECRETS_ADDRESS`).
+- Credentials come from the unit `k18-secrets` (`MYCELVION_K10_K18_SECRETS_ADDRESS`), through the library go-secrets.
 - The operator names the hosts of providers in one document of the contract `k10.configuration.v1`, each with a trust anchor of its own. It takes the place of the settings `MYCELVION_K10_PROVIDER_HOSTS` and `MYCELVION_K10_PROVIDER_ANCHORS_FILE`.
 
 ### Fixed

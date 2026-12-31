@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-events"
+	"github.com/i3-inidin/Mycelvion/libs/go-secrets"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/telemetry"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
@@ -15,7 +16,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/bedrock"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/openai"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/outside"
-	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/adapters/secrets"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k10-adapter/src/domain/calls"
@@ -50,9 +50,8 @@ func build(_ context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	credentials := secrets.New(
-		kernel.Client(secrets.Provider(base.Settings.Address("K18_SECRETS_ADDRESS"))), base.Catalogue)
-	if err := credentials.Follow(bus); err != nil {
+	credentials, err := secrets.Connect(base, bus)
+	if err != nil {
 		return nil, err
 	}
 	taken := base.Telemetry.Timer("providers.duration", telemetry.Provider, telemetry.Operation, telemetry.Code)
