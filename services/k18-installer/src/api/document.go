@@ -34,6 +34,8 @@ type item struct {
 	ID       readiness.ID     `json:"id"`
 	Title    string           `json:"title"`
 	Result   readiness.Result `json:"result"`
+	Steps    []int            `json:"steps,omitempty"`
+	ToDo     string           `json:"to_do,omitzero"`
 	Findings []finding        `json:"findings"`
 }
 
@@ -52,7 +54,7 @@ func Document(report readiness.Report) ([]byte, error) {
 		Started: wire.At(report.Started), Completed: wire.At(report.Completed), Result: report.Result(),
 	}
 	for _, each := range report.Items {
-		one := item{ID: each.ID, Title: each.Title, Result: each.Result()}
+		one := item{ID: each.ID, Title: each.Title, Result: each.Result(), Steps: each.Steps, ToDo: each.ToDo}
 		for _, seen := range each.Findings {
 			one.Findings = append(one.Findings, finding(seen))
 		}

@@ -32,7 +32,10 @@ func TestPeopleReadWhatIsWrongAndWhy(t *testing.T) {
 		"Readiness of the installation example\nRun ",
 		", 2026-12-30T14:03:05Z to 2026-12-30T14:03:06Z, program 1.0.0\n",
 		"\nfail     R-01  Every unit answers under its own name and is ready\n" +
-			"  fail     k05: It could not be reached.\n           no such host\n  pass     42 units answer.\n",
+			"  fail     k05: It could not be reached.\n           no such host\n  pass     42 units answer.\n" +
+			"  to do    Start every unit",
+		" (guide, step 6, 7)\n\nunknown  R-02  ",
+		"to nobody else. (guide, section 1)\n",
 		"\nfail     R-01\nunknown  R-02, R-03, ",
 		"question-path\npass     chain\n",
 		"\nResult: fail. Something is wrong or missing.\n",
