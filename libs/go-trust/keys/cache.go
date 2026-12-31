@@ -53,11 +53,11 @@ func (c *Cache) KeySet(ctx context.Context) (jose.KeySet, error) {
 
 // KeySetSince returns the key set as it was at a time or later, or the error of reading it. It is for a
 // signature by a key that KeySet does not have: the key can be newer than the set. When the key is missing
-// here as well, it does not count.
+// here as well, it does not count. A set that is too old for KeySet is read again in any case.
 func (c *Cache) KeySetSince(ctx context.Context, since time.Time) (jose.KeySet, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.read.Before(since) {
+	if c.read.Before(since) || !c.isYounger(validFor) {
 		if err := c.renew(ctx); err != nil {
 			return jose.KeySet{}, err
 		}

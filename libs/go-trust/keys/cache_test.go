@@ -72,6 +72,7 @@ func TestAKeySetIsAsNewAsSomebodyNeedsIt(t *testing.T) {
 			{"asked again too early", time.Second, nil, 0, 3, false},
 			{"new enough while K18 is silent", 0, nil, 10 * time.Second, 3, true},
 			{"reachable again", time.Second, nil, 0, 4, true},
+			{"too old for anybody", 6 * time.Minute, errSilent, time.Hour, 5, false},
 		} {
 			time.Sleep(step.after)
 			vault.failure = step.failure
