@@ -13,10 +13,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/access"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/journal"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/judge"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/postgres"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/registry"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/adapters/runtime"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/api"
+	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/config"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/drafts"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/entries"
 	"github.com/i3-inidin/Mycelvion/services/k08-builder/src/domain/runs"
@@ -59,12 +61,20 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	verdicts.Attach(base)
 	atOnce := base.Settings.Number("TESTS_AT_ONCE", testsAtOnce, 1, maxAtOnce)
 	records := postgres.New(database, base.Catalogue, verdicts, atOnce)
-	tester := runtime.New(kernel.Client(runtime.Provider(base.Settings.Address("K06_ADDRESS"))))
-	attach(base, runs.NewRunner(records, tester, base.Catalogue, base.Log, atOnce))
+	judges, err := config.Judges(base.Settings)
+	if err != nil {
+		return nil, err
+	}
 	agents := registry.New(kernel.Client(registry.Provider(base.Settings.Address("K04_ADDRESS"))))
+	with := runs.Neighbours{
+		Runtime:  runtime.New(kernel.Client(runtime.Provider(base.Settings.Address("K06_ADDRESS")))),
+		Judges:   judge.New(kernel.Client(judge.Provider(base.Settings.Address("K10_ADDRESS")))),
+		Registry: agents,
+	}
+	attach(base, runs.NewRunner(records, with, base.Catalogue, base.Log, atOnce))
 	gate := entries.NewGate(agents, access.New(kernel.Decisions()))
 	made := drafts.NewDrafts(gate, agents, records)
-	tests, simulator := runs.New(made, gate, records, tester), runs.NewSimulator(records, records)
+	tests, simulator := runs.New(made, gate, records, with, judges), runs.NewSimulator(records, records)
 	settings := kernel.Guarded(nil)
 	settings.Provided = []server.Provided{{
 		Contract: api.Builder, Handlers: api.New(made, tests, simulator, records, current(settings)).Handlers(),

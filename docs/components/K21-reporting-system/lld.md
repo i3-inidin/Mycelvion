@@ -171,4 +171,3 @@ Single deployment with 2 instances and PostgreSQL. Both do the same: the event t
 | Design | Code | Reason |
 |---|---|---|
 | A rule counts from the moment its entry is in the evidence chain (2.1) | The entry is in the chain before the transaction ends. When the database fails in between, the chain names a version that never counted; the next attempt writes another entry with the same version | The other order would let a rule count without its proof (I-03) |
-| K21 sees in the check of K04 that an agent runs outside the platform (2.2) | K04 does not name the origin yet. Until it does, the revalidation of such an agent fails after 5 minutes with an incident of its own | The contract comes first (I-21); the code of K04 follows |

@@ -96,5 +96,6 @@
  {"uid": {"type": "Mycelvion::Group", "id": "rule-admins"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::Group", "id": "action-approvers"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::RuleSet", "id": "sales"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
- {"uid": {"type": "Mycelvion::RuleSet", "id": "finance"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []}
+ {"uid": {"type": "Mycelvion::RuleSet", "id": "finance"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Target", "id": "flow-offer"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}, "data_class": "internal", "kind": "workflow", "owner": {"__entity": {"type": "Mycelvion::Person", "id": "p-dora"}}}, "parents": []}
 ]

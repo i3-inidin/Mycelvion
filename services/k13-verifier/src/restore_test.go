@@ -25,8 +25,7 @@ func afterLoss(t *testing.T, first func(second *history, said object)) *sample {
 	first(second, object{
 		"epoch": 2, "lost_from": 25, "lost_to": 29,
 		"last_witnessed_checkpoint": 30, "last_witnessed_root": hash(gone.tree.HashAt(30)),
-		"restored_size": 25, "restored_root": hash(restored.tree.HashAt(25)),
-		"reason": "backup_restore", "second_person": true,
+		"restored_size": 25, "restored_root": hash(restored.tree.HashAt(25)), "reason": "backup_restore",
 	})
 	second.grow(3)
 	second.sign(true)
@@ -73,8 +72,6 @@ func TestARestoreThatWasMadeUpIsFound(t *testing.T) {
 		}), "it names 15 as the size of the last checkpoint with a time stamp"},
 		"the time stamp was over something else": {restoring(object{"last_witnessed_root": hash(early.HashAt(15))}),
 			"it names 30 as the size of the last checkpoint with a time stamp"},
-		"nobody else has confirmed it": {restoring(object{"second_person": false}),
-			"no second person has confirmed the new epoch"},
 		"it begins another epoch": {restoring(object{"epoch": 3}), "it says that it begins epoch 3"},
 		"nobody says anything": {func(second *history, _ object) { second.grow(1) },
 			"epoch 2, entry 0: an epoch after the first one begins with a system.restore"},
@@ -115,7 +112,7 @@ func TestAnEpochWithoutALossHasNoReason(t *testing.T) {
 	second.add("system.restore", "k13", object{
 		"epoch": 2, "lost_from": 20, "lost_to": 20, "last_witnessed_checkpoint": 15,
 		"last_witnessed_root": hash(first.tree.HashAt(15)), "restored_size": 20,
-		"restored_root": hash(first.tree.HashAt(20)), "reason": "backup_restore", "second_person": true,
+		"restored_root": hash(first.tree.HashAt(20)), "reason": "backup_restore",
 	})
 	second.sign(true)
 	checked(t, notValid, "nothing was lost, so there was no reason for a new epoch",

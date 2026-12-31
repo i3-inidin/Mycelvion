@@ -213,3 +213,8 @@ func (b *book) Conclude(ctx context.Context, run runs.Run) error {
 	}
 	return b.builder.journal.Announce(ctx, b.tx, run)
 }
+
+// AnnounceVersion implements runs.Book.
+func (b *book) AnnounceVersion(ctx context.Context, version runs.Published) error {
+	return b.builder.journal.AnnounceVersion(ctx, b.tx, version)
+}

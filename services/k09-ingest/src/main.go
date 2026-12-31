@@ -63,8 +63,9 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 		return nil, err
 	}
 	told := journal.Attach(base, database, bus)
-	service.Records, service.Journal = database, told
-	service.Deletions = &deletion.Service{Records: database, Chain: chain, Journal: told}
+	deletions := &deletion.Service{Records: database, Chain: chain, Journal: told}
+	service.Records, service.Journal, service.Deletions = database, told, deletions
+	settings.Gate = deletion.Attach(base, halts, kernel.Written(), database, deletions)
 	if chosen.Workers > 0 {
 		gateway := kernel.Client(embedding.Provider(base.Settings.Address("K10_ADDRESS")))
 		work(base, chosen.Workers, &derivation.Service{

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-identity.plans.schemas.yaml contracts/k11-action.openapi.yaml contracts/k11-action.rulebook.yaml contracts/k11-action.schemas.yaml contracts/k11-rulebook.schema.yaml by tools/contracts/generate.py",
  "contract": "k11.action.v1",
- "version": "0.8.0",
+ "version": "0.9.0",
  "consumers": [
   "k01",
   "k02",
@@ -848,10 +848,6 @@
       "type": "string",
       "maxLength": 64
      },
-     "task": {
-      "type": "string",
-      "maxLength": 200
-     },
      "memory_entries": {
       "description": "K12 entries the agent wants to use for this call",
       "type": "array",
@@ -898,7 +894,7 @@
    "k11-action.ToolRef": {
     "description": "Tool with version as K04 has admitted it, e.g. mail-gateway@1.4.0",
     "type": "string",
-    "pattern": "^[a-z0-9][a-z0-9-]{1,62}@[0-9]+\\.[0-9]+\\.[0-9]+$"
+    "pattern": "^[a-z0-9][a-z0-9-]{1,62}@(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
    },
    "k11-action.Target": {
     "description": "Target of the plan step: <system>:<resource>, e.g. graph:mailbox/self or erp:company-01. The operator names the targets in the configuration of K11 (K11 LLD 2.5); self is the principal's own.\n",
@@ -963,6 +959,11 @@
       "$ref": "#/$defs/common.Id"
      },
      "evidence": {
+      "description": "The entry of the decision. Who may read it finds there why an action was denied.",
+      "$ref": "#/$defs/common.EvidenceRef"
+     },
+     "step_evidence": {
+      "description": "The entry t.step, as soon as the attempt of the plan step has ended. A second attempt cites it in retry_of (K11 LLD 3.5).\n",
       "$ref": "#/$defs/common.EvidenceRef"
      }
     }

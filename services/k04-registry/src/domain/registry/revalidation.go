@@ -79,7 +79,8 @@ func NewIncidents(changes Changes, log *slog.Logger) *Incidents {
 	return &Incidents{changes: changes, log: log}
 }
 
-// Block has the agent of an entry tested again. When there is nothing to block, only the log says so: K21
+// Block has the agent of an entry tested again. When there is nothing to block, only the log says so. K21
+// learns from the check that an agent is not admitted or runs outside the platform; for any other one it
 // waits for the event of the block, and makes an incident of it when none comes (K21 LLD 2.2).
 func (i *Incidents) Block(ctx context.Context, entry, incident wire.ID) error {
 	return i.change(ctx, entry, incident, func(ctx context.Context, book Book, found Admission) error {

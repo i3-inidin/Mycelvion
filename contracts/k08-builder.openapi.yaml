@@ -5,7 +5,7 @@ info:
     name: INIDIN OÜ
     url: https://github.com/i3-inidin/Mycelvion
     email: dev@i3-innovation.com
-  version: "0.6.0"
+  version: "0.6.1"
   description: >
     Templates, drafts, test suites, test runs, publishing into K04 and revalidation (K08 LLD). Publishing
     goes into the registry, never directly into operation. A draft belongs to an entry of K04; who may
@@ -387,8 +387,9 @@ paths:
       summary: A person decides a case that K08 cannot decide (K03 registry.manage)
       description: >
         Only for a case that waits for a person: without a usable verdict of the judge, or with verdicts
-        that lie apart. Every other result stays as it is (409). The report names who decided and why. With
-        the last decision the run ends.
+        that lie apart. Every other result stays as it is (409). The report names who decided and why. The
+        run ends with the last decision, or as soon as it cannot pass any more. A hidden case cannot be
+        decided (404), because nobody may see what the agent did in it.
       parameters:
         - $ref: "#/components/parameters/Purpose"
         - $ref: "#/components/parameters/Run"

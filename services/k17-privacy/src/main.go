@@ -15,6 +15,9 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/decision"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/chain"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/identity"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/journal"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/objects"
@@ -23,6 +26,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/adapters/rounds"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/config"
+	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/proof"
 	"github.com/i3-inidin/Mycelvion/services/k17-privacy/src/domain/requests"
 )
 
@@ -99,11 +103,24 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made.requests = &postgres.Requests{
 		Records: records, Holders: registry(), Keys: rings.New(service),
 		Objects: objects.New(kernel.Client(objects.Provider(chosen.ObjectsAddress)), api.Catalogue),
+		Proofs:  proofs(base, kernel, service, chosen.CheckpointsAddress),
 		Measure: func(kind requests.Kind, holder string, count int) {
 			late.Set(float64(count), string(kind), holder)
 		},
 	}
 	return made, nil
+}
+
+// proofs returns the maker of the proof packages, with the evidence chain that has to prove them.
+func proofs(base *unit.Base, kernel *trust.Kernel, service *keys.Service, checkpoints string) proof.Maker {
+	return proof.Maker{
+		Chain: &chain.Chain{
+			Entries:     kernel.Client(evidence.Provider(base.Settings.Address("K13_ADDRESS"))),
+			Checkpoints: kernel.Client(chain.Provider(checkpoints)),
+			Keys:        service, Catalogue: api.Catalogue, Installation: base.Name.Installation,
+		},
+		Keys: service.DualSigner(proof.Purpose), Installation: base.Name.Installation, NotAsked: holders.NotAsked(),
+	}
 }
 
 // registry returns the holders that every request asks (contract k17.holders.v1).

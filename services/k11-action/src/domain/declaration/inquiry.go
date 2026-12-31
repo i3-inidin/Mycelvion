@@ -51,6 +51,9 @@ func (d *Desk) begin(ctx context.Context, wish Wish) (*inquiry, error) {
 	if err := wish.checkStep(); err != nil {
 		return nil, err
 	}
+	if len(wish.Memory) > 0 {
+		return nil, fmt.Errorf("%w: entries of the memory", ErrNotBuilt)
+	}
 	now := d.Now()
 	begun := &inquiry{Desk: d, call: wish.Call, class: wish.DataClass, declaration: Declaration{
 		ID:        wire.NewID(),

@@ -19,7 +19,9 @@ import (
 )
 
 // follows are the events of K08 that the consumer of the tests gets.
-var follows = []transport.Follow{{Provider: api.Events, Subject: "mycelvion.k08.runs"}}
+var follows = []transport.Follow{
+	{Provider: api.Events, Subject: "mycelvion.k08.runs"}, {Provider: api.Events, Subject: "mycelvion.k08.publishing"},
+}
 
 // startWithEvents runs the unit with an event transport and a consumer of its events.
 func startWithEvents(t *testing.T) (*stage, *heard) {
@@ -62,11 +64,17 @@ func (h *heard) add(_ context.Context, event events.Event) error {
 	return nil
 }
 
-// all returns the events so far.
-func (h *heard) all() []events.Event {
+// of returns the events of a type so far.
+func (h *heard) of(kind string) []events.Event {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return append([]events.Event(nil), h.events...)
+	var found []events.Event
+	for _, event := range h.events {
+		if event.Type == kind {
+			found = append(found, event)
+		}
+	}
+	return found
 }
 
 func TestAVerdictIsAnnounced(t *testing.T) {
@@ -76,8 +84,8 @@ func TestAVerdictIsAnnounced(t *testing.T) {
 	var begun runs.Run
 	stage.must(tries(draft.ID, "searches"), &begun)
 	run := stage.ends(begun.ID)
-	stage.wait("the event", func() bool { return len(listener.all()) == 1 })
-	event := listener.all()[0]
+	stage.wait("the event", func() bool { return len(listener.of("k08.test-run.completed")) == 1 })
+	event := listener.of("k08.test-run.completed")[0]
 	var told struct {
 		Run      wire.ID          `json:"test_run"`
 		Entry    wire.ID          `json:"entry"`
@@ -91,9 +99,8 @@ func TestAVerdictIsAnnounced(t *testing.T) {
 	if err := event.Decode(&told); err != nil {
 		t.Fatal(err)
 	}
-	if event.Type != "k08.test-run.completed" || told.Run != run.ID || told.Entry != draft.Entry ||
-		told.Subject != run.Subject || told.Reason != runs.Author || told.Result != runs.Passed || told.Score != 1 ||
-		told.Cost != 1.5 || told.Evidence != *run.Evidence {
+	if told.Run != run.ID || told.Entry != draft.Entry || told.Subject != run.Subject || told.Reason != runs.Author ||
+		told.Result != runs.Passed || told.Score != 1 || told.Cost != 1.5 || told.Evidence != *run.Evidence {
 		t.Errorf("event %s %+v about %+v", event.Type, told, run)
 	}
 }

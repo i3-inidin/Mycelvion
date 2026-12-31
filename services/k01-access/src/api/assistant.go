@@ -29,23 +29,14 @@ const (
 // errComplete ends a stream of K05 after its last event.
 var errComplete = errors.New("the answer is complete")
 
-// AssistantProvider describes K05.
-func AssistantProvider(address string) client.Provider {
-	return client.Provider{Workload: "k05", Address: address, Contract: Assistant, Timeout: patience}
-}
-
-// assistantWay answers the operations with which people talk to the assistant.
+// assistantWay answers the operations of a conversation in which K01 has to do more than to hand them on.
 type assistantWay struct {
 	calls *client.Client
 }
 
-// handlers returns the handlers of these operations. Most of them have the same name and form at K05.
+// handlers returns the handlers of these operations.
 func (w *assistantWay) handlers() server.Handlers {
-	handlers := server.Handlers{"startConversation": w.start, "ask": w.ask}
-	for _, same := range []string{"listConversations", "getConversation", "deleteConversation", "giveFeedback"} {
-		handlers[same] = w.to(same).pass
-	}
-	return handlers
+	return server.Handlers{"startConversation": w.start, "ask": w.ask}
 }
 
 // to returns the way to an operation of K05.

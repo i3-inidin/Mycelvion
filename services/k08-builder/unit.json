@@ -9,6 +9,7 @@
     "k03.decision.v1",
     "k04.registry.v1",
     "k06.runtime.v1",
+    "k10.model.v1",
     "k13.evidence.v1"
   ],
   "publishes": "k08.events.v1",

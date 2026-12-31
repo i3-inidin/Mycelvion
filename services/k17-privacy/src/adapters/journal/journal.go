@@ -94,6 +94,8 @@ func (j *Journal) Changed(
 		fields["missing"] = step.Missing
 	case requests.WasSettled:
 		fields["holder"] = step.Holder
+	case requests.WasCompleted:
+		fields["proof_hash"] = step.Proof
 	}
 	if step.Reason != "" {
 		fields["reason_hash"] = wire.SHA256([]byte(step.Reason))

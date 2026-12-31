@@ -177,7 +177,7 @@
       "type": "string"
      },
      "witnessed_by": {
-      "description": "Size of the next checkpoint with a time stamp, if this one has none. That time stamp counts for this one too: a consistency proof shows that its tree contains this one. Absent as long as no later checkpoint of the epoch has one.\n",
+      "description": "Size of the next checkpoint with a time stamp, if this one has none. That time stamp counts for this one too: a consistency proof shows that its tree contains this one. Absent as long as no later checkpoint of the epoch has one for which there is such a proof. After a restore there is none across the entries that are lost.\n",
       "type": "integer",
       "minimum": 1
      }

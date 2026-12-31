@@ -30,7 +30,8 @@ type Records interface {
 	Items(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Object, error)
 	LastRights(ctx context.Context, objects []wire.ID) (map[wire.ID]knowledge.Rights, error)
 	Revision(ctx context.Context, object wire.ID, number int) (*knowledge.Revision, error)
-	LastDeletion(ctx context.Context) (int64, error)
+	// Watermark returns the number of the last deletion.
+	Watermark(ctx context.Context) (int64, error)
 }
 
 // Index finds passages by their words.

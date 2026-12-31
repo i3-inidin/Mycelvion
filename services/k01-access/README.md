@@ -12,26 +12,33 @@ Built so far:
 - the sign-in over K02, which begins a session;
 - requests over a session, with an access token for the area in which the person works;
 - conversations with the assistant, questions with their answers in one piece or as a stream, feedback, search and passages: K05 and K09 answer, K01 hands on;
+- what belongs to a person, or what they answer for: memory, budgets, requests about their own data, referrals, unresolved actions, the directory of agents, reports, incidents and obligations. The component that keeps it answers, K01 hands on;
 - the end of a session: the person signs out or signs in anew, nobody uses it, or K02 gives no token any more.
 
-What is not there yet: access tokens of people's own programs, and the other operations of `k01.api.v1`.
+What is not there yet: access tokens of people's own programs, and the other operations of `k01.api.v1` (delegations, the personal assistant with its tasks, standing orders, order keys, requests between agents, activity).
 
 ## Contracts
 
 | Contract | Version | Role |
 |---|---|---|
-| `k01.api.v1` | 0.8 | provided at both doors: outside for people, inside for K06. Built are the operations on conversations, `ask`, `giveFeedback`, `search` and `cite`; every other one answers `k01.unavailable.not_built` |
+| `k01.api.v1` | 0.9 | provided at both doors: outside for people, inside for K06. Built are the operations in the table of LLD part 4, 1.1; every other one answers `k01.unavailable.not_built` |
 | `k01.web.v1` | 0.2 | provided at the outer door |
 | `k02.identity.v1` | 0.22 | called: `pushAuthorization`, `token`, `endSession`; `authorize`, `callback` and `clientKeys` are passed on to K02 |
 | `k02.id-token.v1` | 0.1 | what K02 says about somebody who has signed in |
 | `k02.scim.v1` | 0.2 | passed on to K02's unit `k02-directory`, for the customer's IDM |
-| `k05.assistant.v1` | 0.6 | called: conversations, `ask` (always as a stream), `giveFeedback` |
+| `k04.registry.v1` | 0.10 | called: `listDirectory` |
+| `k05.assistant.v1` | 0.7 | called: conversations, `ask` (always as a stream), `giveFeedback` |
 | `k09.retrieval.v1` | 0.13 | called: `retrieve`, `getPassage` |
+| `k11.action.v1` | 0.8 | called: approvals and executions |
+| `k12.experience.v1` | 0.6 | called: the personal memory |
+| `k16.budget.v1` | 0.3 | called: `listBudgets` |
+| `k17.privacy.v1` | 0.7 | called: requests, exports, proofs |
+| `k21.incidents.v1` | 0.4 | called: `reportBehaviour`, incidents, `listObligations` |
 | `k13.evidence.v1`, `k14.halt.v1`, `k18.key-service.v1` | – | called through [go-trust](../../libs/go-trust/README.md); K01 writes the type `k01.session` |
 
 ## Run locally
 
-The unit runs in a container with the other units of an installation. It needs K22, K02, K13, K14, K18, a PostgreSQL database of its own, and a certificate for the outside. K05 and K09 answer what people ask, and K02's unit `directory` what the IDM pushes; without them the unit runs, and those operations fail.
+The unit runs in a container with the other units of an installation. It needs K22, K02, K13, K14, K18, a PostgreSQL database of its own, and a certificate for the outside. K04, K05, K09, K11, K12, K16, K17 and K21 answer what people ask, and K02's unit `directory` what the IDM pushes; without them the unit runs, and those operations fail.
 
 ## Test
 
@@ -47,8 +54,14 @@ Besides the settings of every unit ([go-service](../../libs/go-service/README.md
 | `MYCELVION_K01_OUTSIDE_LISTEN` | `:8444` | Where the outer door is open |
 | `MYCELVION_K01_OUTSIDE_CERTIFICATE_FILE` | – | Certificate for the outer door with the ones above it and its key, in PEM form |
 | `MYCELVION_K01_K02_DIRECTORY_ADDRESS` | – | Address of K02's unit `directory` |
+| `MYCELVION_K01_K04_ADDRESS` | – | Address of the registry |
 | `MYCELVION_K01_K05_ADDRESS` | – | Address of the assistant |
 | `MYCELVION_K01_K09_ADDRESS` | – | Address of the knowledge layer |
+| `MYCELVION_K01_K11_ADDRESS` | – | Address of the action gateway |
+| `MYCELVION_K01_K12_ADDRESS` | – | Address of the personal memory |
+| `MYCELVION_K01_K16_ADDRESS` | – | Address of the budgets |
+| `MYCELVION_K01_K17_ADDRESS` | – | Address of the component for data requests |
+| `MYCELVION_K01_K21_ADDRESS` | – | Address of the component for reports and incidents |
 | `MYCELVION_K01_CALLS_PER_MINUTE` | `600` | Calls that a person can make in a minute with one client, 1 to 100,000 |
 | `MYCELVION_K01_QUESTIONS_PER_MINUTE` | `60` | Questions to the assistant among them, 1 to 10,000 |
 

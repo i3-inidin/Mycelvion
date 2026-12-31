@@ -43,7 +43,7 @@ func (r *Requests) Decide(
 				return "", err
 			}
 		}
-		if err := r.decided(ctx, tx, *found); err != nil {
+		if err := r.decided(ctx, tx, found); err != nil {
 			return "", err
 		}
 		return id, r.save(ctx, tx, *found)
@@ -55,14 +55,14 @@ func (r *Requests) Decide(
 }
 
 // decided proves and keeps the last decision about a request, and tells when it has ended the request.
-func (r *Requests) decided(ctx context.Context, tx pgx.Tx, request requests.Request) error {
+func (r *Requests) decided(ctx context.Context, tx pgx.Tx, request *requests.Request) error {
 	number := len(request.Decisions)
 	last := request.Decisions[number-1]
 	step := requests.Step{Change: requests.WasSettled, Holder: last.Holder, Reason: last.Justification}
 	if request.Refused {
 		step.Change = requests.WasRejected
 	}
-	entry, err := r.Journal.Changed(ctx, request, step)
+	entry, err := r.prove(ctx, request, step)
 	if err != nil {
 		return err
 	}
@@ -75,7 +75,7 @@ func (r *Requests) decided(ctx context.Context, tx pgx.Tx, request requests.Requ
 	if err != nil || !request.Refused {
 		return err
 	}
-	return r.Journal.Ended(ctx, tx, request, entry)
+	return r.Journal.Ended(ctx, tx, *request, entry)
 }
 
 // eraseKey names an order for K09. Whoever repeats a decision repeats the order, and another decision is

@@ -27,7 +27,10 @@ func (s *Service) Delete(
 			return err
 		}
 		if object != nil {
-			deletion, err = s.Deletions.Delete(ctx, object.ID, knowledge.DeletedInSource, "")
+			deleted, err := s.Deletions.Delete(ctx, []wire.ID{object.ID}, knowledge.DeletedInSource, "")
+			if err == nil {
+				deletion = &deleted[0]
+			}
 			return err
 		}
 		if deletion, err = s.Records.DeletionOf(ctx, source, name); err == nil && deletion == nil {

@@ -110,12 +110,8 @@ func TestAVersionThatDoesNotFitIsRefused(t *testing.T) {
 	if refused := stage.Chain.Entries("system.refused"); len(refused) != 1 {
 		t.Errorf("%d proofs that ranking people was refused", len(refused))
 	}
-	client := members{
-		"description": "Assistant on the desk", "provider": "Example Inc.", "client_id": "desk",
-		"tools": []string{"ask", "search"}, "data_classes": []string{"public"},
-	}
 	for name, right := range map[string]string{
-		"an AI client": stage.addVersion(owner, agent, versionOf("1.0.0", client, members{"origin": "external"})),
+		"an AI client": stage.addVersion(owner, agent, versionOf("1.0.0", ofClient(), members{"origin": "external"})),
 		"a workflow":   stage.addVersion(owner, flow, versionOf("1.0.0", ofWorkflow(nil), nil)),
 	} {
 		if right != "" {

@@ -1,6 +1,6 @@
 # K04 manifest (contract k04.manifest.v1), K04 LLD 2.1.
 # What a version in the registry says about itself, per kind. K04 checks it when a version is
-# registered and refuses members it does not know. Version 0.2.0. Licence: AGPL-3.0-only
+# registered and refuses members it does not know. Version 0.3.0. Licence: AGPL-3.0-only
 $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://mycelvion.dev/contracts/k04-manifest.schema.yaml
 title: K04 manifest

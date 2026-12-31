@@ -54,6 +54,30 @@ func (a *Answers) getCaseResult(ctx context.Context, request *server.Request) (*
 	return found(a.runs.Case(ctx, runID(request), request.Path["case"]))
 }
 
+// reviewCase keeps what a person decides about a case that K08 cannot decide.
+func (a *Answers) reviewCase(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	var said runs.Decision
+	if err := request.Decode(&said); err != nil {
+		return nil, err
+	}
+	by, about := person(request.Call.Token), runs.CaseOf{Run: runID(request), Case: request.Path["case"]}
+	return a.change(ctx, request, http.StatusOK, func(book runs.Book) (any, error) {
+		return a.runs.Decide(ctx, book, by, about, said)
+	})
+}
+
+// publishDraft registers a draft as a version in K04.
+func (a *Answers) publishDraft(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	var wanted runs.Publication
+	if err := request.Decode(&wanted); err != nil {
+		return nil, err
+	}
+	key := request.Header.Get("Idempotency-Key")
+	return a.change(ctx, request, http.StatusCreated, func(book runs.Book) (any, error) {
+		return a.runs.Publish(ctx, book, key, draftID(request), wanted)
+	})
+}
+
 // callSimulatedTool answers the call of a tool in a test. The token of a person was checked against what K02
 // has cut off; K06 has none, so the unit has to look whether it knows that at all.
 func (a *Answers) callSimulatedTool(ctx context.Context, request *server.Request) (*server.Answer, error) {

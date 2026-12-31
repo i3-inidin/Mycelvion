@@ -29,9 +29,10 @@ var protection = http.Header{
 
 // Services are what the outer door works with.
 type Services struct {
-	// Identity and Directory call the two units of K02, Assistant K05 and Knowledge K09, for what is
-	// passed on.
-	Identity, Directory, Assistant, Knowledge *client.Client
+	// Identity and Directory call the two units of K02 for what browsers and the customer's IDM want there.
+	Identity, Directory *client.Client
+	// Components calls the components that answer people, each by its number.
+	Components map[string]*client.Client
 	// SignIns lets people sign in, Sessions keeps them signed in, and Limits bounds what they ask for.
 	SignIns  *signin.Service
 	Sessions *session.Service
@@ -49,26 +50,12 @@ func Outside(services Services) []server.Provided {
 			"signIn": signIn.begin, "signedIn": signIn.finish,
 			"getSession": own.show, "chooseArea": own.choose, "signOut": own.leave,
 		}},
-		{Contract: API, Outside: admitted.to(API), Forms: reduced(API), Handlers: answered(services)},
+		{Contract: API, Outside: admitted.to(API), Forms: reduced(API), Handlers: answered(services.Components)},
 		{Contract: Identity, Handlers: passedOn(services.Identity), Forms: map[string]server.Form{
 			"authorize": asText, "callback": asText, "clientKeys": asProblem,
 		}},
 		provisioned(services.Directory),
 	}
-}
-
-// answered returns the handlers for the operations of k01.api.v1 that another component answers.
-func answered(services Services) server.Handlers {
-	handlers := (&assistantWay{services.Assistant}).handlers()
-	for operation, at := range map[string]string{"search": "retrieve", "cite": "getPassage"} {
-		handlers[operation] = way{calls: services.Knowledge, component: "k09", operation: at}.pass
-	}
-	return handlers
-}
-
-// KnowledgeProvider describes K09.
-func KnowledgeProvider(address string) client.Provider {
-	return client.Provider{Workload: "k09", Address: address, Contract: Knowledge, Timeout: passTime}
 }
 
 // reduced gives all errors of a contract the form that may leave the installation.

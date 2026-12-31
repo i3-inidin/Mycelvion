@@ -21,7 +21,7 @@ const (
   (SELECT array_agg(revision ORDER BY object, revision) FROM derivative_input WHERE derivative = id)
 FROM derivative WHERE valid AND id IN (SELECT derivative FROM derivative_input WHERE object = $1) ORDER BY id`
 	invalidateMade = `UPDATE derivative SET valid = false
-WHERE valid AND id IN (SELECT derivative FROM derivative_input WHERE object = $1)`
+WHERE valid AND id IN (SELECT derivative FROM derivative_input WHERE object = ANY($1::uuid[]))`
 	forgetSame = `DELETE FROM derivative WHERE kind = $1 AND area = $2 AND generation = $3
   AND id IN (SELECT derivative FROM derivative_input WHERE object = $4 AND revision = $5)`
 	saveDerivative = `INSERT INTO derivative (id, kind, area, generation, generator, complete, evidence)

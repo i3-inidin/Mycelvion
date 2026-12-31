@@ -118,6 +118,8 @@ K11 uses an admission for as long as K04 says, at most 60 seconds, and forgets i
 5. **Approval** on `refer` (3.4).
 6. **K19** issue on `allow`.
 
+A halt of the agent, of the action type or of the tool stops a declaration before anything else happens (K14); K19 looks again before it gives the token. K14 halts a tool with all its versions.
+
 The declaration is stored and in K13 before the first question, and the decision before it takes effect. No transaction stays open during a call to another component. The declaration records the step that ended it and what said no there: the rules of K03, the limits of K16 or the rules of the rulebook. The evidence chain names a tool as `<tool>:<version>`, because in its entries `@` stands only before a number or a hash.
 
 **One at a time.** While a declaration of an attempt is being decided, no other one of that attempt begins (`409 k11.conflict.declaration_state`), so an attempt never gets two action tokens. An instance that dies blocks it for 30 seconds at most. The same request with the same `Idempotency-Key` gets the stored answer; when the first try had none, it is decided anew.
@@ -197,7 +199,7 @@ When every step has passed, K11 signs what it decided with `k11.decision` (K18, 
 | Denied | `refused`, reason `not_executed` | No second attempt: the answer would be the same. Something else needs a new plan |
 | The step token expired without an execution, e.g. while a person was deciding | `failed`, reason `token_expired` | The second attempt can use the confirmation. After the end of the task grant the agent needs a new mandate; the confirmation is bound to values, not to a step, so it still counts |
 
-Every two seconds K11 looks for attempts and referrals whose time is over. It ends them first and writes the entry afterwards, so an entry can be late, but it never contradicts what K11 did. A second attempt can begin when the entry of the first one is there, because it has to cite it.
+Every two seconds K11 looks for attempts and referrals whose time is over. It ends them first and writes the entry afterwards, so an entry can be late, but it never contradicts what K11 did. A second attempt can begin when the entry of the first one is there, because it has to cite it; the declaration names it as `step_evidence`.
 
 ---
 
@@ -338,7 +340,9 @@ The 75 Actarius attack tests as the baseline suite, extended for K03/K16/K19 int
 
 | Design | Code | Reason |
 |---|---|---|
-| Operations (3 to 5) | Every operation answers `not_built`. Built so far: the types of actions and the normal form of parameters (2.2), the detectors for all facts but attachments, of the rulebook (3.2) the check of a document, the combination of the rules in force and the shipped rules, not yet its lifecycle, the order of the decision (3.1) with the questions to K04, K16 and K19 and the signed decision (3.3), what ends without one (3.4, 3.5) and the database for both (6.2) | Built part by part, the rules before what uses them |
+| Operations (3 to 5) | A declaration can be made, read and withdrawn (3.1 to 3.5). Every other operation answers `not_built`: the execution, the decision about a referral, and the lifecycle and the dry run of rules | Built part by part, the decision before what follows it |
+| The rules of an area (3.2) | Only the shipped rules are in force, in every area. Nothing waits for a person yet: the only one of them that refers is about payments, and those are denied for now | Nobody can propose a rule yet |
+| The filter for personal memory (4) | A declaration that names entries of the memory is refused with `not_built` | It comes with the execution; until then K11 does not take what it would not check |
 | Attachments, inputs of `workflow.start` (2, 3.1) | Their declaration is refused with `not_built` | K11 cannot fetch a content from K09 or read the definition of a workflow yet, and it never decides about something it has not seen |
 | The feature `front.consumer-booking` (3.1) | Not asked | There is no booking action type yet |
 | `record` in the input of the rules (3.2) | Always missing, so every payment is denied | It comes with the first adapter that can read the target |

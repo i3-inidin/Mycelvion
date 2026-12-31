@@ -101,6 +101,8 @@ type Wish struct {
 	Target     string
 	Parameters []byte
 	DataClass  string
+	// Memory are the entries of the personal memory that the tool shall get with the action.
+	Memory []wire.ID
 }
 
 // Attempt names an attempt of a plan step.

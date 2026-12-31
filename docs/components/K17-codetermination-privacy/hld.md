@@ -40,6 +40,7 @@ K17 gives employee representatives, data protection officers and data subjects w
 | Used | Whether a person is known, and their areas | `k02.identity.v1` |
 | Used | Configuration facts | K03 catalogues and policies, K10 catalogue, K16 budgets |
 | Used | Evidence | `k13.evidence.v1` |
+| Used | Checkpoint that proves K17's entries in a proof package | `k13.checkpoints.v1` |
 
 ## 5. Key design decisions
 

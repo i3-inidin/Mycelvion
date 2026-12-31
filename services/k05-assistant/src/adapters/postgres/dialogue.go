@@ -47,6 +47,10 @@ func (s *Store) begin(ctx context.Context, owner conversations.Owner, channel, l
 func (s *Store) Begin(
 	ctx context.Context, owner conversations.Owner, channel, language string,
 ) (conversations.Dialogue, error) {
+	// Without the database the answer cannot be kept, so nobody should work on one.
+	if err := s.database.Read(ctx, func(pgx.Tx) error { return nil }); err != nil {
+		return nil, err
+	}
 	made, err := s.begin(ctx, owner, channel, language)
 	if err != nil {
 		return nil, err

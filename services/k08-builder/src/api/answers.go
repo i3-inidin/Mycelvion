@@ -54,10 +54,10 @@ func New(
 func (a *Answers) Handlers() server.Handlers {
 	return server.Handlers{
 		"listDrafts": a.listDrafts, "createDraft": a.createDraft, "getDraft": a.getDraft,
-		"updateDraft": a.updateDraft, "deleteDraft": a.deleteDraft,
+		"updateDraft": a.updateDraft, "deleteDraft": a.deleteDraft, "publishDraft": a.publishDraft,
 		"getSuite": a.getSuite, "putSuite": a.putSuite,
 		"startTestRun": a.startTestRun, "listTestRuns": a.listTestRuns, "getTestRun": a.getTestRun,
-		"stopTestRun": a.stopTestRun, "getCaseResult": a.getCaseResult,
+		"stopTestRun": a.stopTestRun, "getCaseResult": a.getCaseResult, "reviewCase": a.reviewCase,
 		"callSimulatedTool": a.callSimulatedTool,
 	}
 }

@@ -38,14 +38,14 @@ func (s *Stamps) Relay(log *slog.Logger, send func(context.Context, outbox.Messa
 func (s *Stamps) State(ctx context.Context) (stamps.State, error) {
 	var state stamps.State
 	err := s.store.Read(ctx, func(tx pgx.Tx) (err error) {
-		if state.Checkpoint, err = latest(ctx, tx); err != nil {
+		if state.Checkpoint, err = last(ctx, tx, checkpoints.Which{}); err != nil {
 			return unless(err, checkpoints.ErrNotFound)
 		}
 		state.Stamp, err = stamp(ctx, tx, "ORDER BY epoch DESC, size DESC LIMIT 1")
 		if err := unless(err, stamps.ErrNotFound); err != nil {
 			return err
 		}
-		if state.Since, err = waiting(ctx, tx, state); err != nil {
+		if state.Since, err = waiting(ctx, tx, state.Stamp); err != nil {
 			return err
 		}
 		state.Gap, err = gap(ctx, tx)
@@ -65,20 +65,17 @@ func unless(err, expected error) error {
 	return err
 }
 
-// waiting returns when the first checkpoint was signed that the last time stamp does not cover, or zero.
-func waiting(ctx context.Context, tx pgx.Tx, state stamps.State) (wire.Timestamp, error) {
-	covered := uint64(0)
-	if state.Stamp.Epoch == state.Checkpoint.Epoch {
-		covered = state.Stamp.Size
+// waiting returns when the first checkpoint after a time stamp was signed, or zero. It looks at the next two,
+// because the checkpoint of what a restore has left is younger than the one behind it.
+func waiting(ctx context.Context, tx pgx.Tx, after stamps.Stamp) (wire.Timestamp, error) {
+	var since *time.Time
+	err := tx.QueryRow(ctx, `SELECT min(created) FROM (
+		SELECT created FROM checkpoints WHERE (epoch, size) > ($1, $2) ORDER BY epoch, size LIMIT 2
+	) AS those`, after.Epoch, after.Size).Scan(&since)
+	if err != nil || since == nil {
+		return wire.Timestamp{}, err
 	}
-	var since time.Time
-	err := tx.QueryRow(ctx,
-		"SELECT created FROM checkpoints WHERE epoch = $1 AND size > $2 ORDER BY size LIMIT 1",
-		state.Checkpoint.Epoch, covered).Scan(&since)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return wire.Timestamp{}, nil
-	}
-	return wire.At(since), err
+	return wire.At(*since), nil
 }
 
 // gap returns the gap that has not ended, or nil.
@@ -95,11 +92,14 @@ func gap(ctx context.Context, tx pgx.Tx) (*stamps.Gap, error) {
 	return &stamps.Gap{From: wire.At(began), Reason: stamps.Reason(reason)}, nil
 }
 
-// Covering implements stamps.Register.
+// Covering implements stamps.Register. Of an epoch that has ended only the part that came back can still be
+// proven, so a time stamp over more than that counts for its own checkpoint alone.
 func (s *Stamps) Covering(ctx context.Context, of checkpoints.Tree) (stamps.Stamp, error) {
 	var found stamps.Stamp
 	err := s.store.Read(ctx, func(tx pgx.Tx) (err error) {
-		found, err = stamp(ctx, tx, "WHERE epoch = $1 AND size >= $2 ORDER BY size LIMIT 1", of.Epoch, of.Size)
+		found, err = stamp(ctx, tx, `WHERE epoch = $1 AND size >= $2 AND (size = $2 OR NOT EXISTS (
+			SELECT FROM closed c WHERE c.epoch = stamps.epoch AND stamps.size > coalesce(c.restored, 0)))
+			ORDER BY size LIMIT 1`, of.Epoch, of.Size)
 		return err
 	})
 	if err != nil {

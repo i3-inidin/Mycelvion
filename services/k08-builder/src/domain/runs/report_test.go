@@ -52,6 +52,49 @@ func TestTheReportDecidesTheRun(t *testing.T) {
 	}
 }
 
+// rated returns the tests of a case whose only check a judge has given these points; 4 are enough.
+func rated(about string, points ...int) []Test {
+	check := suites.Check{Kind: suites.Rubric, Rubric: "Short", Threshold: 4}
+	open := grading.Finding{Result: grading.Inconclusive, Checks: []grading.Checked{{Check: "rubric"}}}
+	made := make([]Test, len(points))
+	for index, score := range points {
+		found := open.With(check, 0, grading.Opinion{Score: score})
+		made[index] = Test{Case: about, Number: index + 1, State: Ended, Finding: &found}
+	}
+	return made
+}
+
+func TestADecisionCountsForAllTestsOfItsCase(t *testing.T) {
+	plan := planOf(
+		suites.Case{ID: "checked", Severity: suites.Should}, suites.Case{ID: "rated", Severity: suites.Should},
+	)
+	for name, each := range map[string]struct {
+		checked string
+		points  []int
+		// want is the state before a decision, passed and failed the states after it.
+		want, passed, failed State
+	}{
+		"points close together":        {"ppp", []int{4, 3, 4}, Passed, "", ""},
+		"the decision counts":          {"ppf", []int{5, 2, 5}, Review, Passed, Failed},
+		"enough points in either case": {"ppp", []int{2, 5}, Review, Passed, Passed},
+		"no decision would help":       {"fff", []int{5, 2, 5}, Failed, "", ""},
+	} {
+		tests := slices.Concat(ofCase("checked", each.checked), rated("rated", each.points...))
+		run := Run{State: Running, Plan: plan}.judged(tests)
+		if run.State != each.want {
+			t.Errorf("%s: %s with %+v", name, run.State, run.Report)
+		}
+		for result, want := range map[CaseResult]State{CasePassed: each.passed, CaseFailed: each.failed} {
+			about := run.Report.about("rated")
+			about.Result, about.Review = result, &Decided{Decision: Decision{Result: result}}
+			run.Report.Score = run.Report.points(false)
+			if got := run.Report.verdict(); want != "" && got != want {
+				t.Errorf("%s, decided as %s: %s with %+v", name, result, got, run.Report)
+			}
+		}
+	}
+}
+
 func TestAReportHasOnlyTheResultsOfHiddenCases(t *testing.T) {
 	plan := planOf(
 		suites.Case{ID: "open", Severity: suites.Must, Origin: suites.Author},
