@@ -14,7 +14,7 @@
 # retention: retention class of the type's personal parts (K13 LLD 2.3); types without it use "standard".
 #   An installation may assign another class per type and change the periods.
 contract: k13.event-types.v1
-version: 0.49.0
+version: 0.50.0
 licence: AGPL-3.0-only
 retention_classes:
   short: { period: P1Y, note: "From the end of the calendar year" }
@@ -682,19 +682,36 @@ types:
       audience_size: { type: number }
       delivered: { type: number }
       confirmed: { type: number }
-  k07.run:
+  k07.hook:
     version: 1
+    writers: [k07]
+    fields:
+      app: { type: short_text }
+      event_type: { type: short_text }
+      event_hash: { type: hash, note: "hash of the identifier that the app gave the event" }
+      content_hash: { type: hash }
+      run: { type: id, note: "run that the event has started" }
+  k07.run:
+    version: 2
     writers: [k07]
     fields:
       run: { type: id }
       definition: { type: short_text }
       version: { type: short_text }
-      change: { type: code, values: [started, step_done, task_created, task_completed, ended] }
+      definition_hash: { type: hash, note: "hash of the manifest in K04" }
+      change: { type: code, values: [started, step_started, step_done, step_failed, task_created, task_completed, task_ended, ended] }
+      trigger: { type: id, note: "event or declaration that started the run without its person" }
+      inputs_hash: { type: hash }
       step: { type: short_text }
-      outcome: { type: short_text }
+      attempt: { type: number }
+      task: { type: id }
+      outcome: { type: short_text, note: "what a person has decided, or timed_out" }
       binding_hash: { type: hash, note: "for decision tasks: hash of the bound content (K07 LLD 3.1)" }
       reason_hash: { type: hash }
+      values_hash: { type: hash, note: "what a person has filled in" }
       state: { type: code, values: [running, waiting, completed, failed, cancelled] }
+      error: { type: code, note: "code of the error that ended the step or the run" }
+      origin: { type: code, note: "code of its first cause in another component" }
   k08.test-run:
     version: 1
     writers: [k08]

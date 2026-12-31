@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
+| **Version** | 31 Dec 2026, draft 0.7 (what a definition says and what is checked before it is registered 2, 2.1; who starts runs and completes tasks 3, 3.1; texts and structured values 4; errors 6); draft 0.6 (the engine as a program that is not ours, 7; deviations of the code, 9); draft 0.5 (hand-over hooks from K01 front, 3.2, ADR-0029; campaigns, surveys and attestation 5.1; workflow starts by agents) |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence type `k07.run` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k07-workflow.openapi.yaml`](../../../contracts/k07-workflow.openapi.yaml) with [`k07-workflow.schemas.yaml`](../../../contracts/k07-workflow.schemas.yaml), [`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml), [`k07-errors.yaml`](../../../contracts/k07-errors.yaml), [`k07-events.asyncapi.yaml`](../../../contracts/k07-events.asyncapi.yaml); evidence types `k07.run`, `k07.hook`, `k07.campaign` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -39,49 +39,94 @@ A definition is YAML that validates against [`k07-definition.schema.yaml`](../..
 ```yaml
 name: invoice-intake
 version: 1.2.0
-purpose: payment-run
-inputs: { invoice: { type: string, pattern: "^INV-[0-9]+$" } }
+purpose: act-on-behalf
+inputs:
+  invoice: { type: string, pattern: "^INV-[0-9]+$", title: Invoice }
+schemas:
+  invoice:
+    type: object
+    required: [creditor, amount_cents, currency]
+    properties:
+      creditor: { type: string, pattern: "^CR-[0-9]{6}$" }
+      amount_cents: { type: integer, minimum: 1 }
+      currency: { type: string, enum: [EUR, USD] }
 steps:
   - id: extract
     kind: agent
-    agent: invoice-reader
-    input: "inputs.invoice"
-    extraction_schema: { $ref: "#/schemas/invoice" }   # structured extraction (K06 4.1)
-  - id: check
+    agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
+    scopes: ["read:knowledge"]
+    input: "'Read the invoice ' + inputs.invoice"
+    extraction_schema: { $ref: "#/schemas/invoice" }   # structured extraction (K06 LLD 4.1)
+  - id: small
     kind: condition
     when: "steps.extract.output.amount_cents <= 500000"
     then: create
-    else: escalate
+    else: check
+  - id: check
+    kind: task
+    title: Approve an invoice of more than 5,000
+    assignee: { group: accounts-payable }
+    preview: create
+    outcomes: [approve, reject]
+    timeout: P2D
+    decision: { binds_to: [preview], four_eyes: true, reason_required: true }
+  - id: approved
+    kind: condition
+    when: "steps.check.outcome == 'approve'"
+    then: create
+    else: end
   - id: create
     kind: action
+    agent: a-7k2m9x4q8w1e6r5t3y0u2i7o9p
+    scopes: ["write:target/payment"]
     action_type: payment.create
-    params: "{'invoice': inputs.invoice, 'amount_cents': steps.extract.output.amount_cents, 'currency': steps.extract.output.currency, 'creditor': steps.extract.output.creditor}"
-  - id: escalate
-    kind: task
-    assignee: { group: accounts-payable }
-    form: { $ref: "#/schemas/review" }
-    timeout: P3D
+    tool: erp-gateway
+    target: erp:company-01
+    params: "{'invoice': inputs.invoice, 'creditor': steps.extract.output.creditor, 'amount_cents': steps.extract.output.amount_cents, 'currency': steps.extract.output.currency}"
 ```
+
+After a step the run goes on with the step below, or with the one that `next` names. A `condition` goes on with `then` or `else`; a `task` or a `wait` whose time is over with `else`, and without it the run fails. Each of them names a later step or `end`, so every run comes to its end.
 
 | Step kind | Effect |
 |---|---|
-| `agent` | Starts a K06 session in mode `workflow`; output is the session's answer, or a structured object if `extraction_schema` is set |
-| `action` | Declares a K11 action on behalf of the run's person; K11 decides, asks for approval if the rulebook requires it, issues the token and executes |
-| `task` | A person task (input form or decision) for a person or group in the area; completes on submit or times out |
+| `agent` | Starts a K06 session in mode `workflow`; output is the session's answer, or a structured object if `extraction_schema` is set. The step names the agent to which the person has delegated, and the scopes it needs |
+| `action` | Declares a K11 action on behalf of the run's person; K11 decides, asks for approval if the rulebook requires it, issues the token and executes. It names an agent and scopes as well, because only agents have delegations |
+| `task` | A person task (input form or decision) for a person or group in the area; completes on submit or times out. `shows` names what the person sees for it: the inputs of the run, outputs of earlier steps |
 | `condition` | CEL expression on inputs and step outputs; chooses the next step |
-| `wait` | Timer (ISO 8601 duration) or an event with a CEL filter |
-| `notify` | Message to people through K01; text from a template, never from untrusted output |
+| `wait` | Timer (ISO 8601 duration) or an event of an app with a CEL filter, then with a `timeout` |
+| `notify` | Message to people through K01; text from a template of the definition, never from untrusted output |
 | `campaign` | Company-wide message to every member of a group, with optional per-member confirmation, reminders and aggregated progress (5.1) |
 
-Limits: at most 50 steps, no loops except `retry` per step (max 5), run duration ≤ 90 days.
+Limits: at most 50 steps, no loops, run duration ≤ 90 days. An `agent` or `action` step may ask for one second attempt after a failed one (`retry: 1`), as far as ADR-0034 allows it.
+
+### 2.1 Checks
+
+`registerDefinition` takes the YAML, checks it, registers it as a version in K04 and asks for its admission. K04 also takes manifests of workflows from others and knows only the schema. Therefore K07 checks every version again when it loads it for the first time, and starts nothing with one that does not pass.
+
+| What | Rule |
+|---|---|
+| Text | One YAML document with nothing but maps, lists, texts, numbers and booleans: no anchors, tags or names that occur twice. K04 keeps it as canonical JSON (RFC 8785); its hash is that of the manifest |
+| Schema | `k07.definition.v1`; a member that it does not know is refused |
+| Order | IDs of steps are unique, every `next`, `then` and `else` names a later step or `end`, and every step can be reached |
+| Names | Schemas, forms and templates exist, and the places in a template have a value each, in every language the same |
+| Expressions | They compile, give what the step needs (a truth value, a text, a map) and read only what is declared. What a run may have gone past is read only by an expression that asks `has(…)` first |
+| Texts | Those that agents or people have written appear in no condition, no filter and no message (4) |
+| Tasks | `shows` names inputs or earlier steps that have an output. What a decision binds is shown: inputs or outputs through `shows`, the action through `preview`. The parameters of that later action read only what is there when the task is created |
+| Time | No duration is longer than 90 days |
+| Purpose | K03 knows it in the installation, and it is for actions (path H) |
+| Trigger | A definition for hand-overs has no inputs of its own and only waits and tasks for groups (3.2) |
+
+A definition that fails is refused with all places that are wrong (`k07.invalid.definition`).
 
 ---
 
 ## 3. Whose run
 
+- **Starting** needs the right `workflow.start` on the definition (K03; target of kind `workflow` with the owner of the entry in K04). By default only the owner has it; an area gives it to others with a rule, e.g. to a group.
 - A run belongs to exactly one person: the starter in K01, or the owner of the trigger. Trigger-started runs need that person's standing delegation for the workflow's agents and action types and a standing order the person signed for the workflow's trigger. **Each step is a mandate** (`workflow_step`, ADR-0020): K07 asks K02 for the task grant of that step (≤ 1 h), declaring the scopes the step definition names; the agent or K07 files the step's task plan and obtains single-use step tokens; K07 closes the grant when the step completes.
 - Action steps run under the step's signed plan; where K07 itself calls a crossing, it does so as intermediary (outer `act`, K02 5.4) with the step token, and K03 sees the run's person as principal.
 - A `task` for another person is that person's own decision in their own session; it is not a delegation. If it approves a K11 action, it is a K11 approval (`approve` in K03).
+- A task for a group is for everybody whom K03 lets complete it (`task.complete` on the group, by default its members). The first one who completes it has done it for all. No agent completes a task, whoever it acts for (K03 baseline).
 - Every start path (K01 start, "run now", K06 trigger, inbound hook, and an agent session declaring the K11 action type `workflow.start`, K06 LLD 2.2) passes the same checks: definition admitted (K04), no K14 halt in scope, valid delegation. Each `action` step is checked again by K03 and K11 when it runs, not only when the run started.
 
 ### 3.1 Decision tasks (ADR-0019)
@@ -89,10 +134,13 @@ Limits: at most 50 steps, no loops except `retry` per step (max 5), run duration
 A `task` step may contain a `decision` block ([`k07-definition.schema.yaml`](../../../contracts/k07-definition.schema.yaml)):
 
 ```yaml
-  - id: approve-payment
+  - id: approve_payment
     kind: task
+    title: Approve a payment
     assignee: { group: accounts-payable }
-    form: { $ref: "#/schemas/review" }
+    shows: [inputs, extract]
+    preview: create
+    form: { $ref: "#/forms/review" }
     outcomes: [approve, reject]
     timeout: P2D
     decision:
@@ -101,18 +149,18 @@ A `task` step may contain a `decision` block ([`k07-definition.schema.yaml`](../
       reason_required: true
 ```
 
-- **Binding:** when the task is created, K07 computes a hash over the parts named in `binds_to`. `outputs` covers the outputs of earlier steps that the task shows. `preview` covers the K11 action preview with its parameters already evaluated. The hash is stored with the task and shown in K01; completion is refused with `k07.conflict.binding_changed` if the hash no longer matches. A step after the task uses the bound values, never values evaluated again later.
+- **Binding:** when the task is created, K07 computes a hash over the parts named in `binds_to`. `outputs` covers the outputs of earlier steps that the task shows. `preview` covers the K11 action preview with its parameters already evaluated. The hash is stored with the task and given out only together with the content (`getTask`), so nobody decides without having it in front of them; completion is refused with `k07.conflict.binding_changed` if the hash no longer matches. A step after the task uses the bound values, never values evaluated again later.
 - **Frozen selection:** if the next action works on a set of objects (e.g. a query), the set is resolved into ids before the task is created and is part of the preview. Objects that appear later are not covered.
 - **Four eyes:** with `four_eyes: true`, the run's person and every person who completed an earlier decision task of the same run cannot complete the task (`k07.forbidden.four_eyes`).
 - **Reason:** with `reason_required: true`, completion needs a `reason` (≤ 2,000 characters). K07 stores the reason with the task; `k07.run` records its hash and the binding hash.
-- **Expiry:** an undecided task ends at `timeout` as `timed_out`; the run takes the `else` path or ends. It never counts as approved.
+- **Expiry:** an undecided task ends at `timeout` as `timed_out`; the run takes the `else` path or fails (`k07.conflict.time_over`). It never counts as approved.
 
 ### 3.2 Hand-over hooks from K01 front (ADR-0027, ADR-0029)
 
-Front conversations (chat, mail, form, agent endpoint, calls) are handed to people by K01, not by the front agent (K01 LLD part 2, 4 step 6). K01 posts event `k01.handover` ([`k01-events.asyncapi.yaml`](../../../contracts/k01-events.asyncapi.yaml)) to the hook intake `/v1/hooks/k01-front` over mTLS with the `k01-front` or `k01-voice` certificate; no other sender is accepted for this event type. Each front agent has one admitted hand-over definition with trigger `k01.handover` and its front's handle as filter.
+Front conversations (chat, mail, form, agent endpoint, calls) are handed to people by K01, not by the front agent (K01 LLD part 2, 4 step 6). K01 posts event `k01.handover` ([`k01-events.asyncapi.yaml`](../../../contracts/k01-events.asyncapi.yaml)) to the hook intake `/v1/hooks/k01-front` over mTLS with the `k01-front` or `k01-voice` certificate; no other sender is accepted for this event type. Each front agent has one admitted hand-over definition; it names the event and the handle of the front (`trigger: { event: k01.handover, front: support }`).
 
 - The definition may contain only `task` steps for groups of the service account's user list, and `wait` steps. Such a run acts for nobody: it shows a case to people. It therefore needs no standing delegation and no standing order, and belongs to the service account's owner (accountable, ADR-0025). K07 refuses to bind the trigger `k01.handover` to a definition with an `agent` or `action` step.
-- Inputs: the event's data (conversation, channel, front, level, bound reference, reason, agent note with flag `untrusted_input`, contact for the answer, and for calls the hand-over kind and the transcript reference with consent only).
+- Inputs: the definition names none, they are the event's data (conversation, channel, front, level, bound reference, reason, agent note with flag `untrusted_input`, contact for the answer, and for calls the hand-over kind and the transcript reference with consent only).
 - What the person then does (answer the customer, change a contract) runs in their own session under their own rights.
 - Hooks are de-duplicated by conversation and reason; K14 halts of the front agent do not stop hand-over runs, because they are the way out of a halted agent.
 
@@ -123,6 +171,8 @@ Front conversations (chat, mail, form, agent endpoint, calls) are handed to peop
 - Step outputs are stored in Temporal history encrypted with the `k07.data` key (K18), deleted 30 days after the run ends; long-term traces live in K13 and K12.
 - Each output carries the flags of the session that produced it. An `agent` step that receives outputs starts its K06 session with those flags set. Structured extraction outputs carry no `untrusted_input`.
 - CEL expressions read only structured values; free text from untrusted outputs can be passed only as a reference, never into `notify` templates or action parameters marked as content.
+- **Structured** are numbers, booleans and strings with a list of values, a format or a pattern for the whole text. **Free text** is what an agent answers without `extraction_schema`, what a person writes into a form, and an input without such a limit. It can only be handed on as a whole: to an agent, with its flags, or to a person in a task. K07 refuses a definition that reads it anywhere else (2.1).
+- What another person than the one of the run has written comes to an agent like a request from somebody else, with `untrusted_input`.
 
 ---
 
@@ -145,7 +195,7 @@ A `campaign` step reaches every member of a group (resolved transitively by K02)
 
 - **Right:** the run's person needs `notify.broadcast` on the audience group (K03, granted to a role such as internal communications in the area tier). Agents never start campaigns on their own; a campaign is a workflow a person starts.
 - **Delivery:** K01 queues one message per member and channel and sends with throttling (`rate_per_minute`, Teams and mail limits, K01 LLD 5). Text comes only from the template and structured inputs, never from agent output.
-- **Member task (optional):** each member confirms ("read and understood", "training done") in K01. Confirmations are collected and handed to the customer's LMS or HR system as one action per batch (`record_to`, e.g. a package type `lms.attestation`), under purpose `compliance-attestation` (GDPR Art. 6(1)(c)). They are never kept in K15 or K16; K07 keeps only counts.
+- **Member task (optional):** each member confirms ("read and understood", "training done") in K01. Confirmations are collected and handed to the customer's LMS or HR system as one action per batch (`record_to`, e.g. a package type `lms.attestation`; it names agent, scopes, tool and target like an `action` step), under purpose `compliance-attestation` (GDPR Art. 6(1)(c)). They are never kept in K15 or K16; K07 keeps only counts.
 - **Reminders** go only to members without confirmation, at the listed intervals, until the deadline.
 - **Progress** is aggregated (delivered, confirmed, open), shown to the run's person per group of at least 5 people; individual non-confirmation lists go only to the record system, where its own access rules apply.
 - **Surveys (decision D3 = A):** a survey is a campaign with a `link` to the connected survey tool. Mycelvion sends invitations and reminders and tracks delivery only; it never receives or stores answers, and the link carries no personal token, so answers cannot be joined to evidence. Reminders then go to everyone until the deadline, or the survey tool reports completion counts only.
@@ -157,11 +207,16 @@ A `campaign` step reaches every member of a group (resolved transitively by K02)
 
 | Code | Meaning |
 |---|---|
-| `k07.invalid.definition` | Definition fails the schema or CEL compilation |
+| `k07.invalid.definition` | Definition fails one of the checks of 2.1 |
+| `k07.invalid.expression` | An expression gives no value that its step can use; the run has ended |
 | `k07.forbidden.not_admitted` | Definition version not admitted |
 | `k07.forbidden.delegation` | No standing delegation for a trigger-started run |
 | `k07.invalid.hook_signature` | Inbound hook not verified |
 | `k07.conflict.task_done` | Task already completed |
+| `k07.conflict.task_ended` | The time of the task is over, or its run has ended |
+| `k07.conflict.run_ended` | The run has ended already |
+| `k07.conflict.time_over` | A run has ended because something did not happen in the time that the definition gives |
+| `k07.conflict.registered` | K04 does not take this version of a definition |
 | `k07.conflict.binding_changed` | Bound content changed since the task was created |
 | `k07.forbidden.four_eyes` | The caller may not decide this task (run's person or earlier decider) |
 
@@ -188,4 +243,5 @@ Tests: replay determinism of the interpreter, each step kind, decision binding (
 
 | Topic | Design | Code | Reason |
 |---|---|---|---|
+| Starts by triggers of K06 | A trigger starts a workflow (3) | None | `k06.runtime.v1` knows only agents as what a trigger starts. An agent that a trigger has started can declare `workflow.start` |
 | Instances of the engine | 2 (7) | 1 | The second one finds the first only through the network of the installation, in which its own protocol has no place. While the engine is away no run goes on; afterwards each goes on where it was |

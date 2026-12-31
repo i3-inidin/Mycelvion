@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k13-event-types.operations.yaml contracts/k13-event-types.yaml by tools/contracts/generate.py",
  "contract": "k13.event-types.v1",
- "version": "0.49.0",
+ "version": "0.50.0",
  "consumers": [],
  "retention_classes": {
   "short": "P1Y",
@@ -624,8 +624,18 @@
    "persons": ""
   },
   {
-   "type": "k07.run",
+   "type": "k07.hook",
    "version": 1,
+   "writers": [
+    "k07"
+   ],
+   "retention": "standard",
+   "fields": "type.k07.hook",
+   "persons": ""
+  },
+  {
+   "type": "k07.run",
+   "version": 2,
    "writers": [
     "k07"
    ],
@@ -3511,6 +3521,29 @@
     },
     "additionalProperties": false
    },
+   "type.k07.hook": {
+    "type": "object",
+    "properties": {
+     "app": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "event_type": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "event_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "content_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
+     "run": {
+      "$ref": "#/$defs/common.Id"
+     }
+    },
+    "additionalProperties": false
+   },
    "type.k07.run": {
     "type": "object",
     "properties": {
@@ -3525,19 +3558,37 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
      },
+     "definition_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
      "change": {
       "type": "string",
       "enum": [
        "started",
+       "step_started",
        "step_done",
+       "step_failed",
        "task_created",
        "task_completed",
+       "task_ended",
        "ended"
       ]
+     },
+     "trigger": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "inputs_hash": {
+      "$ref": "#/$defs/common.Hash"
      },
      "step": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][!-?A-~]{0,63}$"
+     },
+     "attempt": {
+      "type": "number"
+     },
+     "task": {
+      "$ref": "#/$defs/common.Id"
      },
      "outcome": {
       "type": "string",
@@ -3549,6 +3600,9 @@
      "reason_hash": {
       "$ref": "#/$defs/common.Hash"
      },
+     "values_hash": {
+      "$ref": "#/$defs/common.Hash"
+     },
      "state": {
       "type": "string",
       "enum": [
@@ -3558,6 +3612,14 @@
        "failed",
        "cancelled"
       ]
+     },
+     "error": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+     },
+     "origin": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
      }
     },
     "additionalProperties": false
