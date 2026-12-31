@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.22 (agents and reviews built, connections to the database 7.1, deviations 12; tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
+| **Version** | 31 Dec 2026, draft 0.23 (who belongs to a group 3.6, requests of people 3.7; agents and reviews built, connections to the database 7.1, deviations 12; tables of agents 3.2, whoever exchanges for an agent 5.4, changes that people make 7.2, rules for agents 7.3, administrators 9; agents, delegations and runtimes moved to part 5; facts for decisions about agents 3.5; roles by groups 3.4; descriptions of the units 7.1; findings for K21 7.2; reconciler as built 6.3, who keeps a person 6.2, how long a cut-off takes 6.4; SCIM as built 6.1, choice of the unit 7.1; people behind the IDs of a source 3.1, user context of a person without an agent 5.6; sessions, part 4, 4; way of a sign-in, part 4, 3; allowed groups 6.2; connection to the IDM built, part 4; tokens of components built: claims 4.1, checks 5.4, signature before entry 7.2, services 7.3; directory built: names 3.1, tables 3.2, areas 3.3, cut-off list 6.4, units 7.1, outbox 7.2, configuration 7.3, halts 7.4, deviations 12; crossings without K20 in 5.6, ADR-0033; external parties and partners; manager fact, ADR-0026; service accounts, part 3; personal instances, owner reassignment 6.5, area moves 3.3) |
 | **Part 2** | [lld-task-plans.md](lld-task-plans.md): mandates, task plans, step tokens, standing orders, order keys |
 | **Part 3** | [lld-service-accounts.md](lld-service-accounts.md): service accounts for organisational agents (ADR-0025) |
 | **Part 4** | [lld-sign-in.md](lld-sign-in.md): connection to the customer's IDM, what its administrator sets up, the way of a sign-in |
 | **Part 5** | [lld-agents.md](lld-agents.md): agents, delegations, runtimes, the checks at every exchange for an agent |
 | **HLD** | [hld.md](hld.md) |
-| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml), [`k02-scim.openapi.yaml`](../../../contracts/k02-scim.openapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
+| **Contracts** | [`k02-identity.openapi.yaml`](../../../contracts/k02-identity.openapi.yaml), [`k02-identity.plans.yaml`](../../../contracts/k02-identity.plans.yaml), [`k02-identity.groups.yaml`](../../../contracts/k02-identity.groups.yaml), [`k02-identity.data-requests.yaml`](../../../contracts/k02-identity.data-requests.yaml), [`k02-access-token.schema.yaml`](../../../contracts/k02-access-token.schema.yaml), [`k02-events.asyncapi.yaml`](../../../contracts/k02-events.asyncapi.yaml), [`k02-errors.yaml`](../../../contracts/k02-errors.yaml), [`k02-configuration.schema.yaml`](../../../contracts/k02-configuration.schema.yaml), [`k02-scim.openapi.yaml`](../../../contracts/k02-scim.openapi.yaml); evidence types `k02.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
 ---
 
@@ -78,7 +78,7 @@ Every identity has a **pseudonym** that is the only name used outside K02:
 | Service account (organisational agent, [part 3](lld-service-accounts.md)) | `sa-` + 26 characters | `sa-…` |
 | External party (one conversation with a front agent, ADR-0027) | `x-` + 26 characters | `x-…` |
 
-Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names lives only in K02's directory. Display name, user name and e-mail are one document, sealed with a data key of `k02.data` that only this person has; K18 wraps the key, and the database holds it only wrapped. A keyed fingerprint beside them shows whether they have changed, so that a comparison (6.3) opens nobody's names. Erasure of a person (K17) destroys the wrapped key, the names with everything that finds or compares them, and the IDM's subject; the pseudonym stays as a tombstone so that evidence entries remain verifiable.
+Pseudonyms are random, never derived from names or IDM IDs, and never reused. A person is mapped by the IDM's **immutable subject** only: Entra ID `oid` with `tid`, Google `sub`, generic OIDC `sub` only where the provider documents it as immutable, AD `objectGUID`, LDAP `entryUUID` (both through Keycloak, 6.2). E-mail, UPN and DN are never the key; a changed subject is a new person, so a reassigned address cannot inherit someone's delegations. The mapping to real names lives only in K02's directory. Display name, user name and e-mail are one document, sealed with a data key of `k02.data` that only this person has; K18 wraps the key, and the database holds it only wrapped. A keyed fingerprint beside them shows whether they have changed, so that a comparison (6.3) opens nobody's names. Of a person whom K17 has had erased only the pseudonym stays, as a tombstone (3.7), so that evidence entries remain verifiable.
 
 **People a source names.** The rights that a connector of K09 reads name people by their ID at the IDM. K09 asks `POST /v1/people/lookups` for their pseudonyms, with its certificate and the purpose `system.ingest`, and names the IDM connection. K02 answers only for people it knows and has not erased; somebody missing becomes no reader. K09 is the only consumer, because the answer ties an external ID to a pseudonym.
 
@@ -161,6 +161,35 @@ A token says who asks and what they name. `getFacts` says whether all of it stil
 - **Open** is a step whose plan is neither closed nor past its deadline, for which a token was issued, and whose end K02 does not know yet. Before K02 signs a plan it asks K03 about every step ([part 2](lld-task-plans.md), 4). No step exists then, so K03 does not ask back for one.
 - The group of the users of a service account stands among the groups of these people, so that a rule can compare the two.
 - An answer may be used for ten seconds. An event about a person or a cut-off ends that sooner.
+
+### 3.6 Who belongs to a group
+
+Some messages and tasks are for everybody in a group, such as an approval in a workflow (K07 LLD 5.1) or a message about an incident to the administrators of an area. `listGroupMembers` names these people by pseudonym, for one area and at most 500 at a time.
+
+| Unit | Purpose | For |
+|---|---|---|
+| `k07` | `system.group-members` | Messages and tasks of a workflow, after K03 has decided about the person who started it |
+| `k01` | `system.messages` | Its own messages to the people who have a role |
+
+- The name of the group is one of those in the facts (3.5): the identifier at the IDM, or a role. A role that the configuration gives (3.4) counts only in its area, and only over the groups that it names.
+- Only active people are in the list. A role can have nobody; the list is empty then. A group in which K02 knows nobody of the area is not found, because K02 does not know which other groups there are.
+- Every other unit and every other purpose is refused, also the units of K01 that face the outside. K02 cannot see whether K01 asks about anything else than a role, and it writes no entry, as with the other facts.
+
+### 3.7 Requests of people
+
+K02 is a holder of personal data (`k17.holders.v1`). The unit `k02-token` hears of every request of a person from K17 and confirms it; what all holders do alike is in [`go-privacy`](../../../libs/go-privacy/README.md).
+
+| Request | What K02 does |
+|---|---|
+| Access | K17 fetches with `exportPerson`: the directory entry with the opened names, the sessions, and the agents that the person answers for or has reviewed, with their own reviews. Only somebody erased gets nothing; who has left still gets their entry |
+| Erasure | One transaction: names, their key and everything that finds or compares them, the subject at the IDM, groups, areas, sessions, answers remembered for repeated requests, and the mention as manager of others are gone. The state is `erased`, and a cut-off ends all tokens (6.4) |
+| Rectification, objection | K02 leaves it to the controller: names, groups and the manager are corrected at the organisation's IDM, and K02 takes them over |
+
+- **Proof.** An erasure counts only with its entry `k02.person` (change `erased`, source `k17`), after the entries of everything that has happened to the person before. Without K13 the person stays as they are, and K02 tries again. The others then hear `k02.person.deprovisioned` with `erased`, and the cut-off.
+- **The tombstone.** Agents and reviews go on naming the pseudonym, because they prove who has decided. An agent of somebody who was erased is blocked like that of anybody who has left (3.5).
+- **Still at the IDM.** K02 does not know any more whom it has erased. If the IDM still names this person with a push, a listing or a sign-in, they come in as somebody new with another pseudonym. Whoever is not to come back has to be removed at the IDM first.
+- **Backups.** The wrapped key of the names is in the same database as the names. A backup from before the erasure therefore still has both, until it expires; whoever restores it has to erase the people again whose entries `erased` the evidence chain has since then.
+- K02 is ready without K17, which needs the tokens of K02 first (I-23). Requests wait.
 
 ---
 
@@ -367,7 +396,7 @@ Moved to [part 5](lld-agents.md), 1.
 
 Callers check the name `k02`, so they need one address for everything they ask K02. All three units share the directory's database and its outbox (7.2). `MYCELVION_K02_UNIT` names the unit an instance is: `token`, which it is without the setting, `directory` or `reconciler`. Each unit has a description of its own, `unit.json` and `unit.<part>.json` (contract `k18.unit.v1`).
 
-`k02-token` also asks K03 about administrators and K04 about admissions ([part 5](lld-agents.md), 4). Both need tokens of K02 before they are ready, so K02 is ready without them (I-23); only what needs their answer halts. Such a question holds a connection to the database, and K03 asks K02 back about the person, which needs another one. So four of these changes run at a time in an instance, and it does not start with fewer than eight connections.
+`k02-token` also asks K03 about administrators and K04 about admissions ([part 5](lld-agents.md), 4), and carries out the requests of people that K17 sends (3.7). All three need tokens of K02 before they are ready, so K02 is ready without them (I-23); only what needs their answer halts. Such a question holds a connection to the database, and K03 asks K02 back about the person, which needs another one. So four of these changes run at a time in an instance, and it does not start with fewer than eight connections.
 
 Performance target: token exchange p95 ≤ 30 ms without K18 latency, ≤ 60 ms with; 500 exchanges/s per instance (small profile: 50/s). Lookups go to the database by their key, so a revocation holds for the next request. Should the target need a cache, it is one of ≤ 10 s that drops an entry as soon as a revocation says so (PostgreSQL `LISTEN/NOTIFY`).
 
@@ -447,6 +476,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | L02-6 | Transaction Tokens (IETF draft) for internal propagation | Watch; adopt when it becomes an RFC, mapping `act` and `del` |
 | L02-11 to L02-13 | How a step ended, budget for a plan ([part 2](lld-task-plans.md), 11); rights of a service account ([part 3](lld-service-accounts.md), 7) | See there |
 | L02-14 | For whom an agent works in the tests of K08 (`environment: test`): there is no person who has delegated, and a test must not act for a real one | A service account of the fixture area whose only user is the component K08; it needs an addition to ADR-0025. Until then a deployment for tests answers `not_built` |
+| L02-16 | How long K02 keeps the names of people who have left. Nothing says so, and without a request of the person they stay for ever | Erase them 90 days after `deprovisioned`, like a request of the person but on K02's own account, unless K17 says that a legal hold keeps them. The period is a decision of the controller |
 | L02-15 | Nobody is told that a review of an agent becomes due; K02 only stops the agent when it is overdue | A finding two weeks before, which K21 turns into a task of the responsible person |
 
 ---
@@ -456,6 +486,7 @@ K02 asks K14 for no halt state. An administrator must be able to sign in to end 
 | Difference to the design | Why | Until |
 |---|---|---|
 | Only people, their areas, the cut-off list, tokens of components, the sign-in, sessions, and agents with their reviews are built; every other operation answers `501 k02.unavailable.not_built`, and so does `getFacts` about a delegation, a step, a runtime or a requester (3.5) | One piece after the other | The stage of the operation (ADR-0032) |
+| An access request brings no delegations, standing orders and order keys, and an erasure ends none (3.7) | There are none yet | They are built |
 | `token` refuses tokens of the IDM, `actor_token`, `plan_step` and `retry_of` with the reason `not_built` | They come with Teams, with intermediaries and with agents | They are built |
 | The contract already describes service accounts, delegations, deployments, runtimes, grants and plans as parts 2, 3 and 5 say; the operations answer `not_built` until the piece of each exists | The contract comes first (I-21), and K03, K05, K06, K07 and K11 build on it | They are built |
 | SCIM answers for people only; the operations for groups do not exist yet | One piece after the other | They are built |

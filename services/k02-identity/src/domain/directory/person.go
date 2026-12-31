@@ -61,6 +61,8 @@ const (
 	SCIM      Source = "scim"
 	SignIn    Source = "jit"
 	Reconcile Source = "reconcile"
+	// Request is what a person has asked for over K17. It changes who keeps the person current for nobody.
+	Request Source = "k17"
 )
 
 // Subject identifies a person at an IDM. The ID never changes there and is never given to somebody

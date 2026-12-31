@@ -55,10 +55,10 @@ func openLister(t *testing.T) *lister {
 const makeDue = "UPDATE comparison SET due = clock_timestamp()"
 
 // execute changes something in the database of K02.
-func execute(t *testing.T, inside *store.Store, statement string) {
+func execute(t *testing.T, inside *store.Store, statement string, arguments ...any) {
 	t.Helper()
 	err := inside.Write(t.Context(), func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), statement)
+		_, err := tx.Exec(t.Context(), statement, arguments...)
 		return err
 	})
 	if err != nil {

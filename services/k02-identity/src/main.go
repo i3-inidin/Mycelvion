@@ -15,6 +15,7 @@ import (
 	settings "github.com/i3-inidin/Mycelvion/libs/go-service/config"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
+	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
@@ -86,11 +87,14 @@ type parts struct {
 	address     string
 	chain       *evidence.Writer
 	keys        *keys.Service
+	names       *names.Vault
 	directory   *directory.Directory
 	people      *postgres.Directory
 	roles       directory.Roles
 	revocations *postgres.Revocations
 	journal     *journal.Journal
+	database    *store.Store
+	bus         *events.Bus
 	tickets     *postgres.Tickets
 	sessions    *signin.Sessions
 	comparisons *postgres.Comparisons
@@ -134,6 +138,7 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	if err != nil {
 		return nil, err
 	}
+	made.bus, made.database = bus, database
 	made.journal = journal.New(database, made.chain, bus, base.Log)
 	made.journal.Attach(base)
 	made.people = postgres.NewDirectory(database, made.journal)
@@ -142,8 +147,8 @@ func connect(ctx context.Context, base *unit.Base) (*parts, error) {
 	made.agents = postgres.NewAgents(database)
 	made.changes = postgres.NewChanges(database, base.Catalogue, made.journal)
 	made.sessions = signin.NewSessions(made.tickets, postgres.NewSessions(database), chosen.SessionLimits())
-	vault := names.New(made.keys, postgres.NewIndexKey(database))
-	made.directory = directory.New(made.people, vault, areas, chosen.DirectoryRules())
+	made.names = names.New(made.keys, postgres.NewIndexKey(database))
+	made.directory = directory.New(made.people, made.names, areas, chosen.DirectoryRules())
 	return made, nil
 }
 
@@ -181,10 +186,16 @@ func serve(base *unit.Base, made *parts) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	requests, err := followRequests(base, made)
+	if err != nil {
+		return nil, err
+	}
 	handlers := api.Directory(api.Facts{
 		People: made.people, Roles: made.roles, Services: made.services, Agents: known,
 	}, made.revocations)
 	maps.Copy(handlers, api.Agents(known, made.changes))
+	maps.Copy(handlers, api.DataRequests(requests))
+	maps.Copy(handlers, api.Groups(made.roles, made.people))
 	maps.Copy(handlers, api.Lookups(made.issuers(), made.people))
 	maps.Copy(handlers, api.Tokens(issuer, made.tokenKeys))
 	maps.Copy(handlers, api.ClientKeys(made.clientKeys))

@@ -1,13 +1,13 @@
 {
  "$comment": "@generated from contracts/k03-catalogues.yaml by tools/contracts/generate.py",
  "contract": "k03.catalogues.v1",
- "version": "0.26.0",
+ "version": "0.27.0",
  "consumers": [
   "all"
  ],
  "content": {
   "contract": "k03.catalogues.v1",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "data_classes": [
    {
     "id": "public",
@@ -292,6 +292,10 @@
    {
     "id": "system.agent-sessions",
     "description": "Run the session of an agent: K06 and K07 register its runtime, get its task grant, file and close its plan, and read the agent, delegation or plan it is about (K02 LLD part 5, 3)\n"
+   },
+   {
+    "id": "system.group-members",
+    "description": "Learn who belongs to a group that a workflow has a message or a task for (K07 LLD 3, 5.1; K02 LLD 3.6)\n"
    },
    {
     "id": "system.checkpoint",

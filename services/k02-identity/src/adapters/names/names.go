@@ -1,5 +1,5 @@
 // Package names seals the names of people with the data keys of K18 (K02 LLD 3.1). Every person has a
-// key of their own: when it is destroyed, the names of this person are gone, also from backups.
+// key of their own, which is in the database only wrapped and goes with the names when they are erased.
 package names
 
 import (

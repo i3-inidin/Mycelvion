@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/i3-inidin/Mycelvion/libs/go-privacy"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-store"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
@@ -69,13 +70,14 @@ type Directory struct {
 	journal *journal.Journal
 }
 
-// Open connects the unit with its database and brings the schema to this version.
+// Open connects the unit with its database and brings the schema to this version, with the tables for the
+// requests of people.
 func Open(ctx context.Context, base *unit.Base) (*store.Store, error) {
 	steps, err := Migrations()
 	if err != nil {
 		return nil, fmt.Errorf("read migrations: %w", err)
 	}
-	return store.Open(ctx, base, steps, "")
+	return store.Open(ctx, base, steps, "", privacy.Tables())
 }
 
 // NewDirectory returns the directory in a database. Every change goes through the journal.

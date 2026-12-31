@@ -35,8 +35,8 @@ const (
 type Record struct {
 	// Type is a type of k13.event-types.v1.
 	Type string
-	// Person is whom a change of the directory is about. Whoever decides something over the interface is
-	// named by their token.
+	// Person is whom a change of the directory is about, whoever brings it. Somebody who decides something
+	// over the interface is named by their token, and then this is empty.
 	Person wire.Pseudonym
 	Fields map[string]any
 	// Others are the parts of the entry about other people. Only an entry of Prove can have them.
@@ -144,7 +144,7 @@ func (j *Journal) Put(ctx context.Context, tx pgx.Tx, record Record) error {
 	return outbox.Put(ctx, tx, outbox.Message{ID: wire.NewID(), Kind: entryKind, Content: content})
 }
 
-// Prove writes the entry of a change that somebody has decided over the interface, and puts its events into
+// Prove writes the entry of a change that somebody has decided or asked for, and puts its events into
 // the transaction of the change. Without the entry there is an error, and the change must not take effect
 // (I-03). It returns the proof.
 func (j *Journal) Prove(ctx context.Context, tx pgx.Tx, record Record) (wire.EvidenceRef, error) {
@@ -153,7 +153,7 @@ func (j *Journal) Prove(ctx context.Context, tx pgx.Tx, record Record) (wire.Evi
 		return wire.EvidenceRef{}, err
 	}
 	proof, err := j.chain.Write(ctx, evidence.Entry{
-		Type: record.Type, Fields: record.Fields, Persons: record.Others,
+		Type: record.Type, Fields: record.Fields, Persons: record.Others, Principal: record.Person,
 	})
 	if err != nil {
 		return wire.EvidenceRef{}, err

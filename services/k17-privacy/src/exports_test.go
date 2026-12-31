@@ -42,7 +42,7 @@ func (s *stage) answered(id wire.ID) {
 			s.t.Fatalf("%s hands over: %q", holder, code)
 		}
 	}
-	s.done(id, 1, "nothing_held", "k02", "k09", "k13")
+	s.done(id, 1, "nothing_held", "k09", "k13")
 	s.sign()
 }
 
@@ -57,7 +57,7 @@ func TestThePersonFetchesTheirData(t *testing.T) {
 		t.Errorf("the data can be fetched until %q", found.Until)
 	}
 	var asked, proven []string
-	for _, each := range []string{"k01", "k05", "k12", "k16", "k21"} {
+	for _, each := range []string{"k01", "k02", "k05", "k12", "k16", "k21"} {
 		first, code := s.hands(mia, made.ID, each, "")
 		if code != "" || first.Holder != each || first.Next != string(s.shelves.second) {
 			t.Fatalf("the first page of %s: %q, %+v", each, code, first)
@@ -140,7 +140,7 @@ func TestWhoGetsTheDataOfAPerson(t *testing.T) {
 		{"the person concerned", mats, behalf.ID, "k16", "", ""},
 		{"an officer who has not opened it", dora, own.ID, "k16", "", "forbidden.denied"},
 		{"somebody else", mats, own.ID, "k16", "", "invalid.not_found"},
-		{"a holder with nothing", mia, own.ID, "k02", "", "invalid.not_found"},
+		{"a holder with nothing", mia, own.ID, "k09", "", "invalid.not_found"},
 		{"a place that no page has named", mia, own.ID, "k16", "there", "invalid.request"},
 	} {
 		if _, code := s.hands(each.person, each.id, each.holder, each.after); code != each.code {

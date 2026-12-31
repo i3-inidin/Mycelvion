@@ -22,7 +22,7 @@ import (
 // content is what each holder has about everybody, in the form of its contract.
 var content = map[string]map[string]any{
 	"k05": {}, "k12": {"records": []any{}, "personal_entries": 3}, "k16": {"records": []any{}},
-	"k01": {"records": []any{}}, "k21": {"records": []any{}},
+	"k01": {"records": []any{}}, "k02": {"agents": []any{}}, "k21": {"records": []any{}},
 }
 
 // shelves are the holders with an export. Each has two pages.

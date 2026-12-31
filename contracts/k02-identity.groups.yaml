@@ -1,0 +1,58 @@
+# Path item /v1/groups* of k02-identity.openapi.yaml (k02.identity.v1), apart from it to keep the contract
+# within the size target (guideline 2.2). Versioned with k02-identity.openapi.yaml.
+# Licence: AGPL-3.0-only
+groups-group-members:
+  get:
+    tags: [Facts]
+    operationId: listGroupMembers
+    security:
+      - mtls: []
+    x-mycelvion-consumers: [k01, k07]
+    summary: Who belongs to a group, so that everybody in it can be told something (K02 LLD 3.6)
+    description: >
+      Only for two units, on their own account: k07 for the tasks and messages of a workflow for a group
+      (purpose system.group-members), after K03 has decided about the person who started it; and k01 for
+      its own messages to the people of a role (purpose system.messages). Every other unit and every other
+      purpose is refused. The list says whom a message goes to, and nobody gets it to see. It has active
+      people only, by pseudonym, without names, states or reasons. People of nested groups are among them
+      as far as the IDM names them.
+    parameters:
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Purpose"
+      - $ref: "k02-identity.openapi.yaml#/components/parameters/Run"
+      - name: group
+        in: path
+        required: true
+        description: As in the groups of the facts, the immutable identifier at the IDM or the name of a role
+        schema: { type: string, minLength: 1, maxLength: 256 }
+      - name: area
+        in: query
+        required: true
+        description: Only people of this area; a role counts only as far as it holds there
+        schema: { $ref: "common.yaml#/$defs/Area" }
+      - name: after
+        in: query
+        required: false
+        description: Continue after this person, the last one of the page before
+        schema: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+    responses:
+      "200":
+        description: >
+          A page, by pseudonym. A role that the configuration names can have nobody; any other group
+          without an active person in the area is unknown to K02 and not found
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [members]
+              properties:
+                members:
+                  type: array
+                  maxItems: 500
+                  items: { $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }
+                next:
+                  description: The after of the next page; missing on the last one
+                  allOf: [{ $ref: "k02-identity.schemas.yaml#/$defs/Pseudonym" }]
+      "400": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "403": { $ref: "k02-identity.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k02-identity.openapi.yaml#/components/responses/Invalid" }
+      "503": { $ref: "k02-identity.openapi.yaml#/components/responses/Halted" }

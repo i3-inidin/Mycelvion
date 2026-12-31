@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.26.0
+version: 0.27.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -182,6 +182,10 @@ system_purposes:
     description: >
       Run the session of an agent: K06 and K07 register its runtime, get its task grant, file and close
       its plan, and read the agent, delegation or plan it is about (K02 LLD part 5, 3)
+  - id: system.group-members
+    description: >
+      Learn who belongs to a group that a workflow has a message or a task for (K07 LLD 3, 5.1; K02 LLD
+      3.6)
   - id: system.checkpoint
     description: Sign the checkpoints of the evidence chain and get time stamps for them (K13 LLD 4)
   - id: system.sign-in
