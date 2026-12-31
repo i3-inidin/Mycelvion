@@ -1,5 +1,5 @@
-// The operations for deletions: the log for whoever holds something derived, and erasures for K17 (K09 LLD
-// 3.4).
+// The operations for deletions: the log for whoever holds something derived, what of it can still be cited,
+// and erasures for K17 (K09 LLD 3.4).
 
 package api
 
@@ -30,6 +30,8 @@ type Log interface {
 	Watermark(ctx context.Context) (int64, error)
 	// Deletions returns the next deletions after a number, in their order.
 	Deletions(ctx context.Context, after int64, limit int) ([]knowledge.Deletion, error)
+	// Standings returns for each of these IDs whether it can still be cited.
+	Standings(ctx context.Context, ids []wire.ID) (map[wire.ID]knowledge.Standing, error)
 }
 
 // deleter answers the operations.
@@ -41,7 +43,9 @@ type deleter struct {
 // Deletions returns the handlers for deletions.
 func Deletions(log Log, service *erasure.Service) server.Handlers {
 	made := &deleter{log, service}
-	return server.Handlers{"listDeletions": made.listDeletions, "erase": made.erase}
+	return server.Handlers{
+		"listDeletions": made.listDeletions, "checkReferences": made.checkReferences, "erase": made.erase,
+	}
 }
 
 // deletion is a deletion as other components see it.
@@ -90,6 +94,33 @@ func (d *deleter) listDeletions(ctx context.Context, request *server.Request) (*
 	})
 	if err != nil {
 		return nil, err
+	}
+	return server.JSON(http.StatusOK, answer), nil
+}
+
+// reference says whether something can still be cited.
+type reference struct {
+	ID    wire.ID            `json:"id"`
+	State knowledge.Standing `json:"state"`
+}
+
+// checkReferences returns for each ID of a request whether it can still be cited, in the order of the request.
+func (d *deleter) checkReferences(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	var asked struct {
+		References []wire.ID `json:"references"`
+	}
+	if err := request.Decode(&asked); err != nil {
+		return nil, err
+	}
+	found, err := d.log.Standings(ctx, asked.References)
+	if err != nil {
+		return nil, err
+	}
+	var answer struct {
+		References []reference `json:"references"`
+	}
+	for _, each := range asked.References {
+		answer.References = append(answer.References, reference{each, found[each]})
 	}
 	return server.JSON(http.StatusOK, answer), nil
 }
