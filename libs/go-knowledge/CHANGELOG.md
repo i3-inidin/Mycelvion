@@ -30,6 +30,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `Statement.TrustOf`: a statement of a model is only as trustworthy as the least trusted of its sources. `Mark` has what that needs.
 - `Standing` and `records.Standings`: whether objects and statements can still be cited.
 - `Selection` and `records.NewestStatements`: the IDs of the statements of an area from the newest on, page by page.
+- The replay deletes nothing when somebody other than the two units of K09 has written a deletion into the evidence chain.
 
 ### Changed
 
