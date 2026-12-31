@@ -37,7 +37,10 @@ func TestTheProofsOfAllStepsAreConfirmed(t *testing.T) {
 }
 
 func TestAnswersThatK17CannotUseAreFaults(t *testing.T) {
-	many := slices.Repeat(proof(1).Evidence, maxProof+1)
+	var many []wire.EvidenceRef
+	for number := range uint64(maxProof + 1) {
+		many = append(many, proof(number).Evidence...)
+	}
 	for name, tried := range map[string]struct {
 		kind   Kind
 		answer Answer
