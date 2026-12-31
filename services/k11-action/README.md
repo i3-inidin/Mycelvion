@@ -12,6 +12,7 @@ An agent, a workflow or K12 declares an action and gets an action token, a denia
 |---|---|
 | `actiontype` | The types of actions and the one form of their parameters, with its hashes (LLD 2) |
 | `installation` | What is connected: targets, tools and the domains of the organisation (LLD 2.5) |
+| `execution` | How an allowed action is carried out once at the most, and what its outcome is (LLD 4). No operation uses it yet |
 | `declaration` | What K11 decides about an action, in which order it asks whom, for which attempt of a plan step, and when an attempt is used up (LLD 3.1 and 3.5) |
 | `referral` | Actions that wait for a person: what a confirmation is bound to and how long it counts (LLD 3.4) |
 | `detect` | What the content of an action contains, as numbers and codes: account numbers, recipients, amounts and personal data (LLD 3.2) |
