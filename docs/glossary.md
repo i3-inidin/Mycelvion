@@ -33,6 +33,7 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Experience store | Erfahrungsspeicher | Pseudonymised store of the learning loop (K12) |
 | External party | Externe Partei | Someone outside the installation who asks a front agent in one conversation, at identity level E0, E1 or E2; never an account (ADR-0027) |
 | Feature switch | Funktionsschalter | The operator's on or off state of a switchable feature in one area; off takes one step, on a deliberate step; every change is evidenced (K18, ADR-0028) |
+| Fire (of a trigger) | Auslösung | One attempt of a trigger to start its task: for a time of its schedule, an event or the request of its person; it starts one session or none, and stays with the reason (K06 LLD 5) |
 | Front agent | Frontagent | An organisational agent that answers outside parties (website visitors, customers' and partners' agents) in the area "public front" (ADR-0027) |
 | Guardian (K20) | Guardian | Last barrier in front of a target system; can only block |
 | Hand-over | Übergabe | K01 passes a front conversation to people of the front agent's service team: a live call transfer or a K07 person task; a channel function of K01, never an agent action (ADR-0029) |
@@ -61,9 +62,10 @@ Terms used across the Mycelvion documents. The German term is given because the 
 | Reporting system (K21) | Meldesystem | Collects anomalies and triggers revalidation |
 | Rulebook | Regelwerk | Code of conduct and prohibitions for agent behaviour, enforced in K11 and K20 |
 | Run | Lauf | One question, action or background job, identified by a run ID |
+| Sandbox | Sandbox | The closed place in which the program of one agent session runs; it reaches only the session proxy, holds no right and ends with the session (K06) |
 | Sequence number | Laufnummer | Position of an entry in the evidence log |
 | Service account | Dienstkonto | Non-person principal of one area that holds a function's rights for an organisational agent; owned by an accountable lead with a deputy, used by a list of people (ADR-0025) |
-| Standing order | Dauerauftrag | Recurring task, or rule for answering inbound requests, that the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020, ADR-0022) |
+| Standing order | Dauerauftrag | Recurring task, task that an event starts, or rule for answering inbound requests, that the person signs with passkey and personal key; at most 90 days, own resources only; replaces a stored refresh token (ADR-0020, ADR-0022) |
 | Step token | Schritt-Token | Single-use access token for one step of a task plan and one target; lifetime from the estimate, capped at 30 s for reads and 180 s for model calls and writes |
 | Subject (of a registry entry) | Bezeichner | The name under which other components ask K04 about an entry, e.g. the ID in the model catalogue of K10 (K04 LLD 2.3) |
 | Switchable feature | Abschaltbare Funktion | A feature whose use may be legally restricted depending on country, jurisdiction or time; listed in the K18 feature catalogue and off in a new installation (ADR-0028) |

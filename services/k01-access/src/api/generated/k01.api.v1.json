@@ -2675,8 +2675,11 @@
      "run",
      "agent",
      "mode",
+     "purpose",
+     "delegation",
      "state",
      "flags",
+     "steps",
      "started"
     ],
     "properties": {
@@ -2687,10 +2690,11 @@
       "$ref": "#/$defs/common.Id"
      },
      "agent": {
-      "type": "string"
+      "$ref": "#/$defs/k06-runtime.Agent"
      },
      "version": {
-      "type": "string"
+      "$ref": "#/$defs/k04-registry.SemVer",
+      "description": "Admitted version of the agent"
      },
      "mode": {
       "type": "string",
@@ -2701,6 +2705,16 @@
        "test"
       ]
      },
+     "purpose": {
+      "$ref": "#/$defs/k06-runtime.Purpose"
+     },
+     "delegation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "trigger": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Trigger that has started it"
+     },
      "state": {
       "$ref": "#/$defs/k06-runtime.SessionState"
      },
@@ -2708,54 +2722,31 @@
       "$ref": "#/$defs/k06-runtime.Flags"
      },
      "steps": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of its steps so far"
+     },
+     "plan": {
+      "description": "The newest signed task plan; K02 shows it (getTaskPlan)",
+      "$ref": "#/$defs/common.Id"
      },
      "question": {
       "type": "string",
       "description": "Open question to the person, in state waiting"
      },
      "pending_actions": {
+      "description": "Declarations at K11 that wait for an approval",
       "type": "array",
       "items": {
        "$ref": "#/$defs/common.Id"
       }
      },
      "answer": {
-      "type": "string"
+      "type": "string",
+      "description": "Released only after its hash is in the evidence chain"
      },
      "signals": {
-      "type": "object",
-      "description": "Front sessions only (ADR-0027, ADR-0029): structured signals for K01, never shown to the external party",
-      "properties": {
-       "verification_needed": {
-        "type": "boolean",
-        "description": "The question needs level E1; K01 offers the verification step of its channel"
-       },
-       "handover": {
-        "type": "object",
-        "description": "The agent asks K01 to hand the conversation to a person; K01 sends the hand-over hook to K07 (K01 LLD part 2, 4 step 6). Not an action",
-        "required": [
-         "reason"
-        ],
-        "properties": {
-         "reason": {
-          "type": "string",
-          "enum": [
-           "not-allowed",
-           "complaint",
-           "caller-request",
-           "unclear",
-           "other"
-          ]
-         },
-         "note": {
-          "type": "string",
-          "maxLength": 1000,
-          "description": "Summary for the person; passed on marked as untrusted"
-         }
-        }
-       }
-      }
+      "$ref": "#/$defs/k06-runtime.Signals"
      },
      "started": {
       "$ref": "#/$defs/common.Timestamp"
@@ -2764,18 +2755,24 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "end_reason": {
-      "type": "string",
-      "enum": [
-       "done",
-       "failed",
-       "stopped",
-       "killed",
-       "limit",
-       "timeout",
-       "revoked"
-      ]
+      "$ref": "#/$defs/k06-runtime.EndReason"
      }
     }
+   },
+   "k06-runtime.Agent": {
+    "description": "Pseudonym of the definition of an agent (K02)",
+    "type": "string",
+    "pattern": "^a-[0-9a-z]{26}$"
+   },
+   "k04-registry.SemVer": {
+    "description": "Version of what is registered, <major>.<minor>.<patch>",
+    "type": "string",
+    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
+   "k06-runtime.Purpose": {
+    "description": "A purpose for people and agents from k03.catalogues.v1",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,63}$"
    },
    "k06-runtime.SessionState": {
     "type": "string",
@@ -2806,6 +2803,57 @@
       "type": "boolean"
      }
     }
+   },
+   "k06-runtime.Signals": {
+    "description": "Front sessions only (ADR-0027, ADR-0029): structured signals for K01, never shown to the external party\n",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "verification_needed": {
+      "type": "boolean",
+      "description": "The question needs level E1; K01 offers the verification step of its channel"
+     },
+     "handover": {
+      "type": "object",
+      "description": "The agent asks K01 to hand the conversation to a person; K01 sends the hand-over hook to K07 (K01 LLD part 2, 4 step 6). Not an action\n",
+      "required": [
+       "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "reason": {
+        "type": "string",
+        "enum": [
+         "not-allowed",
+         "complaint",
+         "caller-request",
+         "unclear",
+         "other"
+        ]
+       },
+       "note": {
+        "type": "string",
+        "maxLength": 1000,
+        "description": "Summary for the person; passed on marked as untrusted"
+       }
+      }
+     }
+    }
+   },
+   "k06-runtime.EndReason": {
+    "description": "done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the session ended (delegation, order, admission); feature_off, when the feature of the agent was switched off; left, when the sign-in of the person it worked with has ended\n",
+    "type": "string",
+    "enum": [
+     "done",
+     "failed",
+     "stopped",
+     "killed",
+     "limit",
+     "timeout",
+     "revoked",
+     "feature_off",
+     "left"
+    ]
    },
    "op.startTask.201": {
     "$ref": "#/$defs/k06-runtime.Session"

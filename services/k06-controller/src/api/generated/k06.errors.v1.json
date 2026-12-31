@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/error-reasons.yaml contracts/k06-errors.yaml by tools/contracts/generate.py",
  "contract": "k06.errors.v1",
- "version": "0.2.0",
+ "version": "0.3.0",
  "consumers": [
   "all"
  ],
@@ -57,6 +57,42 @@
    "alert": "warning"
   },
   {
+   "code": "forbidden.session",
+   "status": 403,
+   "title": "Not allowed",
+   "reaction": "abort",
+   "person_message": "not_allowed",
+   "admin_message": "Whoever called the session proxy has not proven to be the agent program of a session: a wrong or used ticket, or a proof with another key or for another call (K06 LLD part 2, 1). The log of k06-proxy says which. There is no entry in the evidence chain, because nobody knows whose run it is.",
+   "alert": "warning"
+  },
+  {
+   "code": "conflict.ended",
+   "status": 409,
+   "title": "The session has ended",
+   "reaction": "abort",
+   "person_message": "changed_meanwhile",
+   "admin_message": "The session or the trigger has ended or expired, so it takes nothing any more. A person starts a new one.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.used_up",
+   "status": 409,
+   "title": "Nothing left of the limits of the session",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The session has used up its steps, its time or the money for its model calls (K06 LLD 2.1). The agent ends with what it has. If that happens often, see the limits in the admission of the agent.",
+   "alert": "none"
+  },
+  {
+   "code": "conflict.busy",
+   "status": 409,
+   "title": "The session is busy",
+   "reaction": "abort",
+   "person_message": "being_looked_at",
+   "admin_message": "The agent made two calls at a time, or one while the session waits for a person. A session makes one call after the other, because each one can change what the next may do (K06 LLD part 2, 4). A repeated case is an error of the agent program.",
+   "alert": "warning"
+  },
+  {
    "code": "conflict.limit",
    "status": 409,
    "title": "Too many sessions at the same time",
@@ -64,6 +100,17 @@
    "person_message": "try_again_later",
    "admin_message": "The limit of parallel sessions is reached (K06 LLD 2.1, K04 admission).",
    "alert": "none"
+  },
+  {
+   "code": "unavailable.sandbox",
+   "status": 503,
+   "title": "Temporarily not available",
+   "retryable": true,
+   "reaction": "abort",
+   "evidence": true,
+   "person_message": "try_again_later",
+   "admin_message": "No sandbox started for the session, or the one that did does not keep what its class demands (K06 LLD 1.1). See the log of the controller, then the runtime of the sandboxes. No session runs without.",
+   "alert": "page"
   },
   {
    "code": "invalid.context",

@@ -1,7 +1,7 @@
 {
  "$comment": "@generated from contracts/common.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k04-manifest.schema.yaml contracts/k04-registry.schemas.yaml contracts/k06-runtime.openapi.yaml contracts/k06-runtime.schemas.yaml contracts/k08-test-case.schema.yaml contracts/k10-model.schemas.yaml by tools/contracts/generate.py",
  "contract": "k06.runtime.v1",
- "version": "0.6.0",
+ "version": "0.7.0",
  "consumers": [
   "k01",
   "k07",
@@ -13,12 +13,15 @@
    "id": "listSessions",
    "method": "GET",
    "path": "/v1/sessions",
-   "summary": "",
+   "summary": "Sessions of the caller, or of an agent the caller answers for, newest first",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -44,12 +47,33 @@
      "in": "query",
      "required": false,
      "schema": "op.listSessions.parameter.state"
+    },
+    {
+     "name": "before",
+     "in": "query",
+     "required": false,
+     "schema": "op.listSessions.parameter.before"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listSessions.parameter.limit"
     }
    ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.listSessions.200"
+    },
+    "400": {
+     "application/problem+json": "op.listSessions.400"
+    },
+    "403": {
+     "application/problem+json": "op.listSessions.403"
+    },
+    "503": {
+     "application/problem+json": "op.listSessions.503"
     }
    }
   },
@@ -57,12 +81,19 @@
    "id": "startSession",
    "method": "POST",
    "path": "/v1/sessions",
-   "summary": "",
+   "summary": "Start a session after all checks of K06 LLD 2",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k07"
    ],
    "parameters": [
     {
@@ -94,6 +125,9 @@
     "201": {
      "application/json": "op.startSession.201"
     },
+    "400": {
+     "application/problem+json": "op.startSession.400"
+    },
     "403": {
      "application/problem+json": "op.startSession.403"
     },
@@ -109,12 +143,19 @@
    "id": "getSession",
    "method": "GET",
    "path": "/v1/sessions/{session}",
-   "summary": "",
+   "summary": "One session with its state, its open question and its answer",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k07"
    ],
    "parameters": [
     {
@@ -140,6 +181,12 @@
    "responses": {
     "200": {
      "application/json": "op.getSession.200"
+    },
+    "404": {
+     "application/problem+json": "op.getSession.404"
+    },
+    "503": {
+     "application/problem+json": "op.getSession.503"
     }
    }
   },
@@ -147,12 +194,18 @@
    "id": "sendMessage",
    "method": "POST",
    "path": "/v1/sessions/{session}/messages",
-   "summary": "The person answers a question of the agent or adds an instruction (interactive only); for a front session of a call, K01 passes the caller's next turn (untrusted input)",
+   "summary": "Answer a question of the agent or add an instruction",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -188,8 +241,20 @@
    },
    "responses": {
     "202": {},
+    "400": {
+     "application/problem+json": "op.sendMessage.400"
+    },
+    "403": {
+     "application/problem+json": "op.sendMessage.403"
+    },
+    "404": {
+     "application/problem+json": "op.sendMessage.404"
+    },
     "409": {
      "application/problem+json": "op.sendMessage.409"
+    },
+    "503": {
+     "application/problem+json": "op.sendMessage.503"
     }
    }
   },
@@ -197,12 +262,18 @@
    "id": "streamSteps",
    "method": "GET",
    "path": "/v1/sessions/{session}/steps",
-   "summary": "Steps and messages as server-sent events",
+   "summary": "What happens in a session, as server-sent events",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -228,19 +299,37 @@
    "responses": {
     "200": {
      "text/event-stream": "op.streamSteps.200"
+    },
+    "404": {
+     "application/problem+json": "op.streamSteps.404"
+    },
+    "503": {
+     "application/problem+json": "op.streamSteps.503"
     }
+   },
+   "events": {
+    "session": "op.streamSteps.event.session",
+    "step": "op.streamSteps.event.step",
+    "error": "op.streamSteps.event.error"
    }
   },
   {
    "id": "stopSession",
    "method": "POST",
    "path": "/v1/sessions/{session}/stop",
-   "summary": "",
+   "summary": "End a session at once",
    "security": [
+    [
+     "mtls"
+    ],
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01",
+    "k07"
    ],
    "parameters": [
     {
@@ -264,7 +353,13 @@
    ],
    "request": null,
    "responses": {
-    "202": {}
+    "202": {},
+    "404": {
+     "application/problem+json": "op.stopSession.404"
+    },
+    "503": {
+     "application/problem+json": "op.stopSession.503"
+    }
    }
   },
   {
@@ -415,12 +510,15 @@
    "id": "listTriggers",
    "method": "GET",
    "path": "/v1/triggers",
-   "summary": "",
+   "summary": "Triggers of the caller",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -440,6 +538,9 @@
    "responses": {
     "200": {
      "application/json": "op.listTriggers.200"
+    },
+    "503": {
+     "application/problem+json": "op.listTriggers.503"
     }
    }
   },
@@ -447,12 +548,15 @@
    "id": "createTrigger",
    "method": "POST",
    "path": "/v1/triggers",
-   "summary": "Only the person the agent acts for, authenticated directly (no agent token)",
+   "summary": "Create a trigger under a standing delegation of the caller",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -489,6 +593,12 @@
     },
     "403": {
      "application/problem+json": "op.createTrigger.403"
+    },
+    "409": {
+     "application/problem+json": "op.createTrigger.409"
+    },
+    "503": {
+     "application/problem+json": "op.createTrigger.503"
     }
    }
   },
@@ -496,12 +606,15 @@
    "id": "deleteTrigger",
    "method": "DELETE",
    "path": "/v1/triggers/{trigger}",
-   "summary": "",
+   "summary": "Delete a trigger",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -525,19 +638,28 @@
    ],
    "request": null,
    "responses": {
-    "204": {}
+    "204": {},
+    "404": {
+     "application/problem+json": "op.deleteTrigger.404"
+    },
+    "503": {
+     "application/problem+json": "op.deleteTrigger.503"
+    }
    }
   },
   {
    "id": "updateTrigger",
    "method": "PATCH",
    "path": "/v1/triggers/{trigger}",
-   "summary": "",
+   "summary": "Pause or resume a trigger",
    "security": [
     [
      "accessToken",
      "mtls"
     ]
+   ],
+   "consumers": [
+    "k01"
    ],
    "parameters": [
     {
@@ -568,6 +690,133 @@
    "responses": {
     "200": {
      "application/json": "op.updateTrigger.200"
+    },
+    "400": {
+     "application/problem+json": "op.updateTrigger.400"
+    },
+    "403": {
+     "application/problem+json": "op.updateTrigger.403"
+    },
+    "404": {
+     "application/problem+json": "op.updateTrigger.404"
+    },
+    "409": {
+     "application/problem+json": "op.updateTrigger.409"
+    },
+    "503": {
+     "application/problem+json": "op.updateTrigger.503"
+    }
+   }
+  },
+  {
+   "id": "listFires",
+   "method": "GET",
+   "path": "/v1/triggers/{trigger}/fires",
+   "summary": "The latest fires of a trigger, also those that did not start a session",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "trigger",
+     "in": "path",
+     "required": true,
+     "schema": "op.listFires.parameter.trigger"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.listFires.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.listFires.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "limit",
+     "in": "query",
+     "required": false,
+     "schema": "op.listFires.parameter.limit"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "200": {
+     "application/json": "op.listFires.200"
+    },
+    "404": {
+     "application/problem+json": "op.listFires.404"
+    },
+    "503": {
+     "application/problem+json": "op.listFires.503"
+    }
+   }
+  },
+  {
+   "id": "fireTrigger",
+   "method": "POST",
+   "path": "/v1/triggers/{trigger}/fires",
+   "summary": "Run a trigger now",
+   "security": [
+    [
+     "accessToken",
+     "mtls"
+    ]
+   ],
+   "consumers": [
+    "k01"
+   ],
+   "parameters": [
+    {
+     "name": "trigger",
+     "in": "path",
+     "required": true,
+     "schema": "op.fireTrigger.parameter.trigger"
+    },
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.fireTrigger.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.fireTrigger.parameter.Mycelvion-Run"
+    },
+    {
+     "name": "Idempotency-Key",
+     "in": "header",
+     "required": true,
+     "schema": "op.fireTrigger.parameter.Idempotency-Key"
+    }
+   ],
+   "request": null,
+   "responses": {
+    "201": {
+     "application/json": "op.fireTrigger.201"
+    },
+    "403": {
+     "application/problem+json": "op.fireTrigger.403"
+    },
+    "404": {
+     "application/problem+json": "op.fireTrigger.404"
+    },
+    "409": {
+     "application/problem+json": "op.fireTrigger.409"
+    },
+    "503": {
+     "application/problem+json": "op.fireTrigger.503"
     }
    }
   }
@@ -582,8 +831,11 @@
      "run",
      "agent",
      "mode",
+     "purpose",
+     "delegation",
      "state",
      "flags",
+     "steps",
      "started"
     ],
     "properties": {
@@ -594,10 +846,11 @@
       "$ref": "#/$defs/common.Id"
      },
      "agent": {
-      "type": "string"
+      "$ref": "#/$defs/k06-runtime.Agent"
      },
      "version": {
-      "type": "string"
+      "$ref": "#/$defs/k04-registry.SemVer",
+      "description": "Admitted version of the agent"
      },
      "mode": {
       "type": "string",
@@ -608,6 +861,16 @@
        "test"
       ]
      },
+     "purpose": {
+      "$ref": "#/$defs/k06-runtime.Purpose"
+     },
+     "delegation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "trigger": {
+      "$ref": "#/$defs/common.Id",
+      "description": "Trigger that has started it"
+     },
      "state": {
       "$ref": "#/$defs/k06-runtime.SessionState"
      },
@@ -615,54 +878,31 @@
       "$ref": "#/$defs/k06-runtime.Flags"
      },
      "steps": {
-      "type": "integer"
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of its steps so far"
+     },
+     "plan": {
+      "description": "The newest signed task plan; K02 shows it (getTaskPlan)",
+      "$ref": "#/$defs/common.Id"
      },
      "question": {
       "type": "string",
       "description": "Open question to the person, in state waiting"
      },
      "pending_actions": {
+      "description": "Declarations at K11 that wait for an approval",
       "type": "array",
       "items": {
        "$ref": "#/$defs/common.Id"
       }
      },
      "answer": {
-      "type": "string"
+      "type": "string",
+      "description": "Released only after its hash is in the evidence chain"
      },
      "signals": {
-      "type": "object",
-      "description": "Front sessions only (ADR-0027, ADR-0029): structured signals for K01, never shown to the external party",
-      "properties": {
-       "verification_needed": {
-        "type": "boolean",
-        "description": "The question needs level E1; K01 offers the verification step of its channel"
-       },
-       "handover": {
-        "type": "object",
-        "description": "The agent asks K01 to hand the conversation to a person; K01 sends the hand-over hook to K07 (K01 LLD part 2, 4 step 6). Not an action",
-        "required": [
-         "reason"
-        ],
-        "properties": {
-         "reason": {
-          "type": "string",
-          "enum": [
-           "not-allowed",
-           "complaint",
-           "caller-request",
-           "unclear",
-           "other"
-          ]
-         },
-         "note": {
-          "type": "string",
-          "maxLength": 1000,
-          "description": "Summary for the person; passed on marked as untrusted"
-         }
-        }
-       }
-      }
+      "$ref": "#/$defs/k06-runtime.Signals"
      },
      "started": {
       "$ref": "#/$defs/common.Timestamp"
@@ -671,16 +911,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "end_reason": {
-      "type": "string",
-      "enum": [
-       "done",
-       "failed",
-       "stopped",
-       "killed",
-       "limit",
-       "timeout",
-       "revoked"
-      ]
+      "$ref": "#/$defs/k06-runtime.EndReason"
      }
     }
    },
@@ -688,6 +919,21 @@
     "description": "UUIDv7 per RFC 9562.",
     "type": "string",
     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+   },
+   "k06-runtime.Agent": {
+    "description": "Pseudonym of the definition of an agent (K02)",
+    "type": "string",
+    "pattern": "^a-[0-9a-z]{26}$"
+   },
+   "k04-registry.SemVer": {
+    "description": "Version of what is registered, <major>.<minor>.<patch>",
+    "type": "string",
+    "pattern": "^(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})\\.(0|[1-9][0-9]{0,5})$"
+   },
+   "k06-runtime.Purpose": {
+    "description": "A purpose for people and agents from k03.catalogues.v1",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,63}$"
    },
    "k06-runtime.SessionState": {
     "type": "string",
@@ -719,74 +965,67 @@
      }
     }
    },
+   "k06-runtime.Signals": {
+    "description": "Front sessions only (ADR-0027, ADR-0029): structured signals for K01, never shown to the external party\n",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "verification_needed": {
+      "type": "boolean",
+      "description": "The question needs level E1; K01 offers the verification step of its channel"
+     },
+     "handover": {
+      "type": "object",
+      "description": "The agent asks K01 to hand the conversation to a person; K01 sends the hand-over hook to K07 (K01 LLD part 2, 4 step 6). Not an action\n",
+      "required": [
+       "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "reason": {
+        "type": "string",
+        "enum": [
+         "not-allowed",
+         "complaint",
+         "caller-request",
+         "unclear",
+         "other"
+        ]
+       },
+       "note": {
+        "type": "string",
+        "maxLength": 1000,
+        "description": "Summary for the person; passed on marked as untrusted"
+       }
+      }
+     }
+    }
+   },
    "common.Timestamp": {
     "description": "RFC 3339 in UTC with milliseconds.",
     "type": "string",
     "format": "date-time"
+   },
+   "k06-runtime.EndReason": {
+    "description": "done, with an answer or a delivery; failed; stopped by a person or by whoever started it; killed by a halt; limit of steps or budget; timeout, also of a wait for the person; revoked, when what allowed the session ended (delegation, order, admission); feature_off, when the feature of the agent was switched off; left, when the sign-in of the person it worked with has ended\n",
+    "type": "string",
+    "enum": [
+     "done",
+     "failed",
+     "stopped",
+     "killed",
+     "limit",
+     "timeout",
+     "revoked",
+     "feature_off",
+     "left"
+    ]
    },
    "op.listSessions.200": {
     "type": "array",
     "items": {
      "$ref": "#/$defs/k06-runtime.Session"
     }
-   },
-   "op.listSessions.parameter.Mycelvion-Purpose": {
-    "type": "string"
-   },
-   "op.listSessions.parameter.Mycelvion-Run": {
-    "$ref": "#/$defs/common.Id"
-   },
-   "op.listSessions.parameter.agent": {
-    "type": "string"
-   },
-   "op.listSessions.parameter.state": {
-    "$ref": "#/$defs/k06-runtime.SessionState"
-   },
-   "op.startSession.request": {
-    "type": "object",
-    "required": [
-     "agent",
-     "mode",
-     "input"
-    ],
-    "properties": {
-     "agent": {
-      "type": "string",
-      "description": "Agent pseudonym (K02)"
-     },
-     "mode": {
-      "type": "string",
-      "enum": [
-       "interactive",
-       "workflow"
-      ]
-     },
-     "delegation": {
-      "$ref": "#/$defs/common.Id"
-     },
-     "workflow_step": {
-      "type": "string",
-      "description": "K07 step reference, for mode workflow"
-     },
-     "inherited_flags": {
-      "$ref": "#/$defs/k06-runtime.Flags",
-      "description": "Mode workflow only, set by K07: flags of the outputs passed in (K07 LLD 4)"
-     },
-     "input": {
-      "type": "string",
-      "maxLength": 20000
-     },
-     "attachments": {
-      "type": "array",
-      "items": {
-       "type": "string",
-       "description": "K09 object or passage reference"
-      }
-     }
-    }
-   },
-   "op.startSession.201": {
-    "$ref": "#/$defs/k06-runtime.Session"
    },
    "common.Problem": {
     "description": "Error per RFC 9457 with Mycelvion fields (interface catalogue, section 5).",
@@ -913,6 +1152,177 @@
      }
     }
    },
+   "op.listSessions.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listSessions.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listSessions.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listSessions.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listSessions.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listSessions.parameter.agent": {
+    "$ref": "#/$defs/k06-runtime.Agent"
+   },
+   "op.listSessions.parameter.state": {
+    "$ref": "#/$defs/k06-runtime.SessionState"
+   },
+   "op.listSessions.parameter.before": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listSessions.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 100,
+    "default": 50
+   },
+   "k06-runtime.SessionNew": {
+    "type": "object",
+    "required": [
+     "agent",
+     "mode",
+     "delegation",
+     "input"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "agent": {
+      "$ref": "#/$defs/k06-runtime.Agent"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "interactive",
+       "workflow"
+      ]
+     },
+     "delegation": {
+      "description": "Delegation to this agent by the person the session works for",
+      "$ref": "#/$defs/common.Id"
+     },
+     "workflow_step": {
+      "description": "The step that the session works for; mode workflow has one, and no other mode",
+      "type": "object",
+      "required": [
+       "workflow_run",
+       "step"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "workflow_run": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "step": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Id of the step in the definition"
+       }
+      }
+     },
+     "request": {
+      "description": "An inbound request (ADR-0022) and the standing order of the person that covers it. Its input comes from somebody else, so the session starts with untrusted_input.\n",
+      "type": "object",
+      "required": [
+       "id",
+       "order"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "id": {
+        "$ref": "#/$defs/common.Id"
+       },
+       "order": {
+        "$ref": "#/$defs/common.Id"
+       }
+      }
+     },
+     "inherited_flags": {
+      "description": "Mode workflow only; flags of the outputs passed in (K07 LLD 4)",
+      "$ref": "#/$defs/k06-runtime.Flags"
+     },
+     "scopes": {
+      "description": "What the task needs of the delegation; without it all of it, or what the order says",
+      "$ref": "#/$defs/k06-runtime.Scopes"
+     },
+     "input": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+     },
+     "person_approved": {
+      "description": "The input is a text that the person has read, changed where they wanted and approved in K01 (K06 LLD 2.2). Only in a session without a request.\n",
+      "type": "boolean",
+      "default": false
+     },
+     "attachments": {
+      "description": "Objects or passages of K09 that the person names; the agent reads them as any other",
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 256
+      }
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "mode": {
+         "const": "workflow"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "workflow_step"
+       ],
+       "properties": {
+        "request": false,
+        "person_approved": false
+       }
+      },
+      "else": {
+       "properties": {
+        "workflow_step": false,
+        "inherited_flags": false
+       }
+      }
+     }
+    ]
+   },
+   "k06-runtime.Scopes": {
+    "description": "What the task needs. K02 refuses what the delegation or the agent does not cover; it never leaves anything out\n",
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 50,
+    "uniqueItems": true,
+    "items": {
+     "$ref": "#/$defs/k02-identity.Scope"
+    }
+   },
+   "k02-identity.Scope": {
+    "description": "<mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or send), change (alter what exists), delete, disclose (give information to someone other than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).\n",
+    "type": "string",
+    "pattern": "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
+   },
+   "op.startSession.request": {
+    "$ref": "#/$defs/k06-runtime.SessionNew"
+   },
+   "op.startSession.201": {
+    "$ref": "#/$defs/k06-runtime.Session"
+   },
+   "op.startSession.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.startSession.403": {
     "$ref": "#/$defs/common.Problem"
    },
@@ -935,6 +1345,12 @@
    "op.getSession.200": {
     "$ref": "#/$defs/k06-runtime.Session"
    },
+   "op.getSession.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getSession.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.getSession.parameter.session": {
     "$ref": "#/$defs/common.Id"
    },
@@ -944,19 +1360,36 @@
    "op.getSession.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
-   "op.sendMessage.request": {
+   "k06-runtime.MessageNew": {
     "type": "object",
     "required": [
      "text"
     ],
+    "additionalProperties": false,
     "properties": {
      "text": {
       "type": "string",
+      "minLength": 1,
       "maxLength": 20000
      }
     }
    },
+   "op.sendMessage.request": {
+    "$ref": "#/$defs/k06-runtime.MessageNew"
+   },
+   "op.sendMessage.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.sendMessage.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.sendMessage.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.sendMessage.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.sendMessage.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.sendMessage.parameter.session": {
@@ -975,6 +1408,100 @@
    "op.streamSteps.200": {
     "type": "string"
    },
+   "k06-runtime.Session-2": {
+    "$ref": "#/$defs/k06-runtime.Session"
+   },
+   "op.streamSteps.event.session": {
+    "$ref": "#/$defs/k06-runtime.Session-2"
+   },
+   "k06-runtime.Step": {
+    "$ref": "#/$defs/k06-runtime.Step-2"
+   },
+   "k06-runtime.Step-2": {
+    "description": "A step of a session without its content. Its state changes at most a few times, e.g. from waiting to ok; the newest one for a number counts.\n",
+    "type": "object",
+    "required": [
+     "session",
+     "number",
+     "kind",
+     "result",
+     "attempt",
+     "started"
+    ],
+    "properties": {
+     "session": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "number": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "kind": {
+      "description": "tool: a call that only reads; action: a declaration to K11; message: a word of the person",
+      "type": "string",
+      "enum": [
+       "model",
+       "knowledge",
+       "memory",
+       "tool",
+       "action",
+       "ask",
+       "disclose",
+       "deliver",
+       "extraction",
+       "message"
+      ]
+     },
+     "target": {
+      "type": "string",
+      "maxLength": 256
+     },
+     "result": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "refused",
+       "failed",
+       "waiting"
+      ]
+     },
+     "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "Code of the error"
+     },
+     "flags": {
+      "$ref": "#/$defs/k06-runtime.Flags"
+     },
+     "started": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "duration_ms": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "op.streamSteps.event.step": {
+    "$ref": "#/$defs/k06-runtime.Step"
+   },
+   "k06-runtime.Problem": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.streamSteps.event.error": {
+    "$ref": "#/$defs/k06-runtime.Problem"
+   },
+   "op.streamSteps.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.streamSteps.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.streamSteps.parameter.session": {
     "$ref": "#/$defs/common.Id"
    },
@@ -983,6 +1510,12 @@
    },
    "op.streamSteps.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
+   },
+   "op.stopSession.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.stopSession.503": {
+    "$ref": "#/$defs/common.Problem"
    },
    "op.stopSession.parameter.session": {
     "$ref": "#/$defs/common.Id"
@@ -1220,16 +1753,7 @@
       "$ref": "#/$defs/common.Timestamp"
      },
      "end_reason": {
-      "type": "string",
-      "enum": [
-       "done",
-       "failed",
-       "stopped",
-       "killed",
-       "limit",
-       "timeout",
-       "revoked"
-      ]
+      "$ref": "#/$defs/k06-runtime.EndReason"
      },
      "transcript": {
       "$ref": "#/$defs/k06-runtime.Transcript"
@@ -1498,22 +2022,25 @@
    "k06-runtime.Trigger": {
     "type": "object",
     "required": [
+     "id",
      "agent",
      "kind",
-     "spec",
      "purpose",
      "delegation",
      "scopes",
-     "input_template"
+     "task",
+     "expires",
+     "state"
     ],
     "properties": {
      "id": {
       "$ref": "#/$defs/common.Id"
      },
      "agent": {
-      "type": "string"
+      "$ref": "#/$defs/k06-runtime.Agent"
      },
      "kind": {
+      "description": "As the standing order says, which K02 shows; manual without one",
       "type": "string",
       "enum": [
        "schedule",
@@ -1521,76 +2048,24 @@
        "manual"
       ]
      },
-     "spec": {
-      "type": "object",
-      "description": "schedule: {cron, time_zone, dst_gap, dst_overlap, catch_up, max_lateness}; event: {type, filter}. Schedule semantics in K06 LLD 5.1; time_zone is required for schedules.",
-      "properties": {
-       "cron": {
-        "type": "string",
-        "description": "Five fields; weekday 0 is Sunday"
-       },
-       "time_zone": {
-        "type": "string",
-        "description": "IANA time zone"
-       },
-       "dst_gap": {
-        "type": "string",
-        "enum": [
-         "next_valid",
-         "skip"
-        ],
-        "default": "next_valid"
-       },
-       "dst_overlap": {
-        "type": "string",
-        "enum": [
-         "first",
-         "both"
-        ],
-        "default": "first"
-       },
-       "catch_up": {
-        "type": "string",
-        "enum": [
-         "skip",
-         "latest_one"
-        ],
-        "default": "skip"
-       },
-       "max_lateness": {
-        "type": "string",
-        "description": "ISO 8601 duration; later runs are recorded as missed",
-        "default": "PT1H"
-       },
-       "type": {
-        "type": "string"
-       },
-       "filter": {
-        "type": "object"
-       }
-      }
+     "schedule": {
+      "$ref": "#/$defs/k06-runtime.Schedule"
      },
      "purpose": {
-      "type": "string"
+      "$ref": "#/$defs/k06-runtime.Purpose"
      },
      "delegation": {
       "$ref": "#/$defs/common.Id"
      },
      "standing_order": {
-      "description": "The signed standing order this trigger runs (ADR-0020); required for schedule and event triggers. Each fire is a mandate of kind standing_order; the trigger stops when the order ends, and its expiry is never after the order's.",
+      "description": "Each fire is a mandate of kind standing_order; the trigger ends with the order",
       "$ref": "#/$defs/common.Id"
      },
      "scopes": {
-      "description": "Scopes the task needs; the task grant is their intersection with the delegation and the agent's admission, and they must lie within the standing order",
-      "type": "array",
-      "minItems": 1,
-      "items": {
-       "$ref": "#/$defs/k02-identity.Scope"
-      }
+      "$ref": "#/$defs/k06-runtime.Scopes"
      },
-     "input_template": {
-      "type": "string",
-      "maxLength": 20000
+     "task": {
+      "$ref": "#/$defs/k06-runtime.Task"
      },
      "expires": {
       "$ref": "#/$defs/common.Timestamp"
@@ -1603,15 +2078,106 @@
        "expired"
       ]
      },
+     "pause_reason": {
+      "$ref": "#/$defs/k06-runtime.PauseReason"
+     },
      "last_fired": {
       "$ref": "#/$defs/common.Timestamp"
+     },
+     "next": {
+      "$ref": "#/$defs/common.Timestamp",
+      "description": "Next time of an active schedule"
      }
     }
    },
-   "k02-identity.Scope": {
-    "description": "<mode>:<resource> (ADR-0022). Modes are independent: read (for the person), write (create or send), change (alter what exists), delete, disclose (give information to someone other than the person). Example read:calendar/self, disclose:calendar/free-busy. The resource is one of the scope_patterns of k03-catalogues.yaml (K03 LLD 3.2).\n",
+   "k06-runtime.Schedule": {
+    "description": "Times of a trigger (K06 LLD 5.1)",
+    "type": "object",
+    "required": [
+     "cron",
+     "time_zone",
+     "lead_time",
+     "max_lateness",
+     "dst_gap",
+     "dst_overlap",
+     "catch_up"
+    ],
+    "properties": {
+     "cron": {
+      "type": "string",
+      "description": "Five fields; weekday 0 is Sunday"
+     },
+     "time_zone": {
+      "type": "string",
+      "description": "IANA time zone"
+     },
+     "lead_time": {
+      "type": "string",
+      "format": "duration",
+      "description": "How early a fire may start"
+     },
+     "max_lateness": {
+      "type": "string",
+      "format": "duration",
+      "description": "A later start is recorded as missed"
+     },
+     "dst_gap": {
+      "$ref": "#/$defs/k06-runtime.Gap"
+     },
+     "dst_overlap": {
+      "$ref": "#/$defs/k06-runtime.Overlap"
+     },
+     "catch_up": {
+      "$ref": "#/$defs/k06-runtime.CatchUp"
+     }
+    }
+   },
+   "k06-runtime.Gap": {
+    "description": "What happens with a local time that does not exist on the day the clocks go forward",
     "type": "string",
-    "pattern": "^(read|write|change|delete|disclose):[a-z0-9_.*/-]+$"
+    "enum": [
+     "next_valid",
+     "skip"
+    ],
+    "default": "next_valid"
+   },
+   "k06-runtime.Overlap": {
+    "description": "What happens with a local time that exists twice on the day the clocks go back",
+    "type": "string",
+    "enum": [
+     "first",
+     "both"
+    ],
+    "default": "first"
+   },
+   "k06-runtime.CatchUp": {
+    "description": "What happens after a pause or an outage with the times that have passed",
+    "type": "string",
+    "enum": [
+     "skip",
+     "latest_one"
+    ],
+    "default": "skip"
+   },
+   "k06-runtime.Task": {
+    "description": "What the agent shall do, in the words of the person",
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 20000
+   },
+   "k06-runtime.PauseReason": {
+    "type": "string",
+    "enum": [
+     "person",
+     "delegation",
+     "admission",
+     "halt",
+     "owner",
+     "expired",
+     "sign_in_required",
+     "loop",
+     "feature_off"
+    ]
    },
    "op.listTriggers.200": {
     "type": "array",
@@ -1619,14 +2185,86 @@
      "$ref": "#/$defs/k06-runtime.Trigger"
     }
    },
+   "op.listTriggers.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.listTriggers.parameter.Mycelvion-Purpose": {
     "type": "string"
    },
    "op.listTriggers.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
    },
+   "k06-runtime.TriggerNew": {
+    "description": "Either the signed standing order that the trigger runs. It says the agent, the delegation, the task, the scopes, the schedule or the event, and the expiry, so nothing of it can differ from what the person signed (ADR-0020). Or all of that for a trigger that only the person starts.\n",
+    "type": "object",
+    "required": [
+     "purpose"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "purpose": {
+      "$ref": "#/$defs/k06-runtime.Purpose"
+     },
+     "standing_order": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "dst_gap": {
+      "$ref": "#/$defs/k06-runtime.Gap"
+     },
+     "dst_overlap": {
+      "$ref": "#/$defs/k06-runtime.Overlap"
+     },
+     "catch_up": {
+      "$ref": "#/$defs/k06-runtime.CatchUp"
+     },
+     "agent": {
+      "$ref": "#/$defs/k06-runtime.Agent"
+     },
+     "delegation": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "scopes": {
+      "$ref": "#/$defs/k06-runtime.Scopes"
+     },
+     "task": {
+      "$ref": "#/$defs/k06-runtime.Task"
+     },
+     "expires": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    },
+    "oneOf": [
+     {
+      "required": [
+       "standing_order"
+      ],
+      "properties": {
+       "agent": false,
+       "delegation": false,
+       "scopes": false,
+       "task": false,
+       "expires": false
+      }
+     },
+     {
+      "required": [
+       "agent",
+       "delegation",
+       "scopes",
+       "task",
+       "expires"
+      ],
+      "properties": {
+       "standing_order": false,
+       "dst_gap": false,
+       "dst_overlap": false,
+       "catch_up": false
+      }
+     }
+    ]
+   },
    "op.createTrigger.request": {
-    "$ref": "#/$defs/k06-runtime.Trigger"
+    "$ref": "#/$defs/k06-runtime.TriggerNew"
    },
    "op.createTrigger.201": {
     "$ref": "#/$defs/k06-runtime.Trigger"
@@ -1635,6 +2273,12 @@
     "$ref": "#/$defs/common.Problem"
    },
    "op.createTrigger.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createTrigger.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.createTrigger.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.createTrigger.parameter.Mycelvion-Purpose": {
@@ -1647,6 +2291,12 @@
     "type": "string",
     "maxLength": 128
    },
+   "op.deleteTrigger.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.deleteTrigger.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.deleteTrigger.parameter.trigger": {
     "$ref": "#/$defs/common.Id"
    },
@@ -1658,6 +2308,10 @@
    },
    "op.updateTrigger.request": {
     "type": "object",
+    "required": [
+     "state"
+    ],
+    "additionalProperties": false,
     "properties": {
      "state": {
       "type": "string",
@@ -1671,6 +2325,21 @@
    "op.updateTrigger.200": {
     "$ref": "#/$defs/k06-runtime.Trigger"
    },
+   "op.updateTrigger.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateTrigger.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateTrigger.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateTrigger.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.updateTrigger.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.updateTrigger.parameter.trigger": {
     "$ref": "#/$defs/common.Id"
    },
@@ -1679,6 +2348,108 @@
    },
    "op.updateTrigger.parameter.Mycelvion-Run": {
     "$ref": "#/$defs/common.Id"
+   },
+   "k06-runtime.Fire": {
+    "type": "object",
+    "required": [
+     "id",
+     "trigger",
+     "state",
+     "scheduled",
+     "changed"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "trigger": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "state": {
+      "description": "waiting for its time or for a free place; started; skipped, because a check failed; missed, because it could not start in time\n",
+      "type": "string",
+      "enum": [
+       "waiting",
+       "started",
+       "skipped",
+       "missed"
+      ]
+     },
+     "scheduled": {
+      "description": "Time of the schedule, of the event, or of the call of the person",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "source_event": {
+      "$ref": "#/$defs/common.Id",
+      "description": "The event that has fired it"
+     },
+     "reason": {
+      "description": "Why it was skipped: loop, rate, or the code of the error",
+      "type": "string",
+      "maxLength": 64
+     },
+     "session": {
+      "$ref": "#/$defs/common.Id"
+     },
+     "changed": {
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
+   "op.listFires.200": {
+    "type": "array",
+    "items": {
+     "$ref": "#/$defs/k06-runtime.Fire"
+    }
+   },
+   "op.listFires.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listFires.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.listFires.parameter.trigger": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listFires.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.listFires.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.listFires.parameter.limit": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 100,
+    "default": 50
+   },
+   "op.fireTrigger.201": {
+    "$ref": "#/$defs/k06-runtime.Fire"
+   },
+   "op.fireTrigger.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.fireTrigger.404": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.fireTrigger.409": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.fireTrigger.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.fireTrigger.parameter.trigger": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.fireTrigger.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.fireTrigger.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "op.fireTrigger.parameter.Idempotency-Key": {
+    "type": "string",
+    "maxLength": 128
    }
   }
  }
