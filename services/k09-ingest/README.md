@@ -16,6 +16,8 @@ Not built yet: text in pictures, and a new generation of the indexes.
 | `k03.decision.v1` | 0.6 | called for the catalogue of data classes and labels |
 | `k10.model.v1` | 0.5 | called for the vectors of passages (`embed`), on the unit's own account and under the purpose `ingest` |
 | `k18.key-service.v1` | 0.6 | called for data keys under `k09.data` |
+| `k10.events.v1` | 0.4 | followed: changes of models, providers and routing rules, after which a model may be allowed that was not |
+| `k04.events.v1` | 0.3 | followed: admissions of models, for the same reason |
 | `k13.evidence.v1`, `k14.halt.v1` | – | called through [go-trust](../../libs/go-trust/README.md) |
 
 ## Run locally
@@ -49,9 +51,9 @@ The settings of every unit ([go-service](../../libs/go-service/README.md)), of t
 - Health notices `k09-extraction`, `k09-search` and `k09-vectors`: the program does not answer. Everything is still taken in, and the work waits until the program is back.
 - The workers begin when the unit is ready for the first time.
 - Log lines `work waits` and `work goes on`: a worker cannot do anything at the moment, because of a halt or because something that it needs is away; the attribute `code` says which, and `kind` the kind of work. Work of another kind goes on.
-- Log line `vectors are refused`: no embedding model may be used for the data class `data_class` in the area `area`. These items are found by their words only. After a change of the models or of their admission it takes up to a day until they get vectors.
+- Log line `vectors are refused`: no embedding model may be used for the data class `data_class` in the area `area`. These items are found by their words only, and `work.refused` counts them. They get their next turn when K10 reports a change of its models, providers or routing rules, and about a minute after K04 has admitted a model. For everything else, such as another policy in K03 or an event that got lost, it takes up to a day.
 - Log line `work failed`: an attempt failed and is repeated later. `work given up`: nobody tries again, and the item is not found by this content. The attribute `id` names the object or the statement, `code` the reason; `unreadable` means that the original is broken, protected or too large.
-- Measurements `work.waiting` and `work.given_up` by kind of work (`derive`, `embed`, `publish` for statements, `remove`). Alert when `work.waiting` grows for long, and whenever `work.given_up` is not 0.
+- Measurements `work.waiting`, `work.refused` and `work.given_up` by kind of work (`derive`, `embed`, `publish` for statements, `remove`). Alert when `work.waiting` grows for long, and whenever `work.given_up` is not 0. Work under `work.refused` is not late: it waits until a model may be used for it.
 - Health notice `events of changes`: events wait because the event transport does not take them; the changes are in effect.
 - Log line `an original without an item stays in the store`: a delivery failed, and the store did not remove what it had taken. Nobody can open it, because its key is nowhere.
 

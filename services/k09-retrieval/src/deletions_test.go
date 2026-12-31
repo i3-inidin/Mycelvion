@@ -17,7 +17,6 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/servicetest"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/api"
 	"github.com/i3-inidin/Mycelvion/services/k09-retrieval/src/domain/retrieval"
 )
 
@@ -93,7 +92,7 @@ func (s *stage) checkErased(request wire.ID, erased []gone) {
 
 func TestAnErasureIsProvenAndInEffectAtOnce(t *testing.T) {
 	stage := furnishWith(t, func(around *stage) {
-		around.events = knowledgetest.Listen(t, around.Installation, "k09", api.Events, "mycelvion.k09.originals")
+		around.events = knowledgetest.Listen(t, around.Installation, publisher, "mycelvion.k09.originals")
 		maps.Copy(around.settings, around.events.Settings)
 	})
 	first, passage := stage.put("Trips are free.", nil)
