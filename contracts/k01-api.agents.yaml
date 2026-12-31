@@ -20,8 +20,14 @@ me-assistant:
           application/json:
             schema:
               $ref: "k02-identity.schemas.yaml#/$defs/Deployment"
-      "404":
-        $ref: "k01-api.openapi.yaml#/components/responses/Invalid"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
   put:
     tags:
     - Agents
@@ -48,8 +54,13 @@ me-assistant:
           application/json:
             schema:
               $ref: "k02-identity.schemas.yaml#/$defs/Deployment"
-      "403":
-        $ref: "k01-api.openapi.yaml#/components/responses/Forbidden"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-tasks:
   post:
     tags:
@@ -84,10 +95,13 @@ me-tasks:
           application/json:
             schema:
               $ref: "k06-runtime.schemas.yaml#/$defs/Session"
-      "403":
-        $ref: "k01-api.openapi.yaml#/components/responses/Forbidden"
-      "503":
-        $ref: "k01-api.openapi.yaml#/components/responses/Halted"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-tasks-session:
   get:
     tags:
@@ -114,8 +128,14 @@ me-tasks-session:
                   $ref: "k06-runtime.schemas.yaml#/$defs/Session"
                 plan:
                   $ref: "k02-identity.plans.schemas.yaml#/$defs/TaskPlan"
-      "404":
-        $ref: "k01-api.openapi.yaml#/components/responses/Invalid"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-tasks-session-messages:
   post:
     tags:
@@ -142,8 +162,14 @@ me-tasks-session-messages:
     responses:
       "202":
         description: Accepted
-      "409":
-        $ref: "k01-api.openapi.yaml#/components/responses/Conflict"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-referrals:
   get:
     tags:
@@ -163,7 +189,12 @@ me-referrals:
               type: array
               items:
                 $ref: "k11-action.schemas.yaml#/$defs/Referral"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
       "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
       "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-referrals-referral:
   post:
@@ -193,9 +224,13 @@ me-referrals-referral:
           application/json:
             schema: { $ref: "k11-action.schemas.yaml#/$defs/Referral" }
       "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
       "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
       "404": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
       "409": { $ref: "k01-api.openapi.yaml#/components/responses/Conflict" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
       "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-standing-orders:
   get:
@@ -215,6 +250,13 @@ me-standing-orders:
               type: array
               items:
                 $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
   post:
     tags:
     - Agents
@@ -236,8 +278,13 @@ me-standing-orders:
           application/json:
             schema:
               $ref: "k02-identity.plans.schemas.yaml#/$defs/StandingOrder"
-      "403":
-        $ref: "k01-api.openapi.yaml#/components/responses/Forbidden"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-standing-orders-order:
   delete:
     tags:
@@ -253,6 +300,13 @@ me-standing-orders-order:
     responses:
       "204":
         description: Revoked
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-order-keys:
   post:
     tags:
@@ -275,6 +329,13 @@ me-order-keys:
           application/json:
             schema:
               $ref: "k02-identity.plans.schemas.yaml#/$defs/OrderKey"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
   delete:
     tags:
     - Agents
@@ -284,6 +345,13 @@ me-order-keys:
     responses:
       "204":
         description: Revoked
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-inbox:
   get:
     tags:
@@ -303,6 +371,13 @@ me-inbox:
               type: array
               items:
                 $ref: "k01-api.schemas.yaml#/$defs/InboundRequest"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-inbox-request:
   post:
     tags:
@@ -333,6 +408,13 @@ me-inbox-request:
     responses:
       "204":
         description: Recorded
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 me-activity:
   get:
     tags:
@@ -358,6 +440,13 @@ me-activity:
               type: array
               items:
                 $ref: "k01-api.schemas.yaml#/$defs/ActivityItem"
+      "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
 directory:
   get:
     tags:
@@ -384,4 +473,9 @@ directory:
               items:
                 $ref: "k04-registry.schemas.yaml#/$defs/DirectoryEntry"
       "400": { $ref: "k01-api.openapi.yaml#/components/responses/Invalid" }
+      "401": { $ref: "k01-api.openapi.yaml#/components/responses/SignedOut" }
+      "403": { $ref: "k01-api.openapi.yaml#/components/responses/Forbidden" }
+      "429": { $ref: "k01-api.openapi.yaml#/components/responses/Busy" }
+      "500": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
+      "502": { $ref: "k01-api.openapi.yaml#/components/responses/Failed" }
       "503": { $ref: "k01-api.openapi.yaml#/components/responses/Halted" }
