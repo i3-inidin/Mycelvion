@@ -29,6 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Requests of people over K17: `exportPerson` hands over what K02 has about somebody, and an erasure leaves only the pseudonym. Setting `K17_ADDRESS` of the unit `token`.
 - Errors in the form of OAuth have the problem as a further field, so that components see where a halt began.
 - A sign-in over a connection that does not exist has a code of its own, `k02.invalid.connection`, so that K01 tells a wrong link from a fault of the installation.
+- When a halt stops a sign-in, the browser comes back to K01 with `error_class=halted`, so that the person reads that the platform is paused. `k02.identity.v1` 0.28.0.
 
 ### Changed
 
