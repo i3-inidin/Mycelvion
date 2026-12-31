@@ -131,7 +131,7 @@ The declaration is stored and in K13 before the first question, and the decision
 | The parameters do not fit the action type | `422 k11.invalid.parameters`, names the member | stays open |
 | Not the step of the token, or a second attempt without the right `retry_of` | `403 k11.forbidden.step` | stays open |
 | The attempt has ended already | `409 k11.conflict.step_used` | – |
-| Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; a ticket whose requester the tool does not learn; purpose; data class; feature off | `deny` at `validation` | ends |
+| Unknown action type or target; tool not admitted, without this action type, not the target's, or not for this autonomy; guardian not configured; a ticket whose requester the tool does not learn; a target `self` whose owner the tool does not learn; purpose; data class; feature off | `deny` at `validation` | ends |
 | K03, K16 or the rulebook says no | `deny` at that step | ends |
 | K03, K16, K19, K13, K14 or K18 halts or is lost | `503`; K11 releases the reservation | stays open; the agent can declare again |
 | K19 has given the attempt its token already, e.g. because its answer got lost, or less than 10 seconds are left for the action | `409 k11.conflict.step_used` | gets no token any more; it ends with its step token (3.5), and the second attempt can follow |
