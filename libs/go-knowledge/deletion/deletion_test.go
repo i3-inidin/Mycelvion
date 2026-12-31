@@ -1,4 +1,4 @@
-// Tests of the order in which an object is deleted: number, proof, effect, event.
+// Tests of the order in which objects are deleted: numbers, proof, effect, events.
 
 package deletion_test
 
@@ -36,16 +36,25 @@ func (p *parts) note(part, step string) error {
 func (p *parts) LastDeletion(context.Context) (int64, error) { return 7, p.note("number", "number") }
 
 func (p *parts) Derivatives(context.Context, wire.ID) ([]knowledge.Derivative, error) {
-	made := []knowledge.Derivative{{ID: wire.NewID(), Kind: knowledge.FulltextIndex}}
+	made := []knowledge.Derivative{{ID: wire.NewID(), Kind: knowledge.KnowledgeStatement}}
 	return made, p.note("derivatives", "derivatives")
 }
 
-func (p *parts) Delete(_ context.Context, deletion knowledge.Deletion) error {
-	return p.note("records", fmt.Sprintf("effect %d by %d", deletion.Sequence, deletion.Evidence.Sequence))
+func (p *parts) Delete(_ context.Context, deletions ...knowledge.Deletion) error {
+	step := "effect"
+	for _, each := range deletions {
+		step += fmt.Sprintf(" %d by %d", each.Sequence, each.Evidence.Sequence)
+	}
+	return p.note("records", step)
 }
 
-func (p *parts) Write(_ context.Context, entry evidence.Entry) (wire.EvidenceRef, error) {
-	return wire.EvidenceRef{Sequence: 40}, p.note("chain", "proof "+entry.Type)
+func (p *parts) WriteAll(_ context.Context, entries []evidence.Entry) ([]wire.EvidenceRef, error) {
+	places, next := make([]wire.EvidenceRef, len(entries)), uint64(40)
+	for index := range places {
+		places[index].Sequence = next
+		next++
+	}
+	return places, p.note("chain", fmt.Sprintf("proof of %d %s", len(entries), entries[0].Type))
 }
 
 func (p *parts) Announce(_ context.Context, event string, _ map[string]any) error {
@@ -54,21 +63,24 @@ func (p *parts) Announce(_ context.Context, event string, _ map[string]any) erro
 
 func TestTheProofComesBeforeTheEffect(t *testing.T) {
 	all := []string{
-		"number", "derivatives", "proof w.deletion", "effect 8 by 40", "event k09.original.deleted",
-		"event k09.derivative.invalidated",
+		"number", "derivatives", "derivatives", "proof of 2 w.deletion", "effect 8 by 40 9 by 41",
+		"event k09.original.deleted", "event k09.derivative.invalidated",
+		"event k09.original.deleted", "event k09.derivative.invalidated",
 	}
 	for missing, done := range map[string]int{
-		"": 6, "number": 0, "derivatives": 1, "chain": 2, "records": 3, "journal": 4,
+		"": 9, "number": 0, "derivatives": 1, "chain": 3, "records": 4, "journal": 5,
 	} {
 		given := &parts{missing: missing}
 		service := deletion.Service{Records: given, Chain: given, Journal: given}
-		object := wire.NewID()
-		deleted, err := service.Delete(t.Context(), object, knowledge.Erasure, wire.NewID())
+		objects := []wire.ID{wire.NewID(), wire.NewID()}
+		deleted, err := service.Delete(t.Context(), objects, knowledge.Erasure, wire.NewID())
 		if (missing == "") != (err == nil) || !slices.Equal(given.notes, all[:done]) {
 			t.Errorf("without %q: %v, %v", missing, given.notes, err)
 		}
-		if err == nil && (deleted.Object != object || deleted.Sequence != 8 || deleted.Evidence.Sequence != 40) {
-			t.Errorf("deletion %+v", deleted)
+		for index, each := range deleted {
+			if each.Object != objects[index] || each.Sequence != int64(index)+8 || len(each.Statements) != 1 {
+				t.Errorf("deletion %+v", each)
+			}
 		}
 	}
 }
