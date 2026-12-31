@@ -28,7 +28,9 @@ func (s *stage) restore(t *testing.T, left int, changes map[string]any) {
 		}
 		maps.Copy(said, changes)
 		s.past[last.Epoch] = back
-		s.begin(t, last.Epoch+1, map[string]any{"type": "system.restore", "time": wire.Now(), "fields": said})
+		s.begin(t, last.Epoch+1, map[string]any{
+			"type": "system.restore", "time": wire.Now(), "source": "spiffe://" + installation + "/k13", "fields": said,
+		})
 	})
 }
 
@@ -41,6 +43,17 @@ func (s *stage) begin(t *testing.T, epoch uint64, entry any) {
 	}
 	s.epoch, s.first, s.tree = epoch, content, testonly.New(rfc6962.DefaultHasher)
 	s.tree.AppendData(content)
+}
+
+// change replaces the first entry of the second epoch by a changed one. The caller holds the lock.
+func (s *stage) change(t *testing.T, change func(entry map[string]any)) {
+	t.Helper()
+	var entry map[string]any
+	if err := json.Unmarshal(s.first, &entry); err != nil {
+		t.Fatal(err)
+	}
+	change(entry)
+	s.begin(t, 2, entry)
 }
 
 // after runs a test with a signer that has signed trees of 8 and of 12 entries. The first one has had a time stamp
@@ -171,12 +184,15 @@ func TestWhatDoesNotBeginAnEpochIsNotSigned(t *testing.T) {
 			})
 		},
 		"an entry without a time": func(t *testing.T, of *stage) {
-			var entry map[string]any
-			if err := json.Unmarshal(of.first, &entry); err != nil {
-				t.Fatal(err)
-			}
-			delete(entry, "time")
-			of.begin(t, 2, entry)
+			of.change(t, func(entry map[string]any) { delete(entry, "time") })
+		},
+		"an entry by another unit of K13": func(t *testing.T, of *stage) {
+			of.change(t, func(entry map[string]any) {
+				entry["source"] = "spiffe://" + installation + "/k13-checkpoint"
+			})
+		},
+		"an entry of another installation": func(t *testing.T, of *stage) {
+			of.change(t, func(entry map[string]any) { entry["source"] = "spiffe://other/k13" })
 		},
 		"an entry that is not in the tree": func(_ *testing.T, of *stage) {
 			of.tree = history("b", 1)
