@@ -49,7 +49,7 @@ func (s *Stand) addOutside(content *file) error {
 	content.Services[outside.CustomerName] = customer
 	supplier := s.own(program, supplierName, outside.SupplierFiles)
 	supplier.Networks = map[string]attachment{
-		openNetwork: {Address: s.openHost(supplierName), Aliases: []string{outside.StampHost}},
+		openNetwork: {Address: s.openHost(supplierName), Aliases: []string{outside.StampHost, outside.ToolHost}},
 	}
 	content.Services[supplierName] = supplier
 	return nil
@@ -91,7 +91,9 @@ func (s *Stand) own(program, name, files string) service {
 
 // Way returns the way of a browser on this machine to the outside world.
 func (s *Stand) Way() (*http.Transport, error) {
-	places := map[string]string{outside.ProviderHost: s.openHost(outside.CustomerName)}
+	places := map[string]string{
+		outside.ProviderHost: s.openHost(outside.CustomerName), outside.ToolHost: s.openHost(supplierName),
+	}
 	for _, unit := range s.installation.Units {
 		if unit.Door != "" {
 			places[outside.Doors[unit.Door]] = s.openHost(unit.Places()[0])

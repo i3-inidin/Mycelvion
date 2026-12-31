@@ -96,7 +96,7 @@ func TestTheOutsideWorldIsKnownByItsNames(t *testing.T) {
 		t.Errorf("the program before Keycloak is known as %q", aliases)
 	}
 	if aliases := content.Services[supplierName].Networks[openNetwork].Aliases; !slices.Equal(
-		aliases, []string{"tsa.example.org"},
+		aliases, []string{"tsa.example.org", "erp.example.org"},
 	) {
 		t.Errorf("those from whom the operator buys are known as %q", aliases)
 	}

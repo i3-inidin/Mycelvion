@@ -5,6 +5,7 @@ package outside
 
 import (
 	"bytes"
+	"crypto/rand"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -63,7 +64,7 @@ func Create(directory string, groups []string) error {
 	realm, realmErr := realmOf(groups, people)
 	list, listErr := json.Marshal(people)
 	provider, providerErr := authority.certify(ProviderHost)
-	supplier, supplierErr := authority.certify(StampHost)
+	supplier, supplierErr := authority.certify(StampHost, ToolHost)
 	stamps, stampsErr := authority.issue(timestamptest.Template())
 	if err := errors.Join(realmErr, listErr, providerErr, supplierErr, stampsErr); err != nil {
 		return err
@@ -73,12 +74,14 @@ func Create(directory string, groups []string) error {
 	if err := write(filepath.Join(directory, RealmFiles, realmName+"-realm.json"), realm, 0o755, 0o644); err != nil {
 		return err
 	}
+	access := []byte("Bearer " + rand.Text())
 	files := map[string][]byte{
-		anchorFile: authority.anchor(), peopleFile: list,
+		anchorFile: authority.anchor(), peopleFile: list, accessFile: access,
 		CustomerFiles + "/" + anchorFile:   authority.anchor(),
 		CustomerFiles + "/" + identityFile: provider,
 		SupplierFiles + "/" + identityFile: supplier,
 		SupplierFiles + "/" + stampsFile:   stamps,
+		SupplierFiles + "/" + accessFile:   access,
 	}
 	for door, host := range Doors {
 		shown, err := authority.certify(host)
