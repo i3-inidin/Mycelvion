@@ -25,6 +25,9 @@ const (
 	haltState = 30 * time.Second
 	// silence is how long the evidence chain may say nothing until K14 has stopped everything (K14 LLD 4).
 	silence = haltState + 3*time.Second
+	// majority is how long a node of K14 vouches for the state after it has last heard that most nodes agree
+	// (K14 LLD 3).
+	majority = 3 * time.Second
 
 	// before is how long the probes run until something happens.
 	before = 3 * time.Second
@@ -49,12 +52,16 @@ type outage struct {
 
 var outages = []outage{
 	{name: "K22", away: []string{"k22"}, lasts: 20 * time.Second},
+	{
+		name: "K01", away: []string{"k01"}, lasts: 10 * time.Second,
+		stops: map[string]time.Duration{signing: 0},
+	},
 	{name: "the event transport", away: []string{containers.Events}, lasts: 20 * time.Second},
 	{name: "one node of K14", away: []string{"k14-2"}, lasts: 40 * time.Second},
 	{name: "all nodes of K14, but not for long", away: []string{"k14-1", "k14-2", "k14-3"}, lasts: 10 * time.Second},
 	{
 		name: "two of the three nodes of K14", away: []string{"k14-1", "k14-3"}, lasts: 45 * time.Second,
-		stops: map[string]time.Duration{asking: haltState, wrapping: haltState},
+		stops: map[string]time.Duration{asking: haltState + majority, wrapping: haltState + majority},
 	},
 	{
 		name: "the identity provider", away: []string{containers.Provider}, lasts: 10 * time.Second,
@@ -95,7 +102,7 @@ var outages = []outage{
 }
 
 // needed are the units without which a probe gets nothing sooner or later.
-var needed = []string{"k02", "k03", "k10", "k13", "k14", "k18", "k22"}
+var needed = []string{"k01", "k02", "k03", "k10", "k13", "k14", "k18", "k22"}
 
 // strangers is the outage of all units that no probe needs. Nothing may stop: a component does not depend on
 // more than the design says.
