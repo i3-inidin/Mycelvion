@@ -142,7 +142,7 @@ func copyFile(target, source string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(target, text, 0o600)
+	return os.WriteFile(target, text, 0o600) //nolint:gosec // both are files of the stand
 }
 
 // replace makes a directory a copy of another one.

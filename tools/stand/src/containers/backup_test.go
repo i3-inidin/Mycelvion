@@ -52,7 +52,8 @@ func TestADirectoryBecomesACopyOfAnother(t *testing.T) {
 	if err := replace(target, source); err != nil {
 		t.Fatal(err)
 	}
-	if text, err := os.ReadFile(filepath.Join(target, "epoch-1", "tile", "0")); string(text) != "as it was" {
+	text, err := os.ReadFile(filepath.Join(target, "epoch-1", "tile", "0")) //nolint:gosec // our own
+	if string(text) != "as it was" {
 		t.Errorf("the copy says %q, %v", text, err)
 	}
 	if _, err := os.Stat(filepath.Join(target, "epoch-2")); !os.IsNotExist(err) {
@@ -73,7 +74,7 @@ func TestAPropertyOfAConfigurationChanges(t *testing.T) {
 	if err := stand.Configure("k13-checkpoint", "known_checkpoints", []string{"one"}); err != nil {
 		t.Fatal(err)
 	}
-	text, err := os.ReadFile(place)
+	text, err := os.ReadFile(place) //nolint:gosec // our own
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,8 @@ func TestAChangeKeepsTheRestOfTheFile(t *testing.T) {
 	if err := changed(place, func(*file) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if after, err := os.ReadFile(place); err != nil || string(after) != string(before) {
+	after, err := os.ReadFile(place) //nolint:gosec // our own
+	if err != nil || string(after) != string(before) {
 		t.Errorf("without any change the file is another one, %v", err)
 	}
 }
