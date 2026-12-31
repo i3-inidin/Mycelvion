@@ -52,7 +52,7 @@ What components learn from the check comes from the database, so every instance 
 |---|---|
 | K02 | `halted.provider`. After a minute without its list of revocations also for components, and the unit is not ready |
 | K03 | Changes, and what people read, answer `halted.provider`. The unit is not ready until it has read the catalogues of K03 once; it keeps those it has read |
-| Event transport | Changes are effective and proven, and their events are sent later. An incident blocks an agent only when its event comes; K21 makes an incident of a block that does not come (K21 LLD 2.2) |
+| Event transport | Changes are effective and proven, and their events are sent later. An incident blocks an agent only when its event comes; K21 makes an incident of it when an admitted agent of the platform stays without its block (K21 LLD 2.2) |
 | K08 | Nobody can propose an agent of the platform, and no patch version of one takes over its admission: `unavailable.provider`, or what K08 says, e.g. `halted.provider`. Everything else goes on |
 | K13 | Nothing is changed: `halted.evidence`. Reading and the check go on. Events of incidents wait, and the notice `events` says so |
 | Database | Everything answers `halted.provider`, and the unit is not ready |
