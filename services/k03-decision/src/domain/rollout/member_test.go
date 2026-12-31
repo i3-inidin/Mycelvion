@@ -42,16 +42,21 @@ func (m *meeting) enter(t *testing.T) *member {
 		t.Fatal(err)
 	}
 	made := &member{t: t}
-	made.Instance = NewInstance(m, m.checker, seal{}, NewBook(shipped, m), func(err error) {
-		made.mu.Lock()
-		defer made.mu.Unlock()
-		text := ""
-		if err != nil {
-			text = err.Error()
-		}
-		made.notices = append(made.notices, text)
+	made.Instance = NewInstance(Parts{
+		Store: m, Proofs: m, Checker: m.checker, Signer: seal{}, Book: NewBook(shipped, m), Notice: made.hear,
 	})
 	return made
+}
+
+// hear notes a failure, or its end.
+func (m *member) hear(err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	text := ""
+	if err != nil {
+		text = err.Error()
+	}
+	m.notices = append(m.notices, text)
 }
 
 // join runs an instance until the test ends. It has met the others when join returns.
@@ -73,7 +78,7 @@ func (m *meeting) join(t *testing.T) *member {
 // ones and those of a version.
 func (m *member) has(area wire.Area, versions ...lifecycle.Version) {
 	m.t.Helper()
-	sets, err := m.checker.With(versions)
+	sets, err := m.Checker.With(versions)
 	if err != nil {
 		m.t.Fatal(err)
 	}
@@ -81,7 +86,7 @@ func (m *member) has(area wire.Area, versions ...lifecycle.Version) {
 	if err != nil {
 		m.t.Fatal(err)
 	}
-	found, err := m.book.InForce(area)
+	found, err := m.Book.InForce(area)
 	if err != nil {
 		m.t.Errorf("no rules in the area %s: %v", area, err)
 	} else if found.Version != expected.Version {
@@ -92,7 +97,7 @@ func (m *member) has(area wire.Area, versions ...lifecycle.Version) {
 // halts checks that the instance decides nothing in an area.
 func (m *member) halts(area wire.Area) {
 	m.t.Helper()
-	if _, err := m.book.InForce(area); !errors.Is(err, decision.ErrOutdated) {
+	if _, err := m.Book.InForce(area); !errors.Is(err, decision.ErrOutdated) {
 		m.t.Errorf("decisions in the area %s go on: %v", area, err)
 	}
 }

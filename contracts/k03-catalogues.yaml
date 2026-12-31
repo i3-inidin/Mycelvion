@@ -4,7 +4,7 @@
 # GET /v1/catalogues of k03.decision.v1. Licence: AGPL-3.0-only
 contract: k03.catalogues.v1
 x-mycelvion-consumers: [all]
-version: 0.22.0
+version: 0.24.0
 data_classes:
   # Ordered from lowest to highest. A request's data class is the highest of its inputs.
   # max_rights_age and live_check: rights freshness of taken_over sources in K09 (ADR-0035).
@@ -128,6 +128,10 @@ system_purposes:
     description: Read which operator features are on in which area (K18 LLD part 2, 4.4)
   - id: system.catalogues
     description: Read these catalogues from K03
+  - id: system.policy-sets
+    description: >
+      Compare the policy sets of K03 with the evidence chain, and write there which version is in force
+      (K03 LLD 5.4)
   - id: system.model-call
     description: Pass a decided model call to the unit of K10 that calls providers (K10 LLD 1.1)
   - id: system.model-catalogue

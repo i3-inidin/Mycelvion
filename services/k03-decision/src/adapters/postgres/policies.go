@@ -150,7 +150,7 @@ func (p *Policies) Change(
 		if err != nil {
 			return err
 		}
-		if !step.Switches() {
+		if !step.Change.Switches() {
 			return outbox.Put(ctx, tx, message)
 		}
 		_, err = tx.Exec(ctx, hold, string(message.ID), message.Kind, message.Content)
@@ -222,7 +222,7 @@ func save(ctx context.Context, tx pgx.Tx, step lifecycle.Step) error {
 	if err != nil {
 		return fmt.Errorf("justification of a version: %w", err)
 	}
-	if step.Switches() {
+	if step.Change.Switches() {
 		if _, err := tx.Exec(ctx, supersede, next.Set, next.Changed.Time, next.Evidence.Form()); err != nil {
 			return err
 		}

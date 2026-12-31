@@ -29,6 +29,8 @@ func NewReader(calls *client.Client) *Reader {
 
 // Stored is an entry in the chain.
 type Stored struct {
+	// Epoch is that of the tree in which Sequence counts, or zero when K13 does not say it (K13 LLD 6.1).
+	Epoch    uint64         `json:"epoch"`
 	Sequence uint64         `json:"sequence"`
 	Run      wire.ID        `json:"run"`
 	Leaf     wire.Hash      `json:"leaf"`
@@ -50,6 +52,21 @@ func (s Stored) Reference() wire.EvidenceRef {
 // component asks for itself, also during the call of a person, whose token would find other entries.
 func (r *Reader) Each(ctx context.Context, kind string, since time.Time, take func(entry Stored) error) error {
 	return r.each(ctx, url.Values{"type": {kind}, "from": {wire.At(since).String()}}, take)
+}
+
+// After gives take every entry of a type that follows an entry, in their order, or all of them when there is
+// none. So a component that has read them once learns with one short question what has been added. It ends
+// with the first error, also when the epoch of that entry is not the current one.
+func (r *Reader) After(ctx context.Context, kind string, last *Stored, take func(entry Stored) error) error {
+	// A component that names no run has to name a time. Here only the place counts, not a clock.
+	query := url.Values{"type": {kind}, "from": {wire.At(time.Unix(0, 0)).String()}}
+	if last != nil {
+		query.Set("after", strconv.FormatUint(last.Sequence, 10))
+	}
+	if last != nil && last.Epoch > 0 {
+		query.Set("epoch", strconv.FormatUint(last.Epoch, 10))
+	}
+	return r.each(ctx, query, take)
 }
 
 // OfRun gives take every entry of a type in a run, in their order. It begins at a place in the chain, so

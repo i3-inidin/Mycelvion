@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 14 Dec 2026, draft 0.1 |
+| **Version** | 31 Dec 2026, draft 0.2 (interfaces 4) |
 | **Build stage** | 1 (L1 record, personal memory); 2–4 (L2–L6) |
 | **Sources** | [HLD 0.3](../../01-high-level-design.md) K12, 3.4, 4.1–4.3, I-09, I-10, I-11, I-12, I-13, I-14; [ADR-0008](../../decisions/ADR-0008.md), [ADR-0010](../../decisions/ADR-0010.md); analysis 4.6 (Mnemosarch patterns for K12); [K09 LLD](../K09-knowledge-layer/lld.md), [K18 LLD](../K18-keys-package-operations/lld.md) |
 | **LLD** | [lld.md](lld.md) |
@@ -34,14 +34,15 @@ K12 lets the platform get better from use **without learning about people and wi
 |---|---|---|
 | Provided | Record, recall, personal memory, feedback, review | `k12.experience.v1` (OpenAPI) |
 | Provided | Events: entry promoted, demoted, withdrawn | `k12.events.v1` (AsyncAPI) |
-| Used | Deletions | `k09.events.v1` |
-| Used | Answers and feedback | `k05.events.v1` |
+| Used | Deletions | `k09.events.v1`, `k09.retrieval.v1` |
 | Used | Statements (publish) | `k09.retrieval.v1`, later via K11 |
 | Used | User-bound keys | `k18.key-service.v1` |
 | Used | Data requests, legal holds | `k17.events.v1`, `k17.privacy.v1` |
 | Used | People who have left | `k02.events.v1` |
 | Used | Evidence | `k13.evidence.v1` |
 | Used | Decisions | `k03.decision.v1` |
+
+Run records and feedback come in through `k12.experience.v1` (LLD 3.1). K12 does not follow the events of K05: they name neither the person nor what an answer rests on, and K05 sends both with its records.
 
 ## 5. Key design decisions
 

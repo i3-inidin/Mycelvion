@@ -25,6 +25,7 @@ type dataRequest struct {
 	Keys      []destroyedKey   `json:"keys,omitempty"`
 	Decisions []decisionMade   `json:"decisions,omitempty"`
 	Ended     wire.Timestamp   `json:"ended,omitzero"`
+	Until     wire.Timestamp   `json:"export_until,omitzero"`
 	Evidence  wire.EvidenceRef `json:"evidence"`
 }
 
@@ -69,7 +70,8 @@ func showRequest(request requests.Request, officer bool) dataRequest {
 		ID: request.ID, Kind: request.Kind, Subject: request.Subject, OnBehalf: request.OnBehalf(),
 		Area: request.Area, Note: request.Note, State: request.State(), Opened: wire.At(request.Opened),
 		Due: wire.At(request.Due), Delayed: !request.Delayed.IsZero(), Ended: moment(request.Ended),
-		Holders: make([]holderPart, len(request.Parts)), Evidence: request.Evidence,
+		Until: moment(request.ExportUntil()), Holders: make([]holderPart, len(request.Parts)),
+		Evidence: request.Evidence,
 	}
 	for index, each := range request.Parts {
 		part := holderPart{Component: each.Component, State: each.State, Asked: moment(each.Asked)}

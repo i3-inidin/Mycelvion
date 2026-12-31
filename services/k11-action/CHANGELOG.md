@@ -20,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Attempts and referrals end with their time and are proven, and everything is deleted after 30 days.
 - The questions to K04, K16 and K19, the decision that K11 signs for K19, and the entries about declarations and decisions, with stand-ins for all three components.
 - The rules of an execution: everything is checked before the action token is used up, then the action is sent once at the most, and a lost answer is `unresolved`. No operation uses them yet.
+- The database for executions: an action begins once, and its first outcome counts. With the outcome go the entries `h.execution` and `t.step`, the events `k11.execution.done` and `k11.execution.unresolved`, and the commit or the release at K16.
 
 ### Changed
 

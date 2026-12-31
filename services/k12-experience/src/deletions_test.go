@@ -25,8 +25,10 @@ type layer struct {
 
 	mu sync.Mutex
 	// gone is the deletion log: the first deletion has the number 1.
-	gone    []wire.ID
-	failure string
+	gone []wire.ID
+	// statements are those that became invalid with an original.
+	statements map[wire.ID][]wire.ID
+	failure    string
 }
 
 // serves puts the deletion log of K09 on the stage.
@@ -58,9 +60,12 @@ func (l *layer) list(_ context.Context, request *server.Request) (*server.Answer
 	}
 	listed := []map[string]any{}
 	for number := after + 1; number <= min(after+2, len(l.gone)); number++ {
-		listed = append(listed, map[string]any{
-			"object": l.gone[number-1], "sequence": number, "reason": "erasure", "evidence": place,
-		})
+		object := l.gone[number-1]
+		deletion := map[string]any{"object": object, "sequence": number, "reason": "erasure", "evidence": place}
+		if statements := l.statements[object]; len(statements) > 0 {
+			deletion["statements"] = statements
+		}
+		listed = append(listed, deletion)
 	}
 	return server.JSON(http.StatusOK, map[string]any{"deletions": listed, "watermark": len(l.gone)}), nil
 }
@@ -197,6 +202,25 @@ func TestEveryNightTheDeletionsAreCompared(t *testing.T) {
 	k09.deletes("", restored)
 	s.set(s.now().AddDate(0, 0, 1))
 	s.forgotten(restored)
+}
+
+// A record names a statement by its own ID, so the original that is deleted does not lead to it. The unit gets
+// no events here, only the deletion log.
+func TestALostEventAboutAStatementIsMadeGood(t *testing.T) {
+	original, statement, stays := wire.NewID(), wire.NewID(), wire.NewID()
+	k09 := &layer{statements: map[wire.ID][]wire.ID{original: {wire.NewID(), statement}}}
+	s := start(t, k09.serves)
+	s.uses("one", statement, stays)
+	k09.deletes("", wire.NewID(), original)
+	s.set(s.now().AddDate(0, 0, 1))
+	s.forgotten(statement)
+	if !strings.Contains(s.everything(), string(stays)) {
+		t.Error("what is still valid is gone, too")
+	}
+	proof := `{"cause":"statement_invalidated","object":"` + string(statement) + `","records":1}`
+	if fields := s.fields("l.deletion"); fields != proof {
+		t.Errorf("proven: %s", fields)
+	}
 }
 
 func TestSomebodyHearsThatNothingIsCompared(t *testing.T) {

@@ -30,7 +30,8 @@ func TestShadowModeLeavesTheRulesInForce(t *testing.T) {
 	if states := world.states("sales"); !slices.Equal(states, []State{Shadow, Active}) {
 		t.Errorf("states %v", states)
 	}
-	if step := world.steps[0]; step.Change != ToShadow || step.PolicyVersion != before.Version || step.Switches() {
+	step := world.steps[0]
+	if step.Change != ToShadow || step.Change.Switches() || step.PolicyVersion != before.Version {
 		t.Errorf("step %+v", step)
 	}
 	if after, err := world.InForce("sales"); err != nil || after.Version != before.Version {

@@ -1,7 +1,7 @@
 {
- "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
+ "$comment": "@generated from contracts/common.yaml contracts/k02-access-token.schema.yaml contracts/k02-identity.facts.schemas.yaml contracts/k02-identity.schemas.yaml contracts/k03-decision.schemas.yaml contracts/k10-model.catalogue.schemas.yaml contracts/k10-model.schemas.yaml contracts/k17-privacy.holds.yaml contracts/k17-privacy.openapi.yaml contracts/k17-privacy.schemas.yaml by tools/contracts/generate.py",
  "contract": "k17.privacy.v1",
- "version": "0.7.1",
+ "version": "0.8.0",
  "consumers": [
   "k01",
   "k02",
@@ -722,7 +722,7 @@
    "id": "getFactSheet",
    "method": "GET",
    "path": "/v1/fact-sheet",
-   "summary": "",
+   "summary": "What the installation is set up to do, for everybody who uses it",
    "security": [
     [
      "accessToken",
@@ -733,6 +733,18 @@
     "k01"
    ],
    "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getFactSheet.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getFactSheet.parameter.Mycelvion-Run"
+    },
     {
      "name": "format",
      "in": "query",
@@ -746,6 +758,15 @@
      "text/markdown": "op.getFactSheet.200",
      "application/pdf": "op.getFactSheet.200.2",
      "application/json": "op.getFactSheet.200.3"
+    },
+    "400": {
+     "application/problem+json": "op.getFactSheet.400"
+    },
+    "403": {
+     "application/problem+json": "op.getFactSheet.403"
+    },
+    "503": {
+     "application/problem+json": "op.getFactSheet.503"
     }
    }
   },
@@ -753,7 +774,7 @@
    "id": "getRecords",
    "method": "GET",
    "path": "/v1/records-of-processing",
-   "summary": "",
+   "summary": "What the controller needs for its records of processing (privacy.read)",
    "security": [
     [
      "accessToken",
@@ -784,6 +805,9 @@
     },
     "403": {
      "application/problem+json": "op.getRecords.403"
+    },
+    "503": {
+     "application/problem+json": "op.getRecords.503"
     }
    }
   },
@@ -791,7 +815,7 @@
    "id": "getPilot",
    "method": "GET",
    "path": "/v1/pilot",
-   "summary": "",
+   "summary": "The pilot mode of the area of the caller",
    "security": [
     [
      "accessToken",
@@ -801,11 +825,30 @@
    "consumers": [
     "k01"
    ],
-   "parameters": [],
+   "parameters": [
+    {
+     "name": "Mycelvion-Purpose",
+     "in": "header",
+     "required": true,
+     "schema": "op.getPilot.parameter.Mycelvion-Purpose"
+    },
+    {
+     "name": "Mycelvion-Run",
+     "in": "header",
+     "required": true,
+     "schema": "op.getPilot.parameter.Mycelvion-Run"
+    }
+   ],
    "request": null,
    "responses": {
     "200": {
      "application/json": "op.getPilot.200"
+    },
+    "403": {
+     "application/problem+json": "op.getPilot.403"
+    },
+    "503": {
+     "application/problem+json": "op.getPilot.503"
     }
    }
   },
@@ -813,7 +856,7 @@
    "id": "setPilot",
    "method": "PUT",
    "path": "/v1/pilot",
-   "summary": "",
+   "summary": "Set or end the pilot mode of the area of the caller (pilot.manage)",
    "security": [
     [
      "accessToken",
@@ -844,9 +887,17 @@
     }
    },
    "responses": {
-    "200": {},
+    "200": {
+     "application/json": "op.setPilot.200"
+    },
+    "400": {
+     "application/problem+json": "op.setPilot.400"
+    },
     "403": {
      "application/problem+json": "op.setPilot.403"
+    },
+    "503": {
+     "application/problem+json": "op.setPilot.503"
     }
    }
   }
@@ -1672,8 +1723,21 @@
     "type": "string",
     "pattern": "^(p-[0-9a-z]{26}|a-[0-9a-z]{26}|sa-[0-9a-z]{26}|s-[a-z0-9][a-z0-9-]{1,62})$"
    },
+   "k02-identity.Requester": {
+    "description": "Pseudonym of an outside requester (ExternalParty)",
+    "type": "string",
+    "pattern": "^x-[0-9a-z]{26}$"
+   },
    "op.checkLegalHolds.parameter.pseudonym": {
-    "$ref": "#/$defs/k02-identity.Pseudonym"
+    "type": "string",
+    "anyOf": [
+     {
+      "$ref": "#/$defs/k02-identity.Pseudonym"
+     },
+     {
+      "$ref": "#/$defs/k02-identity.Requester"
+     }
+    ]
    },
    "k17-privacy.LegalHoldNew": {
     "type": "object",
@@ -1944,8 +2008,330 @@
     "type": "string",
     "contentMediaType": "application/pdf"
    },
+   "k17-privacy.FactSheet": {
+    "description": "What the installation is set up to do. It names no person and says nothing about how anybody uses the platform.\n",
+    "type": "object",
+    "required": [
+     "hash",
+     "changed",
+     "checked",
+     "statements",
+     "purposes",
+     "data_classes",
+     "providers",
+     "holders"
+    ],
+    "properties": {
+     "hash": {
+      "description": "Hash of the canonical JSON (RFC 8785) of the sheet without hash, changed and checked. The event and the evidence chain name it.\n",
+      "$ref": "#/$defs/common.Hash"
+     },
+     "changed": {
+      "description": "Since when the sheet reads this way",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "checked": {
+      "description": "When it was last compared with the configuration",
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "contact": {
+      "description": "Whom people can ask, as the operator has set it; not there if the operator has not",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     },
+     "statements": {
+      "description": "What is true for every installation of this version of the product",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.FactStatement"
+      }
+     },
+     "purposes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.ProcessingRecord"
+      }
+     },
+     "data_classes": {
+      "description": "From lowest to highest, as K03 orders them",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "description"
+       ],
+       "properties": {
+        "id": {
+         "$ref": "#/$defs/k03-decision.DataClass"
+        },
+        "description": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "providers": {
+      "description": "Providers and models in the catalogue of K10 that are not withdrawn",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k17-privacy.FactProvider"
+      }
+     },
+     "holders": {
+      "description": "Where the platform keeps data about people, and what an erasure does to it",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "component",
+        "holds",
+        "erasure"
+       ],
+       "properties": {
+        "component": {
+         "$ref": "#/$defs/k17-privacy.Component"
+        },
+        "holds": {
+         "type": "string"
+        },
+        "erasure": {
+         "type": "string",
+         "description": "What an erasure does, or why it does not touch this data"
+        }
+       }
+      }
+     }
+    }
+   },
+   "k17-privacy.FactStatement": {
+    "type": "object",
+    "required": [
+     "id",
+     "topic",
+     "text"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z-]{0,31}$",
+      "description": "Name of the statement, for translations"
+     },
+     "topic": {
+      "description": "What the system is for, how people keep control, what it cannot do",
+      "type": "string",
+      "enum": [
+       "purpose",
+       "oversight",
+       "limits"
+      ]
+     },
+     "text": {
+      "type": "string"
+     }
+    }
+   },
+   "k17-privacy.ProcessingRecord": {
+    "description": "What the catalogue of K03 says about one purpose, with the possible recipients from K10",
+    "type": "object",
+    "required": [
+     "purpose",
+     "description",
+     "agents_allowed",
+     "legal_basis",
+     "data_classes",
+     "recipients"
+    ],
+    "properties": {
+     "purpose": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,62}$"
+     },
+     "description": {
+      "type": "string"
+     },
+     "agents_allowed": {
+      "type": "boolean"
+     },
+     "legal_basis": {
+      "type": "string",
+      "description": "As the catalogue names it, e.g. gdpr-6-1-f"
+     },
+     "data_classes": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k03-decision.DataClass"
+      }
+     },
+     "recipients": {
+      "description": "Providers with a model that may receive at least one of these data classes",
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "provider",
+        "location"
+       ],
+       "properties": {
+        "provider": {
+         "$ref": "#/$defs/k10-model.ProviderId"
+        },
+        "location": {
+         "$ref": "#/$defs/k10-model.Location"
+        }
+       }
+      }
+     },
+     "retention_days": {
+      "description": "How long the data for this purpose is kept; not there if the catalogue does not say",
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "k03-decision.DataClass": {
+    "description": "Data class of the catalogue (k03-catalogues.yaml), e.g. confidential",
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9-]{0,62}$"
+   },
+   "k10-model.ProviderId": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+   },
+   "k10-model.Location": {
+    "type": "string",
+    "enum": [
+     "eu",
+     "eea",
+     "adequate",
+     "other",
+     "local"
+    ]
+   },
+   "k17-privacy.FactProvider": {
+    "type": "object",
+    "required": [
+     "id",
+     "family",
+     "location",
+     "data_classes",
+     "models"
+    ],
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/k10-model.ProviderId"
+     },
+     "family": {
+      "$ref": "#/$defs/k10-model.Family"
+     },
+     "location": {
+      "$ref": "#/$defs/k10-model.Location"
+     },
+     "no_training": {
+      "description": "The contract with the provider excludes training; not there if the catalogue does not say",
+      "type": "boolean"
+     },
+     "retention_days": {
+      "description": "How long the provider keeps the data by contract; not there if the catalogue does not say\n",
+      "type": "integer",
+      "minimum": 0
+     },
+     "data_classes": {
+      "description": "Those of its models together",
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/k03-decision.DataClass"
+      }
+     },
+     "models": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "state",
+        "capabilities",
+        "data_classes"
+       ],
+       "properties": {
+        "id": {
+         "$ref": "#/$defs/k10-model.ModelId"
+        },
+        "state": {
+         "type": "string",
+         "enum": [
+          "measuring",
+          "available"
+         ]
+        },
+        "capabilities": {
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/k10-model.Capability"
+         }
+        },
+        "data_classes": {
+         "description": "What the model may receive at most. The admission of the model (K04) and the rules of the area (K03) can allow less, never more.\n",
+         "type": "array",
+         "items": {
+          "$ref": "#/$defs/k03-decision.DataClass"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "k10-model.Family": {
+    "description": "Form of the provider's interface. mistral is that of OpenAI with other names for the limit of an answer and the count of tokens.\n",
+    "type": "string",
+    "enum": [
+     "openai-compatible",
+     "mistral",
+     "anthropic",
+     "gemini",
+     "bedrock"
+    ]
+   },
+   "k10-model.ModelId": {
+    "description": "ID of a model in the catalogue, under which K04 admits it too",
+    "type": "string",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,62}$"
+   },
+   "k10-model.Capability": {
+    "description": "What a model can do; K10 LLD 3.1 says which one a task type needs. temperature says that the model has such a setting; many have none any more.\n",
+    "type": "string",
+    "enum": [
+     "text",
+     "tools",
+     "json-schema",
+     "temperature",
+     "image-in",
+     "image-out",
+     "embedding",
+     "rerank",
+     "speech-in",
+     "speech-out"
+    ]
+   },
    "op.getFactSheet.200.3": {
-    "type": "object"
+    "$ref": "#/$defs/k17-privacy.FactSheet"
+   },
+   "op.getFactSheet.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getFactSheet.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getFactSheet.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getFactSheet.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getFactSheet.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
    },
    "op.getFactSheet.parameter.format": {
     "type": "string",
@@ -1956,32 +2342,6 @@
     ],
     "default": "markdown"
    },
-   "k17-privacy.ProcessingRecord": {
-    "type": "object",
-    "properties": {
-     "purpose": {
-      "type": "string"
-     },
-     "legal_basis": {
-      "type": "string"
-     },
-     "data_classes": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "recipients": {
-      "type": "array",
-      "items": {
-       "type": "string"
-      }
-     },
-     "retention": {
-      "type": "string"
-     }
-    }
-   },
    "op.getRecords.200": {
     "type": "array",
     "items": {
@@ -1989,6 +2349,9 @@
     }
    },
    "op.getRecords.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getRecords.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.getRecords.parameter.Mycelvion-Purpose": {
@@ -2000,11 +2363,22 @@
    "k17-privacy.Pilot": {
     "type": "object",
     "required": [
-     "enabled"
+     "enabled",
+     "state"
     ],
     "properties": {
      "enabled": {
       "type": "boolean"
+     },
+     "state": {
+      "description": "planned until the start, running until the end, over when the end has passed and nobody has ended the pilot yet\n",
+      "type": "string",
+      "enum": [
+       "off",
+       "planned",
+       "running",
+       "over"
+      ]
      },
      "groups": {
       "type": "array",
@@ -2023,10 +2397,63 @@
    "op.getPilot.200": {
     "$ref": "#/$defs/k17-privacy.Pilot"
    },
+   "op.getPilot.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPilot.503": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.getPilot.parameter.Mycelvion-Purpose": {
+    "type": "string"
+   },
+   "op.getPilot.parameter.Mycelvion-Run": {
+    "$ref": "#/$defs/common.Id"
+   },
+   "k17-privacy.PilotSetting": {
+    "description": "Pilot mode of an area. It tells the people of the area that the platform is on trial, and it limits nobody by itself. When enabled, it needs groups, start and end; otherwise it has none of them.\n",
+    "type": "object",
+    "required": [
+     "enabled"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "groups": {
+      "description": "The groups that take part, by the object ID of the IDM (K02 LLD 6.3)",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 128
+      }
+     },
+     "start": {
+      "$ref": "#/$defs/common.Timestamp"
+     },
+     "end": {
+      "description": "Later than the start. The pilot does not end by itself then; somebody has to end it",
+      "$ref": "#/$defs/common.Timestamp"
+     }
+    }
+   },
    "op.setPilot.request": {
+    "$ref": "#/$defs/k17-privacy.PilotSetting"
+   },
+   "op.setPilot.200": {
     "$ref": "#/$defs/k17-privacy.Pilot"
    },
+   "op.setPilot.400": {
+    "$ref": "#/$defs/common.Problem"
+   },
    "op.setPilot.403": {
+    "$ref": "#/$defs/common.Problem"
+   },
+   "op.setPilot.503": {
     "$ref": "#/$defs/common.Problem"
    },
    "op.setPilot.parameter.Mycelvion-Purpose": {

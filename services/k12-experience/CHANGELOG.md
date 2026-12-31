@@ -15,7 +15,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
   with a key that only the token of the person opens.
 - Operation `recall`: what a person has said applies to a run, the entries for the customer first. The answer names
   every level that could not be looked up, so that a store that stays closed never looks like an empty one.
-- What K09 has deleted goes from the run records: at once with its events, and every night with its deletion log.
+- What K09 has deleted goes from the run records, with the statements that became invalid with it: at once with the
+  events of K09, and every night with its deletion log.
 - Operation `runsReport`: how runs ended, which sources they used and what people said, for the area as a whole. No
   figure stands for fewer than five people.
 - Requests of people from K17: a person gets their run records with operation `exportRuns`, and an erasure takes the

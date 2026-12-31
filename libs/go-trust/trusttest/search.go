@@ -22,6 +22,9 @@ func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*serv
 	if request.Call.Token != nil || !isBounded {
 		return nil, c.catalogue.New("forbidden.denied")
 	}
+	if asked := query.Get("epoch"); asked != "" && asked != epoch {
+		return nil, c.catalogue.New("invalid.not_found")
+	}
 	after := -1
 	if text := query.Get("after"); text != "" {
 		var err error
@@ -45,7 +48,7 @@ func (c *Chain) searchEntries(_ context.Context, request *server.Request) (*serv
 		}
 		found = append(found, c.stored(place))
 	}
-	answer["entries"] = found
+	answer["entries"], answer["epoch"] = found, 1
 	return server.JSON(http.StatusOK, answer), nil
 }
 

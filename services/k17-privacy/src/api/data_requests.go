@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"net/http"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-privacy/holders"
@@ -31,6 +32,10 @@ type Docket interface {
 	) (requests.Request, error)
 	// Proof returns the proof package of a complete request.
 	Proof(ctx context.Context, id wire.ID) ([]byte, error)
+	// Export returns a page of what a holder has about the person of a complete access request.
+	Export(
+		ctx context.Context, request requests.Request, by wire.Pseudonym, holder, after string,
+	) (requests.Page, error)
 }
 
 // dataRequests answers the operations about data requests.
@@ -45,7 +50,7 @@ func Requests(docket Docket, rights Rights, people People) server.Handlers {
 	d := dataRequests{docket, rights, people}
 	return server.Handlers{
 		"openRequest": d.open, "getRequest": d.get, "listRequests": d.list, "confirm": d.confirm,
-		"decideRequest": d.decide, "getProofPackage": d.proof,
+		"decideRequest": d.decide, "getProofPackage": d.proof, "getExport": d.export,
 	}
 }
 
@@ -128,6 +133,24 @@ func (d dataRequests) proof(ctx context.Context, request *server.Request) (*serv
 		return nil, refusal(err)
 	}
 	return &server.Answer{Status: http.StatusOK, Raw: archive, MediaType: "application/zip"}, nil
+}
+
+// export returns a page of what a holder has about the person of an access request that the caller may see.
+func (d dataRequests) export(ctx context.Context, request *server.Request) (*server.Answer, error) {
+	found, _, err := d.visible(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	holder := request.Path["holder"]
+	page, err := d.docket.Export(ctx, found, request.Call.Token.Subject, holder, request.Query.Get("after"))
+	if err != nil {
+		return nil, refusal(err)
+	}
+	return server.JSON(http.StatusOK, struct {
+		Holder  string         `json:"holder"`
+		Content jsontext.Value `json:"content"`
+		Next    string         `json:"next,omitzero"`
+	}{holder, page.Content, page.Next}), nil
 }
 
 // list returns the requests about the caller, or all of the area for the data protection officer.

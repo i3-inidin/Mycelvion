@@ -10,7 +10,6 @@ import (
 	"github.com/transparency-dev/tessera/api/layout"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
-	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/tree/treetest"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/chain"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
@@ -60,7 +59,7 @@ func TestRootsAndProofsHoldForEveryTreeThereWas(t *testing.T) {
 		"three levels": {65_000, 600, 900},
 	} {
 		t.Run(name, func(t *testing.T) {
-			log := open(t, treetest.Volume(t))
+			log := first(t, treetest.Volume(t))
 			expected, size := reference{known: map[[2]uint64][]byte{}}, uint64(0)
 			for _, count := range rounds {
 				expected.entries = append(expected.entries, contents(size, count)...)
@@ -77,7 +76,7 @@ func TestRootsAndProofsHoldForEveryTreeThereWas(t *testing.T) {
 }
 
 // compare checks root and proofs of an earlier tree: its size, that of a tree before it, and an entry.
-func compare(t *testing.T, log *tree.Tree, expected reference, at [3]uint64) {
+func compare(t *testing.T, log chain.Record, expected reference, at [3]uint64) {
 	t.Helper()
 	of, from, sequence := at[0], at[1], at[2]
 	wanted := expected.root(0, of)
@@ -102,7 +101,7 @@ func compare(t *testing.T, log *tree.Tree, expected reference, at [3]uint64) {
 }
 
 func TestTheRootWithoutEntriesIsThatOfTheEmptyTree(t *testing.T) {
-	log := open(t, treetest.Volume(t))
+	log := first(t, treetest.Volume(t))
 	if found := size(t, log); found != 0 {
 		t.Errorf("%d entries", found)
 	}
@@ -129,7 +128,7 @@ func TestNoProofIsMadeFromChangedTiles(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			directory := treetest.Volume(t)
-			log := open(t, directory)
+			log := first(t, directory)
 			fill(t, log, 0, size)
 			change(t, directory, test.name, test.edit)
 			if _, err := log.Inclusion(t.Context(), 5, size); !errors.Is(err, chain.ErrContradiction) {

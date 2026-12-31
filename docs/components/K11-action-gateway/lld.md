@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 31 Dec 2026, draft 0.8 (what stops an execution 4, exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
+| **Version** | 31 Dec 2026, draft 0.8 (what stops an execution and what follows its outcome 4, exact parameters 2.2, targets 2.5, what is a denial and what an error 3.1, types of rules and what they see 3.2, the signed decision as a contract 3.3, who approves 3.4, end of an attempt 3.5, adapters as units of their own 4.1; `t.step` result `blocked` for guardian blocks, tool credentials through `k18.secrets.v1`, ADR-0038; outcome guarantees 2.4, resolution of unresolved executions 4, ADR-0034; feature switch for front bookings, ADR-0028; action type packages 2.3, [ADR-0023](../../decisions/ADR-0023.md)) |
 | **HLD** | [hld.md](hld.md) |
 | **Contracts** | [`k11-action.openapi.yaml`](../../../contracts/k11-action.openapi.yaml), [`k11-action-types.yaml`](../../../contracts/k11-action-types.yaml), [`k11-rulebook.schema.yaml`](../../../contracts/k11-rulebook.schema.yaml), [`k11-decision.schema.yaml`](../../../contracts/k11-decision.schema.yaml), [`k11-receipt.schema.yaml`](../../../contracts/k11-receipt.schema.yaml), [`k11-tool.openapi.yaml`](../../../contracts/k11-tool.openapi.yaml), [`k11-configuration.schema.yaml`](../../../contracts/k11-configuration.schema.yaml), [`k11-events.asyncapi.yaml`](../../../contracts/k11-events.asyncapi.yaml), [`k11-errors.yaml`](../../../contracts/k11-errors.yaml); evidence types `h.*` in [`k13-event-types.yaml`](../../../contracts/k13-event-types.yaml) |
 
@@ -244,6 +244,7 @@ sequenceDiagram
   | The instance stops on the way | After two minutes another one asks K19 whether the token was used. If it was not, nobody can use it any more; if it was, or K19 has lost it, nobody knows | – | `failed`, `not_executed`; or `unresolved`, `internal` |
 
   From the use of the token on K11 goes on by itself: whether its caller still waits, and whether the token of the agent has ended, changes nothing any more.
+- **What follows an outcome** is written in the same transaction and sent after it, as often as it takes: the entries `h.execution` and `t.step`, the event about it, and what K16 has to know. An action that took place, or may have, uses its reservation up (`commit`); any other gives it back (`release`). K13, K16 and the event transport do not wait for each other. Only the event about an unresolved execution follows its entry, because K21 cites it. A no of K16 is for the log and is not asked again: the answer would be the same.
 - **Unresolved:** if the process fails after consumption and before an acknowledgement, the execution is `unresolved`. K11 never retries it itself and never turns it into `not_executed` by waiting alone. It is resolved by the tool's outcome guarantee (2.4, ADR-0034):
   - `idempotent`: K11 writes `t.step` `unresolved` with `idempotent: true`; the agent may use the step's one retry at once, citing that entry, and K11 sends it with the same idempotency key.
   - `verifiable`: the observer resolves to `done` or `not_executed` (5). Until then K02 and K19 refuse a retry.
@@ -318,8 +319,11 @@ K11 has a database of its own. People and agents are in it as pseudonyms, and wh
 | Attempt of a plan step | Its step token by ID, when that ends, how the attempt has ended | – |
 | Declaration | What was declared with the hash of the parameters, the decision, the reservation of K16 | The action token, so that the same request gets the same answer |
 | Referral | What a confirmation is bound to, the rules that ask for it | Parameters and facts, for the person who decides |
+| Execution | When it began, the hash of what was sent, its receipt, the outcome with the ID and the status that the tool gave | The parameters, only as long as a person may have to find out what became of the action (`unverifiable` tools, 4) |
 
-K11 locks the attempts of a plan step while the rules of 3.1 and 3.5 decide about them, so two instances never give the same attempt away. Events wait in the same database and are sent after their change (`k11.referral.changed`, `k11.content.rejected`), and so do the entries about what ends without a call (3.5).
+The ID that a tool gave can hold an address, and it stands in the clear all the same: the outcome of an action has to be stored also when K18 does not answer.
+
+K11 locks the attempts of a plan step while the rules of 3.1 and 3.5 decide about them, so two instances never give the same attempt away. Events wait in the same database and are sent after their change (`k11.referral.changed`, `k11.content.rejected`, `k11.execution.done`, `k11.execution.unresolved`), and so do the entries about what ends without a call (3.5) and about outcomes (4), and what K16 has to know of these.
 
 Everything stays for 30 days, so that people and workflows can look at what came of an action. Then K11 deletes it, except an attempt whose outcome nobody knows yet. The evidence chain keeps what has happened.
 

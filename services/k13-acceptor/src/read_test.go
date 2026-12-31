@@ -23,12 +23,13 @@ import (
 
 // shown is an entry as the contract returns it.
 type shown struct {
-	Epoch    uint64            `json:"epoch"`
-	Sequence uint64            `json:"sequence"`
-	Leaf     wire.Hash         `json:"leaf"`
-	Source   string            `json:"source"`
-	Fields   map[string]string `json:"fields"`
-	Previous wire.Hash         `json:"previous"`
+	Epoch    uint64         `json:"epoch"`
+	Sequence uint64         `json:"sequence"`
+	Leaf     wire.Hash      `json:"leaf"`
+	Type     string         `json:"type"`
+	Source   string         `json:"source"`
+	Fields   map[string]any `json:"fields"`
+	Previous wire.Hash      `json:"previous"`
 }
 
 // three writes three entries of K05 in the run of the context, with keys that begin with a name.

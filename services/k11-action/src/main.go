@@ -66,10 +66,10 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*declarat
 		return nil, err
 	}
 	keys, chain := kernel.Keys(false), kernel.Evidence()
+	limits := budget.New(
+		kernel.Client(budget.Provider(base.Settings.Address("K16_ADDRESS"))), base.Catalogue, base.Log)
 	desk := &declaration.Desk{
-		Types: actiontype.Product(), Catalogues: kernel.Catalogues(), Rights: kernel.Decisions(),
-		Limits: budget.New(
-			kernel.Client(budget.Provider(base.Settings.Address("K16_ADDRESS"))), base.Catalogue, base.Log),
+		Types: actiontype.Product(), Catalogues: kernel.Catalogues(), Rights: kernel.Decisions(), Limits: limits,
 		Tokens: tokens.New(kernel.Client(tokens.Provider(base.Settings.Address("K19_ADDRESS"))),
 			keys.Signer(tokens.Purpose), base.Catalogue),
 		Proofs: proofs.New(chain), Log: base.Log, Now: time.Now,
@@ -94,7 +94,8 @@ func open(ctx context.Context, base *unit.Base, kernel *trust.Kernel) (*declarat
 	if err != nil {
 		return nil, err
 	}
-	told := journal.New(database, chain, bus, postgres.NoteEnd, base.Log)
+	told := journal.New(database,
+		journal.Others{Bus: bus, Chain: chain, Limits: limits, Notes: postgres.Notes{}}, base.Log)
 	told.Attach(base)
 	records := postgres.NewRecords(database, keys.Box(keptWith), told)
 	upkeep.Attach(base, records)

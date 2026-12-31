@@ -15,32 +15,36 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
 
+// Parts are what an instance works with. All of them are needed.
+type Parts struct {
+	Store   Store
+	Proofs  Proofs
+	Checker *lifecycle.Checker
+	Signer  lifecycle.Signer
+	// Book is empty at first.
+	Book *Book
+	// Notice hears of a failure when it begins or becomes another one, and nil when it is over.
+	Notice func(err error)
+}
+
 // Instance is this instance of the unit. It implements lifecycle.Instances.
 type Instance struct {
-	store   Store
-	checker *lifecycle.Checker
-	signer  lifecycle.Signer
-	book    *Book
-	notice  func(err error)
+	Parts
 
 	id string
 	// generation is that of the rules in the book, prepared the running preparation if it has loaded it.
 	generation int64
 	prepared   string
+	// compared is when it last began to compare the store with the evidence chain.
+	compared time.Time
 	// told is the last failure that somebody has heard of.
 	told  string
 	ended chan struct{}
 }
 
-// NewInstance returns an instance with an empty book. The notice hears of a failure when it begins or
-// becomes another one, and nil when it is over.
-func NewInstance(
-	store Store, checker *lifecycle.Checker, signer lifecycle.Signer, book *Book, notice func(err error),
-) *Instance {
-	return &Instance{
-		store: store, checker: checker, signer: signer, book: book, notice: notice,
-		id: string(wire.NewID()), generation: -1, ended: make(chan struct{}),
-	}
+// NewInstance returns an instance that nobody knows yet.
+func NewInstance(parts Parts) *Instance {
+	return &Instance{Parts: parts, id: string(wire.NewID()), generation: none, ended: make(chan struct{})}
 }
 
 // ID names the instance, e.g. in the error of an activation that waits for it.
@@ -48,12 +52,15 @@ func (i *Instance) ID() string {
 	return i.id
 }
 
-// Start loads the rules in force and joins the others. An instance that cannot load all of them does
+// Start loads the rules in force and joins the others. An instance that cannot read all of them does
 // not join: nobody has to wait for it, and an old release goes on when a new one does not understand
 // the rules of an area.
 func (i *Instance) Start(ctx context.Context) error {
-	if err := i.load(ctx, time.Now().Add(alone)); err != nil {
+	if err := i.load(ctx); err != nil {
 		return err
+	}
+	if i.generation == none {
+		return i.Book.Failures()
 	}
 	_, err := i.look(ctx)
 	return err
@@ -71,7 +78,7 @@ func (i *Instance) Run(ctx context.Context) error {
 		}
 		var err error
 		if pause, err = i.look(ctx); ctx.Err() == nil {
-			i.tell(err)
+			i.tell(errors.Join(err, i.Book.Uncompared(), i.Book.Failures()))
 		}
 	}
 }
@@ -81,8 +88,8 @@ func (i *Instance) Run(ctx context.Context) error {
 func (i *Instance) Leave(ctx context.Context) error {
 	select {
 	case <-i.ended:
-		i.book.limit(time.Now().Add(brief))
-		return i.store.Leave(ctx, i.id)
+		i.Book.limit(time.Now().Add(brief))
+		return i.Store.Leave(ctx, i.id)
 	case <-ctx.Done():
 		return ctx.Err()
 	}
@@ -91,7 +98,7 @@ func (i *Instance) Leave(ctx context.Context) error {
 // Prepare implements lifecycle.Instances. This instance is one of those it waits for.
 func (i *Instance) Prepare(ctx context.Context, set string, number int) (string, error) {
 	wanted := Preparation{ID: string(wire.NewID()), Set: set, Number: number}
-	if err := i.store.Begin(ctx, wanted); err != nil {
+	if err := i.Store.Begin(ctx, wanted); err != nil {
 		return "", err
 	}
 	if err := i.wait(ctx, wanted.ID); err != nil {
@@ -102,7 +109,7 @@ func (i *Instance) Prepare(ctx context.Context, set string, number int) (string,
 
 // Confirm implements lifecycle.Instances.
 func (i *Instance) Confirm(ctx context.Context, preparation string) error {
-	missing, err := i.store.Missing(ctx, preparation)
+	missing, err := i.Store.Missing(ctx, preparation)
 	if err == nil && len(missing) > 0 {
 		err = fmt.Errorf("%w: %s", lifecycle.ErrInstances, strings.Join(missing, ", "))
 	}
@@ -113,14 +120,14 @@ func (i *Instance) Confirm(ctx context.Context, preparation string) error {
 func (i *Instance) Release(ctx context.Context, preparation string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
 	defer cancel()
-	return i.store.End(ctx, preparation)
+	return i.Store.End(ctx, preparation)
 }
 
 // Settle implements lifecycle.Instances. All instances had prepared the version, so one that does not
 // say in time that it has taken it over has stopped by itself.
 func (i *Instance) Settle(ctx context.Context) {
 	for end := time.Now().Add(brief); time.Now().Before(end); {
-		if behind, err := i.store.Behind(ctx); err == nil && !behind {
+		if behind, err := i.Store.Behind(ctx); err == nil && !behind {
 			return
 		}
 		select {
@@ -153,9 +160,9 @@ func (i *Instance) look(ctx context.Context) (time.Duration, error) {
 	asked, stood := time.Now(), Standing{Instance: i.id, Generation: i.generation, Prepared: i.prepared}
 	if stood.Prepared != "" {
 		// With this report the rules can change, also when its answer never arrives.
-		i.book.limit(asked.Add(brief))
+		i.Book.limit(asked.Add(brief))
 	}
-	plan, err := i.store.Meet(ctx, stood)
+	plan, err := i.Store.Meet(ctx, stood)
 	if err != nil {
 		return beat, err
 	}
@@ -163,14 +170,9 @@ func (i *Instance) look(ctx context.Context) (time.Duration, error) {
 	if wanted.ID == "" || wanted.ID != i.prepared {
 		i.prepared, until = "", asked.Add(alone)
 	}
-	var failures []error
-	if plan.Generation == i.generation {
-		i.book.confirm(until)
-	} else {
-		failures = append(failures, i.load(ctx, until))
-	}
+	i.follow(ctx, plan.Generation, until)
 	if wanted.ID != i.prepared {
-		failures = append(failures, i.try(ctx, wanted))
+		err = i.try(ctx, wanted)
 	}
 	pause := beat
 	switch {
@@ -179,25 +181,45 @@ func (i *Instance) look(ctx context.Context) (time.Duration, error) {
 	case wanted.ID != "":
 		pause = rush
 	}
-	return pause, errors.Join(failures...)
+	return pause, err
 }
 
-// load takes over the rules in force and lets them count as current until then. An area whose rules
-// cannot be read halts, and the others go on; the instance tries again until it has all of them.
-func (i *Instance) load(ctx context.Context, until time.Time) error {
-	versions, generation, err := i.store.InForce(ctx)
+// follow lets the rules in the book count until then, after it has loaded those of another generation. From
+// time to time it loads the same ones again, only to compare them with the evidence chain: when nobody knows
+// the result, the rules from the last time go on.
+func (i *Instance) follow(ctx context.Context, generation int64, until time.Time) {
+	isBehind := generation != i.generation
+	if isBehind || time.Since(i.compared) >= patrol {
+		if err := i.load(ctx); isBehind && err != nil {
+			i.Book.fallBehind(err)
+			return
+		}
+	}
+	i.Book.confirm(until)
+}
+
+// load takes over the rules in force, as far as the evidence chain knows them. An area where the store says
+// something else halts, on every instance in the same way, and the others go on. So does an area whose
+// rules this instance cannot read; then it counts as behind and tries again until it has all of them.
+func (i *Instance) load(ctx context.Context) error {
+	i.compared = time.Now()
+	var versions []lifecycle.Version
+	var generation int64
+	disputed, err := i.Proofs.Compare(ctx, func(ctx context.Context) ([]lifecycle.Version, error) {
+		var err error
+		versions, generation, err = i.Store.InForce(ctx)
+		return versions, err
+	})
+	i.Book.miss(err)
 	if err != nil {
-		i.book.fallBehind(err)
 		return err
 	}
-	err = i.book.fill(versions, func(area []lifecycle.Version) (*policy.Sets, error) {
-		return i.read(ctx, area)
-	})
-	i.book.confirm(until)
-	if err == nil {
+	i.generation = none
+	read := func(area []lifecycle.Version) (*policy.Sets, error) { return i.read(ctx, area) }
+	if i.Book.fill(versions, disputed, read) {
 		i.generation = generation
 	}
-	return err
+	return nil
 }
 
 // read returns the sets of an area with the versions in force there. K03 has signed every one of them.
@@ -205,29 +227,29 @@ func (i *Instance) read(ctx context.Context, area []lifecycle.Version) (*policy.
 	for _, version := range area {
 		statement, err := version.Statement()
 		if err == nil {
-			err = i.signer.Verify(ctx, statement, version.Signature)
+			err = i.Signer.Verify(ctx, statement, version.Signature)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("signature of version %d of %s: %w", version.Number, version.Set, err)
 		}
 	}
-	return i.checker.With(area)
+	return i.Checker.With(area)
 }
 
 // try loads a version beside the rules in force, only to see that it can.
 func (i *Instance) try(ctx context.Context, wanted Preparation) error {
-	version, err := i.store.Find(ctx, wanted.Set, wanted.Number)
+	version, err := i.Store.Find(ctx, wanted.Set, wanted.Number)
 	if err != nil {
 		return err
 	}
 	if version == nil {
 		return fmt.Errorf("version %d of %s is not in the store", wanted.Number, wanted.Set)
 	}
-	others, err := i.store.Active(ctx, version.Area)
+	others, err := i.Store.Active(ctx, version.Area)
 	if err != nil {
 		return err
 	}
-	if _, err := i.checker.With(lifecycle.Replace(others, *version)); err != nil {
+	if _, err := i.Checker.With(lifecycle.Replace(others, *version)); err != nil {
 		return err
 	}
 	i.prepared = wanted.ID
@@ -242,6 +264,6 @@ func (i *Instance) tell(err error) {
 	}
 	if text != i.told {
 		i.told = text
-		i.notice(err)
+		i.Notice(err)
 	}
 }

@@ -14,26 +14,41 @@ const (
 	patrolInterval = time.Hour
 )
 
-// Patrol compares every confirmed entry with the tree and the index, one section after the other, until
-// the context ends.
+// Patrol compares every confirmed entry of every epoch with the tree and the index, one section after the
+// other, until the context ends.
 func (c *Chain) Patrol(ctx context.Context) error {
 	for rest := patrolPause; c.wait(ctx, rest); {
-		began, size, next := time.Now(), c.Head().Size, uint64(0)
-		for next < size {
-			part := Section{next, min(size-next, sectionSize)}
+		began, entries := time.Now(), uint64(0)
+		all, err := c.epochs()
+		if err != nil {
 			rest = retryPause
-			if c.passes(ctx, part) {
-				next, rest = next+part.Count, patrolPause
-			}
-			if !c.wait(ctx, rest) {
+			continue
+		}
+		for _, each := range all {
+			if !c.walk(ctx, each) {
 				return nil
 			}
+			entries += each.size
 		}
 		took := time.Since(began)
-		c.log.Info("every entry is what was confirmed", "entries", size, "ms", took.Milliseconds())
+		c.log.Info("every entry is what was confirmed", "entries", entries, "ms", took.Milliseconds())
 		rest = max(patrolInterval-took, patrolPause)
 	}
 	return nil
+}
+
+// walk compares the confirmed entries of an epoch. It returns false when the context has ended.
+func (c *Chain) walk(ctx context.Context, in confirmed) bool {
+	for next := uint64(0); next < in.size; {
+		part, rest := Section{next, min(in.size-next, sectionSize)}, retryPause
+		if c.passes(ctx, in.epoch, part) {
+			next, rest = next+part.Count, patrolPause
+		}
+		if !c.wait(ctx, rest) {
+			return false
+		}
+	}
+	return true
 }
 
 // wait rests, and then as long as no entries are taken, because the writer looks at the reason itself. It
@@ -52,13 +67,13 @@ func (c *Chain) wait(ctx context.Context, rest time.Duration) bool {
 	}
 }
 
-// passes reports whether a section is what was confirmed. The writer hears of a contradiction and halts.
-// What cannot be read proves nothing. It stays a fault until somebody has repaired it, and the patrol goes
-// no further.
-func (c *Chain) passes(ctx context.Context, part Section) bool {
+// passes reports whether a section of an epoch is what was confirmed. The writer hears of a contradiction and
+// halts. What cannot be read proves nothing. It stays a fault until somebody has repaired it, and the patrol
+// goes no further.
+func (c *Chain) passes(ctx context.Context, in epoch, part Section) bool {
 	ctx, cancel := context.WithTimeout(ctx, stepLimit)
 	defer cancel()
-	err := c.inspect(ctx, part)
+	err := in.inspect(ctx, part)
 	if err != nil {
 		err = c.trouble(err)
 	}

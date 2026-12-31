@@ -54,7 +54,7 @@ Health as in every unit. One log line per request, without content.
 | K03 | Changes answer `halted.provider`. Reading goes on as long as K04 answers, which asks K03 itself |
 | K06 | A new test run answers the error of K06, and there is no run. One that has begun ends as `aborted` with the code of the error. When K06 only has no free place, the tests wait |
 | K10, or no model may judge | A rubric has no result, and the test set waits for a person: the run is in the state `review`. The result of the case names the error of K10. Nothing is repeated |
-| K21 | Nobody can read a revalidation that needs cases: `unavailable.provider`. Everything else goes on |
+| K21 | Nobody can read a revalidation that needs cases: `unavailable.provider`, or `halted.provider` when K21 itself has halted. Everything else goes on |
 | K13 | Drafts go on as long as K03 and K04 can prove what they decide and register. A test run ends as `aborted` with `k08.halted.evidence`, because nobody could prove its verdict; a decision of a person that would end a run is refused with the same error. A refusal that K08 itself has to prove, such as that of a caller which the contract does not name, answers `halted.evidence` |
 | Event transport | Events wait in the database; the health report has the notice `events`. K08 learns of blocked agents when the transport answers again |
 | Database | Everything answers `halted.provider`, and the unit is not ready |

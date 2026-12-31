@@ -7,7 +7,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 | Package | What it does |
 |---|---|
 | `trust` | Connects a unit with the parts below, from its settings |
-| `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `go-service`, and finds the entries the component has written itself |
+| `evidence` | Writes entries to K13 and returns their place in the chain; also records refusals for `go-service`, and finds the entries the component has written itself: in a run, by type and time, or what has been added since the last one |
 | `halt` | Follows K14's state and decides from memory whether a call may start |
 | `keys` | Signs with the keys of a purpose, gives verification keys, seals data with keys that K18 wraps and makes sealed data findable |
 | `tokens` | Gets tokens for calls from K02, lets K01 ask for tokens in the name of people who sign in, and has the verification keys and the cut-off list for those of callers |
@@ -20,7 +20,7 @@ What every Go component needs from the trust kernel, so that failing closed exis
 
 | Contract | Version | Role |
 |---|---|---|
-| `k13.evidence.v1` | 0.8 | called |
+| `k13.evidence.v1` | 0.9 | called |
 | `k13.event-types.v1` | 0.50 | entries are checked with it before they are sent |
 | `k14.halt.v1` | 0.5 | called |
 | `k18.key-service.v1` | 0.6 | called |

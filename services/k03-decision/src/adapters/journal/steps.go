@@ -19,8 +19,12 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k03-decision/src/domain/policy"
 )
 
-// eventKind is the kind of the messages in the outbox.
-const eventKind = "event"
+const (
+	// stepType is the type of the entries about policy sets.
+	stepType = "k03.policy-set"
+	// eventKind is the kind of the messages in the outbox.
+	eventKind = "event"
+)
 
 // proof has the fields of k03.policy-set.
 type proof struct {
@@ -28,8 +32,9 @@ type proof struct {
 	Tier          policy.Tier      `json:"tier"`
 	Version       int              `json:"version"`
 	Change        lifecycle.Change `json:"change"`
+	Switch        wire.Hash        `json:"switch_ref,omitzero"`
 	PolicyHash    wire.Hash        `json:"policy_hash"`
-	PolicyVersion string           `json:"policy_version"`
+	PolicyVersion string           `json:"policy_version,omitzero"`
 }
 
 // news has the data of k03.policy-set.changed.
@@ -47,7 +52,7 @@ type news struct {
 // was proven but not kept, another one can follow.
 func (j Journal) RecordStep(ctx context.Context, step lifecycle.Step) (wire.EvidenceRef, error) {
 	version := step.Version
-	return j.Chain.Write(ctx, evidence.Entry{Type: "k03.policy-set", Fields: proof{
+	return j.Chain.Write(ctx, evidence.Entry{Type: stepType, Fields: proof{
 		Set: version.Set, Tier: version.Tier, Version: version.Number, Change: step.Change,
 		PolicyHash: version.Hash, PolicyVersion: step.PolicyVersion,
 	}})

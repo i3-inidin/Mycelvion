@@ -89,6 +89,8 @@
  {"uid": {"type": "Mycelvion::KnowledgeScope", "id": "source/ledger"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::Group", "id": "privacy-officers"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::Group", "id": "legal-hold-officers"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Group", "id": "reviewers"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
+ {"uid": {"type": "Mycelvion::Person", "id": "p-rosa"}, "attrs": {"areas": [{"__entity": {"type": "Mycelvion::Area", "id": "sales"}}], "state": "active"}, "parents": [{"type": "Mycelvion::Group", "id": "reviewers"}]},
  {"uid": {"type": "Mycelvion::PrivacyScope", "id": "sales"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::PrivacyScope", "id": "finance"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "finance"}}}, "parents": []},
  {"uid": {"type": "Mycelvion::Group", "id": "incident-admins"}, "attrs": {"area": {"__entity": {"type": "Mycelvion::Area", "id": "sales"}}}, "parents": []},

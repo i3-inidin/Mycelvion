@@ -73,16 +73,17 @@ func (c *Chain) plan(ctx context.Context, submissions []*submission) (*plan, err
 			keys = append(keys, keyOf(draft))
 		}
 	}
-	used, err := c.index.Find(ctx, keys)
+	all, err := c.epochs()
 	if err != nil {
 		return nil, err
 	}
-	stored, err := c.at(ctx, slices.Collect(maps.Values(used)))
-	if err != nil {
-		return nil, err
-	}
-	for key, sequence := range used {
-		made.known[key] = stored[sequence]
+	// The key of an entry that was lost is free again: the entry gets a new place in this epoch.
+	for _, each := range all {
+		used, err := each.used(ctx, keys)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(made.known, used)
 	}
 	for _, waiting := range submissions {
 		made.results = append(made.results, made.take(waiting))
@@ -90,18 +91,25 @@ func (c *Chain) plan(ctx context.Context, submissions []*submission) (*plan, err
 	return made, nil
 }
 
-// at returns the entries with the given sequence numbers.
-func (c *Chain) at(ctx context.Context, sequences []uint64) (map[uint64]Placed, error) {
-	slices.Sort(sequences)
-	found := make(map[uint64]Placed, len(sequences))
-	for _, part := range sections(sequences) {
-		placed, err := c.read(ctx, part)
+// used returns the entries of an epoch that have one of the keys.
+func (e confirmed) used(ctx context.Context, keys []Key) (map[Key]Placed, error) {
+	places, err := e.index.Find(ctx, e.size, keys)
+	if err != nil {
+		return nil, err
+	}
+	stored := make(map[uint64]Placed, len(places))
+	for _, part := range sections(slices.Sorted(maps.Values(places))) {
+		placed, err := e.read(ctx, part)
 		if err != nil {
 			return nil, err
 		}
 		for _, each := range placed {
-			found[each.Sequence] = each
+			stored[each.Sequence] = each
 		}
+	}
+	found := make(map[Key]Placed, len(places))
+	for key, sequence := range places {
+		found[key] = stored[sequence]
 	}
 	return found, nil
 }
@@ -152,7 +160,7 @@ func (p *plan) compare(waiting *submission) (unsure []repeat, conflict bool) {
 		if (used && !draft.Matches(stored.Entry)) || (twice && !draft.Equal(earlier)) {
 			return nil, true
 		}
-		if used && len(draft.Persons) > 0 && !waiting.same[stored.Sequence] {
+		if used && len(draft.Persons) > 0 && !waiting.same[stored.Leaf] {
 			unsure = append(unsure, repeat{draft, stored})
 		}
 		own[key] = draft
