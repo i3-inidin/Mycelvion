@@ -15,15 +15,7 @@ import (
 
 func TestAStepRuns(t *testing.T) {
 	made := planned(t, read)
-	exchange, err := made.Exchange(made.Plan.ID, 1, start)
-	step := string(made.Plan.ID) + "/1"
-	if err != nil || exchange.Audience != "k09" || exchange.Step != step || exchange.Attempt != 1 {
-		t.Fatalf("%+v, %v", exchange, err)
-	}
 	must(t, enter(made, use(made, 1)))
-	if err = enter(made, use(made, 1)); !errors.Is(err, session.ErrBusy) {
-		t.Errorf("two at a time: %v", err)
-	}
 	touched := marks.State{Marks: marks.Set{Sensitive: true}, Class: "confidential"}
 	must(t, made.Settle(session.Outcome{Touched: touched, Cost: 1200}, start.Add(2*time.Second)))
 	if made.Marks != touched.Marks || made.Class != "confidential" || made.Spent != 1200 || made.Call != nil {
@@ -37,6 +29,20 @@ func TestAStepRuns(t *testing.T) {
 	if last.Number != 1 || last.Kind != "knowledge" || last.Took != 2*time.Second || last.Marks != touched.Marks {
 		t.Errorf("%+v", last)
 	}
+}
+
+func TestAStepRunsOnce(t *testing.T) {
+	made := planned(t, read)
+	exchange, err := made.Exchange(made.Plan.ID, 1, start)
+	step := string(made.Plan.ID) + "/1"
+	if err != nil || exchange.Audience != "k09" || exchange.Step != step || exchange.Attempt != 1 {
+		t.Fatalf("%+v, %v", exchange, err)
+	}
+	must(t, enter(made, use(made, 1)))
+	if err = enter(made, use(made, 1)); !errors.Is(err, session.ErrBusy) {
+		t.Errorf("two at a time: %v", err)
+	}
+	must(t, made.Settle(session.Outcome{}, start))
 	if err = enter(made, use(made, 1)); !errors.Is(err, session.ErrPlan) {
 		t.Errorf("once more: %v", err)
 	}
