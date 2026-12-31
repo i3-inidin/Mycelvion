@@ -28,8 +28,13 @@ func TestTheConfigurationSaysWhatIsConnected(t *testing.T) {
 		t.Errorf("company %+v, %t", company, known)
 	}
 	gateway, known := read.Tool("mail-gateway")
-	if !known || gateway.Guardian == nil || gateway.Guardian.Name != "k20" {
+	if !known || gateway.Adapter != "k11-adapter-smtp" || gateway.Guardian != nil {
 		t.Errorf("tool %+v, %t", gateway, known)
+	}
+	// K20 has the same tool in the example of its own configuration.
+	payments, known := read.Tool("erp-payments")
+	if !known || company.Tool != payments.ID || payments.Guardian == nil || payments.Guardian.Name != "k20" {
+		t.Errorf("tool %+v, %t", payments, known)
 	}
 	if len(read.Domains) != 1 || read.Domains[0] != "example.org" {
 		t.Errorf("domains %q", read.Domains)
@@ -53,8 +58,8 @@ func TestAConfigurationThatMeansSomethingElseIsRefused(t *testing.T) {
 			{"id": "mail", "adapter": "k11-adapter-smtp",
 			 "guardian": {"name": "k20-smtp", "endpoint": "smtp://k20-smtp:8465"}}]}`,
 		"a target of no tool": `{"domains": [], "tools": [` + relay + `], "targets": [
-			{"name": "erp:company-01", "tool": "erp", "kind": "erp-payment", "area": "default",
-			 "data_class": "public"}]}`,
+			{"name": "erp:company-01", "tool": "erp-payments", "kind": "erp-payment",
+			 "area": "default", "data_class": "public"}]}`,
 		"a target of no area": `{"domains": [], "tools": [` + relay + `], "targets": [
 			{"name": "smtp:mailbox/invoices", "tool": "mail", "kind": "mailbox", "data_class": "public"}]}`,
 	}
