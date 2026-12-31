@@ -12,16 +12,15 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-
-	"github.com/i3-inidin/Mycelvion/tools/stand/src/installation"
 )
 
 const (
 	databaseImage = "postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc"
 
-	// unitConnections and programConnections are how many connections an instance of a unit and a program that
-	// is not ours may open. The stand says so to each of them, with the numbers that are the defaults of
-	// go-store. A unit in Rust needs fewer and does not read the setting.
+	// unitConnections is how many connections an instance of a unit may open, and programConnections how many
+	// a companion opens for its program, which has no other way to the server. The stand says so to each of
+	// them, with the numbers that are the defaults of go-store. A unit in Rust needs fewer and does not read
+	// the setting.
 	unitConnections    = 10
 	programConnections = 50
 	// spare is what the server allows beyond the units. PostgreSQL keeps three connections for its
@@ -39,14 +38,6 @@ const (
 	allowance = `SELECT current_setting('max_connections')::int
 		- current_setting('superuser_reserved_connections')::int - current_setting('reserved_connections')::int`
 )
-
-// connectionsOf returns how many connections to its database an instance of a unit may open.
-func connectionsOf(unit installation.Unit) int {
-	if unit.Program != nil {
-		return programConnections
-	}
-	return unitConnections
-}
 
 // demand returns how many connections all containers together may open, from the settings that they get.
 func demand(services map[string]service) (int, error) {

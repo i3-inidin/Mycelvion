@@ -42,6 +42,9 @@ func TestTheServerAllowsWhatAllUnitsMayOpen(t *testing.T) {
 	})
 	hasSettings(t, after.Services["k05-notes-2"], map[string]string{"MYCELVION_K05_DATABASE_CONNECTIONS": "10"})
 	hasSettings(t, after.Services["k05-cache"], map[string]string{"MYCELVION_K05_DATABASE_CONNECTIONS": "50"})
+	if _, opens := after.Services["k05-cache-program"].Environment["MYCELVION_K05_DATABASE_ADDRESS"]; opens {
+		t.Error("the program finds the server without its companion")
+	}
 	larger := after.Services[databaseName]
 	if more := allowed(t, larger) - allowed(t, server); more != 3*unitConnections+programConnections {
 		t.Errorf("three instances and a program get %d connections more", more)

@@ -234,7 +234,7 @@ func (s *Stand) settings(unit installation.Unit, index int) map[string]string {
 		name := databaseOf(unit)
 		settings["DATABASE_ADDRESS"], settings["DATABASE_NAME"] = databaseName+":5432", name
 		settings["DATABASE_USER"], settings["DATABASE_PASSWORD_FILE"] = name, "/run/database/password"
-		settings["DATABASE_CONNECTIONS"] = strconv.Itoa(connectionsOf(unit))
+		settings["DATABASE_CONNECTIONS"] = strconv.Itoa(unitConnections)
 	}
 	return settings
 }
