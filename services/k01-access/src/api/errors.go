@@ -64,9 +64,10 @@ type layout interface {
 // shown is what a layout shows.
 type shown struct {
 	message
-	// Run is the reference for support, Again the address for another try; both can be empty.
-	Run   wire.ID
-	Again string
+	// Run is the reference for support, Again the address for another try, and Home the one where the
+	// application begins; each can be empty.
+	Run         wire.ID
+	Again, Home string
 }
 
 // rendered returns a message in a layout.
