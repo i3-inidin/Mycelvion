@@ -72,8 +72,12 @@ The chain halts with the reason `log` when a store does not work, or when after 
 1. Look for a newer backup of the volume. What the next steps give up stays lost. Never delete checkpoints or rows of the index: they show what is missing.
 2. Keep a copy of the volume and of both databases as they are now.
 3. Set the three settings of the new epoch and start the unit again. The number is the one in `health` and one more. The log has the warning `a new epoch begins, because entries are lost`, with their number. If none begins, the readiness report says why.
-4. Two people release the halt of the installation in K14. If there is none, order one first. Until then only K01, K02, K03, K14, K18, K19 and K22 can write; all others get `k13.halted.epoch`. The readiness report has a notice with the name `epoch`. Afterwards the log has the line `two people have confirmed the epoch, entries are taken from everybody`.
-5. Take the three settings out, and make a backup of the volume and of both databases at once. A restore to a state from before the new epoch would have no way on (LLD, L13-9).
+4. Before anybody releases the halt, people look at what nobody can see from inside (LLD 6.1):
+   - **Policy sets.** If the database of K03 comes from the same backup, an older version can be in force again, and a rejected one can count as approved. The log of K03 names each version in force from before the loss (`the evidence chain has lost entries, look whether this is still the right version of the area`). The policy administrators of each area check it.
+   - **Feature switches and secrets.** K18 still confuses entries of two epochs that have the same number (LLD, L13-11). In the new epoch switching a feature or storing a new value can fail, so a feature can stay on. A destruction whose answer was an error is not completed by itself, so the value can stay readable. After each such change read the state again in K01, and repeat the change until it has had its effect.
+   - **Deletions and conversations.** K05, K09 and K19 compare themselves only with the new epoch (LLD, L13-12). Do not restore one of their databases from a copy that is older than the loss without looking for what was deleted since then.
+5. Two people release the halt of the installation in K14. If there is none, order one first. Until then only K01, K02, K03, K14, K18, K19 and K22 can write; all others get `k13.halted.epoch`. The readiness report has a notice with the name `epoch`. Afterwards the log has the line `two people have confirmed the epoch, entries are taken from everybody`.
+6. Take the three settings out, and make a backup of the volume and of both databases at once. A restore to a state from before the new epoch would have no way on (LLD, L13-9).
 
 An entry about people gets its keys before it joins a round, so K18 slows down nobody else. Without K18 such an entry is answered with `k13.halted.keys`, and the chain goes on.
 
