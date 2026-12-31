@@ -124,8 +124,7 @@ func (t *Tree) Probe(ctx context.Context) error {
 	})
 }
 
-// Close ends the work in the background. Tessera does not say when its work has ended; what it still does
-// then keeps the log as it is.
+// Close ends the work of Tessera on this log, as the end of the volume does on all of them.
 func (t *Tree) Close() {
 	t.stop()
 }

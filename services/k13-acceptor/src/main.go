@@ -17,6 +17,7 @@ import (
 	"github.com/i3-inidin/Mycelvion/libs/go-service/server"
 	"github.com/i3-inidin/Mycelvion/libs/go-service/unit"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust"
+	"github.com/i3-inidin/Mycelvion/libs/go-trust/keys"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/index"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/adapters/signed"
@@ -50,21 +51,40 @@ func component() unit.Component {
 	return unit.Component{Workload: workload, Version: version, Catalogue: api.Catalogue, Build: build}
 }
 
-// build opens index and log and lets the chain write to them as long as the unit runs, while the
-// heartbeat tells K14 how it is doing.
+// build lets the chain write as long as the unit runs, while the heartbeat tells K14 how it is doing.
 func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	kernel, err := trust.Connect(base)
 	if err != nil {
 		return nil, err
 	}
-	verifier, decisions := kernel.Verifier(), kernel.Decisions()
-	keys, settings := kernel.Keys(false), config.Read(base.Settings)
-	provider := signed.Provider(settings.CheckpointAddress)
-	checkpoints := client.New(provider, base.Identity.Transport(provider.Workload), base.Catalogue, nil)
+	verifier, decisions, rules := kernel.Verifier(), kernel.Decisions(), intake.NewRules(api.Types)
+	settings, err := config.Read(base.Settings)
+	if err != nil {
+		return nil, err
+	}
 	bus, err := events.Connect(base, api.Events)
 	if err != nil {
 		return nil, err
 	}
+	evidence, err := open(ctx, base, settings, kernel.Keys(false), rules)
+	if err != nil {
+		return nil, err
+	}
+	base.Go("patrol", evidence.Patrol)
+	base.Go("heartbeat", heartbeat.New(evidence, sender(bus), base.Log).Run)
+	base.Health.Add("chain", evidence.Ready)
+	base.Health.AddNotice("patrol", evidence.Fault)
+	base.Health.AddNotice("epoch", evidence.Confirmed)
+	answers := api.New(base.Name, rules, evidence, decisions)
+	return base.Serve(server.Settings{
+		Provided: []server.Provided{answers.Provided()}, Verifier: verifier, Recorder: answers, BodyLimit: bodyLimit,
+	})
+}
+
+// open opens index and log, and runs the chain over them.
+func open(
+	ctx context.Context, base *unit.Base, settings config.Settings, owned *keys.Service, rules *intake.Rules,
+) (*chain.Chain, error) {
 	entries, err := index.Open(ctx, base)
 	if err != nil {
 		return nil, err
@@ -73,23 +93,19 @@ func build(ctx context.Context, base *unit.Base) (unit.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	provider := signed.Provider(settings.CheckpointAddress)
+	calls := client.New(provider, base.Identity.Transport(provider.Workload), base.Catalogue, nil)
 	evidence := chain.New(log.Epoch(), chain.Ports{
-		Index: entries.Epoch(log.Epoch()), Tree: log, Archive: archive{entries, volume}, Keys: vault.New(keys),
-		Checkpoints: signed.New(base.Name.Installation, checkpoints, keys),
-	}, base.Log)
+		Index: entries.Epoch(log.Epoch()), Tree: log, Archive: archive{entries, volume}, Keys: vault.New(owned),
+		Checkpoints: signed.New(base.Name.Installation, calls, owned),
+		Draft: func(kind string, fields any) (intake.Draft, error) {
+			return rules.Own(base.Name, kind, fields)
+		},
+	}, settings.NewEpoch, base.Log)
 	base.Go("chain", func(ctx context.Context) error {
-		err := evidence.Run(ctx)
-		log.Close()
-		return errors.Join(err, volume.Close())
+		return errors.Join(evidence.Run(ctx), volume.Close())
 	})
-	base.Go("patrol", evidence.Patrol)
-	base.Health.Add("chain", evidence.Ready)
-	base.Health.AddNotice("patrol", evidence.Fault)
-	base.Go("heartbeat", heartbeat.New(evidence, sender(bus), base.Log).Run)
-	answers := api.New(base.Name, intake.NewRules(api.Types), evidence, decisions)
-	return base.Serve(server.Settings{
-		Provided: []server.Provided{answers.Provided()}, Verifier: verifier, Recorder: answers, BodyLimit: bodyLimit,
-	})
+	return evidence, nil
 }
 
 // sender returns how the heartbeat gets to K14: as an event, each with an identifier of its own.
@@ -125,7 +141,7 @@ func openLog(ctx context.Context, base *unit.Base, directory string) (*tree.Volu
 	return volume, log, nil
 }
 
-// archive has what is left of the epochs that have ended: rows in the database and files on the volume.
+// archive has the stores of all epochs: rows in the database and files on the volume.
 type archive struct {
 	entries *index.Database
 	volume  *tree.Volume
@@ -134,6 +150,15 @@ type archive struct {
 // Ended implements chain.Archive.
 func (a archive) Ended(number, size uint64, root wire.Hash) (chain.Index, chain.Record, error) {
 	log, err := a.volume.Ended(number, size, root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return a.entries.Epoch(number), log, nil
+}
+
+// Begin implements chain.Archive.
+func (a archive) Begin(number uint64) (chain.Index, chain.Tree, error) {
+	log, err := a.volume.Open(number)
 	if err != nil {
 		return nil, nil, err
 	}

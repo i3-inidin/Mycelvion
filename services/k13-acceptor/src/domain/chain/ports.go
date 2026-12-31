@@ -10,6 +10,7 @@ import (
 
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/personal"
 )
 
@@ -21,8 +22,8 @@ var ErrContradiction = errors.New("the stores of the evidence chain contradict e
 // a restore of the database. The writer fills it from the log.
 var ErrIncomplete = errors.New("the index lacks entries")
 
-// ErrUnsigned is returned when no tree of the installation was signed yet.
-var ErrUnsigned = errors.New("there is no checkpoint yet")
+// ErrUnsigned is returned when no tree among those asked for was signed.
+var ErrUnsigned = errors.New("there is no such checkpoint")
 
 // Ports are what a chain works with. Index and Tree are those of the epoch that takes entries.
 type Ports struct {
@@ -31,6 +32,8 @@ type Ports struct {
 	Archive     Archive
 	Keys        personal.Keys
 	Checkpoints Checkpoints
+	// Draft makes an entry that the chain writes about itself.
+	Draft func(kind string, fields any) (intake.Draft, error)
 }
 
 // Key names an entry for repeats: the component that wrote it and its idempotency key.
@@ -97,11 +100,14 @@ type Tree interface {
 	Probe(ctx context.Context) error
 }
 
-// Archive has what is left of the epochs that have ended.
+// Archive has the stores of the other epochs: what is left of those that have ended, and a place for the next one.
 type Archive interface {
 	// Ended returns index and log of an epoch, by the size and the root of the tree that is left. What the log
 	// returns is checked against this tree.
 	Ended(number, size uint64, root wire.Hash) (Index, Record, error)
+	// Begin opens index and log of an epoch that is going to take entries. It has not begun as long as the log
+	// is empty.
+	Begin(number uint64) (Index, Tree, error)
 }
 
 // Record is the log of an epoch with the Merkle tree over its entries, for reading. An error wraps
@@ -125,10 +131,18 @@ type Signed struct {
 	Root  wire.Hash
 }
 
+// Which says which checkpoints are looked at. The zero value means all.
+type Which struct {
+	// Epoch is the only one that counts, and Within the size of the largest tree; zero means any.
+	Epoch, Within uint64
+	// Stamped leaves out those that have no time stamp of their own.
+	Stamped bool
+}
+
 // Checkpoints knows what was signed. It is kept apart from log and index, so that nobody who can change
 // these can also change what they are compared with (K13 LLD 1.1).
 type Checkpoints interface {
-	// Latest returns the tree that was signed last, or ErrUnsigned. The error wraps ErrContradiction
+	// Latest returns the tree among some that was signed last, or ErrUnsigned. The error wraps ErrContradiction
 	// when the signatures of the checkpoint do not hold.
-	Latest(ctx context.Context) (Signed, error)
+	Latest(ctx context.Context, among Which) (Signed, error)
 }

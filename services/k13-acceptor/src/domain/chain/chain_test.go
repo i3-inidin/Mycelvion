@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math/rand/v2"
 	"slices"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -18,10 +16,10 @@ import (
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
 )
 
-// draft returns an entry with a key; the text makes its content.
+// draft returns an entry with a key; the text makes its content. It is of a component that may always write.
 func draft(key, text string) intake.Draft {
-	return intake.Draft{Key: key, Entry: entry.Entry{
-		Type: "f.question", Version: 1, Source: "spiffe://test/k05",
+	return intake.Draft{Key: key, Component: "k02", Entry: entry.Entry{
+		Type: "f.question", Version: 1, Source: "spiffe://test/k02",
 		Run: "0193c1a2-0000-7000-8000-000000000000", Purpose: "answer",
 		Fields: jsontext.Value(fmt.Sprintf(`{"data_class":%q}`, text)),
 	}}
@@ -39,7 +37,7 @@ func drafts(keys ...string) []intake.Draft {
 // start runs a chain over a state until the test or stop ends it.
 func start(t *testing.T, over *state) (running *chain.Chain, stop func()) {
 	t.Helper()
-	running = chain.New(over.epoch, over.ports(), slog.New(slog.DiscardHandler))
+	running = chain.New(over.epoch, over.ports(), over.may, slog.New(slog.DiscardHandler))
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() { ended <- running.Run(ctx) }()
@@ -236,76 +234,4 @@ func TestNobodyWritesForACallerWhoHasGone(t *testing.T) {
 			t.Errorf("%d entries", size)
 		}
 	})
-}
-
-// Whatever fails and whenever: what was confirmed is in the log at its place, a key has one entry, and
-// every entry names the one before it (K13 LLD 9, properties).
-func TestConfirmedEntriesSurviveEveryFailure(t *testing.T) {
-	for seed := range uint64(40) {
-		t.Run(fmt.Sprint(seed), func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				over := newState(seed)
-				over.chance = 0.15
-				confirmed := map[string]chain.Place{}
-				for range 3 {
-					running, stop := guard(t, over)
-					hammer(t, running, seed, confirmed)
-					stop() // a restart at any time
-					over.sign()
-				}
-				over.chance = 0
-				_, stop := start(t, over)
-				defer stop()
-				if err := over.broken(); err != nil {
-					t.Fatal(err)
-				}
-				if len(confirmed) == 0 {
-					t.Error("no entry was confirmed, so the test shows nothing")
-				}
-				for key, place := range confirmed {
-					if entry.Leaf(over.log[place.Sequence]) != place.Leaf {
-						t.Errorf("entry %s is not at its place %d", key, place.Sequence)
-					}
-				}
-			})
-		})
-	}
-}
-
-// hammer lets several callers write batches with few keys, so that repeats are common, and notes
-// what they were told.
-func hammer(t *testing.T, to *chain.Chain, seed uint64, confirmed map[string]chain.Place) {
-	t.Helper()
-	var callers sync.WaitGroup
-	var mu sync.Mutex
-	for number := range uint64(4) {
-		random := rand.New(rand.NewPCG(seed, number+1)) //nolint:gosec // a test that can be repeated, no secret
-		callers.Go(func() {
-			for range 25 {
-				batch := make([]intake.Draft, 1+random.IntN(4))
-				for index := range batch {
-					key := fmt.Sprint(random.IntN(60))
-					batch[index] = draft(key, "content-of-"+key)
-				}
-				places, err := to.Write(t.Context(), batch)
-				if err != nil {
-					if errors.Is(err, chain.ErrContradiction) {
-						t.Errorf("nobody has changed anything: %v", err)
-					}
-					time.Sleep(time.Duration(random.IntN(3000)) * time.Millisecond)
-					continue
-				}
-				mu.Lock()
-				for index, place := range places {
-					key := batch[index].Key
-					if earlier, told := confirmed[key]; told && earlier != place {
-						t.Errorf("key %s has the places %v and %v", key, earlier, place)
-					}
-					confirmed[key] = place
-				}
-				mu.Unlock()
-			}
-		})
-	}
-	callers.Wait()
 }

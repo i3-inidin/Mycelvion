@@ -31,21 +31,65 @@ func open(t *testing.T) (signed.Checkpoints, *signedtest.Register, *trusttest.Ke
 
 func TestTheLastCheckpointIsWhatItsSignaturesCover(t *testing.T) {
 	checkpoints, register, _ := open(t)
-	if last, err := checkpoints.Latest(t.Context()); !errors.Is(err, chain.ErrUnsigned) {
+	if last, err := checkpoints.Latest(t.Context(), chain.Which{}); !errors.Is(err, chain.ErrUnsigned) {
 		t.Errorf("%+v, %v although nothing was signed", last, err)
 	}
 	note := register.Sign(tree)
-	if last, err := checkpoints.Latest(t.Context()); err != nil || last != tree {
+	if last, err := checkpoints.Latest(t.Context(), chain.Which{}); err != nil || last != tree {
 		t.Errorf("%+v, %v", last, err)
 	}
 	other := wire.SHA256([]byte("other"))
 	register.Put(chain.Signed{Epoch: tree.Epoch, Size: 9, Root: other}, note)
-	if last, err := checkpoints.Latest(t.Context()); err != nil || last != tree {
+	if last, err := checkpoints.Latest(t.Context(), chain.Which{}); err != nil || last != tree {
 		t.Errorf("%+v, %v from what stands beside the note", last, err)
 	}
 	register.Put(chain.Signed{Epoch: 1, Size: tree.Size, Root: tree.Root}, note)
-	if last, err := checkpoints.Latest(t.Context()); !errors.Is(err, chain.ErrContradiction) {
+	if last, err := checkpoints.Latest(t.Context(), chain.Which{}); !errors.Is(err, chain.ErrContradiction) {
 		t.Errorf("%+v, %v for the note of another epoch", last, err)
+	}
+}
+
+func TestTheLastCheckpointAmongSome(t *testing.T) {
+	checkpoints, register, _ := open(t)
+	trees := make([]chain.Signed, 0, 5)
+	for _, place := range [][2]uint64{{1, 4}, {1, 9}, {1, 12}, {2, 3}, {2, 5}} {
+		made := chain.Signed{Epoch: place[0], Size: place[1], Root: wire.SHA256([]byte{byte(len(trees))})}
+		trees = append(trees, made)
+		register.Sign(made)
+		if made.Size == 9 {
+			register.Stamp()
+		}
+	}
+	for name, test := range map[string]struct {
+		among    chain.Which
+		expected chain.Signed
+	}{
+		"of all":                        {chain.Which{}, trees[4]},
+		"of an epoch":                   {chain.Which{Epoch: 1}, trees[2]},
+		"of an epoch, up to a size":     {chain.Which{Epoch: 1, Within: 11}, trees[1]},
+		"of an epoch, just that size":   {chain.Which{Epoch: 1, Within: 4}, trees[0]},
+		"of an epoch, with a stamp":     {chain.Which{Epoch: 1, Stamped: true}, trees[1]},
+		"of all, with a stamp":          {chain.Which{Stamped: true}, trees[1]},
+		"there is none as small":        {chain.Which{Epoch: 1, Within: 3}, chain.Signed{}},
+		"there is none with a stamp":    {chain.Which{Epoch: 2, Stamped: true}, chain.Signed{}},
+		"there is no such epoch at all": {chain.Which{Epoch: 3}, chain.Signed{}},
+	} {
+		last, err := checkpoints.Latest(t.Context(), test.among)
+		if last != test.expected || (err != nil) != (test.expected == chain.Signed{}) ||
+			err != nil && !errors.Is(err, chain.ErrUnsigned) {
+			t.Errorf("%s: %+v, %v", name, last, err)
+		}
+	}
+}
+
+// The answer decides what is lost, so one about something else is worth nothing.
+func TestAnAnswerThatNobodyAskedFor(t *testing.T) {
+	checkpoints, register, _ := open(t)
+	note := register.Sign(tree)
+	register.Put(chain.Signed{Epoch: tree.Epoch, Size: 5, Root: tree.Root}, note) // the note is about seven entries
+	last, err := checkpoints.Latest(t.Context(), chain.Which{Epoch: tree.Epoch, Within: 5})
+	if err == nil || errors.Is(err, chain.ErrUnsigned) || errors.Is(err, chain.ErrContradiction) {
+		t.Errorf("%+v, %v", last, err)
 	}
 }
 
@@ -59,7 +103,7 @@ func TestANoteThatThisInstallationDidNotSignIsAContradiction(t *testing.T) {
 		"without signatures": []byte("mycelvion/test/epoch-2\n7\nAAAA\n"),
 	} {
 		register.Put(tree, note)
-		if last, err := checkpoints.Latest(t.Context()); !errors.Is(err, chain.ErrContradiction) {
+		if last, err := checkpoints.Latest(t.Context(), chain.Which{}); !errors.Is(err, chain.ErrContradiction) {
 			t.Errorf("%s: %+v, %v", name, last, err)
 		}
 	}
@@ -70,7 +114,7 @@ func TestWithoutAnAnswerNothingIsKnown(t *testing.T) {
 	register.Sign(tree)
 	refused := func(from string) {
 		t.Helper()
-		last, err := checkpoints.Latest(t.Context())
+		last, err := checkpoints.Latest(t.Context(), chain.Which{})
 		if errors.Is(err, chain.ErrUnsigned) || errors.Is(err, chain.ErrContradiction) {
 			t.Fatalf("%+v, %v, although nobody knows", last, err)
 		}

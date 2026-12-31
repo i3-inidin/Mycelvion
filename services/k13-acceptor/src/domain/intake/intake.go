@@ -4,16 +4,21 @@ package intake
 
 import (
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/i3-inidin/Mycelvion/libs/go-contract"
+	"github.com/i3-inidin/Mycelvion/libs/go-identity"
 	"github.com/i3-inidin/Mycelvion/libs/go-trust/evidence"
 	"github.com/i3-inidin/Mycelvion/libs/go-wire"
 	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/entry"
 )
+
+// ownPurpose is that of entries which the chain writes about itself.
+const ownPurpose = "system.checkpoint"
 
 var (
 	// ErrField is wrapped by every reason why an entry does not match its event type.
@@ -24,10 +29,10 @@ var (
 
 // Caller is who writes, in which context.
 type Caller struct {
-	// Workload is the name in the certificate, Source its full form.
-	Workload, Source string
-	Purpose          string
-	Run              wire.ID
+	// Name is the one in the certificate.
+	Name    identity.Name
+	Purpose string
+	Run     wire.ID
 	// Signed says that a verified access token came with the call; area, principal and actor are from it.
 	Signed           bool
 	Area             wire.Area
@@ -56,8 +61,10 @@ type Person struct {
 // Draft is an entry that K13 takes. It lacks what depends on its place: time, predecessor and the
 // encrypted form of its personal parts.
 type Draft struct {
-	Key   string
-	Entry entry.Entry
+	Key string
+	// Component is the number of the component that writes, e.g. k09 for k09-ingest.
+	Component string
+	Entry     entry.Entry
 	// Persons are sorted by pseudonym and have their fields in canonical form.
 	Persons []Person
 	// Retention is the retention class of the personal parts.
@@ -81,8 +88,8 @@ func (r *Rules) Check(caller Caller, submission Submission) (Draft, error) {
 	if !known || kind.Version != submission.Version {
 		return Draft{}, fmt.Errorf("%w: type or version is not in the catalogue", ErrField)
 	}
-	if !kind.AllowsWriter(caller.Workload) {
-		return Draft{}, fmt.Errorf("%w: %s does not write %s", ErrDenied, caller.Workload, kind.Name)
+	if !kind.AllowsWriter(caller.Name.Component) {
+		return Draft{}, fmt.Errorf("%w: %s does not write %s", ErrDenied, caller.Name.Component, kind.Name)
 	}
 	fields, err := canonical(submission.Fields, kind.CheckFields)
 	if err != nil {
@@ -96,11 +103,27 @@ func (r *Rules) Check(caller Caller, submission Submission) (Draft, error) {
 	if err != nil {
 		return Draft{}, err
 	}
-	draft := Draft{Key: submission.Key, Persons: persons, Retention: kind.Retention, Entry: entry.Entry{
-		Type: kind.Name, Version: kind.Version, Source: caller.Source, Area: caller.Area,
+	draft := Draft{Key: submission.Key, Component: caller.Name.Number(), Persons: persons, Retention: kind.Retention}
+	draft.Entry = entry.Entry{
+		Type: kind.Name, Version: kind.Version, Source: caller.Name.String(), Area: caller.Area,
 		Run: caller.Run, Purpose: caller.Purpose, Principal: principal, Actor: actor, Fields: fields,
-	}}
+	}
 	return draft, draft.checkSize()
+}
+
+// Own returns the draft of an entry that the chain writes about itself, in a run of its own.
+func (r *Rules) Own(name identity.Name, kind string, fields any) (Draft, error) {
+	text, err := json.Marshal(fields)
+	if err != nil {
+		return Draft{}, fmt.Errorf("encode an entry %s: %w", kind, err)
+	}
+	version := 0 // that of a type which is not in the catalogue
+	if known, found := r.types.EvidenceType(kind); found {
+		version = known.Version
+	}
+	return r.Check(Caller{Name: name, Purpose: ownPurpose, Run: wire.NewID()}, Submission{
+		Type: kind, Version: version, Fields: text,
+	})
 }
 
 // canonical returns the canonical form of fields that pass a check.
@@ -145,8 +168,9 @@ func attribute(caller Caller, submission Submission) (principal, actor wire.Pseu
 		return "", "", fmt.Errorf("%w: principal or actor differ from the token", ErrDenied)
 	case caller.Signed:
 		return caller.Principal, caller.Actor, nil
-	case named && !evidence.NamesPeople(caller.Workload):
-		return "", "", fmt.Errorf("%w: %s names a person without that person's token", ErrDenied, caller.Workload)
+	case named && !evidence.NamesPeople(caller.Name.Component):
+		return "", "", fmt.Errorf("%w: %s names a person without that person's token", ErrDenied,
+			caller.Name.Component)
 	}
 	return submission.Principal, submission.Actor, nil
 }

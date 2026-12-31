@@ -1,0 +1,104 @@
+// The gate of a new epoch (K13 LLD 6.1). Two people confirm that the installation goes on without the entries that
+// are lost, when they release a halt of the whole installation (K14 LLD 3.4). Until then only those components
+// may write that these two need for that, and K14 hears that the chain is halted.
+
+package chain
+
+import (
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"slices"
+
+	"github.com/i3-inidin/Mycelvion/libs/go-wire"
+	"github.com/i3-inidin/Mycelvion/services/k13-acceptor/src/domain/intake"
+)
+
+const (
+	// release is the type of the entry about a halt that ends.
+	release = "k14.release"
+	// observation is the change with which K14 has let a halt go.
+	observation = "observation"
+	// releases is how many entries of this type are looked at together.
+	releases = 100
+)
+
+// needed are the components without which nobody can release a halt: people come in through K01, K02 says who they
+// are, K03 what they may do, and K14 has the halts. K18 has the keys of all of them and K22 their certificates. After
+// a restore K19 has to end the action tokens before the halt is over (K18 LLD 6.2).
+var needed = []string{"k01", "k02", "k03", "k13", "k14", "k18", "k19", "k22"}
+
+// Confirmed returns nil, or that two people have not confirmed the epoch yet.
+func (c *Chain) Confirmed() error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.waits {
+		return c.unconfirmed()
+	}
+	return nil
+}
+
+// unconfirmed returns the halt of an epoch that nobody has confirmed.
+func (c *Chain) unconfirmed() *Halt {
+	return &Halt{Unconfirmed, fmt.Errorf("two people have not confirmed epoch %d yet", c.number)}
+}
+
+// admits returns nil when the entries of a submission may be taken. Only the writer asks, so nothing gets past the
+// gate between the question and the answer.
+func (c *Chain) admits(drafts []intake.Draft) error {
+	if c.waits && slices.ContainsFunc(drafts, func(draft intake.Draft) bool {
+		return !slices.Contains(needed, draft.Component)
+	}) {
+		return c.unconfirmed()
+	}
+	return nil
+}
+
+// hear opens the gate when one of the entries says that two people have confirmed the epoch.
+func (c *Chain) hear(placed []Placed) {
+	if !c.waits || !slices.ContainsFunc(placed, c.confirms) {
+		return
+	}
+	c.log.Info("two people have confirmed the epoch, entries are taken from everybody")
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.waits = false
+}
+
+// confirms reports whether an entry says that two people have released a halt of the installation after the epoch
+// has begun. K14 sends what it could not send in time later, also releases from before.
+func (c *Chain) confirms(placed Placed) bool {
+	if placed.Entry.Type != release {
+		return false
+	}
+	var said struct {
+		Change string         `json:"change"`
+		At     wire.Timestamp `json:"at"`
+		// Second is only true when a second person has released the halt, which K14 asks for when it is one of
+		// the installation.
+		Second bool `json:"second_person"`
+	}
+	err := json.Unmarshal(placed.Entry.Fields, &said)
+	return err == nil && said.Change == observation && said.Second && said.At.After(c.began.at.Time)
+}
+
+// seek opens the gate after a start when the epoch has the entry that confirms it.
+func (c *Chain) seek(ctx context.Context, head Head) error {
+	ctx, cancel := context.WithTimeout(ctx, stepLimit)
+	defer cancel()
+	of, query := confirmed{c.epoch, head.Size}, Query{Type: release, Limit: releases}
+	for more := c.waits; more; {
+		var found []Placed
+		var err error
+		if found, more, err = of.search(ctx, query); err != nil {
+			return err
+		}
+		if c.hear(found); !c.waits {
+			return nil
+		}
+		if more {
+			query.First = found[len(found)-1].Sequence + 1
+		}
+	}
+	return nil
+}
